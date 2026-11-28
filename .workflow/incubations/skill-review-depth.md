@@ -1,6 +1,6 @@
 # Incubation - Skill Review Depth
 
-Status: incubating
+Status: graduated
 Started: 2026-11-26
 Updated: 2026-11-28
 
@@ -125,13 +125,39 @@ Updated: 2026-11-28
 - none (all evidence local: session logs, the `skill-review` source, the two review docs and the design-miss note linked above)
 
 ## Open Threads
-- Proof of concept of the two-list picker (read-only, built on `skill-review prepare`): what the listing looks like for `incubate` across Claude and Copilot.
-- Should "random" draw from the two top-3 lists only, or from every unreviewed use? The probe suggests the quiet failures sit outside the loud top 3.
-- A model reading only the Developer's typed messages for confusion (cheaper than a full read). Not run.
-- Handoff restatements: settled as part of the receiving session's deep review; how big that makes a deep read is not measured.
-- How a deep read's findings feed a cross-session tracker like the old Signal Tracker.
-- `pull-work` tuning from the P06 deep review.
+- none (carried into the Graduation Framing below)
 
-## Pick Up Here
-- The token probe is done (Claude Code per-use tokens observed). The neutral-brief re-run did not rescue S5, so the "counts see only loud failures" finding stands.
-- The whole loop ran once end to end (see Evidence): pool, two lists, readable reasons, Developer pick, deep review, Executive Summary. Next: the Developer reacts to the summary (what it lets them decide, what is missing), then decide whether to graduate to `/brain-storm`.
+## Graduation Framing
+- **Distilled idea:** replace today's flag-based `skill-review` pass with a deep review. The Developer picks one session per run from two short, readable lists or at random. A fresh reviewer reads the whole conversation against the skill's rules at that version and writes a plain STE Executive Summary.
+
+```text
+ SETUP (once)  old hand reviews ──► matched to sessions ──► marked "deep" in the review record
+
+ EACH RUN (one skill)
+ 1 POOL     every use, Copilot + Claude Code, minus "deep" sessions and running sessions
+ 2 MEASURE  counts + tokens per use (subagents linked by start time)
+ 3 LISTS    triage top 3 (STE "why picked") + tokens top 3 + random (any use in the pool)
+            each entry: start time, opening request, which fixes it ran after (information only)
+ 4 PICK     the Developer chooses
+ 5 DEEP     fresh reviewer: whole conversation, skill + question rules at that version,
+            incoming Handoff if any; not told why it was picked
+ 6 REPORT   new dated Executive Summary (STE): What went wrong (quote, time, rule, cost,
+            change to consider), What went well, Not checked, Verdict; never rewritten
+ 7 RECORD   Observations ──► Ledger (apply / undo); session marked "deep"
+```
+
+- **Keep:** the Ledger with apply/undo; the existing review record, gaining a depth mark (only a deep read takes a session out of the pool); one dated summary per run; both harnesses; Handoffs reviewed inside the receiving session's deep review.
+- **Reject:** the flag review (sees only loud failures); automatic selection rules (no evidence they beat the Developer's pick or random); lighter reviews counting as "reviewed"; a second store.
+- **Evidence:** counts missed S5 in 0 of 9 blind picks, and a neutral brief did not help (S5 fell from 3rd to 6th). The first deep review (`b5503bfa`) cost about 132K tokens, found 6 problems, all 17 quotes verified, including a "pressure" moment the flag review would miss.
+- **Tensions for `brain-storm`:**
+  1. The Ledger counts unread uses as clean chances; only deep-read uses can count.
+  2. Confirming a finding (2 cases) takes 2+ runs.
+  3. Matching a finding to an existing Observation without tilting the reviewer (a separate step after the review?).
+  4. The log hides harness instructions, so a review can blame the skill for what the harness said (W6, probably W1).
+  5. Privacy vs. quotes as evidence, and where summaries live.
+  6. The use window runs to end of log, inflating left-open sessions.
+  7. The setup match is tried on 9 sessions only (S1–S6, `8b3edef2`, `120ba52f`, `e92e2ca2`).
+  8. Everything rests on one sample: one deep review, one picker per list.
+- **Out of scope here:** a cheaper reader of only the Developer's typed messages (not run); `pull-work` tuning from the P06 review (separate work).
+- **Accepted risks:** none signed off.
+- Handoff: `/brain-storm from .workflow/incubations/skill-review-depth.md`
