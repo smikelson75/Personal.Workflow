@@ -108,6 +108,11 @@ Updated: 2026-11-28
 - **One store, filled by a setup step (Developer's proposal).** Reuse that central record and add how deep each review went. A one-time setup step matches the old hand reviews (`docs/research/`, incubation notes) to sessions and marks them deep; every later deep read marks its session. No second store. The match is observed for 8 sessions (S1–S6 plus `8b3edef2`, `120ba52f`); the rest not run. Whether the record takes a depth mark without other changes: inferred.
 - **Privacy vs. evidence:** quotes and paths are the evidence.
 - **One session vs. trend:** a deep read finds problems; a tracker shows whether fixes held.
+- **Repeat runs on one skill (2026-11-28):**
+  - Each run adds a new dated Executive Summary; old ones are never rewritten (today's summaries already work this way, observed). Each summary also says what it did to the Ledger. The Ledger stays the one living view across runs.
+  - Today's Ledger lifecycle (observed in code): watching → confirmed at 2 cases → changed when a fix is applied → improved after 2 clean later uses, or back to confirmed if it happens again; undo reverses a fix. It counts every later use as a clean chance because the flag review scanned every use. With deep review only the picked use is read, so only deep-read uses can count as clean (inferred). Confirming then takes 2+ runs.
+  - Matching a finding to an existing Observation: if the deep reviewer sees the Ledger it may hunt for known problems (inferred tilt, not tested); matching could be a separate step after the review.
+  - **Lists show whether each use ran after a fix (Developer):** information only, not a filter and not the deciding factor. A skill can gather several fixes, so "after which fixes" (inferred).
 - **Simplest 80/20 baseline:** the Developer's proposal is already close to it: two top-3 lists, a pick or random, then one deep read. The heavier version would add automatic selection rules; the probe gives no evidence that they would beat a random pick.
 - **Assumptions to verify:**
   - Claude Code logs carry per-use token counts (observed, 11 of 11 uses; subagents split by start time in 6 of 6). Comparable to Copilot's on one scale: inferred, consistent with 8 of 10 Copilot sessions.
