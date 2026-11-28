@@ -81,8 +81,16 @@ Updated: 2026-11-28
   - "The rule list steered pickers away from S5" is not supported. Without it S5 fell from 3rd to 6th (observed, one run). Inferred reason: rules such as "answer the developer's questions" gave S5's numbers a meaning; without them the picker ranked by volume.
   - The neutral picker still led both top-2 reasons with the form counts, which it was never told were banned. The pull to S1 and S2 comes from the table, not the brief.
 - **Claude Code per-use tokens (observed):** 11 Claude Code transcripts ran `/incubate`. Every assistant reply carries input, cache-write, cache-read, output and thinking tokens and the model. One reply is logged once per content block, so it must be counted once per reply. A per-reply skill tag exists but marks only some replies of a use, so it is not a use boundary.
-- **Use window in Claude Code (observed):** a use starts at the typed `/incubate` and ends at the next typed command; 3 transcripts held a second command, the rest ran to end of log (same tail risk as Copilot).
-- **Subagents (observed):** stored in separate files per session. Matching each file's start time to the use window split them cleanly in all 6 sessions that had any. It mattered: in one session the `incubate` use lasted 1 minute and a 6M-token subagent belonged to the next command.
+- **Use window in Claude Code (observed, corrected):** each of the 11 transcripts holds exactly one typed `/incubate` and no other typed skill command (two end with `/exit`), so every use runs to end of log. A first pass wrongly reported 3 transcripts ending at a second command: it matched `/incubate` quoted inside tool output. Each log lives in one folder; a move into a worktree moves the whole file (observed, 11 of 11).
+- **Subagents (observed):** stored in separate files per session; each file's start time places it in a use. With one use per transcript, all subagents in the 6 sessions that had any belong to the `incubate` use. (The earlier "6M-token subagent belonged to the next command" came from the wrong window above and is withdrawn.)
+- **Two-list proof of concept for `incubate` (observed, 2026-11-28).** Pool: 11 uses (Claude Code 9, Copilot 2) after leaving out the 8 deep-read Copilot sessions, `e92e2ca2` (deep-read in the design-miss hand probe) and this running session. No new Copilot uses since the 10. Claude Code typed-turn counts hand-checked on 2 of 9 (both right); Copilot counts may include the opening command, Claude Code's do not. Triage = one Sonnet picker, rule-list brief (the only brief that ever put S5 above 6th).
+
+  | List | 1 | 2 | 3 |
+  | --- | --- | --- | --- |
+  | Triage | `d4acac2d` Copilot: 1,422 min wall vs 6.6 active, low cache share | `1953e3a7` Claude: 1 typed turn, 5.6K reply, high reasoning | `b5503bfa` Claude: 44 tool calls, 4 errors, 6M subagent |
+  | Tokens | `b5503bfa` 11.8M (same top 3 with or without subagents) | `bfd7aa8e` 4.2M | `5f979475` 3.4M |
+
+  - Inferred: triage #1 is the left-open tail (bookkeeping, not conversation); triage #2 was a 4-minute use asking for a start-up prompt (observed), so "monologuing" may just be a short request. 5 distinct sessions across both lists. No session in the pool used forms, so with no loud signal left the picker chose oddities.
 - **Comparing with Copilot (inferred, consistent with 8 of 10 sessions):** Copilot's input total never fell below its cache reads plus cache writes on any of 266 records, so it appears to include both, as the Claude Code sums do. 2 sessions not checked (script stopped on a record without usage).
 
 ## Accepted Risks
@@ -117,4 +125,4 @@ Updated: 2026-11-28
 
 ## Pick Up Here
 - The token probe is done (Claude Code per-use tokens observed). The neutral-brief re-run did not rescue S5, so the "counts see only loud failures" finding stands.
-- Next: build a read-only proof of concept of the two-list picker for `incubate` across Copilot (10 uses) and Claude Code (11 uses). Leave out only deep-read sessions: by hand for now (S1–S6, `8b3edef2`, `120ba52f`), standing in for the setup step. Then show the Developer the two top-3 lists with "why picked" and the "random" option, and decide whether to graduate to `/brain-storm`.
+- The two-list proof of concept ran (see Evidence). Next: the Developer reacts to the lists (pick, random, or what the triage list is missing), then decide whether to graduate to `/brain-storm`.
