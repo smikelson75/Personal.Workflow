@@ -90,6 +90,7 @@ Updated: 2026-11-28
   | Triage | `d4acac2d` Copilot: 1,422 min wall vs 6.6 active, low cache share | `1953e3a7` Claude: 1 typed turn, 5.6K reply, high reasoning | `b5503bfa` Claude: 44 tool calls, 4 errors, 6M subagent |
   | Tokens | `b5503bfa` 11.8M (same top 3 with or without subagents) | `bfd7aa8e` 4.2M | `5f979475` 3.4M |
 
+  - **"Why picked" must be readable (Developer, 2026-11-28):** plain sentences the Developer can read, ASD-STE100 if that helps, not column names. Rewritten in STE, the three triage reasons are about time, about one long reply, and about size; none says anything about what was said, because the picker sees only numbers.
   - Inferred: triage #1 is the left-open tail (bookkeeping, not conversation); triage #2 was a 4-minute use asking for a start-up prompt (observed), so "monologuing" may just be a short request. 5 distinct sessions across both lists. No session in the pool used forms, so with no loud signal left the picker chose oddities.
 - **Comparing with Copilot (inferred, consistent with 8 of 10 sessions):** Copilot's input total never fell below its cache reads plus cache writes on any of 266 records, so it appears to include both, as the Claude Code sums do. 2 sessions not checked (script stopped on a record without usage).
 
