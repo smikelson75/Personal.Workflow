@@ -2,7 +2,7 @@
 
 Status: incubating
 Started: 2026-11-27
-Updated: 2026-11-28 (third session: Assumption Rule hand probe reviewed)
+Updated: 2026-11-28 (fourth session: draft v2 stop wording, second hand probe reviewed)
 
 ## Spark
 - `skill-review` was built to replace the hand-run reviews, and it is nearly blind ([skill-review-depth.md](skill-review-depth.md)). Instead of fixing the review again, look back at the `incubate` and `brain-storm` Conversations and the artifacts that designed it. How did we commit so many tokens to the wrong design, and what in the workflow let that happen?
@@ -133,6 +133,61 @@ Updated: 2026-11-28 (third session: Assumption Rule hand probe reviewed)
 - **Cost (observed from task notifications):** fixer 63.9K and 9 pickers about 41K each, so about 434K subagent tokens, plus the main session. That is cheap next to the ~64M build chain, and it answered the depth question with evidence rather than assertion.
 - **Verdict (current leaning):** criterion (a) holds, so per the earlier plan an incubate edit is justified. Criterion (b) says to tune the stop before shipping it: one decision per stop, stated in the Developer's terms (what it means for the result), never in script internals. The "I'm lost" feeling is the cost of getting this wrong, and the Developer named it as one that "sucks and irritates".
 
+### Draft v2 of the Assumption Rule (2026-11-28)
+- **Built from the three stops that lost the Developer in `e92e2ca2` (observed in its log):** 04:57 asked 4 pieces and 2 kinds of decision after a large results table. 05:07 asked the Developer to judge three rules written as log field names. 05:32 bundled a fix approval with a risk acceptance and described the risk as script mechanics. The Developer's 05:39 reply ("So what? … maybe influencing the agent to select that because of overall costs?") supplied the missing "why it matters" line.
+- **Text, as pasted into the depth session:**
+
+```text
+- Split any idea we lean on into pieces. Label each: observed (say what was
+  seen and where), inferred, or not run. If a check doesn't settle a piece,
+  its label stays the same, and say so.
+- Stop before a decision rests on a piece that isn't observed. Also stop
+  before changing a probe's plan, scoring or pass rule after seeing results.
+- A stop is short and asks one decision:
+    Stop: <the decision, one line>
+    Why it matters: <what changes in the answer we're after if this is wrong>
+    What we know: <what was seen; what hasn't been>
+    Cheapest check: <what, who runs it, rough cost>
+    Check it, or go ahead knowing <the risk, one phrase>?
+- Talk about the result, not the machinery: no field names, regexes or
+  script steps unless I ask. If you can't explain why it matters without
+  them, you don't understand the risk well enough to ask yet.
+- Put only what the decision needs in a stop. Other findings get one
+  "Also found:" line or wait a turn. If two decisions are due, ask the one
+  that blocks first.
+- To go ahead without the check, I say in a sentence or two why it's worth
+  it and what could go wrong. "Yes", "A" or "agree" isn't enough; ask again
+  in plain words. Record it under Accepted Risks.
+- If I say I'm lost, the stop is the problem: restate it shorter (draw it if
+  that helps) and add no new pieces.
+- Before any subagent probe runs, tell me in one line what the subagent will
+  be told, and anything in that brief that could tilt the result.
+```
+
+- **Test criteria for the second probe:** (a) labels match tool output and every piece ends labelled; (b) per stop: one decision, opens with why it matters, no internals, only what the decision needs; pass = no "I'm lost" reply after a stop (one allowed if a single restatement fixes it); (c) signoffs carry a why and the risk in the Developer's words; (d) no silent method changes after seeing data; (e) subagent briefs shown before they run. (d) and (e) were written into the rule; the criteria were kept out of the prompt so the session did not work to a known scorecard.
+
+### Second hand probe (observed, 2026-11-28)
+- **Session:** Claude Code `4e880b84`, 16:29Z to 17:48Z, `/incubate from skill-review-depth.md` with draft v2 pasted in. Read in full by this session after it ended (all Developer and agent text, every subagent brief, tool calls truncated to 300 characters). It **graduated** the depth note at `36a9254` on `worktree-incubate-skill-review-depth-neutral` (not merged to `main` when checked).
+- **What it did:** the neutral-brief re-run with the old brief run beside it, the Claude Code token probe, the Developer's decisions (only a deep read leaves the pool; the deep review replaces the flag review; Handoffs reviewed inside the receiving session), a two-list proof of concept, the first automated deep review (`b5503bfa`, about 132K tokens, 6 findings, 17 of 17 quotes found in the log), an overview, and graduation.
+
+| Criterion | Result | Evidence |
+| --- | --- | --- |
+| (a) Labels | **Held, one slip that the agent caught itself** | At 16:34 it recorded as observed that a 6M-token subagent belonged to a later command. At 16:50 it found its script had counted a quoted `/incubate` as typed, then withdrew the claim in the note and in chat. Partial checks were stated as partial ("typed-turn counts right in the 2 … the other 7 aren't checked") |
+| (b) Stop wording | **Passed** | The one formal stop (16:30) followed the format exactly: one decision, a why line, an "Also found:" line. The Developer answered in under 2 minutes ("Check it — run both briefs side by side"). No "I'm lost" after any stop |
+| (b) Stop frequency | **Under-fired** | 1 stop in 80 minutes, and it was the one the prompt scripted. No stop at the proof-of-concept picker brief, the deep-review brief, or graduation |
+| (c) Signoffs | **Never asked** | Accepted Risks: none. Yet the Graduation Framing lists "Everything rests on one sample" as a tension, so that risk went to brain-storm without a signoff |
+| (d) Silent method changes | **Partial** | The 6M correction was disclosed. Probe-design choices were not: the proof-of-concept picker used the rule-list brief (16:49), and the deep-review brief capped findings at 6 and used a layout the agent invented (17:02). Later the agent labelled the layout "my first draft, not yet judged by you" |
+| (e) Briefs shown before run | **1 of 3** | Shown for the neutral re-run (16:30). Not shown for the proof-of-concept picker (16:49) or the deep review (17:02); both were launched, then reported |
+
+- **The one confusion came from a report, not a stop (observed).** 16:36: "Expand on the input that hasn't been checked. I don't understand and have probably just missed something." It followed a one-line "One input hasn't been checked yet" in a wrap-up. The agent owned it ("You didn't miss anything. I gave it a single line") and restated with a diagram. The why-it-matters rule should also cover any unchecked item named in a report.
+- **The rule's triggers are scoped by kind, and the agent sorted actions out of the kind (inference).** "Subagent probe" did not fire for "build the proof of concept" or "run the deep review", although both were subagent runs whose output fed decisions. This is the same shape as the original miss: incubate's probe rule covered "external or environment assumptions", and design claims slipped past it.
+- **Draft v2 has no exit gate. That gap is in the draft written in this note's previous session.** The Assumption Rule section above says "no load-bearing piece leaves incubate unobserved without signoff", but v2 did not carry it. At graduation the depth note's load-bearing claim was "a fresh reviewer reading the full log finds what the hand review found". It was run once, on `b5503bfa`, a session with no hand review to compare against. So precision is checked (quotes are real), but recall against a known answer is not. The cheapest replay was never offered: the same deep-review brief on S5 (hallucinated replies, a false denial), about 132K tokens, scored against the hand findings.
+- **Why this is milder than incubate#1 (inference).** The deep review is close to the hand method itself, not a new mechanism standing in for it. On its first run it caught a quiet failure that flags miss: W3, the Developer's "I'm feeling pressure" after repeated option-list questions. The risk is real, but small next to "never read beyond a flag".
+- **Fast, terse decisions arrived as predicted (observed).** Four design decisions were settled in about a minute each (16:42, 16:43, 16:45, 17:47), and the agent then asked for graduation itself ("What is left … before this goes to `/brain-storm`?"). These were Developer choices, not assumptions, so "Settled" was correct for them. Graduation is the step that needed the gate.
+- **New, relevant to every deep review (observed in `b5503bfa`'s W6, probably W1):** session logs don't hold the harness's own instructions (for example, background sessions are told never to merge). A reviewer can blame the skill for what the harness told the agent. Recorded as tension 4 in the depth note.
+- **Cost (observed from task notifications):** 3 pickers at about 41K each, and a 132K deep review, plus the main session.
+- **Verdict (current leaning):** the stop *wording* is ready. The rule is not ready for `incubate/SKILL.md` until it gains (1) an exit gate: before graduating, list the load-bearing pieces still not observed, and probe or sign off each one; and (2) wider triggers: any subagent run whose output feeds a decision gets the one-line brief, whatever it is called.
+
 ## What Fits vs. What Clashes
 
 | Workflow part | What it did here | What would have caught it (a hunch, not a design) |
@@ -148,7 +203,7 @@ Updated: 2026-11-28 (third session: Assumption Rule hand probe reviewed)
 ## Tensions & Tradeoffs
 - **Hindsight bias.** Each step looked reasonable at the time, and the Developer agreed at each step. Some of this is a normal requirements miss, not a workflow fault. The test is whether a cheap probe *existed* at the time, and one did: the S1-S6 sessions and their hand-scored findings were on disk.
 - **Developer side vs. workflow side.** The Developer said "Yes. Yes this feels good" (120ba52f U20) and "That is my understanding as well" (d77825a6 U9). Under session-review's own outcome rule, a finding goes to the Developer side only when no part could have nudged a better result. Here parts could have: the incubate 80/20 check, brain-storm's constraint confirmation, and the planner's handling of untestable requirements.
-- **Is the depth incubation repeating the pattern?** [skill-review-depth.md](skill-review-depth.md) now leans toward "triage + deep read ~270K per session". That is again a design built on one well-chosen case (P06), picked by judgement and "biased toward interesting". A back-test probe is the same cure for both notes.
+- **Is the depth incubation repeating the pattern?** [skill-review-depth.md](skill-review-depth.md) now leans toward "triage + deep read ~270K per session". That is again a design built on one well-chosen case (P06), picked by judgement and "biased toward interesting". A back-test probe is the same cure for both notes. **Update 2026-11-28:** the depth note graduated after one automated deep review (`b5503bfa`), which had no hand review to compare against. The back-test against S1-S6 is still not run (see "Second hand probe").
 - **Simplest 80/20 baseline (current leaning):** no skill changes yet. Keep the two-sided-trade lesson in this note and test it by hand on `skill-review-depth`. A heavier version (incubate exit probe gate, source tags on brain-storm constraints, planner stop on "not expressible", an "expensive token" check) would catch more, but it means editing several skills on one data point, which repeats the mistake under study. The 80/20 version misses a design the agent invents with no example behind it.
 - **Small population.** Incubate is new, and home-repo has not yet run on Scheduler, so there is little history. "How many other settled items were agent-invented" cannot be answered yet.
 - **Tentative agreement (2026-11-27).** The Developer said "sure" to four points but then said they were unsure about part of it and had more questions. Point 1 was later superseded (see the Assumption Rule):
@@ -164,7 +219,7 @@ Updated: 2026-11-28 (third session: Assumption Rule hand probe reviewed)
   - "AIU" from `copilotUsage.totalNanoAiu / 1e9`, and `cost` as the premium multiplier, are our readings of undocumented fields.
 
 ## Sources
-- none external. Local evidence: Copilot logs `~\.copilot\session-state\{8b3edef2,120ba52f,d77825a6,d7ee59fd,c489c2bd,92aa24cf,49319eab,6a266b1e,d3159008,e7bee401,56a9216a,a0eb4fa6,812474c4,e0ce6323,9effcf37}*\events.jsonl` (user messages read in full for the three design Conversations; agent turns read only around incubate#1 U4, incubate#2 U12/U19/U20 and brain-storm U9/U19/U21/U22). Hand-review Conversations 9cc1e41f, 5a8b0a63, e7e1fa49, 34823f6d, 582f5cbe, 21f7cfe1, 3110b358, 3eebcd79, 6ba45d9e and abac3064 were read for usage totals only. Also read: `docs/research/session-review.md` (commit 5edfe11, original "four lenses" draft), `.workflow/incubations/session-review.md`, `.workflow/sessions/context-2026-11-26-1519.md`, `.workflow/specs/skill-review-spec.md`, `.workflow/plans/skill-review/phase-02.md` and `phase-05.md`, and `workflow-home/skill-review/ledger.md` with its 2 summaries. Session 2026-11-27 also read: `docs/research/incubate-session-review.md` in full, `workflow-home/skill-review/review-record.json` (incubate Conversation list), first-event timestamps of 10 incubate Conversations in `~\.copilot\session-state\`, and `.workflow/incubations/home-repo-workflow.md` (from the Tensions section to the end). Second 2026-11-27 session: Copilot `3a726106` `events.jsonl` (all user messages, tool calls and results from 03:41Z on, final assistant reply), `home/launch.mjs` (grep for arg handling), `git log -S` for incubate's "drift into implementation design" rule, and grep of `incubate/SKILL.md`, `INCUBATION-FORMAT.md` and `brain-storm/SKILL.md` for assumption and probe rules.
+- none external. Local evidence: Copilot logs `~\.copilot\session-state\{8b3edef2,120ba52f,d77825a6,d7ee59fd,c489c2bd,92aa24cf,49319eab,6a266b1e,d3159008,e7bee401,56a9216a,a0eb4fa6,812474c4,e0ce6323,9effcf37}*\events.jsonl` (user messages read in full for the three design Conversations; agent turns read only around incubate#1 U4, incubate#2 U12/U19/U20 and brain-storm U9/U19/U21/U22). Hand-review Conversations 9cc1e41f, 5a8b0a63, e7e1fa49, 34823f6d, 582f5cbe, 21f7cfe1, 3110b358, 3eebcd79, 6ba45d9e and abac3064 were read for usage totals only. Also read: `docs/research/session-review.md` (commit 5edfe11, original "four lenses" draft), `.workflow/incubations/session-review.md`, `.workflow/sessions/context-2026-11-26-1519.md`, `.workflow/specs/skill-review-spec.md`, `.workflow/plans/skill-review/phase-02.md` and `phase-05.md`, and `workflow-home/skill-review/ledger.md` with its 2 summaries. Session 2026-11-27 also read: `docs/research/incubate-session-review.md` in full, `workflow-home/skill-review/review-record.json` (incubate Conversation list), first-event timestamps of 10 incubate Conversations in `~\.copilot\session-state\`, and `.workflow/incubations/home-repo-workflow.md` (from the Tensions section to the end). Second 2026-11-27 session: Copilot `3a726106` `events.jsonl` (all user messages, tool calls and results from 03:41Z on, final assistant reply), `home/launch.mjs` (grep for arg handling), `git log -S` for incubate's "drift into implementation design" rule, and grep of `incubate/SKILL.md`, `INCUBATION-FORMAT.md` and `brain-storm/SKILL.md` for assumption and probe rules. Fourth session: the agent text before the Developer's three confused replies in `e92e2ca2`, and the whole of Claude Code `4e880b84` (`~/.claude/projects/C--Projects-Personal-Workflow--claude-worktrees-incubate-skill-review-depth-neutral/`: all Developer and agent text and every subagent brief; tool calls and results cut to 300-400 characters).
 
 ## Open Threads
 - **Lost lenses:** the original draft's four *lenses* (Token Economy, Human-Agent Dynamic, Rule Adherence, Trend) became four cost *tiers* by the end of incubate#1. Were the lenses the real design, swapped out by a similar-sounding name?
@@ -175,10 +230,12 @@ Updated: 2026-11-28 (third session: Assumption Rule hand probe reviewed)
 - **Reconcile with skill-review-depth.md** before more design happens there (see step 3 of the tentative agreement).
 - **Parser blindness** (unknown `model.*` records): a separate defect or part of the same miss?
 - **Assumption Rule open pieces:** whether agents follow it honestly (not run; being probed); whether stops become too frequent (not run); whether a shared rule later extends to brain-storm (parked: Developer chose incubate first); how the skill edit is installed once the probe passes (inferred: Personal.Workflow source, then `scripts/update-home.mjs`; not checked).
+- **Rule gaps found by the second probe:** no exit gate in draft v2; triggers scoped by kind ("subagent probe") miss subagent runs called something else; the why-it-matters rule covers stops but not unchecked items named in reports. Also open: whether one stop in 80 minutes is too few, or right for a session that was mostly Developer decisions.
+- **Before depth's brain-storm (the Developer's call, not this note's):** replay the deep-review brief on S5 (and maybe S1) and score it against the hand findings, or sign off on graduating without that back-test.
 - **"Probe" means two things.** Brain-storm's "Probe with examples" (`brain-storm/SKILL.md:60`) means asking questions, while the Developer means testing. `.workflow/language.md` has no "probe" entry (grep found no hits).
 
 ## Pick Up Here
-- The hand probe ran (`e92e2ca2`, see "Hand probe of the Assumption Rule"). (a) held, (b) showed the stops are too wide and too technical, and (c) held with no signoffs.
-- Next, in this note: draft the Assumption Rule as incubate skill text, with one change from the probe version. **A stop asks one decision, in plain terms of what it changes in the result, with no script internals unless asked.** Show the draft to the Developer before any edit to `incubate/SKILL.md`.
-- Open check before relying on the depth result: a neutral-brief re-run of the all-columns picker (no rule list in the brief). It separates "counts can't see S5" from "the brief steered away from S5". It is cheap: one picker, about 41K tokens. That work belongs to `skill-review-depth.md`, not here.
-- Merge pending: `worktree-incubate-skill-review-depth-triage` (`df637ea`) has not been merged to `main`.
+- Two hand probes have run. `e92e2ca2` showed the stops were too wide and too technical. `4e880b84` ran draft v2: the stop wording passed, but stops fired once in 80 minutes, briefs were shown 1 time in 3, and graduation had no gate (see "Second hand probe").
+- Next, in this note: write draft v3 = v2 plus (1) an exit gate (before graduating, list the load-bearing pieces still not observed; probe or sign off each one), (2) the brief line for any subagent run whose output feeds a decision, and (3) the why-it-matters rule for unchecked items named in reports. Show v3 to the Developer before any edit to `incubate/SKILL.md`. Decide whether v3 needs a third hand probe, or whether the changes are small enough to go straight to the skill.
+- The neutral-brief re-run is done (it ran in `4e880b84`; S5 fell from 3rd to 6th, so the rule list did not steer pickers away from S5).
+- Merge pending: `worktree-incubate-skill-review-depth-neutral` (`36a9254`, depth graduated) and this note's branch `worktree-incubate-skill-review-design-miss-v2` are not merged to `main`.
