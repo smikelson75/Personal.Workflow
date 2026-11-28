@@ -89,13 +89,14 @@ Updated: 2026-11-28
 - **Cost vs. thoroughness:** about 270K tokens per deep read means selection decides the value.
 - **Counts vs. meaning:** triage is cheap and repeatable but sees only loud failures. Quiet failures need someone to read what was said, either the Developer's memory or a model.
 - **Two lists may show the same sessions (inferred).** The pickers' reasons leaned on output volume, so the triage list and the token list probably overlap. The random option is what reaches sessions that look normal.
-- **Already reviewed is not recorded in one place (inferred).** Hand reviews live in `docs/research/` and incubation notes; `skill-review`'s Ledger holds Positions for its own reviews only.
+- **"Reviewed" has two meanings; only one counts (Developer, 2026-11-28).** `skill-review`'s central record already covers both harnesses (92 conversations) and marks all 10 Copilot `incubate` sessions, S5 included, as reviewed, but only at skim depth (observed). Read as "already reviewed", it would empty the pool. Developer's rule: **only a deep read takes a session out of the pool.** Flag-review observations have limited use; lighter reviews are out of scope.
+- **One store, filled by a setup step (Developer's proposal).** Reuse that central record and add how deep each review went. A one-time setup step matches the old hand reviews (`docs/research/`, incubation notes) to sessions and marks them deep; every later deep read marks its session. No second store. The match is observed for 8 sessions (S1–S6 plus `8b3edef2`, `120ba52f`); the rest not run. Whether the record takes a depth mark without other changes: inferred.
 - **Privacy vs. evidence:** quotes and paths are the evidence.
 - **One session vs. trend:** a deep read finds problems; a tracker shows whether fixes held.
 - **Simplest 80/20 baseline:** the Developer's proposal is already close to it: two top-3 lists, a pick or random, then one deep read. The heavier version would add automatic selection rules; the probe gives no evidence that they would beat a random pick.
 - **Assumptions to verify:**
   - Claude Code logs carry per-use token counts (observed, 11 of 11 uses; subagents split by start time in 6 of 6). Comparable to Copilot's on one scale: inferred, consistent with 8 of 10 Copilot sessions.
-  - "Already reviewed for this skill" can be listed from the Ledger plus a hand-review list. Not run.
+  - Every old deep review can be matched to a session in the setup step. Observed for 8; the rest (e.g. P06 `pull-work`) not run.
   - Excluding reviewed sessions would have surfaced S5: in the all-columns ranking, S5 is first once S1 and S2 are removed (observed ranking; the exclusion is inferred). By tokens it would not be in the top 3 (S5 main input 1.62M; the top 3 were S6 4.35M, `5f979475` 3.38M, S1 2.61M; observed in the first triage run, whole-log window, Copilot only).
   - The `skill-review` use window should end before a resumed session's tail. Not decided.
   - Copilot runs no `preToolUse` hooks inside subagents. Needs a probe.
@@ -113,4 +114,4 @@ Updated: 2026-11-28
 
 ## Pick Up Here
 - The token probe is done (Claude Code per-use tokens observed). The neutral-brief re-run did not rescue S5, so the "counts see only loud failures" finding stands.
-- Next: build a read-only proof of concept of the two-list picker for `incubate` across Copilot (10 uses) and Claude Code (11 uses). One input is still not run: the list of sessions already reviewed (hand reviews in `docs/research/` and incubation notes, plus the Ledger). Then show the Developer the two top-3 lists with "why picked" and the "random" option, and decide whether to graduate to `/brain-storm`.
+- Next: build a read-only proof of concept of the two-list picker for `incubate` across Copilot (10 uses) and Claude Code (11 uses). Leave out only deep-read sessions: by hand for now (S1–S6, `8b3edef2`, `120ba52f`), standing in for the setup step. Then show the Developer the two top-3 lists with "why picked" and the "random" option, and decide whether to graduate to `/brain-storm`.
