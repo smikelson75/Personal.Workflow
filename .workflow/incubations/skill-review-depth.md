@@ -64,6 +64,24 @@ Updated: 2026-11-28
 - **Confusion scan (observed):** 29 pre-registered pushback phrases over typed user messages in the same 10 sessions. S5 got 0 hits; only S6 got 1. The Developer did flag S5 in chat ("Where these questions for me?", per the review), but in their own words, which a fixed list cannot predict.
 - Probe scripts and tables were throwaway, kept only in the session's job temp folder.
 
+### 2026-11-28 (later) neutral-brief re-run and Claude Code token probe
+- **Old picker brief (observed in last session's transcript):** it listed incubate's rules, including "avoid multiple-choice forms (`ask_user`)".
+- **Side-by-side re-run (observed):** same all-columns table, same pass rule, two fresh Sonnet pickers. The Developer chose to re-run the old brief alongside the neutral one, so one run's noise could be seen.
+
+  | Brief | Top 3 | S5 rank | Pass |
+  | --- | --- | --- | --- |
+  | Old (last session) | S1, S2, S5 | 3rd | no |
+  | Old (re-run today) | S1, S2, S5 | 3rd | no |
+  | Neutral (no rule list) | S1, S2, S6 | 6th, below two decoys | no |
+
+  - The old brief gave the same order twice (observed, 2 runs). The neutral brief ran once.
+  - "The rule list steered pickers away from S5" is not supported. Without it S5 fell from 3rd to 6th (observed, one run). Inferred reason: rules such as "answer the developer's questions" gave S5's numbers a meaning; without them the picker ranked by volume.
+  - The neutral picker still led both top-2 reasons with the form counts, which it was never told were banned. The pull to S1 and S2 comes from the table, not the brief.
+- **Claude Code per-use tokens (observed):** 11 Claude Code transcripts ran `/incubate`. Every assistant reply carries input, cache-write, cache-read, output and thinking tokens and the model. One reply is logged once per content block, so it must be counted once per reply. A per-reply skill tag exists but marks only some replies of a use, so it is not a use boundary.
+- **Use window in Claude Code (observed):** a use starts at the typed `/incubate` and ends at the next typed command; 3 transcripts held a second command, the rest ran to end of log (same tail risk as Copilot).
+- **Subagents (observed):** stored in separate files per session. Matching each file's start time to the use window split them cleanly in all 6 sessions that had any. It mattered: in one session the `incubate` use lasted 1 minute and a 6M-token subagent belonged to the next command.
+- **Comparing with Copilot (inferred, consistent with 8 of 10 sessions):** Copilot's input total never fell below its cache reads plus cache writes on any of 266 records, so it appears to include both, as the Claude Code sums do. 2 sessions not checked (script stopped on a record without usage).
+
 ## Accepted Risks
 - none. No risk was signed off this session. The use-window tail risk (rule (b) above) was tested by the drop-time and drop-token column sets instead of being accepted: dropping time did not change the top 3.
 
@@ -76,7 +94,7 @@ Updated: 2026-11-28
 - **One session vs. trend:** a deep read finds problems; a tracker shows whether fixes held.
 - **Simplest 80/20 baseline:** the Developer's proposal is already close to it: two top-3 lists, a pick or random, then one deep read. The heavier version would add automatic selection rules; the probe gives no evidence that they would beat a random pick.
 - **Assumptions to verify:**
-  - Claude Code logs carry per-use token counts comparable to Copilot's (needed for List 2 across both harnesses). Not run.
+  - Claude Code logs carry per-use token counts (observed, 11 of 11 uses; subagents split by start time in 6 of 6). Comparable to Copilot's on one scale: inferred, consistent with 8 of 10 Copilot sessions.
   - "Already reviewed for this skill" can be listed from the Ledger plus a hand-review list. Not run.
   - Excluding reviewed sessions would have surfaced S5: in the all-columns ranking, S5 is first once S1 and S2 are removed (observed ranking; the exclusion is inferred). By tokens it would not be in the top 3 (S5 main input 1.62M; the top 3 were S6 4.35M, `5f979475` 3.38M, S1 2.61M; observed in the first triage run, whole-log window, Copilot only).
   - The `skill-review` use window should end before a resumed session's tail. Not decided.
@@ -94,4 +112,5 @@ Updated: 2026-11-28
 - `pull-work` tuning from the P06 deep review.
 
 ## Pick Up Here
-- Build a read-only proof of concept of the two-list picker for `incubate`. First probe the one unobserved input it needs: do Claude Code `incubate` logs give per-use token counts? Then show the Developer the two top-3 lists with "why picked" and the "random" option, and decide whether to graduate to `/brain-storm`.
+- The token probe is done (Claude Code per-use tokens observed). The neutral-brief re-run did not rescue S5, so the "counts see only loud failures" finding stands.
+- Next: build a read-only proof of concept of the two-list picker for `incubate` across Copilot (10 uses) and Claude Code (11 uses). One input is still not run: the list of sessions already reviewed (hand reviews in `docs/research/` and incubation notes, plus the Ledger). Then show the Developer the two top-3 lists with "why picked" and the "random" option, and decide whether to graduate to `/brain-storm`.
