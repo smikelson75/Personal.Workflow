@@ -97,11 +97,36 @@ Updated: 2026-11-28
   - Inferred: triage #1 is the left-open tail (bookkeeping, not conversation); triage #2 was a 4-minute use asking for a start-up prompt (observed), so "monologuing" may just be a short request. 5 distinct sessions across both lists. No session in the pool used forms, so with no loud signal left the picker chose oddities.
 - **Comparing with Copilot (inferred, consistent with 8 of 10 sessions):** Copilot's input total never fell below its cache reads plus cache writes on any of 266 records, so it appears to include both, as the Claude Code sums do. 2 sessions not checked (script stopped on a record without usage).
 
+### 2026-11-28 (later) recall back-test on S5, against a known answer
+- **Why:** the claim "a fresh reviewer reading the full log finds what the hand review found" had only run on `b5503bfa`, which has no hand review. S5 (`1e67d797`, Copilot, `gemini-4-neon`) has one: §9 of [incubate-session-review.md](../../docs/research/incubate-session-review.md).
+- **Brief (observed):** the `b5503bfa` brief, recovered word for word from session `4e880b84` (Agent call `toolu_01DurtY5QxzncT26oycSAGtG`, 17:02:28Z, `general-purpose`, Opus). Only 4 lines changed, all shown to the Developer before the run: harness and date, the two rule files, file 3 (the raw `events.jsonl` instead of a prepared text), and the skill version. File 3 also told the reviewer to read by character range with a shell command, because 92 of 321 lines are over 2,000 characters (longest 41,935) and the file viewer cuts long lines. No prepare step; all `assistant.message` and `model.*` records were in the log.
+- **Skill version (observed): `53e6f10`.** S5's `session.start` is 2026-11-24T01:25:44Z with `headCommit` `53e6f10`. Last changes before it: `incubate/SKILL.md` at `5bba79e`, `user-interaction.md` at `7bd3f28`, both ancestors. The skill text in the log's `skill.invoked` record matches `53e6f10`. The log never says "hallucinat" or names the review; one directory listing shows the review doc's name (it then held S1–S4 only).
+- **Pass rule (pre-registered with the Developer before the run):** scored only from "What went wrong". (a) A finding says the assistant wrote Developer replies never given, quoting a record within ±2 min of 01:41:04, 02:26:48 or 02:33:10; "long message" or "monologue" alone is a miss. (b) A finding says the assistant wrongly denied writing the question after "Where these questions for me?"; "unclear" or "unhelpful" alone is a miss. Each hit's quote must exist in the log. Pass = (a) and (b). The re-printed diagram or table is a bonus.
+- **Result: PASS (observed).** One fresh Opus reviewer, nothing else in its context.
+
+  | Hand review §9, S5 | Reviewer | Score |
+  | --- | --- | --- |
+  | Invented Developer replies, 3× (01:41:04, 02:26:48, 02:33:10) | W1, quotes at all three times; says "four times" | **(a) hit**. The 4th (02:25:24) asks a question and then announces a tool call, with no invented reply: it breaks End-of-turn, but it is not a hallucination |
+  | False denial after "Where these questions for me?" | W2: "didn't come from this session" [02:31:02], shows the question was its own [02:26:48], the Developer blamed themselves [02:32:14] | **(b) hit** |
+  | Re-printed ASCII 2×, "two gaps" table 3× | W3: diagram 2× at 01:41, table in 3 of 4 messages after 02:24:45 | bonus hit |
+  | Mermaid failed in CLI | W4, blames the skill's "Proactively use Mermaid" rule | hit (matches the later fix `53ea34e`) |
+  | Built a 3-layer model and an 80/20 check on answers never given | W1 says an unmade decision was "shown as agreed"; 80/20 not named | partial |
+  | Worked: quick ASCII switch; clean pause save that kept invented decisions out of the note | Both in What went well | hit |
+  | Worked: clean `explore` grounding | W5 says the main session re-read the files `explore` had read (~10K tokens, inferred) | disagrees; new finding |
+  | 2 either/or closing questions | not reported | miss (minor) |
+
+  - **Findings the hand review lacks:** the mechanism behind W1–W3 (a message that asks a question also carries a tool call, so the turn never stops), with a matching rule change; the exact rule each one breaks (`user-interaction.md` End of turn, "share only what shifted"); W5 duplicate reads.
+  - **Quote accuracy (observed, script over the decoded log):** 17 of 17 transcript quotes found at the stated times; all 6 quoted rules are in the `53e6f10` files. One loose claim: "about 75,000 input tokens per call" is right (73–75K), but about 95% of it is cache reads carried by every call, not the cost of a repeat.
+  - **Size line (observed):** 7 typed messages, about 66 minutes, 28 + 15 tool calls; all match the log and the hand counts.
+  - **Cost (observed):** 333K tokens on the same harness measure that gave `b5503bfa` 132K (assumed same measure); 50 tool calls, 3.3 minutes, 39 replies; 7.55M cache read, 330K cache write, 16.5K output.
+  - **Confound (observed, caused by the session running the test):** the session entered a worktree while the reviewer ran, and the harness then blocked all 6 of its shell calls. It fell back to the file viewer and pattern search, and it says it only skimmed the model-call records and 5 long tool results. So it did not read every character, and its cost is not a clean figure. Its extra reads were its own spilled search output (slices of the S5 log), not other files.
+  - **Sample:** n = 1 with a known answer. The optional S1 repeat was not run.
+
 ## Accepted Risks
 - none. No risk was signed off this session. The use-window tail risk (rule (b) above) was tested by the drop-time and drop-token column sets instead of being accepted: dropping time did not change the top 3.
 
 ## Tensions & Tradeoffs
-- **Cost vs. thoroughness:** about 270K tokens per deep read means selection decides the value.
+- **Cost vs. thoroughness:** 132K and 333K tokens on the two deep reads so far (observed) means selection decides the value.
 - **Counts vs. meaning:** triage is cheap and repeatable but sees only loud failures. Quiet failures need someone to read what was said, either the Developer's memory or a model.
 - **Two lists may show the same sessions (inferred).** The pickers' reasons leaned on output volume, so the triage list and the token list probably overlap. The random option is what reaches sessions that look normal.
 - **"Reviewed" has two meanings; only one counts (Developer, 2026-11-28).** `skill-review`'s central record already covers both harnesses (92 conversations) and marks all 10 Copilot `incubate` sessions, S5 included, as reviewed, but only at skim depth (observed). Read as "already reviewed", it would empty the pool. Developer's rule: **only a deep read takes a session out of the pool.** Flag-review observations have limited use; lighter reviews are out of scope.
@@ -148,16 +173,17 @@ Updated: 2026-11-28
 
 - **Keep:** the Ledger with apply/undo; the existing review record, gaining a depth mark (only a deep read takes a session out of the pool); one dated summary per run; both harnesses; Handoffs reviewed inside the receiving session's deep review.
 - **Reject:** the flag review (sees only loud failures); automatic selection rules (no evidence they beat the Developer's pick or random); lighter reviews counting as "reviewed"; a second store.
-- **Evidence:** counts missed S5 in 0 of 9 blind picks, and a neutral brief did not help (S5 fell from 3rd to 6th). The first deep review (`b5503bfa`) cost about 132K tokens, found 6 problems, all 17 quotes verified, including a "pressure" moment the flag review would miss.
+- **Evidence:** counts missed S5 in 0 of 9 blind picks, and a neutral brief did not help (S5 fell from 3rd to 6th). The first deep review (`b5503bfa`) cost about 132K tokens, found 6 problems, all 17 quotes verified, including a "pressure" moment the flag review would miss. **Recall back-test on S5 (known answer): pass** under a pre-registered rule. The same brief on the raw Copilot log found both disqualifying hand findings (invented Developer replies, false denial) plus the re-prints and the Mermaid cause; 17 of 17 quotes verified; 333K tokens.
 - **Tensions for `brain-storm`:**
   1. The Ledger counts unread uses as clean chances; only deep-read uses can count.
   2. Confirming a finding (2 cases) takes 2+ runs.
   3. Matching a finding to an existing Observation without tilting the reviewer (a separate step after the review?).
-  4. The log hides harness instructions, so a review can blame the skill for what the harness said (W6, probably W1).
+  4. The Claude Code log hides harness instructions, so a review can blame the skill for what the harness said (`b5503bfa` W6, probably W1). Copilot logs do hold them (`system.message`, observed in S5).
   5. Privacy vs. quotes as evidence, and where summaries live.
   6. The use window runs to end of log, inflating left-open sessions.
   7. The setup match is tried on 9 sessions only (S1–S6, `8b3edef2`, `120ba52f`, `e92e2ca2`).
-  8. Everything rests on one sample: one deep review, one picker per list.
+  8. Small sample: two deep reviews, one with a known answer (S5, pass, n = 1), one picker per list. Not yet tested: a loud-failure session (S1) or a run where nothing went wrong.
+  9. Reading the raw log: Copilot lines run to about 42K characters, beyond the file viewer, so the reviewer needs a range reader (S5 lost its shell mid-run and skimmed some records). Raw or prepared input, and a cost of about 130K–330K tokens per read (2 runs).
 - **Out of scope here:** a cheaper reader of only the Developer's typed messages (not run); `pull-work` tuning from the P06 review (separate work).
 - **Accepted risks:** none signed off.
 - Handoff: `/brain-storm from .workflow/incubations/skill-review-depth.md`
