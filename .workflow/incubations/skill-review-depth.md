@@ -13,7 +13,7 @@ Updated: 2026-11-28
 - **What was lost was thoroughness:** a full read of both sides of the log, against the skill's own rules, with quotes and timestamps as evidence, and a tracker across sessions.
 - **Our mission's own token definition favours depth.** Useful tokens are the ones that change decisions, not the cheapest ones.
 - **Counts catch loud failures, not quiet ones (tested 2026-11-28, see Evidence).** Triage from counts and sums reliably points at sessions that failed loudly (forms, volume, errors). It did not put S5 (hallucinated user replies, a false denial) in the top 2 on any column set. A hallucination lives in what was said; no count or fixed word list caught it.
-- **The deep review replaces today's `skill-review` pass; the flag review is dropped** (Developer, 2026-11-28). Today's pass also reviews the four Handoffs from flagged lines (observed in the skill file); whether the deep review takes that over is open.
+- **The deep review replaces today's `skill-review` pass; the flag review is dropped** (Developer, 2026-11-28). Today's pass also reviews the four Handoffs from flagged lines (observed in the skill file). **Handoffs become part of the deep review of the receiving skill's session** (Developer, 2026-11-28): the reviewer reads the artifact the session received next to how the session used it. Implications (inferred): a Handoff is reviewed only when its receiving session is picked, and `incubate` deep reviews have no incoming Handoff.
 - **Current leaning: the Developer picks, helped by two short lists and a random option** (the Developer's proposal, 2026-11-28). No perfect hallucination detector exists, so selection is shared with the Developer and with chance:
 
 ```text
@@ -44,7 +44,7 @@ Updated: 2026-11-28
 | Trend | Per-session tracker | Improved/Same with nothing to compare | Needs a tracker of some kind |
 | Flag review (4 flags, ±1 line) | None | Present | Drop; the deep review replaces it |
 | Ledger, apply/undo | None | Present | Keep |
-| Handoff pairs | None | Reviewed from flagged lines | Open: fold into the deep review or not |
+| Handoff pairs | None | Reviewed from flagged lines | Part of the receiving session's deep review |
 | Metrics (tokens, compaction, cost) | Hand-counted | Not read at all | Script it; it is also List 2 |
 
 ## Evidence Gathered
@@ -111,7 +111,7 @@ Updated: 2026-11-28
 - Proof of concept of the two-list picker (read-only, built on `skill-review prepare`): what the listing looks like for `incubate` across Claude and Copilot.
 - Should "random" draw from the two top-3 lists only, or from every unreviewed use? The probe suggests the quiet failures sit outside the loud top 3.
 - A model reading only the Developer's typed messages for confusion (cheaper than a full read). Not run.
-- Handoff restatements: a deep read that holds the artifact and the using conversation side by side.
+- Handoff restatements: settled as part of the receiving session's deep review; how big that makes a deep read is not measured.
 - How a deep read's findings feed a cross-session tracker like the old Signal Tracker.
 - `pull-work` tuning from the P06 deep review.
 
