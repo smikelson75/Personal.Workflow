@@ -13,6 +13,7 @@ Updated: 2026-11-28
 - **What was lost was thoroughness:** a full read of both sides of the log, against the skill's own rules, with quotes and timestamps as evidence, and a tracker across sessions.
 - **Our mission's own token definition favours depth.** Useful tokens are the ones that change decisions, not the cheapest ones.
 - **Counts catch loud failures, not quiet ones (tested 2026-11-28, see Evidence).** Triage from counts and sums reliably points at sessions that failed loudly (forms, volume, errors). It did not put S5 (hallucinated user replies, a false denial) in the top 2 on any column set. A hallucination lives in what was said; no count or fixed word list caught it.
+- **The deep review replaces today's `skill-review` pass; the flag review is dropped** (Developer, 2026-11-28). Today's pass also reviews the four Handoffs from flagged lines (observed in the skill file); whether the deep review takes that over is open.
 - **Current leaning: the Developer picks, helped by two short lists and a random option** (the Developer's proposal, 2026-11-28). No perfect hallucination detector exists, so selection is shared with the Developer and with chance:
 
 ```text
@@ -41,7 +42,9 @@ Updated: 2026-11-28
 | Checklist | The skill's own rules as hard signals | None; 4 generic flags | Restore rules-as-signals at the session's commit |
 | Evidence | Quotes, timestamps | ≤ 20-word STE, no quotes | Rethink the privacy trade; quotes were the evidence |
 | Trend | Per-session tracker | Improved/Same with nothing to compare | Needs a tracker of some kind |
-| Ledger, apply/undo, Handoff pairs | None | Present | Keep |
+| Flag review (4 flags, ±1 line) | None | Present | Drop; the deep review replaces it |
+| Ledger, apply/undo | None | Present | Keep |
+| Handoff pairs | None | Reviewed from flagged lines | Open: fold into the deep review or not |
 | Metrics (tokens, compaction, cost) | Hand-counted | Not read at all | Script it; it is also List 2 |
 
 ## Evidence Gathered
