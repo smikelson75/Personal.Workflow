@@ -2,7 +2,8 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: gate P09
+- Next: review P09
+- Review pending: S02, S03, S04, S05, S06, S07, S08, S09, S10, S11, S12
 - Tests locked: `f1e7fdd`
 - Oracle: `tests/skill-review`
 - Phase base: `eb96c87`
