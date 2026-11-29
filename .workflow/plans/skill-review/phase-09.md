@@ -252,7 +252,7 @@
 - **Goal:** `observation-review` counts a chance to recur for an installed change, settles a changed Cause as improved or unchanged, and starts a new Cause when an improved one recurs.
 - **Depends on:** S07
 - **Tier:** delegate - lifecycle rules fully listed
-- **Review:** none
+- **Review:** required - test literal in product code
 - **Scenarios:** fixture as S07; C03 is `changed`, `changeCommit: "aaaaaaa"`, in an install `contains` dated 1 h before `meta.start`, unless stated
   - R59-12: Given C03 asked, answer `no`, `chances: []`, then it stays `changed` with 1 chance
   - R58-40: Given 1 earlier chance and answer `no`, then `- C03 changed -> improved (2 clean chances)` and `fixes` holds `result: "improved"`

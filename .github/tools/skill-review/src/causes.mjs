@@ -70,8 +70,11 @@ function proposalsOf(observations, matches) {
 // The review's view of the Causes it touches: id -> {cause, ref, before, steps, why, counted}.
 function tracker() {
   const entries = new Map();
+  // improved Cause ID -> the one new Cause this review starts for it.
+  const followers = new Map();
   return {
     entries,
+    followers,
     of(cause, ref = cause.id, before = cause.state) {
       if (!entries.has(cause.id)) {
         entries.set(cause.id, { cause, ref, before, steps: [], why: null, counted: null, given: new Set() });
@@ -109,12 +112,41 @@ function resolveTraces(record, proposals, touched) {
       } else {
         const cause = record.causes.find((c) => c.id === match.match);
         if (!cause) throw new ReviewProblem(where, `unknown Cause ${match.match}`);
-        entry = touched.of(cause);
-        giveFields(cause, match, entry);
+        if (cause.state === 'improved') {
+          const sentence = trace.sentence;
+          entry = followerOf(record, cause, { part: cause.part, step: cause.step, sentence }, match, trace.ref, touched);
+          trace.origin = cause.id;
+        } else {
+          entry = touched.of(cause);
+          giveFields(cause, match, entry);
+        }
       }
       trace.cause = entry.cause;
     }
   }
+}
+
+// The new Cause a trace to an `improved` Cause starts: same part and step, the proposal's sentence, `follows`
+// the improved one. One per review and improved Cause; its outcome is the match's, else copied.
+function followerOf(record, improved, trace, match, ref, touched) {
+  const shared = touched.followers.get(improved.id);
+  if (shared) return shared;
+  const cause = newCause(idText('C', record.nextCause), trace, {
+    outcome: match.outcome ?? improved.outcome,
+    outcomeReason: match.outcomeReason ?? improved.outcomeReason,
+    fixType: match.fixType,
+    fixReason: match.fixReason,
+  });
+  if (!OUTCOMES.includes(cause.outcome)) throw new ReviewProblem(ref, 'new Cause needs outcome');
+  if (cause.outcome === 'no action' && !isText(cause.outcomeReason)) {
+    throw new ReviewProblem(ref, 'no action needs a reason');
+  }
+  cause.follows = improved.id;
+  record.nextCause += 1;
+  record.causes.push(cause);
+  const entry = touched.of(cause, ref, 'new');
+  touched.followers.set(improved.id, entry);
+  return entry;
 }
 
 // Sets the match fields a Cause has not got yet; the first match in W order that gives one supplies it.
@@ -152,7 +184,8 @@ function applyRechecks(record, rows, proposals, matches, touched) {
   return rows.map((row) => {
     const cause = record.causes.find((c) => c.id === row.id);
     if (!cause) throw new ReviewProblem(`recheck ${row.id}`, 'unknown Cause');
-    const entry = touched.of(cause);
+    // An improved Cause gets no count and no answer; a seen one starts its follower.
+    if (cause.state !== 'improved') touched.of(cause);
     const out = {
       id: row.id,
       answer: row.answer,
@@ -163,9 +196,20 @@ function applyRechecks(record, rows, proposals, matches, touched) {
       outcome: row.outcome,
     };
     if (row.effective === 'no') return out;
-    const blind = blinds.find((p) => p.traces.some((t) => t.cause.id === cause.id));
+    const blind = blinds.find((p) => p.traces.some((t) => t.cause.id === cause.id || t.origin === cause.id));
     if (!blind) {
-      proposals.push(recheckProposal(row, cause, matches, entry));
+      const target =
+        cause.state === 'improved'
+          ? followerOf(
+              record,
+              cause,
+              { part: cause.part, step: cause.step, sentence: cause.description },
+              matches?.causes?.[cause.id] ?? {},
+              `${row.label}.1`,
+              touched,
+            ).cause
+          : cause;
+      proposals.push(recheckProposal(row, target, matches, touched.of(target), cause.id));
       return out;
     }
     const o = blind.observation;
@@ -185,8 +229,8 @@ function applyRechecks(record, rows, proposals, matches, touched) {
 
 // The proposed W of a `seen` or `partial` Recheck answer with no blind Observation for its Cause.
 // The Cause's matches entry, when there is one, gives its outcome and fix fields.
-function recheckProposal(row, cause, matches, entry) {
-  const match = matches?.causes?.[cause.id];
+function recheckProposal(row, cause, matches, entry, matchId = cause.id) {
+  const match = matches?.causes?.[matchId];
   if (match !== undefined) {
     if (match.outcome !== undefined && !OUTCOMES.includes(match.outcome)) {
       throw new ReviewProblem(`matches ${cause.id}`, 'unknown outcome');
@@ -262,12 +306,59 @@ function recordObservations(record, proposals, meta, now, locate, touched) {
 const observationsOfCause = (record, cause) =>
   (cause.observations ?? []).map((id) => record.observations.find((o) => o.id === id)).filter(Boolean);
 
-// Applies Impact and state to a Cause that counted an Observation.
-function settle(record, entry) {
+const impactOf = (record, cause) => observationsOfCause(record, cause).map((o) => o.impact).reduce(higherImpact, null);
+
+// The time a Cause's change reached the Harness: its earliest install that contains the change commit, else
+// the tracker's commit time. Null without a change commit or a time.
+export function installedAt(record, cause) {
+  if (!cause.changeCommit) return null;
+  const installs = (record.installs ?? [])
+    .filter((i) => Array.isArray(i.contains) && i.contains.includes(cause.changeCommit))
+    .map((i) => Date.parse(i.at))
+    .filter((t) => !Number.isNaN(t));
+  if (installs.length) return Math.min(...installs);
+  const tracked = Date.parse(cause.trackerCommitAt ?? '');
+  return Number.isNaN(tracked) ? null : tracked;
+}
+
+// A review is a chance for a changed Cause when its change was installed before the reviewed Conversation started.
+const isChance = (record, cause, meta) => {
+  const at = installedAt(record, cause);
+  return at !== null && at < Date.parse(meta.start);
+};
+
+// A changed Cause: a counted Observation in a chance makes it unchanged and confirmed; a clean chance
+// (asked, answered no, nothing counted) is recorded, and the second makes it improved.
+function settleChanged(record, entry, meta, now, row) {
   const { cause, counted } = entry;
+  if (counted) cause.impact = impactOf(record, cause) ?? cause.impact;
+  if (!isChance(record, cause, meta)) return;
+  if (counted) {
+    cause.fixes = [...cause.fixes, { commit: cause.changeCommit, confidence: cause.confidence, result: 'unchanged', settledAt: now }];
+    cause.state = 'confirmed';
+    cause.changeCommit = null;
+    cause.trackerCommitAt = null;
+    cause.confidence = null;
+    cause.chances = [];
+    entry.steps = ['unchanged', 'confirmed'];
+    return;
+  }
+  if (row?.effective !== 'no') return;
+  cause.chances = [...cause.chances, { conversation: conversationKey(meta), answer: 'no', at: now }];
+  if (cause.chances.length < 2) return;
+  cause.state = 'improved';
+  cause.fixes = [...cause.fixes, { commit: cause.changeCommit, confidence: cause.confidence, result: 'improved', settledAt: now }];
+  entry.steps = ['improved'];
+  entry.why = '2 clean chances';
+}
+
+// Applies Impact and state to a Cause that counted an Observation.
+function settle(record, entry, meta, now, row) {
+  const { cause, counted } = entry;
+  if (cause.state === 'changed') return settleChanged(record, entry, meta, now, row);
   if (!counted) return;
   const all = observationsOfCause(record, cause);
-  cause.impact = all.map((o) => o.impact).reduce(higherImpact, null) ?? cause.impact;
+  cause.impact = impactOf(record, cause) ?? cause.impact;
 
   if (cause.state === 'dismissed') {
     if (STAYS_DISMISSED.includes(cause.dismissed?.reason)) return;
@@ -367,7 +458,8 @@ export function reviewRecord({ record: given, meta, observations, matches, reche
     rechecks = applyRechecks(record, rechecksOf(recheck, observations.length), proposals, matches, touched);
     recordObservations(record, proposals, meta, now, locate, touched);
     recordAnswers(touched, rechecks, meta, now);
-    for (const entry of touched.entries.values()) settle(record, entry);
+    const rowOf = new Map(rechecks.map((r) => [r.id, r]));
+    for (const entry of touched.entries.values()) settle(record, entry, meta, now, rowOf.get(entry.cause.id));
     for (const entry of touched.entries.values()) dismissNotRecurring(entry);
   } catch (err) {
     if (err instanceof ReviewProblem) return { problem: { where: err.where, problem: err.problem } };
