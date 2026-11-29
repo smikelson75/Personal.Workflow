@@ -34,13 +34,17 @@
 - `Conversation Log` - a Harness's local record of one Conversation (Copilot CLI `events.jsonl`, Claude Code project `.jsonl`).
 - `Skill Review` - the hand-run skill that reviews skill uses and Handoffs since the last run in a Project Repo and writes its records to the Home Repo. Code: `/skill-review`
 - `Apply Observation` - the hand-run skill in `Personal.Workflow` that applies picked confirmed Observations to workflow parts, or undoes one. Code: `/apply-observation`
-- `Observation` - one Skill Review result about one workflow part, with a side, an optional Miss Label, and an outcome (part change, Developer note, or no action). States: watching -> confirmed -> changed -> improved | unchanged; dismissed. Avoid: lesson, insight.
+- `Observation` - one Skill Review result about one workflow part, with a side, an optional Miss Label, and an outcome (part change, Developer note, or no action); proposed until the Observation Review records it. States: watching -> confirmed -> changed -> improved | unchanged; dismissed (model habit, Harness limit, or not recurring). Avoid: lesson, insight.
 - `Handoff` - one artifact passed from the skill that wrote it to the skill that used it; reviewed once when both ends exist. States: pending -> reviewed.
 - `Miss Label` - the cause of a Handoff miss, which sets its side: capture miss and decomposition miss (writing skill), translation miss (using skill), requirements miss (watched by area as a question gap).
 - `Fix Filter` - the questions every proposed change passes: can a check or script do it; can an existing rule be clarified or removed; where does it cost the least context.
-- `Depth` - how deeply Skill Review reads, 0 to 3: extract by script, triage the compact record, read flagged slices, judge; go one Depth deeper only when the Depth above flags it.
-- `Executive Summary` - the Developer's short STE report of one Skill Review run: what changed, what improved, what stayed the same, what to do next.
+- `Depth` - how deeply a Conversation was reviewed for one skill: `skim` (flag review) or `deep` (Deep Review); only `deep` removes it from the Pool.
+- `Executive Summary` - the Developer's dated STE report of one Skill Review run: what went wrong (with quote, time, rule, cost, change to consider), what went well, what was not checked, the verdict, and what the run did to the Review Record.
 - `Review Record` - Skill Review's fixed-layout record for agents of reviewed state, Observations, and installed version, kept in the Home Repo.
+- `Deep Review` - one fresh reviewer's full read of one picked Conversation against the skill's rules at the version it ran with, blind to the Review Record.
+- `Pool` - a skill's Conversations open to a Deep Review: both Harnesses, minus `deep` and running Conversations. Avoid: backlog.
+- `Recheck` - the one bundled question, asked after the blind report is locked, about each changed and watching Observation of the reviewed skill.
+- `Observation Review` - the Checkpoint after a Deep Review where the Developer questions and settles proposed Observations before anything is recorded.
 
 ## Retired
 - `Coordination Playbook` -> `Workflow Core` - document inside Workflow Core.
