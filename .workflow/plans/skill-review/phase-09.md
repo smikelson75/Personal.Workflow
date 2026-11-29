@@ -432,7 +432,7 @@
 - **Scenarios:** fixture as S10; C10 is `watching` and answered `seen` as `W2`
   - R77-12: Given `W2` `causes: [{match: "C10", dismiss: {reason: "model habit", name: "m1"}}]`, then stdout holds `- C10 watching -> dismissed (model habit: m1)`
   - R77-13: Given `W2` `causes` replaced by one `new` item with part, step, sentence, and outcome, then a new Cause holds `W2`'s Observation
-  - R77-14: Given blind `W1` and `W2` both changed to `match: "new:a"`, then the draft holds exactly one new Cause
+  - R77-14: Given blind `W1` and Recheck `W2` both changed to `match: "new:a"`, then the draft holds exactly one new Cause
   - R55-54: Given a `kind` `W1` changed to `missLabel: "translation miss"` with `handoff: <artifact in meta.json>` and a using-skill cause, then the draft Observation has `side: "using"` and that Handoff
   - R83-19: Given a requirements miss changed to `area: []`, then `skill-review: review-invalid: changes W1: a requirements miss needs an Area`, exit 1 (failure)
   - R83-20: Given it changed to `area: "5: inputs"` (not a list), then the same line (failure)
@@ -441,7 +441,7 @@
 - **Patterns:** `.github/tools/skill-review/src/changes.mjs - observationChanges validation`
 - **Decisions:**
   - A proposal with no `kind`, `missLabel`, or `efficiency` (a Recheck Observation) accepts a `causes` change without `classifyEntry`: at least one item, each a `C<nn>` or a full `new` item, else `changes W<n>: needs a Cause`. A change that sets a classifier, `side`, or `area` still passes `classifyEntry`.
-  - A change item may give `handoff` (an artifact path in `meta.handoffs`); it applies when the change sets `missLabel` or `efficiency`.
+  - `observations."W<n>"` may give `handoff` (an artifact path in `meta.handoffs`); it applies when that change sets `missLabel` or `efficiency`.
   - After changes, a requirements miss needs `area` as a non-empty list, else `changes W<n>: a requirements miss needs an Area`.
   - One `new:<key>` map serves the whole review, blind and Recheck proposals alike.
 - **Do not:** edit `tests/skill-review/**`; change `classify.mjs`; write outside the input folder.
