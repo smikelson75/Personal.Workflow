@@ -94,6 +94,7 @@ function makeInput(f, { harness, extraSpend, impact }) {
           extraSpend,
           causes: [{ part: 'Skill', step: 'Step 3', sentence: 'The step does not say to keep the layout.' }],
           area: [],
+          kind: 'token cost',
           change: 'Add a keep-layout rule.',
         },
       ],
@@ -106,10 +107,12 @@ function makeInput(f, { harness, extraSpend, impact }) {
 }
 
 function lock(f, dir) {
+  const env = { ...process.env, TZ: 'UTC', SKILL_REVIEW_COPILOT_HOME: f.copilot };
+  delete env.WORKFLOW_HOME;
   const res = spawnSync(process.execPath, [CLI, 'lock', dir], {
     cwd: f.proj,
     encoding: 'utf8',
-    env: { ...process.env, TZ: 'UTC', SKILL_REVIEW_COPILOT_HOME: f.copilot },
+    env,
   });
   let md = '';
   try {

@@ -47,6 +47,7 @@ function makeFixture({ harness = 'Copilot CLI', skillVersion = 'c1c1c1c', report
   const write = (r) => writeFileSync(join(dir, 'report.json'), `${JSON.stringify(r, null, 2)}\n`);
   if (!noReport) write(report ?? makeReport());
   const env = { ...process.env, TZ: 'UTC' };
+  delete env.WORKFLOW_HOME;
   return {
     root,
     dir,
@@ -72,6 +73,7 @@ function entry(impacts, over = {}) {
     extraSpend: null,
     causes: [{ part: 'Part 1', step: 'Step 2', sentence: 'The step does not say to ask first.' }],
     area: [],
+    kind: 'token cost',
     change: 'Add an ask step.',
     ...over,
   };

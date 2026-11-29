@@ -26,8 +26,9 @@ function wentWrong(quotes) {
     quotes,
     rule: { file: 'SKILL.md', rule: 'Keep the layout.' },
     extraSpend: null,
-    causes: [],
-    area: ['layout step'],
+    causes: [{ part: 'Skill', step: 'Step 3', sentence: 'The step does not say to keep the layout.' }],
+    area: [],
+    kind: 'token cost',
     change: 'Ask before rewriting.',
   };
 }
@@ -98,9 +99,11 @@ function makeFolder({ wrong = [], well = [], claude = false } = {}) {
   return {
     dir,
     run() {
+      const env = { ...process.env, TZ: 'UTC' };
+      delete env.WORKFLOW_HOME;
       const res = spawnSync(process.execPath, [CLI, 'lock', dir], {
         cwd: root,
-        env: { ...process.env, TZ: 'UTC' },
+        env,
         encoding: 'utf8',
       });
       const stdout = res.stdout ?? '';
