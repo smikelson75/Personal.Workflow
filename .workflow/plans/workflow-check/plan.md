@@ -3,9 +3,9 @@
 - Spec: [workflow-check-spec.md](../../specs/workflow-check-spec.md)
 - Lane: standard
 - Next: fixture repair S08
-- Tests locked: `fef19b6`
+- Tests locked: `3e7b633`
 - Oracle: `.github/tools/workflow-check/tests`
-- Phase base: `fef19b6`
+- Phase base: `3e7b633`
 - Reconciled: `4a67ae1b978c3c7229997a4702b3349fe120991e`
 
 ## Current state
