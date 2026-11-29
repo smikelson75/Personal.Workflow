@@ -3,6 +3,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { classifyEntry, parseAreas } from './classify.mjs';
 import { findQuote } from './quotes.mjs';
+import { selectRecheck } from './recheck.mjs';
+import { readReviewRecord } from './review-record.mjs';
 import { maskSecrets, SECRET_MARK } from './secrets.mjs';
 import { aiuOf, bandOf, tokenSum } from './spend.mjs';
 
@@ -208,6 +210,17 @@ export function lockCommand(args, env) {
   const notChecked = report.notChecked.map(str);
   if (meta.harness === 'Claude Code') notChecked.push(CLAUDE_NOT_CHECKED);
   if (meta.skillVersion === null || meta.skillVersion === undefined) notChecked.push(UNKNOWN_VERSION_NOT_CHECKED);
+  if (env.WORKFLOW_HOME) {
+    let record;
+    try {
+      record = readReviewRecord(env.WORKFLOW_HOME);
+    } catch (err) {
+      if (err.category) return fail(err.category, err.detail);
+      throw err;
+    }
+    const { notAsked } = selectRecheck(record, meta.skill);
+    if (notAsked.length) notChecked.push(`Not asked at the Recheck: ${notAsked.map((c) => c.id).join(', ')}.`);
+  }
   const top = observations.length ? observations[0].impact : null;
   const verdict = { word: top ? VERDICT_WORD[top] : 'clean', text: str(report.verdict) };
 

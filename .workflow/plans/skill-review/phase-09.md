@@ -114,7 +114,7 @@
 - **Goal:** `skill-review recheck <input folder>` writes the one bundled question about the skill's changed and watching Causes, at most 10, and `lock` names the rest under Not checked.
 - **Depends on:** S02
 - **Tier:** delegate - one selection function, ordering fully pinned
-- **Review:** required - changes the locked report format
+- **Review:** required - changes the locked report format; test literal in product code
 - **Scenarios:** fixture: `<home>` with a `format: 2` record; an input folder for `incubate` locked by `lock`, unless stated
   - R76-06: Given `incubate` Causes C10 and C12 watching and C11 confirmed, when `recheck <dir>` runs, then stdout holds `skill-review: recheck questions: <dir>/recheck-questions.md` and `asked: C10, C12`, and the file holds `## C10` and `## C12` with `Part:`, `Step:`, and description lines, and no `C11`
   - R76-07: Given watching C20 (High) and C21-C28 (Low), each with 1 Observation, and changed C40 (Low, 2 Observations), C41 (Low, 3), and C42 (High, 2), then stdout holds `asked: C42, C41, C40, C20, C21, C22, C23, C24, C25, C26` and `not asked: C27, C28`
