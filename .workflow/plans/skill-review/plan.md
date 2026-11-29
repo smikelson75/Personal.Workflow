@@ -2,7 +2,7 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: gate P09
+- Next: review P09
 - Review pending: S13, S14, S15
 - Tests locked: `f8fda90`
 - Oracle: `tests/skill-review`
@@ -35,6 +35,8 @@
 - P10: the approval step writes `review-draft.json` `record` to the Home Repo, fills `deep.<skill>.<key>.path` with the Executive Summary path, and adds the draft Executive Summary to what `observation-review` shows (R77).
 - P10: the skill writes `matches.json` (main-session matching, with Fix type and reason) and `changes.json`, continues the same reviewer for the Recheck and follow-up questions, and records new `pending` Handoffs so the view can list their age (R55).
 - P10: Q-privacy must check record descriptions (Observation `description` is the reviewer's behavior text) for 8 or more consecutive Conversation Log words.
+- P10: `[R52-11]` (`p01-s03.test.mjs`) fails when the random temp folder name holds `k3`, because it scans every output line; retiring the `prepare` tests removes it.
+- P10: after the Developer moves a Recheck Observation to another Cause, the Recheck section still shows `<old id>: seen -> W<n>`; show what the answer now does (R77).
 - P12: `/fix-cause` replaces `mark-changed` and `apply-*`, which read only a `format: 1` record, so `apply-observation` stops working once P10 writes `format: 2`.
 - P10: the `Spend:` line (R75) sums the `skill-reviewer` tokens and minutes; the Executive Summary copies `locked-report.md` word for word, and its `## Notices` takes `locked-report.json` `notices`.
 - P10: when the skill wires `review-input`, harden the `--out` guard (P08 S11): replace a folder only when its `meta.json` parses with `conversation` and `skill` keys, not merely when a file of that name exists.
