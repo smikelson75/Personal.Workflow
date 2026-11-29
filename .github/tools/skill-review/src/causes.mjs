@@ -404,6 +404,94 @@ function causeState(entry) {
   };
 }
 
+const isRequirementsMiss = (o) => o.missLabel === 'requirements miss';
+const askingOf = (o) => o.handoff?.writingSkill ?? null;
+const areasOf = (o) => o.area ?? [];
+const idNumber = (id) => Number(id.slice(1));
+
+// The question gap of an asking skill in one Area: the highest-ID Cause with that part and Area.
+function gapOf(record, askingSkill, area) {
+  return record.causes
+    .filter((c) => c.part === askingSkill && c.gapArea === area)
+    .sort((a, b) => idNumber(b.id) - idNumber(a.id))[0];
+}
+
+// Lists a Cause on a proposal as its next trace (`W<n>.<k>`), with the sentence it is traced under.
+function traceTo(proposal, entry, sentence) {
+  const k = proposal.traces.length + 1;
+  proposal.traces.push({
+    ref: `${proposal.label}.${k}`,
+    k,
+    part: entry.cause.part,
+    step: entry.cause.step,
+    sentence,
+    match: undefined,
+    cause: entry.cause,
+  });
+}
+
+// A trace to an `improved` question gap starts its follow-up, which copies the description and takes Fix type
+// only from matches.gaps[area]; the follow-up keeps the Area.
+function followUpOf(record, improved, area, matches, touched) {
+  const fix = matches?.gaps?.[area];
+  const entry = followerOf(
+    record,
+    improved,
+    { part: improved.part, step: improved.step, sentence: improved.description },
+    { outcome: 'part change', fixType: fix?.fixType, fixReason: fix?.fixReason },
+    `gap ${area}`,
+    touched,
+  );
+  entry.cause.gapArea = area;
+  return entry;
+}
+
+// Pairs each requirements miss with the question gap of each of its Areas, in W order. A miss traces to the
+// existing gap of its asking skill; else, when another stored or current miss of that asking skill lists the
+// Area, it opens one confirmed gap. Returns the entries of the gaps it opened (their state line says so).
+function pairRequirementsMisses(record, proposals, matches, touched) {
+  const opened = new Set();
+  for (const proposal of proposals) {
+    const o = proposal.observation;
+    const askingSkill = askingOf(o);
+    if (!isRequirementsMiss(o) || askingSkill === null) continue;
+    for (const area of areasOf(o)) {
+      const existing = gapOf(record, askingSkill, area);
+      if (existing) {
+        const entry = existing.state === 'improved' ? followUpOf(record, existing, area, matches, touched) : touched.of(existing);
+        traceTo(proposal, entry, entry.cause.description);
+        continue;
+      }
+      const stored = record.observations.filter((p) => isRequirementsMiss(p) && askingOf(p) === askingSkill && areasOf(p).includes(area));
+      const current = proposals.filter(
+        (p) => p !== proposal && isRequirementsMiss(p.observation) && askingOf(p.observation) === askingSkill && areasOf(p.observation).includes(area),
+      );
+      if (!stored.length && !current.length) continue;
+
+      const fix = matches?.gaps?.[area];
+      if (!FIX_TYPES.includes(fix?.fixType) || !isText(fix?.fixReason)) {
+        throw new ReviewProblem(`gaps ${area}`, 'part change needs Fix type and reason');
+      }
+      const description = `Requirements misses in ${area} go with a question gap in ${askingSkill}. This is a correlation.`;
+      const gap = newCause(idText('C', record.nextCause), { part: askingSkill, step: `question gap ${area}`, sentence: description }, {
+        outcome: 'part change',
+        fixType: fix.fixType,
+        fixReason: fix.fixReason,
+      });
+      gap.state = 'confirmed';
+      gap.gapArea = area;
+      gap.observations = stored.map((p) => p.id);
+      for (const p of stored) p.causes = [...(p.causes ?? []), gap.id];
+      record.nextCause += 1;
+      record.causes.push(gap);
+      const entry = touched.of(gap, `gap ${area}`, 'new');
+      opened.add(entry);
+      traceTo(proposal, entry, description);
+    }
+  }
+  return opened;
+}
+
 // The would-be Review Record of one approved review, with what the review shows.
 // `observations` are the locked report's, `matches` is matches.json, `recheck` is {asked: [ID], answers}
 // from the Recheck (answers are the locked rows), `changes` is the Developer's changes.json or null,
@@ -522,6 +610,8 @@ export function reviewRecord({
       developer.push(...edited.lines);
     }
 
+    const opened = pairRequirementsMisses(record, proposals, matches, touched);
+
     recordObservations(record, proposals, meta, now, locate, touched);
     shown = rows.map((row) => ({
       id: row.id,
@@ -535,6 +625,7 @@ export function reviewRecord({
     recordAnswers(touched, shown, meta, now);
     const rowOf = new Map(shown.map((r) => [r.id, r]));
     for (const entry of touched.entries.values()) settle(record, entry, meta, now, rowOf.get(entry.cause.id));
+    for (const entry of opened) entry.why = 'question gap';
     for (const entry of touched.entries.values()) dismissNotRecurring(entry);
   } catch (err) {
     if (err instanceof ReviewProblem) return { problem: { where: err.where, problem: err.problem } };

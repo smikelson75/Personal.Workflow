@@ -342,7 +342,7 @@
 - **Goal:** `observation-review` pairs requirements misses that share an Area for one asking skill into one confirmed `question gap` Cause, and traces later misses to it.
 - **Depends on:** S08
 - **Tier:** delegate - pairing rule fully listed
-- **Review:** none
+- **Review:** required - test literal in product code
 - **Scenarios:** fixture as S06 with a `brain-storm` Handoff; stored misses are Observations with `missLabel: "requirements miss"`, `askingSkill`, `area`, `causes: []`; `matches.gaps` holds `fixType` and `fixReason` per Area unless stated
   - R83-09: Given stored O13 {`5: inputs`, `4: non-goals`} and O14 {`4: must-haves`, `2: user context`, `2: constraints`} and a current miss {`5: inputs`, `5: outputs`}, then exactly one new Cause has `gapArea: "5: inputs"`, part `brain-storm`, state `confirmed`, Observations O13 and the new one, O13 lists it, and stdout holds `- gap 5: inputs new -> confirmed (question gap)`
   - R83-10: Given one Critical miss and no partner, then no Cause is created (boundary)

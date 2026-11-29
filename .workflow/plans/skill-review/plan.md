@@ -2,7 +2,7 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: P09 S11
+- Next: gate P09
 - Tests locked: `f1e7fdd`
 - Oracle: `tests/skill-review`
 - Phase base: `eb96c87`
@@ -55,7 +55,7 @@
 | P06 | /apply-observation | completed | R68, R69, R70, R71, R72, R73, Q-ste | [phase-06](phase-06.md) |
 | P07 | Pick a Conversation from a skill's Pool | completed | R52 partial, R54 partial, R59 partial, R64 partial, R65, R67 partial, R74, Q-recognition partial | [phase-07](phase-07.md) |
 | P08 | Deep Review input and locked report | completed | R52 partial, R55 (which Handoffs, artifact version), R60 (blind sections, Verdict), R64 (quotes, mask edge forms), R67 partial, R75 (all but Spend), R76 (lock, quote lookup), R81, R82, Q-quote-accuracy | [phase-08](phase-08.md) |
-| P09 | Recheck, Observation Review, Cause lifecycle | in progress | R55 (side and Miss Label tracing), R57, R58, R59 (chances), R61, R76, R77, R83 | [phase-09](phase-09.md) |
+| P09 | Recheck, Observation Review, Cause lifecycle | gating | R55 (side and Miss Label tracing), R57, R58, R59 (chances), R61, R76, R77, R83 | [phase-09](phase-09.md) |
 | P10 | Records, commit, skill wiring, flag-review retirement | planned | R52, R56, R75 (Spend), R60, R61, R63, R64, R66, R67, Q-ste, Q-privacy, Q-cost-visibility, Q-offline, Q-recall, Q-false-alarms | |
 | P11 | One-time setup and targeted search | planned | R78, R79, R80, R84, Q-recognition (search) | |
 | P12 | /fix-cause | planned | R68, R69, R70, R71, R72, R73, Q-single-critical-path | |
@@ -74,5 +74,5 @@
 | S08 | Changed Causes: chances, improved, unchanged | completed |
 | S09 | record-install on a format 2 record | completed |
 | S10 | Developer changes at the Observation Review | completed |
-| S11 | Requirements misses and question gaps | ready |
+| S11 | Requirements misses and question gaps | completed |
 | S12 | skill-reviewer judges kinds, answers the Recheck and follow-ups | completed |
