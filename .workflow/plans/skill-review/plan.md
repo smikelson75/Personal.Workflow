@@ -2,7 +2,7 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: P09 S06, S12
+- Next: P09 S07, S12
 - Tests locked: `f1e7fdd`
 - Oracle: `tests/skill-review`
 - Phase base: `eb96c87`
@@ -69,7 +69,7 @@
 | S03 | review-input gives the brain-storm Area list | completed |
 | S04 | Recheck question | completed |
 | S05 | Lock the Recheck answers | completed |
-| S06 | Observation Review draft: Observations, Causes, confirmation | ready |
+| S06 | Observation Review draft: Observations, Causes, confirmation | completed |
 | S07 | Recheck answers in the Observation Review | ready |
 | S08 | Changed Causes: chances, improved, unchanged | ready |
 | S09 | record-install on a format 2 record | completed |

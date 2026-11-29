@@ -11,6 +11,7 @@ import { pickCommand } from './pick.mjs';
 import { reviewInputCommand } from './review-input.mjs';
 import { lockCommand } from './lock.mjs';
 import { recheckCommand, recheckLockCommand } from './recheck.mjs';
+import { observationReviewCommand } from './review.mjs';
 import { findHandoffs } from './handoffs.mjs';
 import { markChanged, recordInstall } from './installs.mjs';
 import { readRecord } from './record.mjs';
@@ -64,6 +65,7 @@ export function main(argv, env, cwd) {
   if (command === 'lock') return lockCommand(rest, env);
   if (command === 'recheck') return recheckCommand(rest, env);
   if (command === 'recheck-lock') return recheckLockCommand(rest, env);
+  if (command === 'observation-review') return observationReviewCommand(rest, env);
   if (command !== 'prepare') return fail('usage', USAGE);
   const args = parsePrepareArgs(rest);
 

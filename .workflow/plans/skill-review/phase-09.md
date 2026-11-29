@@ -174,7 +174,7 @@
 - **Goal:** `skill-review observation-review <input folder>` matches the locked Observations to Causes, applies counting, confirmation, and Impact, shows each state change, and writes the would-be Review Record to `review-draft.json` without touching the Home Repo.
 - **Depends on:** S02, S04
 - **Tier:** main - creates the Review Record layout and lifecycle module S07-S11 and P10-P12 build on
-- **Review:** required - creates a persisted format; parses model-written input; no mutation gate
+- **Review:** required - creates a persisted format; parses model-written input; no mutation gate; test literal in product code
 - **Scenarios:** fixture: `<home>` with a `format: 2` record, an input folder locked by `lock`, `recheck-questions.json` `{"asked":[],"notAsked":[]}`, `matches.json`; "new" means `{match:"new", outcome:"part change", fixType:"clarified rule", fixReason:"No check can read intent."}`
   - R58-28: Given an empty record and a Critical W1 matched new, then stdout holds `- W1.1 new -> confirmed (Critical)` and the draft holds C01 confirmed, Impact Critical, `observations: ["O01"]`, `nextObservation: 2`, `nextCause: 2`
   - R58-29: Given watching C04 with one Medium Observation and a Low W1 matched C04 with `fixType` and `fixReason`, then `- C04 watching -> confirmed (2 Observations)` and C04 Impact is Medium

@@ -50,26 +50,27 @@ function recordsOf(meta) {
       continue;
     }
     const seen = new Set();
-    for (const line of splitLines(text)) {
+    for (const [index, line] of splitLines(text).entries()) {
       const rec = parseLine(line);
       const at = recordSeconds(rec);
       if (at === null) continue;
       const haystack = collapse(maskSecrets(transcriptLines(rec, meta.harness, seen).join(' ')).text);
-      records.push({ at, haystack });
+      records.push({ at, haystack, file, line: index + 1 });
     }
   }
   cache.set(meta, records);
   return records;
 }
 
-// True when the quoted text occurs in order in a log record within 60 seconds of `time`.
-export function findQuote(meta, time, text) {
+// The first log record holding the quoted text in order within 60 seconds of `time`, as
+// {file, line} with a 1-based line number, or null.
+export function locateQuote(meta, time, text) {
   const at = parseTime(time);
-  if (at === null) return false;
+  if (at === null) return null;
   const needle = collapse(String(text).replace(/\s*\.\.\.$/, ''));
   const parts = needle.split(SECRET_MARK).map(collapse).filter(Boolean);
-  if (!parts.length) return false;
-  return recordsOf(meta).some((r) => {
+  if (!parts.length) return null;
+  const found = recordsOf(meta).find((r) => {
     if (gap(r.at, at) > WINDOW_SECONDS) return false;
     let from = 0;
     for (const part of parts) {
@@ -79,4 +80,10 @@ export function findQuote(meta, time, text) {
     }
     return true;
   });
+  return found ? { file: found.file, line: found.line } : null;
+}
+
+// True when `locateQuote` finds the quote.
+export function findQuote(meta, time, text) {
+  return locateQuote(meta, time, text) !== null;
 }
