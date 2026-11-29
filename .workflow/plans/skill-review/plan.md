@@ -2,7 +2,7 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: plan P09
+- Next: phase review P09
 - Tests locked: `f8e9705`
 - Oracle: `tests/skill-review`
 - Phase base: `f8e9705`
@@ -25,12 +25,16 @@
 - The Review Record stays one JSON file, `<Home Repo>\skill-review\review-record.json`. New code reads it through `review-record.mjs` as `format: 2`; a `format: 1` file is upgraded in memory (its O01-O12, `skim` marks, and reviewed lines move under `legacy`) and written as `format: 2` only by an approved run. The R78 setup deletes `legacy` (R84). Old flag-review code keeps `record.mjs` until P10 retires it.
 - Triage is script-only: fixed signals and fixed STE reasons (P07 S03); no model tokens before the pick.
 - The Deep Review runs as a dedicated reviewer agent on the strongest model, reading a CLI-rendered transcript (P08). Matching proposed `Cause` records to existing `C<nn>` IDs is done by the main session after the report is locked, never by the reviewer.
+- The Observation Review is script work on files in the input folder (P09): `recheck` and `recheck-lock` handle the answers; `observation-review` reads the locked files, the main session's `matches.json`, and the Developer's `changes.json`, and writes only `review-draft.json`. P10's approval writes that draft record to the Home Repo.
 - New scenario IDs continue after the P01-P06 IDs of the same requirement. Locked tests of the flag-review design stay until P10 retires them with `test-fix` cards.
 - Times on screen are local; tests run the CLI with `TZ=UTC` and `SKILL_REVIEW_NOW`.
 - Harness locations are overridable for tests with `SKILL_REVIEW_COPILOT_HOME` (default `~/.copilot`) and `SKILL_REVIEW_CLAUDE_HOME` (default `~/.claude`).
 
 ## Carry-forward
-- P09: the Recheck reuses `findQuote` (`quotes.mjs`) with `C<nn>` labels; Handoff side, Miss Label, and kind extend the `report.json` schema (`lock.mjs`, `skill-reviewer.agent.md`).
+- P10: the approval step writes `review-draft.json` `record` to the Home Repo, fills `deep.<skill>.<key>.path` with the Executive Summary path, and adds the draft Executive Summary to what `observation-review` shows (R77).
+- P10: the skill writes `matches.json` (main-session matching, with Fix type and reason) and `changes.json`, continues the same reviewer for the Recheck and follow-up questions, and records new `pending` Handoffs so the view can list their age (R55).
+- P10: Q-privacy must check record descriptions (Observation `description` is the reviewer's behavior text) for 8 or more consecutive Conversation Log words.
+- P12: `/fix-cause` replaces `mark-changed` and `apply-*`, which read only a `format: 1` record, so `apply-observation` stops working once P10 writes `format: 2`.
 - P10: the `Spend:` line (R75) sums the `skill-reviewer` tokens and minutes; the Executive Summary copies `locked-report.md` word for word, and its `## Notices` takes `locked-report.json` `notices`.
 - P10: when the skill wires `review-input`, harden the `--out` guard (P08 S11): replace a folder only when its `meta.json` parses with `conversation` and `skill` keys, not merely when a file of that name exists.
 - P11-P12: setup and `/fix-cause` run in `Personal.Workflow`; each writes `source: <Personal.Workflow root>` into the Review Record, so `review-input` (`skill-version.mjs` `sourceRoot`) finds skill versions from other Project Repos.
@@ -51,7 +55,24 @@
 | P06 | /apply-observation | completed | R68, R69, R70, R71, R72, R73, Q-ste | [phase-06](phase-06.md) |
 | P07 | Pick a Conversation from a skill's Pool | completed | R52 partial, R54 partial, R59 partial, R64 partial, R65, R67 partial, R74, Q-recognition partial | [phase-07](phase-07.md) |
 | P08 | Deep Review input and locked report | completed | R52 partial, R55 (which Handoffs, artifact version), R60 (blind sections, Verdict), R64 (quotes, mask edge forms), R67 partial, R75 (all but Spend), R76 (lock, quote lookup), R81, R82, Q-quote-accuracy | [phase-08](phase-08.md) |
-| P09 | Recheck, Observation Review, Cause lifecycle | planned | R55 (side and Miss Label tracing), R57, R58, R59 (chances), R61, R76, R77, R83 | |
+| P09 | Recheck, Observation Review, Cause lifecycle | planned | R55 (side and Miss Label tracing), R57, R58, R59 (chances), R61, R76, R77, R83 | [phase-09](phase-09.md) |
 | P10 | Records, commit, skill wiring, flag-review retirement | planned | R52, R56, R75 (Spend), R60, R61, R63, R64, R66, R67, Q-ste, Q-privacy, Q-cost-visibility, Q-offline, Q-recall, Q-false-alarms | |
 | P11 | One-time setup and targeted search | planned | R78, R79, R80, R84, Q-recognition (search) | |
 | P12 | /fix-cause | planned | R68, R69, R70, R71, R72, R73, Q-single-critical-path | |
+
+## P09 slices
+
+| # | Slice | Status |
+|---|-------|--------|
+| S01 | P08 lock fixtures classify each entry | planned |
+| S02 | lock classifies each Observation and checks its side | planned |
+| S03 | review-input gives the brain-storm Area list | planned |
+| S04 | Recheck question | planned |
+| S05 | Lock the Recheck answers | planned |
+| S06 | Observation Review draft: Observations, Causes, confirmation | planned |
+| S07 | Recheck answers in the Observation Review | planned |
+| S08 | Changed Causes: chances, improved, unchanged | planned |
+| S09 | record-install on a format 2 record | planned |
+| S10 | Developer changes at the Observation Review | planned |
+| S11 | Requirements misses and question gaps | planned |
+| S12 | skill-reviewer judges kinds, answers the Recheck and follow-ups | planned |
