@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
 
-const AGENTS = ['coder', 'planner', 'repo-scout', 'test-author', 'test-reviewer', 'code-review'];
+const AGENTS = ['coder', 'planner', 'repo-scout', 'test-author', 'test-reviewer', 'code-review', 'skill-reviewer'];
 
 const COPILOT_TO_CLAUDE = {
   read: ['Read'],
@@ -23,6 +23,7 @@ const COPILOT_NAMES = {
   'test-author': ['read', 'search', 'edit', 'execute'],
   'test-reviewer': ['read', 'search', 'execute'],
   'code-review': ['read', 'search', 'execute'],
+  'skill-reviewer': ['read', 'search', 'edit'],
 };
 
 const agentPath = (name) => join(repoRoot, '.github', 'agents', `${name}.agent.md`);
@@ -85,7 +86,7 @@ test('[R43-02] code-review is read-only and its body states the finding classes 
   assert.match(body, /`none`/);
 });
 
-test('[R43-03] the Update Script installs six agent files per form: Copilot equals source, Claude keeps the body with a Claude model alias', () => {
+test('[R43-03] the Update Script installs seven agent files per form: Copilot equals source, Claude keeps the body with a Claude model alias', () => {
   const repo = tempRepo();
   try {
     const home = realpathSync.native(repo.dir);

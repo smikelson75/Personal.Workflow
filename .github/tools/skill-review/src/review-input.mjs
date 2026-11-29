@@ -1,0 +1,175 @@
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { findClaudeConversations, findCopilotConversations, parseLine } from './logs.mjs';
+import { handoffsReadBy } from './handoffs.mjs';
+import { gitToplevel, knownSkills } from './pool.mjs';
+import { homeFor } from './record.mjs';
+import { classify } from './records.mjs';
+import { readReviewRecord } from './review-record.mjs';
+import { renderTranscript } from './transcript.mjs';
+import { skillAtVersion, sourceRoot } from './skill-version.mjs';
+import { claudeSkillStart, copilotSkillStart, segmentUses } from './uses.mjs';
+
+const USAGE = 'skill-review review-input <skill> <copilot|claude> <Conversation ID> [--out <dir>]';
+const HARNESS = { copilot: 'Copilot CLI', claude: 'Claude Code' };
+const IMPACT_RULES = fileURLToPath(new URL('../reviewer/impact-rules.md', import.meta.url));
+const BASE_DIR = 'Base directory for this skill:';
+const NO_SKILL_TEXT = 'Skill text not found in the Conversation Log.';
+
+function fail(category, detail) {
+  return { lines: [`skill-review failed: ${category}: ${detail}`], code: 1 };
+}
+
+function parseArgs(args) {
+  const out = { positional: [], outDir: null };
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--out') out.outDir = args[++i] ?? null;
+    else out.positional.push(args[i]);
+  }
+  return out;
+}
+
+function firstTimestamp(lines) {
+  for (const line of lines) {
+    const rec = parseLine(line);
+    if (typeof rec?.timestamp === 'string' && !Number.isNaN(Date.parse(rec.timestamp))) return rec.timestamp;
+  }
+  return null;
+}
+
+// Claude Code subagent logs: <log folder>/<Conversation ID>/subagents/*.jsonl, sorted.
+function subagentFiles(conv) {
+  const dir = join(dirname(conv.file), conv.id, 'subagents');
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isFile() && e.name.endsWith('.jsonl'))
+    .map((e) => join(dir, e.name))
+    .sort();
+}
+
+// The skill text the Conversation Log holds, or null.
+export function skillTextFromLog(conv, skill) {
+  if (conv.harness === 'Copilot CLI') {
+    for (const line of conv.lines) {
+      const rec = parseLine(line);
+      if (rec?.type === 'skill.invoked' && rec.data?.name === skill && typeof rec.data.content === 'string') return rec.data.content;
+    }
+    return null;
+  }
+  const use = segmentUses(conv, claudeSkillStart).find((u) => u.skill === skill);
+  if (!use) return null;
+  for (let n = use.start; n <= conv.lines.length; n++) {
+    const rec = parseLine(conv.lines[n - 1]);
+    if (rec?.type !== 'user') continue;
+    const { text } = classify(rec, 'Claude Code');
+    const at = text.indexOf(BASE_DIR);
+    if (at < 0) continue;
+    const rest = text.slice(at);
+    const nl = rest.search(/\r?\n/);
+    return nl < 0 ? '' : rest.slice(nl).trim();
+  }
+  return null;
+}
+
+// `review-input <skill> <copilot|claude> <Conversation ID> [--out <dir>]`: writes the Deep Review input folder.
+export function reviewInputCommand(args, env, cwd) {
+  const { positional, outDir: outArg } = parseArgs(args);
+  const home = homeFor(env);
+  if (!home) return fail('home-layout-required', 'start the Harness with the Launch Script');
+
+  let record;
+  try {
+    record = readReviewRecord(home);
+  } catch (err) {
+    if (err.category) return fail(err.category, err.detail);
+    throw err;
+  }
+
+  const [skill, harnessKey, id] = positional;
+  if (!skill || !harnessKey || !id) return fail('usage', USAGE);
+  const known = knownSkills(home);
+  if (!known.includes(skill)) {
+    return { lines: [`skill-review failed: unknown-skill: ${skill}`, `known skills: ${known.join(', ')}`], code: 1 };
+  }
+  const harness = HARNESS[harnessKey];
+  if (!harness) return fail('usage', USAGE);
+
+  const projectRoot = gitToplevel(cwd);
+  let copilotConvs = [];
+  let claudeConvs = [];
+  if (projectRoot) {
+    copilotConvs = findCopilotConversations(env.SKILL_REVIEW_COPILOT_HOME || join(homedir(), '.copilot'), projectRoot);
+    claudeConvs = findClaudeConversations(env.SKILL_REVIEW_CLAUDE_HOME || join(homedir(), '.claude'), projectRoot);
+  }
+  const convs = harness === 'Copilot CLI' ? copilotConvs : claudeConvs;
+  const conv = convs.find((c) => c.id === id);
+  if (!conv) return fail('log-missing', `${harness} ${id}`);
+  const groups = [
+    { convs: copilotConvs, start: copilotSkillStart },
+    { convs: claudeConvs, start: claudeSkillStart },
+  ];
+
+  const logFiles = [conv.file, ...(harness === 'Claude Code' ? subagentFiles(conv) : [])];
+  const { text, records } = renderTranscript(logFiles, harness);
+  const start = firstTimestamp(conv.lines);
+  const versioned = skillAtVersion({
+    root: sourceRoot({ env, record, projectRoot }),
+    record,
+    skill,
+    home,
+    start,
+  });
+  let skillText = skillTextFromLog(conv, skill) ?? NO_SKILL_TEXT;
+  const uiFile = join(home, '.workflow-core', 'user-interaction.md');
+  let uiText = existsSync(uiFile) ? readFileSync(uiFile, 'utf8') : '';
+  if (versioned) {
+    skillText = versioned.skillText;
+    uiText = versioned.uiText;
+  }
+  const handoffs = handoffsReadBy({ projectRoot, groups, conv, skill });
+  const meta = {
+    skill,
+    harness,
+    conversation: id,
+    projectRoot,
+    start,
+    skillVersion: versioned ? versioned.version : null,
+    logFiles,
+    handoffs: handoffs.map(({ writingSkill, artifact, commit }) => ({ writingSkill, artifact, commit })),
+  };
+
+  const outDir = resolve(outArg ?? join(tmpdir(), `skill-review-input-${basename(projectRoot)}-${skill}`));
+  // Replace only a folder this command made (it holds meta.json); never delete anything else.
+  if (existsSync(outDir)) {
+    if (!statSync(outDir).isDirectory()) return fail('out-not-empty', outDir);
+    const empty = readdirSync(outDir).length === 0;
+    if (!empty && !existsSync(join(outDir, 'meta.json'))) return fail('out-not-empty', outDir);
+    rmSync(outDir, { recursive: true, force: true });
+  }
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(join(outDir, 'meta.json'), `${JSON.stringify(meta, null, 2)}\n`);
+  if (handoffs.length) {
+    const handoffDir = join(outDir, 'handoffs');
+    mkdirSync(handoffDir);
+    for (const h of handoffs) {
+      const base = h.isFolder ? join(handoffDir, h.name) : handoffDir;
+      if (h.isFolder) mkdirSync(base);
+      for (const f of h.files) writeFileSync(join(base, f.name), f.text);
+    }
+  }
+  writeFileSync(join(outDir, 'transcript.md'), `# Conversation ${harness} ${id}\n\n${text}`);
+  writeFileSync(join(outDir, 'skill.md'), skillText);
+  writeFileSync(join(outDir, 'user-interaction.md'), uiText);
+  copyFileSync(IMPACT_RULES, join(outDir, 'impact-rules.md'));
+
+  return {
+    lines: [
+      `skill-review: review input: ${outDir}`,
+      `transcript: ${records} records in ${logFiles.length} files`,
+      `skill version: ${versioned ? versioned.version : 'unknown'}`,
+    ],
+    code: 0,
+  };
+}

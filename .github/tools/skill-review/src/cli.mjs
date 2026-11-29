@@ -8,6 +8,8 @@ import { commit } from './commit.mjs';
 import { finish } from './finish.mjs';
 import { gitToplevel, knownSkills, poolCommand } from './pool.mjs';
 import { pickCommand } from './pick.mjs';
+import { reviewInputCommand } from './review-input.mjs';
+import { lockCommand } from './lock.mjs';
 import { findHandoffs } from './handoffs.mjs';
 import { markChanged, recordInstall } from './installs.mjs';
 import { readRecord } from './record.mjs';
@@ -57,6 +59,8 @@ export function main(argv, env, cwd) {
   if (command === 'undo') return undo(rest, env, cwd);
   if (command === 'pool') return poolCommand(rest, env, cwd);
   if (command === 'pick') return pickCommand(rest, env, cwd);
+  if (command === 'review-input') return reviewInputCommand(rest, env, cwd);
+  if (command === 'lock') return lockCommand(rest, env);
   if (command !== 'prepare') return fail('usage', USAGE);
   const args = parsePrepareArgs(rest);
 

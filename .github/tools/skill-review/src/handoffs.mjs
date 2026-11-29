@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { parseLine } from './logs.mjs';
 import { classify } from './records.mjs';
 import { segmentUses } from './uses.mjs';
@@ -190,4 +190,63 @@ export function findHandoffs({ projectRoot, groups, skill = null, handoffs = [] 
 
   entries.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return entries;
+}
+
+function gitOut(projectRoot, args) {
+  const res = spawnSync('git', ['-C', projectRoot, ...args], { encoding: 'utf8' });
+  return res.status === 0 ? res.stdout : null;
+}
+
+function firstStart(conv) {
+  for (const line of conv.lines) {
+    const rec = parseLine(line);
+    if (typeof rec?.timestamp === 'string' && !Number.isNaN(Date.parse(rec.timestamp))) return rec.timestamp;
+  }
+  return null;
+}
+
+// Handoff artifacts the Conversation read in a use of `skill`, as committed before the Conversation started.
+export function handoffsReadBy({ projectRoot, groups, conv, skill }) {
+  if (!projectRoot || !conv) return [];
+  const start = firstStart(conv);
+  if (!start) return [];
+  const artifacts = collectArtifacts(projectRoot).filter((a) => a.usingSkill === skill);
+  if (!artifacts.length) return [];
+
+  const uses = [];
+  for (const group of groups) {
+    for (const c of group.convs) {
+      for (const use of segmentUses(c, group.start)) {
+        if (use.skill !== 'skill-review') uses.push({ conv: c, use });
+      }
+    }
+  }
+  const ownUses = uses.filter(({ conv: c }) => c.harness === conv.harness && c.id === conv.id);
+
+  const out = [];
+  for (const art of artifacts) {
+    if (!touchesIn({ projectRoot, uses: ownUses, skill, art, write: false }).length) continue;
+    if (!touchesIn({ projectRoot, uses, skill: art.writingSkill, art, write: true }).length) continue;
+
+    const rel = art.artifact.replace(/\/$/, '');
+    const commit = (gitOut(projectRoot, ['log', '-1', '--format=%H', `--before=${start}`, '--', rel]) ?? '').trim();
+    if (!commit) continue;
+
+    const name = `${art.writingSkill}--${rel.replace(/\//g, '__')}`;
+    let files = [];
+    if (art.isFolder) {
+      const listing = gitOut(projectRoot, ['ls-tree', '--name-only', commit, `${rel}/`]) ?? '';
+      for (const path of listing.split('\n').map((l) => l.trim()).filter((l) => l.endsWith('.md'))) {
+        const text = gitOut(projectRoot, ['show', `${commit}:${path}`]);
+        if (text !== null) files.push({ name: basename(path), text });
+      }
+    } else {
+      const text = gitOut(projectRoot, ['show', `${commit}:${rel}`]);
+      if (text !== null) files = [{ name, text }];
+    }
+    if (!files.length) continue;
+    out.push({ writingSkill: art.writingSkill, artifact: art.artifact, commit, name, isFolder: art.isFolder, files });
+  }
+  out.sort((a, b) => (a.artifact < b.artifact ? -1 : a.artifact > b.artifact ? 1 : 0));
+  return out;
 }
