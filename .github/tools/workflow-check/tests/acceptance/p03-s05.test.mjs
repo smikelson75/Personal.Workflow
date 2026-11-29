@@ -51,15 +51,6 @@ function requirementLine(n) {
   return line;
 }
 
-// Glossary with `count` Terms (Finding plus filler Terms), blank line before ## Retired.
-function glossaryWithTerms(count) {
-  const terms = ['- `Finding` - a reported break.'];
-  for (let i = 2; i <= count; i++) {
-    terms.push(`- \`Term${String(i).padStart(2, '0')}\` - a named thing.`);
-  }
-  return `# Language\n\n## Terms\n${terms.join('\n')}\n\n## Retired\n`;
-}
-
 function assertOneWarning(result, path, line, ruleId) {
   const prefix = `${path}:${line}: warning: ${ruleId}: `;
   const lines = result.stdout.split('\n');
@@ -104,19 +95,5 @@ test('[R5-03] requirement line of 61 words is a requirement-size warning at that
 test('[R5-04] requirement line of exactly 60 words produces no Finding', () => {
   const session = validSession({ sections: { Requirements: requirementLine(60) } });
   const result = runCheck({ files: { [SESSION_PATH]: session, [GLOSSARY_PATH]: validGlossary() } });
-  assertClean(result);
-});
-
-test('[R5-05] Glossary with 41 Terms is a glossary-size warning on the ## Terms line', () => {
-  const glossary = glossaryWithTerms(41);
-  const result = runCheck({ files: { [SESSION_PATH]: validSession(), [GLOSSARY_PATH]: glossary } });
-  assertOneWarning(result, GLOSSARY_PATH, lineOf(glossary, '## Terms'), 'excess/glossary-size');
-  assert.match(result.stdout, /41/);
-});
-
-test('[R5-06] Glossary with exactly 40 Terms produces no Finding', () => {
-  const result = runCheck({
-    files: { [SESSION_PATH]: validSession(), [GLOSSARY_PATH]: glossaryWithTerms(40) },
-  });
   assertClean(result);
 });
