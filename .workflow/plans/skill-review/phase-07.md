@@ -20,7 +20,7 @@
   - `[R47-03] README shows launch by full path, launch version, and a wf PowerShell function forwarding all arguments by path` - owner outside this plan (home-repo-workflow R47 vs the `pwf` rename in `a760c8f`)
 - **Gate:**
   - suite: `node --test --test-reporter=tap --test-skip-pattern="\[(R29-01|R42-05|R47-03)\]" "tests/**/*.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`
-  - traceability: `node --test --test-reporter=tap "tests/skill-review/*.test.mjs" | node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/skill-review/phase-07.md <scenario IDs of S02-S04>`
+  - traceability: `node --test --test-reporter=tap "tests/skill-review/*.test.mjs" > <tap file>`, then `node .github/tools/workflow-core/scripts/trace.mjs --tap <tap file> --phase-file .workflow/plans/skill-review/phase-07.md <scenario IDs of S02-S04>` (trace.mjs reads `--tap`, not stdin)
   - lock: `git diff --exit-code <Tests locked> -- tests/skill-review`
   - mutation: unsupported for node - no mutation Language Add-on installed
 
@@ -139,3 +139,44 @@
 - **Do not:** edit `tests/skill-review/**`; edit `pool.mjs` or `entries.mjs`; write any file; add dependencies.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R74-10 to R74-12, R52-30, R52-31; 5 target tests run
 - **Stop and report if:** a file outside Files must change; the pool file lacks a field this card needs; a locked test looks wrong; the same failure after 3 attempts.
+
+## S05 - Mask whole values after secret labels
+
+- **Kind:** build
+- **Goal:** a quote whose secret label (`password=`, `token=`, `secret=`, `key=`) is followed by a quoted value, or by an unquoted value holding `;`, `,`, `&`, or a quote, shows `[secret removed]` for the whole value on the R74 screen and in the pool file.
+- **Depends on:** S03
+- **Tier:** delegate - one regex in `secrets.mjs`, fully pinned below
+- **Review:** required - touches secrets
+- **Scenarios:** fixture as S03 (`pool incubate --out <file>`, Copilot Conversations, opening request from the `user.message` before `skill.invoked`)
+  - R64-07: Given opening requests `set password="hunter2 now" and go` and `export TOKEN='abc123xyz' then`, when `pool incubate` runs, then their entries quote `"set password=[secret removed] and go"` and `"export TOKEN=[secret removed] then"`, and neither stdout nor the pool file holds `hunter2` or `abc123xyz` (failure)
+  - R64-08: Given the opening request `password=ab;cd,ef&gh"ij rest`, when `pool incubate` runs, then its entry quotes `"password=[secret removed] rest"`, and neither stdout nor the pool file holds `cd,ef` or `gh"ij` (failure)
+- **Acceptance tests:** `tests/skill-review/p07-s05.test.mjs`
+- **Files:** edit `.github/tools/skill-review/src/secrets.mjs`
+- **Patterns:** `.github/tools/skill-review/src/secrets.mjs:9 - ASSIGNED regex`
+- **Decisions:**
+  - `ASSIGNED` becomes `/(password=|token=|secret=|key=)("[^"\u0000]*"?|'[^'\u0000]*'?|[^\s\u0000]+)/gi`: a value starting with `"` or `'` runs to its closing quote (or to the end of the text when unclosed) and the quotes are masked with it; any other value runs to the next whitespace.
+  - The label is kept; the value, quotes included, becomes `[secret removed]`; `count` grows by one per value. Nothing else in `secrets.mjs` changes.
+- **Do not:** edit `tests/skill-review/**`; edit any file but `secrets.mjs`; add dependencies.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R64-07, R64-08; 2 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
+
+## S06 - Mask each secret once, through escaped quotes
+
+- **Kind:** build
+- **Goal:** a quoted value after a secret label that holds a prefixed secret, or a backslash-escaped quote, shows as exactly one `[secret removed]` with nothing of the value left on the R74 screen and in the pool file.
+- **Depends on:** S05
+- **Tier:** delegate - pass order and one regex in `secrets.mjs`, fully pinned below
+- **Review:** required - touches secrets
+- **Scenarios:** fixture as S05
+  - R64-09: Given opening requests `use token="sk-abcdefghij" now` and `use key=foo,sk-abcdefghij now`, when `pool incubate` runs, then their entries quote `"use token=[secret removed] now"` and `"use key=[secret removed] now"` (failure)
+  - R64-10: Given the opening request `set password="ab\"cdef ghij" then`, when `pool incubate` runs, then its entry quotes `"set password=[secret removed] then"`, and neither stdout nor the pool file holds `cdef` or `ghij` (failure)
+- **Acceptance tests:** `tests/skill-review/p07-s06.test.mjs`
+- **Files:** edit `.github/tools/skill-review/src/secrets.mjs`
+- **Patterns:** `.github/tools/skill-review/src/secrets.mjs:8 - ASSIGNED regex`; `.github/tools/skill-review/src/secrets.mjs:19 - pass order`
+- **Decisions:**
+  - Pass order becomes `PEM`, then `ASSIGNED`, then `PREFIXED`, so a value masked by `ASSIGNED` is a single placeholder that `PREFIXED` cannot match.
+  - `ASSIGNED` becomes `/(password=|token=|secret=|key=)("(?:\.|[^"\\u0000])*"?|'(?:\.|[^'\\u0000])*'?|[^\s\u0000]+)/gi`: inside a quoted value a backslash and the character after it belong to the value.
+  - Nothing else in `secrets.mjs` changes.
+- **Do not:** edit `tests/skill-review/**`; edit any file but `secrets.mjs`; add dependencies.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R64-09, R64-10; 2 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.

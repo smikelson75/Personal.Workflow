@@ -2,8 +2,8 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: P07 S01
-- Tests locked: `f15f47e`
+- Next: plan P08
+- Tests locked: `0180974`
 - Oracle: `tests/skill-review`
 - Phase base: `e31061c`
 - Reconciled: `e31061caac975dab63d49a389b92cd0560d248e2`
@@ -11,12 +11,13 @@
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies, ADR 0001); node v25.9.0; no root `package.json`.
 - harness: `node --test --test-reporter=tap "tests/skill-review/*.test.mjs"` - drives the CLI `.github/tools/skill-review/bin/skill-review.mjs` as a child process against temp Home Repos, Project Repos, and fixture Conversation Logs; `.github/tools/workflow-core/support/harness.mjs` (`tempRepo`, `read`, `lines`, `files`) is the only shared test helper; runs
-- suite baseline: failing: `[Q-version-identity]` (committed gitlinks under `.claude/worktrees/`, P07 S01), `[R29-01]` glossary-alignment (54 Glossary terms over the 40 cap), `[R42-05]` home-repo-workflow (its fixture copies the live Glossary, whose `Retired by` lines name Sessions the fixture lacks), `[R47-03]` home-repo-workflow (README renamed `wf` to `pwf` in `a760c8f`, against home-repo-workflow R47)
+- suite baseline: failing: `[R29-01]` glossary-alignment (54 Glossary terms over the 40 cap), `[R42-05]` home-repo-workflow (its fixture copies the live Glossary, whose `Retired by` lines name Sessions the fixture lacks), `[R47-03]` home-repo-workflow (README renamed `wf` to `pwf` in `a760c8f`, against home-repo-workflow R47)
 - mutation: `unsupported for node - no mutation Language Add-on installed`
 - in place: flag-review design from P01-P06: CLI `prepare`, `slice`, `finish`, `commit`, `mark-changed`, `record-install`, `apply-*`, `undo*`; Review Record `format: 1` (`skill-review/review-record.json`); reusable modules `logs.mjs` (Conversation discovery by working folder), `uses.mjs` (skill-use spans), `records.mjs` (`classify`), `signals.mjs`, `handoffs.mjs`, `installs.mjs`, `commit.mjs`; `.github/skills/skill-review/SKILL.md` and `.github/skills/apply-observation/SKILL.md`; `pull-work` suggestion line (R66, unchanged)
+- in place from P07: CLI `pool [<skill>]` and `pick <skill> <answer>`; `review-record.mjs` (`readReviewRecord`, `format: 2`, in-memory `format: 1` upgrade); `pool.mjs` (`knownSkills`, `buildPools`, 15-minute running rule, `deep` exclusion, notices); `entries.mjs` (start, active minutes, tokens, opening request, Triage signals, `after:` Causes); `secrets.mjs` (`maskSecrets`: PEM, labelled values, prefixed keys); the pool file `{skill, entries, pool}`; `.gitignore` ignores `.claude/worktrees/`
 - Harness limits: Claude Code Conversation Logs hold no resume record, so `resumed` shows for Copilot CLI only (`session.resume`); Claude Code subagents live in `<log folder>/<Conversation ID>/subagents/agent-*.jsonl`; Claude Code replies repeat per content block and count once per `message.id`.
-- gap to spec: R74, R75, R76, R77, R78, R79, R80, R81, R82, R83, R84, Q-recall, Q-false-alarms, Q-single-critical-path, Q-quote-accuracy, Q-recognition, Q-cost-visibility
-- reworked by the spec change (old scenarios pass; the new rules are not built): R52, R54, R55, R56, R57, R58, R59, R60, R61, R63, R64, R65, R67, R68, R69, R70, R71, R72, R73, Q-ste, Q-privacy, Q-offline
+- gap to spec: R75, R76, R77, R78, R79, R80, R81, R82, R83, R84, Q-recall, Q-false-alarms, Q-single-critical-path, Q-quote-accuracy, Q-recognition partial, Q-cost-visibility
+- reworked by the spec change (old scenarios pass; the new rules are not built): R52, R54, R55, R56, R57, R58, R59, R60, R61, R63, R64, R67, R68, R69, R70, R71, R72, R73, Q-ste, Q-privacy, Q-offline
 
 ## Decisions pinned by the plan
 - One CLI, `.github/tools/skill-review/bin/skill-review.mjs`, does all deterministic work; the `skill-review` and `fix-cause` skills run the model steps around it. `.github/tools/**` installs to `$WORKFLOW_HOME/.workflow-core/tools/`.
@@ -28,6 +29,8 @@
 - Harness locations are overridable for tests with `SKILL_REVIEW_COPILOT_HOME` (default `~/.copilot`) and `SKILL_REVIEW_CLAUDE_HOME` (default `~/.claude`).
 
 ## Carry-forward
+- P08: Deep Review quotes reuse `maskSecrets`; the P07 review left three unmasked edge forms the R64 scenarios do not cover: a space after the label (`password= x`), a `-----BEGIN ... PRIVATE KEY-----` with no END line, and an unquoted value of escaped quotes holding a space (`password=\"a b\"`). Decide in P08 planning whether R64 quote scenarios need them.
+- P08-P12: the `pool` command's Conversation list is `buildPools` in `pool.mjs`; the per-Conversation facts are `conversationFacts` in `entries.mjs`; `pick` reads the pool file `{skill, entries, pool}`.
 - P10: retire the flag-review commands (`prepare`, `slice`, old `finish`), `record.mjs`, and their locked tests (R53, R62, and the old R52-R67 scenarios the redesign replaced) with `test-fix` cards of `Scope: assertion`.
 - P12: rename `apply-observation` to `fix-cause`; the Update Script removes the old installed skill folder on its next run.
 - Outside this plan: `[R29-01]` and `[R42-05]` need a Glossary decision (term cap, `Retired by` links in fixtures) from `brain-storm` or the glossary-alignment and home-repo-workflow plans; `[R47-03]` needs home-repo-workflow R47 to follow the `pwf` rename or the README to return to `wf`.
@@ -42,18 +45,9 @@
 | P04 | Executive Summary, Ledger, STE check, commit | completed | R52, R55 (pending count and Ledger listing), R59, R60, R61, R62, R63, R64, R65, Q-readability, Q-ste, Q-privacy, Q-offline | [phase-04](phase-04.md) |
 | P05 | Handoffs, skill-review skill, cleanup | completed | R55, R56, R62, R66, R67 | [phase-05](phase-05.md) |
 | P06 | /apply-observation | completed | R68, R69, R70, R71, R72, R73, Q-ste | [phase-06](phase-06.md) |
-| P07 | Pick a Conversation from a skill's Pool | in progress | R52 partial, R54 partial, R59 partial, R64 partial, R65, R67 partial, R74, Q-recognition partial | [phase-07](phase-07.md) |
+| P07 | Pick a Conversation from a skill's Pool | completed | R52 partial, R54 partial, R59 partial, R64 partial, R65, R67 partial, R74, Q-recognition partial | [phase-07](phase-07.md) |
 | P08 | Deep Review input and locked report | planned | R55 (which Handoffs, artifact version), R60 (blind sections, Verdict), R64 (quotes), R75, R76 (quote lookup), R81, R82, Q-quote-accuracy | |
 | P09 | Recheck, Observation Review, Cause lifecycle | planned | R55 (side and Miss Label tracing), R57, R58, R59 (chances), R61, R76, R77, R83 | |
 | P10 | Records, commit, skill wiring, flag-review retirement | planned | R52, R56, R60, R61, R63, R64, R66, R67, Q-ste, Q-privacy, Q-cost-visibility, Q-offline, Q-recall, Q-false-alarms | |
 | P11 | One-time setup and targeted search | planned | R78, R79, R80, R84, Q-recognition (search) | |
 | P12 | /fix-cause | planned | R68, R69, R70, R71, R72, R73, Q-single-critical-path | |
-
-## P07 slices
-
-| # | Slice | Status |
-|---|-------|--------|
-| S01 | Untrack committed worktree gitlinks | ready |
-| S02 | Review Record format 2 and Pool membership | planned |
-| S03 | Triage, Tokens, and random lists | planned |
-| S04 | Resolve the Developer's pick | planned |

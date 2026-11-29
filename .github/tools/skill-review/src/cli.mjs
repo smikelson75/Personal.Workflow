@@ -6,6 +6,8 @@ import { CLAUDE_TYPES, COPILOT_TYPES, findClaudeConversations, findCopilotConver
 import { applyCheck, applyFinish, applyList, undo, undoCheck } from './apply.mjs';
 import { commit } from './commit.mjs';
 import { finish } from './finish.mjs';
+import { gitToplevel, knownSkills, poolCommand } from './pool.mjs';
+import { pickCommand } from './pick.mjs';
 import { findHandoffs } from './handoffs.mjs';
 import { markChanged, recordInstall } from './installs.mjs';
 import { readRecord } from './record.mjs';
@@ -22,29 +24,7 @@ function fail(category, detail) {
   return { lines: [`skill-review failed: ${category}: ${detail}`], code: 1 };
 }
 
-function skillFolders(dir) {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && existsSync(join(dir, e.name, 'SKILL.md')))
-    .map((e) => e.name);
-}
-
-function subDirs(dir) {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((e) => e.isDirectory())
-    .map((e) => join(dir, e.name));
-}
-
-export function knownSkills(homePath) {
-  const names = new Set(skillFolders(join(homePath, '.claude', 'skills')));
-  for (const stack of subDirs(join(homePath, '.workflow-core', 'language-addons'))) {
-    for (const role of subDirs(stack)) {
-      if (existsSync(join(role, 'SKILL.md'))) names.add(role.split(/[\\/]/).pop());
-    }
-  }
-  return [...names].sort();
-}
+export { knownSkills };
 
 function parsePrepareArgs(args) {
   const out = { skill: null, outFile: null };
@@ -53,11 +33,6 @@ function parsePrepareArgs(args) {
     else if (!args[i].startsWith('--') && out.skill === null) out.skill = args[i];
   }
   return out;
-}
-
-function gitToplevel(cwd) {
-  const res = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd, encoding: 'utf8' });
-  return res.status === 0 ? resolve(res.stdout.trim()) : null;
 }
 
 function hasLog(dir) {
@@ -80,6 +55,8 @@ export function main(argv, env, cwd) {
   if (command === 'apply-finish') return applyFinish(rest, env, cwd);
   if (command === 'undo-check') return undoCheck(rest, env, cwd);
   if (command === 'undo') return undo(rest, env, cwd);
+  if (command === 'pool') return poolCommand(rest, env, cwd);
+  if (command === 'pick') return pickCommand(rest, env, cwd);
   if (command !== 'prepare') return fail('usage', USAGE);
   const args = parsePrepareArgs(rest);
 
