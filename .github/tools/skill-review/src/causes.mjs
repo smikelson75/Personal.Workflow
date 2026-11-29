@@ -55,7 +55,7 @@ function proposalsOf(observations, matches) {
     observation: o,
     traces: (o.causes ?? []).map((c, k) => {
       const ref = `${o.id}.${k + 1}`;
-      return { ref, k: k + 1, part: c.part, step: c.step, sentence: c.sentence, match: matches?.causes?.[ref] };
+      return { ref, key: ref, k: k + 1, part: c.part, step: c.step, sentence: c.sentence, match: matches?.causes?.[ref] };
     }),
   }));
 }
@@ -77,17 +77,41 @@ function tracker() {
   };
 }
 
+// The checks every matches entry read from matches.json gets, under the key it was read from (`W<n>.<k>` or a
+// Recheck `C<nn>`). A trace from a Developer change has no key; it gets only the outcome and Fix type checks.
+function checkMatch(trace, where) {
+  const match = trace.match;
+  if (match.outcome !== undefined && !OUTCOMES.includes(match.outcome)) throw new ReviewProblem(where, 'unknown outcome');
+  if (match.fixType !== undefined && match.fixType !== null && !FIX_TYPES.includes(match.fixType)) {
+    throw new ReviewProblem(where, 'unknown Fix type');
+  }
+  if (trace.key !== undefined && match.dismiss !== undefined) {
+    throw new ReviewProblem(where, 'dismiss belongs in changes.json');
+  }
+}
+
+// An existing Cause whose outcome or fix fields a match changes must stay valid after the change.
+function checkCauseFields(cause, match, where) {
+  if ((match.outcome !== undefined || match.outcomeReason !== undefined) && cause.outcome === 'no action' && !isText(cause.outcomeReason)) {
+    throw new ReviewProblem(where, 'no action needs a reason');
+  }
+  const fixGiven = match.outcome !== undefined || match.fixType !== undefined || match.fixReason !== undefined;
+  const confirmed = cause.state === 'confirmed' || cause.state === 'changed';
+  if (fixGiven && confirmed && cause.outcome === 'part change' && !(FIX_TYPES.includes(cause.fixType) && isText(cause.fixReason))) {
+    throw new ReviewProblem(where, 'part change needs Fix type and reason');
+  }
+}
+
 // Sets `trace.cause` for every trace: an existing Cause by its ID, or a new one (shared per `new:<key>`).
+// `trace.matched` is set to the existing Cause a trace names, before any `improved` follow-up.
 function resolveTraces(record, proposals, touched) {
   const keyed = new Map();
   for (const proposal of proposals) {
     for (const trace of proposal.traces) {
-      const where = `matches ${trace.ref}`;
+      const where = `matches ${trace.key ?? trace.ref}`;
       const match = trace.match;
       if (!match || typeof match !== 'object') throw new ReviewProblem(where, 'missing');
-      if (match.outcome !== undefined && !OUTCOMES.includes(match.outcome)) {
-        throw new ReviewProblem(where, 'unknown outcome');
-      }
+      checkMatch(trace, where);
       let entry;
       if (typeof match.match === 'string' && NEW_MATCH.test(match.match)) {
         entry = keyed.get(match.match);
@@ -105,15 +129,30 @@ function resolveTraces(record, proposals, touched) {
       } else {
         const cause = record.causes.find((c) => c.id === match.match);
         if (!cause) throw new ReviewProblem(where, `unknown Cause ${match.match}`);
+        trace.matched = cause;
         if (cause.state === 'improved') {
           entry = followerOf(record, cause, { part: cause.part, step: cause.step, sentence: trace.sentence }, match, trace.ref, touched);
         } else {
           entry = touched.of(cause);
           giveFields(cause, match, entry);
+          checkCauseFields(cause, match, where);
         }
       }
       if (match.dismiss) dismissCause(entry, match.dismiss, trace.ref);
       trace.cause = entry.cause;
+    }
+  }
+}
+
+// When the Observation has a side, each existing Cause its trace names must have the trace's part.
+// Health and Recheck Observations have no side and match any part.
+function checkSides(proposals) {
+  for (const proposal of proposals) {
+    const side = proposal.observation.side;
+    if (!side) continue;
+    for (const trace of proposal.traces) {
+      if (!trace.matched || trace.matched.part === trace.part) continue;
+      throw new ReviewProblem(`matches ${trace.key ?? trace.ref}`, `Cause ${trace.matched.id} is not on side ${side}`);
     }
   }
 }
@@ -210,6 +249,7 @@ function recheckProposal(row, cause, matches) {
     traces: [
       {
         ref: `${row.label}.1`,
+        key: row.id,
         k: 1,
         part: cause.part,
         step: cause.step,
@@ -609,6 +649,7 @@ export function reviewRecord({
       p.observation = edited.observation;
       developer.push(...edited.lines);
     }
+    checkSides(proposals);
 
     const opened = pairRequirementsMisses(record, proposals, matches, touched);
 

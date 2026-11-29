@@ -400,7 +400,7 @@
 - **Goal:** `observation-review` rejects a `matches.json` entry that dismisses a Cause, breaks a Cause's outcome rules, or traces a Handoff Observation to the wrong side.
 - **Depends on:** S11
 - **Tier:** delegate - listed checks in one module
-- **Review:** required - parses model-written input that decides record content
+- **Review:** required - parses model-written input that decides record content; test literal in product code
 - **Scenarios:** fixture as S07; C04 is `confirmed`, `part change`, with a valid Fix type; a "(failure)" prints the shown line after `skill-review: review-invalid: `, exits 1, and leaves no draft
   - R57-14: Given W1 matched C04 with `fixType: null` and `fixReason: ""`, then `matches W1.1: part change needs Fix type and reason` (failure)
   - R57-15: Given the match gives `fixType: "bogus"`, then `matches W1.1: unknown Fix type` (failure)

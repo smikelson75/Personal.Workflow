@@ -2,7 +2,7 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: P09 S13
+- Next: P09 S14
 - Review pending: S13, S14, S15
 - Tests locked: `f8fda90`
 - Oracle: `tests/skill-review`
@@ -77,6 +77,6 @@
 | S10 | Developer changes at the Observation Review | completed |
 | S11 | Requirements misses and question gaps | completed |
 | S12 | skill-reviewer judges kinds, answers the Recheck and follow-ups | completed |
-| S13 | matches.json is checked as untrusted input | ready |
+| S13 | matches.json is checked as untrusted input | completed |
 | S14 | Developer changes work on every proposed Observation | ready |
 | S15 | Counting and answer history follow the final review | ready |
