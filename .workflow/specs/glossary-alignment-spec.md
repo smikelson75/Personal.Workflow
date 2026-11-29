@@ -1,7 +1,7 @@
 # Behavior Spec - Glossary Alignment
 
 ## Sources
-- Sessions: `context-2026-11-21-1859.md` (builds on `context-2026-11-21-1750.md`)
+- Sessions: `context-2026-11-21-1859.md` (builds on `context-2026-11-21-1750.md`), `context-2026-11-29-0926.md` (R90: Glossary size never fails)
 - Language: `.workflow/language.md`
 - Companion specs: [workflow-core-spec.md](workflow-core-spec.md), [workflow-check-spec.md](workflow-check-spec.md), [calc-repl-walkthroughs-spec.md](calc-repl-walkthroughs-spec.md)
 
@@ -16,13 +16,13 @@
   - `.workflow/language.md` defines all 13 added workflow terms: `Behavior Spec`, `Plan`, `Phase`, `Slice`, `Card`, `Scenario`, `Tier`, `Gate`, `Phase Review`, `Setup-Card Approval`, `Oracle`, `Traceability`, and `ADR`.
   - `Slice` (thin vertical unit of observable behavior) and `Card` (closed-world work brief in a Phase file) remain two separate canonical terms; no merged `Slice Card` term exists.
   - `Language Add-on` records `Code: language-addons/`.
-  - Total Glossary term count is not fixed: later Sessions may add terms, and the total only has to stay at or below `workflow-check`'s 40-term cap.
-  - Running `node .github/tools/workflow-check/bin/workflow-check.mjs` on the Workflow Folder exits `0` with `0 errors`, and reports zero `structure/glossary-section`, `structure/glossary-term-format`, `vocabulary/glossary-conflict`, `vocabulary/missing-term`, or `excess/glossary-size` Findings on `.workflow/language.md`.
+  - Total Glossary term count is neither fixed nor capped by R29: later Sessions may add terms. Above 150 Terms `workflow-check` reports an `excess/glossary-size` warning, which does not fail R29 (workflow-check R90).
+  - Running `node .github/tools/workflow-check/bin/workflow-check.mjs` on the Workflow Folder exits `0` with `0 errors`, and reports zero error Findings on `.workflow/language.md`. Warning Findings on `.workflow/language.md` do not fail R29.
 - Failure:
   - any of the 13 terms missing, `Slice` and `Card` merged, invalid entry syntax, duplicate or conflicting Glossary term, or any `workflow-check` error Finding -> rejected as `glossary-invalid`; Workflow Folder stays unchanged and downstream stages do not proceed until corrected.
 - Examples:
   - Given `.workflow/language.md` containing all 13 added terms with `Slice` and `Card` defined separately and `Language Add-on` pointing to `Code: language-addons/`, when `workflow-check` runs, then exit code is `0` and stdout ends with `workflow-check: 0 errors, ...`.
-  - Given `.workflow/language.md` with 35 terms including all 13 added terms, when checked against R29, then it passes acceptance; with 41 terms it fails (failure).
+  - Given `.workflow/language.md` with 151 terms including all 13 added terms and no error Finding, when checked against R29, then `workflow-check` reports one `excess/glossary-size` warning, exits `0`, and R29 passes acceptance.
   - Given `.workflow/language.md` missing `Oracle` or merging `Slice` and `Card` into `Slice Card`, when checked against R29, then it fails acceptance (failure).
 
 ### R30 - Rename `language-skills/` to `language-addons/` and update active references
@@ -98,13 +98,13 @@
   - Given `.github/agents/coder.agent.md` inspected for `.workflow/language.md` or a Glossary read step, then zero matches exist; adding `.workflow/language.md` as an input to `coder.agent.md` fails acceptance (failure).
 
 ## Quality Thresholds
-- Zero `workflow-check` errors -> `node .github/tools/workflow-check/bin/workflow-check.mjs` exits `0` with `0 errors` on the repository's Workflow Folder (Glossary terms <= 40 cap).
+- Zero `workflow-check` errors -> `node .github/tools/workflow-check/bin/workflow-check.mjs` exits `0` with `0 errors` on the repository's Workflow Folder, with zero error Findings on `.workflow/language.md`; warning Findings, including `excess/glossary-size`, never fail this threshold (workflow-check R90).
 - Zero stale `language-skills/` references -> 0 occurrences of `language-skills` across `.workflow/language.md`, `docs/walkthrough-*.md`, `language-addons/**`, `.github/**`, and `tests/acceptance/*.test.mjs` (prior Sessions in `.workflow/sessions/` excluded).
 - Zero vocabulary drift -> 0 occurrences of forbidden avoided workflow synonyms or variant Checkpoint labels across `docs/walkthrough-*.md`, `.github/skills/**`, `.github/agents/**`, and `.github/user-interaction.md` (exemptions per R31 and R32).
 - Suite preservation -> 100% of existing acceptance tests (`tests/acceptance/*.test.mjs`, `.github/tools/workflow-check/tests/acceptance/*.test.mjs`, and `.github/tools/workflow-core/tests/acceptance/*.test.mjs`) pass with zero regressions.
 
 ## External Constraints
-- `.workflow/language.md` stays at or below `workflow-check`'s 40-term size cap and conforms to the Glossary format (`brain-storm/references/LANGUAGE-FORMAT.md`) - `brain-storm` and `workflow-check` R2/R5.
+- `.workflow/language.md` conforms to the Glossary format (`brain-storm/references/LANGUAGE-FORMAT.md`) - `brain-storm` and `workflow-check` R2.
 - Prior Session files in `.workflow/sessions/` are immutable and never modified - `brain-storm` contract and `workflow-check` R11.
 - Workflow Core (`.github/`) remains portable and never ships a copy of this repository's `.workflow/language.md` or a duplicate workflow-terms file; each target repository owns its own `.workflow/language.md` - session constraint.
 - `coder` remains closed-world to preserve cheap-model token efficiency - session constraint.
@@ -112,7 +112,7 @@
 - Out of scope: extending `workflow-check` to scan `docs/` or `.github/`, wiring `.workflow/language.md` into `conventional-commit`, and shipping a second workflow-terms file inside `.github/` - session scope.
 
 ## Product Interfaces
-- `.workflow/language.md`: canonical Glossary (at most 40 terms) checked by `node .github/tools/workflow-check/bin/workflow-check.mjs`.
+- `.workflow/language.md`: canonical Glossary checked by `node .github/tools/workflow-check/bin/workflow-check.mjs`.
 - `language-addons/`: top-level directory containing stack Language Add-ons and the shared `mutation-testing` protocol.
 - `docs/walkthrough-node.md`, `docs/walkthrough-typescript.md`, `docs/walkthrough-csharp.md`: Developer-facing stack walkthroughs.
 - `/pull-work`, `/adr-writer`, and subagents `test-author`, `test-reviewer`, `repo-scout`, `coder`: Glossary input and missing-Glossary contracts as specified in R32–R34.
@@ -124,7 +124,7 @@
 - How R29–R34 are sliced and sequenced across phases and Cards.
 
 ## Assumptions
-- R29: the Glossary has no exact term count; R29 requires only the 13 added terms, `Slice`/`Card` separation, and the 40-term cap - the Session's "total 28" described the Glossary when that Session was settled, and the later final Session `context-2026-11-25-1955.md` grew it to 35 terms. Pinning any exact count would make R29 fail every time a later Session adds a term.
+- R29: the Glossary has no exact term count; R29 requires only the 13 added terms, `Slice`/`Card` separation, and zero error Findings on `.workflow/language.md` - the Session's "total 28" described the Glossary when that Session was settled, and the later final Session `context-2026-11-25-1955.md` grew it to 35 terms. Pinning any exact count would make R29 fail every time a later Session adds a term.
 - R30: "prior Session" means the four Session files in this spec's Session Chain; Session files added later are allowed - `brain-storm` adds a new Session file for each Session, and `context-2026-11-25-1955.md` was added rather than edited.
 - R30: zero internal relative links inside `language-addons/` need updating during the rename - verified across all 17 files in `language-skills/`: none reference `language-skills/`, and links such as `../mutation-testing/protocol.md` are already target-repo-relative once copied into `.github/skills/`.
 - R33: `.workflow/language.md` is passed by path (not inline) to `test-author` and `test-reviewer` by both `work-planner` (Phase Review) and `pull-work` (Fixture Repair) - matches how both callers already pass the spec path, avoids duplicating Glossary content in prompts, and both agents have `read` access.

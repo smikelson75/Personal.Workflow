@@ -1,12 +1,12 @@
 # Behavior Spec - workflow-check
 
 ## Sources
-- Sessions: `context-2026-11-20-1124.md`, `context-2026-11-21-1442.md` (R2, R11, R18)
+- Sessions: `context-2026-11-20-1124.md`, `context-2026-11-21-1442.md` (R2, R11, R18), `context-2026-11-29-0926.md` (R85-R91, amends `context-2026-11-20-1124.md`)
 - Language: `.workflow/language.md`
 - Companion spec: [workflow-core-spec.md](workflow-core-spec.md) holds the Workflow Core requirements from `context-2026-11-21-1442.md`.
 
 ## Target Outcome
-- once v1 is done, `workflow-check` reports every Rule break in a repo's Sessions and Glossary as a one-line Finding, fails only on errors, never touches a file, requires Session sections by Size in step with the Session format, and is wired into brain-storm and behavior-spec through checks that survive rewording.
+- once v1 is done, `workflow-check` reports every Rule break in a repo's Sessions and Glossary as a one-line Finding, fails only on errors, never touches a file, requires Session sections by Size in step with the Session format, holds each Session to the Glossary as it stood when that Session was written, and is wired into brain-storm and behavior-spec through checks that survive rewording.
 
 ## Requirements
 
@@ -41,7 +41,7 @@
 | `structure/link-format` | error | `Builds on` or `Supersedes` is not one or more backticked `context-....md` names |
 | `structure/final-open` | error | a `Status: final` Session has an `open:` Decision |
 | `structure/glossary-section` | error | Glossary lacks `## Terms` or `## Retired` |
-| `structure/glossary-term-format` | error | a line under Terms is not `` - `Term` - meaning `` (optional `Avoid:`, `States:`, `Code:` parts), or a line under Retired is not `` - `Old` -> `New` - reason `` |
+| `structure/glossary-term-format` | error | a line under Terms is not `` - `Term` - meaning `` (optional `Avoid:`, `States:`, `Code:` parts), or a line under Retired is not `` - `Old` -> `New` - reason. Retired by `context-YYYY-MM-DD-HHmm.md`. `` (R87) |
 
 - Required sections by Size:
 
@@ -65,7 +65,7 @@
 - Rules (all `chain` Category, all error unless stated):
   - `chain/duplicate-id`: an R# is defined twice in one Session; or defined again in a later Session that is not `amend` building on (directly or through other Sessions) the earlier one. Anchored at the later definition. Restating an ID in a qualifying `amend` Session is allowed.
   - `chain/unknown-retirement`: a retirement names an R# no earlier Session in its ancestry defines, or its `superseded by R<m>` names an R# not defined in the chain.
-  - `chain/broken-link`: `Builds on` or `Supersedes` names a file that does not exist, names itself, or forms a cycle.
+  - `chain/broken-link`: `Builds on` or `Supersedes` names a file that does not exist, names itself, or forms a cycle; or a Glossary Retired line's `Retired by` names a Session file that does not exist (R87, anchored at that Retired line).
   - `chain/no-final`: see R1.
   - `chain/draft-newest`: the newest Session (by file name) is a draft.
   - `chain/stale-draft` (warning): a draft Session that is not the newest.
@@ -79,8 +79,9 @@
 ### R4 - Vocabulary Rules
 - Rules (all `vocabulary` Category):
   - `vocabulary/avoid-synonym` (warning): a Session uses a word listed in some Glossary term's `Avoid:`. Avoid entries carrying a parenthetical qualifier (e.g. `check (as a noun)`) are not matched.
-  - `vocabulary/retired-term` (warning): a Session uses a Glossary `Retired` old term.
-  - `vocabulary/missing-term` (error): a backticked term opening a bullet in a Session's `## Language` section has no Glossary Term (case-insensitive).
+  - `vocabulary/retired-term` (warning): a Session uses a Glossary `Retired` old term, unless R85 exempts that Session for that term.
+  - `vocabulary/missing-term` (error): a term a Session's `## Language` section declares (R91) has no Glossary Term (case-insensitive), unless R85 exempts that Session for that term.
+  - `vocabulary/retired-in-definition` (error): see R89.
   - `vocabulary/glossary-conflict` (error): a canonical term appears twice in the Glossary, or is also listed in an `Avoid:` or as a Retired old term.
 - Rationale for severities: ambiguous English words can be legitimate, so word matches warn; a missing or conflicting Glossary entry is objectively wrong, so it fails.
 - Examples:
@@ -91,7 +92,7 @@
 - Rules (all `excess` Category, all warning):
   - `excess/session-size`: a Session exceeds 1,500 words.
   - `excess/requirement-size`: a requirement line exceeds 60 words.
-  - `excess/glossary-size`: the Glossary has more than 40 Terms.
+  - `excess/glossary-size`: the Glossary has more than 150 Terms (R90).
   - `excess/out-of-stage`: a Session or the Glossary contains one of: schema, table, column, endpoint, controller, microservice, ORM, SQL, database, library, framework, npm, NuGet, pip, Docker, Kubernetes. Sessions' `Existing Solution`, `Constraints`, and `Decisions` sections are exempt, since they may name existing or imposed things.
 - Examples:
   - Given a Requirements line "R5 - stores rows in a database table. Accept: ...", when run, then `excess/out-of-stage` warning at that line.
@@ -158,10 +159,83 @@
   - Given the command removed from behavior-spec's `SKILL.md`, when the suite runs, then it fails (failure).
   - Given brain-storm's command followed by `.workflow/sessions/<new session file>`, when the suite runs, then it fails (failure).
 
+### R85 - Sessions older than a retirement are not flagged for it
+- Rules:
+  - A Retired term's retiring Session is the Session its Retired line names (R87). Older and newer follow the ordinal file-name order of R1.
+  - A Session whose file name sorts before the retiring Session, or that is the retiring Session, gets no `vocabulary/retired-term` and no `vocabulary/missing-term` Finding for that retired term.
+  - The exemption covers only that term. Every other Rule and every other term apply to the Session unchanged; a declared term that is neither a Glossary Term nor a Retired old term yields `vocabulary/missing-term` in a Session of any age.
+  - A Retired line that names no valid Session (R87 failure) gives no exemption: every Session is checked against that term.
+- Examples:
+  - Given `Apply Observation` retired by `context-2026-11-28-2052.md` and `context-2026-11-26-1519.md` declaring `` `Apply Observation` - the applying skill. `` in its Language section, when run, then no Finding for `Apply Observation` at `context-2026-11-26-1519.md`, and behavior-spec does not stop on it (R12).
+  - Given `context-2026-11-28-2052.md` (the retiring Session) using "Apply Observation" in its Decisions text, when run, then no `vocabulary/retired-term` Finding there.
+  - Given `context-2026-11-26-1519.md` declaring `` `Widget` - ... `` with no Glossary Term or Retired line for `Widget`, when run, then `vocabulary/missing-term` error (failure).
+
+### R86 - Sessions newer than a retirement are held to current terms
+- Rules: a Session whose file name sorts after the retiring Session gets `vocabulary/retired-term` (warning) for each use of the old term in its scanned text (R1 scan scope), and `vocabulary/missing-term` (error) for each Language bullet that declares it (R91).
+- Examples:
+  - Given `Apply Observation` retired by `context-2026-11-28-2052.md` and a new `context-2026-11-30-1000.md` with Language bullet `` `Apply Observation` - the applying skill. ``, when run, then `vocabulary/missing-term` error at that bullet and exit code 1 (failure).
+  - Given `Ledger` retired by `context-2026-11-28-1748.md` and `context-2026-11-29-0926.md` writing "restoring the Ledger" in its Decisions, when run, then `vocabulary/retired-term` warning at that line.
+
+### R87 - Each Retired line names its retiring Session
+- Data: a Glossary Retired line is `` - `Old` -> `New` - reason. Retired by `context-YYYY-MM-DD-HHmm.md`. ``: exactly one `Retired by` part, last on the line, naming one backticked Session file name.
+- Rules:
+  - When its Session retires a term, brain-storm writes the Retired line naming that Session's own file.
+  - The Glossary format (`brain-storm/references/LANGUAGE-FORMAT.md`) shows the `Retired by` part in its Retired skeleton line, and that skeleton line meets the R2 Retired format.
+  - The named file only has to exist in `.workflow/sessions/`; its Status and chain membership are not checked.
+- Failure:
+  - no `Retired by` part, more than one, or a value that is not a Session file name -> `structure/glossary-term-format` error at that Retired line.
+  - a Session file name that does not exist -> `chain/broken-link` error at that Retired line.
+  - either way the term gives no R85 exemption; the rest of the run is unchanged.
+- Examples:
+  - Given `` - `Ledger` -> `Review Record` - state now held in the Review Record. Retired by `context-2026-11-28-1748.md`. `` and that file exists, when run, then no Finding at that line.
+  - Given `` - `Ledger` -> `Review Record` - state now held in the Review Record. `` with no `Retired by`, when run, then `structure/glossary-term-format` error at that line, and `context-2026-11-26-1519.md`'s Language bullet declaring `Ledger` yields `vocabulary/missing-term` (failure).
+  - Given `` Retired by `context-2026-11-27-0000.md`. `` and no such file, when run, then `chain/broken-link` error at that Retired line (failure).
+  - Given brain-storm's `LANGUAGE-FORMAT.md` Retired skeleton line without the `Retired by` part, when the suite runs, then it fails (failure).
+
+### R88 - The six terms retired by `1ac7d21` are restored
+- Rules:
+  - The Glossary `## Terms` holds `Session Chain`, `Workflow Folder`, `Project Pointer`, `Launch Script`, `Update Script`, and `Coordination Playbook`, each with its definition from before commit `1ac7d21`.
+  - `## Retired` holds exactly two lines: `Apply Observation` -> `Fix Cause` naming `context-2026-11-28-2052.md`, and `Ledger` -> `Review Record` naming `context-2026-11-28-1748.md`.
+- Failure: any of the six absent from Terms or with a changed definition, or a Retired line other than the two -> R88 is not met.
+- Examples:
+  - Given the repo's `.workflow/language.md`, when inspected, then the six Terms match their pre-`1ac7d21` definitions, `## Retired` has exactly the two lines, and `workflow-check` reports no error Finding at `.workflow/language.md`.
+
+### R89 - Glossary definitions never use a retired term
+- Rules:
+  - `vocabulary/retired-in-definition` (error): a line under `## Terms` whose definition uses a Retired old term. One Finding per Term line and retired term, anchored at the Term line.
+  - The definition is the text after the Term's name, including its `States:` part and its backticked spans (unlike Session scans in R1); the `Avoid:` and `Code:` parts are not read. Lines under `## Retired` are not read by this Rule.
+  - The old term is matched by its full name, whole-word and case-insensitive (R1).
+- Examples:
+  - Given `Session Chain` moved to Retired and the `Requirement` definition "ID unique across the Session Chain", when run, then `vocabulary/retired-in-definition` error at the `Requirement` line and exit code 1 (failure).
+  - Given retired `Ledger` and a Term `Review Record` meaning "replaces the ledger file", when run, then `vocabulary/retired-in-definition` error at that line (failure).
+  - Given retired `Ledger` and a Term ending `` Code: `ledger.md` ``, when run, then no Finding for that Code part.
+
+### R90 - Glossary size warns above 150 Terms and never fails
+- Rules:
+  - `excess/glossary-size` (warning) is reported once when `## Terms` holds more than 150 Terms.
+  - The warning never changes the exit code (R6). No Behavior Spec or Scenario treats it as a failure; glossary-alignment R29 and its zero-errors Quality Threshold count only error Findings ([glossary-alignment-spec.md](glossary-alignment-spec.md)).
+- Examples:
+  - Given a Glossary of 151 Terms and no other Finding, when run, then exactly one `excess/glossary-size` warning, summary `workflow-check: 0 errors, 1 warnings`, and exit code 0.
+  - Given a Glossary of 150 Terms, when run, then no `excess/glossary-size` Finding.
+
+### R91 - Every term a Language bullet declares is checked
+- Rules:
+  - A Language-section bullet that opens with a backticked span declares every backticked span before its first ` - `, or every backticked span in the bullet when it has no ` - `.
+  - A bullet that opens with `new:` declares every backticked span in it.
+  - Any other bullet, including the format's intro line (`New/changed terms this session; ...`), declares nothing.
+  - Text after the first ` - ` is description and is never read for declared terms.
+  - Each declared term is checked on its own: one `vocabulary/missing-term` Finding per term without a Glossary Term, at that bullet's line.
+- Examples:
+  - Given a Session newer than `context-2026-11-28-1748.md` with bullet `` - `Executive Summary`, `Ledger` - Skill Review outputs. ``, when run, then one `vocabulary/missing-term` error for `Ledger` and none for `Executive Summary` (failure).
+  - Given `` - `Fix Cause` - replaces `Apply Observation`. ``, when run, then no Finding for `Apply Observation`.
+  - Given `` - new: `Home Repo`, `Widget`. `` and no Glossary Term `Widget`, when run, then one `vocabulary/missing-term` error for `Widget` (failure).
+  - Given the intro bullet `` - Restored terms this session; full definitions in `language.md`. ``, when run, then no Finding for `language.md`.
+
 ## Quality Thresholds
 - Speed -> a run on a Workflow Folder of up to 10 Sessions and one Glossary finishes within 2 seconds on a normal dev machine or CI runner.
 - Agent-readable output -> each Finding line is at most 160 message characters; no output beyond Findings and one summary line.
 - Determinism -> two runs on unchanged files produce byte-identical stdout.
+- Repo baseline (R85-R91) -> on this repo's Workflow Folder: 0 error Findings, 0 `vocabulary/retired-term` warnings in a Session older than or equal to its term's retiring Session, and 0 `excess/glossary-size` warnings.
 
 ## External Constraints
 - Session format - owner: brain-storm skill (`brain-storm/references/CONTEXT-FORMAT.md`); its per-Size required sections must match R2.
@@ -182,6 +256,7 @@
 - Wording of Finding messages (within the 160-character limit).
 - Where the skills' text invokes the command.
 - How CONTEXT-FORMAT marks each section's required Sizes.
+- How retiring Sessions are looked up and compared per term, and the wording of the new Finding messages.
 
 ## Assumptions
 - R1: Workflow Folder is found by walking up from the working directory - the session says it runs from within a copied folder, with no path argument.
@@ -200,7 +275,6 @@
 - R4: headings, backticks, and the Language section are not scanned - the current Session's `## Problem` heading would otherwise hit the Avoid word `problem`.
 - R5: Session limit 1,500 words - the current Session is 1,001 words.
 - R5: requirement line limit 60 words - the longest current requirement is 35 words.
-- R5: Glossary limit 40 Terms - the current Glossary has 10.
 - R5: out-of-stage word list and exempt sections as listed - detail belonging to behavior-spec or work-planner; Constraints and Decisions may legitimately name imposed things.
 - R6: exit codes 0/1/2 - common convention.
 - R7: Finding message limit 160 characters, sorted output, always-printed summary - makes output cheap and deterministic for agents and CI.
@@ -208,3 +282,14 @@
 - R11: brain-storm stops rather than edits when an error is anchored at a prior Session - the session rejects editing prior Sessions.
 - R11: brain-storm fixes errors and weighs warnings at the Glossary as well as its new Session, and ignores prior-Session warnings - it writes the Glossary; prior Sessions are never edited, so their warnings cannot be acted on.
 - R12: exit code 2 also triggers redirect - the run could not verify the inputs.
+- R85: the retiring Session itself is exempt, like older Sessions - it has to name the old term to record the retirement (`context-2026-11-28-2052.md` writes "replaces `Apply Observation`").
+- R85, R86: older and newer use ordinal file-name order - R1 already orders Sessions by file name, and the name carries the Session's timestamp.
+- R85, R87: a Retired line naming no valid Session gives no exemption and yields its own error - the Session rejects treating such a line as a valid retirement; the error blocks it, and checking every Session keeps new Sessions held meanwhile.
+- R87: `Retired by` is the last part of the line, written `` Retired by `context-....md`. `` - both current Retired lines in `.workflow/language.md` already use this form.
+- R87: a malformed `Retired by` reuses `structure/glossary-term-format` and a missing file reuses `chain/broken-link` - existing Rules for a bad Glossary line and a bad Session link; no new rule IDs.
+- R87: only existence of the named file is checked, not its Status or chain membership - R87's Accept asks for "an existing Session file".
+- R89: rule ID `vocabulary/retired-in-definition` - R89 sets error Severity; the Rule compares text with the Glossary, like the other `vocabulary` Rules.
+- R89: `Avoid:` and `Code:` parts are not read, backticked spans in the meaning are - `Avoid:` lists non-canonical words by design (a Retired term there is already `vocabulary/glossary-conflict`); `Code:` follows code names, not vocabulary; definitions often backtick the terms they rest on.
+- R89: a retired name inside a longer live name is not special-cased; whole-word matching per R1 applies - the Developer parked compound-name handling, and `vocabulary/retired-term` matches the same way.
+- R91: bullets opening with plain text other than `new:` declare nothing - CONTEXT-FORMAT's intro line and every current Session's intro open with plain text, and every declaring bullet in current Sessions opens with a backtick or `new:`.
+- R91: one Finding per undeclared term in a grouped bullet - each is a separate Glossary gap the writer must fix.
