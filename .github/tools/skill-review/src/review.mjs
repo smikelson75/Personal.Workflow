@@ -27,6 +27,16 @@ function readInputs(dir) {
       return { failure: name === 'matches.json' ? invalid(name, 'not JSON') : fail('input-missing', file) };
     }
   }
+  // The locked Recheck is needed only when Causes were asked.
+  if (inputs['recheck-questions.json']?.asked?.length) {
+    const file = join(dir, 'locked-recheck.json');
+    if (!existsSync(file)) return { failure: fail('input-missing', file) };
+    try {
+      inputs['locked-recheck.json'] = JSON.parse(readFileSync(file, 'utf8'));
+    } catch {
+      return { failure: fail('input-missing', file) };
+    }
+  }
   return { inputs };
 }
 
@@ -69,9 +79,15 @@ function proposalLines(proposal, causes) {
 
 const section = (name, body) => [name, ...(body.length ? body : ['- None.'])];
 
-function reviewLines(result) {
+function recheckLine(r) {
+  if (r.effective === 'no') return `- ${r.id}: no`;
+  return `- ${r.id}: ${r.effective} -> ${r.mergedInto ? `counted with ${r.mergedInto}` : r.label}`;
+}
+
+function reviewLines(result, recheckNotices) {
   return [
     ...result.proposals.flatMap((p) => proposalLines(p, result.causes)),
+    ...section('Recheck', [...result.recheck.map(recheckLine), ...recheckNotices]),
     ...section('Causes', result.causes.map(stateLine)),
     ...section('Handoffs reviewed', result.handoffs.map((id) => `- ${id}`)),
     ...section('Deep mark', [`- ${result.deep.key} deep for ${result.deep.skill}`]),
@@ -104,29 +120,33 @@ export function observationReviewCommand(args, env) {
   const meta = inputs['meta.json'];
   const locked = inputs['locked-report.json'];
 
+  const questions = inputs['recheck-questions.json'];
+  const lockedRecheck = inputs['locked-recheck.json'] ?? { answers: [], notices: [] };
   const result = reviewRecord({
     record,
     meta,
     observations: locked.observations ?? [],
     matches: inputs['matches.json'],
+    recheck: { asked: (questions?.asked ?? []).map((c) => c.id), answers: lockedRecheck.answers ?? [] },
     now: env.SKILL_REVIEW_NOW || new Date().toISOString(),
     locate: locator(meta),
   });
   if (result.problem) return invalid(result.problem.where, result.problem.problem);
 
+  const recheckNotices = lockedRecheck.notices ?? [];
   const draft = {
     record: result.record,
     observations: result.proposals.map((p) => ({ label: p.label, id: p.id })),
     causes: result.causes.map(({ steps, ...c }) => c),
-    recheck: [],
+    recheck: result.recheck,
     changes: [],
     handoffs: result.handoffs,
     deep: result.deep,
-    notices: locked.notices ?? [],
+    notices: [...(locked.notices ?? []), ...recheckNotices],
   };
   writeFileSync(draftFile, `${JSON.stringify(draft, null, 2)}\n`);
   return {
-    lines: [`skill-review: Observation Review draft: ${draftFile}`, ...reviewLines(result)],
+    lines: [`skill-review: Observation Review draft: ${draftFile}`, ...reviewLines(result, recheckNotices)],
     code: 0,
   };
 }

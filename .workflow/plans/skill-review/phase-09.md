@@ -222,7 +222,7 @@
 - **Goal:** `observation-review` turns each `seen` or `partial` Recheck answer into a proposed Observation, merges it with a blind one for the same Cause, keeps answer history, and dismisses a Cause that did not recur.
 - **Depends on:** S05, S06
 - **Tier:** delegate - extends `causes.mjs` with listed rules
-- **Review:** none
+- **Review:** required - test literal in product code
 - **Scenarios:** fixture as S06 plus `recheck-questions.json` and `locked-recheck.json` made by `recheck` and `recheck-lock`
   - R58-35: Given High W1 matched C04 and C04 answered `seen` Critical, then C04 gains 1 Observation, that Observation is Critical, and no `W2` block prints
   - R76-18: Given one blind W matched new and C10 `seen` Medium, then stdout holds `W2 - Medium` traced to C10 and `- C10: seen -> W2`

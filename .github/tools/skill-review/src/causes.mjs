@@ -110,16 +110,105 @@ function resolveTraces(record, proposals, touched) {
         const cause = record.causes.find((c) => c.id === match.match);
         if (!cause) throw new ReviewProblem(where, `unknown Cause ${match.match}`);
         entry = touched.of(cause);
-        // The first match in W order that gives a field supplies it.
-        for (const field of MATCH_FIELDS) {
-          if (match[field] === undefined || entry.given.has(field)) continue;
-          cause[field] = match[field];
-          entry.given.add(field);
-        }
+        giveFields(cause, match, entry);
       }
       trace.cause = entry.cause;
     }
   }
+}
+
+// Sets the match fields a Cause has not got yet; the first match in W order that gives one supplies it.
+function giveFields(cause, match, entry) {
+  for (const field of MATCH_FIELDS) {
+    if (match[field] === undefined || entry.given.has(field)) continue;
+    cause[field] = match[field];
+    entry.given.add(field);
+  }
+}
+
+// The asked Causes in asked order, each with the label W<n> reserved for it whatever its answer.
+function rechecksOf(recheck, blindCount) {
+  const answers = new Map(recheck.answers.map((a) => [a.id, a]));
+  return recheck.asked.map((id, index) => {
+    const a = answers.get(id);
+    if (!a) throw new ReviewProblem(`recheck ${id}`, 'missing');
+    return {
+      id,
+      answer: a.answer,
+      effective: a.effective,
+      label: `W${blindCount + index + 1}`,
+      quote: a.quote,
+      outcome: a.outcome,
+      impact: a.impact,
+    };
+  });
+}
+
+// Settles each asked Cause's Recheck answer. A `seen` or `partial` one merges into the blind Observation that
+// counts for its Cause, which takes the answer's outcome and quote when the answer is higher; otherwise it
+// proposes the reserved W. Returns the draft rows in asked order.
+function applyRechecks(record, rows, proposals, matches, touched) {
+  const blinds = [...proposals];
+  return rows.map((row) => {
+    const cause = record.causes.find((c) => c.id === row.id);
+    if (!cause) throw new ReviewProblem(`recheck ${row.id}`, 'unknown Cause');
+    const entry = touched.of(cause);
+    const out = {
+      id: row.id,
+      answer: row.answer,
+      effective: row.effective,
+      label: row.label,
+      mergedInto: null,
+      quote: row.quote,
+      outcome: row.outcome,
+    };
+    if (row.effective === 'no') return out;
+    const blind = blinds.find((p) => p.traces.some((t) => t.cause.id === cause.id));
+    if (!blind) {
+      proposals.push(recheckProposal(row, cause, matches, entry));
+      return out;
+    }
+    const o = blind.observation;
+    const impact = higherImpact(o.impact, row.impact);
+    out.mergedInto = blind.label;
+    if (impact !== o.impact) {
+      blind.observation = {
+        ...o,
+        impact,
+        outcomes: [...o.outcomes, row.outcome],
+        quotes: [...(o.quotes ?? []), row.quote],
+      };
+    }
+    return out;
+  });
+}
+
+// The proposed W of a `seen` or `partial` Recheck answer with no blind Observation for its Cause.
+// The Cause's matches entry, when there is one, gives its outcome and fix fields.
+function recheckProposal(row, cause, matches, entry) {
+  const match = matches?.causes?.[cause.id];
+  if (match !== undefined) {
+    if (match.outcome !== undefined && !OUTCOMES.includes(match.outcome)) {
+      throw new ReviewProblem(`matches ${cause.id}`, 'unknown outcome');
+    }
+    giveFields(cause, match, entry);
+  }
+  return {
+    label: row.label,
+    observation: {
+      behavior: cause.description,
+      outcomes: [row.outcome],
+      impact: row.impact,
+      quotes: [row.quote],
+      kind: null,
+      missLabel: null,
+      efficiency: null,
+      side: null,
+      handoff: null,
+      area: [],
+    },
+    traces: [{ ref: `${row.label}.1`, k: 1, part: cause.part, step: cause.step, sentence: cause.description, cause }],
+  };
 }
 
 function observationRecord(id, proposal, meta, now, locate) {
@@ -195,6 +284,34 @@ function settle(record, entry) {
   }
 }
 
+// Appends this Conversation's answer to each Cause that counted an Observation (its `seen` or `partial`
+// answer, else `seen`) and to each asked Cause that counted nothing (`no`).
+function recordAnswers(touched, rows, meta, now) {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  for (const entry of touched.entries.values()) {
+    const row = byId.get(entry.cause.id);
+    let answer;
+    if (entry.counted) {
+      answer = row && ['seen', 'partial'].includes(row.effective) ? row.effective : 'seen';
+    } else if (row) {
+      answer = 'no';
+    } else {
+      continue;
+    }
+    entry.cause.answers = [...(entry.cause.answers ?? []), { conversation: conversationKey(meta), answer, at: now }];
+  }
+}
+
+// A watching Cause whose last 3 answers are all `no` is dismissed as not recurring.
+function dismissNotRecurring(entry) {
+  const { cause } = entry;
+  const last = (cause.answers ?? []).slice(-3);
+  if (cause.state !== 'watching' || last.length < 3 || !last.every((a) => a.answer === 'no')) return;
+  cause.state = 'dismissed';
+  cause.dismissed = { reason: 'not recurring', name: null };
+  entry.why = 'not recurring';
+}
+
 // Marks every Handoff of the Conversation reviewed; returns their IDs.
 function reviewHandoffs(record, meta, now) {
   return (meta.handoffs ?? []).map(({ writingSkill, artifact }) => {
@@ -232,9 +349,10 @@ function causeState(entry) {
 }
 
 // The would-be Review Record of one approved review, with what the review shows.
-// `observations` are the locked report's, `matches` is matches.json, and `locate(quote)` returns
-// {line, agentLog} or null. Returns {problem: {where, problem}} when the review cannot be applied.
-export function reviewRecord({ record: given, meta, observations, matches, now, locate }) {
+// `observations` are the locked report's, `matches` is matches.json, `recheck` is {asked: [ID], answers}
+// from the Recheck (answers are the locked rows), and `locate(quote)` returns {line, agentLog} or null.
+// Returns {problem: {where, problem}} when the review cannot be applied.
+export function reviewRecord({ record: given, meta, observations, matches, recheck = { asked: [], answers: [] }, now, locate }) {
   const record = structuredClone(given);
   for (const key of ['handoffs', 'observations', 'causes', 'installs']) record[key] ??= [];
   record.deep ??= {};
@@ -243,10 +361,14 @@ export function reviewRecord({ record: given, meta, observations, matches, now, 
 
   const touched = tracker();
   const proposals = proposalsOf(observations, matches);
+  let rechecks = [];
   try {
     resolveTraces(record, proposals, touched);
+    rechecks = applyRechecks(record, rechecksOf(recheck, observations.length), proposals, matches, touched);
     recordObservations(record, proposals, meta, now, locate, touched);
+    recordAnswers(touched, rechecks, meta, now);
     for (const entry of touched.entries.values()) settle(record, entry);
+    for (const entry of touched.entries.values()) dismissNotRecurring(entry);
   } catch (err) {
     if (err instanceof ReviewProblem) return { problem: { where: err.where, problem: err.problem } };
     throw err;
@@ -259,6 +381,7 @@ export function reviewRecord({ record: given, meta, observations, matches, now, 
   return {
     record,
     proposals,
+    recheck: rechecks,
     causes: [...touched.entries.values()].map(causeState),
     handoffs,
     deep: { skill: meta.skill, key },
