@@ -2,8 +2,8 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: fixture repair S01
-- Tests locked: `eb96c87`
+- Next: P09 S02, S03, S09
+- Tests locked: `f1e7fdd`
 - Oracle: `tests/skill-review`
 - Phase base: `eb96c87`
 - Reconciled: `e31061caac975dab63d49a389b92cd0560d248e2`
@@ -64,7 +64,7 @@
 
 | # | Slice | Status |
 |---|-------|--------|
-| S01 | P08 lock fixtures classify each entry | planned |
+| S01 | P08 lock fixtures classify each entry | completed |
 | S02 | lock classifies each Observation and checks its side | ready |
 | S03 | review-input gives the brain-storm Area list | ready |
 | S04 | Recheck question | ready |
