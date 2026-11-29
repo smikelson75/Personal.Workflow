@@ -205,6 +205,23 @@ function firstStart(conv) {
   return null;
 }
 
+// The latest start, at or before the using start, of a Conversation that wrote the artifact; the using start when none.
+function writtenStartOf(writes, usingStart, startOf) {
+  const usingMs = Date.parse(usingStart);
+  let best = null;
+  let bestMs = -Infinity;
+  for (const w of writes) {
+    const s = startOf.get(`${w.harness}\n${w.conversation}`);
+    const ms = s ? Date.parse(s) : NaN;
+    if (Number.isNaN(ms) || ms > usingMs) continue;
+    if (ms > bestMs) {
+      best = s;
+      bestMs = ms;
+    }
+  }
+  return best ?? usingStart;
+}
+
 // Handoff artifacts the Conversation read in a use of `skill`, as committed before the Conversation started.
 export function handoffsReadBy({ projectRoot, groups, conv, skill }) {
   if (!projectRoot || !conv) return [];
@@ -222,11 +239,17 @@ export function handoffsReadBy({ projectRoot, groups, conv, skill }) {
     }
   }
   const ownUses = uses.filter(({ conv: c }) => c.harness === conv.harness && c.id === conv.id);
+  const startOf = new Map();
+  for (const group of groups) {
+    for (const c of group.convs) startOf.set(`${c.harness}\n${c.id}`, firstStart(c));
+  }
 
   const out = [];
   for (const art of artifacts) {
     if (!touchesIn({ projectRoot, uses: ownUses, skill, art, write: false }).length) continue;
-    if (!touchesIn({ projectRoot, uses, skill: art.writingSkill, art, write: true }).length) continue;
+    const writes = touchesIn({ projectRoot, uses, skill: art.writingSkill, art, write: true });
+    if (!writes.length) continue;
+    const writtenStart = writtenStartOf(writes, start, startOf);
 
     const rel = art.artifact.replace(/\/$/, '');
     const commit = (gitOut(projectRoot, ['log', '-1', '--format=%H', `--before=${start}`, '--', rel]) ?? '').trim();
@@ -245,7 +268,7 @@ export function handoffsReadBy({ projectRoot, groups, conv, skill }) {
       if (text !== null) files = [{ name, text }];
     }
     if (!files.length) continue;
-    out.push({ writingSkill: art.writingSkill, artifact: art.artifact, commit, name, isFolder: art.isFolder, files });
+    out.push({ writingSkill: art.writingSkill, artifact: art.artifact, commit, name, isFolder: art.isFolder, files, writtenStart });
   }
   out.sort((a, b) => (a.artifact < b.artifact ? -1 : a.artifact > b.artifact ? 1 : 0));
   return out;

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { installedAt } from './causes.mjs';
 import { parseLine, splitLines } from './logs.mjs';
 import { classify } from './records.mjs';
 import { maskSecrets } from './secrets.mjs';
@@ -141,13 +142,9 @@ export function localTime(ms) {
 function afterCauses(record, skill, start) {
   const ids = [];
   for (const cause of record.causes ?? []) {
-    if (cause?.part !== skill || !cause.changeCommit) continue;
-    const installed = (record.installs ?? [])
-      .filter((i) => Array.isArray(i.contains) && i.contains.includes(cause.changeCommit))
-      .map((i) => Date.parse(i.at))
-      .filter((t) => !Number.isNaN(t));
-    const at = installed.length ? Math.min(...installed) : Date.parse(cause.trackerCommitAt ?? '');
-    if (!Number.isNaN(at) && at < start) ids.push(cause.id);
+    if (cause?.part !== skill) continue;
+    const at = installedAt(record, cause);
+    if (at !== null && at < start) ids.push(cause.id);
   }
   return ids.sort();
 }

@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { classifyEntry, parseAreas } from './classify.mjs';
 import { findQuote } from './quotes.mjs';
+import { selectRecheck } from './recheck.mjs';
+import { readReviewRecord } from './review-record.mjs';
 import { maskSecrets, SECRET_MARK } from './secrets.mjs';
 import { aiuOf, bandOf, tokenSum } from './spend.mjs';
 
@@ -37,7 +40,7 @@ export function higherImpact(a, b) {
 }
 
 // Returns [path, problem] for a bad quote, or null.
-function checkQuote(q, path) {
+export function checkQuote(q, path) {
   if (!isObj(q)) return [path, 'missing'];
   if (typeof q.time !== 'string' || !TIME.test(q.time)) return [`${path}.time`, 'not HH:mm:ss'];
   if (typeof q.text !== 'string') return [`${path}.text`, 'missing'];
@@ -93,7 +96,7 @@ export function quoteText(text) {
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
 
 // The Extra spend text and the AIU it stands for (null when unknown or none).
-function spendOf(extraSpend, meta, env) {
+export function spendOf(extraSpend, meta, env) {
   if (!isObj(extraSpend)) return { text: 'none', aiu: null };
   const aiu = aiuOf(extraSpend, meta, env);
   if (aiu !== null) return { text: `${fmt(aiu)} AIU`, aiu };
@@ -101,13 +104,20 @@ function spendOf(extraSpend, meta, env) {
 }
 
 // Normalized Observations in W order: Impact desc, then report order. Impact is raised to the Extra spend band.
-export function observationsOf(report, meta, env) {
+// `classes` holds the classifyEntry result per entry, in report order.
+export function observationsOf(report, meta, env, classes = []) {
   const list = report.wentWrong.map((e, index) => {
     const highest = e.outcomes.map((o) => o.impact).reduce(higherImpact);
     const s = spendOf(e.extraSpend, meta, env);
+    const c = classes[index] ?? {};
     return {
       index,
       impact: higherImpact(highest, bandOf(s.aiu)),
+      kind: c.kind ?? null,
+      missLabel: c.missLabel ?? null,
+      efficiency: c.efficiency ?? null,
+      handoff: c.handoff ?? null,
+      side: c.side ?? null,
       behavior: str(e.behavior),
       outcomes: e.outcomes.map((o) => ({ impact: o.impact, outcome: str(o.outcome), reason: str(o.reason) })),
       quotes: (e.quotes ?? []).map((q) => ({ time: q.time, text: quoteText(q.text) })),
@@ -130,6 +140,8 @@ function entryLines(o) {
   lines.push(`- Extra spend: ${o.extraSpend}`);
   if (o.causes.length) for (const c of o.causes) lines.push(`- Cause: ${c.part} ${c.step}: ${c.sentence}`);
   else lines.push(`- Area: ${o.area.join(', ')}`);
+  if (o.missLabel) lines.push(`- Miss Label: ${o.missLabel}`);
+  else if (o.efficiency) lines.push(`- Efficiency: ${o.efficiency}`);
   lines.push(`- Change to consider: ${o.change}`);
   return lines;
 }
@@ -181,7 +193,16 @@ export function lockCommand(args, env) {
   const problem = validateReport(report);
   if (problem) return invalid(problem[0], problem[1]);
 
-  const observations = observationsOf(report, meta, env);
+  const areasFile = join(dir, 'areas.md');
+  const areas = existsSync(areasFile) ? parseAreas(readFileSync(areasFile, 'utf8')) : null;
+  const classes = [];
+  for (const [i, e] of report.wentWrong.entries()) {
+    const c = classifyEntry(e, meta, areas);
+    if (c.problem) return invalid(`wentWrong[${i}]${c.problem[0]}`, c.problem[1]);
+    classes.push(c);
+  }
+
+  const observations = observationsOf(report, meta, env, classes);
   const wentWell = report.wentWell.map((w) => ({
     text: str(w.text),
     quote: isObj(w.quote) ? { time: w.quote.time, text: quoteText(w.quote.text) } : null,
@@ -189,6 +210,17 @@ export function lockCommand(args, env) {
   const notChecked = report.notChecked.map(str);
   if (meta.harness === 'Claude Code') notChecked.push(CLAUDE_NOT_CHECKED);
   if (meta.skillVersion === null || meta.skillVersion === undefined) notChecked.push(UNKNOWN_VERSION_NOT_CHECKED);
+  if (env.WORKFLOW_HOME) {
+    let record;
+    try {
+      record = readReviewRecord(env.WORKFLOW_HOME);
+    } catch (err) {
+      if (err.category) return fail(err.category, err.detail);
+      throw err;
+    }
+    const { notAsked } = selectRecheck(record, meta.skill);
+    if (notAsked.length) notChecked.push(`Not asked at the Recheck: ${notAsked.map((c) => c.id).join(', ')}.`);
+  }
   const top = observations.length ? observations[0].impact : null;
   const verdict = { word: top ? VERDICT_WORD[top] : 'clean', text: str(report.verdict) };
 

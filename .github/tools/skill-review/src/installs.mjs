@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { homeFor, readRecord, writeRecord } from './record.mjs';
+import { readFileSync } from 'node:fs';
+import { homeFor, readRecord, recordPath, writeRecord } from './record.mjs';
+import { readReviewRecord } from './review-record.mjs';
 
 const COMMIT = /^[0-9a-f]{7,40}$/;
 const VERSION = /^[0-9a-f]{7}$/;
@@ -14,12 +16,21 @@ function git(cwd, args) {
   return spawnSync('git', args, { cwd, encoding: 'utf8' });
 }
 
+// True only when the Review Record file exists, parses, and is format 2.
+function isFormat2(home) {
+  try {
+    return JSON.parse(readFileSync(recordPath(home), 'utf8'))?.format === 2;
+  } catch {
+    return false;
+  }
+}
+
 // Shared gate: Home layout, then a readable Review Record. Returns {home, record} or {failure}.
-function loadRecord(env) {
+function loadRecord(env, read = readRecord) {
   const home = homeFor(env);
   if (!home) return { failure: fail('home-layout-required', 'start the Harness with the Launch Script') };
   try {
-    return { home, record: readRecord(home) };
+    return { home, record: read(home) };
   } catch (err) {
     if (err.category) return { failure: fail(err.category, err.detail) };
     throw err;
@@ -51,7 +62,8 @@ export function recordInstall(args, env, cwd) {
   if (args.length !== 2) return fail('usage', INSTALL_USAGE);
   const [version, source] = args;
 
-  const loaded = loadRecord(env);
+  const layoutHome = homeFor(env);
+  const loaded = layoutHome && isFormat2(layoutHome) ? loadRecord(env, readReviewRecord) : loadRecord(env);
   if (loaded.failure) return loaded.failure;
   const { home, record } = loaded;
 
@@ -64,9 +76,10 @@ export function recordInstall(args, env, cwd) {
     return { lines: [`skill-review: install already recorded ${version}`], code: 0 };
   }
 
-  const contains = (record.observations ?? [])
-    .filter((o) => o.state === 'changed' && o.changeCommit)
-    .map((o) => o.changeCommit)
+  const changes = record.format === 2
+    ? (record.causes ?? []).filter((c) => c.state === 'changed' && COMMIT.test(c.changeCommit ?? '')).map((c) => c.changeCommit)
+    : (record.observations ?? []).filter((o) => o.state === 'changed' && o.changeCommit).map((o) => o.changeCommit);
+  const contains = changes
     .filter((change) => git(cwd, ['merge-base', '--is-ancestor', change, source]).status === 0)
     .sort();
 
