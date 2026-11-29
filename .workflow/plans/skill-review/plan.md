@@ -2,29 +2,35 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: done
+- Next: P07 S01
 - Tests locked: `f15f47e`
 - Oracle: `tests/skill-review`
-- Phase base: `4b7543f`
-- Reconciled: `0c7a2b317a2d2c0d38cf3dfcfc4fc4e86549b2e8`
+- Phase base: `e31061c`
+- Reconciled: `e31061caac975dab63d49a389b92cd0560d248e2`
 
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies, ADR 0001); node v25.9.0; no root `package.json`.
-- harness: `node --test --test-reporter=tap "tests/skill-review/*.test.mjs"` - drives the CLI `.github/tools/skill-review/bin/skill-review.mjs` as a child process against temp Home Repos, Project Repos, and fixture Conversation Logs; `.github/tools/workflow-core/support/harness.mjs` (`tempRepo`, `read`, `lines`) is the only shared test helper; runs
-- suite baseline: passing (all suites in `tests/` pass)
+- harness: `node --test --test-reporter=tap "tests/skill-review/*.test.mjs"` - drives the CLI `.github/tools/skill-review/bin/skill-review.mjs` as a child process against temp Home Repos, Project Repos, and fixture Conversation Logs; `.github/tools/workflow-core/support/harness.mjs` (`tempRepo`, `read`, `lines`, `files`) is the only shared test helper; runs
+- suite baseline: failing: `[Q-version-identity]` (committed gitlinks under `.claude/worktrees/`, P07 S01), `[R29-01]` glossary-alignment (54 Glossary terms over the 40 cap), `[R42-05]` home-repo-workflow (its fixture copies the live Glossary, whose `Retired by` lines name Sessions the fixture lacks), `[R47-03]` home-repo-workflow (README renamed `wf` to `pwf` in `a760c8f`, against home-repo-workflow R47)
 - mutation: `unsupported for node - no mutation Language Add-on installed`
-- in place: `scripts/update-home.mjs` (installs `.github/tools/**` to `.workflow-core/tools/**` and skills to `.claude/skills/**`, prints `Workflow version: <old> -> <new>`), `home/launch.mjs` (sets `WORKFLOW_HOME`), `.github/tools/workflow-check`, `skill-review` CLI (`prepare`, `slice`, `finish`, `commit`, `mark-changed`, `record-install`, `apply-list`, `apply-check`, `apply-finish`, `undo-check`, `undo`) with Handoffs, summary, ledger, STE and privacy checks, `.github/skills/skill-review/SKILL.md`, and `.github/skills/apply-observation/SKILL.md`
-- gap to spec: none
+- in place: flag-review design from P01-P06: CLI `prepare`, `slice`, `finish`, `commit`, `mark-changed`, `record-install`, `apply-*`, `undo*`; Review Record `format: 1` (`skill-review/review-record.json`); reusable modules `logs.mjs` (Conversation discovery by working folder), `uses.mjs` (skill-use spans), `records.mjs` (`classify`), `signals.mjs`, `handoffs.mjs`, `installs.mjs`, `commit.mjs`; `.github/skills/skill-review/SKILL.md` and `.github/skills/apply-observation/SKILL.md`; `pull-work` suggestion line (R66, unchanged)
+- Harness limits: Claude Code Conversation Logs hold no resume record, so `resumed` shows for Copilot CLI only (`session.resume`); Claude Code subagents live in `<log folder>/<Conversation ID>/subagents/agent-*.jsonl`; Claude Code replies repeat per content block and count once per `message.id`.
+- gap to spec: R74, R75, R76, R77, R78, R79, R80, R81, R82, R83, R84, Q-recall, Q-false-alarms, Q-single-critical-path, Q-quote-accuracy, Q-recognition, Q-cost-visibility
+- reworked by the spec change (old scenarios pass; the new rules are not built): R52, R54, R55, R56, R57, R58, R59, R60, R61, R63, R64, R65, R67, R68, R69, R70, R71, R72, R73, Q-ste, Q-privacy, Q-offline
 
 ## Decisions pinned by the plan
-- One CLI, `.github/tools/skill-review/bin/skill-review.mjs`, does all deterministic work in steps the `skill-review` skill runs around the model: `prepare` (Depth 0; writes only the compact-record file), `slice` (P02; serves one flagged slice and keeps the token totals in the compact record), `finish` (P03-P04, writes records, Executive Summary, and Ledger) and `commit` (P04, commits only `skill-review/` in the Home Repo). The model only judges between them and never opens a Conversation Log. `.github/tools/**` installs to the Home Repo, so the Home layout runs it from `$WORKFLOW_HOME/.workflow-core/tools/skill-review/bin/skill-review.mjs`.
-- The Review Record is one JSON file, `<Home Repo>\skill-review\review-record.json` (agent layout, not STE).
-- Acceptance tests live in `tests/skill-review/` (not installed into a Home Repo); each test file is self-contained and builds its own fixtures.
-- The model writes one judgement file `{cases:[...]}` (one entry per case: Observation match or new `ref`, part, kind or Miss Label, outcome, Fix Filter, cause) and `finish` applies it; `finish`, `mark-changed`, and `record-install` are the only writers of the Review Record. `record-install` evaluates which change commits an install contains with `git merge-base --is-ancestor` in the source checkout it runs in, and stores them, so later runs need no source repo. Chances to recur are counted for skill parts only; Conversation start is the first Log `timestamp`.
+- One CLI, `.github/tools/skill-review/bin/skill-review.mjs`, does all deterministic work; the `skill-review` and `fix-cause` skills run the model steps around it. `.github/tools/**` installs to `$WORKFLOW_HOME/.workflow-core/tools/`.
+- The Review Record stays one JSON file, `<Home Repo>\skill-review\review-record.json`. New code reads it through `review-record.mjs` as `format: 2`; a `format: 1` file is upgraded in memory (its O01-O12, `skim` marks, and reviewed lines move under `legacy`) and written as `format: 2` only by an approved run. The R78 setup deletes `legacy` (R84). Old flag-review code keeps `record.mjs` until P10 retires it.
+- Triage is script-only: fixed signals and fixed STE reasons (P07 S03); no model tokens before the pick.
+- The Deep Review runs as a dedicated reviewer agent on the strongest model, reading a CLI-rendered transcript (P08). Matching proposed `Cause` records to existing `C<nn>` IDs is done by the main session after the report is locked, never by the reviewer.
+- New scenario IDs continue after the P01-P06 IDs of the same requirement. Locked tests of the flag-review design stay until P10 retires them with `test-fix` cards.
+- Times on screen are local; tests run the CLI with `TZ=UTC` and `SKILL_REVIEW_NOW`.
 - Harness locations are overridable for tests with `SKILL_REVIEW_COPILOT_HOME` (default `~/.copilot`) and `SKILL_REVIEW_CLAUDE_HOME` (default `~/.claude`).
 
 ## Carry-forward
-- P02-P04: real Claude logs hold record types outside CLAUDE_TYPES (e.g. api-request-shape), so they print unknown-record notices; revisit the known-type list if noisy. A skill invoked inside another skill ends the outer use at that start (P01 behavior).
+- P10: retire the flag-review commands (`prepare`, `slice`, old `finish`), `record.mjs`, and their locked tests (R53, R62, and the old R52-R67 scenarios the redesign replaced) with `test-fix` cards of `Scope: assertion`.
+- P12: rename `apply-observation` to `fix-cause`; the Update Script removes the old installed skill folder on its next run.
+- Outside this plan: `[R29-01]` and `[R42-05]` need a Glossary decision (term cap, `Retired by` links in fixtures) from `brain-storm` or the glossary-alignment and home-repo-workflow plans; `[R47-03]` needs home-repo-workflow R47 to follow the `pwf` rename or the README to return to `wf`.
 
 ## Phases
 
@@ -36,3 +42,18 @@
 | P04 | Executive Summary, Ledger, STE check, commit | completed | R52, R55 (pending count and Ledger listing), R59, R60, R61, R62, R63, R64, R65, Q-readability, Q-ste, Q-privacy, Q-offline | [phase-04](phase-04.md) |
 | P05 | Handoffs, skill-review skill, cleanup | completed | R55, R56, R62, R66, R67 | [phase-05](phase-05.md) |
 | P06 | /apply-observation | completed | R68, R69, R70, R71, R72, R73, Q-ste | [phase-06](phase-06.md) |
+| P07 | Pick a Conversation from a skill's Pool | in progress | R52 partial, R54 partial, R59 partial, R64 partial, R65, R67 partial, R74, Q-recognition partial | [phase-07](phase-07.md) |
+| P08 | Deep Review input and locked report | planned | R55 (which Handoffs, artifact version), R60 (blind sections, Verdict), R64 (quotes), R75, R76 (quote lookup), R81, R82, Q-quote-accuracy | |
+| P09 | Recheck, Observation Review, Cause lifecycle | planned | R55 (side and Miss Label tracing), R57, R58, R59 (chances), R61, R76, R77, R83 | |
+| P10 | Records, commit, skill wiring, flag-review retirement | planned | R52, R56, R60, R61, R63, R64, R66, R67, Q-ste, Q-privacy, Q-cost-visibility, Q-offline, Q-recall, Q-false-alarms | |
+| P11 | One-time setup and targeted search | planned | R78, R79, R80, R84, Q-recognition (search) | |
+| P12 | /fix-cause | planned | R68, R69, R70, R71, R72, R73, Q-single-critical-path | |
+
+## P07 slices
+
+| # | Slice | Status |
+|---|-------|--------|
+| S01 | Untrack committed worktree gitlinks | ready |
+| S02 | Review Record format 2 and Pool membership | planned |
+| S03 | Triage, Tokens, and random lists | planned |
+| S04 | Resolve the Developer's pick | planned |
