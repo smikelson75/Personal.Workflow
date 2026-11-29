@@ -24,7 +24,7 @@
   - R76 "the same reviewer" answers the Recheck, and R77 live follow-up answers, are `skill-review` skill steps; P10 tests them by markers.
 - **Gate:**
   - suite: `node --test --test-reporter=tap --test-skip-pattern="\[(R29-01|R42-05|R47-03)\]" "tests/**/*.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`
-  - traceability: `node --test --test-reporter=tap "tests/skill-review/*.test.mjs" > <tap file>`, then `node .github/tools/workflow-core/scripts/trace.mjs --tap <tap file> --phase-file .workflow/plans/skill-review/phase-09.md <scenario IDs of S01-S12>`
+  - traceability: `node --test --test-reporter=tap "tests/skill-review/*.test.mjs" > <tap file>`, then `node .github/tools/workflow-core/scripts/trace.mjs --tap <tap file> --phase-file .workflow/plans/skill-review/phase-09.md <scenario IDs of S01-S15>`
   - lock: `git diff --exit-code <Tests locked> -- tests/skill-review`
   - mutation: unsupported for node - no mutation Language Add-on installed
 
@@ -393,3 +393,79 @@
 - **Do not:** edit `tests/skill-review/**`; change the frontmatter; edit other files.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs"` exits 0; targets R55-51, R57-13, R76-22, R76-23, R77-11, R83-17; 6 target tests run
 - **Stop and report if:** a file outside Files must change; `workflow-check` rejects the agent file; a locked test looks wrong; the same failure after 3 attempts.
+
+## S13 - matches.json is checked as untrusted input
+
+- **Kind:** build
+- **Goal:** `observation-review` rejects a `matches.json` entry that dismisses a Cause, breaks a Cause's outcome rules, or traces a Handoff Observation to the wrong side.
+- **Depends on:** S11
+- **Tier:** delegate - listed checks in one module
+- **Review:** required - parses model-written input that decides record content
+- **Scenarios:** fixture as S07; C04 is `confirmed`, `part change`, with a valid Fix type; a "(failure)" prints the shown line after `skill-review: review-invalid: `, exits 1, and leaves no draft
+  - R57-14: Given W1 matched C04 with `fixType: null` and `fixReason: ""`, then `matches W1.1: part change needs Fix type and reason` (failure)
+  - R57-15: Given the match gives `fixType: "bogus"`, then `matches W1.1: unknown Fix type` (failure)
+  - R57-16: Given the match gives `outcome: "no action"` and C04 has no `outcomeReason`, then `matches W1.1: no action needs a reason` (failure)
+  - R58-46: Given the match holds `dismiss: true`, then `matches W1.1: dismiss belongs in changes.json` (failure)
+  - R55-52: Given a `translation miss` W1 of `behavior-spec` matched to a `brain-storm` Cause C05, then `matches W1.1: Cause C05 is not on side using` (failure)
+  - R55-53: Given a `side: "both"` W1 whose two traces match one Cause in each skill, then the draft counts both Causes (boundary)
+  - R76-24: Given a Recheck-only C10 proposal and `matches.causes.C10` with `outcome: "bogus"`, then `matches C10: unknown outcome` (failure)
+- **Acceptance tests:** `tests/skill-review/p09-s13.test.mjs`
+- **Files:** edit `.github/tools/skill-review/src/causes.mjs`
+- **Patterns:** `.github/tools/skill-review/src/causes.mjs - resolveTraces match checks and ReviewProblem`
+- **Decisions:**
+  - These checks apply to every `matches.causes` entry read, blind (`W<n>.<k>`) and Recheck (`C<nn>`); the message names the key actually read.
+  - An entry with a `dismiss` property is rejected. A `dismiss` in `changes.json` keeps working (S10).
+  - A given `fixType` that is not `null` and not listed is `unknown Fix type`.
+  - An existing Cause whose `outcome`, `fixType`, or `fixReason` a match changes must stay valid: `no action` needs `outcomeReason`; a `confirmed` or `changed` `part change` Cause needs a listed `fixType` and a `fixReason`, else `part change needs Fix type and reason`.
+  - When the Observation has a `side`, an existing Cause it matches must have the same `part` as the proposed trace, else `Cause <id> is not on side <side>`. Health and Recheck Observations (no side) match any part.
+- **Do not:** edit `tests/skill-review/**`; edit another file; write outside the input folder.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R57-14 to R57-16, R58-46, R55-52, R55-53, R76-24; 7 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
+
+## S14 - Developer changes work on every proposed Observation
+
+- **Kind:** build
+- **Goal:** the Developer can change or dismiss the Cause of a Recheck Observation, give a changed Miss Label its Handoff, share one new Cause between any two Observations, and never leave a requirements miss without an Area.
+- **Depends on:** S13
+- **Tier:** delegate - listed change rules
+- **Review:** required - parses input that decides record content
+- **Scenarios:** fixture as S10; C10 is `watching` and answered `seen` as `W2`
+  - R77-12: Given `W2` `causes: [{match: "C10", dismiss: {reason: "model habit", name: "m1"}}]`, then stdout holds `- C10 watching -> dismissed (model habit: m1)`
+  - R77-13: Given `W2` `causes` replaced by one `new` item with part, step, sentence, and outcome, then a new Cause holds `W2`'s Observation
+  - R77-14: Given blind `W1` and `W2` both changed to `match: "new:a"`, then the draft holds exactly one new Cause
+  - R55-54: Given a `kind` `W1` changed to `missLabel: "translation miss"` with `handoff: <artifact in meta.json>` and a using-skill cause, then the draft Observation has `side: "using"` and that Handoff
+  - R83-19: Given a requirements miss changed to `area: []`, then `skill-review: review-invalid: changes W1: a requirements miss needs an Area`, exit 1 (failure)
+  - R83-20: Given it changed to `area: "5: inputs"` (not a list), then the same line (failure)
+- **Acceptance tests:** `tests/skill-review/p09-s14.test.mjs`
+- **Files:** edit `.github/tools/skill-review/src/changes.mjs`; edit `.github/tools/skill-review/src/causes.mjs`
+- **Patterns:** `.github/tools/skill-review/src/changes.mjs - observationChanges validation`
+- **Decisions:**
+  - A proposal with no `kind`, `missLabel`, or `efficiency` (a Recheck Observation) accepts a `causes` change without `classifyEntry`: at least one item, each a `C<nn>` or a full `new` item, else `changes W<n>: needs a Cause`. A change that sets a classifier, `side`, or `area` still passes `classifyEntry`.
+  - A change item may give `handoff` (an artifact path in `meta.handoffs`); it applies when the change sets `missLabel` or `efficiency`.
+  - After changes, a requirements miss needs `area` as a non-empty list, else `changes W<n>: a requirements miss needs an Area`.
+  - One `new:<key>` map serves the whole review, blind and Recheck proposals alike.
+- **Do not:** edit `tests/skill-review/**`; change `classify.mjs`; write outside the input folder.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R77-12 to R77-14, R55-54, R83-19, R83-20; 6 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
+
+## S15 - Counting and answer history follow the final review
+
+- **Kind:** build
+- **Goal:** each Cause counts the review's highest-Impact Observation after the Developer's changes, and a `seen` answer is never stored as `no`.
+- **Depends on:** S14
+- **Tier:** delegate - two rules in one module
+- **Review:** required - changes persisted counts and history
+- **Scenarios:** fixture as S10
+  - R58-47: Given High `W1` and Medium `W2` both matched `new:a` (with Fix type) and `W2`'s outcome changed to Critical, then the new Cause counts `W2`'s Observation only and is `confirmed`
+  - R58-48: Given two traces to one Cause with equal Impact, then `W1`'s Observation is counted (boundary)
+  - R58-49: Given C10 `watching` with 2 earlier `no` answers, answered `seen` as `W2`, and `W2`'s cause changed to C11, then C10 gains no answer entry and stays `watching`
+  - R83-21: Given two current misses pairing a new question gap and the second changed to Critical, then the gap counts that Observation and its Impact is Critical
+- **Acceptance tests:** `tests/skill-review/p09-s15.test.mjs`
+- **Files:** edit `.github/tools/skill-review/src/causes.mjs`
+- **Patterns:** `.github/tools/skill-review/src/causes.mjs - recordObservations and recordAnswers`
+- **Decisions:**
+  - The counted Observation of a Cause (question gaps included) is the traced one with the highest Impact after Developer changes; equal Impact goes to the lowest `W<n>`. This replaces the S06 "first in W order" rule. `O<nn>` IDs still follow W order.
+  - A Recheck history entry `no` is appended only when the effective answer is `no`. An effective `seen` or `partial` with nothing counted appends nothing.
+- **Do not:** edit `tests/skill-review/**`; edit another file; write outside the input folder.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R58-47 to R58-49, R83-21; 4 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
