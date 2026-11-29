@@ -2,9 +2,9 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: phase review P09
+- Next: P09 S16
 - Review pending: S16
-- Tests locked: `f8fda90`
+- Tests locked: `22fe8f9`
 - Oracle: `tests/skill-review`
 - Phase base: `eb96c87`
 - Reconciled: `e31061caac975dab63d49a389b92cd0560d248e2`
@@ -82,4 +82,4 @@
 | S13 | matches.json is checked as untrusted input | completed |
 | S14 | Developer changes work on every proposed Observation | completed |
 | S15 | Counting and answer history follow the final review | completed |
-| S16 | A shared new Cause keeps each Observation on its side | planned |
+| S16 | A shared new Cause keeps each Observation on its side | ready |
