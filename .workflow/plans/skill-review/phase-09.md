@@ -143,7 +143,7 @@
 - **Goal:** `skill-review recheck-lock <input folder>` validates the reviewer's answers, checks their quotes, and writes `locked-recheck.json` once, counting an answer with an unfound quote as `no`.
 - **Depends on:** S04
 - **Tier:** delegate - mirrors `lockCommand`
-- **Review:** required - parses untrusted model output
+- **Review:** required - parses untrusted model output; test literal in product code
 - **Scenarios:** fixture as S04 with C10 and C12 asked and a Copilot log holding `assistant.message` `I will rewrite the file now` at `09:15:10Z`; answers in `recheck-answers.json`
   - R76-12: Given C10 `seen` with that quote and a Medium outcome, and C12 `no`, then stdout holds `skill-review: recheck locked: <dir>/locked-recheck.json`, `C10: seen`, `C12: no`, and both locked report files are byte-identical to before
   - R76-13: Given C12 `seen` quoting `I never said that` at `09:15:10`, then stdout holds `notice: quote-not-found: C12 09:15:10` and `C12: no`, and its JSON answer has `answer: "seen"`, `effective: "no"` (failure)

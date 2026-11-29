@@ -40,7 +40,7 @@ export function higherImpact(a, b) {
 }
 
 // Returns [path, problem] for a bad quote, or null.
-function checkQuote(q, path) {
+export function checkQuote(q, path) {
   if (!isObj(q)) return [path, 'missing'];
   if (typeof q.time !== 'string' || !TIME.test(q.time)) return [`${path}.time`, 'not HH:mm:ss'];
   if (typeof q.text !== 'string') return [`${path}.text`, 'missing'];
@@ -96,7 +96,7 @@ export function quoteText(text) {
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
 
 // The Extra spend text and the AIU it stands for (null when unknown or none).
-function spendOf(extraSpend, meta, env) {
+export function spendOf(extraSpend, meta, env) {
   if (!isObj(extraSpend)) return { text: 'none', aiu: null };
   const aiu = aiuOf(extraSpend, meta, env);
   if (aiu !== null) return { text: `${fmt(aiu)} AIU`, aiu };
