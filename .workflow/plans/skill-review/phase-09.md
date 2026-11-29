@@ -43,6 +43,7 @@
   - Every fixture report entry gains `kind: 'token cost'`.
   - The `p08-s06` entry also changes `causes: []` to `causes: [{ part: 'Skill', step: 'Step 3', sentence: 'The step does not say to keep the layout.' }]` and `area: ['layout step']` to `area: []`.
   - No expectation changes. The faults of R75-16 and R75-17 stay as they are.
+  - Every `lock` child process in the three files gets an environment without `WORKFLOW_HOME`, so S04 never makes these tests read the real Review Record.
 - **Do not:** change any assert or test title; edit any other file.
 
 ## S02 - lock classifies each Observation and checks its side
@@ -73,6 +74,7 @@
 - **Decisions:**
   - `classify.mjs` exports `KINDS` (`rule adherence`, `Developer contribution`, `growth without payoff`, `token cost`), `LABELS` (`capture miss`, `decomposition miss`, `translation miss`, `requirements miss`), `EFFICIENCY` (`restated or re-verified`, `section never used`), `parseAreas(text)` -> Map artifact -> Set of values (`## <artifact>` then `- <value>` lines), and `classifyEntry(entry, meta, areas)` -> `{problem: [suffix, message]}` or `{kind, missLabel, efficiency, handoff, side}` (`null` when absent; `handoff` is `{writingSkill, usingSkill: meta.skill, artifact}`).
   - `lock` runs it per entry in report order, after `validateReport` passes for the whole report.
+  - A `null` or absent `kind`, `missLabel`, `efficiency`, `handoff`, or `side` counts as not given. A `kind` entry with a `handoff` is `.handoff`, `a health kind has no Handoff`. A `kind` or `requirements miss` entry with any `side` is `.side`, `does not match <kind or label>`.
   - Checks, first problem wins: exactly one of `kind`, `missLabel`, `efficiency` is a non-empty string (suffix ``); its value is listed (`.<field>`, `unknown`); a non-`requirements miss` entry has empty `area`; a `missLabel` or `efficiency` entry's `handoff` string equals a `meta.handoffs[].artifact`; a `requirements miss` has empty `causes`, and each area matches `/^\d+: .+$/` and, when `<dir>/areas.md` exists, is listed under its artifact (`.area`, `unknown Area <value>`).
   - Default side: `capture miss`, `decomposition miss`, `section never used` -> `writing`; `translation miss`, `restated or re-verified` -> `using`; `requirements miss` and `kind` -> `null`. A given `side` must be the default or `both`, else `.side`, `does not match <label>`.
   - Cause parts: `writing` -> every cause `part` is `handoff.writingSkill`; `using` -> every one is `meta.skill`; `both` -> each of the two appears and no other. Else `.causes`, `side <side> needs Cause parts <skill>[, <skill>]` (writing first).
@@ -115,7 +117,7 @@
 - **Review:** required - changes the locked report format
 - **Scenarios:** fixture: `<home>` with a `format: 2` record; an input folder for `incubate` locked by `lock`, unless stated
   - R76-06: Given `incubate` Causes C10 and C12 watching and C11 confirmed, when `recheck <dir>` runs, then stdout holds `skill-review: recheck questions: <dir>/recheck-questions.md` and `asked: C10, C12`, and the file holds `## C10` and `## C12` with `Part:`, `Step:`, and description lines, and no `C11`
-  - R76-07: Given watching C20 (High), C21 (Low, 2 Observations), C22 (Low, 1), 8 more watching Low with 1 each (C23-C30), and changed C31 (Low) and C32 (High), then stdout holds `asked: C32, C31, C20, C21, C22, C23, C24, C25, C26, C27` and `not asked: C28, C29, C30`
+  - R76-07: Given watching C20 (High) and C21-C28 (Low), each with 1 Observation, and changed C40 (Low, 2 Observations), C41 (Low, 3), and C42 (High, 2), then stdout holds `asked: C42, C41, C40, C20, C21, C22, C23, C24, C25, C26` and `not asked: C27, C28`
   - R76-08: Given only a confirmed Cause, then stdout is `skill-review: no Cause to recheck`, `recheck-questions.json` has `asked: []`, and there is no `recheck-questions.md` (boundary)
   - R76-09: Given an unlocked folder, then stdout is `skill-review failed: not-locked: <dir>`, exit 1 (failure)
   - R76-10: Given 11 watching Causes C10-C20 (equal rank) and `WORKFLOW_HOME` set, when `lock <dir>` runs, then `## Not checked` holds `- Not asked at the Recheck: C20.`
@@ -160,7 +162,7 @@
   - Input: `{answers: [{id, answer, quote: {time, text}, outcome: {impact, outcome, reason}, extraSpend}]}`; `no` needs only `id` and `answer`.
   - Check order: usage `skill-review recheck-lock <input folder>`; Home layout; `locked-recheck.json` exists; `recheck-questions.json` and `meta.json` (else `input-missing: <dir>`); answers file. Then `report-invalid` paths: `recheck-answers.json: not JSON`, `answers: missing`, per item `answers[i]: missing`, `.id: not asked`, `.id: repeated`, `.answer: unknown` (`seen`, `partial`, `no`), `.quote...` (as `checkQuote`), `.outcome.impact: unknown Impact`; then the first asked ID with no item: `answers: <id> missing`.
   - Export `checkQuote` and `spendOf` from `lock.mjs`; `impact` = higher of `outcome.impact` and `bandOf(aiu)`; quote text through `quoteText`.
-  - Output: `{answers: [{id, answer, effective, quote, outcome, extraSpend, impact}], notices}` in asked order; for `no`, `quote`, `outcome`, `extraSpend`, `impact` are `null`. `effective` = `answer`, or `no` when the quote is not found.
+  - Output: `{answers: [{id, answer, effective, quote, outcome, extraSpend, impact}], notices}` in asked order; for `no`, `quote`, `outcome`, `extraSpend`, `impact` are `null`; a `seen` or `partial` answer without extra spend has `extraSpend: "none"`. `effective` = `answer`, or `no` when the quote is not found.
   - Notices: `notice: secret-removed: <n> quotes` (when n > 0), then `notice: quote-not-found: <id> <time>`. Stdout: the locked line, notices, then `<id>: <effective>` per asked ID.
 - **Do not:** edit `tests/skill-review/**`; change `locked-report.*`; write the Review Record.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R76-12 to R76-17, R64-16, R82-06, R52-34, R67-11; 10 target tests run
@@ -177,7 +179,7 @@
   - R58-28: Given an empty record and a Critical W1 matched new, then stdout holds `- W1.1 new -> confirmed (Critical)` and the draft holds C01 confirmed, Impact Critical, `observations: ["O01"]`, `nextObservation: 2`, `nextCause: 2`
   - R58-29: Given watching C04 with one Medium Observation and a Low W1 matched C04 with `fixType` and `fixReason`, then `- C04 watching -> confirmed (2 Observations)` and C04 Impact is Medium
   - R58-30: Given one High W1 matched new, then `- W1.1 new -> watching` (boundary)
-  - R58-31: Given W1 and W2 both matched watching C04 with no Observations, then C04 gains only W1's ID and both Observations are in the draft
+  - R58-31: Given watching C04 with one Observation, and W1 and W2 both matched C04 with `fixType` and `fixReason`, then C04 gains only W1's new ID (2 Observations) and both new Observations are in the draft
   - R58-32: Given C04 `dismissed` for `model habit`, then it stays `dismissed` and its count grows by 1
   - R58-33: Given C04 `dismissed` for `not recurring` with 1 Observation, then `- C04 dismissed -> confirmed (2 Observations)`
   - R58-34: Given W1 and W2 both matched `new:a`, then the draft holds one new Cause with 1 Observation
@@ -201,14 +203,15 @@
   - `matches.json`: `{causes: {"W<n>.<k>": {match: "C<nn>"|"new"|"new:<key>", outcome, outcomeReason, fixType, fixReason}}, gaps: {}}`; every cause of every W needs a key.
   - `causes.mjs` is pure: `reviewRecord({record, meta, observations, matches, now})` returns the new record plus display data, or `{problem}`; it never mutates its input.
   - Cause: `{id, part, step, description, state, impact, observations:[], outcome, outcomeReason:null, fixType:null, fixReason:null, dismissed: null|{reason, name}, answers:[], changeCommit:null, trackerCommitAt:null, confidence:null, chances:[], fixes:[], gapArea:null, follows:null}`. New: part and step from the proposal, `description` = its sentence.
-  - Observation: `{id, skill, harness, conversation, time, position, agentLog, description, outcomes, impact, kind, missLabel, efficiency, side, handoff, askingSkill, area, causes:[Cid], recordedAt}`; `description` = behavior; `askingSkill` = `handoff.writingSkill` or `null`. IDs `O<nn>`/`C<nn>` (2+ digits) from the next counters, in W order. No quote text is stored.
+  - Observation: `{id, skill, harness, conversation, time, position, agentLog, description, outcomes, impact, kind, missLabel, efficiency, side, handoff, askingSkill, area, causes:[Cid], recordedAt}`; `time` is the first quote's `HH:mm:ss`; `recordedAt` and `reviewedAt` are ISO; `description` = behavior; `askingSkill` = `handoff.writingSkill` or `null`. IDs `O<nn>`/`C<nn>` (2+ digits) from the next counters, in W order. No quote text is stored.
   - `quotes.mjs` exports `locateQuote(meta, time, text)` -> `{file, line}` (1-based) or `null`; `findQuote` uses it. `position`/`agentLog` come from the first found quote (`agentLog` = file name when not `logFiles[0]`).
   - One review counts at most one Observation per Cause: the first in W order enters `cause.observations`; others only list the Cause. Cause `impact` = highest over its Observations.
-  - State after counting: dismissed `model habit`/`Harness limit` stays; dismissed `not recurring` -> `watching`, then the rule; `watching` -> `confirmed` when a counted one is Critical or the count is 2 or more. `confirmed`, `changed`, `improved` stay (S08 extends).
-  - New Causes need `outcome` in `part change`, `Developer note`, `no action` (`no action needs a reason` without `outcomeReason`). Given match fields replace an existing Cause's. A Cause turning `confirmed` as `part change` needs `fixType` (`check or script`, `clarified rule`, `removed rule`, `new prose`) and `fixReason`; `<where>` is the C ID, or `W<n>.<k>` for a new one.
-  - `meta.harness`/`meta.conversation` form the key `<harness>:<id>`; `date` is local `YYYY-MM-DD`; Handoff entry `{id: "<writing>:<artifact>", writingSkill, usingSkill, artifact, state:"reviewed", writtenAt (kept or null), reviewedAt, conversation}`.
+  - State after counting: dismissed `model habit`/`Harness limit` stays; dismissed `not recurring` -> `watching` with `dismissed: null`, then the rule; `watching` -> `confirmed` when a counted one is Critical or the count is 2 or more. `confirmed`, `changed`, `improved` stay (S08 extends).
+  - New Causes need `outcome` in `part change`, `Developer note`, `no action` (`no action needs a reason` without `outcomeReason`). Given match fields replace an existing Cause's. For one `new:<key>`, the first in W order supplies part, step, sentence, and match fields. A Cause turning `confirmed` as `part change` needs `fixType` (`check or script`, `clarified rule`, `removed rule`, `new prose`) and `fixReason`; `<where>` is the C ID, or `W<n>.<k>` for a new one.
+  - `meta.harness`/`meta.conversation` form the key `<harness>:<id>`; `date` is local `YYYY-MM-DD`; Handoff entry `{id: "<writing>:<artifact>", writingSkill, usingSkill, artifact, state:"reviewed", writtenAt (kept or null), reviewedAt, conversation}`, with `conversation` the key.
   - Draft: `{record, observations:[{label, id}], causes:[{ref, id, before, after, why, impact, count}], recheck:[], changes:[], handoffs:[id], deep:{skill, key}, notices}`.
-  - Stdout: draft line; per W `W<n> - <Impact>`, behavior, `- <Impact>: <outcome> - <reason>`, `- Cause <k>: <C id|new> <part> <step>: <sentence>`, `- Kind: |Miss Label: |Efficiency: <value>`, `- Side: <side>` and `- Area: <a, b>` when set, then each traced state line; then `Causes`, `Handoffs reviewed` (`- None.` when none), `Deep mark` (`- <key> deep for <skill>`). State line: `- <ref> <before> -> <after>`, plus ` (Critical)` or ` (<n> Observations)` when it turns confirmed; `<ref>` is the C ID, or `W<n>.<k>` with before `new`.
+  - Stdout: draft line; per W `W<n> - <Impact>`, behavior, `- <Impact>: <outcome> - <reason>`, `- Cause <k>: <C id|new> <part> <step>: <sentence>`, `- Kind: |Miss Label: |Efficiency: <value>`, `- Side: <side>` and `- Area: <a, b>` when set, then each traced state line; then `Causes` (one state line for every Cause traced or asked, changed or not), `Handoffs reviewed` (`- <id>`, or `- None.`), `Deep mark` (`- <key> deep for <skill>`). State line: `- <ref> <before> -> <after>`, plus, when it turns confirmed, ` (Critical)` if any of its Observations is Critical, else ` (<n> Observations)`; `<ref>` is the C ID, or `W<n>.<k>` with before `new`. A `- Cause <k>:` line takes part and step from a matched Cause and the sentence from the proposal.
+  - `causes.mjs` supplies each state line's parts, including its suffix.
 - **Do not:** edit `tests/skill-review/**`; write anything outside the input folder.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R58-28 to R58-34, R57-10 to R57-12, R61-04 to R61-06, R77-01 to R77-04, R52-35, R67-12; 19 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
@@ -234,7 +237,7 @@
 - **Patterns:** `.github/tools/skill-review/src/causes.mjs - counting and state rules from S06`
 - **Decisions:**
   - `locked-recheck.json` is required only when `asked` is non-empty. Its shape: `{answers: [{id, answer, effective, quote, outcome, extraSpend, impact}], notices}`.
-  - Each asked ID, in asked order, reserves label `W<blind count + position>`, whatever its answer.
+  - Each asked ID, in asked order, reserves label `W<blind count + position>`, whatever its answer; draft `recheck[].label` is always that label, and `mergedInto` is `null` unless merged. `answers[].at` is ISO. A Recheck-only `- Cause 1:` sentence is the Cause description.
   - Effective `seen`/`partial`: when a blind W counts for that Cause, merge into it; when the Recheck `impact` is higher, append its `outcome` and `quote` to that W and raise the W's Impact. Otherwise propose the reserved W: behavior = the Cause description, `outcomes: [outcome]`, the answer's `impact`, `quotes: [quote]`, one trace to that Cause, `kind`/`missLabel`/`efficiency`/`side`/`handoff` `null`, `area: []`. It needs no match key; a `matches.causes["C<nn>"]` entry may give `outcome`, `fixType`, `fixReason`.
   - History: every Cause that counted an Observation appends `{conversation: <key>, answer: <its effective seen|partial, else "seen">, at}` to `answers`; an asked Cause with effective `no` and nothing counted appends `answer: "no"`.
   - After counting, an existing `watching` Cause whose last 3 `answers` are all `no` becomes `dismissed`, `dismissed: {reason:"not recurring", name:null}`; the state line ends ` (not recurring)`.
@@ -260,12 +263,12 @@
   - R59-16: Given C03 not asked and a blind Observation matched to it, then it is `unchanged -> confirmed`
   - R58-42: Given a blind W matched to `improved` C03, then a new watching Cause with C03's part and step has `follows: "C03"`, C03 is unchanged, and stdout holds `- W1.1 new -> watching`
 - **Acceptance tests:** `tests/skill-review/p09-s08.test.mjs`
-- **Files:** edit `.github/tools/skill-review/src/causes.mjs`; edit `.github/tools/skill-review/src/entries.mjs`
+- **Files:** edit `.github/tools/skill-review/src/causes.mjs`; edit `.github/tools/skill-review/src/review.mjs`; edit `.github/tools/skill-review/src/entries.mjs`
 - **Patterns:** `.github/tools/skill-review/src/entries.mjs:141 - afterCauses install time rule`; `.github/tools/skill-review/src/lifecycle.mjs:30 - settle`
 - **Decisions:**
   - `causes.mjs` exports `installedAt(record, cause)` -> ms or `null`: the earliest `at` of installs whose `contains` holds `changeCommit`; else `Date.parse(trackerCommitAt)`; `null` without `changeCommit`. `afterCauses` uses it.
   - A review is a chance for a `changed` Cause when `installedAt` is not `null` and is before `Date.parse(meta.start)`.
-  - Chance and a counted Observation: push `{commit: changeCommit, confidence, result:"unchanged", settledAt: now}` to `fixes`; state `confirmed`; `changeCommit`, `trackerCommitAt`, `confidence` `null`; `chances: []`; no Fix type check. State line `- <id> changed -> unchanged -> confirmed`.
+  - Chance and a counted Observation: push `{commit: changeCommit, confidence, result:"unchanged", settledAt: now}` to `fixes`; state `confirmed`; `changeCommit`, `trackerCommitAt`, `confidence` `null`; `chances: []`; no Fix type check. State line `- <id> changed -> unchanged -> confirmed`, with no suffix.
   - Chance, effective answer `no`, nothing counted: push `{conversation, answer:"no", at}` to `chances`; at 2 -> state `improved`, push a `fixes` item `result:"improved"`, keep `changeCommit`; line ends ` (2 clean chances)`.
   - Chance with no answer and no Observation: nothing. No chance: state stays.
   - A trace to an `improved` Cause creates one new Cause per review: same `part` and `step`, `description` = the proposed sentence, `follows` = that ID, `outcome` from the match or copied, Fix type only from the match; S06 rules then apply; its ref is `W<n>.<k>`. The improved Cause gets no count and no answer entry.
@@ -281,11 +284,11 @@
 - **Tier:** delegate - one branch in `recordInstall`
 - **Review:** required - writes the persisted Review Record; spawns git
 - **Scenarios:** fixture: `<proj>` git repo with commits `c1` then `c2`; `<home>` `format: 2` record holding `deep`, `legacy`, and C05 `changed` with `changeCommit: c1`
-  - R59-18: When `record-install <version> <c2>` runs, then stdout is `skill-review: install recorded <version> (1 changes contained)`, the file stays `format: 2`, the new install's `contains` is `[c1]`, and `deep`, `causes`, `legacy` are unchanged
+  - R59-18: Given also C06 `improved` with `changeCommit: c2`, when `record-install <version> <c2>` runs, then stdout is `skill-review: install recorded <version> (1 changes contained)`, the file stays `format: 2`, the new install's `contains` is `[c1]`, and `deep`, `causes`, `legacy` are unchanged
   - R59-19: Given C05 `changeCommit: c2` and source `c1`, then `contains` is `[]` (boundary)
   - R59-20: Given the same version and source twice, then the second prints `skill-review: install already recorded <version>` and the file bytes are unchanged
   - R59-21: Given a record that is not JSON, then `skill-review failed: records-unreadable: <file>`, bytes unchanged (failure)
-  - R59-22: Given a `changeCommit` of `--help`, then it is not in `contains` and the install is recorded (failure)
+  - R59-22: Given a `changeCommit` of `HEAD`, then it is not in `contains` and the install is recorded (failure)
 - **Acceptance tests:** `tests/skill-review/p09-s09.test.mjs`
 - **Files:** edit `.github/tools/skill-review/src/installs.mjs`
 - **Patterns:** `.github/tools/skill-review/src/installs.mjs:50 - recordInstall checks and containment`
@@ -308,7 +311,7 @@
   - R77-05: Given W1 matched C04 and its cause changed to `new` (with part, step, sentence, outcome), then a new watching Cause with the next ID holds W1's Observation, C04 is unchanged, and stdout holds `- W1 Cause 1 C04 -> new`
   - R77-06: Given High W2 shown `new -> watching` and its outcome 1 changed to Critical (cause with Fix type), then stdout holds `new -> confirmed (Critical)` and `- W2 Impact High -> Critical`
   - R77-07: Given W2 rejected with reason `Not real`, then no Cause counts it, the draft lacks it, and stdout holds `- W2 rejected by the Developer - Not real`
-  - R81-03: Given High W1 matched C04 with no other Observation and its outcome changed to Medium, then C04 shows Medium
+  - R81-03: Given High W1 matched new and its only outcome changed to Medium, then the new Cause's Impact is Medium
   - R58-43: Given a cause with `dismiss: {reason:"model habit", name:"gemini-3"}`, then stdout holds `new -> dismissed (model habit: gemini-3)`
   - R58-44: Given a dismiss on a `changed` Cause, then `skill-review: review-invalid: changes W1: cannot dismiss a changed Cause`, exit 1, no draft (failure)
   - R58-45: Given C12 `seen` changed to `no`, then C12 counts nothing, its history gains `no`, and stdout holds `- C12 answer seen -> no`
@@ -322,13 +325,13 @@
 - **Patterns:** `.github/tools/skill-review/src/classify.mjs - classifyEntry side rules (S02)`
 - **Decisions:**
   - `changes.json` (optional): `{observations: {"W<n>": {reject, outcomes: {"<k>": Impact}, causes: [{match, part, step, sentence, outcome, outcomeReason, fixType, fixReason, dismiss: {reason, name}}], side, kind, missLabel, efficiency, area, reason}}, recheck: {"C<nn>": {answer: "seen"|"no", outcome: {impact, outcome, reason}, reason}}}`.
-  - Order: Recheck changes set `effective`; S07 builds the proposals; Observation changes apply to them; the lifecycle runs. An unknown or not-proposed label or ID -> `changes <key>: unknown`.
+  - Order: Recheck changes set `effective`; S07 builds the proposals; Observation changes apply to them; the lifecycle runs. An unknown or not-proposed label or ID -> `changes <key>: unknown`. Each W block shows the changed values.
   - A change to `seen` uses the locked `outcome`/`quote`; with no locked outcome the change must give one, else `changes C<nn>: seen needs an outcome`.
   - `causes` replaces the whole traced list; a `C<nn>` item needs only `match`; a new one needs part, step, sentence, outcome. Empty only for a requirements miss, else `changes W<n>: needs a Cause`.
-  - Any outcome change sets the Observation Impact to its highest outcome. Changed labels, side, area, and causes pass `classifyEntry`, else `changes W<n>: <message>`.
+  - Any outcome change sets the Observation Impact to its highest outcome. Changed labels, side, area, and causes pass `classifyEntry`, else `changes W<n>: <message>`; for a side problem the message is `side <given> does not match <label>`.
   - `dismiss.reason` is `model habit` or `Harness limit` with a non-empty `name`; only a new, `watching`, or `confirmed` Cause; it becomes `dismissed`, still counts, and needs no Fix type. State line ends ` (<reason>: <name>)`.
-  - A rejected W is not recorded and counts nowhere.
-  - Change lines, in a `Developer changes` stdout section (`- None.`) and draft `changes`, each with ` - <reason>` when given: `W<n> rejected by the Developer`; `W<n> outcome <k> Impact <a> -> <b>`; `W<n> Impact <a> -> <b>`; `W<n> Cause <k> <old> -> <new>`; `W<n> Cause <k> added <ref>`; `W<n> Cause <k> removed <ref>`; `W<n> Cause <k> description changed`; `W<n> Cause <k> dismissed (<reason>: <name>)`; `W<n> side|Kind|Miss Label|Efficiency|Area <a> -> <b>`; `C<nn> answer <effective> -> <answer>`. A ref is a C ID or `new`.
+  - A rejected W prints no block, takes no `O<nn>` ID, is not recorded, and counts nowhere.
+  - Change lines, in a `Developer changes` stdout section (`- None.`) and as strings without `- ` in draft `changes`, each with ` - <reason>` when given: `W<n> rejected by the Developer`; `W<n> outcome <k> Impact <a> -> <b>`; `W<n> Impact <a> -> <b>`; `W<n> Cause <k> <old> -> <new>`; `W<n> Cause <k> added <ref>`; `W<n> Cause <k> removed <ref>`; `W<n> Cause <k> description changed`; `W<n> Cause <k> dismissed (<reason>: <name>)`; `W<n> side|Kind|Miss Label|Efficiency|Area <a> -> <b>`; `C<nn> answer <effective> -> <answer>`. A ref is a C ID or `new`.
 - **Do not:** edit `tests/skill-review/**`; change locked files; write outside the input folder.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R77-05 to R77-10, R81-03, R58-43 to R58-45, R76-21, R55-50; 12 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
@@ -349,6 +352,7 @@
   - R83-14: Given a new pair and no `matches.gaps` entry, then `skill-review: review-invalid: gaps 5: inputs: part change needs Fix type and reason`, exit 1 (failure)
   - R83-15: Given a stored High miss and a new Low miss, then the gap's Impact is High
   - R83-16: Given an `improved` gap and a new miss in its Area, then a new `watching` Cause with the same part, step, and `gapArea` has `follows` set
+  - R83-18: Given two current misses sharing `5: inputs` and no stored miss, then the new gap holds 1 Observation and both misses list it
 - **Acceptance tests:** `tests/skill-review/p09-s11.test.mjs`
 - **Files:** edit `.github/tools/skill-review/src/causes.mjs`; edit `.github/tools/skill-review/src/review.mjs`
 - **Patterns:** `.github/tools/skill-review/src/observations.mjs:110 - applyRequirementsMiss pairing`
@@ -357,9 +361,10 @@
   - Existing gap: the highest-ID Cause with `part === askingSkill` and `gapArea === area`; trace the miss to it (S06 counting and S08 rules apply; an `improved` one gets the S08 follow-up, keeping `gapArea`).
   - Else partner: any other stored or current requirements miss with the same `askingSkill` listing that Area. With one, create `{part: askingSkill, step: "question gap <area>", description: "Requirements misses in <area> go with a question gap in <askingSkill>. This is a correlation.", state: "confirmed", outcome: "part change", fixType, fixReason (from matches.gaps[area]), gapArea: area}` and the other S06 fields; ID after the other new Causes.
   - Every miss sharing the Area lists the gap in its `causes`. `observations` holds the stored partners plus at most one of this review; `impact` is the highest of them.
-  - State line `- gap <area> new -> confirmed (question gap)`. A miss with no partner keeps `causes: []` whatever its Impact.
+  - State line `- gap <area> new -> confirmed (question gap)`. A miss with no partner keeps `causes: []` whatever its Impact. Unused `matches.gaps` entries are ignored.
+  - A gap counts and keeps `answers` history as any Cause does (S06, S07). The follow-up to an `improved` gap copies its description, is `watching` and `part change`, takes Fix type only from `matches.gaps[<area>]`, follows the S06 confirmation rule, and its state line uses the ref `gap <area>`.
 - **Do not:** edit `tests/skill-review/**`; change `observations.mjs`; write outside the input folder.
-- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R83-09 to R83-16; 8 target tests run
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R83-09 to R83-16, R83-18; 9 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
 
 ## S12 - skill-reviewer judges kinds, answers the Recheck and follow-ups
