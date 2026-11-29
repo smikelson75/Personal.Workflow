@@ -2,8 +2,7 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: review P09
-- Review pending: S16
+- Next: plan P10
 - Tests locked: `22fe8f9`
 - Oracle: `tests/skill-review`
 - Phase base: `eb96c87`
@@ -12,14 +11,15 @@
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies, ADR 0001); node v25.9.0; no root `package.json`.
 - harness: `node --test --test-reporter=tap "tests/skill-review/*.test.mjs"` - drives the CLI `.github/tools/skill-review/bin/skill-review.mjs` as a child process against temp Home Repos, Project Repos, and fixture Conversation Logs; `.github/tools/workflow-core/support/harness.mjs` (`tempRepo`, `read`, `lines`, `files`) is the only shared test helper; runs
-- suite baseline: failing: `[R29-01]` glossary-alignment (54 Glossary terms over the 40 cap), `[R42-05]` home-repo-workflow (its fixture copies the live Glossary, whose `Retired by` lines name Sessions the fixture lacks), `[R47-03]` home-repo-workflow (README renamed `wf` to `pwf` in `a760c8f`, against home-repo-workflow R47)
+- suite baseline: failing: `[R29-01]` glossary-alignment (54 Glossary terms over the 40 cap), `[R42-05]` home-repo-workflow (its fixture copies the live Glossary, whose `Retired by` lines name Sessions the fixture lacks), `[R47-03]` home-repo-workflow (README renamed `wf` to `pwf` in `a760c8f`, against home-repo-workflow R47); intermittent: `[R52-11]` skill-review (a random temp folder name can hold `k3`)
 - mutation: `unsupported for node - no mutation Language Add-on installed`
 - in place: flag-review design from P01-P06: CLI `prepare`, `slice`, `finish`, `commit`, `mark-changed`, `record-install`, `apply-*`, `undo*`; Review Record `format: 1` (`skill-review/review-record.json`); reusable modules `logs.mjs` (Conversation discovery by working folder), `uses.mjs` (skill-use spans), `records.mjs` (`classify`), `signals.mjs`, `handoffs.mjs`, `installs.mjs`, `commit.mjs`; `.github/skills/skill-review/SKILL.md` and `.github/skills/apply-observation/SKILL.md`; `pull-work` suggestion line (R66, unchanged)
 - in place from P07: CLI `pool [<skill>]` and `pick <skill> <answer>`; `review-record.mjs` (`readReviewRecord`, `format: 2`, in-memory `format: 1` upgrade); `pool.mjs` (`knownSkills`, `buildPools`, 15-minute running rule, `deep` exclusion, notices); `entries.mjs` (start, active minutes, tokens, opening request, Triage signals, `after:` Causes); `secrets.mjs` (`maskSecrets`: PEM, labelled values, prefixed keys); the pool file `{skill, entries, pool}`; `.gitignore` ignores `.claude/worktrees/`
 - in place from P08: CLI `review-input <skill> <copilot|claude> <ID>` (input folder: `meta.json`, masked full `transcript.md` with subagents and `usage:` lines, `skill.md` and `user-interaction.md` at the install in effect at the start via `skill-version.mjs`, `impact-rules.md`, `handoffs/` via `handoffsReadBy`) and `lock <dir>` (`lock.mjs`: validates `report.json`, writes `locked-report.md` four blind sections and `locked-report.json` once; `quotes.mjs` `findQuote`; `spend.mjs` AIU rates and bands); agent `skill-reviewer` (strongest model, writes only `report.json`); `transcript.mjs` (`transcriptLines`, `renderTranscript`)
+- in place from P09: CLI `recheck <dir>`, `recheck-lock <dir>`, and `observation-review <dir>` (reads `matches.json` and optional `changes.json`, writes only `review-draft.json`); `classify.mjs` (health kinds, Miss Labels, sides; used by `lock`), `areas.mjs` (`areas.md` from `review-input`), `recheck.mjs` (`selectRecheck`), `causes.mjs` (pure `reviewRecord` lifecycle, `installedAt`), `changes.mjs` (Developer changes), `review.mjs`; the Review Record `format: 2` Observation and Cause layout (phase-09 S06); `record-install` writes `format: 1` and `format: 2`; agent `skill-reviewer` classifies, answers the Recheck, and answers follow-up questions
 - Harness limits: Claude Code Conversation Logs hold no resume record, so `resumed` shows for Copilot CLI only (`session.resume`); Claude Code subagents live in `<log folder>/<Conversation ID>/subagents/agent-*.jsonl`; Claude Code replies repeat per content block and count once per `message.id`.
-- gap to spec: R75 partial, R76 partial, R77, R78, R79, R80, R83, R84, Q-recall, Q-false-alarms, Q-single-critical-path, Q-recognition partial, Q-cost-visibility
-- reworked by the spec change (old scenarios pass; the new rules are not built): R52, R54, R55, R56, R57, R58, R59, R60, R61, R63, R64, R67, R68, R69, R70, R71, R72, R73, Q-ste, Q-privacy, Q-offline
+- gap to spec: R75 partial, R76 partial, R77 partial, R78, R79, R80, R84, Q-recall, Q-false-alarms, Q-single-critical-path, Q-recognition partial, Q-cost-visibility
+- reworked by the spec change (old scenarios pass; the new rules are not built, or are built in part): R52, R54, R55, R56, R57, R59, R60, R61, R63, R64, R67, R68, R69, R70, R71, R72, R73, Q-ste, Q-privacy, Q-offline
 
 ## Decisions pinned by the plan
 - One CLI, `.github/tools/skill-review/bin/skill-review.mjs`, does all deterministic work; the `skill-review` and `fix-cause` skills run the model steps around it. `.github/tools/**` installs to `$WORKFLOW_HOME/.workflow-core/tools/`.
@@ -37,6 +37,7 @@
 - P10: Q-privacy must check record descriptions (Observation `description` is the reviewer's behavior text) for 8 or more consecutive Conversation Log words.
 - P10: `[R52-11]` (`p01-s03.test.mjs`) fails when the random temp folder name holds `k3`, because it scans every output line; retiring the `prepare` tests removes it.
 - P10: after the Developer moves a Recheck Observation to another Cause, the Recheck section still shows `<old id>: seen -> W<n>`; show what the answer now does (R77).
+- P10: the Known failures in phase headers read `owner outside this plan`, so `trace.mjs --skip-pattern` prints nothing; run the Gate with the header's `suite` pattern.
 - P12: `/fix-cause` replaces `mark-changed` and `apply-*`, which read only a `format: 1` record, so `apply-observation` stops working once P10 writes `format: 2`.
 - P10: the `Spend:` line (R75) sums the `skill-reviewer` tokens and minutes; the Executive Summary copies `locked-report.md` word for word, and its `## Notices` takes `locked-report.json` `notices`.
 - P10: when the skill wires `review-input`, harden the `--out` guard (P08 S11): replace a folder only when its `meta.json` parses with `conversation` and `skill` keys, not merely when a file of that name exists.
@@ -58,28 +59,7 @@
 | P06 | /apply-observation | completed | R68, R69, R70, R71, R72, R73, Q-ste | [phase-06](phase-06.md) |
 | P07 | Pick a Conversation from a skill's Pool | completed | R52 partial, R54 partial, R59 partial, R64 partial, R65, R67 partial, R74, Q-recognition partial | [phase-07](phase-07.md) |
 | P08 | Deep Review input and locked report | completed | R52 partial, R55 (which Handoffs, artifact version), R60 (blind sections, Verdict), R64 (quotes, mask edge forms), R67 partial, R75 (all but Spend), R76 (lock, quote lookup), R81, R82, Q-quote-accuracy | [phase-08](phase-08.md) |
-| P09 | Recheck, Observation Review, Cause lifecycle | gating | R55 (side and Miss Label tracing), R57, R58, R59 (chances), R61, R76, R77, R83 | [phase-09](phase-09.md) |
-| P10 | Records, commit, skill wiring, flag-review retirement | planned | R52, R56, R75 (Spend), R60, R61, R63, R64, R66, R67, Q-ste, Q-privacy, Q-cost-visibility, Q-offline, Q-recall, Q-false-alarms | |
+| P09 | Recheck, Observation Review, Cause lifecycle | completed | R55 (side and Miss Label tracing), R57, R58, R59 (chances), R61, R76 (questions, answers, quote check; the skill step is P10), R77 (draft and Developer changes; the approval write is P10), R83 | [phase-09](phase-09.md) |
+| P10 | Records, commit, skill wiring, flag-review retirement | planned | R52, R55, R56, R76, R77, R75 (Spend), R60, R61, R63, R64, R66, R67, Q-ste, Q-privacy, Q-cost-visibility, Q-offline, Q-recall, Q-false-alarms | |
 | P11 | One-time setup and targeted search | planned | R78, R79, R80, R84, Q-recognition (search) | |
 | P12 | /fix-cause | planned | R68, R69, R70, R71, R72, R73, Q-single-critical-path | |
-
-## P09 slices
-
-| # | Slice | Status |
-|---|-------|--------|
-| S01 | P08 lock fixtures classify each entry | completed |
-| S02 | lock classifies each Observation and checks its side | completed |
-| S03 | review-input gives the brain-storm Area list | completed |
-| S04 | Recheck question | completed |
-| S05 | Lock the Recheck answers | completed |
-| S06 | Observation Review draft: Observations, Causes, confirmation | completed |
-| S07 | Recheck answers in the Observation Review | completed |
-| S08 | Changed Causes: chances, improved, unchanged | completed |
-| S09 | record-install on a format 2 record | completed |
-| S10 | Developer changes at the Observation Review | completed |
-| S11 | Requirements misses and question gaps | completed |
-| S12 | skill-reviewer judges kinds, answers the Recheck and follow-ups | completed |
-| S13 | matches.json is checked as untrusted input | completed |
-| S14 | Developer changes work on every proposed Observation | completed |
-| S15 | Counting and answer history follow the final review | completed |
-| S16 | A shared new Cause keeps each Observation on its side | completed |
