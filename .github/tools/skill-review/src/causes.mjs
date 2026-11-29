@@ -147,15 +147,21 @@ function resolveTraces(record, proposals, touched) {
   }
 }
 
-// When the Observation has a side, each existing Cause its trace names must have the trace's part.
-// Health and Recheck Observations have no side and match any part.
+// When the Observation has a side, each Cause its trace resolves to must have the trace's part: an existing Cause
+// it names, or a new Cause shared by `new:<key>`. Health and Recheck Observations have no side and match any part.
 function checkSides(proposals) {
   for (const proposal of proposals) {
     const side = proposal.observation.side;
     if (!side) continue;
     for (const trace of proposal.traces) {
-      if (!trace.matched || trace.matched.part === trace.part) continue;
-      throw new ReviewProblem(`matches ${trace.key ?? trace.ref}`, `Cause ${trace.matched.id} is not on side ${side}`);
+      if (trace.matched && trace.matched.part !== trace.part) {
+        throw new ReviewProblem(`matches ${trace.key ?? trace.ref}`, `Cause ${trace.matched.id} is not on side ${side}`);
+      }
+      const key = trace.match?.match;
+      if (typeof key === 'string' && NEW_MATCH.test(key) && trace.cause && trace.cause.part !== trace.part) {
+        const where = trace.key !== undefined ? `matches ${trace.key}` : `changes ${proposal.label}`;
+        throw new ReviewProblem(where, `${key} is not on side ${side}`);
+      }
     }
   }
 }

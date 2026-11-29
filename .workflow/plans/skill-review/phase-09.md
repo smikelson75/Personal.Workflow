@@ -476,7 +476,7 @@
 - **Goal:** `observation-review` rejects a shared `new:<key>` Cause whose Part does not fit the side of every Observation that uses it.
 - **Depends on:** S15
 - **Tier:** delegate - one check in one module
-- **Review:** required - parses model-written input that decides record content
+- **Review:** required - parses model-written input that decides record content; test literal in product code
 - **Scenarios:** fixture as S13 (`behavior-spec` review with a `brain-storm` Handoff); a "(failure)" prints the shown line after `skill-review: review-invalid: `, exits 1, and leaves no draft
   - R55-56: Given a High `translation miss` W1 and a Medium `capture miss` W2, both matched `new:a`, then `matches W2.1: new:a is not on side writing` (failure)
   - R55-57: Given a `side: "both"` W1 whose two traces both match `new:a`, then `matches W1.2: new:a is not on side both` (failure)
