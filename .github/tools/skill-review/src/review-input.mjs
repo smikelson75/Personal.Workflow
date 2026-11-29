@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync,
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { areasOf } from './areas.mjs';
 import { findClaudeConversations, findCopilotConversations, parseLine } from './logs.mjs';
 import { handoffsReadBy } from './handoffs.mjs';
 import { gitToplevel, knownSkills } from './pool.mjs';
@@ -73,6 +74,21 @@ export function skillTextFromLog(conv, skill) {
   return null;
 }
 
+// Per Handoff, the brain-storm Area values at the version its writing Conversation ran with; Handoffs with none are left out.
+function handoffAreas({ root, record, home, handoffs }) {
+  const homeFile = join(home, '.claude', 'skills', 'brain-storm', 'SKILL.md');
+  const sections = [];
+  for (const h of handoffs) {
+    const at = skillAtVersion({ root, record, skill: 'brain-storm', home, start: h.writtenStart });
+    let text = null;
+    if (at) text = at.skillText;
+    else if (existsSync(homeFile)) text = readFileSync(homeFile, 'utf8');
+    const values = text === null ? [] : areasOf(text);
+    if (values.length) sections.push({ artifact: h.artifact, values });
+  }
+  return sections;
+}
+
 // `review-input <skill> <copilot|claude> <Conversation ID> [--out <dir>]`: writes the Deep Review input folder.
 export function reviewInputCommand(args, env, cwd) {
   const { positional, outDir: outArg } = parseArgs(args);
@@ -114,8 +130,9 @@ export function reviewInputCommand(args, env, cwd) {
   const logFiles = [conv.file, ...(harness === 'Claude Code' ? subagentFiles(conv) : [])];
   const { text, records } = renderTranscript(logFiles, harness);
   const start = firstTimestamp(conv.lines);
+  const root = sourceRoot({ env, record, projectRoot });
   const versioned = skillAtVersion({
-    root: sourceRoot({ env, record, projectRoot }),
+    root,
     record,
     skill,
     home,
@@ -129,6 +146,7 @@ export function reviewInputCommand(args, env, cwd) {
     uiText = versioned.uiText;
   }
   const handoffs = handoffsReadBy({ projectRoot, groups, conv, skill });
+  const areaSections = handoffAreas({ root, record, home, handoffs });
   const meta = {
     skill,
     harness,
@@ -162,6 +180,10 @@ export function reviewInputCommand(args, env, cwd) {
   writeFileSync(join(outDir, 'transcript.md'), `# Conversation ${harness} ${id}\n\n${text}`);
   writeFileSync(join(outDir, 'skill.md'), skillText);
   writeFileSync(join(outDir, 'user-interaction.md'), uiText);
+  if (areaSections.length) {
+    const body = areaSections.map(({ artifact, values }) => [`## ${artifact}`, '', ...values.map((v) => `- ${v}`)].join('\n'));
+    writeFileSync(join(outDir, 'areas.md'), `${body.join('\n\n')}\n`);
+  }
   copyFileSync(IMPACT_RULES, join(outDir, 'impact-rules.md'));
 
   return {

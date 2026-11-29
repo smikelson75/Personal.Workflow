@@ -89,7 +89,7 @@
 - **Goal:** `review-input` for a Conversation with Handoffs writes `areas.md`, listing for each Handoff the `brain-storm` Area values at the version the writing Conversation ran with.
 - **Depends on:** none
 - **Tier:** delegate - reuses `skillAtVersion` and one parsing rule
-- **Review:** required - spawns git processes
+- **Review:** required - spawns git processes; test literal in product code
 - **Scenarios:** fixture as P08 S03 (`behavior-spec` Conversation reading a `brain-storm` Session); "list A" is `Root branches (always cover 1-4):`, a blank line, `1. Problem, user.`, `5. Inputs, outputs.`
   - R83-05: Given `<proj>` is a `Personal.Workflow` source with list A in `brain-storm` at `c1`, installed before the writing Conversation started, and another list at `c2`, installed between the writing and using starts, then `areas.md` holds `## .workflow/sessions/context-1.md`, `- 1: problem`, `- 1: user`, `- 5: inputs`, `- 5: outputs`, and no `c2` item
   - R83-06: Given the lines `4. Minimum v1, must-haves, non-goals, product-changing choices.` and `2. User context and constraints.`, then `areas.md` holds `- 4: minimum v1`, `- 4: must-haves`, `- 4: non-goals`, `- 4: product-changing choices`, `- 2: user context`, `- 2: constraints`

@@ -2,7 +2,7 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: P09 S04; running S03, S09
+- Next: P09 S04; running S09
 - Tests locked: `f1e7fdd`
 - Oracle: `tests/skill-review`
 - Phase base: `eb96c87`
@@ -66,7 +66,7 @@
 |---|-------|--------|
 | S01 | P08 lock fixtures classify each entry | completed |
 | S02 | lock classifies each Observation and checks its side | completed |
-| S03 | review-input gives the brain-storm Area list | in progress |
+| S03 | review-input gives the brain-storm Area list | completed |
 | S04 | Recheck question | ready |
 | S05 | Lock the Recheck answers | ready |
 | S06 | Observation Review draft: Observations, Causes, confirmation | ready |
