@@ -306,7 +306,7 @@
 - **Goal:** `observation-review` applies the Developer's `changes.json` (Impact, Cause, side, label, Area, dismiss, reject, Recheck answer), re-applies every rule, and lists each change with its reason.
 - **Depends on:** S08
 - **Tier:** delegate - change kinds and output lines fully listed
-- **Review:** required - parses model-written input that decides record content
+- **Review:** required - parses model-written input that decides record content; test literal in product code
 - **Scenarios:** fixture as S07; each re-run adds `changes.json`
   - R77-05: Given W1 matched C04 and its cause changed to `new` (with part, step, sentence, outcome), then a new watching Cause with the next ID holds W1's Observation, C04 is unchanged, and stdout holds `- W1 Cause 1 C04 -> new`
   - R77-06: Given High W2 shown `new -> watching` and its outcome 1 changed to Critical (cause with Fix type), then stdout holds `new -> confirmed (Critical)` and `- W2 Impact High -> Critical`

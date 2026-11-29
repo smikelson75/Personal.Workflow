@@ -1,6 +1,7 @@
 // The lifecycle of Observations and Causes in a format 2 Review Record. Pure: no files, no clock;
 // `now` and the quote lookup are passed in, and the given record is never changed.
 import { higherImpact } from './lock.mjs';
+import { ReviewProblem, checkShape, observationChanges, recheckChange, replacedTraces } from './changes.mjs';
 
 export const OUTCOMES = ['part change', 'Developer note', 'no action'];
 export const FIX_TYPES = ['check or script', 'clarified rule', 'removed rule', 'new prose'];
@@ -8,6 +9,7 @@ export const FIX_TYPES = ['check or script', 'clarified rule', 'removed rule', '
 const MATCH_FIELDS = ['outcome', 'outcomeReason', 'fixType', 'fixReason'];
 const NEW_MATCH = /^new(:.+)?$/;
 const STAYS_DISMISSED = ['model habit', 'Harness limit'];
+const PROPOSED = ['seen', 'partial'];
 
 export const idText = (prefix, number) => `${prefix}${String(number).padStart(2, '0')}`;
 
@@ -19,15 +21,6 @@ function localDate(iso) {
   const d = new Date(iso);
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-// A review that cannot be applied; `where` names the match key or Cause at fault.
-class ReviewProblem extends Error {
-  constructor(where, problem) {
-    super(`${where}: ${problem}`);
-    this.where = where;
-    this.problem = problem;
-  }
 }
 
 function newCause(id, trace, match) {
@@ -113,17 +106,28 @@ function resolveTraces(record, proposals, touched) {
         const cause = record.causes.find((c) => c.id === match.match);
         if (!cause) throw new ReviewProblem(where, `unknown Cause ${match.match}`);
         if (cause.state === 'improved') {
-          const sentence = trace.sentence;
-          entry = followerOf(record, cause, { part: cause.part, step: cause.step, sentence }, match, trace.ref, touched);
-          trace.origin = cause.id;
+          entry = followerOf(record, cause, { part: cause.part, step: cause.step, sentence: trace.sentence }, match, trace.ref, touched);
         } else {
           entry = touched.of(cause);
           giveFields(cause, match, entry);
         }
       }
+      if (match.dismiss) dismissCause(entry, match.dismiss, trace.ref);
       trace.cause = entry.cause;
     }
   }
+}
+
+// A Developer dismissal: only a new, watching, or confirmed Cause. It becomes dismissed and still counts.
+function dismissCause(entry, dismiss, ref) {
+  const state = entry.before;
+  if (!['new', 'watching', 'confirmed'].includes(state)) {
+    const article = /^[aeiou]/.test(state) ? 'an' : 'a';
+    throw new ReviewProblem(`changes ${ref.split('.')[0]}`, `cannot dismiss ${article} ${state} Cause`);
+  }
+  entry.cause.state = 'dismissed';
+  entry.cause.dismissed = { reason: dismiss.reason, name: dismiss.name };
+  entry.why = `${dismiss.reason}: ${dismiss.name}`;
 }
 
 // The new Cause a trace to an `improved` Cause starts: same part and step, the proposal's sentence, `follows`
@@ -158,13 +162,17 @@ function giveFields(cause, match, entry) {
   }
 }
 
-// The asked Causes in asked order, each with the label W<n> reserved for it whatever its answer.
-function rechecksOf(recheck, blindCount) {
+// The asked Causes in asked order, each with the label W<n> reserved for it whatever its answer. A Developer
+// change sets the effective answer; its lines go to `developer`.
+function rowsOf(recheck, blindCount, changes, developer) {
   const answers = new Map(recheck.answers.map((a) => [a.id, a]));
+  for (const key of Object.keys(changes)) {
+    if (!recheck.asked.includes(key)) throw new ReviewProblem(`changes ${key}`, 'unknown');
+  }
   return recheck.asked.map((id, index) => {
     const a = answers.get(id);
     if (!a) throw new ReviewProblem(`recheck ${id}`, 'missing');
-    return {
+    let row = {
       id,
       answer: a.answer,
       effective: a.effective,
@@ -173,77 +181,25 @@ function rechecksOf(recheck, blindCount) {
       outcome: a.outcome,
       impact: a.impact,
     };
+    if (changes[id]) {
+      const changed = recheckChange(row, changes[id]);
+      row = changed.row;
+      developer.push(...changed.lines);
+    }
+    return row;
   });
 }
 
-// Settles each asked Cause's Recheck answer. A `seen` or `partial` one merges into the blind Observation that
-// counts for its Cause, which takes the answer's outcome and quote when the answer is higher; otherwise it
-// proposes the reserved W. Returns the draft rows in asked order.
-function applyRechecks(record, rows, proposals, matches, touched) {
-  const blinds = [...proposals];
-  return rows.map((row) => {
-    const cause = record.causes.find((c) => c.id === row.id);
-    if (!cause) throw new ReviewProblem(`recheck ${row.id}`, 'unknown Cause');
-    // An improved Cause gets no count and no answer; a seen one starts its follower.
-    if (cause.state !== 'improved') touched.of(cause);
-    const out = {
-      id: row.id,
-      answer: row.answer,
-      effective: row.effective,
-      label: row.label,
-      mergedInto: null,
-      quote: row.quote,
-      outcome: row.outcome,
-    };
-    if (row.effective === 'no') return out;
-    const blind = blinds.find((p) => p.traces.some((t) => t.cause.id === cause.id || t.origin === cause.id));
-    if (!blind) {
-      const target =
-        cause.state === 'improved'
-          ? followerOf(
-              record,
-              cause,
-              { part: cause.part, step: cause.step, sentence: cause.description },
-              matches?.causes?.[cause.id] ?? {},
-              `${row.label}.1`,
-              touched,
-            ).cause
-          : cause;
-      proposals.push(recheckProposal(row, target, matches, touched.of(target), cause.id));
-      return out;
-    }
-    const o = blind.observation;
-    const impact = higherImpact(o.impact, row.impact);
-    out.mergedInto = blind.label;
-    if (impact !== o.impact) {
-      blind.observation = {
-        ...o,
-        impact,
-        outcomes: [...o.outcomes, row.outcome],
-        quotes: [...(o.quotes ?? []), row.quote],
-      };
-    }
-    return out;
-  });
-}
-
-// The proposed W of a `seen` or `partial` Recheck answer with no blind Observation for its Cause.
-// The Cause's matches entry, when there is one, gives its outcome and fix fields.
-function recheckProposal(row, cause, matches, entry, matchId = cause.id) {
-  const match = matches?.causes?.[matchId];
-  if (match !== undefined) {
-    if (match.outcome !== undefined && !OUTCOMES.includes(match.outcome)) {
-      throw new ReviewProblem(`matches ${cause.id}`, 'unknown outcome');
-    }
-    giveFields(cause, match, entry);
-  }
+// The proposed W of a `seen` or `partial` Recheck answer, traced to its asked Cause. The Cause's matches entry,
+// when there is one, gives its outcome and fix fields.
+function recheckProposal(row, cause, matches) {
   return {
     label: row.label,
     observation: {
       behavior: cause.description,
       outcomes: [row.outcome],
       impact: row.impact,
-      quotes: [row.quote],
+      quotes: row.quote ? [row.quote] : [],
       kind: null,
       missLabel: null,
       efficiency: null,
@@ -251,7 +207,16 @@ function recheckProposal(row, cause, matches, entry, matchId = cause.id) {
       handoff: null,
       area: [],
     },
-    traces: [{ ref: `${row.label}.1`, k: 1, part: cause.part, step: cause.step, sentence: cause.description, cause }],
+    traces: [
+      {
+        ref: `${row.label}.1`,
+        k: 1,
+        part: cause.part,
+        step: cause.step,
+        sentence: cause.description,
+        match: { ...(matches?.causes?.[row.id] ?? {}), match: row.id },
+      },
+    ],
   };
 }
 
@@ -383,7 +348,7 @@ function recordAnswers(touched, rows, meta, now) {
     const row = byId.get(entry.cause.id);
     let answer;
     if (entry.counted) {
-      answer = row && ['seen', 'partial'].includes(row.effective) ? row.effective : 'seen';
+      answer = row && PROPOSED.includes(row.effective) ? row.effective : 'seen';
     } else if (row) {
       answer = 'no';
     } else {
@@ -441,9 +406,20 @@ function causeState(entry) {
 
 // The would-be Review Record of one approved review, with what the review shows.
 // `observations` are the locked report's, `matches` is matches.json, `recheck` is {asked: [ID], answers}
-// from the Recheck (answers are the locked rows), and `locate(quote)` returns {line, agentLog} or null.
+// from the Recheck (answers are the locked rows), `changes` is the Developer's changes.json or null,
+// `areas` is the parsed areas.md or null, and `locate(quote)` returns {line, agentLog} or null.
 // Returns {problem: {where, problem}} when the review cannot be applied.
-export function reviewRecord({ record: given, meta, observations, matches, recheck = { asked: [], answers: [] }, now, locate }) {
+export function reviewRecord({
+  record: given,
+  meta,
+  observations,
+  matches,
+  recheck = { asked: [], answers: [] },
+  changes = null,
+  areas = null,
+  now,
+  locate,
+}) {
   const record = structuredClone(given);
   for (const key of ['handoffs', 'observations', 'causes', 'installs']) record[key] ??= [];
   record.deep ??= {};
@@ -451,14 +427,113 @@ export function reviewRecord({ record: given, meta, observations, matches, reche
   record.nextCause ??= 1;
 
   const touched = tracker();
-  const proposals = proposalsOf(observations, matches);
-  let rechecks = [];
+  const developer = [];
+  const edits = changes?.observations ?? {};
+  const causeOf = (id) => record.causes.find((c) => c.id === id);
+  let rows = [];
+  let proposals = [];
+  let shown = [];
   try {
-    resolveTraces(record, proposals, touched);
-    rechecks = applyRechecks(record, rechecksOf(recheck, observations.length), proposals, matches, touched);
+    checkShape(changes);
+    rows = rowsOf(recheck, observations.length, changes?.recheck ?? {}, developer);
+
+    // Blind proposals: a rejected one takes no ID and is not traced; a `causes` change replaces its traces.
+    const blind = proposalsOf(observations, matches);
+    const rejected = new Set(Object.keys(edits).filter((k) => edits[k]?.reject === true));
+    for (const p of blind) {
+      const change = edits[p.label];
+      if (!change || rejected.has(p.label)) continue;
+      if (change.causes !== undefined) {
+        const replaced = replacedTraces({ label: p.label, traces: p.traces, items: change.causes, causeOf, reason: change.reason });
+        p.traces = replaced.traces;
+        developer.push(...replaced.lines);
+      }
+    }
+    const live = blind.filter((p) => !rejected.has(p.label));
+    const isMerged = (row) => live.some((p) => p.traces.some((t) => t.match?.match === row.id));
+    const asked = rows.filter((r) => PROPOSED.includes(r.effective) && !isMerged(r));
+    const known = new Set([...blind.map((p) => p.label), ...asked.map((r) => r.label)]);
+    for (const key of Object.keys(edits)) {
+      if (!known.has(key)) throw new ReviewProblem(`changes ${key}`, 'unknown');
+    }
+    for (const label of rejected) {
+      developer.push(`${label} rejected by the Developer${edits[label].reason ? ` - ${edits[label].reason}` : ''}`);
+    }
+
+    resolveTraces(record, live, touched);
+
+    // A Recheck answer counts only for a Cause it asks about; a rejected proposed one counts nowhere.
+    const rejectedRows = asked.filter((r) => rejected.has(r.label));
+    for (const row of rows) {
+      if (rejectedRows.includes(row)) continue;
+      const cause = causeOf(row.id);
+      if (!cause) throw new ReviewProblem(`recheck ${row.id}`, 'unknown Cause');
+      if (cause.state !== 'improved') touched.of(cause);
+    }
+
+    // A `seen` or `partial` answer for a Cause a blind Observation counts merges into that Observation.
+    const mergedInto = new Map();
+    for (const row of rows.filter((r) => PROPOSED.includes(r.effective) && !asked.includes(r))) {
+      const target = live.find((p) => p.traces.some((t) => t.match?.match === row.id));
+      mergedInto.set(row.id, target.label);
+      const o = target.observation;
+      const impact = higherImpact(o.impact, row.impact);
+      if (impact !== o.impact) {
+        target.observation = {
+          ...o,
+          impact,
+          outcomes: [...o.outcomes, row.outcome],
+          quotes: [...(o.quotes ?? []), ...(row.quote ? [row.quote] : [])],
+        };
+      }
+    }
+
+    // Each other `seen` or `partial` answer proposes its reserved W, traced to its Cause.
+    const rechecked = [];
+    for (const row of asked) {
+      if (rejected.has(row.label)) continue;
+      let proposal = recheckProposal(row, causeOf(row.id), matches);
+      const change = edits[row.label];
+      if (change?.causes !== undefined) {
+        const replaced = replacedTraces({ label: row.label, traces: proposal.traces, items: change.causes, causeOf, reason: change.reason });
+        proposal = { ...proposal, traces: replaced.traces };
+        developer.push(...replaced.lines);
+      }
+      resolveTraces(record, [proposal], touched);
+      rechecked.push(proposal);
+    }
+
+    // Observation changes apply to every proposal that is left; the lifecycle runs on the result.
+    proposals = [...live, ...rechecked];
+    for (const p of proposals) {
+      const change = edits[p.label];
+      if (!change) continue;
+      const edited = observationChanges({
+        label: p.label,
+        observation: p.observation,
+        traces: p.traces,
+        change,
+        causesChanged: change.causes !== undefined,
+        meta,
+        areas,
+        reason: change.reason,
+      });
+      p.observation = edited.observation;
+      developer.push(...edited.lines);
+    }
+
     recordObservations(record, proposals, meta, now, locate, touched);
-    recordAnswers(touched, rechecks, meta, now);
-    const rowOf = new Map(rechecks.map((r) => [r.id, r]));
+    shown = rows.map((row) => ({
+      id: row.id,
+      answer: row.answer,
+      effective: row.effective,
+      label: row.label,
+      mergedInto: mergedInto.get(row.id) ?? null,
+      quote: row.quote,
+      outcome: row.outcome,
+    }));
+    recordAnswers(touched, shown, meta, now);
+    const rowOf = new Map(shown.map((r) => [r.id, r]));
     for (const entry of touched.entries.values()) settle(record, entry, meta, now, rowOf.get(entry.cause.id));
     for (const entry of touched.entries.values()) dismissNotRecurring(entry);
   } catch (err) {
@@ -473,9 +548,10 @@ export function reviewRecord({ record: given, meta, observations, matches, reche
   return {
     record,
     proposals,
-    recheck: rechecks,
+    recheck: shown,
     causes: [...touched.entries.values()].map(causeState),
     handoffs,
     deep: { skill: meta.skill, key },
+    changes: developer,
   };
 }

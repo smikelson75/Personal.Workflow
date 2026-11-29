@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { reviewRecord } from './causes.mjs';
+import { parseAreas } from './classify.mjs';
 import { locateQuote } from './quotes.mjs';
 import { readReviewRecord } from './review-record.mjs';
 
@@ -25,6 +26,15 @@ function readInputs(dir) {
       inputs[name] = JSON.parse(readFileSync(file, 'utf8'));
     } catch {
       return { failure: name === 'matches.json' ? invalid(name, 'not JSON') : fail('input-missing', file) };
+    }
+  }
+  // The Developer's changes are optional; a changes.json that is not JSON is a bad input.
+  const changesFile = join(dir, 'changes.json');
+  if (existsSync(changesFile)) {
+    try {
+      inputs['changes.json'] = JSON.parse(readFileSync(changesFile, 'utf8'));
+    } catch {
+      return { failure: invalid('changes.json', 'not JSON') };
     }
   }
   // The locked Recheck is needed only when Causes were asked.
@@ -86,6 +96,7 @@ function recheckLine(r) {
 
 function reviewLines(result, recheckNotices) {
   return [
+    ...section('Developer changes', result.changes.map((c) => `- ${c}`)),
     ...result.proposals.flatMap((p) => proposalLines(p, result.causes)),
     ...section('Recheck', [...result.recheck.map(recheckLine), ...recheckNotices]),
     ...section('Causes', result.causes.map(stateLine)),
@@ -122,12 +133,16 @@ export function observationReviewCommand(args, env) {
 
   const questions = inputs['recheck-questions.json'];
   const lockedRecheck = inputs['locked-recheck.json'] ?? { answers: [], notices: [] };
+  const areasFile = join(dir, 'areas.md');
+  const areas = existsSync(areasFile) ? parseAreas(readFileSync(areasFile, 'utf8')) : null;
   const result = reviewRecord({
     record,
     meta,
     observations: locked.observations ?? [],
     matches: inputs['matches.json'],
     recheck: { asked: (questions?.asked ?? []).map((c) => c.id), answers: lockedRecheck.answers ?? [] },
+    changes: inputs['changes.json'] ?? null,
+    areas,
     now: env.SKILL_REVIEW_NOW || new Date().toISOString(),
     locate: locator(meta),
   });
@@ -139,7 +154,7 @@ export function observationReviewCommand(args, env) {
     observations: result.proposals.map((p) => ({ label: p.label, id: p.id })),
     causes: result.causes.map(({ steps, ...c }) => c),
     recheck: result.recheck,
-    changes: [],
+    changes: result.changes,
     handoffs: result.handoffs,
     deep: result.deep,
     notices: [...(locked.notices ?? []), ...recheckNotices],
