@@ -2,10 +2,10 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: phase review P09
-- Tests locked: `f8e9705`
+- Next: fixture repair S01
+- Tests locked: `eb96c87`
 - Oracle: `tests/skill-review`
-- Phase base: `f8e9705`
+- Phase base: `eb96c87`
 - Reconciled: `e31061caac975dab63d49a389b92cd0560d248e2`
 
 ## Current state
@@ -55,7 +55,7 @@
 | P06 | /apply-observation | completed | R68, R69, R70, R71, R72, R73, Q-ste | [phase-06](phase-06.md) |
 | P07 | Pick a Conversation from a skill's Pool | completed | R52 partial, R54 partial, R59 partial, R64 partial, R65, R67 partial, R74, Q-recognition partial | [phase-07](phase-07.md) |
 | P08 | Deep Review input and locked report | completed | R52 partial, R55 (which Handoffs, artifact version), R60 (blind sections, Verdict), R64 (quotes, mask edge forms), R67 partial, R75 (all but Spend), R76 (lock, quote lookup), R81, R82, Q-quote-accuracy | [phase-08](phase-08.md) |
-| P09 | Recheck, Observation Review, Cause lifecycle | planned | R55 (side and Miss Label tracing), R57, R58, R59 (chances), R61, R76, R77, R83 | [phase-09](phase-09.md) |
+| P09 | Recheck, Observation Review, Cause lifecycle | in progress | R55 (side and Miss Label tracing), R57, R58, R59 (chances), R61, R76, R77, R83 | [phase-09](phase-09.md) |
 | P10 | Records, commit, skill wiring, flag-review retirement | planned | R52, R56, R75 (Spend), R60, R61, R63, R64, R66, R67, Q-ste, Q-privacy, Q-cost-visibility, Q-offline, Q-recall, Q-false-alarms | |
 | P11 | One-time setup and targeted search | planned | R78, R79, R80, R84, Q-recognition (search) | |
 | P12 | /fix-cause | planned | R68, R69, R70, R71, R72, R73, Q-single-critical-path | |
@@ -65,14 +65,14 @@
 | # | Slice | Status |
 |---|-------|--------|
 | S01 | P08 lock fixtures classify each entry | planned |
-| S02 | lock classifies each Observation and checks its side | planned |
-| S03 | review-input gives the brain-storm Area list | planned |
-| S04 | Recheck question | planned |
-| S05 | Lock the Recheck answers | planned |
-| S06 | Observation Review draft: Observations, Causes, confirmation | planned |
-| S07 | Recheck answers in the Observation Review | planned |
-| S08 | Changed Causes: chances, improved, unchanged | planned |
-| S09 | record-install on a format 2 record | planned |
-| S10 | Developer changes at the Observation Review | planned |
-| S11 | Requirements misses and question gaps | planned |
-| S12 | skill-reviewer judges kinds, answers the Recheck and follow-ups | planned |
+| S02 | lock classifies each Observation and checks its side | ready |
+| S03 | review-input gives the brain-storm Area list | ready |
+| S04 | Recheck question | ready |
+| S05 | Lock the Recheck answers | ready |
+| S06 | Observation Review draft: Observations, Causes, confirmation | ready |
+| S07 | Recheck answers in the Observation Review | ready |
+| S08 | Changed Causes: chances, improved, unchanged | ready |
+| S09 | record-install on a format 2 record | ready |
+| S10 | Developer changes at the Observation Review | ready |
+| S11 | Requirements misses and question gaps | ready |
+| S12 | skill-reviewer judges kinds, answers the Recheck and follow-ups | ready |
