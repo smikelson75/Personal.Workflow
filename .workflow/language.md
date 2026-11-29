@@ -33,20 +33,25 @@
 - `Conversation` - one agent chat in one Harness, identified by its Harness ID; distinct from a `Session` file. Avoid: chat, transcript.
 - `Conversation Log` - a Harness's local record of one Conversation (Copilot CLI `events.jsonl`, Claude Code project `.jsonl`).
 - `Skill Review` - the hand-run skill that reviews skill uses and Handoffs since the last run in a Project Repo and writes its records to the Home Repo. Code: `/skill-review`
-- `Apply Observation` - the hand-run skill in `Personal.Workflow` that applies picked confirmed Observations to workflow parts, or undoes one. Code: `/apply-observation`
-- `Observation` - one Skill Review result about one workflow part, with a side, an optional Miss Label, and an outcome (part change, Developer note, or no action); proposed until the Observation Review records it. States: watching -> confirmed -> changed -> improved | unchanged; dismissed (model habit, Harness limit, or not recurring). Avoid: lesson, insight.
+- `Fix Cause` - the hand-run skill in `Personal.Workflow` that applies fixes for the confirmed Causes the Developer picks, or undoes one. Code: `/fix-cause`
+- `Observation` - one behavior in a Conversation that likely leads to a bad outcome; it records its bad outcomes with their Impact and is traced to one or more Causes; proposed until the Observation Review records it. Avoid: lesson, insight.
+- `Cause` - the correlated reason in a workflow part (a skill's step) that produced one or more Observations; it is what gets fixed, and it carries the highest Impact of its Observations. States: watching -> confirmed -> changed -> improved | unchanged; dismissed (model habit, Harness limit, or not recurring). Avoid: root cause.
+- `bad outcome` - what went wrong, or likely goes wrong, for the Developer's work. Avoid: damage, harm.
+- `Impact` - how bad a bad outcome is for the work: Critical, High, Medium, or Low. Avoid: priority.
+- `Area` - a `brain-storm` root branch and one of that branch's listed items (such as `5: inputs`); it groups requirements misses. Avoid: topic.
 - `Handoff` - one artifact passed from the skill that wrote it to the skill that used it; reviewed once when both ends exist. States: pending -> reviewed.
-- `Miss Label` - the cause of a Handoff miss, which sets its side: capture miss and decomposition miss (writing skill), translation miss (using skill), requirements miss (watched by area as a question gap).
+- `Miss Label` - the reason for a Handoff miss, which sets its side: capture miss and decomposition miss (writing skill), translation miss (using skill), requirements miss (watched by Area as a question gap).
 - `Fix Filter` - the questions every proposed change passes: can a check or script do it; can an existing rule be clarified or removed; where does it cost the least context.
-- `Depth` - how deeply a Conversation was reviewed for one skill: `skim` (flag review) or `deep` (Deep Review); only `deep` removes it from the Pool.
-- `Executive Summary` - the Developer's dated STE report of one Skill Review run: what went wrong (with quote, time, rule, cost, change to consider), what went well, what was not checked, the verdict, and what the run did to the Review Record.
+- `Depth` - how deeply a Conversation was reviewed for one skill: only `deep` (Deep Review), which removes it from the Pool.
+- `Executive Summary` - the Developer's dated STE report of one Skill Review run: what went wrong (each Observation with quote, time, Impact, rule, cost, change to consider), what went well, what was not checked, the verdict, and what the run did to the Review Record.
 - `Review Record` - Skill Review's fixed-layout record for agents of reviewed state, Observations, and installed version, kept in the Home Repo.
 - `Deep Review` - one fresh reviewer's full read of one picked Conversation against the skill's rules at the version it ran with, blind to the Review Record.
 - `Pool` - a skill's Conversations open to a Deep Review: both Harnesses, minus `deep` and running Conversations. Avoid: backlog.
-- `Recheck` - the one bundled question, asked after the blind report is locked, about each changed and watching Observation of the reviewed skill.
+- `Recheck` - the one bundled question, asked after the blind report is locked, about each changed and watching Cause of the reviewed skill.
 - `Observation Review` - the Checkpoint after a Deep Review where the Developer questions and settles proposed Observations before anything is recorded.
 
 ## Retired
+- `Apply Observation` -> `Fix Cause` - the fixable record is now a Cause.
 - `Coordination Playbook` -> `Workflow Core` - document inside Workflow Core.
 - `Project Pointer` -> `Home Repo` - entry inside the Home Repo AGENTS.md.
 - `Launch Script` -> `Home Repo` - script inside the Home Repo.
