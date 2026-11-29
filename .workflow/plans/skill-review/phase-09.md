@@ -373,7 +373,7 @@
 - **Goal:** the `skill-reviewer` agent classifies each Observation as `lock` requires, answers the Recheck in the `recheck-lock` schema, and answers follow-up questions without changing the report.
 - **Depends on:** S02, S03, S05
 - **Tier:** main - the reviewer's instructions need judgment no card can pin
-- **Review:** required - no mutation gate
+- **Review:** required - no mutation gate; test literal in product code
 - **Scenarios:** read `.github/agents/skill-reviewer.agent.md`
   - R55-51: Given the agent body, then it names `areas.md`, `handoff`, `missLabel`, `efficiency`, `side`, the 4 Miss Labels, and the 2 efficiency kinds
   - R57-13: Given the body, then it names the 4 health kinds, and the first fenced `json` block's `wentWrong[0]` has keys `kind`, `missLabel`, `efficiency`, `handoff`, `side` with exactly one non-null classifier
