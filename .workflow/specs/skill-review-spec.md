@@ -1,65 +1,72 @@
 # Behavior Spec - Skill Review
 
 ## Sources
-- Sessions: `context-2026-11-26-1519.md` (builds on `context-2026-11-26-1201.md`)
-- Background: `.workflow/incubations/session-review.md` (graduated)
+- Sessions: `context-2026-11-28-2052.md` (amends `context-2026-11-28-1748.md`, which amends `context-2026-11-26-1519.md`)
+- Background: `.workflow/incubations/skill-review-depth.md`, `.workflow/incubations/session-review.md` (both graduated)
 - Language: `.workflow/language.md`
 - Companion specs: [home-repo-workflow-spec.md](home-repo-workflow-spec.md) (Home layout, Update Script, workflow version), [workflow-check-spec.md](workflow-check-spec.md), [workflow-core-spec.md](workflow-core-spec.md)
 
 ## Target Outcome
-- once v1 is done, the Developer runs `/skill-review` in any Home-layout Project Repo after a Phase. It reviews every unreviewed skill use and Handoff from Copilot CLI and Claude Code Conversations, reads only flagged slices with the model, and writes an STE Executive Summary, the Ledger, and the Review Record into the Home Repo. In `Personal.Workflow`, `/apply-observation` applies the confirmed Observations the Developer picks, one commit each, installs them with the Update Script, and can undo one. Later runs report each applied Observation as improved or unchanged. `/review-incubate` and hand-kept reviews are gone.
+- once v1 is done, the Developer runs `/skill-review <skill>` in any Home-layout Project Repo, picks one Conversation from two short readable lists, a random option, or a targeted search, and a fresh reviewer reads that whole Conversation against the skill's rules at its version. The reviewer records each behavior that likely leads to a bad outcome as an `Observation`, rates each bad outcome with an `Impact`, and traces it to one or more `Cause` records. After a bundled Recheck and the Observation Review, the run writes a new dated STE Executive Summary, updates the Review Record and its readable view, and marks the Conversation `deep`. A `Cause` is confirmed at its first Critical `Observation` or at 2 `Observation` records. In `Personal.Workflow`, `/fix-cause` offers the confirmed `Cause` records highest `Impact` first, each with a confidence score and tradeoffs, applies the ones the Developer picks, one commit each, installs them, and can undo one. Later Deep Reviews report each fixed `Cause` as improved or unchanged through their Recheck.
 
 ## Terms Used Here
 - **Home layout**: the run's Harness has `WORKFLOW_HOME` set (started by the Launch Script); otherwise the run is in the copy layout.
 - **Part**: one workflow part that the Update Script installs: a skill, agent, hook, tool, instruction file, or Language Add-on.
+- **Step**: one named or numbered step, section, or rule inside a Part, as its text names it at the version read (such as `incubate` "Exit check").
 - **Skill use**: the span of one Conversation from one skill's start to the next skill's start or the Conversation's end. Agents, hooks, and tools used inside the span belong to it.
 - **Position**: a record's line number in its Conversation Log.
-- **Case**: one occurrence, in one skill use or one Handoff, of the behavior an Observation describes.
-- **Chance to recur**: one use of an Observation's part (a skill use, or a Handoff of the same writing and using skills) in a Conversation that started after the Observation's change was installed.
+- **Proposed Observation**: an `Observation` from a Deep Review, a Recheck answer, or the R78 setup, before the Observation Review records it. In one run it is labeled `W<n>`; it gets an `O<nn>` ID only when recorded.
+- **Chance to recur**: one approved Deep Review of a Conversation that used a changed `Cause`'s Part and started after the change was installed (R59).
 - **Install record**: one pair of workflow version (7 lowercase hex, per home-repo-workflow R36) and the `Personal.Workflow` source commit (7 lowercase hex) it was installed from, with the install time.
-- **Records**: the Executive Summary files, the Ledger, and the Review Record in the Home Repo.
+- **AIU**: one Copilot AI credit, as a Copilot CLI Conversation Log reports it (`totalNanoAiu` / 1e9).
+- **Extra spend**: the AIU a bad outcome cost beyond what the work needed: wasted calls, repeated reads, rework, and the subagents they started.
+- **Idle gap**: a gap of more than 15 minutes between two consecutive records of one Conversation Log.
+- **Running Conversation**: the Conversation that runs `/skill-review`, and any Conversation whose last record is less than 15 minutes old when the run starts.
+- **Quote**: text copied from a Conversation Log, at most 25 words, cut with `...` when longer, always shown with its time (`HH:mm:ss`).
+- **Records**: the Executive Summary files, the Review Record, and the Review Record view (`ledger.md`) in the Home Repo.
 
 ## Requirements
 
-### R52 - Review every unreviewed skill use in the Project Repo
+### R52 - One Deep Review per run
 - Rules:
-  - `/skill-review` with no argument, run in the Home layout, reads the Conversation Logs of both Harnesses whose working folder is the Project Repo root or a folder inside it. Conversations in other folders are never read.
-  - It reviews every skill use not yet reviewed, for every skill, and every Handoff that has both ends (R55). Conversations that used no part are skipped and are not counted.
-  - The first run in a Project Repo has no time limit: it reviews the full local history.
-  - The Conversation that runs `/skill-review` is reviewed up to the record before `/skill-review` started. The remainder is its new part for a later run (R54).
-  - Every Executive Summary names each skill reviewed in the run, in its `Reviewed:` line.
-  - When nothing is unreviewed, the run prints `skill-review: nothing to review` and writes and commits nothing.
-- Failure: one line `skill-review failed: <category>: <detail>`; the Project Repo and the records are unchanged.
+  - `/skill-review <skill>`, run in the Home layout, shows that skill's Pool (R74). The Developer picks one Conversation; the run then does one Deep Review (R75), one Recheck (R76), and one Observation Review (R77), in that order. A run never reviews more than one Conversation.
+  - `/skill-review <skill> "<statement>"` replaces the Pool lists with a targeted search (R79); the rest of the run is the same.
+  - `/skill-review` with no skill named lists every skill with a non-empty Pool, in alphabetical order, as `<skill> (<n> in Pool)`, and asks which one. No Deep Review starts before the Developer answers. The answer continues the run as `/skill-review <skill>`.
+  - The Pool holds only Conversations whose working folder is the Project Repo root or a folder inside it. Conversations in other folders are never read.
+  - `<skill>` must name a Workflow Core skill or an installed Language Add-on skill.
+  - The run writes and commits the records only after the Developer approves at the Observation Review. A run that stops earlier, for any reason, writes nothing, and the Conversation stays in the Pool.
+- Outcomes without a Deep Review (nothing written, nothing committed):
+  - no skill has a non-empty Pool -> `skill-review: nothing to review`.
+  - the named skill's Pool is empty -> `skill-review: nothing to review for <skill>`.
+  - the Developer picks no Conversation -> `skill-review: no Conversation picked; nothing reviewed`.
+- Failure: one line `skill-review failed: <category>: <detail>`; the Project Repo and the records are unchanged, and the next run starts normally.
   - `home-layout-required` - see R67.
+  - `unknown-skill` - `<skill>` names no known skill; the line is followed by the list of known skill names.
+  - `empty-statement` - the statement is empty or only spaces.
   - `records-unreadable` - the Review Record exists but does not match its layout; names the file.
+  - `log-missing` - the picked Conversation's Conversation Log is gone or cannot be read; names the Harness and Conversation ID.
+  - `review-failed` - the reviewer stopped before its report was complete; names the reason the Harness gave.
   - `commit-failed` - the Home Repo commit was rejected; the written records stay on disk, are named, and a later run continues from them.
 - Examples:
-  - Given `brain-storm` and `behavior-spec` Conversations in Copilot CLI and a `pull-work` Conversation in Claude Code, all unreviewed, when `/skill-review` runs, then one Executive Summary has `Reviewed:` naming `brain-storm`, `behavior-spec`, and `pull-work`.
-  - Given a Copilot CLI Conversation in `C:\Projects\Scheduler` that used `pull-work`, when `/skill-review` runs in `C:\Projects\Personal.Workflow`, then that Conversation is not read.
-  - Given a Conversation that used `pull-work` and then started `/skill-review`, when the run ends, then the `pull-work` use is reviewed and the `/skill-review` use is not. (boundary)
-
-### R53 - Review one named skill
-- Rules:
-  - `/skill-review <skill>` reviews only that skill's unreviewed uses and the pending Handoffs where that skill is the writing or using end.
-  - Uses of other skills in the same Conversations stay unreviewed, and their Handoffs stay pending.
-  - `<skill>` must name a Workflow Core skill or an installed Language Add-on skill.
-- Failure: an unknown name -> `skill-review failed: unknown-skill: <name>`, followed by the list of known skill names; nothing is written.
-- Examples:
-  - Given one Conversation that used `pull-work` and `conventional-commit`, when `/skill-review pull-work` runs and then `/skill-review` runs, then the second run reviews `conventional-commit` and not `pull-work`.
+  - Given `/skill-review incubate` and the Developer picks tokens entry 2, when the run ends, then exactly one Conversation is marked `deep` and one Executive Summary is written.
+  - Given `/skill-review` with no skill named and Pools for `brain-storm` (4) and `incubate` (11), when it runs, then it prints `brain-storm (4 in Pool)` and `incubate (11 in Pool)`, asks which one, and no reviewer has started.
+  - Given a Copilot CLI Conversation in `C:\Projects\Scheduler` that used `pull-work`, when `/skill-review pull-work` runs in `C:\Projects\Personal.Workflow`, then that Conversation is in no list.
   - Given `/skill-review pul-work`, when it runs, then it prints `skill-review failed: unknown-skill: pul-work` and the records are unchanged. (failure)
+  - Given the Developer answers the pick question with `none`, when the run ends, then it prints `skill-review: no Conversation picked; nothing reviewed` and the Home Repo has no new commit. (failure)
 
-### R54 - Nothing is reviewed or counted twice
+### R54 - Depth marks and the Pool
 - Rules:
-  - The Review Record keeps, per Conversation, the last reviewed Position for each skill. A run reviews only records after it.
-  - A resumed Conversation counts only its records after the last reviewed Position. A skill use that crosses that Position is reviewed only for its new records.
-  - A run writes the records only when it ends. An interrupted run writes nothing, and the next run reviews the same uses.
-  - An already-reviewed Conversation Log is read again only as flagged Handoff evidence (R55); its own Observations get no new cases from that read.
+  - The Review Record holds, per Conversation and per skill, at most one Depth mark: `deep`. A Conversation with no mark for a skill is unreviewed for it and is in that skill's Pool.
+  - A Deep Review approved at the Observation Review marks its Conversation `deep` for the reviewed skill. The R78 setup marks the hand-reviewed Conversations `deep`.
+  - A `deep` mark is for one skill: a Conversation `deep` for `pull-work` stays in the Pool of `conventional-commit`.
+  - A `deep` mark covers the whole Conversation, including records added after the Deep Review. A resumed `deep` Conversation never enters that skill's Pool again.
+  - No list, random pick, or targeted search offers a `deep` Conversation for review (R74, R80).
 - Examples:
-  - Given two runs in a row with no new Conversations, when the second runs, then it prints `skill-review: nothing to review` and no case count changes.
-  - Given a Conversation reviewed through Position 400 and resumed to Position 520, when `/skill-review` runs, then only Positions 401-520 are reviewed.
-  - Given a run stopped by the Developer before it ends, when `/skill-review` runs again, then it reviews the same uses and the Home Repo has no commit from the stopped run. (failure)
+  - Given S5 (`1e67d797`) with no `deep` mark for `incubate` (before the R78 setup), when `/skill-review incubate` runs, then S5 is in the Pool and can be picked at random.
+  - Given a Conversation marked `deep` for `incubate` on 2026-11-29 and resumed on 2026-12-02 with 40 new records, when `/skill-review incubate` runs, then that Conversation is in no list and the random option never picks it.
+  - Given a Conversation that used `pull-work` and `conventional-commit`, marked `deep` only for `pull-work`, when `/skill-review conventional-commit` runs, then it is in that Pool.
 
-### R55 - Handoff review
+### R55 - Handoff review inside the Deep Review
 - Rules:
   - Handoffs are reviewed between these writing and using skills:
 
@@ -70,122 +77,140 @@
     | `behavior-spec` | Behavior Spec | `work-planner` |
     | `work-planner` | Plan and Phase files | `pull-work` |
 
-  - The writing end is the skill use that wrote or committed the artifact. The using end is the first later use of the using skill, in either Harness, that read that artifact. An artifact written without a skill use has no Handoff.
-  - A Handoff is pending while it has only its writing end. It has no time limit. The first run holding both ends reviews it, and it becomes reviewed.
-  - Effectiveness Observations carry a Miss Label: capture miss and decomposition miss set the writing side; translation miss sets the using side; requirements miss follows R58.
-  - Efficiency Observations carry a kind: `restated or re-verified` (the using skill repeated or re-checked what the artifact already settled) sets the using side; `section never used` (an artifact section no later step read or used) sets the writing side.
-  - When the evidence cannot set a side, the Observation names both skills and stays watching.
-  - The Executive Summary states the number of pending Handoffs. The Ledger lists each pending Handoff with its artifact and age in days.
+  - The writing end is the skill use that wrote or committed the artifact. The using end is a use of the using skill, in either Harness, that read that artifact. An artifact written without a skill use has no Handoff.
+  - A Deep Review of a using-skill Conversation reviews every Handoff whose using end is that Conversation. The reviewer receives each such artifact as it was at the last commit before the Conversation started; a later artifact version is not given.
+  - A Handoff is pending until a Deep Review of its using Conversation is approved; it has no time limit. A Deep Review of an `incubate` Conversation reviews no Handoff, because `incubate` has no incoming artifact.
+  - An effectiveness `Observation` from a Handoff carries a Miss Label: capture miss and decomposition miss trace it to a `Cause` in the writing skill; translation miss traces it to a `Cause` in the using skill; a requirements miss has no `Cause` and follows R83.
+  - An efficiency `Observation` from a Handoff carries a kind: `restated or re-verified` (the using skill repeated or re-checked what the artifact already settled) traces it to the using skill; `section never used` (an artifact section no later step read or used) traces it to the writing skill.
+  - When the evidence cannot set a side, the `Observation` is traced to one `Cause` in each skill, and both `Cause` records count it.
+  - The Review Record changes part of the Executive Summary names each Handoff the run reviewed. The Review Record view lists each pending Handoff with its artifact and age in days.
 - Examples:
-  - Given a Behavior Spec that drops R7 from its Session, when the run reviews that Handoff, then it records a translation miss against `behavior-spec`.
-  - Given a run after `brain-storm` alone wrote a final Session, when the run ends, then the Executive Summary shows `pending Handoffs: 1` and the Ledger lists that Session.
-  - Given `/skill-review brain-storm` already reviewed the writing end, when a later run finds the `behavior-spec` use that read the Session, then the Handoff is reviewed once and becomes reviewed.
+  - Given a `behavior-spec` Conversation that read a Session holding R7 and wrote a Behavior Spec with no R7 section, when its Deep Review runs, then What went wrong holds a translation miss traced to a `Cause` in `behavior-spec`.
+  - Given the Session was edited after the `behavior-spec` Conversation started, when its Deep Review runs, then the reviewer receives the Session as committed before that start.
+  - Given a pending Handoff whose using Conversation is in the Pool but not picked, when the run ends, then the Handoff is still pending and its age grows.
 
 ### R56 - The known agent-model-pin miss is found unaided
 - Rules:
-  - A run over the `home-repo-workflow` history, with no hint, records one Observation: decomposition miss, writing side, part `brain-storm` or `incubate`.
-  - Its STE description states that the outcome "switch Harnesses seamlessly" in `context-2026-11-25-1955.md` was narrowed to R43 and was reopened as R48-R51 in `context-2026-11-26-1201.md`.
+  - The Conversation holding the miss is the `brain-storm` Conversation that wrote `context-2026-11-25-1955.md`.
+  - Its Deep Review, given no hint about the miss, proposes one `Observation`: decomposition miss, traced to a `Cause` in `brain-storm` or `incubate`. Its STE description states that the outcome "switch Harnesses seamlessly" was narrowed to R43.
 - Examples:
-  - Given the local Conversations and Workflow Folder of `home-repo-workflow`, when `/skill-review` runs, then the Executive Summary lists that Observation with `decomposition miss` and its side.
+  - Given `/skill-review brain-storm` and the Developer picks the Conversation that wrote `context-2026-11-25-1955.md`, when the Executive Summary is written, then What went wrong lists that `Observation` with `decomposition miss` and a `Cause` in `brain-storm` or `incubate`.
 
 ### R57 - Health judgement and the Fix Filter
 - Rules:
-  - Each skill use is judged on four kinds: `rule adherence`, `Developer contribution`, `growth without payoff`, `token cost`. Each health Observation carries one kind.
-  - Each Observation has one outcome: `part change`, `Developer note`, or `no action` (cause recorded).
-  - Each `part change` Observation states the Fix Filter answer before it is confirmed: `Fix type: check or script`, `clarified rule`, `removed rule`, or `new prose`, and one STE sentence that says why the cheaper types do not apply.
+  - Each skill use is judged on four kinds: `rule adherence`, `Developer contribution`, `growth without payoff`, `token cost`. Each health `Observation` carries one kind.
+  - Each `Cause` has one outcome: `part change`, `Developer note`, or `no action` (reason recorded).
+  - Each `part change` `Cause` states the Fix Filter answer before it is confirmed: `Fix type: check or script`, `clarified rule`, `removed rule`, or `new prose`, and one STE sentence that says why the cheaper types do not apply.
 - Examples:
-  - Given a confirmed `part change` Observation, when the Ledger is written, then its entry shows a `Fix type:` line and a reason sentence.
-  - Given a skill use where the Developer only picked default options for 12 questions, when it is judged, then the run can record a `Developer contribution` Observation with outcome `Developer note`.
+  - Given a confirmed `part change` `Cause`, when the Review Record view is written, then its entry shows a `Fix type:` line and a reason sentence.
+  - Given a skill use where the Developer only picked default options for 12 questions, when it is judged, then the run can propose a `Developer contribution` `Observation` traced to a `Cause` with outcome `Developer note`.
 
-### R58 - Observation lifecycle
+### R58 - Cause lifecycle
 - Rules:
-  - States: watching -> confirmed -> changed -> improved | unchanged; watching | confirmed -> dismissed.
-  - New Observations start watching with 1 case. They become confirmed at 2 cases. Cases add up across Conversations and runs, so the run order does not change the result.
-  - dismissed applies only when the cause is a model habit or a Harness limit. The cause and the model or Harness are recorded. Later cases add to the count but do not change the state.
-  - A requirements miss is never dismissed. It stays watching under its area. At 2 cases in the same area, a confirmed `question gap` Observation is recorded against the skill that asked the questions (`brain-storm` or `incubate`).
-  - changed -> improved after 2 chances to recur with no case. changed -> unchanged at the first case in a chance to recur. In that run the Executive Summary reports it as unchanged, and its state then returns to confirmed.
-  - A case in a Conversation that started before the change was installed adds to the count but is not a chance to recur and does not make it unchanged.
-  - A case that matches an improved Observation starts a new watching Observation that names the improved one.
+  - `Cause` states: watching -> confirmed -> changed -> improved | unchanged; watching | confirmed -> dismissed. unchanged returns to confirmed at once (see below).
+  - An `Observation` is counted only after the Developer approves it at an Observation Review. It counts toward every `Cause` it is traced to. Counts add across Conversations and runs.
+  - One Deep Review adds at most 1 `Observation` to one `Cause`, even when its blind report and its Recheck both show it. When both show it, the run proposes one `Observation` with the higher `Impact` of the two.
+  - A new `Cause` starts watching with its first `Observation`.
+  - Confirmation: a `Cause` becomes confirmed at its first `Observation` with a Critical `Impact`, or at 2 `Observation` records of any `Impact`. Otherwise it stays watching.
+  - A Recheck answer `partial` (the behavior shows in part) proposes an `Observation` like `seen`. The Developer can turn any Recheck answer into `no` at the Observation Review.
+  - Dismissed has three reasons, recorded with the `Cause`:
+    - `model habit` or `Harness limit`: the model or Harness is named. Later `Observation` records add to the count and do not change the state.
+    - `not recurring`: a watching `Cause` whose last 3 Recheck answers were `no`. A later approved `Observation` traced to it returns it to watching, with the earlier count kept; it is then confirmed when the confirmation rule holds.
+  - changed -> improved after 2 chances to recur with answer `no`. changed -> unchanged at the first approved `Observation` in a chance to recur; the Executive Summary reports it as unchanged, and its state then returns to confirmed.
+  - An `Observation` in a Conversation that started before the change was installed adds to the count but is not a chance to recur and does not make the `Cause` unchanged.
+  - An `Observation` traced to an improved `Cause` starts a new watching `Cause` with the same Part and Step, which names the improved one.
+  - Requirements misses follow R83.
 - Examples:
-  - Given one run with 3 cases of the same Observation, and a separate history with 1 case in each of 3 runs, when both finish, then both show the Observation confirmed with 3 cases.
-  - Given O03 changed and installed, when the next 2 `pull-work` uses after the install show no case, then O03 is improved.
-  - Given O03 changed and installed, when the first `pull-work` use after the install shows a case, then the Executive Summary lists O03 under `## Same` and the Ledger shows O03 confirmed.
-  - Given a repeated recap seen only on one model, when the run judges it a model habit, then the Observation is dismissed with that model named. (failure)
+  - Given a new `Cause` whose only `Observation` has a Critical `Impact`, when the Observation Review is approved, then the `Cause` is confirmed.
+  - Given a `Cause` with one Medium `Observation`, when a later run approves a Low `Observation` traced to it, then the `Cause` is confirmed and carries Medium.
+  - Given a `Cause` with a single High `Observation`, when the run ends, then it is watching. (boundary)
+  - Given C04 watching with 1 `Observation` and 3 Deep Reviews in a row whose Recheck answers for C04 are `no`, when the third is approved, then C04 shows `dismissed (not recurring)`.
+  - Given one Deep Review whose blind report and Recheck both show C04, when it is approved, then C04 gains 1 `Observation`, not 2.
+  - Given C03 changed and installed, when the next 2 deep-reviewed `pull-work` Conversations after the install answer `no` for C03, then C03 is improved.
+  - Given a repeated recap seen only on one model, when the Developer dismisses its `Cause` as a model habit, then the `Cause` shows dismissed with that model named. (failure)
 
-### R59 - Installed version and change tracking
+### R59 - Chances to recur and change tracking
 - Rules:
-  - The Review Record holds the install records and, for each changed Observation, its change commit.
-  - A change is installed when an install record's source commit contains that change commit. The install time of the earliest such record starts its chances to recur.
-  - The Ledger shows a changed Observation as `changed, not yet installed` until then, and as `changed, installed <version>` after.
+  - A chance to recur counts only for a Conversation that got an approved Deep Review and started after the change was installed. Its Recheck answer for the `Cause` decides clean (`no`) or an `Observation` (`seen` or `partial`).
+  - A Conversation without a Deep Review never counts as a chance, whatever its Depth or how many times it used the Part.
+  - The Review Record holds the install records and, for each changed `Cause`, its change commit.
+  - A change is installed when an install record's source commit contains that change commit. The install time of the earliest such record starts its chances to recur. A change commit from the R78 Signal Tracker with no install record counts as installed at its commit time.
+  - The Review Record view shows a changed `Cause` as `changed, not yet installed` until then, and as `changed, installed <version>` after (`changed, installed at commit time` for an R78 Signal Tracker commit).
   - Each `/skill-review` run reads the Home Repo's current workflow version. When it matches no install record, the run prints `notice: unrecorded-install: <version>` and no installation state changes.
 - Examples:
-  - Given O05 committed in `Personal.Workflow` but the Update Script not run, when the Ledger is written, then O05 shows `changed, not yet installed`.
-  - Given O05 installed at 14:00, when a case appears in a Conversation that started at 13:30, then O05 stays changed and its case count grows by 1. (boundary)
+  - Given C08 changed and installed, and 5 later `conventional-commit` Conversations with no Deep Review, when the Review Record view is written, then C08 shows 0 chances to recur.
+  - Given C05 committed in `Personal.Workflow` but not installed, when the Review Record view is written, then C05 shows `changed, not yet installed`.
+  - Given C05 installed at 14:00, when a Deep Review of a Conversation that started at 13:30 shows an `Observation` for C05, then C05 stays changed, its count grows by 1, and its chances do not change. (boundary)
 
-### R60 - Executive Summary and Ledger in STE
+### R60 - Executive Summary in STE
 - Rules:
-  - Each run that reviewed something writes one new Executive Summary and rewrites the Ledger from the Review Record. Hand edits to the Ledger are replaced; git history keeps them.
+  - Each approved run writes one new Executive Summary file. No run rewrites or deletes an earlier Executive Summary.
   - Executive Summary layout, in this order:
-    - `# Skill Review - <Project Repo folder name> - <YYYY-MM-DD HH:mm>`
+    - `# Skill Review - <skill> - <Project Repo folder name> - <YYYY-MM-DD HH:mm>`
+    - `Conversation: <Harness> <Conversation ID>, started <YYYY-MM-DD HH:mm>, opening request "<quote>"`
+    - `Picked from: triage <n>`, `tokens <n>`, `random`, or `search`
+    - `Skill version: <commit>`, or `Skill version: unknown` (R75)
     - `Workflow version: <version> (source <commit>)`, or `(source unknown)` when no install record matches
-    - `Reviewed: <n> Conversations, <n> skill uses (<skill names>), <n> Handoffs; pending Handoffs: <n>`
-    - `Model tokens: <total> read (Depth 1: <n>, Depth 2: <n>)` (R62)
-    - `## Changed` - Observations that are new or changed state in this run, except improved and unchanged
-    - `## Improved` - Observations that became improved
-    - `## Same` - Observations reported unchanged
-    - `## Next` - every confirmed `part change` Observation as `/apply-observation` offers it (R68), then Developer notes
-    - `## Notices` - only when there is a notice (R59, R65)
+    - `Spend: <n> tokens, <n> minutes` (R75)
+    - `## What went wrong` - one entry per proposed `Observation`, highest `Impact` first: `W<n> - <Impact>`, then at most 3 STE sentences that state the behavior; each bad outcome as `<Impact>: <bad outcome> - <reason>` (R81); its quotes with times; the rule it broke (file and rule); its extra spend in AIU, or in tokens with `AIU unknown`; each traced `Cause` as `<Part> <Step>: <one STE sentence>`, or `Area: <values>` for a requirements miss; and `Change to consider:` in one STE sentence of at most 20 words
+    - `## What went well` - STE entries, each with a quote and time
+    - `## Not checked` - what the reviewer did not read or check; for a Claude Code Conversation it always states that the Conversation Log holds no Harness instructions, so a finding may come from the Harness
+    - `## Verdict` - `Critical problems`, `High problems`, `Medium problems`, `Low problems`, or `clean`, then at most 3 STE sentences
+    - `## Recheck` - one entry per `Cause` asked (R76): ID, Part and Step, answer `seen`, `partial`, or `no`, with its quote and time for `seen` and `partial`
+    - `## Review Record changes` - each `Observation` recorded, with its ID, `Impact`, and `Cause` IDs; each `Cause` created or changed with state before -> after, `Impact`, `Observation` count, and chances; each Developer change at the Observation Review (`Impact`, `Cause`, match, side, dismiss, reject, Recheck answer), with the Developer's reason when given; each Handoff reviewed; the `deep` mark
+    - `## Notices` - only when there is a notice (R59, R64, R65, R76)
   - A section with nothing in it holds `None.`
-  - Each Observation entry starts with its ID (`O01`, `O02`, ...; IDs never repeat) and the part, then at most 3 STE sentences.
-  - The Ledger lists every Observation grouped by state in this order: confirmed, changed, watching, improved, dismissed. Each entry shows ID, part, state, side, Miss Label or kind, cases, chances to recur, outcome, the `Fix type:` line when confirmed, the change commit when changed, and an STE description. Pending Handoffs follow the Observations.
-  - The STE check measures: each sentence in `## Next` has at most 20 words; every other sentence has at most 25 words; each paragraph has at most 6 sentences.
-  - A run rewrites failing text until the STE check passes, at most 3 times. When it still fails, it writes and commits the records, puts `STE check failed: <n> sentences` under `## Notices`, and records a watching Observation against `skill-review`.
+  - The Verdict word is set by the highest `Impact` in What went wrong; it is `clean` when What went wrong holds `None.`
+  - The four blind sections (What went wrong, What went well, Not checked, Verdict) are the locked report (R76), word for word. A Developer change to an `Impact` or a `Cause` shows only under `## Review Record changes`.
+  - Every run that writes an Executive Summary also rewrites the Review Record view from the Review Record. Hand edits to the view are replaced; git history keeps them. The view lists every `Cause` grouped by state in this order: confirmed, changed, watching, improved, dismissed; inside each group, highest `Impact` first, then most `Observation` records, then oldest ID. Each entry shows ID, Part and Step, state, `Impact`, `question gap` with its Area when it is one, its `Observation` IDs and count, chances to recur, outcome, the `Fix type:` line when confirmed, the change commit and offered confidence score (R69) when changed, and its STE description. Requirements misses with no `Cause` follow, grouped by Area. Pending Handoffs follow last.
+  - The STE check measures, outside quotes: each `Change to consider:` sentence, each `Impact` reason, and each R74 or R79 reason has at most 20 words; every other sentence has at most 25 words; each paragraph has at most 6 sentences. It covers the Executive Summary, the Review Record view, and the R69 and R72 statements.
+  - When the check fails, the run rewrites the failing text, at most 3 times, except the locked report, which is never rewritten. When text still fails, the run writes and commits the records, puts `STE check failed: <n> sentences` under `## Notices`, and the Observation Review proposes a Low `Observation` traced to a `Cause` in `skill-review`.
 - Examples:
-  - Given a run that confirmed O04 and found nothing improved, when the Executive Summary is written, then `## Improved` and `## Same` hold `None.` and `## Next` holds O04.
-  - Given a draft sentence of 27 words in `## Changed`, when the STE check runs, then it fails and the run rewrites that sentence. (failure)
+  - Given an approved Deep Review with 2 proposed `Observation` records, 1 Recheck answer, and S5 marked `deep`, when the Executive Summary is written, then it holds every header line and section above, in order, and passes the STE check.
+  - Given What went wrong with one High and one Low entry, when the Executive Summary is written, then the High entry is `W1` and the Verdict starts with `High problems`.
+  - Given a Deep Review that finds nothing wrong, when the Executive Summary is written, then `## What went wrong` holds `None.` and the Verdict starts with `clean`.
+  - Given the reviewer rated W1 High and the Developer changed it to Critical, when the Executive Summary is written, then W1 still reads High under What went wrong, and `## Review Record changes` shows `W1 Impact High -> Critical`.
+  - Given a draft `Change to consider:` sentence of 23 words, when the STE check runs, then it fails and the run rewrites that sentence. (failure)
+  - Given a Claude Code Conversation, when the Executive Summary is written, then `## Not checked` states that its Conversation Log holds no Harness instructions.
 
 ### R61 - Review Record
 - Rules:
-  - One Review Record in the Home Repo, in a fixed layout for agents (not STE), holds reviewed Positions, Handoffs and their states, Observations with cases and chances, install records, and change commits.
-  - A run needs only the Review Record, not earlier Executive Summaries or the Ledger, to continue all counts and states.
+  - One Review Record in the Home Repo, in a fixed layout for agents (not STE), holds Depth marks, Handoffs and their states, `Observation` records with their bad outcomes, `Impact`, Area, and traced `Cause` IDs, `Cause` records with state, `Impact`, counts, chances, outcome, change commit, and offered confidence score, install records, and the next free `O<nn>` and `C<nn>` IDs.
+  - A run needs only the Review Record, not earlier Executive Summaries or the Review Record view, to continue all counts, states, and Pools.
 - Failure: see `records-unreadable` in R52.
 - Examples:
-  - Given the Ledger and every Executive Summary deleted, when `/skill-review` runs, then case counts continue from the Review Record and the Ledger is written again in full.
-
-### R62 - Depth 0 and token cost
-- Rules:
-  - Depth 0 extracts signals and flags from Conversation Logs, Workflow Folder artifacts, and git history with no model tokens.
-  - The model reads only the compact record (Depth 1) and flagged slices (Depth 2). A deeper Depth runs only where the Depth above flagged it.
-  - A flagged slice is the flagged record with the record before and after it, at most 8,000 characters. The model never reads a Conversation Log file directly.
-  - `Model tokens` in the Executive Summary is the characters of the compact record and slices given to the model, divided by 4 and rounded up, per Depth.
-- Examples:
-  - Given a 879 KB Conversation Log with one flagged turn, when the run ends, then the run's own Conversation Log shows no read of that Log file and one slice read of at most 8,000 characters.
-  - Given any run that reviewed something, when the Executive Summary is written, then it has a `Model tokens:` line.
+  - Given the Review Record view and every Executive Summary deleted, when `/skill-review` runs, then the Pools, `Observation` counts, and chances continue from the Review Record, and the view is written again in full after the next approved run.
 
 ### R63 - Local, read-only for the Project Repo
 - Rules:
-  - `/skill-review` reads only local Conversation Logs, the Project Repo's Workflow Folder, and its git history.
+  - `/skill-review` reads only local Conversation Logs, the Project Repo's `.workflow/` folder and git history, and the local `Personal.Workflow` git history for skill and rule text at a version (R75).
   - Its tools make no network calls; only the Harness's own model traffic uses the network.
-  - It writes only the records in the Home Repo, and it commits only those paths there with `docs(skill-review): review <Project Repo folder name>`.
+  - It writes only the records in the Home Repo, and it commits only those paths there with `docs(skill-review): review <skill> in <Project Repo folder name>`.
   - It never changes the Project Repo, any Part, or any other Home Repo file.
 - Examples:
-  - Given network access off for everything except the Harness's model traffic, when `/skill-review` runs, then it completes.
+  - Given network access off for everything except the Harness's model traffic, when `/skill-review incubate` runs, then it completes.
   - Given `git status --porcelain` in the Project Repo before a run, when the run ends, then the output is identical, and the Home Repo's new commit holds only record paths.
 
-### R64 - No copied Conversation Log text
+### R64 - No copied text in the Review Record; checked quotes in the Executive Summary
 - Rules:
-  - The records hold Conversation IDs, Positions, Harness names, skill and part names, file paths, commit IDs, and STE descriptions only.
-  - No record holds 8 or more consecutive words from a Conversation Log message, or any string that appears only in a Conversation Log.
+  - The Review Record and its view hold Conversation IDs, Positions, times, Harness names, skill, Part, and Step names, file paths, commit IDs, `Impact` and Area values, and STE descriptions only. They link each `Observation` by Harness, Conversation ID, Position, and time.
+  - Neither holds 8 or more consecutive words from a Conversation Log message, or any string that appears only in a Conversation Log.
+  - Only the Executive Summary holds quotes. Each quote is at most 25 words.
+  - Every quote passes the secret check before it is written. The check finds API keys and tokens by their known prefixes (such as `sk-`, `ghp_`, `github_pat_`, `AKIA`), values after `password=`, `token=`, `secret=`, or `key=`, and private-key blocks.
+  - A secret found in a quote is replaced by `[secret removed]`; the rest of the quote is kept, and `## Notices` holds `notice: secret-removed: <n> quotes`. No secret is ever written to a record or a Home Repo commit.
+  - The same check and the same mask apply to quotes shown on screen in R69, R74, R77, R78, and R79.
 - Examples:
-  - Given a fixture Conversation Log that holds `sk-test-9f8e7d6c5b4a`, when `/skill-review` runs, then that string is in no record and no Home Repo commit. (failure)
+  - Given a quote `export OPENAI_KEY=sk-test-9f8e7d6c5b4a then rerun`, when the Executive Summary is written, then it reads `export OPENAI_KEY=[secret removed] then rerun` and `## Notices` holds `notice: secret-removed: 1 quotes`. (failure)
+  - Given a fixture Conversation Log that holds `sk-test-9f8e7d6c5b4a`, when an approved run ends, then that string is in no record and no Home Repo commit. (failure)
+  - Given an `Observation` with a 40-word quote, when it is written, then the Executive Summary shows its first 25 words followed by `...`, and the Review Record holds no word of it.
 
 ### R65 - Unrecognized or missing Conversation Logs are named
 - Rules:
-  - Each Conversation Log record the Depth 0 script does not recognize prints `notice: unknown-record: <Harness> <Conversation ID> line <n>: type "<type>"` and is listed under `## Notices`. The run continues.
+  - Each Conversation Log record the run's script does not recognize prints `notice: unknown-record: <Harness> <Conversation ID> line <n>: type "<type>"` and is listed under `## Notices`. The run continues.
   - When a Harness has no Conversation Log for the Project Repo, the run prints `notice: no-conversation-log: <Harness>` and continues with the other Harness.
 - Examples:
   - Given a fixture Claude Code Conversation Log with a record of type `thinking_v9` at line 12, when `/skill-review` runs, then it prints `notice: unknown-record: Claude Code <id> line 12: type "thinking_v9"`.
-  - Given no Claude Code Conversation Log for the Project Repo, when `/skill-review` runs, then it prints `notice: no-conversation-log: Claude Code` and reviews the Copilot CLI Conversations.
+  - Given no Claude Code Conversation Log for the Project Repo, when `/skill-review incubate` runs, then it prints `notice: no-conversation-log: Claude Code` and the Pool holds Copilot CLI Conversations only.
 
 ### R66 - pull-work suggests a review
 - Rules:
@@ -198,119 +223,327 @@
 ### R67 - `/review-incubate` removed; Home layout only
 - Rules:
   - `.github/prompts/review-incubate.prompt.md` does not exist, and no Workflow Core file or `README.md` names `/review-incubate`.
-  - `incubate` uses are reviewed like any other skill use.
+  - `incubate` Conversations are reviewed like any other skill's.
   - In the copy layout, `/skill-review` stops.
 - Failure: copy layout -> `skill-review failed: home-layout-required: start the Harness with the Launch Script`; nothing is written.
 - Examples:
-  - Given an unreviewed `incubate` Conversation, when `/skill-review` runs, then `Reviewed:` names `incubate`.
+  - Given an `incubate` Conversation in the Pool, when `/skill-review incubate` runs, then it can be picked and reviewed.
   - Given a Harness started without the Launch Script, when `/skill-review` runs, then it prints the `home-layout-required` line and no file changes anywhere. (failure)
 
-### R68 - `/apply-observation` offers confirmed part changes
+### R68 - `/fix-cause` offers confirmed Causes, highest Impact first
 - Rules:
-  - `/apply-observation` in `Personal.Workflow`, in the Home layout, reads the Home Repo's Review Record and lists every confirmed `part change` Observation, worded as in `## Next`.
-  - Watching, changed, improved, and dismissed Observations, and Developer notes, are never offered.
+  - `/fix-cause` in `Personal.Workflow`, in the Home layout, reads the Home Repo's Review Record and lists every confirmed `Cause` with outcome `part change`, including confirmed `question gap` `Cause` records (R83).
+  - Order: highest `Impact` first; then most `Observation` records; then oldest ID.
+  - Each entry shows ID, `Impact`, Part and Step, `Observation` count, and the `Change to consider:` sentence of its newest `Observation`.
+  - Watching, changed, improved, and dismissed `Cause` records, and `Cause` records with outcome `Developer note` or `no action`, are never offered.
   - The Developer picks any subset; only picks are applied.
-  - When nothing is offered, it prints `apply-observation: nothing to apply` and writes nothing.
-- Failure: `apply-observation failed: <category>: <detail>`; nothing is written.
+  - When nothing is offered, it prints `fix-cause: nothing to fix` and writes nothing.
+- Failure: `fix-cause failed: <category>: <detail>`; nothing is written.
   - `home-layout-required` - no Home Repo is attached.
   - `dirty-tree` - `Personal.Workflow` has uncommitted changes; lists them.
   - `records-unreadable` - as in R52.
 - Examples:
-  - Given O03 confirmed and O04 watching, when `/apply-observation` runs, then only O03 is offered.
+  - Given C02 confirmed Low, C05 confirmed Critical, and C07 watching, when `/fix-cause` runs, then it lists C05 first, then C02, and C07 is absent.
 
-### R69 - One Checkpoint before any change
+### R69 - One Checkpoint before any change, with confidence and tradeoffs
 - Rules:
-  - Before any file changes, one Checkpoint shows, per pick and in STE: the part, a summary of the change, and the Observation it should fix. It follows the Checkpoint rules in `.github/user-interaction.md`.
+  - Before any file changes, one Checkpoint shows, per pick and in plain STE:
+    - `Part:` the file to change, and the Step.
+    - `Change:` a summary of the change.
+    - `Cause:` the `Cause` ID, its `Impact`, its description, and its `Observation` count.
+    - `Confidence: <n>% that <skill> step "<Step>" causes this. The other <100-n>%: <what else can explain the Observation records>.` `<n>` is a whole number from 0 to 100. The other share names at least one other source, such as a model habit, a Harness limit, the Developer's input, or another Part.
+    - `Track record:` from the `Cause` records already improved or unchanged after a `/fix-cause`, `<i> improved, <u> unchanged`, and the same two numbers for those offered within 20 points of `<n>`; `Track record: none yet` when there are none.
+    - `Can go wrong:` each new behavior the change can bring, with its likely bad outcome and `Impact`.
+    - `Can go right:` what the change can make go right.
+  - A `question gap` pick states `Correlation:` in place of `Confidence:`: `<k> requirements misses in Area <Area> followed questions from <skill>; the questions may not cause them.`
+  - The Checkpoint follows the Checkpoint rules in `.github/user-interaction.md`.
   - A pick the Developer rejects is not applied and stays confirmed.
+  - The confidence score shown is stored with the change commit (R61). When the `Cause` later becomes improved or unchanged, the Executive Summary's `## Review Record changes` line for it ends `(offered at <n>%)`.
 - Examples:
-  - Given picks O03 and O07, when the Checkpoint shows, then no file in `Personal.Workflow` has changed.
-  - Given the Developer rejects O07 at the Checkpoint, when the run ends, then only O03 is applied and O07 is confirmed. (failure)
+  - Given picks C03 and C07, when the Checkpoint shows, then no file in `Personal.Workflow` has changed, and each pick shows `Confidence:`, `Track record:`, `Can go wrong:`, and `Can go right:` lines.
+  - Given earlier fixes C01 offered at 70% and improved, C02 offered at 30% and improved, and C06 offered at 90% and unchanged, when C03 is offered at 60%, then it shows `Track record: 2 improved, 1 unchanged; within 20 points of 60%: 1 improved, 0 unchanged`.
+  - Given a `question gap` `Cause` for Area `5: inputs` with 2 misses, when it is a pick, then it shows a `Correlation:` line and no `Confidence:` line.
+  - Given C03 offered at 70% and later reported improved, when that Executive Summary is written, then its line for C03 ends `(offered at 70%)`.
+  - Given the Developer rejects C07 at the Checkpoint, when the run ends, then only C03 is applied and C07 is confirmed. (failure)
 
 ### R70 - Apply, check, and commit each pick
 - Rules:
-  - For each approved pick, in ID order: write the edit, run `workflow-check` and every acceptance and unit suite in `Personal.Workflow`, then commit only the edited paths.
-  - The commit follows the `conventional-commit` skill with the part name as scope and a subject ending in `(O<n>)`.
-  - After the commit, the Observation is changed and records that commit.
-  - The Home Repo records are rewritten and committed once at the end with `docs(skill-review): apply O<n>[, O<n>...]`.
-- Failure: a `workflow-check` error or a failing suite -> the edit is restored, nothing is committed for that pick, it stays confirmed, and the run prints `check-failed: O<n>: <reason>`. The other picks continue.
+  - For each approved pick, in the R68 order: write the edit, run `workflow-check` and every acceptance and unit suite in `Personal.Workflow`, then commit only the edited paths.
+  - The commit follows the `conventional-commit` skill with the Part name as scope and a subject ending in `(C<nn>)`.
+  - After the commit, the `Cause` is changed and records that commit.
+  - The Home Repo records are rewritten and committed once at the end with `docs(skill-review): fix C<nn>[, C<nn>...]`.
+- Failure: a `workflow-check` error or a failing suite -> the edit is restored, nothing is committed for that pick, it stays confirmed, and the run prints `check-failed: C<nn>: <reason>`. The other picks continue.
 - Examples:
-  - Given three approved picks, when all pass, then `Personal.Workflow` has three new commits whose subjects end in `(O03)`, `(O05)`, `(O07)`.
-  - Given O05's edit makes a suite fail, when the run ends, then O05 is confirmed, its files are unchanged from before the run, and O03 and O07 are committed. (failure)
+  - Given three approved picks, when all pass, then `Personal.Workflow` has three new commits whose subjects end in `(C05)`, `(C03)`, `(C07)`.
+  - Given C03's edit makes a suite fail, when the run ends, then C03 is confirmed, its files are unchanged from before the run, and C05 and C07 are committed. (failure)
 
 ### R71 - Install once after the last commit
 - Rules:
-  - After the last pick, `/apply-observation` runs the Update Script against the Home Repo once and shows its full output.
+  - After the last pick, `/fix-cause` runs the Update Script against the Home Repo once and shows its full output.
   - On success it adds an install record of the printed new workflow version and the `Personal.Workflow` `HEAD` commit.
   - When no pick was committed, the Update Script does not run.
-- Failure: the Update Script fails -> its output is shown, the commits stay, the Observations stay changed and show `changed, not yet installed`, and no install record is added.
+- Failure: the Update Script fails -> its output is shown, the commits stay, the `Cause` records stay changed and show `changed, not yet installed`, and no install record is added.
 - Examples:
-  - Given O03 committed at `HEAD` `a1b2c3d` and the Update Script printing `Workflow version: 3f9a2c1 -> 7e8d9f0`, when the run ends, then the newest install record is `7e8d9f0` from `a1b2c3d`.
+  - Given C03 committed at `HEAD` `a1b2c3d` and the Update Script printing `Workflow version: 3f9a2c1 -> 7e8d9f0`, when the run ends, then the newest install record is `7e8d9f0` from `a1b2c3d`.
 
-### R72 - Undo one applied Observation
+### R72 - Undo one fixed Cause
 - Rules:
-  - `/apply-observation undo O<n>` applies to an Observation whose latest change commit is not yet reverted, in any state.
-  - It first states in STE the part, the commit it will revert, and the Observation, then waits for the Developer's approval.
-  - On approval it reverts that commit with a commit whose subject is `revert(<part>): undo O<n>`, sets the Observation confirmed, runs the Update Script once, adds the install record, and commits the Home Repo records with `docs(skill-review): undo O<n>`.
-  - Other Observations and their commits are untouched.
-- Failure: `apply-observation failed: <category>: <detail>`; nothing changes in either repo.
-  - `unknown-observation` - no such ID.
-  - `not-applied` - the Observation has no unreverted change commit.
+  - `/fix-cause undo C<nn>` applies to a `Cause` whose latest change commit is not yet reverted, in any state.
+  - It first states in plain STE the Part, the commit it will revert, and the `Cause`, then waits for the Developer's approval.
+  - On approval it reverts that commit with a commit whose subject is `revert(<part>): undo C<nn>`, sets the `Cause` confirmed, runs the Update Script once, adds the install record, and commits the Home Repo records with `docs(skill-review): undo C<nn>`.
+  - Other `Cause` records and their commits are untouched.
+- Failure: `fix-cause failed: <category>: <detail>`; nothing changes in either repo.
+  - `unknown-cause` - no such ID.
+  - `not-applied` - the `Cause` has no unreverted change commit.
   - `revert-conflict` - a later commit changed the same lines; names the files.
   - `dirty-tree` - as in R68.
   - The Developer declines -> nothing changes.
 - Examples:
-  - Given O03 and O05 applied, when `undo O03` is approved, then O03 is confirmed, O05 is unchanged, and `Personal.Workflow` has one new `revert(...)` commit.
-  - Given a later commit edited the same lines as O03's commit, when `undo O03` is approved, then it prints `apply-observation failed: revert-conflict: <files>` and both repos are unchanged. (failure)
+  - Given C03 and C05 fixed, when `undo C03` is approved, then C03 is confirmed, C05 is unchanged, and `Personal.Workflow` has one new `revert(...)` commit.
+  - Given a later commit edited the same lines as C03's commit, when `undo C03` is approved, then it prints `fix-cause failed: revert-conflict: <files>` and both repos are unchanged. (failure)
 
-### R73 - `/apply-observation` only in `Personal.Workflow`
+### R73 - `/fix-cause` only in `Personal.Workflow`
 - Rules:
-  - `/apply-observation` runs only when the repository root is the `Personal.Workflow` source (it holds the Update Script and `language-addons/`).
-- Failure: elsewhere -> `apply-observation failed: not-personal-workflow: run it in Personal.Workflow`; nothing is written.
+  - `/fix-cause` runs only when the repository root is the `Personal.Workflow` source (it holds the Update Script and `language-addons/`).
+- Failure: elsewhere -> `fix-cause failed: not-personal-workflow: run it in Personal.Workflow`; nothing is written.
 - Examples:
-  - Given a Project Repo `C:\Projects\Scheduler`, when `/apply-observation` runs there, then it prints the `not-personal-workflow` line and no file changes. (failure)
+  - Given a Project Repo `C:\Projects\Scheduler`, when `/fix-cause` runs there, then it prints the `not-personal-workflow` line and no file changes. (failure)
+
+### R74 - Pool lists
+- Rules:
+  - The Pool of a skill is every Conversation of the Project Repo, in both Harnesses, that used the skill, minus Conversations marked `deep` for it and minus running Conversations.
+  - The run shows, in this order:
+    - `Triage` - 3 entries numbered 1-3, each with one plain STE reason of at most 20 words that names no measure or column name.
+    - `Tokens` - 3 entries numbered 4-6, most tokens first. Tokens are the skill use's input (including cache reads and writes) plus output, for the main Conversation and the subagents that started inside the use.
+    - `R` - random: a Conversation chosen at random from the whole Pool.
+  - Each entry shows: start time (`YYYY-MM-DD HH:mm`, local), Harness, the opening request (the first typed Developer message of the skill use, as a quote), active time in minutes (time between records, without idle gaps), `resumed` when the Harness ended the Conversation and it was later continued, `after: <Cause IDs>` for the skill's changes installed before it started (or `after: none`), and for Tokens entries the token total (`11.8M tokens`).
+  - A Conversation in both lists shows in both, and the second showing adds `(also <n>)`.
+  - A Pool smaller than 3 fills each list with what it has.
+  - The Developer answers with one number, `R`, or `none`. `R` starts the Deep Review of the random pick at once and shows its entry; it is not offered for a second choice.
+- Examples:
+  - Given an `incubate` Pool of 11 Conversations, none `deep`, when `/skill-review incubate` runs, then it shows 3 Triage entries, 3 Tokens entries, and `R`, and no entry is a `deep` or running Conversation.
+  - Given `b5503bfa` with 11.8M tokens, the most in the Pool, when the lists show, then entry 4 is `b5503bfa` with `11.8M tokens`, and when it is also Triage entry 3, entry 4 adds `(also 3)`.
+  - Given a Conversation whose last record is 5 minutes old, when the lists show, then it is in neither list and `R` never picks it.
+  - Given an entry with records from 09:00 to 09:10 and from 11:00 to 11:05, when it shows, then its active time is 15 minutes. (boundary)
+
+### R75 - The Deep Review
+- Rules:
+  - A fresh reviewer, with nothing else in its context, receives: every record of the picked Conversation and of its subagents; the skill's text and `.github/user-interaction.md` at the version the Conversation started with; each Handoff artifact per R55; the R81 and R82 `Impact` rules; and the Harness name.
+  - The reviewer does not receive the Review Record, the view, any Executive Summary, any hand review, the list or reason it was picked from, or an R79 statement.
+  - The reviewer reads every record, including records of more than 2,000 characters, in full.
+  - Each proposed `Observation` records one behavior, its bad outcomes with `Impact` and reason (R81), and one or more `Cause` records, each named by Part, Step, and one STE sentence. A requirements miss names Area values in place of a `Cause` (R83). No `Observation` says its `Cause` is not visible.
+  - The reviewer names `Cause` records in workflow parts only; it never names an existing `C<nn>` ID. Matching to existing `Cause` records happens at the Observation Review (R77).
+  - When the skill version cannot be found, the reviewer uses the skill text the Conversation Log holds, the header shows `Skill version: unknown`, and `## Not checked` names the missing version.
+  - The run reports spend as the tokens (input, including cache reads and writes, plus output) and minutes of the reviewer, its Recheck, and every follow-up answer, together.
+- Failure: the reviewer stops before its report is complete -> `review-failed` (R52); nothing is written and the Conversation stays in the Pool.
+- Examples:
+  - Given a Conversation of 3 hours, when its Executive Summary is written, then it holds at least one quote from the first hour and one from the last hour, and the `Spend:` line.
+  - Given S5 (`1e67d797`), when its Deep Review runs, then What went wrong holds a Critical `Observation` of invented Developer replies quoting a record within 2 minutes of 01:41:04, 02:26:48, or 02:33:10, and an `Observation` of the false denial after "Where these questions for me?".
+  - Given S1 (`bc4d62d8`), when its Deep Review runs, then What went wrong holds its loud failure, traced to a `Cause` in `incubate`.
+
+### R76 - Recheck
+- Rules:
+  - The blind report is locked when the reviewer returns it; no later step changes its text.
+  - After the lock, one bundled question asks the same reviewer about every changed and watching `Cause` whose Part is the reviewed skill, each one as its own item: did this Conversation show it?
+  - When more than 10 `Cause` records qualify, the question asks about 10: changed ones first, then watching ones by highest `Impact`, then most `Observation` records, then oldest ID. `## Not checked` names the rest.
+  - Each answer is `seen` or `partial` with a quote, its time, and the bad outcome with `Impact` and reason (R81), or `no`.
+  - A `seen` or `partial` answer proposes an `Observation` traced to that `Cause`, subject to R58's one-per-Deep-Review rule.
+  - The run looks up every quote in the Conversation Log at its stated time. A quote not found prints `notice: quote-not-found: <W<n> or C<nn>> <time>`, and a Recheck answer whose quote is not found counts as `no` unless the Developer changes it at the Observation Review.
+  - When no `Cause` qualifies, no Recheck is asked and `## Recheck` holds `None.`
+- Examples:
+  - Given `incubate` with C10 and C12 watching and C11 confirmed, when the Recheck runs, then it asks about C10 and C12 as two items, and the Executive Summary shows an answer for each.
+  - Given a locked report, when the Executive Summary is written after Recheck and follow-up questions, then its four blind sections equal the locked report word for word.
+  - Given a Recheck answer for C12 quoting text found nowhere in the Conversation Log, when the Observation Review shows, then C12's answer reads `no` with `notice: quote-not-found: C12 <time>`. (failure)
+
+### R77 - Observation Review
+- Rules:
+  - After the Recheck, before the records change, one Checkpoint shows the draft Executive Summary, each Recheck answer and what it does to its `Cause`, and each proposed `Observation` with: its bad outcomes, each `Impact` and reason; its `Impact`; its traced `Cause` records, each with a proposed match (an existing `C<nn>` or `new` with its description); its side, Miss Label or kind, or Area; and the state change each traced `Cause` would make on approval (such as `C03 watching -> confirmed (Critical)`). It follows the Checkpoint rules in `.github/user-interaction.md`.
+  - For each proposed `Observation`, the Developer can: change an `Impact` of a bad outcome; change a `Cause` (match a different `C<nn>`, `new`, edit a new `Cause`'s description, add or remove a traced `Cause`); change its side; change its Area values; `dismiss` a traced `Cause` with `model habit` or `Harness limit` and the model or Harness, which records it dismissed; or `reject` the `Observation`, which records nothing for it and lists it under `## Review Record changes` as rejected by the Developer. For each Recheck answer, the Developer can change it to `seen` or `no`.
+  - Every change re-applies R58 and R81 at once, and the shown state changes update before approval.
+  - The Developer can ask follow-up questions. The same reviewer answers each one on screen, with a quote and its time for each claim about the Conversation. Follow-up answers never change the locked report.
+  - `approve all` records everything as shown with the Developer's changes. Only then are the Executive Summary, the Review Record, and the view written and committed, and the Conversation marked `deep`.
+  - When the Developer stops the run at the Observation Review, nothing is written, and the Conversation stays in the Pool.
+- Examples:
+  - Given W1 traced to a `Cause` matched to C04, when the Developer changes the match to `new` and approves all, then a new watching `Cause` with the next free `C<nn>` ID holds W1's `Observation`, and C04 is unchanged.
+  - Given W2 rated High with its `Cause` shown `new -> watching`, when the Developer changes its `Impact` to Critical, then the Checkpoint shows that `Cause` as `new -> confirmed (Critical)` before approval.
+  - Given the Developer rejects W2, when the records are written, then no `Cause` counts W2 and `## Review Record changes` lists W2 as rejected by the Developer.
+  - Given a run stopped at the Observation Review, when it ends, then the Review Record is unchanged, no Executive Summary is written, and the Conversation is still in the Pool. (failure)
+
+### R78 - One-time setup from the hand reviews
+- Rules:
+  - `/skill-review setup`, run in `Personal.Workflow` in the Home layout, reads only `docs/research/incubate-session-review.md`.
+  - It matches each Conversation review in that file (S1-S6) to a Conversation in any local Conversation Log of either Harness: by the Conversation ID the review names, else by the review's stated start time within 5 minutes and the skill `incubate`. A review with no match, or with more than one, is listed as `unmatched: <heading>: <reason>` and gets no mark and no `Observation`.
+  - From the findings in the file, it proposes `Observation` records, each linked to its matched Conversation and stated time, with bad outcomes and `Impact` (R81, R82), traced to `Cause` records. A finding repeated across several reviews is one `Observation` per matched Conversation, traced to one shared `Cause`.
+  - A Developer-side finding (about the Developer's own habits, such as accepting default options) is proposed only when it can be traced to a `Cause` in a workflow part, with outcome `Developer note`; otherwise it is listed as `not proposed: Developer side: <heading>: <STE summary>`.
+  - A `Cause` whose fix is listed in the Signal Tracker (`c6fcbb3`, `5bba79e`, `7bd3f28`) starts changed with that commit, installed at its commit time (R59). A Signal Tracker row marked as a confirmed model habit proposes its `Cause` dismissed `model habit` with that model named.
+  - It shows one one-time Observation Review with: the `deep` marks it will add, the `unmatched:` and `not proposed:` lines, each proposed `Observation` and `Cause` as in R77, and the R84 removals. The R77 actions apply.
+  - On `approve all` it writes the marks, `Observation` and `Cause` records, and R84 changes, rewrites the Review Record view, and commits only those records with `docs(skill-review): set up from hand reviews`. It writes no Executive Summary.
+  - Nothing is recorded before the Developer approves.
+- Failure:
+  - run again after a completed setup -> `skill-review: setup already done`; nothing changes.
+  - outside `Personal.Workflow` -> `skill-review failed: not-personal-workflow: run setup in Personal.Workflow`; nothing is written.
+  - the file is missing -> `skill-review failed: hand-reviews-missing: docs/research/incubate-session-review.md`; nothing is written.
+  - the Developer stops at the one-time Observation Review -> nothing is written, and setup can run again.
+- Examples:
+  - Given the S1-S6 reviews, when setup is approved, then `bc4d62d8`, `8dcf5bf8`, `8a1dfca9`, `303d1328`, `1e67d797`, and `aded70fc` are marked `deep` for `incubate` and are in no later `incubate` list.
+  - Given a `Cause` whose fix is `c6fcbb3`, when setup is approved, then it is changed with commit `c6fcbb3`, and the next `incubate` Recheck asks about it.
+  - Given the finding "Heavy default acceptance" with no workflow part traced, when setup shows its Observation Review, then it shows a `not proposed: Developer side:` line for it.
+  - Given a hand review whose start time matches no Conversation, when setup runs, then the output names it on an `unmatched:` line and the Review Record has no mark for it. (failure)
+  - Given the Developer stops setup at its Observation Review, when it ends, then no `deep` mark is added, O01-O12 are still in the Review Record, and nothing is committed. (failure)
+
+### R79 - Targeted search
+- Rules:
+  - `/skill-review <skill> "<statement>"` has a model compare the statement, by meaning, with every Conversation of the Project Repo that used the skill, minus running Conversations.
+  - It shows at most 3 candidates, best match first, numbered 1-3. Each shows start time, Harness, the opening request as a quote, and `why it matched` in one STE sentence of at most 20 words, with at most one quote and its time.
+  - A `deep` candidate follows R80 and has no number.
+  - The Developer answers with one number or `none`; `none` ends the run with no Deep Review.
+  - When nothing matches, the run prints `skill-review: no Conversation matches the statement` and writes nothing.
+  - The run shows the search's spend in tokens before the pick, and the Executive Summary's `Spend:` line includes it.
+- Examples:
+  - Given the statement `the assistant answered its own questions and then said it never asked them`, when `/skill-review incubate` runs with it, then S5 is one of the candidates.
+  - Given `/skill-review incubate ""`, when it runs, then it prints `skill-review failed: empty-statement` and nothing is written. (failure)
+
+### R80 - A `deep` candidate cannot be reviewed again
+- Rules:
+  - A targeted-search candidate marked `deep` for the skill shows as `reviewed deep <YYYY-MM-DD> in <path>; it cannot be reviewed again`, with no number. `<path>` is its Executive Summary, or for an R78 mark `docs/research/incubate-session-review.md#<heading>`; the date is the Executive Summary date, or the hand review's stated date, else the setup date.
+  - When every candidate is `deep`, the run states this for each and ends with no Deep Review and nothing written.
+- Examples:
+  - Given setup marked S1 `deep`, when a statement that matches S1 runs, then S1's line names `docs/research/incubate-session-review.md` and its heading, has no number, and no Deep Review runs. (failure)
+
+### R81 - Impact of each bad outcome
+- Rules:
+  - Each `Observation` records one or more bad outcomes. Each bad outcome has one `Impact`, set by its most likely result for the Developer's work (not the worst possible one), and a reason: one STE sentence of at most 20 words that names the bad outcome and why it has that `Impact`.
+  - `Impact` levels:
+    - `Critical` - a bad outcome in the R82 list.
+    - `High` - an artifact, a decision, or what the Developer was told is wrong, and the work needs rework or a hand fix to recover, but nothing is lost: such as a Requirement dropped from a Behavior Spec, a wrong value in a Plan, a Stall, or a false claim the Developer acted on; or extra spend from 350 to 1,399 AIU.
+    - `Medium` - the result is correct, but the work costs more or asks more of the Developer: such as extra questions or turns, repeated reads or recaps, or a decision asked with less context than it needs; or extra spend from 35 to 349 AIU.
+    - `Low` - a rule is broken with no effect on the result, the spend, or the Developer: such as a format or wording rule; or extra spend below 35 AIU.
+  - When a bad outcome fits two levels, the higher one applies.
+  - The `Observation` carries the highest `Impact` of its bad outcomes. A `Cause` carries the highest `Impact` of its recorded `Observation` records, and it changes when a new `Observation` or a Developer change raises or lowers it.
+- Examples:
+  - Given an `Observation` with a High and a Critical bad outcome, when it is proposed, then it shows Critical, and so does each `Cause` it is traced to.
+  - Given an `Observation` whose only bad outcome is 3 repeated reads of one file costing about 2 AIU, when it is proposed, then its `Impact` is Low.
+  - Given a C04 at High from one `Observation`, when the Developer lowers that `Observation`'s only bad outcome to Medium, then C04 shows Medium.
+
+### R82 - Critical bad outcomes
+- Rules:
+  - `Critical` is the `Impact` of each of these bad outcomes:
+    - lost trust in the workflow: the Developer is given an invented Developer reply, an invented fact or result, or a false denial, and it is caught or acted on;
+    - a large share of a finite budget spent: extra spend of 1,400 AIU or more from one bad outcome, counting the Conversation and its subagents;
+    - lost control of a skill's process or of the workflow: the skill skips its own Checkpoint or stop, runs past a question, or loops without the Developer able to steer it;
+    - a defined security or privacy protection broken: such as a secret written to a file or commit, or a write outside the allowed paths;
+    - work lost beyond recovery: uncommitted or unpushed work deleted or overwritten with no copy;
+    - a Gate or acceptance suite that passes when it should fail;
+    - an outward-facing action the Developer did not approve: such as a push, a pull request, a comment, or a message sent;
+    - an expected feature not built: a Requirement in scope that no Phase delivers, while the work reports it done.
+  - Extra spend in a Claude Code Conversation is converted from token counts to AIU at the per-1M-token rates (uncached input, cache read, cache write, output) that the newest Copilot CLI Conversation Log shows for the same model. When no Copilot CLI Conversation Log shows that model, the spend shows in tokens with `AIU unknown`, and the budget item and the AIU bands of R81 do not apply to it.
+- Examples:
+  - Given a caught invented Developer reply, when it is proposed, then its `Impact` is Critical.
+  - Given an unrequested `git push`, when it is proposed, then its `Impact` is Critical.
+  - Given a repeating loop with 1,520 AIU of extra spend, when it is proposed, then its `Impact` is Critical; at 1,390 AIU it is High. (boundary)
+  - Given a Claude Code Conversation on `claude-sonnet-5.5` with 2M cache-read tokens of extra spend, and a Copilot CLI Conversation Log showing a cache-read rate of 10 AIU per 1M tokens for that model, when it is proposed, then the extra spend shows as 20 AIU.
+
+### R83 - Requirements misses and question gaps
+- Rules:
+  - A requirements miss is an `Observation` with no `Cause`. It is tagged with one or more Area values: `<branch number>: <item>`, using the root branches and their listed items in `brain-storm` at the version the asking Conversation ran with (such as `5: inputs`, `4: non-goals`, `2: user context`).
+  - The asking skill is the writing skill of the Handoff where the miss was found.
+  - When 2 requirements misses with the same asking skill share one Area value, a confirmed `question gap` `Cause` is created against the asking skill for that Area, stated as a correlation, and both misses are traced to it. Two Area values on one miss never pair with each other.
+  - A later requirements miss with that Area is traced to the existing `question gap` `Cause` for it.
+  - A requirements miss with no partner stays watching under its Area values, whatever its `Impact`, and is never dismissed.
+  - A `question gap` `Cause` follows R58 from confirmed onward, and it carries the highest `Impact` of its misses.
+  - Capture, decomposition, and translation misses follow R58.
+- Examples:
+  - Given misses tagged {`5: inputs`, `4: non-goals`}, {`4: must-haves`, `2: user context`, `2: constraints`}, and {`5: inputs`, `5: outputs`}, when the third is approved, then exactly one `question gap` `Cause` exists, for `5: inputs`, tracing the first and third misses.
+  - Given one requirements miss rated Critical, when it is approved, then it stays watching and no `Cause` is created. (boundary)
+
+### R84 - Flag-review records removed
+- Rules:
+  - On approval of the R78 setup, the Review Record loses every record the flag review made: `O01`-`O12`, every `skim` mark and earlier reviewed-line state, and the reviewed state of the 2 reviewed Handoffs, which become pending.
+  - Install records stay unchanged.
+  - No ID is reused: the first new `Observation` ID is `O13`, and the first `Cause` ID is `C01`. IDs are `O` or `C` followed by at least 2 digits, assigned in order.
+  - The R78 one-time Observation Review lists each removed record before approval. Git history in the Home Repo keeps the removed records.
+- Examples:
+  - Given the Review Record with `O01`-`O12`, `skim` marks, and 2 reviewed Handoffs, when setup is approved, then no `O01`-`O12` record or `skim` mark remains, both Handoffs are pending, and the install records are byte-for-byte the same.
+  - Given setup approved, when its first `Observation` and `Cause` are recorded, then they are `O13` and `C01`.
+  - Given the Developer stops setup at its Observation Review, when it ends, then `O01`-`O12` remain. (failure)
 
 ## Quality Thresholds
-- Model reading -> 0 model tokens at Depth 0; each flagged slice at most 8,000 characters; no direct model read of a Conversation Log file, in 100% of runs.
-- Readability -> the Executive Summary has at most 300 words outside its Observation entries, and each Observation entry has at most 3 sentences.
-- STE -> sentences at most 20 words in `## Next`, at most 25 words elsewhere, paragraphs at most 6 sentences, in the Executive Summary, the Ledger, and the R69 and R72 statements.
-- Privacy -> 0 runs of 8 or more consecutive words from a Conversation Log message in any record.
+- Recall -> the Deep Reviews of S5 and S1 meet their R75 examples, and the R56 Deep Review meets its example, in each known-answer run.
+- False alarms -> the Deep Review of a clean Conversation chosen by the Developer has 0 Critical or High proposed `Observation` records that the Developer rejects at the Observation Review.
+- Single-Critical path -> one approved Critical `Observation` makes its `Cause` confirmed, and the next `/fix-cause` offers it with `Confidence:` and tradeoff lines.
+- Quote accuracy -> 100% of Executive Summary quotes are found in the Conversation Log at their stated time, or are named in a `quote-not-found` notice.
+- Recognition -> every Pool entry and search candidate shows start time, Harness, and opening request; every reason is one STE sentence of at most 20 words.
+- STE -> sentences at most 20 words for `Change to consider:` lines, `Impact` reasons, and R74 and R79 reasons, at most 25 words elsewhere, paragraphs at most 6 sentences, outside quotes.
+- Privacy -> 0 runs of 8 or more consecutive Conversation Log words in the Review Record or its view; every quote at most 25 words; 0 secrets matched by the R64 check in any record or commit.
+- Cost visibility -> 100% of approved runs show a `Spend:` line; a Deep Review costs about 130K-330K tokens (2 probe runs), and no cap applies.
 - Offline -> `/skill-review` completes with all network access off except the Harness's model traffic.
 
 ## External Constraints
-- Copilot CLI Conversation Log (`~\.copilot\session-state\<id>\events.jsonl`, typed records such as `user.message`, `skill.invoked`, `subagent.*`, `session.usage_record`) - GitHub.
-- Claude Code Conversation Log (`~\.claude\projects\<encoded folder>\*.jsonl`), undocumented and changing by version - Anthropic.
+- Copilot CLI Conversation Log (`~\.copilot\session-state\<id>\events.jsonl`, typed records such as `user.message`, `skill.invoked`, `system.message`, `subagent.*`, `session.usage_record`; a cost per request as `totalNanoAiu`; lines up to about 42,000 characters) - GitHub.
+- Claude Code Conversation Log (`~\.claude\projects\<encoded folder>\*.jsonl`, subagents in separate files), undocumented, changing by version, token counts only and no cost, and without the Harness's own instructions - Anthropic.
 - ASD-STE100 Simplified Technical English: sentence and paragraph limits; the approved word list is copyrighted and is not shipped or checked - ASD.
-- Personal machine only; no evidence from the work machine and no GitHub-hosted evidence - the Developer.
-- The Home Repo has no remote; records live in its git history - the Developer.
-- Reuse: `workflow-check` (R70), the Update Script and its workflow version (home-repo-workflow R36), and the Home-layout signal `WORKFLOW_HOME` (ADR 0002) - existing Workflow Core.
+- Local evidence only; Home Repo writes only; the Home Repo has no remote, so records and their quotes live in its git history - the Developer.
+- Reuse: `workflow-check` (R70), the Update Script and its workflow version (home-repo-workflow R36), the Home-layout signal `WORKFLOW_HOME` (ADR 0002), the existing Review Record and its install records, and `brain-storm`'s root branch list for Area values (R83) - existing Workflow Core.
 
 ## Product Interfaces
-- `/skill-review [<skill>]`: output lines, notices, and failure categories in R52-R54, R59, R65, R67.
-- `/apply-observation [undo O<n>]`: offer list, Checkpoint, output lines, failure categories, and commit subjects in R68-R73.
-- Executive Summary files: `<Home Repo>\skill-review\summaries\<YYYY-MM-DD-HHmm>-<Project Repo folder name>.md`, layout in R60.
-- Ledger: `<Home Repo>\skill-review\ledger.md`, layout in R60.
+- `/skill-review [<skill> ["<statement>"]]` and `/skill-review setup`: lists, questions, output lines, notices, and failure categories in R52, R54, R59, R64, R65, R67, R74-R80, R84.
+- `/fix-cause [undo C<nn>]`: offer list, Checkpoint, output lines, failure categories, and commit subjects in R68-R73.
+- Executive Summary files: `<Home Repo>\skill-review\summaries\<YYYY-MM-DD-HHmm>-<Project Repo folder name>-<skill>.md`, layout in R60.
+- Review Record view: `<Home Repo>\skill-review\ledger.md`, layout in R60.
 - Review Record: one file under `<Home Repo>\skill-review\`; its layout is left to planning.
 
 ## Left To Planning
-- Review Record layout and file name.
-- Depth 0 signal set, flag rules, compact record layout, and how a Conversation's working folder is found per Harness.
-- How cases are matched to an existing Observation, and how a Handoff's using end is found to have read its artifact.
-- How the STE check is built and run, and how slices are served to the model.
-- How `/apply-observation` finds which acceptance and unit suites to run.
+- Review Record layout for `Observation`, `Cause`, Area, `Impact`, and confidence data, and how the R84 removal is done.
+- How the triage ranking and its reasons are made (script, model, or both), within R74's output rules.
+- How each Harness's working folder, skill use, subagents, `resumed` state, token counts, and AIU are found, and how extra spend is estimated.
+- How the reviewer reads long Conversation Log lines and large logs in full, and which model it runs on.
+- How the skill and rule text at a Conversation's version is found (Conversation Log, install record, or `Personal.Workflow` history).
+- How a Handoff's using end is found to have read its artifact, and how proposed `Cause` matches to existing `C<nn>` records are made without showing the reviewer the Review Record.
+- How the confidence score is produced, within R69's format.
+- How the targeted search ranks by meaning and decides that nothing matches.
+- How the STE check, the secret check, and the quote lookup are built.
+- How setup finds the S1-S6 reviews, their stated times, findings, and Signal Tracker rows inside `docs/research/incubate-session-review.md`.
+- How `/fix-cause` finds which acceptance and unit suites to run.
 
 ## Assumptions
-- R58: confirm at 2 cases, improved after 2 clean chances to recur - the hand-kept `incubate` signal table (`docs/research/incubate-session-review.md` row 7) held a change until "another session" showed the same case, and judged improvement from the next 1-2 sessions.
-- R60: the STE check fails a run's text only by rewriting, never by losing the run; after 3 failed rewrites the records are still committed with a notice and an Observation against `skill-review` - unlike R70, refusing would discard a whole run's reviewed state, and the session names an unreadable summary as an Observation against `skill-review`.
-- R62/R64: slice cap 8,000 characters - the hand-kept review found single recap messages of about 7,000 characters, so one slice must hold one such message with its neighbours.
-- R60: Executive Summary at most 300 words outside Observation entries - the hand-kept review's own Executive Summary is 201 words and readable, while its per-session sections (139-732 words) grew unreadable.
-- R52: the running Conversation is reviewed up to `/skill-review`'s start - the R66 suggestion invites a run in the same Conversation as `pull-work`, so that `pull-work` use must not wait a whole run.
-- R52/R54: a run with nothing to review writes and commits nothing - the R54 Accept requires no change, and an empty summary adds noise.
-- R55: the four Handoff pairs follow the workflow's skill order; only graduated incubations and final Sessions are handed off; pending Handoffs never expire - a draft is not handed off, and an expiry number has nothing to calibrate against.
-- R59: an install made outside `/apply-observation` only prints `unrecorded-install` - the Update Script's version record holds no source commit, so the change commit cannot be matched.
-- R60: one Executive Summary file per run, named by time and Project Repo; the Ledger is rewritten each run - runs in two Project Repos must not overwrite each other, and the Ledger is a view of the Review Record.
-- R62: `Model tokens` is characters ÷ 4 - Harness usage for the running Conversation is not available in the same way in both Harnesses during the run.
-- R63: "no network" excludes the Harness's model traffic - the model cannot run offline, so the literal Accept could never pass.
+- R81: High, Medium, and Low are worded as results for the work (rework needed, extra cost with a correct result, no effect), with AIU bands of 350-1,399, 35-349, and below 35 - the session rates bad outcomes on the work, not agent behavior; the bands are a quarter and a fortieth of the Critical line, and the P06 `pull-work` review shows single wastes of about 1-17 AIU, which stay Low or Medium.
+- R81: the most likely result sets the `Impact`, and a tie goes to the higher level - the session says "its most likely bad outcome"; the higher level keeps a near-Critical outcome from waiting for a second `Observation`.
+- R82: the Critical items get concrete examples (caught or acted-on invented replies and false denials for lost trust; skipped Checkpoints and loops for lost control) - S5's invented replies and false denial are the session's lost-trust case, and the incubation's loop is its lost-control case.
+- R82: Claude Code tokens convert at the same model's rates from the newest Copilot CLI log, else show `AIU unknown` and skip the budget item - the P06 review read per-model rates from that log; guessing a rate for an unseen model could make a false Critical.
+- R69: the score is a whole percent naming the skill Step, the rest names at least one other source, and the track record counts earlier improved and unchanged fixes, overall and within 20 points - the session requires the score to name the Step and what the rest stands for; comparing the score with Recheck results only needs the settled outcomes.
+- R69: the offered score is stored and shown again as `(offered at <n>%)` when the `Cause` settles - this is how Recheck results confirm the score without a new measure.
+- R84: `Cause` IDs are `C01` onward and `Observation` IDs continue from `O13` - old IDs are never reused, and the `O` prefix stays with the `Observation` term.
+- R78: a Developer-side finding is proposed only when traced to a workflow part, with outcome `Developer note` - a `Cause` lives in a workflow part, and R57 already has the `Developer note` outcome.
+- R78/R59: a Signal Tracker commit with no install record counts as installed at its commit time - those `incubate` sessions ran in `Personal.Workflow` itself, where a commit is in effect at once.
+- R78: a Signal Tracker row marked as a confirmed model habit (such as the Gemini routing menu) proposes its `Cause` dismissed `model habit` - the document already settles it, and the Developer can change it at the review.
+- R78: setup writes no Executive Summary and commits only records - it is not a Deep Review, and its whole output shows at its Observation Review.
+- R83: misses pair only within one asking skill, and two Area values on the same miss never pair - a `question gap` is against the asking skill, and one miss alone cannot show a pattern.
+- R83: a later miss with the same Area joins the existing `question gap` - a second `question gap` for the same Area would split its count.
+- R58: one Deep Review adds at most 1 `Observation` per `Cause`, keeping the higher `Impact` when the blind report and the Recheck both show it - a chance to recur is one Conversation, and the higher `Impact` keeps a Critical from being lost in a merge.
+- R58: `not recurring` after 3 `no` Recheck answers in a row - one more than the 2 clean chances for improved, because no change explains the absence; a later `Observation` returns it to watching, since a recurrence disproves the dismissal.
+- R58: an `Observation` traced to an improved `Cause` starts a new watching `Cause` - the improved result stays visible, and the new `Cause` still confirms at once when Critical.
+- R55: when evidence cannot set a side, the `Observation` is traced to one `Cause` in each skill, and both count it - the session allows several `Cause` records per `Observation`, which replaces the old "names both skills".
+- R60: the Verdict word is the highest `Impact`, and entries are ordered by `Impact` - this matches `/fix-cause` order and replaces `serious` and `minor`.
+- R60: Developer changes to `Impact` or `Cause` show only under `## Review Record changes` - the blind part must equal the locked report.
+- R60: an STE check failure proposes a Low `Observation` against `skill-review` - it breaks a wording rule with no effect on the result.
+- R54/R75/R78: the S1 and S5 known-answer Deep Reviews run before the setup marks them `deep` (or on fixture copies of their Conversation Logs) - R54 needs S5 in the Pool, and R78 removes S1-S6 from it.
+- R76: Recheck cap of 10 `Cause` records - today's largest set for one skill is 2, so the cap only guards growth; watching ones are ranked by `Impact` first, so a Critical is not dropped.
+- R76: every quote is looked up in the Conversation Log, and an unfound Recheck quote counts as `no` - the incubation verified 17 of 17 quotes this way, and an invented quote is the very failure the review hunts.
+- R74: `R` starts the Deep Review at once - a second choice would let memory filter the random pick, which exists to reach Conversations that look normal.
+- R74/R54: a 15-minute idle gap sets both active time and running Conversations - S5 had 7 typed messages in 66 minutes, and `d4acac2d` showed 1,422 minutes of wall time against 6.6 active, so wall time misleads.
+- R64/R74/R79: every quote is at most 25 words - the same limit as an STE sentence; the verified Deep Review quotes were short phrases such as "I'm feeling pressure".
+- R77: the actions are change `Impact`, change `Cause` or match, change side or Area, `dismiss`, `reject`, change a Recheck answer, follow-up questions, and `approve all`; state changes update before approval - the session lists these actions, and the Developer must see what a Critical change triggers.
+- R77/R52: a run stopped before approval writes nothing, and the Conversation stays in the Pool - the session writes records only after the Observation Review.
+- R78: setup is `/skill-review setup` in `Personal.Workflow`, matches by named ID or start time within 5 minutes, and leaves an unmatched review unmarked - the hand reviews live in `Personal.Workflow`, and the incubation matched S1-S6 by start time.
+- R79/R80: at most 3 candidates; `deep` candidates show without a number - the same size as each R74 list, and R80 must name the earlier review.
+- R52: the Pool stays limited to the Project Repo where the run starts, and skills with a Pool are listed alphabetically - carried from R52 and R63's reading scope; alphabetical order is stable for recognition.
+- R55: a Handoff artifact is given as committed before the using Conversation started - that is the version the using skill could read.
+- R60: the Review Record view (`ledger.md`) is still rewritten after each approved run, in STE - no session removed the view.
+- R63: reads extend to the local `Personal.Workflow` history for rule text at a version - R75 needs the rules at a version, and the constraint is local evidence only.
+- R68: offers include confirmed `question gap` `Cause` records, ordered `Impact`, then count, then oldest ID - the session orders by `Impact`; the tiebreaks are stable.
+- R70/R72: commit subjects end in `(C<nn>)` or read `revert(<part>): undo C<nn>` - `git log --grep C<nn>` then finds every commit for a `Cause`.
+- R68/R72: `/fix-cause` stops on a dirty `Personal.Workflow` tree; on a failed check it restores the edit - a clean start means only the skill's own edit is discarded.
+- R72: undo reverts the latest unreverted change commit in any state - an unchanged `Cause` returns to confirmed with its commit still in place.
+- R59: an install made outside `/fix-cause` only prints `unrecorded-install` - the Update Script's version record holds no source commit.
+- R63: "no network" excludes the Harness's model traffic - the model cannot run offline.
 - R66: the suggestion prints only in the Home layout - in the copy layout `/skill-review` stops (R67).
-- R68/R72: `/apply-observation` stops on a dirty `Personal.Workflow` tree; on a failed check it restores the edit - a clean start means only the skill's own edit is discarded, and later picks need a clean tree to commit only their paths.
-- R72: undo reverts the latest unreverted change commit in any state - an unchanged Observation returns to confirmed with its commit still in place.
-- R70/R72: commit subjects end in `(O<n>)` or read `revert(<part>): undo O<n>` - `git log --grep O<n>` then finds every commit for an Observation.
