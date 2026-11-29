@@ -1,3 +1,5 @@
+import { parseGlossary } from '../glossary-model.mjs';
+
 const FIELDS = [
   ['buildsOn', 'Builds on'],
   ['supersedes', 'Supersedes'],
@@ -25,9 +27,20 @@ export const chainLinkRules = [
   {
     id: 'chain/broken-link',
     severity: 'error',
-    check: ({ sessions, chain }) => {
+    check: ({ sessions, chain, glossary }) => {
       const names = new Set(sessions.map((s) => s.name));
       const findings = [];
+      if (glossary && !glossary.unreadable) {
+        for (const { line, retiredBy: target } of parseGlossary(glossary).retired) {
+          if (target !== null && !names.has(target)) {
+            findings.push({
+              path: glossary.path,
+              line,
+              message: `Retired by names ${target}: file is missing`,
+            });
+          }
+        }
+      }
       for (const s of sessions) {
         const entry = chain.links.get(s.name);
         if (!entry) continue;

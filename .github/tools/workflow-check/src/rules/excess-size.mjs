@@ -3,7 +3,7 @@ import { sectionBody } from '../scan.mjs';
 
 const SESSION_LIMIT = 1500;
 const REQUIREMENT_LIMIT = 60;
-const GLOSSARY_LIMIT = 40;
+const GLOSSARY_LIMIT = 150;
 
 const countWords = (text) => text.split(/\s+/).filter(Boolean).length;
 

@@ -1,7 +1,7 @@
 import { parseGlossary } from '../glossary-model.mjs';
 import { sectionBody } from '../scan.mjs';
-
-const LANGUAGE_BULLET = /^- `([^`]+)`/;
+import { declaredTerms } from '../language-terms.mjs';
+import { retirements, isExempt } from '../retirement.mjs';
 
 export const vocabularyMissingRules = [
   {
@@ -10,15 +10,16 @@ export const vocabularyMissingRules = [
     check: (folder) => {
       if (!folder.glossary || folder.glossary.unreadable) return [];
       const names = new Set(parseGlossary(folder.glossary).terms.map((t) => t.name.toLowerCase()));
+      const retired = retirements(folder.glossary, folder.sessions.map((s) => s.name));
       const out = [];
       for (const session of folder.sessions) {
         if (session.unreadable) continue;
         for (const { text, line } of sectionBody(session, 'Language') ?? []) {
-          const match = LANGUAGE_BULLET.exec(text);
-          if (!match) continue;
-          const term = match[1];
-          if (names.has(term.toLowerCase())) continue;
-          out.push({ path: session.path, line, message: `Language term ${term} has no Glossary Term` });
+          for (const term of declaredTerms(text)) {
+            if (names.has(term.toLowerCase())) continue;
+            if (isExempt(retired, term, session.name)) continue;
+            out.push({ path: session.path, line, message: `Language term ${term} has no Glossary Term` });
+          }
         }
       }
       return out;

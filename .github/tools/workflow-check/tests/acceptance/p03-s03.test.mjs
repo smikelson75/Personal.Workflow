@@ -7,13 +7,21 @@ const SESSION_PATH = `.workflow/sessions/${SESSION_NAME}`;
 const GLOSSARY_PATH = '.workflow/language.md';
 const CLEAN = 'workflow-check: 0 errors, 0 warnings\n';
 const GLOSSARY =
-  '# Language\n\n## Terms\n- `Finding` - a reported break.\n\n## Retired\n- `Old` -> `New` - renamed\n';
+  '# Language\n\n## Terms\n- `Finding` - a reported break.\n\n## Retired\n- `Old` -> `New` - renamed. Retired by `context-2026-11-19-0900.md`.\n';
+const RETIRING_PATH = '.workflow/sessions/context-2026-11-19-0900.md';
+const RETIRING_SESSION = validSession({
+  title: '# Context - 2026-11-19 09:00',
+  sections: { Requirements: '- R2 - Users can stop it. Accept: it stops.' },
+});
 
 function folderWithWorkflowLine(workflowLine) {
   const session = validSession({ sections: { Workflow: workflowLine } });
   const idx = session.split('\n').indexOf(workflowLine);
   assert.notEqual(idx, -1, 'fixture line not found');
-  return { files: { [SESSION_PATH]: session, [GLOSSARY_PATH]: GLOSSARY }, line: idx + 1 };
+  return {
+    files: { [SESSION_PATH]: session, [RETIRING_PATH]: RETIRING_SESSION, [GLOSSARY_PATH]: GLOSSARY },
+    line: idx + 1,
+  };
 }
 
 function escape(s) {

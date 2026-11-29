@@ -14,7 +14,7 @@ Purpose: the single durable glossary at `.workflow/language.md`, shared by every
 - do not put generic multi-purpose words (`input`, `output`, `value`, `code`, `line`, `column`) into `Avoid` lists when they appear in ordinary phrases (such as `exit code` or `end of input`), because `workflow-check` flags every non-backticked occurrence; use only genuine synonyms that could confuse readers. Apply this check before presenting terms for approval, so approved `Avoid` lists never need changing afterward
 - only stable v1-shaping concepts; if a term is unresolved, ask; do not invent
 - capture only domain meaning; no field names, types, or mappings (user-visible fields go to `behavior-spec`, physical schema to `work-planner`)
-- retired terms move to `Retired` with their replacement; delete them once no session or code uses them
+- retired terms move to `Retired` with their replacement and a `Retired by` naming the Session that retires them; delete them once no session or code uses them
 
 ## Skeleton
 
@@ -26,5 +26,5 @@ Purpose: the single durable glossary at `.workflow/language.md`, shared by every
 - `Term` - meaning. States: a -> b -> c (optional)
 
 ## Retired
-- `OldTerm` -> `Term` - reason
+- `OldTerm` -> `Term` - reason. Retired by `context-YYYY-MM-DD-HHmm.md`.
 ```

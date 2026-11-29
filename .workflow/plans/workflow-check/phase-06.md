@@ -198,7 +198,7 @@
 - **Goal:** brain-storm's Glossary format shows the `Retired by` part in its Retired skeleton line and rule.
 - **Depends on:** S01
 - **Tier:** delegate - pinned text replacement in one file
-- **Review:** required - changes a persisted format
+- **Review:** required - test literal in product code; changes a persisted format
 - **Scenarios:**
   - R87-08: Given the `## Retired` skeleton line of `.github/skills/brain-storm/references/LANGUAGE-FORMAT.md` with `YYYY-MM-DD-HHmm` replaced by `2026-11-20-1124`, when run as the only Retired line of a Glossary beside a Session `context-2026-11-20-1124.md`, then no `structure/glossary-term-format` Finding
   - R87-09: Given that skeleton line with its `Retired by` part removed, when the suite's skeleton check reads it, then the check rejects it (failure)

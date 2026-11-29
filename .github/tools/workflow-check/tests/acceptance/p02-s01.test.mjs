@@ -57,7 +57,7 @@ test('[R2-13] Retired line without a reason is a glossary-term-format error at t
 
 test('[R2-14] fully-formed Term and Retired lines produce no Finding', () => {
   const term = '- `Finding` - a reported break. Avoid: issue. States: open -> closed. Code: `.workflow/`';
-  const retired = '- `Old` -> `New` - renamed';
+  const retired = `- \`Old\` -> \`New\` - renamed. Retired by \`${SESSION_NAME}\`.`;
   const glossary = `# Language\n\n## Terms\n${term}\n\n## Retired\n${retired}\n`;
   const result = runCheck({ files: folder(glossary) });
   assert.equal(result.stdout, CLEAN);

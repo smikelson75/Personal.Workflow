@@ -8,8 +8,7 @@ function sectionLines(doc, name) {
   return out;
 }
 
-const TERM = /^- `[^`]+` - \S.*$/;
-const RETIRED = /^- `[^`]+` -> `[^`]+` - \S.*$/;
+import { TERM, retiredBy } from '../glossary-model.mjs';
 
 const usable = (folder) => (folder.glossary && !folder.glossary.unreadable ? folder.glossary : null);
 
@@ -31,13 +30,17 @@ export const glossaryRules = [
     check: (folder) => {
       const doc = usable(folder);
       if (!doc) return [];
-      const bad = (name, re, shape) =>
+      const bad = (name, valid, shape) =>
         (sectionLines(doc, name) ?? [])
-          .filter(({ text }) => !re.test(text))
+          .filter(({ text }) => !valid(text))
           .map(({ line }) => ({ path: doc.path, line, message: `${name} line must read ${shape}` }));
       return [
-        ...bad('Terms', TERM, '"- `Term` - meaning"'),
-        ...bad('Retired', RETIRED, '"- `Old` -> `New` - reason"'),
+        ...bad('Terms', (text) => TERM.test(text), '"- `Term` - meaning"'),
+        ...bad(
+          'Retired',
+          (text) => retiredBy(text) !== null,
+          '"- `Old` -> `New` - reason. Retired by `context-YYYY-MM-DD-HHmm.md`."',
+        ),
       ];
     },
   },

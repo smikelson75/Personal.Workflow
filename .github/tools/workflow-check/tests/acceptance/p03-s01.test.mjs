@@ -51,7 +51,7 @@ test('[R4-08] a Term listed in another Term Avoid is a glossary-conflict error a
 });
 
 test('[R4-09] a Retired old term equal to a Term is a glossary-conflict error at the Retired line', () => {
-  const retired = '- `finding` -> `Report` - renamed';
+  const retired = `- \`finding\` -> \`Report\` - renamed. Retired by \`${SESSION_NAME}\`.`;
   const glossary = `# Language\n\n## Terms\n- \`Finding\` - a break\n\n## Retired\n${retired}\n`;
   const result = runCheck({ files: folder(glossary) });
   assertSingleConflict(result, lineOf(glossary, retired));
@@ -59,7 +59,7 @@ test('[R4-09] a Retired old term equal to a Term is a glossary-conflict error at
 
 test('[R4-10] unique Terms, an unrelated Avoid, and a Retired line produce no Finding', () => {
   const glossary =
-    '# Language\n\n## Terms\n- `Finding` - a break. Avoid: ticket\n- `Rule` - a check\n\n## Retired\n- `Legacy` -> `Current` - renamed\n';
+    '# Language\n\n## Terms\n- `Finding` - a break. Avoid: ticket\n- `Rule` - a check\n\n## Retired\n- `Legacy` -> `Current` - renamed. Retired by `' + SESSION_NAME + '`.\n';
   const result = runCheck({ files: folder(glossary) });
   assert.equal(result.stdout, CLEAN);
   assert.equal(result.code, 0);
