@@ -2,7 +2,7 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: P09 S04; running S09
+- Next: P09 S04
 - Tests locked: `f1e7fdd`
 - Oracle: `tests/skill-review`
 - Phase base: `eb96c87`
@@ -72,7 +72,7 @@
 | S06 | Observation Review draft: Observations, Causes, confirmation | ready |
 | S07 | Recheck answers in the Observation Review | ready |
 | S08 | Changed Causes: chances, improved, unchanged | ready |
-| S09 | record-install on a format 2 record | in progress |
+| S09 | record-install on a format 2 record | completed |
 | S10 | Developer changes at the Observation Review | ready |
 | S11 | Requirements misses and question gaps | ready |
 | S12 | skill-reviewer judges kinds, answers the Recheck and follow-ups | ready |

@@ -282,7 +282,7 @@
 - **Goal:** `skill-review record-install` records an install and the changed Causes' commits it contains in a `format: 2` Review Record, keeping every other value.
 - **Depends on:** none
 - **Tier:** delegate - one branch in `recordInstall`
-- **Review:** required - writes the persisted Review Record; spawns git
+- **Review:** required - writes the persisted Review Record; spawns git; test literal in product code
 - **Scenarios:** fixture: `<proj>` git repo with commits `c1` then `c2`; `<home>` `format: 2` record holding `deep`, `legacy`, and C05 `changed` with `changeCommit: c1`
   - R59-18: Given also C06 `improved` with `changeCommit: c2`, when `record-install <version> <c2>` runs, then stdout is `skill-review: install recorded <version> (1 changes contained)`, the file stays `format: 2`, the new install's `contains` is `[c1]`, and `deep`, `causes`, `legacy` are unchanged
   - R59-19: Given C05 `changeCommit: c2` and source `c1`, then `contains` is `[]` (boundary)
