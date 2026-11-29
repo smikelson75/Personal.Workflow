@@ -24,7 +24,7 @@
   - R76 "the same reviewer" answers the Recheck, and R77 live follow-up answers, are `skill-review` skill steps; P10 tests them by markers.
 - **Gate:**
   - suite: `node --test --test-reporter=tap --test-skip-pattern="\[(R29-01|R42-05|R47-03)\]" "tests/**/*.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`
-  - traceability: `node --test --test-reporter=tap "tests/skill-review/*.test.mjs" > <tap file>`, then `node .github/tools/workflow-core/scripts/trace.mjs --tap <tap file> --phase-file .workflow/plans/skill-review/phase-09.md <scenario IDs of S01-S15>`
+  - traceability: `node --test --test-reporter=tap "tests/skill-review/*.test.mjs" > <tap file>`, then `node .github/tools/workflow-core/scripts/trace.mjs --tap <tap file> --phase-file .workflow/plans/skill-review/phase-09.md <scenario IDs of S01-S16>`
   - lock: `git diff --exit-code <Tests locked> -- tests/skill-review`
   - mutation: unsupported for node - no mutation Language Add-on installed
 
@@ -468,4 +468,27 @@
   - A Recheck history entry `no` is appended only when the effective answer is `no`. An effective `seen` or `partial` with nothing counted appends nothing.
 - **Do not:** edit `tests/skill-review/**`; edit another file; write outside the input folder.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R58-47 to R58-49, R83-21; 4 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
+
+## S16 - A shared new Cause keeps each Observation on its side
+
+- **Kind:** build
+- **Goal:** `observation-review` rejects a shared `new:<key>` Cause whose Part does not fit the side of every Observation that uses it.
+- **Depends on:** S15
+- **Tier:** delegate - one check in one module
+- **Review:** required - parses model-written input that decides record content
+- **Scenarios:** fixture as S13 (`behavior-spec` review with a `brain-storm` Handoff); a "(failure)" prints the shown line after `skill-review: review-invalid: `, exits 1, and leaves no draft
+  - R55-56: Given a High `translation miss` W1 and a Medium `capture miss` W2, both matched `new:a`, then `matches W2.1: new:a is not on side writing` (failure)
+  - R55-57: Given a `side: "both"` W1 whose two traces both match `new:a`, then `matches W1.2: new:a is not on side both` (failure)
+  - R55-58: Given W1 and W2 of R55-56 matched `new`, and `changes.json` giving both a `new:a` cause with their own parts, then `changes W2: new:a is not on side writing` (failure)
+  - R55-59: Given two `translation miss` Observations of one Part matched `new:a`, then the draft holds one new Cause that both list (boundary)
+- **Acceptance tests:** `tests/skill-review/p09-s16.test.mjs`
+- **Files:** edit `.github/tools/skill-review/src/causes.mjs`
+- **Patterns:** `.github/tools/skill-review/src/causes.mjs:152 - checkSides`
+- **Decisions:**
+  - When an Observation has a `side`, the Cause a trace resolves to (existing, or new and shared by `new:<key>`) must have the trace's `part`. Existing Causes keep the S13 line.
+  - For a `new:<key>` Cause the line names the key: `matches <key read>: new:<key> is not on side <side>`; a trace from `changes.json` gives `changes W<n>: new:<key> is not on side <side>`.
+  - Observations without a side (health kinds, Recheck) may share a Cause of any Part.
+- **Do not:** edit `tests/skill-review/**`; edit another file; write outside the input folder.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R55-56 to R55-59; 4 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
