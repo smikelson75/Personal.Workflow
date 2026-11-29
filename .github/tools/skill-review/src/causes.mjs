@@ -294,21 +294,30 @@ function observationRecord(id, proposal, meta, now, locate) {
   };
 }
 
-// Records each proposal in W order. A Cause counts only the first Observation of the review.
+// Records each proposal in W order (IDs follow W order). A Cause counts only one Observation of the review: the
+// traced one with the highest Impact after the Developer's changes; equal Impact keeps the lowest W.
 function recordObservations(record, proposals, meta, now, locate, touched) {
-  return proposals.map((proposal) => {
+  const recorded = proposals.map((proposal) => {
     const observation = observationRecord(idText('O', record.nextObservation), proposal, meta, now, locate);
     record.nextObservation += 1;
     record.observations.push(observation);
     proposal.id = observation.id;
-    for (const causeId of observation.causes) {
-      const entry = touched.entries.get(causeId);
-      if (entry.counted) continue;
-      entry.counted = observation;
-      entry.cause.observations = [...(entry.cause.observations ?? []), observation.id];
-    }
     return observation;
   });
+  const best = new Map();
+  for (const observation of recorded) {
+    for (const causeId of observation.causes) {
+      const current = best.get(causeId);
+      const beats = current === undefined || (observation.impact !== current.impact && higherImpact(observation.impact, current.impact) === observation.impact);
+      if (beats) best.set(causeId, observation);
+    }
+  }
+  for (const [causeId, observation] of best) {
+    const entry = touched.entries.get(causeId);
+    entry.counted = observation;
+    entry.cause.observations = [...(entry.cause.observations ?? []), observation.id];
+  }
+  return recorded;
 }
 
 const observationsOfCause = (record, cause) =>
@@ -384,7 +393,8 @@ function settle(record, entry, meta, now, row) {
 }
 
 // Appends this Conversation's answer to each Cause that counted an Observation (its `seen` or `partial`
-// answer, else `seen`) and to each asked Cause that counted nothing (`no`).
+// answer, else `seen`) and to each asked Cause whose effective answer is `no` and that counted nothing (`no`).
+// An effective `seen` or `partial` that counted nothing appends nothing.
 function recordAnswers(touched, rows, meta, now) {
   const byId = new Map(rows.map((r) => [r.id, r]));
   for (const entry of touched.entries.values()) {
@@ -392,7 +402,7 @@ function recordAnswers(touched, rows, meta, now) {
     let answer;
     if (entry.counted) {
       answer = row && PROPOSED.includes(row.effective) ? row.effective : 'seen';
-    } else if (row) {
+    } else if (row?.effective === 'no') {
       answer = 'no';
     } else {
       continue;

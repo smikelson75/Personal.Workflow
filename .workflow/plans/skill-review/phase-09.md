@@ -454,7 +454,7 @@
 - **Goal:** each Cause counts the review's highest-Impact Observation after the Developer's changes, and a `seen` answer is never stored as `no`.
 - **Depends on:** S14
 - **Tier:** delegate - two rules in one module
-- **Review:** required - changes persisted counts and history
+- **Review:** required - changes persisted counts and history; test literal in product code
 - **Scenarios:** fixture as S10
   - R58-47: Given High `W1` and Medium `W2` both matched `new:a` (with Fix type) and `W2`'s outcome changed to Critical, then the new Cause counts `W2`'s Observation only and is `confirmed`
   - R58-48: Given two traces to one Cause with equal Impact, then `W1`'s Observation is counted (boundary)
