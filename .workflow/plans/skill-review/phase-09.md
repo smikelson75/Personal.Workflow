@@ -52,7 +52,7 @@
 - **Goal:** `lock` accepts each What-went-wrong entry only with one health kind, Miss Label, or efficiency kind, traces Handoff entries to the right side, and shows the Miss Label or efficiency kind.
 - **Depends on:** S01
 - **Tier:** delegate - one new validation module, rules fully listed
-- **Review:** required - parses untrusted model output
+- **Review:** required - parses untrusted model output; test literal in product code
 - **Scenarios:** fixture as P08 S05; `<BS>` is a `meta.json` with `skill: "behavior-spec"` and `handoffs: [{writingSkill:"brain-storm", artifact:".workflow/sessions/context-1.md", commit:"<40 hex>"}]`; a "(failure)" prints the shown line after `skill-review: report-invalid: `, exits 1, and leaves no locked file
   - R55-44: Given `<BS>` and an entry `missLabel: "translation miss"`, that `handoff`, one cause part `behavior-spec`, when it locks, then `locked-report.md` holds `- Miss Label: translation miss` before the `- Change to consider:` line, and the JSON observation has `side: "using"` and `handoff` `{writingSkill:"brain-storm", usingSkill:"behavior-spec", artifact}`
   - R55-45: Given `capture miss` with its cause part `behavior-spec`, then `wentWrong[0].causes: side writing needs Cause parts brain-storm` (failure)
