@@ -132,8 +132,15 @@ export function observationChanges({ label, observation, traces, change, causesC
     return { observation: next, lines: lines.map((l) => `${l}${tail(reason)}`) };
   }
 
-  // A classifier given replaces all three; the ones not given become null.
   const cur = observation;
+  // A Recheck Observation has no classifier: its causes change alone is checked here, not by classifyEntry.
+  const unclassified = CLASSIFIERS.every((k) => (cur[k] ?? null) === null);
+  if (causesChanged && unclassified && !classifierGiven && !('side' in change) && !('area' in change)) {
+    if (traces.length === 0) throw new ReviewProblem(where, 'needs a Cause');
+    return { observation: next, lines: lines.map((l) => `${l}${tail(reason)}`) };
+  }
+
+  // A classifier given replaces all three; the ones not given become null.
   const field = (k) => (classifierGiven ? (isText(change[k]) ? change[k] : null) : (cur[k] ?? null));
   const kind = field('kind');
   const missLabel = field('missLabel');
@@ -144,12 +151,19 @@ export function observationChanges({ label, observation, traces, change, causesC
   if (causesChanged && traces.length === 0 && missLabel !== 'requirements miss') {
     throw new ReviewProblem(where, 'needs a Cause');
   }
+  if (missLabel === 'requirements miss' && area.length === 0) {
+    throw new ReviewProblem(where, 'a requirements miss needs an Area');
+  }
+  // A Handoff given with a changed missLabel or efficiency is the one the Observation now names.
+  const handoffArtifact = ('missLabel' in change || 'efficiency' in change) && 'handoff' in change
+    ? change.handoff
+    : (cur.handoff?.artifact ?? null);
   const result = classifyEntry(
     {
       kind,
       missLabel,
       efficiency,
-      handoff: kind !== null ? null : (cur.handoff?.artifact ?? null),
+      handoff: kind !== null ? null : handoffArtifact,
       side,
       area,
       causes: traces.map((t) => ({ part: t.part, step: t.step, sentence: t.sentence })),

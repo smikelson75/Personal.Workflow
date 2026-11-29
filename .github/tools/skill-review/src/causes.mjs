@@ -65,9 +65,12 @@ function tracker() {
   const entries = new Map();
   // improved Cause ID -> the one new Cause this review starts for it.
   const followers = new Map();
+  // `new:<key>` -> the one new Cause the whole review gives that key, blind and Recheck proposals alike.
+  const keyed = new Map();
   return {
     entries,
     followers,
+    keyed,
     of(cause, ref = cause.id, before = cause.state) {
       if (!entries.has(cause.id)) {
         entries.set(cause.id, { cause, ref, before, steps: [], why: null, counted: null, given: new Set() });
@@ -105,7 +108,7 @@ function checkCauseFields(cause, match, where) {
 // Sets `trace.cause` for every trace: an existing Cause by its ID, or a new one (shared per `new:<key>`).
 // `trace.matched` is set to the existing Cause a trace names, before any `improved` follow-up.
 function resolveTraces(record, proposals, touched) {
-  const keyed = new Map();
+  const keyed = touched.keyed;
   for (const proposal of proposals) {
     for (const trace of proposal.traces) {
       const where = `matches ${trace.key ?? trace.ref}`;

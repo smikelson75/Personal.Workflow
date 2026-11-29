@@ -428,7 +428,7 @@
 - **Goal:** the Developer can change or dismiss the Cause of a Recheck Observation, give a changed Miss Label its Handoff, share one new Cause between any two Observations, and never leave a requirements miss without an Area.
 - **Depends on:** S13
 - **Tier:** delegate - listed change rules
-- **Review:** required - parses input that decides record content
+- **Review:** required - parses input that decides record content; test literal in product code
 - **Scenarios:** fixture as S10; C10 is `watching` and answered `seen` as `W2`
   - R77-12: Given `W2` `causes: [{match: "C10", dismiss: {reason: "model habit", name: "m1"}}]`, then stdout holds `- C10 watching -> dismissed (model habit: m1)`
   - R77-13: Given `W2` `causes` replaced by one `new` item with part, step, sentence, and outcome, then a new Cause holds `W2`'s Observation
