@@ -2,8 +2,8 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: phase review P11
-- Tests locked: `2adbe3f`
+- Next: P11 S11
+- Tests locked: `d0d39bd`
 - Oracle: `tests/skill-review`
 - Phase base: `2adbe3f`
 - Review pending: S11, S12
@@ -83,5 +83,5 @@
 | S08 | A search pick continues the run and counts the search spend | completed |
 | S09 | A commit-only skill use is a Handoff writing end | completed |
 | S10 | Wire setup and targeted search into the skill | completed |
-| S11 | setup-draft refuses invalid cause and finding entries | planned |
-| S12 | setup-draft applies the fields and actions of a matched Cause | planned |
+| S11 | setup-draft refuses invalid cause and finding entries | ready |
+| S12 | setup-draft applies the fields and actions of a matched Cause | ready |
