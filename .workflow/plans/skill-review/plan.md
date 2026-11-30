@@ -2,7 +2,7 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: plan P12
+- Next: blocked S04, S08 - spec gaps G2 and G1 (see Carry-forward); run /behavior-spec for skill-review
 - Tests locked: `5916734`
 - Oracle: `tests/skill-review`
 - Phase base: `2adbe3f`
@@ -32,7 +32,10 @@
 - New scenario IDs continue after the P01-P06 IDs of the same requirement. P10 S01 retires the locked tests of the flag-review design.
 - `approve <input folder>` is the only review command that writes the Home Repo. It writes exactly what `observation-review --pool <file>` drafted (`summary-draft.md`, `review-draft.json`), and refuses when the record or an input file changed since (`draft-hashes.json`). Pick facts stay in the pool file, never in the reviewer's inputs.
 - STE and privacy rewrites go in the input folder's `rewrites.json`; the locked report is never rewritten (P10 S09, S10).
-- `record.mjs` and the `apply-*` modules stay until P12.
+- `record.mjs` and the `apply-*` modules stay until P12 S02, which moves the shared functions to `home.mjs` and `ids.mjs`.
+- `/fix-cause` (P12): the script commands are `fix-list`, `fix-plan`, `fix-commit`, `fix-finish`, `fix-undo-check`, and `fix-undo`. The model writes the edit and a plan file; the script composes the Checkpoint, checks, commits, restores, installs, and writes records.
+- A `Cause` gains `applied[]` (`{commit, at}`, written by `/fix-cause`) and `reverted[]`. The R69 track record counts only `fixes[]` entries whose commit is in `applied[]`, so setup changes stay out. A question gap track record has no within-20 clause.
+- `fix-commit` restores only the paths its plan names; any other changed path fails the pick and is kept.
 - Setup (P11): a model reads the hand-review document and writes `findings.json`, because the document names no Conversation ID and is too irregular to parse. The script matches, checks, drafts, and writes. Developer changes at the setup's Observation Review edit `findings.json` and redraft.
 - Setup matches a review by Conversation ID, else by the start of an `incubate` skill use within 5 minutes; a Conversation can start earlier than the stated time (S5).
 - Targeted search (P11): a `general-purpose` subagent reads script-written digests; no agent file is added.
@@ -41,17 +44,9 @@
 
 ## Carry-forward
 - P12: Developer action, not a card: run the known-answer Deep Reviews of S5, S1, and the agent-model-pin `brain-storm` Conversation (R56, R75 examples, Q-recall, Q-false-alarms) before approving `/skill-review setup`, and stop each at its Observation Review. An approved run before setup takes `O13` and `C01`.
-- P12: `/fix-cause` replaces `mark-changed` and `apply-*`, which read only a `format: 1` record, so `apply-observation` stops working once the first P10 `approve` writes `format: 2`. Delete them with `record.mjs`, `apply.mjs`, `ledger.mjs`, `summary.mjs`, `observations.mjs`, `lifecycle.mjs`, and the P06 tests.
-- P12: `view.mjs` imports `compareIds` from `observations.mjs`; move it before deleting that module.
-- P12: `approve.mjs`, `review-record.mjs`, `pick.mjs`, `pool.mjs`, `review-input.mjs`, and `installs.mjs` import from `record.mjs`; move those functions before deleting it.
-- P12: `/fix-cause` runs in `Personal.Workflow` and writes `source: <Personal.Workflow root>` into the Review Record, as setup does, so `review-input` (`skill-version.mjs` `sourceRoot`) finds skill versions from other Project Repos.
-- P08-P12: the `pool` command's Conversation list is `buildPools` in `pool.mjs`; the per-Conversation facts are `conversationFacts` in `entries.mjs`; `pick` reads the pool file `{skill, entries, pool}`.
-- P12: rename `apply-observation` to `fix-cause`; the Update Script removes the old installed skill folder on its next run.
-- P12: setup gives every `Cause` fixed by one Signal Tracker commit the same `changeCommit`; `undo C<nn>` must detect a shared commit, because R72 leaves other `Cause` records and their commits untouched.
-- P12: a setup `changed` `Cause` has `confidence: null` and later enters `fixes[]` in the same shape as a `/fix-cause` fix; the R69 track record must leave it out.
-- P12: no `Observation` record (`causes.mjs` `observationRecord`, `setup-record.mjs`) stores the `Change to consider:` sentence that R68 shows for each offered `Cause`.
-- P12: a stored `dismissed (not recurring)` `Cause` that `setup-draft` matches stays dismissed (P11 S12 Decision), although R58 returns it to watching; it is reachable only after 3 approved Deep Reviews before setup.
-- Outside this plan: `[R29-01]` and `[R42-05]` need a Glossary decision (term cap, `Retired by` links in fixtures) from `brain-storm` or the glossary-alignment and home-repo-workflow plans; `[R47-03]` needs home-repo-workflow R47 to follow the `pwf` rename or the README to return to `wf`.
+- P12 spec gap G1 (R72, R78; blocks S08): one Signal Tracker commit can be the change commit of several `Cause` records. R72 reverts the commit and leaves other `Cause` records and commits untouched; both cannot hold. A dry run on `9a0d8ff` shows `5bba79e` reverts cleanly, and `c6fcbb3` and `7bd3f28` conflict. Recommended: undo refuses with `fix-cause failed: shared-commit: <IDs> share <sha>`.
+- P12 spec gap G2 (R68, R76, R78; blocks S04): R68 shows the `Change to consider:` sentence of the newest `Observation`, but setup and Recheck `Observation` records have none. Recommended: `findings.json` requires one per setup `Observation` (a new card; setup has not run), and R68 otherwise shows the newest sentence the `Cause` has, else `Change to consider: none recorded`.
+- Outside this plan: `[R29-01]` and `[R42-05]` need a Glossary decision (term cap, `Retired by` links in fixtures) from `brain-storm` or the glossary-alignment and home-repo-workflow plans; `[R47-03]` needs home-repo-workflow R47 to follow the `pwf` rename or the README to return to `wf`. Until all three pass, R70 makes every real `/fix-cause` pick fail its suite check.
 
 ## Phases
 
@@ -68,4 +63,20 @@
 | P09 | Recheck, Observation Review, Cause lifecycle | completed | R55 (side and Miss Label tracing), R57, R58, R59 (chances), R61, R76 (questions, answers, quote check; the skill step is P10), R77 (draft and Developer changes; the approval write is P10), R83 | [phase-09](phase-09.md) |
 | P10 | Records, commit, skill wiring, flag-review retirement | completed | R52, R54, R55, R56, R57, R58, R59, R60, R61, R63, R64, R65, R66, R67, R75 (Spend), R76, R77, R83 (view), Q-ste, Q-privacy, Q-cost-visibility, Q-offline, Q-recall, Q-false-alarms | [phase-10](phase-10.md) |
 | P11 | One-time setup and targeted search | completed | R55 partial, R60 partial, R75 partial, R78, R79, R80, R84, Q-recognition (search) | [phase-11](phase-11.md) |
-| P12 | /fix-cause | planned | R68, R69, R70, R71, R72, R73, Q-single-critical-path | |
+| P12 | /fix-cause | planned | R68, R69, R70, R71, R72, R73, R75, Q-single-critical-path, Q-recognition | [phase-12](phase-12.md) |
+
+## P12 slices
+
+| # | Slice | Status |
+|---|-------|--------|
+| S01 | Retire the apply-flow tests | planned |
+| S02 | Retire the apply-flow commands | planned |
+| S03 | Store the Change to consider sentence | planned |
+| S04 | fix-list offers the confirmed Causes | blocked |
+| S05 | fix-plan prints the Checkpoint | planned |
+| S06 | fix-commit checks and commits one pick | planned |
+| S07 | fix-finish installs once and commits the records | planned |
+| S08 | fix-undo reverts one fixed Cause | blocked |
+| S09 | Setup returns a not-recurring Cause to watching | planned |
+| S10 | The fix-cause skill replaces apply-observation | planned |
+| S11 | One Critical Observation reaches fix-cause | planned |
