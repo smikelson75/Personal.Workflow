@@ -22,7 +22,7 @@
 - `Slice` - one thin vertical unit of observable behavior delivered end-to-end through every layer it touches.
 - `Card` - one closed-world work brief in a Phase file specifying a Slice, setup work (`Setup Card`), fix, or verification repair (`Kind`: build, setup, fix, test-fix). States: planned -> ready -> in progress -> completed. Avoid: task, ticket, story.
 - `Scenario` - one concrete Given / When / Then acceptance case (`R<n>-<nn>` or `Q-<name>`) owned by one `build` Card and verified at the Gate.
-- `Tier` - who implements a Card: `delegate` (`coder` agent) or `main` (main session).
+- `Tier` - who implements a Card: `junior` (`junior-engineer` agent, cheap/local), `senior` (`senior-engineer` agent, mid-tier), or `main` (main session, for `small`-lane Cards and rare tiny 1-line inline fixes).
 - `Gate` - the automated phase-end verification run without the Developer (suite, Traceability, lock verification, and mutation run). Avoid: validation step.
 - `Phase Review` - the Checkpoint where the Developer approves a Phase's Cards, failing acceptance cases, Tiers, `Review` flags, and ADR candidates before the Oracle is locked.
 - `Setup-Card Approval` - the Checkpoint in Plan mode where the Developer approves setup Cards and any ADR candidates before acceptance authoring begins.
