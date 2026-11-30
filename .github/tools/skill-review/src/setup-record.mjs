@@ -35,8 +35,8 @@ function changeProblem(change, document, projectRoot) {
 }
 
 // The first problem in one cause of findings.json as {where, problem}, or null. `known` holds the keys of the
-// causes checked before it.
-function causeProblem(c, at, { document, projectRoot, record, known }) {
+// causes checked before it; `matched` maps each existing Cause ID a cause before it matches to that cause's key.
+function causeProblem(c, at, { document, projectRoot, record, known, matched }) {
   const bad = (field, problem) => ({ where: `${at}.${field}`, problem });
   if (!isText(c.key)) return bad('key', 'needs text');
   if (known.has(c.key)) return bad('key', 'already used');
@@ -45,6 +45,7 @@ function causeProblem(c, at, { document, projectRoot, record, known }) {
   }
   if (!OUTCOMES.includes(c.outcome)) return bad('outcome', 'unknown outcome');
   if (c.outcome === 'no action' && !isText(c.outcomeReason)) return bad('outcomeReason', 'no action needs a reason');
+  if (given(c.fixType) && !FIX_TYPES.includes(c.fixType)) return bad('fixType', 'unknown Fix type');
   if (given(c.change) && given(c.dismiss)) return bad('dismiss', 'not with change');
   if (given(c.dismiss)) {
     if (!DISMISS_REASONS.includes(c.dismiss.reason)) return bad('dismiss.reason', 'unknown reason');
@@ -55,6 +56,7 @@ function causeProblem(c, at, { document, projectRoot, record, known }) {
     if (problem) return bad('change', problem);
   }
   if (given(c.match) && !(record.causes ?? []).some((x) => x.id === c.match)) return bad('match', 'unknown Cause');
+  if (given(c.match) && matched.has(c.match)) return bad('match', `${c.match} already matched by ${matched.get(c.match)}`);
   return null;
 }
 
@@ -65,6 +67,7 @@ function observationProblem(o, at, { reviews, known, seen }) {
   if (!isObj(o)) return { where: at, problem: 'not an object' };
   if (!reviews.has(o.review)) return bad('review', 'unknown review');
   if (!Array.isArray(o.causes)) return bad('causes', 'needs a list');
+  if (!o.causes.length) return bad('causes', 'needs a cause');
   if (!seen.has(o.review)) seen.set(o.review, new Set());
   const used = seen.get(o.review);
   for (const key of o.causes) {
@@ -99,11 +102,14 @@ export function findingsProblem(findings, { document, projectRoot, record }) {
     if (isObj(o) && Array.isArray(o.causes)) o.causes.forEach((key) => used.add(key));
   }
   const known = new Set();
+  const matched = new Map();
   for (const [i, c] of findings.causes.entries()) {
-    if (!isObj(c) || !used.has(c.key)) continue;
-    const bad = causeProblem(c, `causes.${i + 1}`, { document, projectRoot, record, known });
+    if (!isObj(c)) return { where: `causes.${i + 1}`, problem: 'not an object' };
+    if (!used.has(c.key)) continue;
+    const bad = causeProblem(c, `causes.${i + 1}`, { document, projectRoot, record, known, matched });
     if (bad) return bad;
     known.add(c.key);
+    if (given(c.match)) matched.set(c.match, c.key);
   }
   const reviews = new Set(findings.reviews.map((r) => r.label));
   const seen = new Map();
@@ -173,7 +179,8 @@ function settleCause(draft, t, projectRoot) {
   } else if (isNew) {
     cause.state = 'watching';
   }
-  if (cause.state === 'confirmed' && cause.outcome === 'part change' && !(FIX_TYPES.includes(cause.fixType) && isText(cause.fixReason))) {
+  const settled = cause.state === 'confirmed' || cause.state === 'changed';
+  if (settled && cause.outcome === 'part change' && !(FIX_TYPES.includes(cause.fixType) && isText(cause.fixReason))) {
     return { problem: { where: `causes.${n}.fixType`, problem: 'part change needs Fix type and reason' } };
   }
   return { line: `- ${cause.id} ${t.before} -> ${cause.state}${why ? ` (${why})` : ''}` };

@@ -334,7 +334,7 @@
 - **Goal:** a `findings.json` entry that would record a wrong or untraced `Cause` or `Observation` stops `setup-draft` with one line.
 - **Depends on:** none
 - **Tier:** delegate - adds checks beside the existing ones
-- **Review:** required - parses model-written input, changes a persisted format
+- **Review:** required - test literal in product code
 - **Scenarios:** `setup-draft <dir>`; each refusal is `skill-review: review-invalid: findings.json <where>: <problem>`, exit 1, no draft, both repos unchanged
   - R78-35: Given a watching `C04` and two cause entries `recap` then `again`, each with `match` `C04` and each used by one finding of one review, then `causes.2.match: C04 already matched by recap` (failure)
   - R78-36: Given a `part change` cause with a committed `change` named in the document and no `fixType`, then `causes.1.fixType: part change needs Fix type and reason` (failure)
