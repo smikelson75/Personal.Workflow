@@ -2,7 +2,7 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: P11 running S04
+- Next: P11 S05
 - Tests locked: `2adbe3f`
 - Oracle: `tests/skill-review`
 - Phase base: `2adbe3f`
@@ -72,7 +72,7 @@
 | S01 | setup-input checks the preconditions | completed |
 | S02 | setup-draft matches reviews and lists marks and removals | completed |
 | S03 | setup-draft proposes Observations and Causes | completed |
-| S04 | The setup draft passes the secret, privacy, and STE checks | in progress |
+| S04 | The setup draft passes the secret, privacy, and STE checks | completed |
 | S05 | setup-approve writes and commits the setup | in progress |
 | S06 | search-input writes the Conversations to compare | completed |
 | S07 | search-show lists the candidates and the search spend | completed |

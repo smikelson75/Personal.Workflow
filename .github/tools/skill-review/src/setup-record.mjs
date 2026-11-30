@@ -5,11 +5,14 @@ import { FIX_TYPES, OUTCOMES, idText, newCause } from './causes.mjs';
 import { KINDS } from './classify.mjs';
 import { higherImpact } from './lock.mjs';
 import { parseLine } from './logs.mjs';
+import { privacyProblems } from './privacy.mjs';
+import { sentencesOf, wordsIn } from './ste.mjs';
 
 const IMPACTS = ['Critical', 'High', 'Medium', 'Low'];
 const DISMISS_REASONS = ['model habit', 'Harness limit'];
 const CHANGE = /^[0-9a-f]{7,40}$/;
 const CLOCK_WINDOW_MS = 60 * 1000;
+const SUMMARY_WORDS = 25;
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isText = (v) => typeof v === 'string' && v.trim() !== '';
@@ -174,6 +177,25 @@ function settleCause(draft, t, projectRoot) {
     return { problem: { where: `causes.${n}.fixType`, problem: 'part change needs Fix type and reason' } };
   }
   return { line: `- ${cause.id} ${t.before} -> ${cause.state}${why ? ` (${why})` : ''}` };
+}
+
+// The STE failures of the notProposed summaries as {where, count, kind, limit}: one per sentence over 25 words.
+export function notProposedSteProblems(notProposed) {
+  const out = [];
+  notProposed.forEach((p, i) => {
+    for (const sentence of sentencesOf(p.summary)) {
+      const count = wordsIn(sentence);
+      if (count > SUMMARY_WORDS) out.push({ where: `notProposed.${i + 1}.summary`, count, kind: 'words', limit: SUMMARY_WORDS });
+    }
+  });
+  return out;
+}
+
+// The privacy problems of the notProposed summaries as {id, field, problem}. Each summary is checked as a
+// description, and its field is reported as `summary`.
+export function notProposedPrivacyProblems(notProposed, meta) {
+  const probe = { observations: notProposed.map((p, i) => ({ id: `notProposed.${i + 1}`, description: p.summary })), causes: [] };
+  return privacyProblems(probe, { observations: [], causes: [] }, meta).map((p) => ({ ...p, field: 'summary' }));
 }
 
 // Adds the Observations and Causes of the matched reviews' findings to the draft record, and returns the lines that

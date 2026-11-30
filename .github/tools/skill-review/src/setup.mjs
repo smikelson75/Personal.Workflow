@@ -1,15 +1,18 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileHash } from './approve.mjs';
 import { localTime } from './entries.mjs';
 import { CLAUDE_TYPES, COPILOT_TYPES, findClaudeConversations, findCopilotConversations } from './logs.mjs';
+import { mapStrings, privacyProblems } from './privacy.mjs';
 import { gitToplevel, nowOf, unrecordedInstall } from './pool.mjs';
 import { homeFor, recordPath } from './record.mjs';
 import { readReviewRecord } from './review-record.mjs';
-import { findingsProblem, proposeFindings } from './setup-record.mjs';
+import { maskSecrets } from './secrets.mjs';
+import { findingsProblem, notProposedPrivacyProblems, notProposedSteProblems, proposeFindings } from './setup-record.mjs';
 import { matchReviews, reviewProblem } from './setup-match.mjs';
+import { steProblems } from './ste.mjs';
 import { unknownRecords } from './uses.mjs';
 
 export const HAND_REVIEWS = 'docs/research/incubate-session-review.md';
@@ -126,6 +129,18 @@ function noticeLines({ home, record, logs, matched }) {
   return lines;
 }
 
+const maskText = (text) => maskSecrets(text).text;
+
+// The log files of one matched Conversation: its own file, and a Claude Code Conversation's subagent files.
+function logFilesOf(conv) {
+  const dir = join(dirname(conv.file), conv.id, 'subagents');
+  if (conv.harness !== 'Claude Code' || !existsSync(dir)) return [conv.file];
+  const subagents = readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isFile() && e.name.endsWith('.jsonl'))
+    .map((e) => join(dir, e.name));
+  return [conv.file, ...subagents];
+}
+
 // Adds the `deep` mark of every matched review to the draft record; an existing mark stays as it is.
 function markDeep(draft, matched, today) {
   const lines = [];
@@ -189,11 +204,24 @@ export function setupDraftCommand(args, env, cwd) {
   const now = nowOf(env);
   const draft = structuredClone(record);
 
+  // Secrets are masked before anything is built, shown, or checked, so the screen and the draft never hold one.
+  const shown = { ...findings, ...mapStrings({ observations: findings.observations, causes: findings.causes, notProposed: findings.notProposed }, maskText) };
   const lines = noticeLines({ home, record, logs, matched });
   lines.push(...markDeep(draft, matched, localTime(now).slice(0, 10)));
   for (const m of matches.filter((x) => !x.conv)) lines.push(`unmatched: ${m.review.heading}: ${m.reason}`);
-  const proposed = proposeFindings({ draft, findings, matched, projectRoot, now });
+  const proposed = proposeFindings({ draft, findings: shown, matched, projectRoot, now });
   if (proposed.problem) return invalid(`findings.json ${proposed.problem.where}`, proposed.problem.problem);
+
+  // The STE check comes first and refuses before any write; the privacy check follows it.
+  const tooLong = [...steProblems({ locked: {}, record: draft, stored: record, changes: null }), ...notProposedSteProblems(shown.notProposed)];
+  if (tooLong.length) {
+    return { lines: tooLong.map((p) => `skill-review: review-invalid: ste ${p.where}: ${p.count} ${p.kind}, limit ${p.limit}`), code: 1 };
+  }
+  const meta = { logFiles: matched.flatMap(({ conv }) => logFilesOf(conv)), conversation: '' };
+  const leaks = [...privacyProblems(draft, record, meta), ...notProposedPrivacyProblems(shown.notProposed, meta)];
+  if (leaks.length) {
+    return { lines: leaks.map((p) => `skill-review: review-invalid: privacy ${p.id} ${p.field}: ${p.problem}`), code: 1 };
+  }
   lines.push(...proposed.lines);
   lines.push(...removeFlagReview(draft));
   draft.setup = { at: new Date(now).toISOString(), file: HAND_REVIEWS };
