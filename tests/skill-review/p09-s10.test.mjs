@@ -274,7 +274,7 @@ function makeReview(t, { record, wrong, causes, answers = [], skill = 'incubate'
 function snapshot(dir) {
   const out = {};
   for (const name of readdirSync(dir).sort()) {
-    if (name !== 'review-draft.json') out[name] = readFileSync(join(dir, name), 'utf8');
+    if (!['review-draft.json', 'summary-draft.md', 'ledger-draft.md'].includes(name)) out[name] = readFileSync(join(dir, name), 'utf8');
   }
   return out;
 }

@@ -2,6 +2,7 @@
 // `now` and the quote lookup are passed in, and the given record is never changed.
 import { higherImpact } from './lock.mjs';
 import { ReviewProblem, checkShape, observationChanges, recheckChange, replacedTraces } from './changes.mjs';
+import { STE_BEHAVIOR, STE_FIX, STE_OUTCOME, STE_SENTENCE, STE_SKILL, STE_STEP } from './ste.mjs';
 
 export const OUTCOMES = ['part change', 'Developer note', 'no action'];
 export const FIX_TYPES = ['check or script', 'clarified rule', 'removed rule', 'new prose'];
@@ -279,7 +280,7 @@ function observationRecord(id, proposal, meta, now, locate) {
   }
   return {
     id,
-    skill: meta.skill,
+    skill: o.skill ?? meta.skill,
     harness: meta.harness,
     conversation: meta.conversation,
     time: quotes[0]?.time ?? null,
@@ -475,6 +476,32 @@ function gapOf(record, askingSkill, area) {
     .sort((a, b) => idNumber(b.id) - idNumber(a.id))[0];
 }
 
+// The proposal of the STE check: a Low `skill-review` Observation traced to the highest Cause with that part and
+// step, else to a new Cause. Its label is the one after every Recheck label.
+function steProposalOf(label, record) {
+  const existing = record.causes
+    .filter((c) => c.part === STE_SKILL && c.step === STE_STEP)
+    .sort((a, b) => idNumber(b.id) - idNumber(a.id))[0];
+  const match = existing ? { match: existing.id } : { match: 'new', outcome: 'part change', ...STE_FIX };
+  return {
+    label,
+    observation: {
+      skill: STE_SKILL,
+      behavior: STE_BEHAVIOR,
+      outcomes: [{ ...STE_OUTCOME }],
+      impact: STE_OUTCOME.impact,
+      quotes: [],
+      kind: 'rule adherence',
+      missLabel: null,
+      efficiency: null,
+      side: null,
+      handoff: null,
+      area: [],
+    },
+    traces: [{ ref: `${label}.1`, k: 1, part: STE_SKILL, step: STE_STEP, sentence: STE_SENTENCE, match }],
+  };
+}
+
 // Lists a Cause on a proposal as its next trace (`W<n>.<k>`), with the sentence it is traced under.
 function traceTo(proposal, entry, sentence) {
   const k = proposal.traces.length + 1;
@@ -493,6 +520,9 @@ function traceTo(proposal, entry, sentence) {
 // only from matches.gaps[area]; the follow-up keeps the Area.
 function followUpOf(record, improved, area, matches, touched) {
   const fix = matches?.gaps?.[area];
+  if (fix?.fixType !== undefined && fix?.fixType !== null && !FIX_TYPES.includes(fix.fixType)) {
+    throw new ReviewProblem(`gaps ${area}`, 'unknown Fix type');
+  }
   const entry = followerOf(
     record,
     improved,
@@ -555,6 +585,7 @@ function pairRequirementsMisses(record, proposals, matches, touched) {
 // `observations` are the locked report's, `matches` is matches.json, `recheck` is {asked: [ID], answers}
 // from the Recheck (answers are the locked rows), `changes` is the Developer's changes.json or null,
 // `areas` is the parsed areas.md or null, and `locate(quote)` returns {line, agentLog} or null.
+// `steProposal` adds the STE check's proposal after the Recheck labels; the Developer may reject it.
 // Returns {problem: {where, problem}} when the review cannot be applied.
 export function reviewRecord({
   record: given,
@@ -564,6 +595,7 @@ export function reviewRecord({
   recheck = { asked: [], answers: [] },
   changes = null,
   areas = null,
+  steProposal = false,
   now,
   locate,
 }) {
@@ -575,6 +607,7 @@ export function reviewRecord({
 
   const touched = tracker();
   const developer = [];
+  const steLabel = `W${observations.length + recheck.asked.length + 1}`;
   const edits = changes?.observations ?? {};
   const causeOf = (id) => record.causes.find((c) => c.id === id);
   let rows = [];
@@ -600,6 +633,7 @@ export function reviewRecord({
     const isMerged = (row) => live.some((p) => p.traces.some((t) => t.match?.match === row.id));
     const asked = rows.filter((r) => PROPOSED.includes(r.effective) && !isMerged(r));
     const known = new Set([...blind.map((p) => p.label), ...asked.map((r) => r.label)]);
+    if (steProposal) known.add(steLabel);
     for (const key of Object.keys(edits)) {
       if (!known.has(key)) throw new ReviewProblem(`changes ${key}`, 'unknown');
     }
@@ -650,8 +684,22 @@ export function reviewRecord({
       rechecked.push(proposal);
     }
 
+    // The STE proposal comes last; a Developer change to it is applied like any other proposal's.
+    const ste = [];
+    if (steProposal && !rejected.has(steLabel)) {
+      let proposal = steProposalOf(steLabel, record);
+      const change = edits[steLabel];
+      if (change?.causes !== undefined) {
+        const replaced = replacedTraces({ label: steLabel, traces: proposal.traces, items: change.causes, causeOf, reason: change.reason });
+        proposal = { ...proposal, traces: replaced.traces };
+        developer.push(...replaced.lines);
+      }
+      resolveTraces(record, [proposal], touched);
+      ste.push(proposal);
+    }
+
     // Observation changes apply to every proposal that is left; the lifecycle runs on the result.
-    proposals = [...live, ...rechecked];
+    proposals = [...live, ...rechecked, ...ste];
     for (const p of proposals) {
       const change = edits[p.label];
       if (!change) continue;

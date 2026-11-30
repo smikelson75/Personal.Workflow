@@ -1,12 +1,33 @@
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
+import { draftHashes, draftRecordHash, fileHash } from './approve.mjs';
 import { reviewRecord } from './causes.mjs';
 import { parseAreas } from './classify.mjs';
+import { contentHashOf, renderLocked } from './lock.mjs';
+import {
+  MISSING_LOG_NOTICE,
+  moveText,
+  openingOf,
+  readConversation,
+  recheckMove,
+  renderSummary,
+  reviewSections,
+  workflowVersion,
+} from './executive-summary.mjs';
+import { mapStrings, privacyProblems, rewriteProposals, rewriteRecord, rewriteText } from './privacy.mjs';
+import { recordPath } from './record.mjs';
 import { locateQuote } from './quotes.mjs';
 import { readReviewRecord } from './review-record.mjs';
+import { reviewerSpend } from './reviewer-spend.mjs';
+import { maskSecrets } from './secrets.mjs';
+import { STE_REWRITES, steNotice, steProblems } from './ste.mjs';
+import { renderView } from './view.mjs';
 
-const USAGE = 'skill-review observation-review <input folder>';
+const USAGE = 'skill-review observation-review <input folder> [--pool <file>] [--rewrites <0|1|2|3>]';
 const INPUTS = ['meta.json', 'locked-report.json', 'recheck-questions.json', 'matches.json'];
+const DRAFTS = ['review-draft.json', 'summary-draft.md', 'ledger-draft.md'];
+
+const isRewrite = (r) => r !== null && typeof r === 'object' && typeof r.from === 'string' && typeof r.to === 'string';
 
 function fail(category, detail) {
   return { lines: [`skill-review failed: ${category}: ${detail}`], code: 1 };
@@ -37,6 +58,20 @@ function readInputs(dir) {
       return { failure: invalid('changes.json', 'not JSON') };
     }
   }
+  // The Developer's rewrites are optional; a rewrites.json that is not a list of {from, to} strings is a bad input.
+  const rewritesFile = join(dir, 'rewrites.json');
+  if (existsSync(rewritesFile)) {
+    let parsed;
+    try {
+      parsed = JSON.parse(readFileSync(rewritesFile, 'utf8'));
+    } catch {
+      return { failure: invalid('rewrites.json', 'not JSON') };
+    }
+    if (!Array.isArray(parsed?.rewrites) || !parsed.rewrites.every(isRewrite)) {
+      return { failure: invalid('rewrites.json', 'not a list of {from, to} strings') };
+    }
+    inputs['rewrites.json'] = parsed;
+  }
   // The locked Recheck is needed only when Causes were asked.
   if (inputs['recheck-questions.json']?.asked?.length) {
     const file = join(dir, 'locked-recheck.json');
@@ -47,7 +82,75 @@ function readInputs(dir) {
       return { failure: fail('input-missing', file) };
     }
   }
+  const lockedFile = join(dir, 'locked-report.md');
+  if (!existsSync(lockedFile)) return { failure: fail('input-missing', lockedFile) };
+  inputs['locked-report.md'] = readFileSync(lockedFile, 'utf8');
   return { inputs };
+}
+
+// `--rewrites` is how many rewrite rounds the Developer has made; any value but 0 to 3 is a usage failure.
+function parseArgs(args) {
+  const out = { dir: null, poolFile: null, rewrites: 0, usage: false };
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--pool') out.poolFile = args[++i] ?? '';
+    else if (args[i] === '--rewrites') {
+      const value = args[++i] ?? '';
+      if (/^[0-3]$/.test(value)) out.rewrites = Number(value);
+      else out.usage = true;
+    } else if (!args[i].startsWith('--') && out.dir === null) out.dir = args[i];
+  }
+  return out;
+}
+
+// The Developer's changes with each reason rewritten by rewrites.json; the same object when there is none.
+function rewriteReasons(changes, rewrites) {
+  if (!changes || typeof changes !== 'object' || rewrites.length === 0) return changes;
+  const groupOf = (group) => {
+    if (!group || typeof group !== 'object') return group;
+    return Object.fromEntries(
+      Object.entries(group).map(([key, change]) => [
+        key,
+        typeof change?.reason === 'string' ? { ...change, reason: rewriteText(change.reason, rewrites) } : change,
+      ]),
+    );
+  };
+  return { ...changes, observations: groupOf(changes.observations), recheck: groupOf(changes.recheck) };
+}
+
+// The draft's record and proposals with the rewrites applied and every secret masked.
+function cleanReview(result, rewrites) {
+  const rewritten = { ...result, record: rewriteRecord(result.record, rewrites), proposals: rewriteProposals(result.proposals, rewrites) };
+  return mapStrings(rewritten, (text) => maskSecrets(text).text);
+}
+
+// The pick values `pick` writes: `random`, `triage <digits>`, or `tokens <digits>`.
+const PICK_FROM = /^(random|triage \d+|tokens \d+)$/;
+
+// Which list the pool file says this Conversation was picked from, or null when it names no such pick.
+function pickedFrom(poolFile, meta) {
+  try {
+    const picked = JSON.parse(readFileSync(resolve(poolFile), 'utf8'))?.picked;
+    const same = picked?.harness === meta.harness && picked?.id === meta.conversation;
+    return same && typeof picked.from === 'string' && PICK_FROM.test(picked.from) ? picked.from : null;
+  } catch {
+    return null;
+  }
+}
+
+// One notice line with each run of line breaks made one space, then its secrets masked.
+const noticeLine = (line) => maskSecrets(line.replace(/[\r\n]+/g, ' ')).text;
+
+// The notice lines of a list, each as `noticeLine` makes it; none when the list is not a list.
+const noticesOf = (list) => (Array.isArray(list) ? list.filter((n) => typeof n === 'string').map(noticeLine) : []);
+
+// The notice lines the pool file holds; none when there is no pool file or it cannot be read.
+function poolNotices(poolFile) {
+  if (poolFile === null) return [];
+  try {
+    return noticesOf(JSON.parse(readFileSync(resolve(poolFile), 'utf8'))?.notices);
+  } catch {
+    return [];
+  }
 }
 
 // Where a quote sits in the Conversation Log; `agentLog` names a subagent file.
@@ -57,6 +160,21 @@ function locator(meta) {
     if (!found) return null;
     return { line: found.line, agentLog: found.file === meta.logFiles[0] ? null : basename(found.file) };
   };
+}
+
+// True when the locked Markdown is what `lock` renders from the locked JSON, its bytes match the stored hash, and
+// the locked JSON's content matches the stored content hash.
+function lockedUnchanged(locked, markdown, file) {
+  try {
+    return (
+      renderLocked(locked) === markdown &&
+      fileHash(file) === locked.sha256 &&
+      typeof locked.contentSha256 === 'string' &&
+      contentHashOf(locked) === locked.contentSha256
+    );
+  } catch {
+    return false;
+  }
 }
 
 const stateLine = (c) => `- ${c.ref} ${c.before} -> ${c.steps.join(' -> ')}${c.why ? ` (${c.why})` : ''}`;
@@ -89,36 +207,41 @@ function proposalLines(proposal, causes) {
 
 const section = (name, body) => [name, ...(body.length ? body : ['- None.'])];
 
-function recheckLine(r) {
+function recheckLine(r, result, changes) {
   if (r.effective === 'no') return `- ${r.id}: no`;
-  return `- ${r.id}: ${r.effective} -> ${r.mergedInto ? `counted with ${r.mergedInto}` : r.label}`;
+  const move = moveText(recheckMove(r, result, changes));
+  return `- ${r.id}: ${r.effective} -> ${r.mergedInto ? `counted with ${r.mergedInto}` : r.label}${move}`;
 }
 
-function reviewLines(result, recheckNotices) {
+function reviewLines(result, changes, recheckNotices) {
   return [
     ...section('Developer changes', result.changes.map((c) => `- ${c}`)),
     ...result.proposals.flatMap((p) => proposalLines(p, result.causes)),
-    ...section('Recheck', [...result.recheck.map(recheckLine), ...recheckNotices]),
+    ...section('Recheck', [...result.recheck.map((r) => recheckLine(r, result, changes)), ...recheckNotices]),
     ...section('Causes', result.causes.map(stateLine)),
     ...section('Handoffs reviewed', result.handoffs.map((id) => `- ${id}`)),
     ...section('Deep mark', [`- ${result.deep.key} deep for ${result.deep.skill}`]),
   ];
 }
 
-// `observation-review <input folder>`: shows every proposed Observation and the state changes it
-// would make, and writes the would-be Review Record to review-draft.json. The Home Repo is only read.
+// `observation-review <input folder> [--pool <file>]`: shows every proposed Observation and the state
+// changes it would make, and writes the drafts into the input folder: the would-be Review Record
+// (review-draft.json) and the Executive Summary (summary-draft.md). The Home Repo is only read.
 export function observationReviewCommand(args, env) {
-  const [dirArg] = args;
-  if (!dirArg) return fail('usage', USAGE);
+  const { dir: dirArg, poolFile, rewrites: attempts, usage } = parseArgs(args);
+  if (!dirArg || usage) return fail('usage', USAGE);
   const dir = resolve(dirArg);
   const draftFile = join(dir, 'review-draft.json');
+  const summaryFile = join(dir, 'summary-draft.md');
   // A draft from an earlier run must never survive a run that fails.
-  rmSync(draftFile, { force: true });
+  for (const name of DRAFTS) rmSync(join(dir, name), { force: true });
 
   const home = env.WORKFLOW_HOME;
   if (!home || !existsSync(home) || !statSync(home).isDirectory()) {
     return fail('home-layout-required', 'start the Harness with the Launch Script');
   }
+  // The hash is taken immediately before the Review Record is read, so the draft stores the bytes it was built from.
+  const recordHash = fileHash(recordPath(home));
   let record;
   try {
     record = readReviewRecord(home);
@@ -130,38 +253,112 @@ export function observationReviewCommand(args, env) {
   if (failure) return failure;
   const meta = inputs['meta.json'];
   const locked = inputs['locked-report.json'];
+  // The locked report must still be what `lock` wrote: the Markdown, the JSON it renders from, and the stored hash agree.
+  if (!lockedUnchanged(locked, inputs['locked-report.md'], join(dir, 'locked-report.md'))) {
+    return invalid('locked-report.md', 'changed since lock');
+  }
+
+  const from = poolFile === null ? 'unknown' : pickedFrom(poolFile, meta);
+  if (from === null) return invalid('pool', 'no pick for this Conversation');
+  const conversation = readConversation(meta);
+  if (!conversation) return fail('log-missing', `${meta.harness} ${meta.conversation}`);
+  const now = env.SKILL_REVIEW_NOW || new Date().toISOString();
+  const spend = reviewerSpend(dir, meta, env);
 
   const questions = inputs['recheck-questions.json'];
   const lockedRecheck = inputs['locked-recheck.json'] ?? { answers: [], notices: [] };
   const areasFile = join(dir, 'areas.md');
   const areas = existsSync(areasFile) ? parseAreas(readFileSync(areasFile, 'utf8')) : null;
-  const result = reviewRecord({
+  const rewrites = inputs['rewrites.json']?.rewrites ?? [];
+  const changes = rewriteReasons(inputs['changes.json'] ?? null, rewrites);
+  const reviewArgs = {
     record,
     meta,
     observations: locked.observations ?? [],
     matches: inputs['matches.json'],
     recheck: { asked: (questions?.asked ?? []).map((c) => c.id), answers: lockedRecheck.answers ?? [] },
-    changes: inputs['changes.json'] ?? null,
+    changes,
     areas,
-    now: env.SKILL_REVIEW_NOW || new Date().toISOString(),
+    now,
     locate: locator(meta),
-  });
+  };
+  // The STE proposal is offered on every pass, so a Developer change to it is known; it is dropped below when
+  // no STE field fails.
+  let result = reviewRecord({ ...reviewArgs, steProposal: true });
   if (result.problem) return invalid(result.problem.where, result.problem.problem);
 
-  const recheckNotices = lockedRecheck.notices ?? [];
+  // The STE check reads the rewritten and masked review. A failing rewritable field stops the review until the
+  // Developer has rewritten it three times; after that, or for a locked field, the notice and the STE proposal follow.
+  let cleaned = cleanReview(result, rewrites);
+  const ste = steProblems({ locked, record: cleaned.record, stored: record, changes });
+  const blocking = ste.filter((p) => p.rewritable);
+  if (attempts < STE_REWRITES && blocking.length) {
+    return {
+      lines: blocking.map((p) => `skill-review: review-invalid: ste ${p.where}: ${p.count} ${p.kind}, limit ${p.limit}`),
+      code: 1,
+    };
+  }
+  const steNotices = steNotice(ste);
+  if (steNotices.length === 0) {
+    result = reviewRecord(reviewArgs);
+    if (result.problem) return invalid(result.problem.where, result.problem.problem);
+    cleaned = cleanReview(result, rewrites);
+  }
+
+  // Every output is built from the rewritten and masked review. A Conversation Log copy or a secret that
+  // remains in a new or changed Observation or Cause fails the review before anything is written.
+  const privacy = privacyProblems(cleaned.record, record, meta);
+  if (privacy.length) {
+    return {
+      lines: privacy.map((p) => `skill-review: review-invalid: privacy ${p.id} ${p.field}: ${p.problem}`),
+      code: 1,
+    };
+  }
+
+  const recheckNotices = noticesOf(lockedRecheck.notices);
+  const lockedNotices = noticesOf(locked.notices);
   const draft = {
-    record: result.record,
-    observations: result.proposals.map((p) => ({ label: p.label, id: p.id })),
-    causes: result.causes.map(({ steps, ...c }) => c),
-    recheck: result.recheck,
-    changes: result.changes,
-    handoffs: result.handoffs,
-    deep: result.deep,
-    notices: [...(locked.notices ?? []), ...recheckNotices],
+    record: cleaned.record,
+    observations: cleaned.proposals.map((p) => ({ label: p.label, id: p.id })),
+    causes: cleaned.causes.map(({ steps, ...c }) => c),
+    recheck: cleaned.recheck,
+    changes: cleaned.changes,
+    handoffs: cleaned.handoffs,
+    deep: cleaned.deep,
+    notices: [...lockedNotices, ...recheckNotices, ...steNotices],
   };
+  const summary = renderSummary({
+    meta,
+    now,
+    pickedFrom: from,
+    opening: openingOf(conversation, meta.skill),
+    workflow: workflowVersion(home, record),
+    locked: inputs['locked-report.md'],
+    spend,
+    sections: reviewSections({
+      result: cleaned,
+      changes,
+      notices: {
+        pool: poolNotices(poolFile),
+        locked: lockedNotices,
+        recheck: recheckNotices,
+        spend: spend === null ? [MISSING_LOG_NOTICE] : [],
+        ste: steNotices,
+      },
+    }),
+  });
+  // The last check: the summary and the view text are masked as they are written.
+  writeFileSync(summaryFile, maskSecrets(summary).text);
+  writeFileSync(join(dir, 'ledger-draft.md'), maskSecrets(renderView(cleaned.record, now)).text);
+  // Written last, so its hashes cover the summary as it stands and a draft never exists without one.
+  draft.hashes = draftHashes({ dir, now, pickedFrom: from, record: recordHash, draft: draftRecordHash(draft) });
   writeFileSync(draftFile, `${JSON.stringify(draft, null, 2)}\n`);
   return {
-    lines: [`skill-review: Observation Review draft: ${draftFile}`, ...reviewLines(result, recheckNotices)],
+    lines: [
+      `skill-review: Observation Review draft: ${draftFile}`,
+      ...reviewLines(cleaned, changes, recheckNotices),
+      `skill-review: draft Executive Summary: ${summaryFile}`,
+    ],
     code: 0,
   };
 }

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { gitToplevel } from './pool.mjs';
@@ -32,6 +32,11 @@ function readPool(file, skill) {
   }
 }
 
+// Rewrites the pool file with the picked Conversation and where it came from.
+function writePicked(file, pool, picked) {
+  writeFileSync(file, JSON.stringify({ ...pool, picked }, null, 2) + '\n');
+}
+
 // `pick <skill> <answer> [--pool <file>]`. Checks, in order: Home layout, pool file for the skill, answer.
 export function pickCommand(args, env, cwd) {
   const { skill, answer, poolFile: poolArg } = parsePickArgs(args);
@@ -50,6 +55,9 @@ export function pickCommand(args, env, cwd) {
 
   if (/^\d+$/.test(answer) && Object.prototype.hasOwnProperty.call(pool.entries ?? {}, answer)) {
     const { harness, id } = pool.entries[answer];
+    const n = Number(answer);
+    const from = n <= 3 ? `triage ${n}` : `tokens ${n}`;
+    writePicked(poolFile, pool, { harness, id, from });
     return { lines: [`picked: ${harness} ${id}`], code: 0 };
   }
 
@@ -60,6 +68,7 @@ export function pickCommand(args, env, cwd) {
     const index = Math.min(Math.floor(value * members.length), members.length - 1);
     const member = members[index];
     if (!member) return fail('pool-missing', 'run pool incubate first');
+    writePicked(poolFile, pool, { harness: member.harness, id: member.id, from: 'random' });
     return { lines: [`picked: ${member.harness} ${member.id} (random)`, `R. ${member.text}`], code: 0 };
   }
 

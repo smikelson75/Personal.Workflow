@@ -185,7 +185,7 @@ export function poolCommand(args, env, cwd) {
   const outFile =resolve(outArg ?? join(tmpdir(), `skill-review-pool-${basename(projectRoot ?? cwd)}-${skill}.json`));
   const pool = [...facts].sort(triageOrder).map((f) => ({ harness: f.harness, id: f.id, text: f.text }));
   mkdirSync(dirname(outFile), { recursive: true });
-  writeFileSync(outFile, JSON.stringify({ skill, entries, pool }, null, 2) + '\n');
+  writeFileSync(outFile, JSON.stringify({ skill, entries, pool, notices }, null, 2) + '\n');
   lines.push(`skill-review: pool file: ${outFile}`);
   return { lines, code: 0 };
 }

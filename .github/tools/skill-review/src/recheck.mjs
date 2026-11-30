@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 import { checkQuote, higherImpact, quoteText, spendOf } from './lock.mjs';
 import { findQuote } from './quotes.mjs';
 import { readReviewRecord } from './review-record.mjs';
-import { SECRET_MARK } from './secrets.mjs';
+import { maskSecrets, SECRET_MARK } from './secrets.mjs';
 import { bandOf } from './spend.mjs';
 
 const USAGE = 'skill-review recheck <input folder>';
@@ -184,7 +184,11 @@ export function recheckLockCommand(args, env) {
       answer: a.answer,
       effective: a.answer,
       quote,
-      outcome: { impact: a.outcome.impact, outcome: str(a.outcome.outcome), reason: str(a.outcome.reason) },
+      outcome: {
+        impact: a.outcome.impact,
+        outcome: maskSecrets(str(a.outcome.outcome)).text,
+        reason: maskSecrets(str(a.outcome.reason)).text,
+      },
       extraSpend: s.text,
       impact: higherImpact(a.outcome.impact, bandOf(s.aiu)),
     };

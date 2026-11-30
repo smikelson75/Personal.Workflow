@@ -93,6 +93,9 @@ export function quoteText(text) {
   return words.length > QUOTE_WORDS ? `${words.slice(0, QUOTE_WORDS).join(' ')}...` : words.join(' ');
 }
 
+// Masks secrets in a free-text field.
+const mask = (v) => maskSecrets(str(v)).text;
+
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
 
 // The Extra spend text and the AIU it stands for (null when unknown or none).
@@ -118,14 +121,14 @@ export function observationsOf(report, meta, env, classes = []) {
       efficiency: c.efficiency ?? null,
       handoff: c.handoff ?? null,
       side: c.side ?? null,
-      behavior: str(e.behavior),
-      outcomes: e.outcomes.map((o) => ({ impact: o.impact, outcome: str(o.outcome), reason: str(o.reason) })),
+      behavior: mask(e.behavior),
+      outcomes: e.outcomes.map((o) => ({ impact: o.impact, outcome: mask(o.outcome), reason: mask(o.reason) })),
       quotes: (e.quotes ?? []).map((q) => ({ time: q.time, text: quoteText(q.text) })),
-      rule: { file: str(e.rule?.file), rule: str(e.rule?.rule) },
-      extraSpend: s.text,
-      causes: (e.causes ?? []).map((c) => ({ part: str(c.part), step: str(c.step), sentence: str(c.sentence) })),
-      area: (e.area ?? []).map(str),
-      change: str(e.change),
+      rule: { file: mask(e.rule?.file), rule: mask(e.rule?.rule) },
+      extraSpend: mask(s.text),
+      causes: (e.causes ?? []).map((c) => ({ part: mask(c.part), step: mask(c.step), sentence: mask(c.sentence) })),
+      area: (e.area ?? []).map((a) => mask(a)),
+      change: mask(e.change),
     };
   });
   list.sort((a, b) => rank(a.impact) - rank(b.impact) || a.index - b.index);
@@ -167,6 +170,11 @@ export function renderLocked({ observations, wentWell, notChecked, verdict }) {
   return `${parts.map((p) => p.join('\n')).join('\n\n')}\n`;
 }
 
+// The SHA-256 of the locked JSON's content: every field that `observation-review` reads, in a fixed order.
+export function contentHashOf({ observations, wentWell, notChecked, verdict, notices }) {
+  return createHash('sha256').update(JSON.stringify({ observations, wentWell, notChecked, verdict, notices })).digest('hex');
+}
+
 // `lock <input folder>`: validates report.json and writes locked-report.md and locked-report.json once.
 export function lockCommand(args, env) {
   const [dirArg] = args;
@@ -204,10 +212,10 @@ export function lockCommand(args, env) {
 
   const observations = observationsOf(report, meta, env, classes);
   const wentWell = report.wentWell.map((w) => ({
-    text: str(w.text),
+    text: mask(w.text),
     quote: isObj(w.quote) ? { time: w.quote.time, text: quoteText(w.quote.text) } : null,
   }));
-  const notChecked = report.notChecked.map(str);
+  const notChecked = report.notChecked.map((n) => mask(n));
   if (meta.harness === 'Claude Code') notChecked.push(CLAUDE_NOT_CHECKED);
   if (meta.skillVersion === null || meta.skillVersion === undefined) notChecked.push(UNKNOWN_VERSION_NOT_CHECKED);
   if (env.WORKFLOW_HOME) {
@@ -222,7 +230,7 @@ export function lockCommand(args, env) {
     if (notAsked.length) notChecked.push(`Not asked at the Recheck: ${notAsked.map((c) => c.id).join(', ')}.`);
   }
   const top = observations.length ? observations[0].impact : null;
-  const verdict = { word: top ? VERDICT_WORD[top] : 'clean', text: str(report.verdict) };
+  const verdict = { word: top ? VERDICT_WORD[top] : 'clean', text: mask(report.verdict) };
 
   const quotes = [...observations.flatMap((o) => o.quotes), ...wentWell.filter((w) => w.quote).map((w) => w.quote)];
   const masked = quotes.filter((q) => q.text.includes(SECRET_MARK)).length;
@@ -245,7 +253,8 @@ export function lockCommand(args, env) {
   const md = renderLocked({ observations, wentWell, notChecked, verdict });
   const sha256 = createHash('sha256').update(md).digest('hex');
   writeFileSync(mdFile, md);
-  writeFileSync(jsonFile, `${JSON.stringify({ sha256, observations, wentWell, notChecked, verdict, notices }, null, 2)}\n`);
+  const contentSha256 = contentHashOf({ observations, wentWell, notChecked, verdict, notices });
+  writeFileSync(jsonFile, `${JSON.stringify({ sha256, contentSha256, observations, wentWell, notChecked, verdict, notices }, null, 2)}\n`);
   return {
     lines: [`skill-review: report locked: ${mdFile}`, ...notices, `verdict: ${verdict.word}`],
     code: 0,

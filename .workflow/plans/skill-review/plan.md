@@ -2,16 +2,17 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: plan P10
-- Tests locked: `96394ed`
+- Next: review P10
+- Review pending: S21
+- Tests locked: `b1a5089`
 - Oracle: `tests/skill-review`
-- Phase base: `96394ed`
+- Phase base: `a6f059d`
 - Reconciled: `e31061caac975dab63d49a389b92cd0560d248e2`
 
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies, ADR 0001); node v25.9.0; no root `package.json`.
 - harness: `node --test --test-reporter=tap "tests/skill-review/*.test.mjs"` - drives the CLI `.github/tools/skill-review/bin/skill-review.mjs` as a child process against temp Home Repos, Project Repos, and fixture Conversation Logs; `.github/tools/workflow-core/support/harness.mjs` (`tempRepo`, `read`, `lines`, `files`) is the only shared test helper; runs
-- suite baseline: failing: `[R29-01]` glossary-alignment (54 Glossary terms over the 40 cap), `[R42-05]` home-repo-workflow (its fixture copies the live Glossary, whose `Retired by` lines name Sessions the fixture lacks), `[R47-03]` home-repo-workflow (README renamed `wf` to `pwf` in `a760c8f`, against home-repo-workflow R47); intermittent: `[R52-11]` skill-review (a random temp folder name can hold `k3`)
+- suite baseline: failing: `[R29-01]` glossary-alignment (54 Glossary terms over the 40 cap), `[R42-05]` home-repo-workflow (its fixture copies the live Glossary, whose `Retired by` lines name Sessions the fixture lacks), `[R47-03]` home-repo-workflow (README renamed `wf` to `pwf` in `a760c8f`, against home-repo-workflow R47); intermittent: `[R52-11]` skill-review (a random temp folder name can hold `k3`; P10 S01 retires it); with the three skipped, 821 of 821 pass
 - mutation: `unsupported for node - no mutation Language Add-on installed`
 - in place: flag-review design from P01-P06: CLI `prepare`, `slice`, `finish`, `commit`, `mark-changed`, `record-install`, `apply-*`, `undo*`; Review Record `format: 1` (`skill-review/review-record.json`); reusable modules `logs.mjs` (Conversation discovery by working folder), `uses.mjs` (skill-use spans), `records.mjs` (`classify`), `signals.mjs`, `handoffs.mjs`, `installs.mjs`, `commit.mjs`; `.github/skills/skill-review/SKILL.md` and `.github/skills/apply-observation/SKILL.md`; `pull-work` suggestion line (R66, unchanged)
 - in place from P07: CLI `pool [<skill>]` and `pick <skill> <answer>`; `review-record.mjs` (`readReviewRecord`, `format: 2`, in-memory `format: 1` upgrade); `pool.mjs` (`knownSkills`, `buildPools`, 15-minute running rule, `deep` exclusion, notices); `entries.mjs` (start, active minutes, tokens, opening request, Triage signals, `after:` Causes); `secrets.mjs` (`maskSecrets`: PEM, labelled values, prefixed keys); the pool file `{skill, entries, pool}`; `.gitignore` ignores `.claude/worktrees/`
@@ -27,20 +28,20 @@
 - Triage is script-only: fixed signals and fixed STE reasons (P07 S03); no model tokens before the pick.
 - The Deep Review runs as a dedicated reviewer agent on the strongest model, reading a CLI-rendered transcript (P08). Matching proposed `Cause` records to existing `C<nn>` IDs is done by the main session after the report is locked, never by the reviewer.
 - The Observation Review is script work on files in the input folder (P09): `recheck` and `recheck-lock` handle the answers; `observation-review` reads the locked files, the main session's `matches.json`, and the Developer's `changes.json`, and writes only `review-draft.json`. P10's approval writes that draft record to the Home Repo.
-- New scenario IDs continue after the P01-P06 IDs of the same requirement. Locked tests of the flag-review design stay until P10 retires them with `test-fix` cards.
+- New scenario IDs continue after the P01-P06 IDs of the same requirement. P10 S01 retires the locked tests of the flag-review design.
+- `approve <input folder>` is the only review command that writes the Home Repo. It writes exactly what `observation-review --pool <file>` drafted (`summary-draft.md`, `review-draft.json`), and refuses when the record or an input file changed since (`draft-hashes.json`). Pick facts stay in the pool file, never in the reviewer's inputs.
+- STE and privacy rewrites go in the input folder's `rewrites.json`; the locked report is never rewritten (P10 S09, S10).
+- `record.mjs` and the `apply-*` modules stay until P12.
 - Times on screen are local; tests run the CLI with `TZ=UTC` and `SKILL_REVIEW_NOW`.
 - Harness locations are overridable for tests with `SKILL_REVIEW_COPILOT_HOME` (default `~/.copilot`) and `SKILL_REVIEW_CLAUDE_HOME` (default `~/.claude`).
 
 ## Carry-forward
-- P10: the approval step writes `review-draft.json` `record` to the Home Repo, fills `deep.<skill>.<key>.path` with the Executive Summary path, and adds the draft Executive Summary to what `observation-review` shows (R77).
-- P10: the skill writes `matches.json` (main-session matching, with Fix type and reason) and `changes.json`, continues the same reviewer for the Recheck and follow-up questions, and records new `pending` Handoffs so the view can list their age (R55).
-- P10: Q-privacy must check record descriptions (Observation `description` is the reviewer's behavior text) for 8 or more consecutive Conversation Log words.
-- P10: `[R52-11]` (`p01-s03.test.mjs`) fails when the random temp folder name holds `k3`, because it scans every output line; retiring the `prepare` tests removes it.
-- P10: after the Developer moves a Recheck Observation to another Cause, the Recheck section still shows `<old id>: seen -> W<n>`; show what the answer now does (R77).
 - P10: the Known failures in phase headers read `owner outside this plan`, so `trace.mjs --skip-pattern` prints nothing; run the Gate with the header's `suite` pattern.
-- P12: `/fix-cause` replaces `mark-changed` and `apply-*`, which read only a `format: 1` record, so `apply-observation` stops working once P10 writes `format: 2`.
-- P10: the `Spend:` line (R75) sums the `skill-reviewer` tokens and minutes; the Executive Summary copies `locked-report.md` word for word, and its `## Notices` takes `locked-report.json` `notices`.
-- P10: when the skill wires `review-input`, harden the `--out` guard (P08 S11): replace a folder only when its `meta.json` parses with `conversation` and `skill` keys, not merely when a file of that name exists.
+- P11: before the setup is approved (it marks S1-S6 `deep`), the Developer runs the known-answer Deep Reviews of S5, S1, and the agent-model-pin `brain-storm` Conversation (R56, R75 examples, Q-recall, Q-false-alarms).
+- P12: `/fix-cause` replaces `mark-changed` and `apply-*`, which read only a `format: 1` record, so `apply-observation` stops working once the first P10 `approve` writes `format: 2`. Delete them with `record.mjs`, `apply.mjs`, `ledger.mjs`, `summary.mjs`, `observations.mjs`, `lifecycle.mjs`, and the P06 tests.
+- P11: `findHandoffs` counts only write touches, so a skill use that only committed an artifact yields no Handoff (R55 "wrote or committed").
+- P12: `view.mjs` imports `compareIds` from `observations.mjs`; move it before deleting that module.
+- P12: `approve.mjs`, `review-record.mjs`, `pick.mjs`, `pool.mjs`, `review-input.mjs`, and `installs.mjs` import from `record.mjs`; move those functions before deleting it.
 - P11-P12: setup and `/fix-cause` run in `Personal.Workflow`; each writes `source: <Personal.Workflow root>` into the Review Record, so `review-input` (`skill-version.mjs` `sourceRoot`) finds skill versions from other Project Repos.
 - P08-P12: the `pool` command's Conversation list is `buildPools` in `pool.mjs`; the per-Conversation facts are `conversationFacts` in `entries.mjs`; `pick` reads the pool file `{skill, entries, pool}`.
 - P10: retire the flag-review commands (`prepare`, `slice`, old `finish`), `record.mjs`, and their locked tests (R53, R62, and the old R52-R67 scenarios the redesign replaced) with `test-fix` cards of `Scope: assertion`.
@@ -60,6 +61,32 @@
 | P07 | Pick a Conversation from a skill's Pool | completed | R52 partial, R54 partial, R59 partial, R64 partial, R65, R67 partial, R74, Q-recognition partial | [phase-07](phase-07.md) |
 | P08 | Deep Review input and locked report | completed | R52 partial, R55 (which Handoffs, artifact version), R60 (blind sections, Verdict), R64 (quotes, mask edge forms), R67 partial, R75 (all but Spend), R76 (lock, quote lookup), R81, R82, Q-quote-accuracy | [phase-08](phase-08.md) |
 | P09 | Recheck, Observation Review, Cause lifecycle | completed | R55 (side and Miss Label tracing), R57, R58, R59 (chances), R61, R76 (questions, answers, quote check; the skill step is P10), R77 (draft and Developer changes; the approval write is P10), R83 | [phase-09](phase-09.md) |
-| P10 | Records, commit, skill wiring, flag-review retirement | planned | R52, R55, R56, R76, R77, R75 (Spend), R60, R61, R63, R64, R66, R67, Q-ste, Q-privacy, Q-cost-visibility, Q-offline, Q-recall, Q-false-alarms | |
+| P10 | Records, commit, skill wiring, flag-review retirement | gating | R52, R54, R55, R56, R57, R58, R59, R60, R61, R63, R64, R65, R66, R67, R75 (Spend), R76, R77, R83 (view), Q-ste, Q-privacy, Q-cost-visibility, Q-offline, Q-recall, Q-false-alarms | [phase-10](phase-10.md) |
 | P11 | One-time setup and targeted search | planned | R78, R79, R80, R84, Q-recognition (search) | |
 | P12 | /fix-cause | planned | R68, R69, R70, R71, R72, R73, Q-single-critical-path | |
+
+## P10 slices
+
+| # | Slice | Status |
+|---|-------|--------|
+| S01 | Retire the flag-review tests | completed |
+| S02 | Retire the flag-review commands | completed |
+| S03 | Mask secrets in all reviewer text | completed |
+| S04 | The pool file records the pick and the notices | completed |
+| S05 | Draft Executive Summary: header and locked sections | completed |
+| S06 | Draft Executive Summary: Recheck, record changes, notices | completed |
+| S07 | Spend of the reviewer | completed |
+| S08 | Draft Review Record view | completed |
+| S09 | Privacy check, masking, and rewrites of record text | completed |
+| S10 | STE check | completed |
+| S11 | approve writes and commits the records | completed |
+| S12 | approve records pending Handoffs | completed |
+| S13 | review-input replaces only its own folder | completed |
+| S14 | Wire the skill-review skill | completed |
+| S15 | One full run, end to end | completed |
+| S16 | Older rejection tests allow the new drafts to be removed | completed |
+| S17 | The privacy test expects the current dismissed line | completed |
+| S18 | Every written text is privacy-checked and masked | completed |
+| S19 | Only the locked report and the shown draft are written | completed |
+| S20 | The Review Record hash covers what the run read | completed |
+| S21 | Nothing reaches a record without the last checks | completed |

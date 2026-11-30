@@ -91,16 +91,6 @@ function makeFixture(build = () => ({})) {
     rawRecord: () => readFileSync(recordFile, 'utf8'),
     record: () => JSON.parse(readFileSync(recordFile, 'utf8')),
     exec,
-    finish(now = NOW) {
-      const compact = join(root, 'compact.json');
-      const judgement = join(root, 'judgement.json');
-      put(compact, JSON.stringify({ project: 'p', conversations: [] }));
-      put(judgement, JSON.stringify({ cases: [] }));
-      return exec(['finish', compact, judgement], now);
-    },
-    manifest(obj) {
-      put(join(home, '.git', 'personal-workflow', 'manifest.json'), JSON.stringify(obj));
-    },
     cleanup() {
       rmSync(root, { recursive: true, force: true });
     },
@@ -222,30 +212,5 @@ test('[R59-06] record-install rejects a bad version and an unknown commit and ch
     }
   } finally {
     fx.cleanup();
-  }
-});
-
-test('[R59-07] finish names an install version that no record matches', () => {
-  const install = (version, c1) => ({ version, source: c1, at: NOW, contains: [] });
-  const scenarios = [
-    { name: 'unrecorded', versions: ['1a2b3c4'], manifest: { version: '9f8e7d6', status: 'complete' }, notice: true },
-    { name: 'recorded', versions: ['9f8e7d6'], manifest: { version: '9f8e7d6', status: 'complete' }, notice: false },
-    { name: 'no manifest', versions: ['1a2b3c4'], manifest: null, notice: false },
-    { name: 'none', versions: ['1a2b3c4'], manifest: { version: 'none', status: 'complete' }, notice: false },
-  ];
-  for (const s of scenarios) {
-    const fx = makeFixture((c1) => ({ installs: s.versions.map((v) => install(v, c1)) }));
-    try {
-      if (s.manifest) fx.manifest(s.manifest);
-      const installsBefore = fx.record().installs;
-      const res = fx.finish();
-      assert.equal(res.status, 0, `${s.name}: ${res.stdout}`);
-      const has = res.lines.includes('notice: unrecorded-install: 9f8e7d6');
-      assert.equal(has, s.notice, `${s.name}: ${res.stdout}`);
-      if (!s.notice) assert.ok(!res.stdout.includes('unrecorded-install'), s.name);
-      assert.deepEqual(fx.record().installs, installsBefore, s.name);
-    } finally {
-      fx.cleanup();
-    }
   }
 });

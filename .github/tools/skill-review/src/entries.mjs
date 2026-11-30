@@ -91,7 +91,7 @@ function isTypedClaudeUser(rec) {
   return typeof content === 'string' || Array.isArray(content);
 }
 
-function openingRequest(conv, use) {
+export function openingRequest(conv, use) {
   if (conv.harness === 'Claude Code') {
     for (let n = use.start; n <= conv.lines.length; n++) {
       const rec = parseLine(conv.lines[n - 1]);

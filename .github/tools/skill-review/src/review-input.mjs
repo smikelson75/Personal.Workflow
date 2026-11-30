@@ -89,6 +89,19 @@ function handoffAreas({ root, record, home, handoffs }) {
   return sections;
 }
 
+// True when <dir> holds a meta.json that parses to an object whose conversation and skill are strings.
+function isEarlierReviewInput(dir) {
+  const file = join(dir, 'meta.json');
+  if (!existsSync(file)) return false;
+  let meta;
+  try {
+    meta = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    return false;
+  }
+  return meta !== null && typeof meta === 'object' && typeof meta.conversation === 'string' && typeof meta.skill === 'string';
+}
+
 // `review-input <skill> <copilot|claude> <Conversation ID> [--out <dir>]`: writes the Deep Review input folder.
 export function reviewInputCommand(args, env, cwd) {
   const { positional, outDir: outArg } = parseArgs(args);
@@ -156,14 +169,15 @@ export function reviewInputCommand(args, env, cwd) {
     skillVersion: versioned ? versioned.version : null,
     logFiles,
     handoffs: handoffs.map(({ writingSkill, artifact, commit }) => ({ writingSkill, artifact, commit })),
+    createdAt: new Date(env.SKILL_REVIEW_NOW || Date.now()).toISOString(),
   };
 
   const outDir = resolve(outArg ?? join(tmpdir(), `skill-review-input-${basename(projectRoot)}-${skill}`));
-  // Replace only a folder this command made (it holds meta.json); never delete anything else.
+  // Replace only a folder this command made earlier; never delete anything else.
   if (existsSync(outDir)) {
     if (!statSync(outDir).isDirectory()) return fail('out-not-empty', outDir);
     const empty = readdirSync(outDir).length === 0;
-    if (!empty && !existsSync(join(outDir, 'meta.json'))) return fail('out-not-empty', outDir);
+    if (!empty && !isEarlierReviewInput(outDir)) return fail('out-not-empty', outDir);
     rmSync(outDir, { recursive: true, force: true });
   }
   mkdirSync(outDir, { recursive: true });

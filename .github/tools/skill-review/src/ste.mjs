@@ -1,52 +1,118 @@
-import { compareIds } from './observations.mjs';
-// Simplified Technical English limits for the sentences a run writes.
-const ENTRY_MAX_SENTENCES = 3;
-const PARAGRAPH_MAX_SENTENCES = 6;
-const NEXT_MAX_WORDS = 20;
-const OTHER_MAX_WORDS = 25;
+// The STE check (Simplified Technical English limits) of the text an Observation Review shows and records. Pure:
+// it reads the locked report, the Review Record, and the Developer's changes, and returns what fails. Locked text
+// is never rewritten; the S09 record text of new or changed entries and the Developer's reasons can be rewritten by
+// rewrites.json.
+import { maskSecrets } from './secrets.mjs';
 
-// Splits text after each `.`, `!`, or `?` that is followed by whitespace or the end of the text.
-export function sentences(text) {
-  return String(text ?? '')
-    .trim()
+export const STE_REWRITES = 3;
+export const STE_SKILL = 'skill-review';
+export const STE_STEP = 'STE check';
+export const STE_SENTENCE = 'The run does not keep its text within the STE limits.';
+export const STE_BEHAVIOR = 'The run wrote text that failed the STE check.';
+export const STE_OUTCOME = {
+  impact: 'Low',
+  outcome: 'Some review text is hard to read.',
+  reason: 'A wording rule was broken with no other effect.',
+};
+export const STE_FIX = { fixType: 'clarified rule', fixReason: 'A check already finds the failure.' };
+
+const WORDS = 25;
+const SHORT_WORDS = 20;
+const SENTENCES = 6;
+const SHORT_SENTENCES = 3;
+
+// The sentences of a text once its quoted "..." text is removed; each is split after `.`, `!`, or `?`.
+export function sentencesOf(text) {
+  const plain = text.replace(/"[^"]*"/g, ' ').trim();
+  if (plain === '') return [];
+  return plain
     .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
     .filter((s) => s !== '');
 }
 
-// Whitespace-separated tokens in a sentence.
-export function wordCount(sentence) {
-  return sentence.split(/\s+/).filter((w) => w !== '').length;
+// The words of one sentence, split on whitespace.
+export const wordsIn = (sentence) => sentence.split(/\s+/).filter((w) => w !== '').length;
+
+// Every failure of one text field as {where, rewritable, kind, count, limit, text}: one `sentences` failure when the
+// field has too many sentences, and one `words` failure for each sentence with too many words.
+function failuresOf(where, rewritable, text, words, sentences) {
+  if (typeof text !== 'string') return [];
+  const list = sentencesOf(text);
+  const out = [];
+  if (list.length > sentences) out.push({ where, rewritable, kind: 'sentences', count: list.length, limit: sentences, text });
+  for (const s of list) {
+    const n = wordsIn(s);
+    if (n > words) out.push({ where, rewritable, kind: 'words', count: n, limit: words, text: s });
+  }
+  return out;
 }
 
-const byId = (a, b) => compareIds(a.id, b.id);
+// The new or changed entries of one list, compared with the stored list by ID.
+function changedEntries(list, stored) {
+  const before = new Map((stored ?? []).map((e) => [e.id, JSON.stringify(e)]));
+  return (list ?? []).filter((e) => before.get(e.id) !== JSON.stringify(e));
+}
 
-// Failure lines for the Observations this run created (`new` events), in ID order.
-// An Observation listed in ## Next (confirmed, part change) has the lower word limit.
-export function steFailures(record, observationLines) {
-  const created = new Set();
-  for (const line of observationLines ?? []) {
-    const m = /^observation: (\S+) new$/.exec(line);
-    if (m) created.add(m[1]);
-  }
-  const lines = [];
-  const observations = (record.observations ?? []).filter((o) => created.has(o.id)).sort(byId);
-  for (const o of observations) {
-    const max = o.state === 'confirmed' && o.outcome === 'part change' ? NEXT_MAX_WORDS : OTHER_MAX_WORDS;
-    const description = sentences(o.description);
-    description.forEach((s, i) => {
-      const words = wordCount(s);
-      if (words > max) lines.push(`ste: ${o.id} sentence ${i + 1} has ${words} words (max ${max})`);
+// Every failing STE field as {where, rewritable, kind, count, limit, text}. `locked` is locked-report.json; `record`
+// is the rewritten and masked draft Review Record; `stored` is the Review Record before the review; `changes` is the
+// Developer's changes.json or null.
+export function steProblems({ locked, record, stored, changes }) {
+  const problems = [];
+  const add = (where, rewritable, text, words, sentences) => {
+    problems.push(...failuresOf(where, rewritable, text, words, sentences));
+  };
+
+  for (const [i, o] of (locked.observations ?? []).entries()) {
+    const id = o.id ?? `W${i + 1}`;
+    add(`${id} behavior`, false, o.behavior, WORDS, SHORT_SENTENCES);
+    (o.outcomes ?? []).forEach((out, k) => {
+      add(`${id} outcomes.${k + 1}.outcome`, false, out?.outcome, WORDS, SENTENCES);
+      add(`${id} outcomes.${k + 1}.reason`, false, out?.reason, SHORT_WORDS, SENTENCES);
     });
-    if (description.length > ENTRY_MAX_SENTENCES) {
-      lines.push(`ste: ${o.id} entry has ${description.length} sentences (max ${ENTRY_MAX_SENTENCES})`);
-    }
-    if (description.length > PARAGRAPH_MAX_SENTENCES) {
-      lines.push(`ste: ${o.id} paragraph has ${description.length} sentences (max ${PARAGRAPH_MAX_SENTENCES})`);
-    }
-    sentences(o.fixReason).forEach((s, i) => {
-      const words = wordCount(s);
-      if (words > max) lines.push(`ste: ${o.id} fix reason sentence ${i + 1} has ${words} words (max ${max})`);
+    add(`${id} rule.rule`, false, o.rule?.rule, WORDS, SENTENCES);
+    (o.causes ?? []).forEach((c, k) => add(`${id} causes.${k + 1}.sentence`, false, c?.sentence, WORDS, SENTENCES));
+    add(`${id} change`, false, o.change, SHORT_WORDS, SENTENCES);
+  }
+  (locked.wentWell ?? []).forEach((w, i) => add(`wentWell ${i + 1} text`, false, w?.text, WORDS, SENTENCES));
+  (locked.notChecked ?? []).forEach((n, i) => add(`notChecked ${i + 1}`, false, n, WORDS, SENTENCES));
+  add('verdict text', false, locked.verdict?.text, WORDS, SHORT_SENTENCES);
+
+  // The S09 record text fields of new or changed entries; `name` is not checked.
+  for (const o of changedEntries(record.observations, stored.observations)) {
+    add(`${o.id} description`, true, o.description, WORDS, SHORT_SENTENCES);
+    (o.outcomes ?? []).forEach((out, k) => {
+      add(`${o.id} outcomes.${k + 1}.outcome`, true, out?.outcome, WORDS, SENTENCES);
+      add(`${o.id} outcomes.${k + 1}.reason`, true, out?.reason, SHORT_WORDS, SENTENCES);
     });
   }
-  return lines;
+  for (const c of changedEntries(record.causes, stored.causes)) {
+    add(`${c.id} description`, true, c.description, WORDS, SENTENCES);
+    add(`${c.id} outcomeReason`, true, c.outcomeReason, WORDS, SENTENCES);
+    add(`${c.id} fixReason`, true, c.fixReason, WORDS, SENTENCES);
+  }
+
+  for (const name of ['observations', 'recheck']) {
+    const group = changes?.[name];
+    if (!group || typeof group !== 'object') continue;
+    for (const [key, change] of Object.entries(group)) {
+      if (typeof change?.reason === 'string') {
+        add(`changes ${key} reason`, true, maskSecrets(change.reason).text, WORDS, SENTENCES);
+      }
+    }
+  }
+  return problems;
+}
+
+// The notice line for the failing STE fields, or none. `n` counts the over-long sentences and the fields with too
+// many sentences; the same text failing twice (a record copy of failing locked text) counts once.
+export function steNotice(problems) {
+  const longSentences = new Set();
+  const manySentences = new Set();
+  for (const p of problems) {
+    if (p.kind === 'words') longSentences.add(`${p.limit}|${p.text}`);
+    else manySentences.add(`${p.limit}|${p.text}`);
+  }
+  const n = longSentences.size + manySentences.size;
+  return n === 0 ? [] : [`STE check failed: ${n} sentences`];
 }
