@@ -1,12 +1,20 @@
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
-import { gitToplevel, nowOf } from './pool.mjs';
-import { homeFor } from './record.mjs';
+import { fileHash } from './approve.mjs';
+import { localTime } from './entries.mjs';
+import { CLAUDE_TYPES, COPILOT_TYPES, findClaudeConversations, findCopilotConversations } from './logs.mjs';
+import { gitToplevel, nowOf, unrecordedInstall } from './pool.mjs';
+import { homeFor, recordPath } from './record.mjs';
 import { readReviewRecord } from './review-record.mjs';
+import { matchReviews, reviewProblem } from './setup-match.mjs';
+import { unknownRecords } from './uses.mjs';
 
 export const HAND_REVIEWS = 'docs/research/incubate-session-review.md';
 const USAGE = 'skill-review setup-input [--out <dir>]';
+const DRAFT_USAGE = 'skill-review setup-draft <setup folder>';
+const LISTS = ['reviews', 'causes', 'observations', 'notProposed'];
 
 function fail(category, detail) {
   return { lines: [`skill-review failed: ${category}: ${detail}`], code: 1 };
@@ -33,6 +41,10 @@ function setupChecks(env, cwd) {
   if (record.setup) return { result: { lines: ['skill-review: setup already done'], code: 0 } };
   if (!existsSync(join(projectRoot, HAND_REVIEWS))) return { result: fail('hand-reviews-missing', HAND_REVIEWS) };
   return { home, record, projectRoot };
+}
+
+function invalid(where, problem) {
+  return { lines: [`skill-review: review-invalid: ${where}: ${problem}`], code: 1 };
 }
 
 // True when <dir> holds the meta.json an earlier setup-input wrote.
@@ -70,4 +82,118 @@ export function setupInputCommand(args, env, cwd) {
   writeFileSync(join(outDir, 'meta.json'), `${JSON.stringify(meta, null, 2)}\n`);
 
   return { lines: [`skill-review: setup folder: ${outDir}`, `skill-review: read: ${HAND_REVIEWS}`], code: 0 };
+}
+
+const sha256 = (text) => createHash('sha256').update(text).digest('hex');
+
+// The checked findings.json, or {failure}.
+function readFindings(file, document) {
+  if (!existsSync(file)) return { failure: fail('input-missing', file) };
+  let findings;
+  try {
+    findings = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    return { failure: invalid('findings.json', 'not JSON') };
+  }
+  for (const list of LISTS) {
+    if (!Array.isArray(findings?.[list])) return { failure: invalid(`findings.json ${list}`, 'needs a list') };
+  }
+  const bad = reviewProblem(findings.reviews, document);
+  if (bad) return { failure: invalid(`findings.json ${bad.where}`, bad.problem) };
+  return { findings };
+}
+
+// Every local Conversation Log of both Harnesses, whatever folder it ran in.
+function allConversations(env) {
+  const copilot = findCopilotConversations(env.SKILL_REVIEW_COPILOT_HOME || join(homedir(), '.copilot'), null);
+  const claude = findClaudeConversations(env.SKILL_REVIEW_CLAUDE_HOME || join(homedir(), '.claude'), null);
+  return { copilot, claude };
+}
+
+// Notices name an unrecorded install, a Harness with no log, and unknown records of matched logs.
+function noticeLines({ home, record, logs, matched }) {
+  const lines = [];
+  const version = unrecordedInstall(home, record);
+  if (version) lines.push(`notice: unrecorded-install: ${version}`);
+  if (!logs.copilot.length) lines.push('notice: no-conversation-log: Copilot CLI');
+  if (!logs.claude.length) lines.push('notice: no-conversation-log: Claude Code');
+  for (const { conv } of matched) {
+    for (const u of unknownRecords(conv, conv.harness === 'Copilot CLI' ? COPILOT_TYPES : CLAUDE_TYPES)) {
+      lines.push(`notice: unknown-record: ${conv.harness} ${conv.id} line ${u.line}: type "${u.type}"`);
+    }
+  }
+  return lines;
+}
+
+// Adds the `deep` mark of every matched review to the draft record; an existing mark stays as it is.
+function markDeep(draft, matched, today) {
+  const lines = [];
+  for (const { review, conv, key } of matched) {
+    const marks = ((draft.deep ??= {}).incubate ??= {});
+    if (marks[key]) {
+      lines.push(`deep mark kept: ${review.label} ${conv.harness} ${conv.id}`);
+      continue;
+    }
+    const mark = { date: review.date ?? today, path: `${HAND_REVIEWS}#${review.heading}` };
+    marks[key] = mark;
+    lines.push(`deep mark: ${review.label} ${conv.harness} ${conv.id} ${mark.date} ${mark.path}`);
+  }
+  return lines;
+}
+
+// Drops the flag-review state from the draft record: its Observations and reviewed lines go, and every
+// Handoff it reviewed (one with no `conversation` field) is pending again.
+function removeFlagReview(draft) {
+  const lines = [];
+  for (const o of draft.legacy?.observations ?? []) lines.push(`remove: ${o.id}`);
+  for (const [key, skills] of Object.entries(draft.legacy?.conversations ?? {})) {
+    for (const skill of Object.keys(skills)) lines.push(`remove: reviewed state ${key} ${skill}`);
+  }
+  delete draft.legacy;
+  for (const handoff of draft.handoffs ?? []) {
+    if (handoff.state !== 'reviewed' || handoff.conversation) continue;
+    handoff.state = 'pending';
+    delete handoff.reviewedAt;
+    lines.push(`pending again: ${handoff.id}`);
+  }
+  return lines;
+}
+
+// `setup-draft <setup folder>`: matches the hand reviews to Conversations and writes only
+// `setup-draft.json`: the record setup would write, and the hashes of what it was made from.
+export function setupDraftCommand(args, env, cwd) {
+  if (args.length !== 1) return fail('usage', DRAFT_USAGE);
+  const checked = setupChecks(env, cwd);
+  if (checked.result) return checked.result;
+  const { home, record, projectRoot } = checked;
+  const dir = resolve(args[0]);
+  if (!isEarlierSetup(dir)) return fail('input-missing', join(dir, 'meta.json'));
+  // An earlier draft must never outlive a run that refuses.
+  const draftFile = join(dir, 'setup-draft.json');
+  rmSync(draftFile, { force: true });
+
+  // Hashed before reading, so that a change during this run makes setup-approve refuse the draft.
+  const documentFile = join(projectRoot, HAND_REVIEWS);
+  const findingsFile = join(dir, 'findings.json');
+  const hashes = { record: fileHash(recordPath(home)), findings: fileHash(findingsFile), document: fileHash(documentFile) };
+  const { findings, failure } = readFindings(findingsFile, readFileSync(documentFile, 'utf8'));
+  if (failure) return failure;
+
+  const logs = allConversations(env);
+  const matches = matchReviews(findings.reviews, [...logs.copilot, ...logs.claude]);
+  const matched = matches.filter((m) => m.conv);
+  const now = nowOf(env);
+  const draft = structuredClone(record);
+
+  const lines = noticeLines({ home, record, logs, matched });
+  lines.push(...markDeep(draft, matched, localTime(now).slice(0, 10)));
+  for (const m of matches.filter((x) => !x.conv)) lines.push(`unmatched: ${m.review.heading}: ${m.reason}`);
+  lines.push(...removeFlagReview(draft));
+  draft.setup = { at: new Date(now).toISOString(), file: HAND_REVIEWS };
+  draft.source = projectRoot;
+
+  hashes.draft = sha256(JSON.stringify(draft));
+  writeFileSync(draftFile, `${JSON.stringify({ record: draft, hashes }, null, 2)}\n`);
+  lines.push(`skill-review: setup draft: ${draftFile}`);
+  return { lines, code: 0 };
 }

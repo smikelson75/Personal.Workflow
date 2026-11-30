@@ -70,7 +70,7 @@ function readJson(file) {
 }
 
 // The Home Repo's manifest version when no install records it, else null. Unreadable manifests are ignored.
-function unrecordedInstall(home, record) {
+export function unrecordedInstall(home, record) {
   const file = join(home, '.git', 'personal-workflow', 'manifest.json');
   if (!existsSync(file)) return null;
   const version = readJson(file)?.version;
