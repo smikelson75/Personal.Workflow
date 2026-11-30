@@ -2,9 +2,9 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: phase review P12
+- Next: P12 S17
 - Review pending: S17, S18
-- Tests locked: `3bf67d3`
+- Tests locked: `485e6dc`
 - Oracle: `tests/skill-review`
 - Phase base: `8bf6fdc`
 - Reconciled: `0f0b7afe3f0b4c3bef500708cad7ae31477416b6`
@@ -20,7 +20,7 @@
 - in place from P09: CLI `recheck <dir>`, `recheck-lock <dir>`, and `observation-review <dir>` (reads `matches.json` and optional `changes.json`, writes only `review-draft.json`); `classify.mjs` (health kinds, Miss Labels, sides; used by `lock`), `areas.mjs` (`areas.md` from `review-input`), `recheck.mjs` (`selectRecheck`), `causes.mjs` (pure `reviewRecord` lifecycle, `installedAt`), `changes.mjs` (Developer changes), `review.mjs`; the Review Record `format: 2` Observation and Cause layout (phase-09 S06); `record-install` writes `format: 1` and `format: 2`; agent `skill-reviewer` classifies, answers the Recheck, and answers follow-up questions
 - in place from P10: the flag-review commands `prepare`, `slice`, `finish`, and `commit` and their tests are retired; CLI `observation-review <dir> --pool <file>` writes `summary-draft.md` (header, locked sections, Recheck, record changes, notices, reviewer Spend), the draft Review Record view, `review-draft.json`, and `draft-hashes.json`; `approve <dir>` writes the Executive Summary, `review-record.json`, and `ledger.md` to the Home Repo, marks the Conversation `deep`, records pending Handoffs, and commits only those files; privacy and STE checks with `rewrites.json`; `secrets.mjs` `maskLines` (per-line masking, escaped, multi-line, and triple-quoted values) used by every composed-text write and by `renderTranscript`; `review-input` replaces only its own folder; the `skill-review` skill runs the whole flow
 - in place from P11: CLI `setup-input`, `setup-draft`, and `setup-approve` (`setup.mjs`, `setup-match.mjs`, `setup-record.mjs`; writes the Review Record and `ledger.md` only), `search-input` and `search-show` (`search.mjs`, `search-rules.md`; failure line `search-missing`); `pick` and `observation-review` handle `Picked from: search` and the search spend; a commit-only skill use is a Handoff writing end (`handoffs.mjs`); the `skill-review` skill sections 8 (targeted search) and 9 (setup)
-- in place from P12 S01-S13: the apply flow is retired (`home.mjs` and `ids.mjs` hold the shared functions); CLI `fix-list` (`fix.mjs`: `fixPreflight`, `fixFail`, `offeredCauses`), `fix-plan` (`fix-plan.mjs`: `readFixPlan`, `subjectOf`), `fix-commit`, `fix-finish` (`installAndCommit`), `fix-undo-check`, and `fix-undo`; `.github/skills/fix-cause/SKILL.md`; each `Observation` stores its `change` sentence, and setup requires it
+- in place from P12 S01-S16: the apply flow is retired (`home.mjs` and `ids.mjs` hold the shared functions); CLI `fix-list` (`fix.mjs`: `fixPreflight`, `fixFail`, `offeredCauses`), `fix-plan` (`fix-plan.mjs`: `readFixPlan`, `subjectOf`), `fix-commit`, `fix-finish` (`installAndCommit`), `fix-undo-check`, and `fix-undo`; `.github/skills/fix-cause/SKILL.md`; each `Observation` stores its `change` sentence, and setup requires it
 - Harness limits: Claude Code Conversation Logs hold no resume record, so `resumed` shows for Copilot CLI only (`session.resume`); Claude Code subagents live in `<log folder>/<Conversation ID>/subagents/agent-*.jsonl`; Claude Code replies repeat per content block and count once per `message.id`.
 - gap to spec: R58 partial, R61 partial, R64 partial, R75 partial, R78 partial, Q-single-critical-path, Q-recognition partial
 - reworked by the spec change (old scenarios pass; the new rules are not built): R68, R69, R70, R71, R72, R73
@@ -86,5 +86,5 @@
 | S14 | fix-cause asks for picks and shows the full Checkpoint | completed |
 | S15 | Refuse plan text and paths that break the commit or the restore | completed |
 | S16 | fix-commit keeps records written while the checks run | completed |
-| S17 | A Cause that changes mid-run leaves the other picks working | planned |
-| S18 | Refuse a line break in a plan file path | planned |
+| S17 | A Cause that changes mid-run leaves the other picks working | ready |
+| S18 | Refuse a line break in a plan file path | ready |
