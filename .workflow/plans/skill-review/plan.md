@@ -2,7 +2,7 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: P12 S17
+- Next: P12 S18
 - Review pending: S17, S18
 - Tests locked: `485e6dc`
 - Oracle: `tests/skill-review`
@@ -86,5 +86,5 @@
 | S14 | fix-cause asks for picks and shows the full Checkpoint | completed |
 | S15 | Refuse plan text and paths that break the commit or the restore | completed |
 | S16 | fix-commit keeps records written while the checks run | completed |
-| S17 | A Cause that changes mid-run leaves the other picks working | ready |
+| S17 | A Cause that changes mid-run leaves the other picks working | completed |
 | S18 | Refuse a line break in a plan file path | ready |
