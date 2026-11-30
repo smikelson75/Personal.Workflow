@@ -9,6 +9,7 @@ import { privacyProblems } from './privacy.mjs';
 import { sentencesOf, wordsIn } from './ste.mjs';
 
 const IMPACTS = ['Critical', 'High', 'Medium', 'Low'];
+const MATCH_FIELDS = ['outcome', 'outcomeReason', 'fixType', 'fixReason'];
 const DISMISS_REASONS = ['model habit', 'Harness limit'];
 const CHANGE = /^[0-9a-f]{7,40}$/;
 const CLOCK_WINDOW_MS = 60 * 1000;
@@ -146,7 +147,12 @@ function clockOf(iso) {
 function openCause(draft, { c, n }, touched) {
   if (given(c.match)) {
     const cause = draft.causes.find((x) => x.id === c.match);
-    if (!touched.has(cause.id)) touched.set(cause.id, { cause, before: cause.state, isNew: false, c, n });
+    if (!touched.has(cause.id)) {
+      for (const field of MATCH_FIELDS) {
+        if (given(c[field])) cause[field] = c[field];
+      }
+      touched.set(cause.id, { cause, before: cause.state, isNew: false, c, n });
+    }
     return touched.get(cause.id);
   }
   const cause = newCause(idText('C', draft.nextCause), c, c);
@@ -163,12 +169,17 @@ function settleCause(draft, t, projectRoot) {
   const observations = (cause.observations ?? []).map((id) => draft.observations.find((o) => o.id === id)).filter(Boolean);
   const critical = observations.some((o) => o.impact === 'Critical');
   cause.impact = observations.map((o) => o.impact).reduce(higherImpact, null);
+  const act = given(c.dismiss) ? 'dismiss' : given(c.change) ? 'change' : null;
+  if (act && !['new', 'watching', 'confirmed'].includes(t.before)) {
+    const article = /^[aeiou]/.test(t.before) ? 'an' : 'a';
+    return { problem: { where: `causes.${n}.${act}`, problem: `cannot ${act} ${article} ${t.before} Cause` } };
+  }
   let why = null;
-  if (isNew && given(c.dismiss)) {
+  if (given(c.dismiss)) {
     cause.state = 'dismissed';
     cause.dismissed = { reason: c.dismiss.reason, name: c.dismiss.name };
     why = `${c.dismiss.reason}: ${c.dismiss.name}`;
-  } else if (isNew && given(c.change)) {
+  } else if (given(c.change)) {
     cause.state = 'changed';
     cause.changeCommit = c.change.slice(0, 7);
     cause.trackerCommitAt = commitTime(projectRoot, c.change);

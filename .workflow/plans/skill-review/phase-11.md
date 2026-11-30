@@ -360,7 +360,7 @@
 - **Goal:** a cause entry that matches a stored `Cause` gives it its outcome and fix fields, and its `dismiss` or `change` is applied or refused, never ignored.
 - **Depends on:** S11
 - **Tier:** delegate - mirrors `giveFields` and `dismissCause`
-- **Review:** required - parses model-written input, changes a persisted format
+- **Review:** required - test literal in product code
 - **Scenarios:** `setup-draft <dir>`; the record holds `C04` with one Medium `Observation` `O13`; one cause entry has `match` `C04` and one Medium finding
   - R78-40: Given a watching `part change` `C04` with no `fixType` and no `fixReason`, and an entry that gives both, then `C04` is `confirmed`, holds both, keeps its description, and stdout holds `- C04 watching -> confirmed (2 Observations)`
   - R78-41: Given a watching `C04` and an entry with `dismiss` `{reason: "model habit", name: "gemini-4-neon"}`, then `C04` is `dismissed` with both values, counts the new Observation, and stdout holds `- C04 watching -> dismissed (model habit: gemini-4-neon)`
