@@ -284,7 +284,7 @@
 - **Goal:** a writing-skill use that only committed an artifact counts as its writing end.
 - **Depends on:** none
 - **Tier:** delegate - one new touch source in `handoffs.mjs`
-- **Review:** required - spawns git and parses shell commands from logs
+- **Review:** required - test literal in product code
 - **Scenarios:** `<proj>` holds a graduated incubation committed at time T; no log record writes it with an edit tool; a later `brain-storm` Conversation reads it
   - R55-68: Given a Copilot `incubate` use with a `powershell` `git commit -m x` call 1 second before T, when `review-input brain-storm` runs for the reader, then `meta.json` `handoffs` lists the incubation
   - R55-69: Given a Claude Code `incubate` use with a `Bash` call `git add f && git commit -m x` before T, then the same

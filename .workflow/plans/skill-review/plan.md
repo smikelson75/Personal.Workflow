@@ -2,7 +2,7 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: P11 S02; running S09
+- Next: P11 S02
 - Tests locked: `2adbe3f`
 - Oracle: `tests/skill-review`
 - Phase base: `2adbe3f`
@@ -77,5 +77,5 @@
 | S06 | search-input writes the Conversations to compare | ready |
 | S07 | search-show lists the candidates and the search spend | ready |
 | S08 | A search pick continues the run and counts the search spend | ready |
-| S09 | A commit-only skill use is a Handoff writing end | ready |
+| S09 | A commit-only skill use is a Handoff writing end | completed |
 | S10 | Wire setup and targeted search into the skill | ready |

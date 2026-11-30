@@ -64,16 +64,60 @@ function compareEnd(a, b) {
   return a.conversation < b.conversation ? -1 : a.conversation > b.conversation ? 1 : 0;
 }
 
+const COMMIT_COMMAND = /\bgit\b[^\n;&|]*\bcommit\b/;
+const COMMIT_BEFORE_MS = 2000;
+const COMMIT_AFTER_MS = 120000;
+const SHELL_TOOLS_COPILOT = new Set(['powershell', 'bash', 'shell']);
+const SHELL_TOOLS_CLAUDE = new Set(['Bash', 'PowerShell']);
+
+// The shell command strings a record launched, in either harness's shape.
+function shellCommands(rec) {
+  const out = [];
+  if (rec.type === 'tool.execution_start' && SHELL_TOOLS_COPILOT.has(rec.data?.toolName)) {
+    if (typeof rec.data?.arguments?.command === 'string') out.push(rec.data.arguments.command);
+  }
+  if (rec.type === 'assistant' && Array.isArray(rec.message?.content)) {
+    for (const block of rec.message.content) {
+      if (block?.type === 'tool_use' && SHELL_TOOLS_CLAUDE.has(block.name) && typeof block.input?.command === 'string') {
+        out.push(block.input.command);
+      }
+    }
+  }
+  return out;
+}
+
+// Committer times (ms) of commits touching the artifact; empty when git fails.
+function commitTimesOf(projectRoot, artifact) {
+  const listing = gitOut(projectRoot, ['log', '--all', '--format=%cI', '--', artifact]);
+  if (listing === null) return [];
+  return listing
+    .split('\n')
+    .map((l) => Date.parse(l.trim()))
+    .filter((ms) => !Number.isNaN(ms));
+}
+
 // Touches of `art` inside uses of `skill`: write true for writes, false for reads.
+// A write also includes a shell record holding a commit call near a commit of the artifact.
 function touchesIn({ projectRoot, uses, skill, art, write }) {
   const found = [];
+  let commits = null;
+  const committedNear = (ms) => {
+    if (commits === null) commits = commitTimesOf(projectRoot, art.artifact);
+    return commits.some((c) => c >= ms - COMMIT_BEFORE_MS && c <= ms + COMMIT_AFTER_MS);
+  };
   for (const { conv, use } of uses) {
     if (use.skill !== skill) continue;
     for (let line = use.start; line <= use.end; line++) {
       const rec = parseLine(conv.lines[line - 1]);
       if (!rec || typeof rec.timestamp !== 'string' || !rec.timestamp) continue;
       const { touches } = classify(rec, conv.harness);
-      if (touches.some((t) => Boolean(t.write) === write && matchesArtifact(projectRoot, t.path, art))) {
+      let hit = touches.some((t) => Boolean(t.write) === write && matchesArtifact(projectRoot, t.path, art));
+      if (!hit && write) {
+        const ms = Date.parse(rec.timestamp);
+        const commitCall = shellCommands(rec).some((cmd) => COMMIT_COMMAND.test(cmd));
+        hit = commitCall && !Number.isNaN(ms) && committedNear(ms);
+      }
+      if (hit) {
         found.push({
           timestamp: rec.timestamp,
           harness: conv.harness,
