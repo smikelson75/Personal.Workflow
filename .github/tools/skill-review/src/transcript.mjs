@@ -2,7 +2,7 @@ import { basename } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { parseLine, splitLines } from './logs.mjs';
 import { classify } from './records.mjs';
-import { maskSecrets } from './secrets.mjs';
+import { maskLines } from './secrets.mjs';
 
 function str(v) {
   return typeof v === 'string' ? v : '';
@@ -125,5 +125,5 @@ export function renderTranscript(files, harness) {
       for (const item of transcriptLines(rec, harness, seen)) out.push(`${stamp} ${item}`);
     });
   });
-  return { text: maskSecrets(`${out.join('\n')}\n`).text, records };
+  return { text: maskLines(`${out.join('\n')}\n`).text, records };
 }

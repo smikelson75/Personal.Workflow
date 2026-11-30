@@ -664,7 +664,7 @@
 - **Goal:** the secret check keeps every transcript record, masks escaped and triple-quoted secrets, and leaves an empty quoted value unchanged.
 - **Depends on:** none
 - **Tier:** delegate - three pinned pattern changes and one call site
-- **Review:** required - security protection
+- **Review:** required - security protection; test literal in product code
 - **Scenarios:** `<V>` is `abcd1234efgh5678`; lock scenarios use fixture `<F>` of S05 with the value in a report `behavior`
   - R75-28: Given a Copilot Conversation with a user message `export API_KEY="` and a later user message `KEEP-THIS-RECORD`, when `review-input` runs, then `transcript.md` holds `KEEP-THIS-RECORD` on its own stamped line and holds `export API_KEY="` (failure)
   - R64-36: Given a `behavior` holding `TOKEN="`, a backslash, a line break, `<V>`, and `"`, when `lock` runs, then both locked files do not hold `<V>` and do hold `TOKEN=[secret removed]` (failure)
