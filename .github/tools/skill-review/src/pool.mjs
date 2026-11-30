@@ -80,7 +80,8 @@ export function unrecordedInstall(home, record) {
 }
 
 // Returns {notices, pools: Map<skill, Conversation[]>}; each Conversation carries the uses of that skill.
-export function buildPools({ home, projectRoot, env, now, record, known = knownSkills(home) }) {
+// includeDeep keeps Conversations already marked deep for their skill.
+export function buildPools({ home, projectRoot, env, now, record, known = knownSkills(home), includeDeep = false }) {
   const copilotHome = env.SKILL_REVIEW_COPILOT_HOME || join(homedir(), '.copilot');
   const claudeHome = env.SKILL_REVIEW_CLAUDE_HOME || join(homedir(), '.claude');
   const copilot = projectRoot ? findCopilotConversations(copilotHome, projectRoot).sort(byId) : [];
@@ -111,7 +112,7 @@ export function buildPools({ home, projectRoot, env, now, record, known = knownS
         bySkill.get(use.skill).push(use);
       }
       for (const [skill, uses] of bySkill) {
-        if (record.deep?.[skill]?.[`${conv.harness}:${conv.id}`]) continue;
+        if (!includeDeep && record.deep?.[skill]?.[`${conv.harness}:${conv.id}`]) continue;
         if (!pools.has(skill)) pools.set(skill, []);
         pools.get(skill).push({ ...conv, uses });
       }

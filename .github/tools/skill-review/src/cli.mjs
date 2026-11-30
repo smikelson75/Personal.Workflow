@@ -4,6 +4,7 @@ import { approveCommand } from './approve.mjs';
 import { knownSkills, poolCommand } from './pool.mjs';
 import { pickCommand } from './pick.mjs';
 import { reviewInputCommand } from './review-input.mjs';
+import { searchInputCommand } from './search.mjs';
 import { lockCommand } from './lock.mjs';
 import { recheckCommand, recheckLockCommand } from './recheck.mjs';
 import { observationReviewCommand } from './review.mjs';
@@ -31,6 +32,7 @@ export function main(argv, env, cwd) {
   if (command === 'pool') return poolCommand(rest, env, cwd);
   if (command === 'pick') return pickCommand(rest, env, cwd);
   if (command === 'review-input') return reviewInputCommand(rest, env, cwd);
+  if (command === 'search-input') return searchInputCommand(rest, env, cwd);
   if (command === 'lock') return lockCommand(rest, env);
   if (command === 'recheck') return recheckCommand(rest, env);
   if (command === 'recheck-lock') return recheckLockCommand(rest, env);
