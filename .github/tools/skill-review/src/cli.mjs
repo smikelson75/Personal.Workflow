@@ -7,6 +7,7 @@ import { reviewInputCommand } from './review-input.mjs';
 import { lockCommand } from './lock.mjs';
 import { recheckCommand, recheckLockCommand } from './recheck.mjs';
 import { observationReviewCommand } from './review.mjs';
+import { setupInputCommand } from './setup.mjs';
 import { markChanged, recordInstall } from './installs.mjs';
 
 
@@ -35,5 +36,6 @@ export function main(argv, env, cwd) {
   if (command === 'recheck-lock') return recheckLockCommand(rest, env);
   if (command === 'observation-review') return observationReviewCommand(rest, env);
   if (command === 'approve') return approveCommand(rest, env);
+  if (command === 'setup-input') return setupInputCommand(rest, env, cwd);
   return fail('usage', USAGE);
 }
