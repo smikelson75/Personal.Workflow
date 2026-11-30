@@ -2,11 +2,11 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: blocked S04, S08 - spec gaps G2 and G1 (see Carry-forward); run /behavior-spec for skill-review
+- Next: phase review P12
 - Tests locked: `5916734`
 - Oracle: `tests/skill-review`
 - Phase base: `2adbe3f`
-- Reconciled: `e31061caac975dab63d49a389b92cd0560d248e2`
+- Reconciled: `0f0b7afe3f0b4c3bef500708cad7ae31477416b6`
 
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies, ADR 0001); node v25.9.0; no root `package.json`.
@@ -20,7 +20,7 @@
 - in place from P10: the flag-review commands `prepare`, `slice`, `finish`, and `commit` and their tests are retired; CLI `observation-review <dir> --pool <file>` writes `summary-draft.md` (header, locked sections, Recheck, record changes, notices, reviewer Spend), the draft Review Record view, `review-draft.json`, and `draft-hashes.json`; `approve <dir>` writes the Executive Summary, `review-record.json`, and `ledger.md` to the Home Repo, marks the Conversation `deep`, records pending Handoffs, and commits only those files; privacy and STE checks with `rewrites.json`; `secrets.mjs` `maskLines` (per-line masking, escaped, multi-line, and triple-quoted values) used by every composed-text write and by `renderTranscript`; `review-input` replaces only its own folder; the `skill-review` skill runs the whole flow
 - in place from P11: CLI `setup-input`, `setup-draft`, and `setup-approve` (`setup.mjs`, `setup-match.mjs`, `setup-record.mjs`; writes the Review Record and `ledger.md` only), `search-input` and `search-show` (`search.mjs`, `search-rules.md`; failure line `search-missing`); `pick` and `observation-review` handle `Picked from: search` and the search spend; a commit-only skill use is a Handoff writing end (`handoffs.mjs`); the `skill-review` skill sections 8 (targeted search) and 9 (setup)
 - Harness limits: Claude Code Conversation Logs hold no resume record, so `resumed` shows for Copilot CLI only (`session.resume`); Claude Code subagents live in `<log folder>/<Conversation ID>/subagents/agent-*.jsonl`; Claude Code replies repeat per content block and count once per `message.id`.
-- gap to spec: R75 partial, Q-single-critical-path, Q-recognition partial
+- gap to spec: R58 partial, R61 partial, R64 partial, R75 partial, R78 partial, Q-single-critical-path, Q-recognition partial
 - reworked by the spec change (old scenarios pass; the new rules are not built): R68, R69, R70, R71, R72, R73
 
 ## Decisions pinned by the plan
@@ -41,11 +41,10 @@
 - Targeted search (P11): a `general-purpose` subagent reads script-written digests; no agent file is added.
 - Times on screen are local; tests run the CLI with `TZ=UTC` and `SKILL_REVIEW_NOW`.
 - Harness locations are overridable for tests with `SKILL_REVIEW_COPILOT_HOME` (default `~/.copilot`) and `SKILL_REVIEW_CLAUDE_HOME` (default `~/.claude`).
+- An `Observation`'s `Change to consider:` sentence is its `change` key, in the Review Record and in setup's `findings.json`; a `Cause`'s `change` in `findings.json` stays a commit hash (P12 S03, S13).
 
 ## Carry-forward
 - P12: Developer action, not a card: run the known-answer Deep Reviews of S5, S1, and the agent-model-pin `brain-storm` Conversation (R56, R75 examples, Q-recall, Q-false-alarms) before approving `/skill-review setup`, and stop each at its Observation Review. An approved run before setup takes `O13` and `C01`.
-- P12 spec gap G1 (R72, R78; blocks S08): one Signal Tracker commit can be the change commit of several `Cause` records. R72 reverts the commit and leaves other `Cause` records and commits untouched; both cannot hold. A dry run on `9a0d8ff` shows `5bba79e` reverts cleanly, and `c6fcbb3` and `7bd3f28` conflict. Recommended: undo refuses with `fix-cause failed: shared-commit: <IDs> share <sha>`.
-- P12 spec gap G2 (R68, R76, R78; blocks S04): R68 shows the `Change to consider:` sentence of the newest `Observation`, but setup and Recheck `Observation` records have none. Recommended: `findings.json` requires one per setup `Observation` (a new card; setup has not run), and R68 otherwise shows the newest sentence the `Cause` has, else `Change to consider: none recorded`.
 - Outside this plan: `[R29-01]` and `[R42-05]` need a Glossary decision (term cap, `Retired by` links in fixtures) from `brain-storm` or the glossary-alignment and home-repo-workflow plans; `[R47-03]` needs home-repo-workflow R47 to follow the `pwf` rename or the README to return to `wf`. Until all three pass, R70 makes every real `/fix-cause` pick fail its suite check.
 
 ## Phases
@@ -63,7 +62,7 @@
 | P09 | Recheck, Observation Review, Cause lifecycle | completed | R55 (side and Miss Label tracing), R57, R58, R59 (chances), R61, R76 (questions, answers, quote check; the skill step is P10), R77 (draft and Developer changes; the approval write is P10), R83 | [phase-09](phase-09.md) |
 | P10 | Records, commit, skill wiring, flag-review retirement | completed | R52, R54, R55, R56, R57, R58, R59, R60, R61, R63, R64, R65, R66, R67, R75 (Spend), R76, R77, R83 (view), Q-ste, Q-privacy, Q-cost-visibility, Q-offline, Q-recall, Q-false-alarms | [phase-10](phase-10.md) |
 | P11 | One-time setup and targeted search | completed | R55 partial, R60 partial, R75 partial, R78, R79, R80, R84, Q-recognition (search) | [phase-11](phase-11.md) |
-| P12 | /fix-cause | planned | R68, R69, R70, R71, R72, R73, R75, Q-single-critical-path, Q-recognition | [phase-12](phase-12.md) |
+| P12 | /fix-cause | planned | R58, R61, R64, R68, R69, R70, R71, R72, R73, R75, R78, Q-single-critical-path, Q-recognition | [phase-12](phase-12.md) |
 
 ## P12 slices
 
@@ -72,11 +71,13 @@
 | S01 | Retire the apply-flow tests | planned |
 | S02 | Retire the apply-flow commands | planned |
 | S03 | Store the Change to consider sentence | planned |
-| S04 | fix-list offers the confirmed Causes | blocked |
+| S04 | fix-list offers the confirmed Causes | planned |
 | S05 | fix-plan prints the Checkpoint | planned |
 | S06 | fix-commit checks and commits one pick | planned |
 | S07 | fix-finish installs once and commits the records | planned |
-| S08 | fix-undo reverts one fixed Cause | blocked |
+| S08 | fix-undo reverts one fixed Cause | planned |
 | S09 | Setup returns a not-recurring Cause to watching | planned |
 | S10 | The fix-cause skill replaces apply-observation | planned |
 | S11 | One Critical Observation reaches fix-cause | planned |
+| S12 | Add the change sentence to the setup test fixtures | planned |
+| S13 | Setup requires, shows, and stores the change sentence | planned |
