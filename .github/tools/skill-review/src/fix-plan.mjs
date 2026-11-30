@@ -35,6 +35,7 @@ const isObject = (value) => value !== null && typeof value === 'object' && !Arra
 // The problem with one entry of `files`, or null when it is a repo-relative path with / separators.
 function pathProblem(file) {
   if (!isText(file)) return 'must be a path';
+  if (/[\r\n]/.test(file)) return 'must be one line';
   if (file.includes('\\')) return 'use / between folders, not \\';
   if (file.startsWith('/') || /^[A-Za-z]:/.test(file)) return 'must be relative to the repo';
   if (file.split('/').some((part) => part === '' || part === '.' || part === '..')) {

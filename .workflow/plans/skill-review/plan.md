@@ -2,7 +2,7 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: P12 S18
+- Next: gate P12
 - Review pending: S17, S18
 - Tests locked: `485e6dc`
 - Oracle: `tests/skill-review`
@@ -64,7 +64,7 @@
 | P09 | Recheck, Observation Review, Cause lifecycle | completed | R55 (side and Miss Label tracing), R57, R58, R59 (chances), R61, R76 (questions, answers, quote check; the skill step is P10), R77 (draft and Developer changes; the approval write is P10), R83 | [phase-09](phase-09.md) |
 | P10 | Records, commit, skill wiring, flag-review retirement | completed | R52, R54, R55, R56, R57, R58, R59, R60, R61, R63, R64, R65, R66, R67, R75 (Spend), R76, R77, R83 (view), Q-ste, Q-privacy, Q-cost-visibility, Q-offline, Q-recall, Q-false-alarms | [phase-10](phase-10.md) |
 | P11 | One-time setup and targeted search | completed | R55 partial, R60 partial, R75 partial, R78, R79, R80, R84, Q-recognition (search) | [phase-11](phase-11.md) |
-| P12 | /fix-cause | in progress | R58, R61, R64, R68, R69, R70, R71, R72, R73, R75, R78, Q-single-critical-path, Q-recognition | [phase-12](phase-12.md) |
+| P12 | /fix-cause | gating | R58, R61, R64, R68, R69, R70, R71, R72, R73, R75, R78, Q-single-critical-path, Q-recognition | [phase-12](phase-12.md) |
 
 ## P12 slices
 
@@ -87,4 +87,4 @@
 | S15 | Refuse plan text and paths that break the commit or the restore | completed |
 | S16 | fix-commit keeps records written while the checks run | completed |
 | S17 | A Cause that changes mid-run leaves the other picks working | completed |
-| S18 | Refuse a line break in a plan file path | ready |
+| S18 | Refuse a line break in a plan file path | completed |

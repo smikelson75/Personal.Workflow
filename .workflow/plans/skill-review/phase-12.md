@@ -475,7 +475,7 @@
 - **Goal:** `fix-plan` refuses a `files` entry that would add lines to the Checkpoint.
 - **Depends on:** none
 - **Tier:** delegate - one validation rule
-- **Review:** required - parses untrusted input
+- **Review:** required - test literal in product code; parses untrusted input
 - **Scenarios:**
   - R69-17: Given a pick whose `files` entry holds `\n` or `\r`, then `fix-cause: plan-invalid: <where>: <problem>`, exit 1, no `Part:` line prints, and neither repo changes (failure)
 - **Acceptance tests:** `tests/skill-review/p12-s18.test.mjs`
