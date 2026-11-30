@@ -2,10 +2,11 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: gate P11
+- Next: review P11
 - Tests locked: `2adbe3f`
 - Oracle: `tests/skill-review`
 - Phase base: `2adbe3f`
+- Review pending: S01, S02, S03, S04, S05, S06, S07, S08, S09, S10
 - Reconciled: `e31061caac975dab63d49a389b92cd0560d248e2`
 
 ## Current state
