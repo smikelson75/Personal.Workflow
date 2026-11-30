@@ -1,7 +1,7 @@
 # Behavior Spec - Glossary Alignment
 
 ## Sources
-- Sessions: `context-2026-11-21-1859.md` (builds on `context-2026-11-21-1750.md`), `context-2026-11-29-0926.md` (R90: Glossary size never fails)
+- Sessions: `context-2026-11-21-1859.md` (builds on `context-2026-11-21-1750.md`), `context-2026-11-29-0926.md` (R90: Glossary size never fails), `context-2026-11-29-1756.md` (`coder` replaced by `junior-engineer` and `senior-engineer`; defects enter through `/work-planner`)
 - Language: `.workflow/language.md`
 - Companion specs: [workflow-core-spec.md](workflow-core-spec.md), [workflow-check-spec.md](workflow-check-spec.md), [calc-repl-walkthroughs-spec.md](calc-repl-walkthroughs-spec.md)
 
@@ -68,14 +68,14 @@
 - Failure:
   - any `.github/` skill, agent, or interaction-rules file retains a forbidden variant label or avoided synonym in prose, or any duplicate workflow-terms glossary file exists under `.github/` -> rejected as `core-vocabulary-drift`.
 - Examples:
-  - Given `.github/agents/planner.agent.md`, `.github/skills/work-planner/SKILL.md`, `.github/skills/pull-work/SKILL.md`, `.github/agents/coder.agent.md`, and `.github/agents/test-author.agent.md`, when inspected, then zero occurrences of `setup-card Checkpoint`, `Phase Review Checkpoint`, `phase review approval`, or `slice card` exist, and no workflow-terms glossary file exists under `.github/`.
-  - Given `.github/workflow-terms.md` added or `slice card` left in `.github/agents/coder.agent.md`, when checked against R32, then it fails acceptance (failure).
+  - Given `.github/agents/planner.agent.md`, `.github/skills/work-planner/SKILL.md`, `.github/skills/pull-work/SKILL.md`, `.github/agents/junior-engineer.agent.md`, `.github/agents/senior-engineer.agent.md`, and `.github/agents/test-author.agent.md`, when inspected, then zero occurrences of `setup-card Checkpoint`, `Phase Review Checkpoint`, `phase review approval`, or `slice card` exist, and no workflow-terms glossary file exists under `.github/`.
+  - Given `.github/workflow-terms.md` added or `slice card` left in `.github/agents/senior-engineer.agent.md`, when checked against R32, then it fails acceptance (failure).
 
 ### R33 - `pull-work`, `test-author`, and `test-reviewer` require `.workflow/language.md`
 - Rules:
   - `.github/skills/pull-work/SKILL.md`, `.github/agents/test-author.agent.md`, and `.github/agents/test-reviewer.agent.md` each declare `.workflow/language.md` as a required input for product vocabulary.
   - Both `work-planner` (Phase Review) and `pull-work` (Fixture Repair) pass `.workflow/language.md` by path alongside the spec path when dispatching `test-author` or `test-reviewer`.
-  - In `pull-work` Preflight (after argument syntax parsing per `workflow-core` R21, and before routing on `Next` or dispatching any subagent): if `.workflow/language.md` is missing, `pull-work` stops immediately, names `.workflow/language.md` as missing, and redirects the Developer to `/brain-storm` (for example: `Missing required Glossary at .workflow/language.md. Run /brain-storm to establish it before continuing with /pull-work.`).
+  - In `pull-work` Preflight (after argument syntax parsing per `workflow-core` R93 and R94, and before routing on `Next` or dispatching any subagent): if `.workflow/language.md` is missing, `pull-work` stops immediately, names `.workflow/language.md` as missing, and redirects the Developer to `/brain-storm` (for example: `Missing required Glossary at .workflow/language.md. Run /brain-storm to establish it before continuing with /pull-work.`).
   - If `test-author` or `test-reviewer` runs when `.workflow/language.md` is missing, it stops without writing tests or approving a repair and reports the missing `.workflow/language.md` to its caller (never asking the Developer, per `workflow-core` R22).
 - Failure:
   - `.workflow/language.md` missing when `/pull-work` runs -> rejected as `glossary-missing`; stops and redirects to `/brain-storm`; working tree, Plan, and Phase files stay unchanged; no subagent is dispatched; `/pull-work` works normally once `/brain-storm` creates `.workflow/language.md`.
@@ -84,18 +84,18 @@
 - Examples:
   - Given a repository with `.workflow/language.md`, when `work-planner` (Phase Review) or `pull-work` (Fixture Repair) dispatches `test-author` or `test-reviewer`, then `.workflow/language.md` is passed by path alongside the spec path and execution proceeds.
   - Given a repository with no `.workflow/language.md`, when `/pull-work` runs, then it stops before routing or dispatching, names `.workflow/language.md` as missing, redirects to `/brain-storm`, and leaves all Plan, Phase, and repository files unchanged (failure).
-  - Given `/pull-work bug:` (empty description) in a repository without `.workflow/language.md`, when run, then argument validation still shows `/pull-work [<slug>] bug: <description>` and leaves all files unchanged (failure).
+  - Given `/pull-work bug:` (empty description) in a repository without `.workflow/language.md`, when run, then argument validation still shows `/work-planner [<slug>] bug: <description>` (workflow-core R93) and leaves all files unchanged (failure).
 
-### R34 - `adr-writer` and `repo-scout` read `.workflow/language.md` optionally; `coder` stays closed-world
+### R34 - `adr-writer` and `repo-scout` read `.workflow/language.md` optionally; `junior-engineer` and `senior-engineer` stay closed-world
 - Rules:
   - `.github/skills/adr-writer/SKILL.md` (under `## Inputs`) and `.github/agents/repo-scout.agent.md` each declare `.workflow/language.md` as an optional input: when present, they read it and use its canonical terms; when absent, they proceed without stopping, redirecting, or reporting an error and skip Glossary grounding.
-  - `.github/agents/coder.agent.md` stays closed-world: it contains no reference to `.workflow/language.md` and no Glossary read step; canonical names reach `coder` only through each Card's `Decisions`.
+  - `.github/agents/junior-engineer.agent.md` and `.github/agents/senior-engineer.agent.md` stay closed-world: neither contains a reference to `.workflow/language.md` or a Glossary read step; canonical names reach them only through each Card's `Decisions`.
 - Failure:
   - `adr-writer` or `repo-scout` omits `.workflow/language.md` as an optional input or stops when `.workflow/language.md` is absent -> rejected as `contract-mismatch`.
-  - `coder.agent.md` references `.workflow/language.md` or instructs reading the Glossary -> rejected as `closed-world-breach`.
+  - `junior-engineer.agent.md` or `senior-engineer.agent.md` references `.workflow/language.md` or instructs reading the Glossary -> rejected as `closed-world-breach`.
 - Examples:
   - Given a repository with no `.workflow/language.md`, when `adr-writer` (ad hoc) or `repo-scout` runs, then it proceeds without stopping and skips Glossary grounding.
-  - Given `.github/agents/coder.agent.md` inspected for `.workflow/language.md` or a Glossary read step, then zero matches exist; adding `.workflow/language.md` as an input to `coder.agent.md` fails acceptance (failure).
+  - Given `.github/agents/junior-engineer.agent.md` and `.github/agents/senior-engineer.agent.md` inspected for `.workflow/language.md` or a Glossary read step, then zero matches exist; adding `.workflow/language.md` as an input to `senior-engineer.agent.md` fails acceptance (failure).
 
 ## Quality Thresholds
 - Zero `workflow-check` errors -> `node .github/tools/workflow-check/bin/workflow-check.mjs` exits `0` with `0 errors` on the repository's Workflow Folder, with zero error Findings on `.workflow/language.md`; warning Findings, including `excess/glossary-size`, never fail this threshold (workflow-check R90).
@@ -107,7 +107,7 @@
 - `.workflow/language.md` conforms to the Glossary format (`brain-storm/references/LANGUAGE-FORMAT.md`) - `brain-storm` and `workflow-check` R2.
 - Prior Session files in `.workflow/sessions/` are immutable and never modified - `brain-storm` contract and `workflow-check` R11.
 - Workflow Core (`.github/`) remains portable and never ships a copy of this repository's `.workflow/language.md` or a duplicate workflow-terms file; each target repository owns its own `.workflow/language.md` - session constraint.
-- `coder` remains closed-world to preserve cheap-model token efficiency - session constraint.
+- `junior-engineer` and `senior-engineer` remain closed-world to preserve token efficiency - session constraint (`coder` contract carried over by `context-2026-11-29-1756.md`).
 - Existing locked `workflow-core` tests check lowercase `setup-card approval` in `.github/user-interaction.md` (`[R23-02]`) and `setup-card` in `.github/agents/planner.agent.md` (`[R13-06]`), and `calc-repl-walkthroughs` tests enforce R24–R28 on `docs/walkthrough-*.md` - existing repository acceptance suites.
 - Out of scope: extending `workflow-check` to scan `docs/` or `.github/`, wiring `.workflow/language.md` into `conventional-commit`, and shipping a second workflow-terms file inside `.github/` - session scope.
 
@@ -115,7 +115,7 @@
 - `.workflow/language.md`: canonical Glossary checked by `node .github/tools/workflow-check/bin/workflow-check.mjs`.
 - `language-addons/`: top-level directory containing stack Language Add-ons and the shared `mutation-testing` protocol.
 - `docs/walkthrough-node.md`, `docs/walkthrough-typescript.md`, `docs/walkthrough-csharp.md`: Developer-facing stack walkthroughs.
-- `/pull-work`, `/adr-writer`, and subagents `test-author`, `test-reviewer`, `repo-scout`, `coder`: Glossary input and missing-Glossary contracts as specified in R32–R34.
+- `/pull-work`, `/adr-writer`, and subagents `test-author`, `test-reviewer`, `repo-scout`, `junior-engineer`, `senior-engineer`: Glossary input and missing-Glossary contracts as specified in R32–R34.
 
 ## Left To Planning
 - How automated acceptance tests inspect `.github/` and `docs/` files for canonical terms, avoided synonyms, and Glossary input markers (following `workflow-core` R16's stable-marker rule and `workflow-check` R18's reword-tolerance standard).
@@ -128,7 +128,7 @@
 - R30: "prior Session" means the four Session files in this spec's Session Chain; Session files added later are allowed - `brain-storm` adds a new Session file for each Session, and `context-2026-11-25-1955.md` was added rather than edited.
 - R30: zero internal relative links inside `language-addons/` need updating during the rename - verified across all 17 files in `language-skills/`: none reference `language-skills/`, and links such as `../mutation-testing/protocol.md` are already target-repo-relative once copied into `.github/skills/`.
 - R33: `.workflow/language.md` is passed by path (not inline) to `test-author` and `test-reviewer` by both `work-planner` (Phase Review) and `pull-work` (Fixture Repair) - matches how both callers already pass the spec path, avoids duplicating Glossary content in prompts, and both agents have `read` access.
-- R33: `pull-work`'s missing-Glossary check runs in Preflight after argument syntax parsing (`parse-args.mjs`) and before routing or subagent dispatch, with a plain-language redirect naming `.workflow/language.md` and `/brain-storm` - preserves `workflow-core` R21's empty-`bug:` usage line while ensuring no mode or subagent runs without a Glossary.
+- R33: `pull-work`'s missing-Glossary check runs in Preflight after argument syntax parsing (`parse-args.mjs`) and before routing or subagent dispatch, with a plain-language redirect naming `.workflow/language.md` and `/brain-storm` - preserves the empty-`bug:` usage line (`workflow-core` R93) while ensuring no mode or subagent runs without a Glossary.
 - R33: `test-author` and `test-reviewer` stop and report to their caller (without writing or approving) if `.workflow/language.md` is missing - follows `workflow-core` R22 (subagents never ask the Developer) and guards direct dispatches.
 - R31, R32: canonical term matching is case-insensitive, and non-workflow domain/tool terms (`test`, `task` for `todo-cli`, `validator` for `env-check`, `Enforcement level` for linter setup), backticked compatibility literals (`` `deferred-to-PRD` ``), format exclusion lists (`SPEC-FORMAT.md` `## Exclude`), and `.github/tools/` test fixtures are exempt from the avoided-synonym ban - matches `workflow-check` R1 and preserves locked acceptance tests (`[R13-06]`, `[R23-02]`).
 - R31, R32: `slice card` / `slice cards` is forbidden alongside avoided synonyms and variant Checkpoint labels - follows `context-2026-11-21-1859.md`'s rejected decision keeping `Slice` distinct from `Card`.

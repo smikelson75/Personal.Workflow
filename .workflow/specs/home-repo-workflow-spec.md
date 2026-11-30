@@ -1,7 +1,7 @@
 # Behavior Spec - Home Repo Workflow
 
 ## Sources
-- Sessions: `context-2026-11-25-1955.md` (builds on `context-2026-11-21-1859.md`), `context-2026-11-26-1201.md` (R48-R51)
+- Sessions: `context-2026-11-25-1955.md` (builds on `context-2026-11-21-1859.md`), `context-2026-11-26-1201.md` (R48-R51), `context-2026-11-29-1756.md` (agent roster, workflow-core R97 and R101)
 - Background: `.workflow/incubations/home-repo-workflow.md` (probe results)
 - Language: `.workflow/language.md`
 - Companion specs: [workflow-core-spec.md](workflow-core-spec.md), [workflow-check-spec.md](workflow-check-spec.md), [glossary-alignment-spec.md](glossary-alignment-spec.md), [calc-repl-walkthroughs-spec.md](calc-repl-walkthroughs-spec.md)
@@ -136,7 +136,7 @@
 
 ### R43 - Same agent names in both Harnesses
 - Rules:
-  - `coder`, `planner`, `repo-scout`, `test-author`, and `test-reviewer` can be dispatched by those names in Copilot CLI and Claude Code, in both layouts, and follow the same agent instructions.
+  - `junior-engineer`, `senior-engineer`, `planner`, `repo-scout`, `test-author`, and `test-reviewer` can be dispatched by those names in Copilot CLI and Claude Code, in both layouts, and follow the same agent instructions.
   - `pull-work`'s critical-code review dispatches `code-review` in both Harnesses. In Copilot CLI this is Copilot's built-in `code-review`. In Claude Code it is Workflow Core's `code-review` agent, which returns only high-confidence defects as `pull-work` asks.
 - Examples:
   - Given Claude Code in the Home layout, when `pull-work` reaches the review step, then a `code-review` agent runs and returns findings or none.
@@ -198,7 +198,7 @@
 - Examples:
   - Given the main session on Opus and `repo-scout` listing `Claude Haiku 5.5 (copilot)` with `reasoning-effort: low`, when Claude Code dispatches `repo-scout`, then `/tasks` shows Haiku at `low`.
   - Given the same session, when Claude Code dispatches `planner` (`Claude Opus 5.5 (copilot)`, `high`), then it runs on Opus at `high`.
-  - Given `coder` lists `GPT-6 Luna (copilot)`, `Claude Nova 1 (copilot)`, `Claude Sonnet 5 (copilot)`, when the Update Script runs, then it prints `Agent pin: coder: skipped "Claude Nova 1 (copilot)" (not a Claude Code model family)`, and Claude Code runs `coder` on `sonnet`.
+  - Given `junior-engineer` lists `GPT-6 Luna (copilot)`, `Claude Nova 1 (copilot)`, `Claude Sonnet 5 (copilot)`, when the Update Script runs, then it prints `Agent pin: junior-engineer: skipped "Claude Nova 1 (copilot)" (not a Claude Code model family)`, and Claude Code runs `junior-engineer` on `sonnet`.
   - Given `test-author.agent.md` has a frontmatter line that is not valid YAML, when the Update Script runs, then it prints `update failed: invalid-agent: .github/agents/test-author.agent.md`, exits non-zero, and the Home Repo is unchanged. (failure)
 
 ### R49 - Copilot CLI pins stay as written
@@ -218,7 +218,7 @@
     - `Agent default: <agent>: effort medium (no reasoning-effort)` or `(unrecognized reasoning-effort "<value>")`
   - Notices from R48 and R50 do not change the exit code (0). They print again on every run while the cause remains, including a rerun of the same source.
 - Examples:
-  - Given `coder` with its Claude entries removed and `reasoning-effort: medium`, when the Update Script runs, then output includes `Agent default: coder: model sonnet (no Claude model in list)`, no effort line for `coder`, and Claude Code runs `coder` on `sonnet` at `medium`.
+  - Given `junior-engineer` with its Claude entries removed and `reasoning-effort: medium`, when the Update Script runs, then output includes `Agent default: junior-engineer: model sonnet (no Claude model in list)`, no effort line for `junior-engineer`, and Claude Code runs `junior-engineer` on `sonnet` at `medium`.
   - Given `repo-scout` with `reasoning-effort: fast`, when the Update Script runs, then output includes `Agent default: repo-scout: effort medium (unrecognized reasoning-effort "fast")`, and Claude Code still runs it on `haiku`.
   - Given every agent has a known Claude entry and a recognized effort, when the Update Script runs, then no `Agent default:` or `Agent pin:` line prints.
 
@@ -228,9 +228,9 @@
   - Sessions already running keep the pins they started with until the Harness restarts.
   - Claude Code changes only when the first known Claude entry's family, or the effort, changes. Copilot CLI changes whenever its list or effort changes.
 - Examples:
-  - Given `coder`'s Claude entry changes from `Claude Haiku 5.5 (copilot)` to `Claude Sonnet 5.5 (copilot)` and the Update Script runs, when a new Claude Code session dispatches `coder`, then it runs on `sonnet`.
-  - Given `Gemini 4 Neon (copilot)` is moved to the top of `coder`'s list and the Update Script runs, when new sessions dispatch `coder`, then Copilot CLI runs it on Gemini 4 Neon and Claude Code still runs it on `haiku`.
-  - Given `coder`'s entry changes from `Claude Haiku 5.5 (copilot)` to `Claude Haiku 6 (copilot)`, when the Update Script runs, then Claude Code still runs `coder` on `haiku`.
+  - Given `junior-engineer`'s Claude entry changes from `Claude Haiku 5.5 (copilot)` to `Claude Sonnet 5.5 (copilot)` and the Update Script runs, when a new Claude Code session dispatches `junior-engineer`, then it runs on `sonnet`.
+  - Given `Gemini 4 Neon (copilot)` is moved to the top of `junior-engineer`'s list and the Update Script runs, when new sessions dispatch `junior-engineer`, then Copilot CLI runs it on Gemini 4 Neon and Claude Code still runs it on `haiku`.
+  - Given `junior-engineer`'s entry changes from `Claude Haiku 5.5 (copilot)` to `Claude Haiku 6 (copilot)`, when the Update Script runs, then Claude Code still runs `junior-engineer` on `haiku`.
 
 ## Quality Thresholds
 - Ordering -> R35 holds before any other requirement in this spec is delivered, so Claude Code is guarded while v1 is built.
