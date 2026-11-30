@@ -3,9 +3,9 @@
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
 - Next: P11 S01, S09
-- Tests locked: `d955605`
+- Tests locked: `2adbe3f`
 - Oracle: `tests/skill-review`
-- Phase base: `d955605`
+- Phase base: `2adbe3f`
 - Reconciled: `e31061caac975dab63d49a389b92cd0560d248e2`
 
 ## Current state
