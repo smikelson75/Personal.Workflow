@@ -8,6 +8,7 @@ import { CLAUDE_TYPES, COPILOT_TYPES, findClaudeConversations, findCopilotConver
 import { gitToplevel, nowOf, unrecordedInstall } from './pool.mjs';
 import { homeFor, recordPath } from './record.mjs';
 import { readReviewRecord } from './review-record.mjs';
+import { findingsProblem, proposeFindings } from './setup-record.mjs';
 import { matchReviews, reviewProblem } from './setup-match.mjs';
 import { unknownRecords } from './uses.mjs';
 
@@ -176,8 +177,11 @@ export function setupDraftCommand(args, env, cwd) {
   const documentFile = join(projectRoot, HAND_REVIEWS);
   const findingsFile = join(dir, 'findings.json');
   const hashes = { record: fileHash(recordPath(home)), findings: fileHash(findingsFile), document: fileHash(documentFile) };
-  const { findings, failure } = readFindings(findingsFile, readFileSync(documentFile, 'utf8'));
+  const document = readFileSync(documentFile, 'utf8');
+  const { findings, failure } = readFindings(findingsFile, document);
   if (failure) return failure;
+  const badRecord = findingsProblem(findings, { document, projectRoot, record });
+  if (badRecord) return invalid(`findings.json ${badRecord.where}`, badRecord.problem);
 
   const logs = allConversations(env);
   const matches = matchReviews(findings.reviews, [...logs.copilot, ...logs.claude]);
@@ -188,6 +192,9 @@ export function setupDraftCommand(args, env, cwd) {
   const lines = noticeLines({ home, record, logs, matched });
   lines.push(...markDeep(draft, matched, localTime(now).slice(0, 10)));
   for (const m of matches.filter((x) => !x.conv)) lines.push(`unmatched: ${m.review.heading}: ${m.reason}`);
+  const proposed = proposeFindings({ draft, findings, matched, projectRoot, now });
+  if (proposed.problem) return invalid(`findings.json ${proposed.problem.where}`, proposed.problem.problem);
+  lines.push(...proposed.lines);
   lines.push(...removeFlagReview(draft));
   draft.setup = { at: new Date(now).toISOString(), file: HAND_REVIEWS };
   draft.source = projectRoot;

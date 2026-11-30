@@ -2,7 +2,7 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: P11 S07; running S03
+- Next: P11 S04; running S07
 - Tests locked: `2adbe3f`
 - Oracle: `tests/skill-review`
 - Phase base: `2adbe3f`
@@ -71,11 +71,11 @@
 |---|-------|--------|
 | S01 | setup-input checks the preconditions | completed |
 | S02 | setup-draft matches reviews and lists marks and removals | completed |
-| S03 | setup-draft proposes Observations and Causes | in progress |
+| S03 | setup-draft proposes Observations and Causes | completed |
 | S04 | The setup draft passes the secret, privacy, and STE checks | in progress |
 | S05 | setup-approve writes and commits the setup | ready |
 | S06 | search-input writes the Conversations to compare | completed |
-| S07 | search-show lists the candidates and the search spend | ready |
+| S07 | search-show lists the candidates and the search spend | in progress |
 | S08 | A search pick continues the run and counts the search spend | ready |
 | S09 | A commit-only skill use is a Handoff writing end | completed |
 | S10 | Wire setup and targeted search into the skill | ready |
