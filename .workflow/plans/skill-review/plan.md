@@ -2,7 +2,7 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: gate P11
+- Next: review P11
 - Tests locked: `d0d39bd`
 - Oracle: `tests/skill-review`
 - Phase base: `2adbe3f`
