@@ -556,3 +556,128 @@
 - **Do not:** edit `tests/skill-review/**`; change any output line or the draft format.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
+
+## S22 - Masking keeps report text and artifact names
+
+- **Kind:** build
+- **Goal:** the secret check never removes report text that follows a quote, and never renames a Handoff artifact.
+- **Depends on:** none
+- **Tier:** delegate - two pinned changes to the patterns in one file
+- **Review:** required - security protection
+- **Scenarios:** fixture `<F>` of S05; `<K>` is `export API_KEY=`; `<H>` is the Handoff `behavior-spec:.workflow/specs/sk-learn-spec.md`, found from the fixture logs as in the S12 tests
+  - R60-47: Given `<K>` in the Conversation Log and as a report quote, when `lock` and `observation-review` run, then `summary-draft.md` holds the whole text of `locked-report.md` unchanged, followed by `## Recheck`
+  - R60-48: Given an opening request `<K>`, when `observation-review` runs, then the `Conversation:` line of `summary-draft.md` ends `opening request "export API_KEY="` and the next lines start `Picked from:` and `Skill version:`
+  - R55-66: Given `<H>` is unreviewed, when `observation-review` and `approve` run, then `review-record.json` holds `<H>` as `pending` with that `id` and `artifact`, and `ledger.md` names `.workflow/specs/sk-learn-spec.md`
+  - R55-67: Given the Review Record already holds `<H>` as `pending`, when `observation-review` and `approve` run, then `handoffs` holds exactly one entry with that `id`
+  - R64-31: Given a pool file notice holding `see notes/sk-test-9f8e7d6c5b4a`, then `summary-draft.md` holds `see notes/[secret removed]` and not `sk-test-9f8e7d6c5b4a` (failure)
+- **Acceptance tests:** `tests/skill-review/p10-s22.test.mjs`
+- **Files:** edit `.github/tools/skill-review/src/secrets.mjs`
+- **Patterns:** `.github/tools/skill-review/src/secrets.mjs - ASSIGNED and PREFIXED`
+- **Decisions:**
+  - After a label (`password=`, `token=`, `secret=`, `key=`) and optional spaces or tabs, text made only of one or two quote characters (`"`, `'`, or `\"`) that ends a line or the whole text is not a value. Nothing is masked or counted there.
+  - A quoted value that starts with other text keeps its current masking.
+  - A prefixed key that starts directly after `.workflow/<folder>/` (`/` or `\` separators; `<folder>` is `incubations`, `sessions`, `specs`, or `plans`) is a file name and is kept. A prefixed key anywhere else is masked as now.
+  - `maskSecrets` stays idempotent and keeps its `{text, count}` result.
+- **Do not:** edit `tests/skill-review/**`; change any other file or output line.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R60-47, R60-48, R55-66, R55-67, R64-31; 5 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
+
+## S23 - Edited Recheck and meta files are refused
+
+- **Kind:** build
+- **Goal:** an edited `locked-recheck.json` or `meta.json` cannot put a secret or unchecked text into the Home Repo.
+- **Depends on:** none
+- **Tier:** delegate - listed checks and one added hashed file
+- **Review:** required - trust boundary on files the model can write; test literal in product code
+- **Scenarios:** fixture `<F>` of S05 with a stored `watching` Cause C01 that is asked, and a `locked-recheck.json` holding one `seen` row for C01; `<R>` is 8 consecutive words of a Conversation Log sentence; `<M>` is `skill-review: review-invalid: locked-recheck.json: answers[0]`; `<V>` is `abcd1234efgh5678`
+  - R76-31: Given the row's `quote.time` is `<R>`, when `observation-review` runs, then `<M>.quote.time: not HH:mm:ss`, exit 1, and no draft file (failure)
+  - R76-32: Given the row's `outcome` holds the added key `note` with `<R>`, then `<M>.outcome.note: unknown field`, exit 1, and no draft file (failure)
+  - R76-33: Given the row's `impact` is `<R>`, then `<M>.impact: unknown Impact`, exit 1, and no draft file (failure)
+  - R76-34: Given the row's `outcome.impact` is `<R>`, then `<M>.outcome.impact: unknown Impact`, exit 1, and no draft file (failure)
+  - R76-35: Given the row's `effective` is `<R>`, then `<M>.effective: unknown`, exit 1, and no draft file (failure)
+  - R64-32: Given `meta.json` `projectRoot` whose last folder is `token=<V>`, when `observation-review` runs, then `skill-review: review-invalid: meta.json: holds a secret`, exit 1, and no draft file (failure)
+  - R64-33: Given `meta.json` `skill` is `token=<V>`, then the same line, exit 1, and no draft file (failure)
+  - R77-30: Given a successful `observation-review <dir> --pool <file>`, then `meta.json` `projectRoot` edited to a folder named `token=<V>`, when `approve` runs, then `skill-review: review-invalid: review-draft.json: meta.json changed; rerun observation-review`, exit 1, and the Home Repo is unchanged (failure)
+- **Acceptance tests:** `tests/skill-review/p10-s23.test.mjs`
+- **Files:** edit `.github/tools/skill-review/src/review.mjs`; edit `.github/tools/skill-review/src/approve.mjs`
+- **Patterns:** `.github/tools/skill-review/src/recheck.mjs - answersProblem`; `.github/tools/skill-review/src/lock.mjs - checkQuote`; `.github/tools/skill-review/src/approve.mjs - HASHED and refusal`
+- **Decisions:**
+  - Right after reading the input files, `observation-review` refuses `meta.json` when `maskSecrets` counts a secret in `meta.skill` or in the last folder name of `meta.projectRoot`.
+  - Next, when Causes were asked, it checks each row of `locked-recheck.json` `answers` in order and prints only the first problem as `skill-review: review-invalid: locked-recheck.json: answers[<i>].<field>: <problem>`.
+  - `answer` and `effective` are `seen`, `partial`, or `no`, else `unknown`. `impact` is `null` or one of `Critical`, `High`, `Medium`, `Low`, else `unknown Impact`.
+  - `quote` is `null`, or an object with only `time` and `text`: an added key is `unknown field`, and `time` and `text` use `checkQuote` from `lock.mjs` and its problem texts.
+  - `outcome` is `null`, or an object with only the keys `impact`, `outcome`, and `reason`: an added key is `unknown field`, and `impact` is one of the four, else `unknown Impact`.
+  - `meta.json` joins `HASHED` in `approve.mjs`.
+- **Do not:** edit `tests/skill-review/**`; change `lock.mjs` or `recheck.mjs`; change the format of any input or draft file.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R76-31 to R76-35, R64-32, R64-33, R77-30; 8 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
+
+## S24 - A secret quoted over several lines is masked
+
+- **Kind:** build
+- **Goal:** a quoted secret that starts on one line and continues on the next is masked, and the draft summary still keeps all its report text.
+- **Depends on:** none
+- **Tier:** delegate - one pinned condition, one added function, and four call sites
+- **Review:** required - security protection; test literal in product code
+- **Scenarios:** fixture `<F>` of S05; `<V>` is `abcd1234efgh5678`; `<Q>` is a report `behavior` holding `secret="`, a line break, `<V>`, a line break, and `"`
+  - R64-34: Given `<Q>`, when `lock` runs, then `locked-report.md` and `locked-report.json` do not hold `<V>` and do hold `secret=[secret removed]` (failure)
+  - R64-35: Given `<Q>` and a report quote `export API_KEY=`, when `lock` and `observation-review` run, then `summary-draft.md` does not hold `<V>` and holds the whole text of `locked-report.md` unchanged
+- **Acceptance tests:** `tests/skill-review/p10-s24.test.mjs`
+- **Files:** edit `.github/tools/skill-review/src/secrets.mjs`; edit `.github/tools/skill-review/src/review.mjs`; edit `.github/tools/skill-review/src/approve.mjs`
+- **Patterns:** `.github/tools/skill-review/src/secrets.mjs - maskSecrets, PEM, and ASSIGNED`; `.github/tools/skill-review/src/review.mjs - the last check before the draft writes`
+- **Decisions:**
+  - In `ASSIGNED`, one or two quote characters after a label are not a value only when they end the whole text (one trailing `\r` is allowed). Before a line break inside the text they start a value, which is masked as a quoted value over the following lines.
+  - `secrets.mjs` exports `maskLines(text)`, returning `{text, count}`: it masks private-key blocks over the whole text, then applies `maskSecrets` to each line split on `\n`, and joins the lines with `\n`.
+  - The last checks on composed text use `maskLines`: the summary and view writes in `review.mjs` and in `approve.mjs`. Every other `maskSecrets` call stays.
+- **Do not:** edit `tests/skill-review/**`; change any other file or output line.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R64-34, R64-35; 2 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
+
+## S25 - An incomplete or long Recheck row is refused
+
+- **Kind:** build
+- **Goal:** an edited Recheck row cannot add a long quote to the Executive Summary or break a run after its drafts are written.
+- **Depends on:** S24
+- **Tier:** delegate - three checks added to one function
+- **Review:** required - trust boundary on files the model can write; test literal in product code
+- **Scenarios:** fixture `<F>` of S23, with one `seen` row for C01; `<M>` is `skill-review: review-invalid: locked-recheck.json: answers[0]`
+  - R76-36: Given the row's `quote.text` is 26 words, when `observation-review` runs, then `<M>.quote.text: more than 25 words`, exit 1, and no draft file (failure)
+  - R76-37: Given the row's `quote.text` holds a line break, then `<M>.quote.text: not one line`, exit 1, and no draft file (failure)
+  - R76-38: Given the row's `outcome` is `null`, then `<M>.outcome: missing`, exit 1, and no draft file (failure)
+  - R76-39: Given the row's `quote` is `null`, then `<M>.quote: missing`, exit 1, and no draft file (failure)
+  - R76-40: Given a `partial` row whose `impact` is `null`, then `<M>.impact: missing`, exit 1, and no draft file (failure)
+  - R76-41: Given the row's `quote.text` is 25 words that end `...`, then it exits 0 and writes the drafts (boundary)
+- **Acceptance tests:** `tests/skill-review/p10-s25.test.mjs`
+- **Files:** edit `.github/tools/skill-review/src/review.mjs`
+- **Patterns:** `.github/tools/skill-review/src/review.mjs - recheckRowProblem`
+- **Decisions:**
+  - On a row whose `effective` is `seen` or `partial`, `quote`, `outcome`, and `impact` are not `null`; the problem is `missing` on that field. A row whose `effective` is `no` keeps today's checks.
+  - A non-null `quote.text` holds no `\r` or `\n`, else `not one line`, and at most 25 space-separated words, else `more than 25 words`.
+  - The check order stays: `answer`, `effective`, `impact`, `quote`, `outcome`.
+- **Do not:** edit `tests/skill-review/**`; change `lock.mjs` or `recheck.mjs`; change any other output line.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R76-36 to R76-41; 6 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
+
+## S26 - Masking handles line ends, escapes, and empty values
+
+- **Kind:** build
+- **Goal:** the secret check keeps every transcript record, masks escaped and triple-quoted secrets, and leaves an empty quoted value unchanged.
+- **Depends on:** none
+- **Tier:** delegate - three pinned pattern changes and one call site
+- **Review:** required - security protection
+- **Scenarios:** `<V>` is `abcd1234efgh5678`; lock scenarios use fixture `<F>` of S05 with the value in a report `behavior`
+  - R75-28: Given a Copilot Conversation with a user message `export API_KEY="` and a later user message `KEEP-THIS-RECORD`, when `review-input` runs, then `transcript.md` holds `KEEP-THIS-RECORD` on its own stamped line and holds `export API_KEY="` (failure)
+  - R64-36: Given a `behavior` holding `TOKEN="`, a backslash, a line break, `<V>`, and `"`, when `lock` runs, then both locked files do not hold `<V>` and do hold `TOKEN=[secret removed]` (failure)
+  - R64-37: Given a `behavior` holding `token="""`, a line break, `<V>`, a line break, and `"""`, then the same for `token=[secret removed]` (failure)
+  - R60-50: Given a report quote `export API_KEY=""`, when `lock` and `observation-review` run, then `summary-draft.md` holds the whole text of `locked-report.md` unchanged
+- **Acceptance tests:** `tests/skill-review/p10-s26.test.mjs`, `tests/skill-review/p10-s26-transcript.test.mjs`
+- **Files:** edit `.github/tools/skill-review/src/secrets.mjs`; edit `.github/tools/skill-review/src/transcript.mjs`
+- **Patterns:** `.github/tools/skill-review/src/secrets.mjs - ASSIGNED and maskLines`
+- **Decisions:**
+  - `renderTranscript` masks with `maskLines`, because each transcript line holds one record item.
+  - In the `"` and `'` quoted alternatives of `ASSIGNED`, a backslash may escape a line break.
+  - A value that starts with `"""` or `'''` runs to the next same three quotes, or to the end of the text. This alternative comes before the one-quote alternatives.
+  - Any number of quote characters (`"`, `'`, or `\"`) that end the whole text (one trailing `\r` allowed) is not a value.
+- **Do not:** edit `tests/skill-review/**`; change any other file or output line.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R75-28, R64-36, R64-37, R60-50; 4 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.

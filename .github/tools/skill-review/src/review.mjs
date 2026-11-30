@@ -3,7 +3,7 @@ import { basename, join, resolve } from 'node:path';
 import { draftHashes, draftRecordHash, fileHash } from './approve.mjs';
 import { reviewRecord } from './causes.mjs';
 import { parseAreas } from './classify.mjs';
-import { contentHashOf, renderLocked } from './lock.mjs';
+import { checkQuote, contentHashOf, renderLocked } from './lock.mjs';
 import {
   MISSING_LOG_NOTICE,
   moveText,
@@ -19,7 +19,7 @@ import { recordPath } from './record.mjs';
 import { locateQuote } from './quotes.mjs';
 import { readReviewRecord } from './review-record.mjs';
 import { reviewerSpend } from './reviewer-spend.mjs';
-import { maskSecrets } from './secrets.mjs';
+import { maskLines, maskSecrets } from './secrets.mjs';
 import { STE_REWRITES, steNotice, steProblems } from './ste.mjs';
 import { renderView } from './view.mjs';
 
@@ -177,6 +177,60 @@ function lockedUnchanged(locked, markdown, file) {
   }
 }
 
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const IMPACTS = ['Critical', 'High', 'Medium', 'Low'];
+const ANSWER_WORDS = ['seen', 'partial', 'no'];
+const RECHECK_QUOTE_KEYS = ['time', 'text'];
+const RECHECK_QUOTE_WORDS = 25;
+const RECHECK_OUTCOME_KEYS = ['impact', 'outcome', 'reason'];
+
+// The first secret-holding part of meta.json, as a problem text, or null. The skill and the last folder of the
+// Project Repo are the only meta.json fields that reach the Home Repo.
+function metaProblem(meta) {
+  const folder = typeof meta?.projectRoot === 'string' ? basename(meta.projectRoot) : '';
+  const skill = typeof meta?.skill === 'string' ? meta.skill : '';
+  return maskSecrets(skill).count || maskSecrets(folder).count ? 'holds a secret' : null;
+}
+
+// Returns [path, problem] for the first problem in one row of the locked Recheck, or null.
+function recheckRowProblem(row, p) {
+  if (!isObj(row)) return [p, 'missing'];
+  if (!ANSWER_WORDS.includes(row.answer)) return [`${p}.answer`, 'unknown'];
+  if (!ANSWER_WORDS.includes(row.effective)) return [`${p}.effective`, 'unknown'];
+  if (row.impact !== null && !IMPACTS.includes(row.impact)) return [`${p}.impact`, 'unknown Impact'];
+  // A seen or partial row carries its evidence; only a no row may leave it null.
+  const evidence = row.effective !== 'no';
+  if (evidence && row.impact === null) return [`${p}.impact`, 'missing'];
+  if (row.quote !== null) {
+    if (!isObj(row.quote)) return [`${p}.quote`, 'missing'];
+    const extra = Object.keys(row.quote).find((k) => !RECHECK_QUOTE_KEYS.includes(k));
+    if (extra !== undefined) return [`${p}.quote.${extra}`, 'unknown field'];
+    const bad = checkQuote(row.quote, `${p}.quote`);
+    if (bad) return bad;
+    if (/[\r\n]/.test(row.quote.text)) return [`${p}.quote.text`, 'not one line'];
+    if (row.quote.text.split(' ').filter(Boolean).length > RECHECK_QUOTE_WORDS) {
+      return [`${p}.quote.text`, `more than ${RECHECK_QUOTE_WORDS} words`];
+    }
+  } else if (evidence) return [`${p}.quote`, 'missing'];
+  if (row.outcome !== null) {
+    if (!isObj(row.outcome)) return [`${p}.outcome`, 'missing'];
+    const extra = Object.keys(row.outcome).find((k) => !RECHECK_OUTCOME_KEYS.includes(k));
+    if (extra !== undefined) return [`${p}.outcome.${extra}`, 'unknown field'];
+    if (!IMPACTS.includes(row.outcome.impact)) return [`${p}.outcome.impact`, 'unknown Impact'];
+  } else if (evidence) return [`${p}.outcome`, 'missing'];
+  return null;
+}
+
+// Returns [path, problem] for the first problem in the locked Recheck's answers, or null.
+function recheckProblem(locked) {
+  if (!Array.isArray(locked?.answers)) return ['answers', 'missing'];
+  for (const [i, row] of locked.answers.entries()) {
+    const bad = recheckRowProblem(row, `answers[${i}]`);
+    if (bad) return bad;
+  }
+  return null;
+}
+
 const stateLine = (c) => `- ${c.ref} ${c.before} -> ${c.steps.join(' -> ')}${c.why ? ` (${c.why})` : ''}`;
 
 function classifierLines(o) {
@@ -252,6 +306,13 @@ export function observationReviewCommand(args, env) {
   const { inputs, failure } = readInputs(dir);
   if (failure) return failure;
   const meta = inputs['meta.json'];
+  const metaBad = metaProblem(meta);
+  if (metaBad) return invalid('meta.json', metaBad);
+  // The locked Recheck is checked only when Causes were asked, the same as when it is read.
+  if (inputs['locked-recheck.json'] !== undefined) {
+    const bad = recheckProblem(inputs['locked-recheck.json']);
+    if (bad) return invalid(`locked-recheck.json: ${bad[0]}`, bad[1]);
+  }
   const locked = inputs['locked-report.json'];
   // The locked report must still be what `lock` wrote: the Markdown, the JSON it renders from, and the stored hash agree.
   if (!lockedUnchanged(locked, inputs['locked-report.md'], join(dir, 'locked-report.md'))) {
@@ -348,8 +409,8 @@ export function observationReviewCommand(args, env) {
     }),
   });
   // The last check: the summary and the view text are masked as they are written.
-  writeFileSync(summaryFile, maskSecrets(summary).text);
-  writeFileSync(join(dir, 'ledger-draft.md'), maskSecrets(renderView(cleaned.record, now)).text);
+  writeFileSync(summaryFile, maskLines(summary).text);
+  writeFileSync(join(dir, 'ledger-draft.md'), maskLines(renderView(cleaned.record, now)).text);
   // Written last, so its hashes cover the summary as it stands and a draft never exists without one.
   draft.hashes = draftHashes({ dir, now, pickedFrom: from, record: recordHash, draft: draftRecordHash(draft) });
   writeFileSync(draftFile, `${JSON.stringify(draft, null, 2)}\n`);

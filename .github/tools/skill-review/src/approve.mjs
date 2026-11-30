@@ -14,14 +14,14 @@ import { mapStrings } from './privacy.mjs';
 import { recordPath } from './record.mjs';
 import { readReviewRecord } from './review-record.mjs';
 import { reviewerSpend } from './reviewer-spend.mjs';
-import { maskSecrets } from './secrets.mjs';
+import { maskLines, maskSecrets } from './secrets.mjs';
 import { renderView } from './view.mjs';
 import { claudeSkillStart, copilotSkillStart } from './uses.mjs';
 
 const USAGE = 'skill-review approve <input folder>';
 const FOLDER = 'skill-review';
 // The input folder files a draft is made from, and the draft summary itself.
-const HASHED = ['matches.json', 'changes.json', 'rewrites.json', 'locked-report.json', 'summary-draft.md'];
+const HASHED = ['meta.json', 'matches.json', 'changes.json', 'rewrites.json', 'locked-report.json', 'summary-draft.md'];
 
 function fail(category, detail) {
   return { lines: [`skill-review failed: ${category}: ${detail}`], code: 1 };
@@ -155,7 +155,7 @@ export function approveCommand(args, env) {
   const name = summaryName(summaries, { at: draft.hashes.at, project, skill: meta.skill });
   // The Spend is counted again: follow-up answers during the Observation Review add to it.
   const spend = reviewerSpend(dir, meta, env);
-  const summary = maskSecrets(withSpend(files['summary-draft.md'], spend)).text;
+  const summary = maskLines(withSpend(files['summary-draft.md'], spend)).text;
 
   const copied = structuredClone(draft.record);
   // Each unreviewed Handoff of the Project Repo is recorded as pending; existing entries are never changed.
@@ -195,7 +195,7 @@ export function approveCommand(args, env) {
     return invalid('review-draft.json', 'the Review Record changed; rerun observation-review');
   }
   replaceFile(summaryFile, summary);
-  replaceFile(viewFile, maskSecrets(renderView(written, now)).text);
+  replaceFile(viewFile, maskLines(renderView(written, now)).text);
   // The Review Record goes last: until it is replaced, no mark or count of this run exists.
   replaceFile(recordFile, `${JSON.stringify(written, null, 2)}\n`);
 

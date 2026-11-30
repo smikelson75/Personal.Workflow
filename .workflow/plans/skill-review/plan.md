@@ -2,9 +2,9 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: review P10
-- Review pending: S21
-- Tests locked: `837e0c7`
+- Next: phase review P10
+- Review pending: S26
+- Tests locked: `a479df2`
 - Oracle: `tests/skill-review`
 - Phase base: `454ba57`
 - Reconciled: `e31061caac975dab63d49a389b92cd0560d248e2`
@@ -39,6 +39,7 @@
 - P10: the Known failures in phase headers read `owner outside this plan`, so `trace.mjs --skip-pattern` prints nothing; run the Gate with the header's `suite` pattern.
 - P11: before the setup is approved (it marks S1-S6 `deep`), the Developer runs the known-answer Deep Reviews of S5, S1, and the agent-model-pin `brain-storm` Conversation (R56, R75 examples, Q-recall, Q-false-alarms).
 - P12: `/fix-cause` replaces `mark-changed` and `apply-*`, which read only a `format: 1` record, so `apply-observation` stops working once the first P10 `approve` writes `format: 2`. Delete them with `record.mjs`, `apply.mjs`, `ledger.mjs`, `summary.mjs`, `observations.mjs`, `lifecycle.mjs`, and the P06 tests.
+- P11: `PICK_FROM` in `review.mjs` accepts only `random`, `triage <n>`, and `tokens <n>`; the targeted search must add `search` (R60, R79), or its pick is refused.
 - P11: `findHandoffs` counts only write touches, so a skill use that only committed an artifact yields no Handoff (R55 "wrote or committed").
 - P12: `view.mjs` imports `compareIds` from `observations.mjs`; move it before deleting that module.
 - P12: `approve.mjs`, `review-record.mjs`, `pick.mjs`, `pool.mjs`, `review-input.mjs`, and `installs.mjs` import from `record.mjs`; move those functions before deleting it.
@@ -61,7 +62,7 @@
 | P07 | Pick a Conversation from a skill's Pool | completed | R52 partial, R54 partial, R59 partial, R64 partial, R65, R67 partial, R74, Q-recognition partial | [phase-07](phase-07.md) |
 | P08 | Deep Review input and locked report | completed | R52 partial, R55 (which Handoffs, artifact version), R60 (blind sections, Verdict), R64 (quotes, mask edge forms), R67 partial, R75 (all but Spend), R76 (lock, quote lookup), R81, R82, Q-quote-accuracy | [phase-08](phase-08.md) |
 | P09 | Recheck, Observation Review, Cause lifecycle | completed | R55 (side and Miss Label tracing), R57, R58, R59 (chances), R61, R76 (questions, answers, quote check; the skill step is P10), R77 (draft and Developer changes; the approval write is P10), R83 | [phase-09](phase-09.md) |
-| P10 | Records, commit, skill wiring, flag-review retirement | gating | R52, R54, R55, R56, R57, R58, R59, R60, R61, R63, R64, R65, R66, R67, R75 (Spend), R76, R77, R83 (view), Q-ste, Q-privacy, Q-cost-visibility, Q-offline, Q-recall, Q-false-alarms | [phase-10](phase-10.md) |
+| P10 | Records, commit, skill wiring, flag-review retirement | in progress | R52, R54, R55, R56, R57, R58, R59, R60, R61, R63, R64, R65, R66, R67, R75 (Spend), R76, R77, R83 (view), Q-ste, Q-privacy, Q-cost-visibility, Q-offline, Q-recall, Q-false-alarms | [phase-10](phase-10.md) |
 | P11 | One-time setup and targeted search | planned | R78, R79, R80, R84, Q-recognition (search) | |
 | P12 | /fix-cause | planned | R68, R69, R70, R71, R72, R73, Q-single-critical-path | |
 
@@ -90,3 +91,8 @@
 | S19 | Only the locked report and the shown draft are written | completed |
 | S20 | The Review Record hash covers what the run read | completed |
 | S21 | Nothing reaches a record without the last checks | completed |
+| S22 | Masking keeps report text and artifact names | completed |
+| S23 | Edited Recheck and meta files are refused | completed |
+| S24 | A secret quoted over several lines is masked | completed |
+| S25 | An incomplete or long Recheck row is refused | completed |
+| S26 | Masking handles line ends, escapes, and empty values | planned |
