@@ -109,7 +109,7 @@
 - Rules:
   - `Cause` states: watching -> confirmed -> changed -> improved | unchanged; watching | confirmed -> dismissed. unchanged returns to confirmed at once (see below).
   - An `Observation` is counted only after the Developer approves it at an Observation Review. It counts toward every `Cause` it is traced to. Counts add across Conversations and runs.
-  - One Deep Review adds at most 1 `Observation` to one `Cause`, even when its blind report and its Recheck both show it. When both show it, the run proposes one `Observation` with the higher `Impact` of the two.
+  - One Deep Review adds at most 1 `Observation` to one `Cause`, even when its blind report and its Recheck both show it. When both show it, the run proposes one `Observation` with the higher `Impact` of the two and the blind report's `Change to consider:` sentence.
   - A new `Cause` starts watching with its first `Observation`.
   - Confirmation: a `Cause` becomes confirmed at its first `Observation` with a Critical `Impact`, or at 2 `Observation` records of any `Impact`. Otherwise it stays watching.
   - A Recheck answer `partial` (the behavior shows in part) proposes an `Observation` like `seen`. The Developer can turn any Recheck answer into `no` at the Observation Review.
@@ -175,7 +175,7 @@
 
 ### R61 - Review Record
 - Rules:
-  - One Review Record in the Home Repo, in a fixed layout for agents (not STE), holds Depth marks, Handoffs and their states, `Observation` records with their bad outcomes, `Impact`, Area, and traced `Cause` IDs, `Cause` records with state, `Impact`, counts, chances, outcome, change commit, and offered confidence score, install records, and the next free `O<nn>` and `C<nn>` IDs.
+  - One Review Record in the Home Repo, in a fixed layout for agents (not STE), holds Depth marks, Handoffs and their states, `Observation` records with their bad outcomes, `Impact`, Area, traced `Cause` IDs, and `Change to consider:` sentence when they have one, `Cause` records with state, `Impact`, counts, chances, outcome, change commit, and offered confidence score, install records, and the next free `O<nn>` and `C<nn>` IDs.
   - A run needs only the Review Record, not earlier Executive Summaries or the Review Record view, to continue all counts, states, and Pools.
 - Failure: see `records-unreadable` in R52.
 - Examples:
@@ -193,7 +193,7 @@
 
 ### R64 - No copied text in the Review Record; checked quotes in the Executive Summary
 - Rules:
-  - The Review Record and its view hold Conversation IDs, Positions, times, Harness names, skill, Part, and Step names, file paths, commit IDs, `Impact` and Area values, and STE descriptions only. They link each `Observation` by Harness, Conversation ID, Position, and time.
+  - The Review Record and its view hold Conversation IDs, Positions, times, Harness names, skill, Part, and Step names, file paths, commit IDs, `Impact` and Area values, STE descriptions, and `Change to consider:` sentences only. They link each `Observation` by Harness, Conversation ID, Position, and time.
   - Neither holds 8 or more consecutive words from a Conversation Log message, or any string that appears only in a Conversation Log.
   - Only the Executive Summary holds quotes. Each quote is at most 25 words.
   - Every quote passes the secret check before it is written. The check finds API keys and tokens by their known prefixes (such as `sk-`, `ghp_`, `github_pat_`, `AKIA`), values after `password=`, `token=`, `secret=`, or `key=`, and private-key blocks.
@@ -234,7 +234,7 @@
 - Rules:
   - `/fix-cause` in `Personal.Workflow`, in the Home layout, reads the Home Repo's Review Record and lists every confirmed `Cause` with outcome `part change`, including confirmed `question gap` `Cause` records (R83).
   - Order: highest `Impact` first; then most `Observation` records; then oldest ID.
-  - Each entry shows ID, `Impact`, Part and Step, `Observation` count, and the `Change to consider:` sentence of its newest `Observation`.
+  - Each entry shows ID, `Impact`, Part and Step, `Observation` count, and one `Change to consider:` line. The line holds the sentence of the newest of its `Observation` records that has one (newest: highest `O<nn>` ID), or `none recorded` when none has one. An `Observation` that only a Recheck proposed has no sentence.
   - Watching, changed, improved, and dismissed `Cause` records, and `Cause` records with outcome `Developer note` or `no action`, are never offered.
   - The Developer picks any subset; only picks are applied.
   - When nothing is offered, it prints `fix-cause: nothing to fix` and writes nothing.
@@ -244,6 +244,8 @@
   - `records-unreadable` - as in R52.
 - Examples:
   - Given C02 confirmed Low, C05 confirmed Critical, and C07 watching, when `/fix-cause` runs, then it lists C05 first, then C02, and C07 is absent.
+  - Given C05 with O14 from a blind report and the newer O21 from a Recheck, when `/fix-cause` lists C05, then its `Change to consider:` line holds the sentence of O14.
+  - Given a Recheck `Observation` that the Developer traced only to a `new` `Cause` and rated Critical, when `/fix-cause` lists that `Cause`, then its line reads `Change to consider: none recorded`. (boundary)
 
 ### R69 - One Checkpoint before any change, with confidence and tradeoffs
 - Rules:
@@ -288,19 +290,22 @@
 
 ### R72 - Undo one fixed Cause
 - Rules:
-  - `/fix-cause undo C<nn>` applies to a `Cause` whose latest change commit is not yet reverted, in any state.
+  - `/fix-cause undo C<nn>` applies to a `Cause` whose latest change commit is not yet reverted and is not shared, in any state.
+  - A commit is shared when another `Cause` also records it as a change commit, latest or earlier, in any state. For a shared commit, undo stops before the statement and the approval, and names every other `Cause` that records it.
   - It first states in plain STE the Part, the commit it will revert, and the `Cause`, then waits for the Developer's approval.
   - On approval it reverts that commit with a commit whose subject is `revert(<part>): undo C<nn>`, sets the `Cause` confirmed, runs the Update Script once, adds the install record, and commits the Home Repo records with `docs(skill-review): undo C<nn>`.
   - Other `Cause` records and their commits are untouched.
 - Failure: `fix-cause failed: <category>: <detail>`; nothing changes in either repo.
   - `unknown-cause` - no such ID.
   - `not-applied` - the `Cause` has no unreverted change commit.
+  - `shared-commit` - the latest change commit is shared; the detail is `<commit> is shared with C<nn>[, C<nn>...]`, IDs in order. It is reported in place of `revert-conflict` when both apply.
   - `revert-conflict` - a later commit changed the same lines; names the files.
   - `dirty-tree` - as in R68.
   - The Developer declines -> nothing changes.
 - Examples:
   - Given C03 and C05 fixed, when `undo C03` is approved, then C03 is confirmed, C05 is unchanged, and `Personal.Workflow` has one new `revert(...)` commit.
   - Given a later commit edited the same lines as C03's commit, when `undo C03` is approved, then it prints `fix-cause failed: revert-conflict: <files>` and both repos are unchanged. (failure)
+  - Given setup recorded `5bba79e` for C01, C02, and C04, when `/fix-cause undo C02` runs, then it prints `fix-cause failed: shared-commit: 5bba79e is shared with C01, C04`, asks for no approval, and both repos are unchanged. (failure)
 
 ### R73 - `/fix-cause` only in `Personal.Workflow`
 - Rules:
@@ -374,9 +379,10 @@
   - `/skill-review setup`, run in `Personal.Workflow` in the Home layout, reads only `docs/research/incubate-session-review.md`.
   - It matches each Conversation review in that file (S1-S6) to a Conversation in any local Conversation Log of either Harness: by the Conversation ID the review names, else by the review's stated start time within 5 minutes and the skill `incubate`. A review with no match, or with more than one, is listed as `unmatched: <heading>: <reason>` and gets no mark and no `Observation`.
   - From the findings in the file, it proposes `Observation` records, each linked to its matched Conversation and stated time, with bad outcomes and `Impact` (R81, R82), traced to `Cause` records. A finding repeated across several reviews is one `Observation` per matched Conversation, traced to one shared `Cause`.
+  - Each proposed `Observation` has one `Change to consider:` sentence in STE of at most 20 words, also when its `Cause` starts changed or dismissed.
   - A Developer-side finding (about the Developer's own habits, such as accepting default options) is proposed only when it can be traced to a `Cause` in a workflow part, with outcome `Developer note`; otherwise it is listed as `not proposed: Developer side: <heading>: <STE summary>`.
   - A `Cause` whose fix is listed in the Signal Tracker (`c6fcbb3`, `5bba79e`, `7bd3f28`) starts changed with that commit, installed at its commit time (R59). A Signal Tracker row marked as a confirmed model habit proposes its `Cause` dismissed `model habit` with that model named.
-  - It shows one one-time Observation Review with: the `deep` marks it will add, the `unmatched:` and `not proposed:` lines, each proposed `Observation` and `Cause` as in R77, and the R84 removals. The R77 actions apply.
+  - It shows one one-time Observation Review with: the `deep` marks it will add, the `unmatched:` and `not proposed:` lines, each proposed `Observation` and `Cause` as in R77, each `Observation` with its `Change to consider:` sentence, and the R84 removals. The R77 actions apply.
   - On `approve all` it writes the marks, `Observation` and `Cause` records, and R84 changes, rewrites the Review Record view, and commits only those records with `docs(skill-review): set up from hand reviews`. It writes no Executive Summary.
   - Nothing is recorded before the Developer approves.
 - Failure:
@@ -387,6 +393,7 @@
 - Examples:
   - Given the S1-S6 reviews, when setup is approved, then `bc4d62d8`, `8dcf5bf8`, `8a1dfca9`, `303d1328`, `1e67d797`, and `aded70fc` are marked `deep` for `incubate` and are in no later `incubate` list.
   - Given a `Cause` whose fix is `c6fcbb3`, when setup is approved, then it is changed with commit `c6fcbb3`, and the next `incubate` Recheck asks about it.
+  - Given setup proposes 5 `Observation` records, when its Observation Review shows, then each of the 5 shows one `Change to consider:` sentence.
   - Given the finding "Heavy default acceptance" with no workflow part traced, when setup shows its Observation Review, then it shows a `not proposed: Developer side:` line for it.
   - Given a hand review whose start time matches no Conversation, when setup runs, then the output names it on an `unmatched:` line and the Review Record has no mark for it. (failure)
   - Given the Developer stops setup at its Observation Review, when it ends, then no `deep` mark is added, O01-O12 are still in the Review Record, and nothing is committed. (failure)
@@ -542,6 +549,11 @@
 - R63: reads extend to the local `Personal.Workflow` history for rule text at a version - R75 needs the rules at a version, and the constraint is local evidence only.
 - R68: offers include confirmed `question gap` `Cause` records, ordered `Impact`, then count, then oldest ID - the session orders by `Impact`; the tiebreaks are stable.
 - R70/R72: commit subjects end in `(C<nn>)` or read `revert(<part>): undo C<nn>` - `git log --grep C<nn>` then finds every commit for a `Cause`.
+- R72: a commit counts as shared when any other `Cause` records it, in any state, as its latest or an earlier change commit - the revert removes that `Cause`'s change whatever its state; only the R78 setup can create a shared commit, because R70 commits each pick alone.
+- R72: `shared-commit` is checked before the approval and wins over `revert-conflict` - an undo that cannot happen asks nothing, and the commit stays shared even when its conflict is gone.
+- R68: newest means the highest `O<nn>` ID, an older sentence is shown before `none recorded`, and a Recheck `Observation` gets no sentence - IDs are assigned in order (R84), and an older sentence for the same `Cause` still tells the Developer what to change.
+- R78: every proposed setup `Observation` gets a `Change to consider:` sentence - it matches each blind-report entry (R60), so `/fix-cause` can describe the fixes for `Cause` records that setup creates.
+- R58/R61/R64: a merged `Observation` keeps the blind report's sentence, and the Review Record stores each sentence under the R64 text limits - a Recheck answer has no sentence, and a run reads only the Review Record (R61).
 - R68/R72: `/fix-cause` stops on a dirty `Personal.Workflow` tree; on a failed check it restores the edit - a clean start means only the skill's own edit is discarded.
 - R72: undo reverts the latest unreverted change commit in any state - an unchanged `Cause` returns to confirmed with its commit still in place.
 - R59: an install made outside `/fix-cause` only prints `unrecorded-install` - the Update Script's version record holds no source commit.
