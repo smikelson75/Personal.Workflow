@@ -2,26 +2,32 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: done
-- Tests locked: `51c28d9`
+- Next: P05 S02
+- Tests locked: `b434370`
 - Oracle: `.github/tools/workflow-core/tests`
-- Phase base: `51c28d9`
-- Reconciled: `f820ac1`
+- Phase base: `b434370`
+- Reconciled: `b343bf7`
 
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies); the product is markdown skills and agents under `.github/` plus small Node scripts. `C` = `.github/tools/workflow-core`.
 - harness: `node --test --test-reporter=tap ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` - drives skill text and scripts through `C/support/harness.mjs`; runs
-- suite baseline: green
+- suite baseline: green (202 pass)
 - mutation: unsupported for node - no mutation Language Add-on installed
-- in place: six skills (adr-writer, behavior-spec, brain-storm, conventional-commit, pull-work, work-planner), five agents, locked-tests hook, `.github/user-interaction.md`, `workflow-check`, `pull-work/scripts/fixture-leak.mjs`, `pull-work/scripts/plan-check.mjs`, `work-planner/scripts/mutation-addon.mjs`; `C/scripts/trace.mjs` honors Known Failures (`--tap`, `--phase-file`, `--skip-pattern`); planner, brain-storm, and behavior-spec commit their output; pull-work/scripts/reconcile-check.mjs (spec change detection), parse-args.mjs (ug: arguments), and plan-check.mjs pair gate; pull-work, work-planner, and the plan and phase formats carry Reconcile, Defect, and pair-coverage rules; clean-handoff and Checkpoint-cost lines
-- gap to spec: none
+- in place: six skills (adr-writer, behavior-spec, brain-storm, conventional-commit, pull-work, work-planner), agents `coder`, `planner`, `repo-scout`, `test-author`, `test-reviewer`, `code-review`, `skill-reviewer`, locked-tests hook, `.github/user-interaction.md`, `workflow-check`; `pull-work/scripts/` holds `parse-args.mjs` (knows only `/pull-work` usage), `glossary-check.mjs` (names `/pull-work`), `reconcile-check.mjs`, `plan-check.mjs`, `fixture-leak.mjs`; `work-planner/scripts/mutation-addon.mjs`; `C/scripts/trace.mjs` honors Known Failures; `pull-work` still loads `work-planner` for Plan, Phase Review, Revise, Reconcile, and Defect, owns every commit row, and dispatches `delegate` Cards to `coder`; Tier values are `delegate` and `main`
+- gap to spec: R13 partial, R17 partial, R20 partial, R21 partial, R22 partial, R23 partial, R92, R93, R94, R95, R96, R97, R98, R99, R100, R101, Q-clean-handoff partial, Q-redirect-cost, Q-no-cold-start, Q-context-zone
 
 ## Decisions pinned by the plan
-- tests read skill and agent text only through stable markers: paths, commands, commit templates, `- **Label:**` or `Label:` line starts, headings. Never whole sentences.
+- tests read skill and agent text only through stable markers: paths, commands, commit templates, `- **Label:**` or `Label:` line starts, headings, and the exact `Continue:`, `Planning is due`, and `Nothing to plan` lines the spec pins. Never whole sentences.
 - scripts live beside the skill that runs them (`.github/skills/<skill>/scripts/`); the test support lives outside the oracle at `C/support/` so it is not locked.
+- the shared Preflight scripts stay in `.github/skills/pull-work/scripts/`; `/work-planner` runs them from there, which resolves in both layouts through the Core paths line.
+- Preflight for both commands is one script, `.github/skills/pull-work/scripts/route.mjs <work-planner|pull-work> [<argument text>...]`: exit 0 prints one JSON line naming the mode, exit 2 a usage line on stderr, exit 3 lines the skill prints verbatim and stops, exit 4 the candidates for the one plan-selection question (ADR 0004).
+- `parse-args.mjs` learns its caller from an optional leading `--command <work-planner|pull-work>`; without it, `pull-work`.
+- planning commit rows (Plan, Revise, Phase Review approved, setup build, Reconcile, Defect, `small`-lane tests) move to a `## Commits` section in `work-planner`; `pull-work` keeps the execution rows.
 - plan header gains a `Reconciled` line holding a commit sha (R20); phase-header `Known failures` entries are written `` `<test title>` - owner PNN `` (R14).
-- the companion workflow-check spec's amended rules (R2, R11, R18, and R16 pairs for it) are planned in the workflow-check plan when `/pull-work` reconciles it after P03; this plan does not edit that plan.
-- P01 and P03 edit the same skill files; cards that share a file depend on each other and never run in parallel.
+- until P06 ships the new phase format, phase files written by this plan use the installed Tier values `delegate` and `main` (R97 dispatches `delegate` as `junior`).
+- `coder.agent.md` is deleted only in P07, after the `glossary-alignment` and `home-repo-workflow` plans have reconciled their changed specs: their locked tests `[R32-03]`, `[R34-03]` (`tests/glossary-alignment/`), and `tests/home-repo-workflow/p04-s04.test.mjs` read the real `coder.agent.md`, and their rewrites need the `junior-engineer` and `senior-engineer` files P06 creates.
+- the companion workflow-check spec's rules are planned in the workflow-check plan; this plan does not edit other plans.
+- cards that share a file depend on each other and never run in parallel.
 
 ## Phases
 
@@ -31,3 +37,23 @@
 | P02 | Gate and plan scripts | completed | R14, R15, R17 | [phase-02](phase-02.md) |
 | P03 | Reconcile, defects, pair coverage | completed | R20, R21, R16, R23, Q-clean-handoff, Q-checkpoint-cost | [phase-03](phase-03.md) |
 | P04 | AGENTS.md allow-list (spec reconcile) | completed | R22 (allow-list only) | [phase-04](phase-04.md) |
+| P05 | Command split: `/work-planner` plans, `/pull-work` executes | in progress | R92, R93, R94, R95 (commit row), R13, R20, R21, R23 (Checkpoint location), Q-redirect-cost, Q-clean-handoff (`/work-planner`) | [phase-05](phase-05.md) |
+| P06 | Three Tiers, engineer agents, escalation ladder | planned | R95, R96, R97, R98, R99, R17 (`senior`), R22 (never-ask list), Q-no-cold-start | |
+| P07 | Live docs and seamless transition | planned | R100, R101, Q-context-zone | |
+
+## P05 slices
+
+| # | Slice | Status |
+|---|-------|--------|
+| S01 | Retarget locked R13, R20, R21 scenarios to the split | completed |
+| S02 | parse-args knows its command | ready |
+| S03 | work-planner and planner hand off through Continue lines | ready |
+| S04 | route.mjs selects the plan and the mode | ready |
+| S05 | route.mjs redirects due planning in /pull-work | ready |
+| S06 | route.mjs clean-tree check | ready |
+| S07 | pull-work executes only | ready |
+
+## Carry-forward
+- P06: rewrite `[R22-04]` (`p01-s03.test.mjs`), which names `coder`, through a `test-fix` Card with `Scope: assertion`; create `junior-engineer.agent.md` and `senior-engineer.agent.md` without deleting `coder.agent.md`.
+- P07: plan only once `glossary-alignment` and `home-repo-workflow` show `Reconciled` at or after `b343bf7`; its last gate runs every acceptance suite in the repository (R100 "full acceptance suite"), including `tests/`.
+- P07: Q-context-zone is observational (read from Conversation Logs, not a Gate); present it at Phase Review as not expressible.

@@ -11,17 +11,17 @@ function lineContainingAll(rel, markers) {
   return found;
 }
 
-test('[R21-08] pull-work has a line naming parse-args.mjs, the bug usage line, and Defect', () => {
-  lineContainingAll(PULL_WORK, ['parse-args.mjs', '/pull-work [<slug>] bug: <description>', 'Defect']);
+test('[R21-08] work-planner has a line naming route.mjs work-planner, the bug usage line, and Defect', () => {
+  lineContainingAll(WORK_PLANNER, ['route.mjs work-planner', '/work-planner [<slug>] bug: <description>', 'Defect']);
 });
 
-test('[R21-09] pull-work has a line naming bug and no plan', () => {
-  lineContainingAll(PULL_WORK, ['bug', 'no plan']);
+test('[R21-09] work-planner has a line naming bug and no plan', () => {
+  lineContainingAll(WORK_PLANNER, ['bug', 'no plan']);
 });
 
-test('[R21-10] pull-work Defect commit row names the plan fix commit message', () => {
-  const row = lines(PULL_WORK).find((l) => l.startsWith('| Defect'));
-  assert.ok(row !== undefined, `${PULL_WORK} must have a line starting "| Defect"`);
+test('[R21-10] work-planner Defect commit row names the plan fix commit message', () => {
+  const row = lines(WORK_PLANNER).find((l) => l.startsWith('| Defect'));
+  assert.ok(row !== undefined, `${WORK_PLANNER} must have a line starting "| Defect"`);
   assert.ok(row.includes('docs(<slug>): plan fix PNN'), 'Defect row must contain "docs(<slug>): plan fix PNN"');
 });
 

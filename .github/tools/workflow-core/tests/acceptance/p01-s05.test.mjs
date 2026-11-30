@@ -30,8 +30,8 @@ test('[R13-02] planner has Commit and Stage lines', () => {
   assertLine('- Stage:', ['by path']);
 });
 
-test('[R13-03] planner Run ends line names Next, /pull-work, main session', () => {
-  assertLine('- Run ends:', ['Next', '/pull-work', 'main session']);
+test('[R13-03] planner Run ends line names Next and the /work-planner Continue line', () => {
+  assertLine('- Run ends:', ['Next', 'Continue: run /work-planner <slug> in the main session.']);
 });
 
 test('[R13-04] planner Never line names Phase Review, Dispatch, acceptance tests, --no-verify', () => {

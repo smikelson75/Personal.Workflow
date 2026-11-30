@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { tempRepo } from '../../support/harness.mjs';
 
 const SCRIPT = '.github/skills/pull-work/scripts/parse-args.mjs';
-const USAGE = '/pull-work [<slug>] bug: <description>';
+const USAGE = '/work-planner [<slug>] bug: <description>';
 
 function parse(args) {
   const repo = tempRepo();

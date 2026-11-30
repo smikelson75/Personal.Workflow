@@ -13,18 +13,13 @@ function lineStarting(all, prefix, label) {
   return found;
 }
 
-test('[R20-07] pull-work has one line naming reconcile-check.mjs candidates, reconcile-check.mjs status, and Reconcile', () => {
-  const found = lines(PULL_WORK).some(
-    (l) =>
-      l.includes('reconcile-check.mjs candidates') &&
-      l.includes('reconcile-check.mjs status') &&
-      l.includes('Reconcile'),
-  );
-  assert.ok(found, 'one line must contain all three markers');
+test('[R20-07] work-planner has one line naming route.mjs and Reconcile', () => {
+  const found = lines(PLANNER).some((l) => l.includes('route.mjs') && l.includes('Reconcile'));
+  assert.ok(found, 'one line must contain both markers');
 });
 
-test('[R20-08] pull-work Commits table Reconcile row names the reconcile commit message', () => {
-  const line = lineStarting(lines(PULL_WORK), '| Reconcile', PULL_WORK);
+test('[R20-08] work-planner Commits table Reconcile row names the reconcile commit message', () => {
+  const line = lineStarting(lines(PLANNER), '| Reconcile', PLANNER);
   assert.ok(line.includes(COMMIT), `Reconcile row must contain "${COMMIT}"`);
 });
 
