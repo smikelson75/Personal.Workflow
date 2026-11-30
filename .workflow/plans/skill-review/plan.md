@@ -4,7 +4,7 @@
 - Lane: standard
 - Next: phase review P10
 - Review pending: S26
-- Tests locked: `a479df2`
+- Tests locked: `14f8149`
 - Oracle: `tests/skill-review`
 - Phase base: `454ba57`
 - Reconciled: `e31061caac975dab63d49a389b92cd0560d248e2`
