@@ -2,7 +2,7 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: P11 S10
+- Next: gate P11
 - Tests locked: `2adbe3f`
 - Oracle: `tests/skill-review`
 - Phase base: `2adbe3f`
@@ -62,7 +62,7 @@
 | P08 | Deep Review input and locked report | completed | R52 partial, R55 (which Handoffs, artifact version), R60 (blind sections, Verdict), R64 (quotes, mask edge forms), R67 partial, R75 (all but Spend), R76 (lock, quote lookup), R81, R82, Q-quote-accuracy | [phase-08](phase-08.md) |
 | P09 | Recheck, Observation Review, Cause lifecycle | completed | R55 (side and Miss Label tracing), R57, R58, R59 (chances), R61, R76 (questions, answers, quote check; the skill step is P10), R77 (draft and Developer changes; the approval write is P10), R83 | [phase-09](phase-09.md) |
 | P10 | Records, commit, skill wiring, flag-review retirement | completed | R52, R54, R55, R56, R57, R58, R59, R60, R61, R63, R64, R65, R66, R67, R75 (Spend), R76, R77, R83 (view), Q-ste, Q-privacy, Q-cost-visibility, Q-offline, Q-recall, Q-false-alarms | [phase-10](phase-10.md) |
-| P11 | One-time setup and targeted search | in progress | R55 partial, R60 partial, R75 partial, R78, R79, R80, R84, Q-recognition (search) | [phase-11](phase-11.md) |
+| P11 | One-time setup and targeted search | gating | R55 partial, R60 partial, R75 partial, R78, R79, R80, R84, Q-recognition (search) | [phase-11](phase-11.md) |
 | P12 | /fix-cause | planned | R68, R69, R70, R71, R72, R73, Q-single-critical-path | |
 
 ## P11 slices
@@ -78,4 +78,4 @@
 | S07 | search-show lists the candidates and the search spend | completed |
 | S08 | A search pick continues the run and counts the search spend | completed |
 | S09 | A commit-only skill use is a Handoff writing end | completed |
-| S10 | Wire setup and targeted search into the skill | ready |
+| S10 | Wire setup and targeted search into the skill | completed |
