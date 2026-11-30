@@ -114,7 +114,7 @@ function summaryName(folder, { at, project, skill }) {
 }
 
 // Replaces one file: temp file, then rename.
-function replaceFile(file, text) {
+export function replaceFile(file, text) {
   mkdirSync(dirname(file), { recursive: true });
   const temp = `${file}.${process.pid}.tmp`;
   writeFileSync(temp, text);
@@ -129,7 +129,7 @@ const firstLine = (res) =>
   `${res.stderr ?? ''}\n${res.stdout ?? ''}`.split(/\r?\n/).find((l) => l.trim() !== '') ?? res.error?.message ?? 'git failed';
 
 // Stages and commits exactly `paths` of the Home Repo; returns {sha} or {problem}.
-function commitPaths(home, env, paths, message) {
+export function commitPaths(home, env, paths, message) {
   for (const args of [['add', '--', ...paths], ['commit', '-m', message, '--', ...paths]]) {
     const res = git(home, env, args);
     if (res.status !== 0) return { problem: firstLine(res) };

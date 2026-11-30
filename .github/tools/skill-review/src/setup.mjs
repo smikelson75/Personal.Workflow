@@ -2,22 +2,26 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { fileHash } from './approve.mjs';
+import { commitPaths, fileHash, replaceFile } from './approve.mjs';
 import { localTime } from './entries.mjs';
 import { CLAUDE_TYPES, COPILOT_TYPES, findClaudeConversations, findCopilotConversations } from './logs.mjs';
 import { mapStrings, privacyProblems } from './privacy.mjs';
 import { gitToplevel, nowOf, unrecordedInstall } from './pool.mjs';
 import { homeFor, recordPath } from './record.mjs';
 import { readReviewRecord } from './review-record.mjs';
-import { maskSecrets } from './secrets.mjs';
+import { maskLines, maskSecrets } from './secrets.mjs';
 import { findingsProblem, notProposedPrivacyProblems, notProposedSteProblems, proposeFindings } from './setup-record.mjs';
 import { matchReviews, reviewProblem } from './setup-match.mjs';
 import { steProblems } from './ste.mjs';
+import { renderView } from './view.mjs';
 import { unknownRecords } from './uses.mjs';
 
 export const HAND_REVIEWS = 'docs/research/incubate-session-review.md';
 const USAGE = 'skill-review setup-input [--out <dir>]';
 const DRAFT_USAGE = 'skill-review setup-draft <setup folder>';
+const APPROVE_USAGE = 'skill-review setup-approve <setup folder>';
+const FOLDER = 'skill-review';
+const SETUP_SUBJECT = 'docs(skill-review): set up from hand reviews';
 const LISTS = ['reviews', 'causes', 'observations', 'notProposed'];
 
 function fail(category, detail) {
@@ -231,4 +235,46 @@ export function setupDraftCommand(args, env, cwd) {
   writeFileSync(draftFile, `${JSON.stringify({ record: draft, hashes }, null, 2)}\n`);
   lines.push(`skill-review: setup draft: ${draftFile}`);
   return { lines, code: 0 };
+}
+
+// `setup-approve <setup folder>`: writes exactly the shown setup-draft.json record to the Review Record and
+// ledger.md, then commits only those two files. It refuses a draft that no longer matches what it was made from.
+export function setupApproveCommand(args, env, cwd) {
+  if (args.length !== 1) return fail('usage', APPROVE_USAGE);
+  const checked = setupChecks(env, cwd);
+  if (checked.result) return checked.result;
+  const { home, projectRoot } = checked;
+  const dir = resolve(args[0]);
+  if (!isEarlierSetup(dir)) return fail('input-missing', join(dir, 'meta.json'));
+  const draftFile = join(dir, 'setup-draft.json');
+  if (!existsSync(draftFile)) return fail('input-missing', draftFile);
+  const findingsFile = join(dir, 'findings.json');
+  if (!existsSync(findingsFile)) return fail('input-missing', findingsFile);
+
+  let drafted;
+  try {
+    drafted = JSON.parse(readFileSync(draftFile, 'utf8'));
+  } catch {
+    return invalid('setup-draft.json', 'not JSON');
+  }
+  const hashes = drafted.hashes ?? {};
+  const documentFile = join(projectRoot, HAND_REVIEWS);
+  if (fileHash(recordPath(home)) !== hashes.record) return invalid('setup-draft.json', 'the Review Record changed; rerun setup-draft');
+  if (fileHash(findingsFile) !== hashes.findings) return invalid('setup-draft.json', 'findings.json changed; rerun setup-draft');
+  if (fileHash(documentFile) !== hashes.document) return invalid('setup-draft.json', 'the hand reviews changed; rerun setup-draft');
+  if (sha256(JSON.stringify(drafted.record)) !== hashes.draft) return invalid('setup-draft.json', 'the draft record changed; rerun setup-draft');
+
+  const draft = drafted.record;
+  const ledgerFile = join(home, FOLDER, 'ledger.md');
+  const recordFile = recordPath(home);
+  const ledger = maskLines(renderView(draft, new Date(nowOf(env)).toISOString())).text;
+  replaceFile(ledgerFile, ledger);
+  // The Review Record goes last: until it is replaced, the setup is not done.
+  replaceFile(recordFile, `${JSON.stringify(draft, null, 2)}\n`);
+
+  const committed = commitPaths(home, env, [`${FOLDER}/ledger.md`, `${FOLDER}/review-record.json`], SETUP_SUBJECT);
+  if (committed.problem) {
+    return { lines: [`skill-review failed: commit-failed: ${committed.problem}`, `record: ${ledgerFile}`, `record: ${recordFile}`], code: 1 };
+  }
+  return { lines: [`skill-review: committed ${committed.sha}`], code: 0 };
 }

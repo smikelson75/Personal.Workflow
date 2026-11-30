@@ -8,7 +8,7 @@ import { searchInputCommand, searchShowCommand } from './search.mjs';
 import { lockCommand } from './lock.mjs';
 import { recheckCommand, recheckLockCommand } from './recheck.mjs';
 import { observationReviewCommand } from './review.mjs';
-import { setupDraftCommand, setupInputCommand } from './setup.mjs';
+import { setupApproveCommand, setupDraftCommand, setupInputCommand } from './setup.mjs';
 import { markChanged, recordInstall } from './installs.mjs';
 
 
@@ -41,5 +41,6 @@ export function main(argv, env, cwd) {
   if (command === 'approve') return approveCommand(rest, env);
   if (command === 'setup-input') return setupInputCommand(rest, env, cwd);
   if (command === 'setup-draft') return setupDraftCommand(rest, env, cwd);
+  if (command === 'setup-approve') return setupApproveCommand(rest, env, cwd);
   return fail('usage', USAGE);
 }
