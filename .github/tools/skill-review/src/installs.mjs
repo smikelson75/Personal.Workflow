@@ -1,11 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { homeFor, readRecord, recordPath, writeRecord } from './record.mjs';
+import { homeFor, readRecord, recordPath, writeRecord } from './home.mjs';
 import { readReviewRecord } from './review-record.mjs';
 
 const COMMIT = /^[0-9a-f]{7,40}$/;
 const VERSION = /^[0-9a-f]{7}$/;
-const MARK_USAGE = 'skill-review mark-changed <O-id> <commit>';
 const INSTALL_USAGE = 'skill-review record-install <version> <source-commit>';
 
 function fail(category, detail) {
@@ -35,26 +34,6 @@ function loadRecord(env, read = readRecord) {
     if (err.category) return { failure: fail(err.category, err.detail) };
     throw err;
   }
-}
-
-// args: [O-id, commit]. Marks a confirmed part-change Observation as changed.
-export function markChanged(args, env) {
-  if (args.length !== 2) return fail('usage', MARK_USAGE);
-  const [id, commit] = args;
-
-  const loaded = loadRecord(env);
-  if (loaded.failure) return loaded.failure;
-  const { home, record } = loaded;
-
-  const obs = (record.observations ?? []).find((o) => o.id === id);
-  if (!obs) return fail('unknown-observation', id);
-  if (obs.state !== 'confirmed' || obs.outcome !== 'part change') return fail('not-confirmed', id);
-  if (!COMMIT.test(commit)) return fail('bad-commit', commit);
-
-  obs.state = 'changed';
-  obs.changeCommit = commit;
-  writeRecord(home, record);
-  return { lines: [`skill-review: ${id} changed (${commit})`], code: 0 };
 }
 
 // args: [version, source-commit]. Records an install and the change commits it contains.

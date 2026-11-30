@@ -1,6 +1,6 @@
 // The Review Record as a readable view (R60): Causes by state, requirements misses with no Cause, and the
 // pending Handoffs. Pure: no files, no clock; `now` is passed in and the given record is never changed.
-import { compareIds } from './observations.mjs';
+import { compareIds } from './ids.mjs';
 import { installOf } from './installs.mjs';
 
 const STATES = ['confirmed', 'changed', 'watching', 'improved', 'dismissed'];

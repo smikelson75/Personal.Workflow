@@ -11,7 +11,7 @@ import { findHandoffs } from './handoffs.mjs';
 import { findClaudeConversations, findCopilotConversations } from './logs.mjs';
 import { MISSING_LOG_NOTICE, withSpend } from './executive-summary.mjs';
 import { mapStrings } from './privacy.mjs';
-import { recordPath } from './record.mjs';
+import { recordPath } from './home.mjs';
 import { readReviewRecord } from './review-record.mjs';
 import { reviewerSpend } from './reviewer-spend.mjs';
 import { maskLines, maskSecrets } from './secrets.mjs';

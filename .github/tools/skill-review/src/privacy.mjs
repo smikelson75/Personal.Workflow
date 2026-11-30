@@ -117,6 +117,7 @@ export function privacyProblems(record, stored, meta) {
 
   for (const o of changedEntries(record.observations, stored.observations)) {
     check(o.id, 'description', o.description, true);
+    check(o.id, 'change', o.change, true);
     (o.outcomes ?? []).forEach((out, i) => {
       check(o.id, `outcomes.${i + 1}.outcome`, out?.outcome, true);
       check(o.id, `outcomes.${i + 1}.reason`, out?.reason, true);
@@ -150,11 +151,11 @@ function rewriteFields(obj, keys, rewrites) {
 }
 
 // A copy of the Review Record with rewrites applied only to its record text fields: Observation description,
-// area, outcome, and reason; Cause description, part, step, gapArea, outcomeReason, fixReason, and dismissed.name.
+// change, area, outcome, and reason; Cause description, part, step, gapArea, outcomeReason, fixReason, and dismissed.name.
 export function rewriteRecord(record, rewrites) {
   if (rewrites.length === 0) return record;
   const observations = (record.observations ?? []).map((o) => ({
-    ...rewriteFields(o, ['description'], rewrites),
+    ...rewriteFields(o, ['description', 'change'], rewrites),
     ...(Array.isArray(o.area) ? { area: o.area.map((a) => rewriteText(a, rewrites)) } : {}),
     outcomes: (o.outcomes ?? []).map((out) => rewriteFields(out, ['outcome', 'reason'], rewrites)),
   }));
@@ -172,7 +173,7 @@ export function rewriteProposals(proposals, rewrites) {
   return proposals.map((p) => ({
     ...p,
     observation: {
-      ...rewriteFields(p.observation, ['behavior'], rewrites),
+      ...rewriteFields(p.observation, ['behavior', 'change'], rewrites),
       outcomes: (p.observation.outcomes ?? []).map((out) => rewriteFields(out, ['outcome', 'reason'], rewrites)),
     },
     traces: p.traces.map((t) => rewriteFields(t, ['sentence'], rewrites)),

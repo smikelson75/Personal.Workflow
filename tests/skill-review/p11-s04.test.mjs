@@ -69,6 +69,7 @@ function findingsWith({ behavior = BEHAVIOR, reason = REASON, notProposed = [] }
         kind: 'rule adherence',
         outcomes: [{ impact: 'High', outcome: 'The Developer redid the booking plan.', reason }],
         causes: ['ask-first'],
+        change: 'Check the step before you continue.',
       },
     ],
     notProposed,

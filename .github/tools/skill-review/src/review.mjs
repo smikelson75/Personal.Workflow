@@ -15,7 +15,7 @@ import {
   workflowVersion,
 } from './executive-summary.mjs';
 import { mapStrings, privacyProblems, rewriteProposals, rewriteRecord, rewriteText } from './privacy.mjs';
-import { recordPath } from './record.mjs';
+import { recordPath } from './home.mjs';
 import { locateQuote } from './quotes.mjs';
 import { readReviewRecord } from './review-record.mjs';
 import { reviewerSpend } from './reviewer-spend.mjs';

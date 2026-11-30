@@ -79,8 +79,13 @@ export function steProblems({ locked, record, stored, changes }) {
   add('verdict text', false, locked.verdict?.text, WORDS, SHORT_SENTENCES);
 
   // The S09 record text fields of new or changed entries; `name` is not checked.
+  // A record change is checked only when no locked Observation has that same change text.
+  const lockedChanges = new Set((locked.observations ?? []).map((o) => o.change));
   for (const o of changedEntries(record.observations, stored.observations)) {
     add(`${o.id} description`, true, o.description, WORDS, SHORT_SENTENCES);
+    if (typeof o.change === 'string' && !lockedChanges.has(o.change)) {
+      add(`${o.id} change`, true, o.change, SHORT_WORDS, SENTENCES);
+    }
     (o.outcomes ?? []).forEach((out, k) => {
       add(`${o.id} outcomes.${k + 1}.outcome`, true, out?.outcome, WORDS, SENTENCES);
       add(`${o.id} outcomes.${k + 1}.reason`, true, out?.reason, SHORT_WORDS, SENTENCES);

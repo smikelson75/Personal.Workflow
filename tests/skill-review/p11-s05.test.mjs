@@ -82,6 +82,7 @@ function findingsFor(change) {
     kind: 'rule adherence',
     outcomes: [{ impact, outcome, reason }],
     causes: [cause],
+    change: 'Check the step before you continue.',
   });
   return {
     reviews: [

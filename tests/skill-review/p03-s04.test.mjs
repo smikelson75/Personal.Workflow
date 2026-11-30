@@ -97,50 +97,6 @@ function makeFixture(build = () => ({})) {
   };
 }
 
-const twoObservations = (c1, c2) => ({
-  observations: [
-    observation('O03', { state: 'confirmed', cases: 2 }),
-    observation('O04', { state: 'watching', cases: 1 }),
-  ],
-});
-
-test('[R59-01] mark-changed sets state changed and the change commit', () => {
-  const fx = makeFixture(twoObservations);
-  try {
-    const res = fx.exec(['mark-changed', 'O03', fx.c1]);
-    assert.equal(res.status, 0, res.stdout);
-    assert.equal(res.stdout.trimEnd(), `skill-review: O03 changed (${fx.c1})`);
-    const rec = fx.record();
-    const o3 = rec.observations.find((o) => o.id === 'O03');
-    assert.equal(o3.state, 'changed');
-    assert.equal(o3.changeCommit, fx.c1);
-    const o4 = rec.observations.find((o) => o.id === 'O04');
-    assert.deepEqual(o4, observation('O04', { state: 'watching', cases: 1 }));
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R59-02] mark-changed rejects unknown, unconfirmed, and bad-commit input and changes nothing', () => {
-  const fx = makeFixture(twoObservations);
-  try {
-    const before = fx.rawRecord();
-    const cases = [
-      [['mark-changed', 'O99', fx.c1], 'skill-review failed: unknown-observation: O99'],
-      [['mark-changed', 'O04', fx.c1], 'skill-review failed: not-confirmed: O04'],
-      [['mark-changed', 'O03', 'xyz'], 'skill-review failed: bad-commit: xyz'],
-    ];
-    for (const [args, expected] of cases) {
-      const res = fx.exec(args);
-      assert.equal(res.status, 1, res.stdout);
-      assert.equal(res.stdout.trimEnd(), expected);
-      assert.equal(fx.rawRecord(), before);
-    }
-  } finally {
-    fx.cleanup();
-  }
-});
-
 test('[R59-03] record-install records the version, source, time, and contained change commits', () => {
   const fx = makeFixture((c1) => ({
     observations: [

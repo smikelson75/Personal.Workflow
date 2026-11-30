@@ -296,6 +296,7 @@ function observationRecord(id, proposal, meta, now, locate) {
     handoff: o.handoff ?? null,
     askingSkill: o.handoff?.writingSkill ?? null,
     area: o.area ?? [],
+    ...(o.change ? { change: o.change } : {}),
     causes: [...new Set(proposal.traces.map((t) => t.cause.id))],
     recordedAt: now,
   };

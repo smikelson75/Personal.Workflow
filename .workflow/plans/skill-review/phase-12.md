@@ -26,7 +26,7 @@
   - Q-ste: the skill's 3 rewrite rounds. S05 tests the check; S10 tests the limit by marker.
 - **Gate:**
   - suite: `node --test --test-reporter=tap --test-skip-pattern="\[(R29-01|R42-05|R47-03)\]" "tests/**/*.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`
-  - traceability: `node --test --test-reporter=tap "tests/skill-review/*.test.mjs" > <tap file>`, then `node .github/tools/workflow-core/scripts/trace.mjs --tap <tap file> --phase-file .workflow/plans/skill-review/phase-12.md <scenario IDs of S02-S11 and S13>`
+  - traceability: `node --test --test-reporter=tap "tests/skill-review/*.test.mjs" > <tap file>`, then `node .github/tools/workflow-core/scripts/trace.mjs --tap <tap file> --phase-file .workflow/plans/skill-review/phase-12.md <scenario IDs of S02-S11 and S13-S16>`
   - lock: `git diff --exit-code <Tests locked> -- tests/skill-review`
   - mutation: unsupported for node - no mutation Language Add-on installed
 
@@ -83,6 +83,7 @@
   - Q-privacy-16: Given that change and a `rewrites.json` entry from it to a new sentence, then `O01.change` is the new sentence and `summary-draft.md` still shows the locked sentence under What went wrong
   - R64-41: Given a change holding `sk-test-9f8e7d6c5b4a`, then `O01.change` holds `[secret removed]` and not that string
   - Q-ste-08: Given that rewrite is 23 words long, then stdout holds `skill-review: review-invalid: ste O01 change: 23 words, limit 20` (failure)
+  - R64-45: Given a change holding a secret-shaped string that no known prefix marks and a Conversation Log holds, then stdout holds a `skill-review: review-invalid: privacy O01 change:` line and no draft exists (failure)
 - **Acceptance tests:** `tests/skill-review/p12-s03.test.mjs`
 - **Files:** edit `.github/tools/skill-review/src/causes.mjs`; edit `.github/tools/skill-review/src/privacy.mjs`; edit `.github/tools/skill-review/src/ste.mjs`
 - **Patterns:** `.github/tools/skill-review/src/privacy.mjs:119 - check of description`; `.github/tools/skill-review/src/privacy.mjs:157 - rewriteFields keys`; `.github/tools/skill-review/src/ste.mjs:82 - record text checks`
@@ -92,7 +93,7 @@
   - `steProblems` checks a record `change` (20 words, rewritable, where `<O> change`) only when it equals no locked observation's `change`. A missing `locked.observations` (setup) counts as no locked change.
   - A Recheck proposal gets no `change`. The blind and Recheck merge in `causes.mjs` keeps the blind proposal's `change`.
 - **Do not:** edit `tests/skill-review/**`; rewrite the locked report; add `change` to any other record.
-- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R61-10, R61-11, R61-13, R58-52, Q-privacy-15, Q-privacy-16, R64-41, Q-ste-08; 8 target tests run
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R61-10, R61-11, R61-13, R58-52, Q-privacy-15, Q-privacy-16, R64-41, R64-45, Q-ste-08; 9 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
 
 ## S04 - fix-list offers the confirmed Causes
@@ -143,6 +144,8 @@
   - R69-06: Given a question gap pick for Area `5: inputs` with 2 misses, then it shows `Correlation: 2 requirements misses in Area 5: inputs followed questions from <skill>; the questions may not cause them.` and no `Confidence:` line
   - R69-07: Given confidence `70.5`, a missing `other`, or a watching `Cause`, then `fix-cause: plan-invalid: <where>: <problem>`, exit 1 (failure)
   - R69-08: Given type `wip`, or a subject that makes the header 101 characters, then `plan-invalid` (failure)
+  - R69-11: Given a pick whose `files` is empty, or holds `../outside.txt`, an absolute path, or a path with `\`, then `fix-cause: plan-invalid: <where>: <problem>`, exit 1, and neither repo changes (failure)
+  - R69-12: Given a plan that lists a `Cause` twice, confidence `101`, an empty `canGoWrong`, Impact `Severe`, or a subject that starts uppercase or ends in a period, then `plan-invalid`, exit 1 (failure)
   - Q-ste-09: Given a `change` sentence of 26 words, then the full text prints, then `STE check failed: 1 sentences` and `- picks.1.change: 26 words, limit 25`, exit 1 (failure)
   - Q-ste-10: Given a `canGoWrong` outcome of 21 words, then it fails with `limit 20` (failure)
   - R64-43: Given a `change` holding `sk-test-9f8e7d6c5b4a`, then output shows `[secret removed]`
@@ -158,7 +161,7 @@
   - Track record counts `fixes[]` entries whose `commit` is in that Cause's `applied[].commit`. The within clause counts numeric confidence at most 20 away. A question gap pick has no within clause.
   - STE: 25 words for `change`, description, the `The other ...` sentence, `behavior`, `canGoRight`; 20 for `outcome`; at most 6 sentences per field. All output passes `maskLines`.
 - **Do not:** edit `tests/skill-review/**`; write any file.
-- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R69-02 to R69-08, Q-ste-09, Q-ste-10, R64-43, R68-15; 11 target tests run
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R69-02 to R69-08, R69-11, R69-12, Q-ste-09, Q-ste-10, R64-43, R68-15; 13 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
 
 ## S06 - fix-commit checks and commits one pick
@@ -180,11 +183,14 @@
   - R69-09: Given a question gap pick, then the `Cause` is changed with `confidence` null
   - R61-12: Given a passing pick, then the record holds `source` = repo root and `applied` with the commit and time
   - R73-03: Given a repo without `language-addons/`, then the `not-personal-workflow` line and nothing changes (failure)
+  - R70-16: Given a Git hook that rejects the commit, then `check-failed: C05: commit failed: <problem>`, the edit is restored, no commit exists, and `C05` stays confirmed (failure)
 - **Acceptance tests:** `tests/skill-review/p12-s06.test.mjs`
 - **Files:** create `.github/tools/skill-review/src/fix-commit.mjs`; edit `.github/tools/skill-review/src/cli.mjs`
 - **Patterns:** `.github/tools/skill-review/src/approve.mjs:132 - commitPaths`
 - **Decisions:**
   - `fixPreflight` with `checkDirty: false`, then `readFixPlan`.
+  - One plan file serves every pick of a run: `readFixPlan` gets a copy of the record in which each `changed` Cause other than the named `<C<nn>>` has state `confirmed`. A named Cause that is not confirmed is `plan-invalid`.
+  - Every `check-failed` line exits 1.
   - Changed paths: `git status --porcelain=v1 -z --untracked-files=all` (both paths of a rename).
   - Checks: `node .github/tools/workflow-check/bin/workflow-check.mjs`, then `node --test` over every `*.test.mjs` under `tests`, `.github/tools/workflow-check/tests`, `.github/tools/workflow-core/tests`. Both children: `stdio: 'ignore'`, env without `NODE_TEST_CONTEXT` and `WORKFLOW_HOME`.
   - Read status again after the checks; an unplanned path then also fails.
@@ -193,7 +199,7 @@
   - `<sha>` in stdout, `changeCommit`, and `applied[].commit` are the 7-character `sha` that `commitPaths` returns.
   - Record: `state: "changed"`, `changeCommit`, `confidence` (null for a gap), `trackerCommitAt: null`, `chances: []`, `applied` appended `{commit, at}`, `source: root`; write with `writeRecord`.
 - **Do not:** edit `tests/skill-review/**`; run `git clean` or restore the whole tree.
-- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R70-06 to R70-13, R69-09, R61-12, R73-03; 11 target tests run
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R70-06 to R70-13, R70-16, R69-09, R61-12, R73-03; 12 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
 
 ## S07 - fix-finish installs once and commits the records
@@ -210,11 +216,13 @@
   - R71-06: Given the script exits 1, then its output shows, no install is added, the view shows `changed, not yet installed`, the records are committed, and the last line is `fix-cause failed: update-home-failed: exit 1` (failure)
   - R71-07: Given an ID whose `Cause` is confirmed, then `fix-cause failed: not-applied: C07` and the script does not run (failure)
   - R73-04: Given a repo without `scripts/update-home.mjs`, then the `not-personal-workflow` line (failure)
+  - R71-09: Given the script exits 0 and prints no `Workflow version:` line, then no install is added, the records are committed, and the last line is `fix-cause failed: update-home-failed: no workflow version`, exit 1 (failure)
 - **Acceptance tests:** `tests/skill-review/p12-s07.test.mjs`
 - **Files:** create `.github/tools/skill-review/src/fix-finish.mjs`; edit `.github/tools/skill-review/src/cli.mjs`
 - **Patterns:** `.github/tools/skill-review/src/approve.mjs:117 - replaceFile and commitPaths`
 - **Decisions:**
   - `fixPreflight` (dirty check on). Each ID: state `changed` and `changeCommit` in `applied`.
+  - No ID: print `fix-cause: nothing committed; Update Script not run`, exit 0. The commit subject keeps the argument order.
   - Export `installAndCommit({env, root, home, subject})` -> `{lines, code}` for S08:
     1. `node <root>/scripts/update-home.mjs <home>`, `maxBuffer` 64 MB; keep every non-empty stdout and stderr line.
     2. Exit 0 and `/Workflow version:\s+\S+\s+->\s+([0-9a-f]{7})/m`: call `recordInstall([version, head7], env, root)` and keep its lines.
@@ -222,7 +230,7 @@
     4. `commitPaths(home, env, ['skill-review/ledger.md', 'skill-review/review-record.json'], subject)`; a problem prints `fix-cause failed: commit-failed: <problem>`.
     5. Non-zero script exit adds `fix-cause failed: update-home-failed: exit <n>`, code 1. Exit 0 with no version line adds `fix-cause failed: update-home-failed: no workflow version`, code 1.
 - **Do not:** edit `tests/skill-review/**`; change `installs.mjs` or `view.mjs`.
-- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R71-04 to R71-07, R70-14, R73-04; 6 target tests run
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R71-04 to R71-07, R71-09, R70-14, R73-04; 7 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
 
 ## S08 - fix-undo reverts one fixed Cause
@@ -247,6 +255,7 @@
   - R72-19: Given `C03`'s latest change commit is only in `fixes[]` of a dismissed `C05`, then `shared-commit` names `C05` (failure)
   - R72-20: Given a shared commit and a later commit on the same lines, then `shared-commit`, not `revert-conflict` (failure)
   - R72-21: Given `C03`'s latest change commit is its own and an earlier one is shared, then `fix-undo C03` reverts the latest (boundary)
+  - R72-22: Given a Git hook that rejects the revert commit, then `fix-cause failed: commit-failed: <problem>`, both repos are unchanged, and the script does not run (failure)
   - R73-05: Given a repo without `language-addons/`, then the `not-personal-workflow` line (failure)
 - **Acceptance tests:** `tests/skill-review/p12-s08.test.mjs`
 - **Files:** create `.github/tools/skill-review/src/fix-undo.mjs`; edit `.github/tools/skill-review/src/cli.mjs`
@@ -259,9 +268,9 @@
   - Check lines: `Part: <part> - Step "<step>"`; `Commit to revert: <sha> <git subject>`; `Cause: <id>, <Impact>: <description>`.
   - `git revert --no-commit <sha>`; on failure list `git diff --name-only --diff-filter=U`, then `git reset -q --hard HEAD` (the tree was clean).
   - Commit `-m "revert(<part, spaces as ->): undo <id>" -m "Refs: <sha>"`; a failure resets and prints `commit-failed`.
-  - Record: `state: "confirmed"`, `changeCommit`, `trackerCommitAt`, `confidence`, `dismissed` null, `chances: []`, `reverted` appended; then `installAndCommit`.
+  - Record: `state: "confirmed"`, `changeCommit`, `trackerCommitAt`, `confidence`, `dismissed` all null, `chances: []`, and the reverted sha string appended to `reverted[]`; then `installAndCommit`, whose lines and exit code are the output.
 - **Do not:** edit `tests/skill-review/**`; touch another `Cause`.
-- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R72-07 to R72-15, R72-17 to R72-21, R73-05; 15 target tests run
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R72-07 to R72-15, R72-17 to R72-22, R73-05; 16 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
 
 ## S09 - Setup returns a not-recurring Cause to watching
@@ -270,7 +279,7 @@
 - **Goal:** a setup entry that matches a `dismissed (not recurring)` `Cause` follows R58 instead of leaving it dismissed.
 - **Depends on:** none
 - **Tier:** delegate - one branch in `settleCause`
-- **Review:** none
+- **Review:** required - test literal in product code
 - **Scenarios:** `setup-draft <dir>`
   - R58-51: Given `C04` `dismissed (not recurring)` with one Medium Observation, and a matching entry with one Medium finding and no `dismiss` or `change`, then `C04` is `confirmed` with `dismissed` null and stdout holds `- C04 dismissed -> confirmed (2 Observations)`
 - **Acceptance tests:** `tests/skill-review/p12-s09.test.mjs`
@@ -367,4 +376,73 @@
   - `SKILL.md`: add `"change"` to the sample observation and one bullet under the sample. The cause `change` stays a commit hash.
 - **Do not:** edit `tests/skill-review/**`; read `rewrites.json` in setup; edit any other skill.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R78-45 to R78-49, Q-ste-12, Q-privacy-17, R64-44; 8 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
+
+## S14 - fix-cause asks for picks and shows the full Checkpoint
+
+- **Kind:** build
+- **Goal:** `/fix-cause` asks which Causes to fix, shows every R69 line, follows the shared Checkpoint rules, and does not run on past a stray file.
+- **Depends on:** S10
+- **Tier:** delegate - adds pinned steps to one skill file
+- **Review:** required - changes a public interface
+- **Scenarios:** text of `.github/skills/fix-cause/SKILL.md`
+  - R68-19: after `fix-list` it shows the output, asks the Developer which Causes to fix, and ends the turn before it writes the plan file
+  - R69-13: the `## Checkpoint` section shows each pick's `fix-plan` block unchanged and names `Part:`, `Change:`, `Cause:`, `Confidence:`, `Correlation:`, `Track record:`, `Can go wrong:`, and `Can go right:`
+  - R69-14: the `## Checkpoint` section follows the Checkpoint rules of `.github/user-interaction.md`: approve all or name items, each named item discussed one at a time; a changed pick updates the plan file and runs `fix-plan` again
+  - R70-18: on a `check-failed:` line with `unplanned change:` it shows the paths, asks the Developer to move or restore them, ends the turn, deletes nothing itself, and runs the next `fix-commit` or `fix-finish` only after they are gone
+- **Acceptance tests:** `tests/skill-review/p12-s14.test.mjs`
+- **Files:** edit `.github/skills/fix-cause/SKILL.md`
+- **Patterns:** `.github/skills/fix-cause/SKILL.md:49 - the Checkpoint section to replace`; `.github/user-interaction.md:13 - Checkpoint rules`
+- **Decisions:**
+  - The pick question is a new step between `fix-list` and the plan file. Only the Causes the Developer picks go into the plan file.
+  - The Checkpoint section shows the `fix-plan` blocks word for word and no shorter summary.
+  - Remove the sentence "Ask one question: approve all picks, or name the picks to reject." and state the shared rules: one question, approve all or name items; each named item is discussed one at a time and ends approved, changed and approved, or rejected.
+  - Keep the statements that no file changes before approval and that a rejected pick is removed and stays confirmed.
+- **Do not:** edit `tests/skill-review/**`; edit any other skill or `.github/user-interaction.md`.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R68-19, R69-13, R69-14, R70-18; 4 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
+
+## S15 - Refuse plan text and paths that break the commit or the restore
+
+- **Kind:** build
+- **Goal:** `fix-plan` refuses `.` path segments and line breaks, and `fix-commit` restores an edit whose planned path differs only in letter case.
+- **Depends on:** none
+- **Tier:** delegate - two validation rules and one path match
+- **Review:** required - parses untrusted input; destructive git operations
+- **Scenarios:**
+  - R69-15: Given a pick whose `files` holds `./a.txt` or `src/./a.txt`, then `fix-cause: plan-invalid: <where>: <problem>`, exit 1, and neither repo changes (failure)
+  - R69-16: Given a line break in `subject`, `change`, `other`, `behavior`, `outcome`, or `canGoRight`, then `plan-invalid`, exit 1 (failure)
+  - R70-17: Given `core.ignorecase` true, a planned path that differs only in letter case from the edited file, and a failing suite, then `check-failed: C05: test suite failed` and the file is restored (failure)
+  - R70-21: Given `core.ignorecase` true, such a path, and passing checks, then `C05` is committed with git's spelling of the path (boundary)
+- **Acceptance tests:** `tests/skill-review/p12-s15.test.mjs`
+- **Files:** edit `.github/tools/skill-review/src/fix-plan.mjs`; edit `.github/tools/skill-review/src/fix-commit.mjs`
+- **Patterns:** `.github/tools/skill-review/src/fix-plan.mjs:36 - pathProblem`
+- **Decisions:**
+  - `pathProblem` also refuses a `.` segment.
+  - Each listed text field is invalid when it holds `\n` or `\r`.
+  - When `git config --bool core.ignorecase` prints `true`, `fix-commit` matches planned paths to changed paths without regard to case, in every comparison, and restores and commits git's spelling. Otherwise matching stays exact.
+- **Do not:** edit `tests/skill-review/**`; run `git clean` or restore the whole tree.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R69-15, R69-16, R70-17, R70-21; 4 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
+
+## S16 - fix-commit keeps records written while the checks run
+
+- **Kind:** build
+- **Goal:** `fix-commit` never overwrites Review Record data written during its checks.
+- **Depends on:** S15
+- **Tier:** delegate - re-reads the record at two pinned points
+- **Review:** required - destructive git operations; writes a persisted format
+- **Scenarios:** the fake repo's test suite edits the Review Record while the checks run
+  - R61-14: Given the record gains an `Observation` during the checks, then `C05` is committed and `changed`, and the record still holds that `Observation` (boundary)
+  - R70-19: Given `C05` is no longer confirmed when the checks end, then `check-failed: C05: record changed`, exit 1, the edit is restored, no commit exists, and the record is not written (failure)
+  - R70-20: Given the record can no longer be read when the checks end, then `check-failed: C05: record changed`, exit 1, the edit is restored, no commit exists, and the record is not written (failure)
+  - R61-15: Given the record gains an `Observation` during the commit, from a Git hook, then `C05` is `changed` and the record still holds that `Observation` (boundary)
+- **Acceptance tests:** `tests/skill-review/p12-s16.test.mjs`
+- **Files:** edit `.github/tools/skill-review/src/fix-commit.mjs`
+- **Patterns:** `.github/tools/skill-review/src/fix-finish.mjs:55 - re-read with readReviewRecord before writing`
+- **Decisions:**
+  - After the checks and the unplanned-path check, before the commit: re-read with `readReviewRecord`. When the named Cause is not `confirmed`, or the record cannot be read, restore the edit and print `check-failed: <id>: record changed`.
+  - After the commit: re-read again, apply the S06 record changes to that fresh object, and write it with `writeRecord`. When that read fails or the named Cause is gone, write nothing, keep the commit, and return `fixFail('records-unreadable', <record path>)`.
+- **Do not:** edit `tests/skill-review/**`; change `approve.mjs`.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R61-14, R61-15, R70-19, R70-20; 4 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.

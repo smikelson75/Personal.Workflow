@@ -4,7 +4,7 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { conversationFacts, formatTokens, tokensOrder, triageOrder } from './entries.mjs';
 import { CLAUDE_TYPES, COPILOT_TYPES, findClaudeConversations, findCopilotConversations, parseLine } from './logs.mjs';
-import { homeFor } from './record.mjs';
+import { homeFor } from './home.mjs';
 import { readReviewRecord } from './review-record.mjs';
 import { claudeSkillStart, copilotSkillStart, segmentUses, unknownRecords } from './uses.mjs';
 

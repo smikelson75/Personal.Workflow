@@ -84,6 +84,8 @@ function observationProblem(o, at, { reviews, known, seen }) {
     if (!isText(out.outcome) || !isText(out.reason)) return bad('outcomes', 'needs text');
   }
   if (given(o.time) && (typeof o.time !== 'string' || Number.isNaN(Date.parse(o.time)))) return bad('time', 'needs a time or null');
+  if (!isText(o.change)) return bad('change', 'needs text');
+  if (sentencesOf(o.change).length > 1) return bad('change', 'needs one sentence');
   return null;
 }
 
@@ -175,6 +177,12 @@ function settleCause(draft, t, projectRoot) {
     return { problem: { where: `causes.${n}.${act}`, problem: `cannot ${act} ${article} ${t.before} Cause` } };
   }
   let why = null;
+  // A not recurring Cause that a matched entry names, without dismiss or change, returns to watching (R58).
+  const revived = !act && t.before === 'dismissed' && cause.dismissed?.reason === 'not recurring';
+  if (revived) {
+    cause.state = 'watching';
+    cause.dismissed = null;
+  }
   if (given(c.dismiss)) {
     cause.state = 'dismissed';
     cause.dismissed = { reason: c.dismiss.reason, name: c.dismiss.name };
@@ -184,10 +192,10 @@ function settleCause(draft, t, projectRoot) {
     cause.changeCommit = c.change.slice(0, 7);
     cause.trackerCommitAt = commitTime(projectRoot, c.change);
     why = cause.changeCommit;
-  } else if ((isNew || t.before === 'watching') && (critical || observations.length >= 2)) {
+  } else if ((isNew || revived || t.before === 'watching') && (critical || observations.length >= 2)) {
     cause.state = 'confirmed';
     why = critical ? 'Critical' : `${observations.length} Observations`;
-  } else if (isNew) {
+  } else if (isNew || revived) {
     cause.state = 'watching';
   }
   const settled = cause.state === 'confirmed' || cause.state === 'changed';
@@ -252,6 +260,7 @@ export function proposeFindings({ draft, findings, matched, projectRoot, now }) 
       position: positionOf(conv, o.time),
       agentLog: null,
       description: o.behavior,
+      change: o.change,
       outcomes,
       impact: outcomes.map((x) => x.impact).reduce(higherImpact, null),
       kind: o.kind,
@@ -277,6 +286,7 @@ export function proposeFindings({ draft, findings, matched, projectRoot, now }) 
       const how = ref.t.isNew ? `new:${ref.key}` : 'existing';
       lines.push(`- Cause ${ref.k}: ${ref.t.cause.id} (${how}) ${ref.t.cause.part} ${ref.t.cause.step}: ${ref.t.cause.description}`);
     }
+    lines.push(`- Change to consider: ${observation.change}`);
   }
 
   if (touched.size) lines.push('Causes');

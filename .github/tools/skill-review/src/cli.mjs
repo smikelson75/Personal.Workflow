@@ -1,5 +1,4 @@
 import { spawnSync } from 'node:child_process';
-import { applyCheck, applyFinish, applyList, undo, undoCheck } from './apply.mjs';
 import { approveCommand } from './approve.mjs';
 import { knownSkills, poolCommand } from './pool.mjs';
 import { pickCommand } from './pick.mjs';
@@ -9,7 +8,12 @@ import { lockCommand } from './lock.mjs';
 import { recheckCommand, recheckLockCommand } from './recheck.mjs';
 import { observationReviewCommand } from './review.mjs';
 import { setupApproveCommand, setupDraftCommand, setupInputCommand } from './setup.mjs';
-import { markChanged, recordInstall } from './installs.mjs';
+import { recordInstall } from './installs.mjs';
+import { fixListCommand } from './fix.mjs';
+import { fixPlanCommand } from './fix-plan.mjs';
+import { fixCommitCommand } from './fix-commit.mjs';
+import { fixFinishCommand } from './fix-finish.mjs';
+import { fixUndoCheckCommand, fixUndoCommand } from './fix-undo.mjs';
 
 
 const USAGE = 'skill-review <command>';
@@ -22,13 +26,7 @@ export { knownSkills };
 
 export function main(argv, env, cwd) {
   const [command, ...rest] = argv;
-  if (command === 'mark-changed') return markChanged(rest, env);
   if (command === 'record-install') return recordInstall(rest, env, cwd);
-  if (command === 'apply-list') return applyList(rest, env, cwd);
-  if (command === 'apply-check') return applyCheck(rest, env, cwd);
-  if (command === 'apply-finish') return applyFinish(rest, env, cwd);
-  if (command === 'undo-check') return undoCheck(rest, env, cwd);
-  if (command === 'undo') return undo(rest, env, cwd);
   if (command === 'pool') return poolCommand(rest, env, cwd);
   if (command === 'pick') return pickCommand(rest, env, cwd);
   if (command === 'review-input') return reviewInputCommand(rest, env, cwd);
@@ -42,5 +40,11 @@ export function main(argv, env, cwd) {
   if (command === 'setup-input') return setupInputCommand(rest, env, cwd);
   if (command === 'setup-draft') return setupDraftCommand(rest, env, cwd);
   if (command === 'setup-approve') return setupApproveCommand(rest, env, cwd);
+  if (command === 'fix-list') return fixListCommand(rest, env, cwd);
+  if (command === 'fix-plan') return fixPlanCommand(rest, env, cwd);
+  if (command === 'fix-commit') return fixCommitCommand(rest, env, cwd);
+  if (command === 'fix-finish') return fixFinishCommand(rest, env, cwd);
+  if (command === 'fix-undo-check') return fixUndoCheckCommand(rest, env, cwd);
+  if (command === 'fix-undo') return fixUndoCommand(rest, env, cwd);
   return fail('usage', USAGE);
 }

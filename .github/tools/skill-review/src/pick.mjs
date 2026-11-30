@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { gitToplevel } from './pool.mjs';
-import { homeFor } from './record.mjs';
+import { homeFor } from './home.mjs';
 
 const USAGE = 'skill-review pick <skill> <answer> [--pool <file>]';
 

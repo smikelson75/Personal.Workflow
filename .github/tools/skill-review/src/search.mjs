@@ -6,7 +6,7 @@ import { conversationFacts, quote } from './entries.mjs';
 import { parseLine } from './logs.mjs';
 import { buildPools, gitToplevel, knownSkills, nowOf } from './pool.mjs';
 import { findQuote } from './quotes.mjs';
-import { homeFor } from './record.mjs';
+import { homeFor } from './home.mjs';
 import { readReviewRecord } from './review-record.mjs';
 import { maskLines, maskSecrets } from './secrets.mjs';
 import { sentencesOf, wordsIn } from './ste.mjs';

@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { recordPath } from './record.mjs';
+import { recordPath } from './home.mjs';
 
 function unreadable(file) {
   const err = new Error(`records-unreadable: ${file}`);

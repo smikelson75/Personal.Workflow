@@ -7,7 +7,7 @@ import { localTime } from './entries.mjs';
 import { CLAUDE_TYPES, COPILOT_TYPES, findClaudeConversations, findCopilotConversations } from './logs.mjs';
 import { mapStrings, privacyProblems } from './privacy.mjs';
 import { gitToplevel, nowOf, unrecordedInstall } from './pool.mjs';
-import { homeFor, recordPath } from './record.mjs';
+import { homeFor, recordPath } from './home.mjs';
 import { readReviewRecord } from './review-record.mjs';
 import { maskLines, maskSecrets } from './secrets.mjs';
 import { findingsProblem, notProposedPrivacyProblems, notProposedSteProblems, proposeFindings } from './setup-record.mjs';

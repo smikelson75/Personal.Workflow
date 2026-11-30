@@ -249,6 +249,7 @@ const finding = (label, causes, impact = 'Medium', extra = {}) => ({
   kind: 'rule adherence',
   outcomes: [outcome(impact)],
   causes,
+  change: 'Check the step before you continue.',
   ...extra,
 });
 

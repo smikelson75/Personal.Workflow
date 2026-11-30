@@ -6,7 +6,7 @@ import { areasOf } from './areas.mjs';
 import { findClaudeConversations, findCopilotConversations, parseLine } from './logs.mjs';
 import { handoffsReadBy } from './handoffs.mjs';
 import { gitToplevel, knownSkills } from './pool.mjs';
-import { homeFor } from './record.mjs';
+import { homeFor } from './home.mjs';
 import { classify } from './records.mjs';
 import { readReviewRecord } from './review-record.mjs';
 import { renderTranscript } from './transcript.mjs';

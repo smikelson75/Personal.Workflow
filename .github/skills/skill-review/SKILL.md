@@ -136,7 +136,7 @@ Setup runs once, in `Personal.Workflow`. It turns the hand reviews into `deep` m
        { "key": "<short key>", "part": "<Part>", "step": "<Step>", "sentence": "<why it happens>", "outcome": "part change", "outcomeReason": null, "fixType": "clarified rule", "fixReason": "<why no cheaper fix type>", "change": null, "dismiss": null, "match": null }
      ],
      "observations": [
-       { "review": "S5", "time": null, "behavior": "<what the run did>", "kind": "rule adherence", "outcomes": [{ "impact": "Medium", "outcome": "<bad outcome>", "reason": "<why this Impact>" }], "causes": ["<short key>"] }
+       { "review": "S5", "time": null, "behavior": "<what the run did>", "kind": "rule adherence", "outcomes": [{ "impact": "Medium", "outcome": "<bad outcome>", "reason": "<why this Impact>" }], "causes": ["<short key>"], "change": "<one sentence>" }
      ],
      "notProposed": [{ "heading": "<heading>", "summary": "<one sentence>" }]
    }
@@ -147,6 +147,7 @@ Setup runs once, in `Personal.Workflow`. It turns the hand reviews into `deep` m
    - Set one `change` (the commit hash) on each Cause whose fix the Signal Tracker lists. Set `dismiss` (`{"reason": "model habit", "name": "<model>"}`, or the reason `Harness limit`) for a confirmed model habit. Never set both.
    - Leave `match` `null`. Set it to a `C<nn>` ID only when the Developer names an existing Cause.
    - `observations`: `review` is a `label`. `kind` is `rule adherence`, `Developer contribution`, `growth without payoff`, or `token cost`. `impact` is `Critical`, `High`, `Medium`, or `Low`. `time` is a full date and time, else `null`. One review names a Cause key at most once.
+   - Each observation has `change`: one sentence, at most 20 words, that says what the Developer could consider changing. Never copy Conversation text.
    - A finding about the Developer is an Observation only when a workflow Cause exists; that Cause has outcome `Developer note`. Else put it in `notProposed`.
    - Write in Simplified Technical English: at most 25 words a sentence, and at most 20 words in an outcome `reason`. Never copy Conversation text.
 4. Run `setup-draft <setup folder>`. On a `review-invalid` line, fix what it names in `findings.json` and run it again.
