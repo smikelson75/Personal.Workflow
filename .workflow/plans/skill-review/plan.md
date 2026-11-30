@@ -2,11 +2,11 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: review P11
+- Next: phase review P11
 - Tests locked: `2adbe3f`
 - Oracle: `tests/skill-review`
 - Phase base: `2adbe3f`
-- Review pending: S01, S02, S03, S04, S05, S06, S07, S08, S09, S10
+- Review pending: S11, S12
 - Reconciled: `e31061caac975dab63d49a389b92cd0560d248e2`
 
 ## Current state
@@ -47,6 +47,9 @@
 - P12: `/fix-cause` runs in `Personal.Workflow` and writes `source: <Personal.Workflow root>` into the Review Record, as setup does, so `review-input` (`skill-version.mjs` `sourceRoot`) finds skill versions from other Project Repos.
 - P08-P12: the `pool` command's Conversation list is `buildPools` in `pool.mjs`; the per-Conversation facts are `conversationFacts` in `entries.mjs`; `pick` reads the pool file `{skill, entries, pool}`.
 - P12: rename `apply-observation` to `fix-cause`; the Update Script removes the old installed skill folder on its next run.
+- P12: setup gives every `Cause` fixed by one Signal Tracker commit the same `changeCommit`; `undo C<nn>` must detect a shared commit, because R72 leaves other `Cause` records and their commits untouched.
+- P12: a setup `changed` `Cause` has `confidence: null` and later enters `fixes[]` in the same shape as a `/fix-cause` fix; the R69 track record must leave it out.
+- P12: no `Observation` record (`causes.mjs` `observationRecord`, `setup-record.mjs`) stores the `Change to consider:` sentence that R68 shows for each offered `Cause`.
 - Outside this plan: `[R29-01]` and `[R42-05]` need a Glossary decision (term cap, `Retired by` links in fixtures) from `brain-storm` or the glossary-alignment and home-repo-workflow plans; `[R47-03]` needs home-repo-workflow R47 to follow the `pwf` rename or the README to return to `wf`.
 
 ## Phases
@@ -63,7 +66,7 @@
 | P08 | Deep Review input and locked report | completed | R52 partial, R55 (which Handoffs, artifact version), R60 (blind sections, Verdict), R64 (quotes, mask edge forms), R67 partial, R75 (all but Spend), R76 (lock, quote lookup), R81, R82, Q-quote-accuracy | [phase-08](phase-08.md) |
 | P09 | Recheck, Observation Review, Cause lifecycle | completed | R55 (side and Miss Label tracing), R57, R58, R59 (chances), R61, R76 (questions, answers, quote check; the skill step is P10), R77 (draft and Developer changes; the approval write is P10), R83 | [phase-09](phase-09.md) |
 | P10 | Records, commit, skill wiring, flag-review retirement | completed | R52, R54, R55, R56, R57, R58, R59, R60, R61, R63, R64, R65, R66, R67, R75 (Spend), R76, R77, R83 (view), Q-ste, Q-privacy, Q-cost-visibility, Q-offline, Q-recall, Q-false-alarms | [phase-10](phase-10.md) |
-| P11 | One-time setup and targeted search | gating | R55 partial, R60 partial, R75 partial, R78, R79, R80, R84, Q-recognition (search) | [phase-11](phase-11.md) |
+| P11 | One-time setup and targeted search | in progress | R55 partial, R60 partial, R75 partial, R78, R79, R80, R84, Q-recognition (search) | [phase-11](phase-11.md) |
 | P12 | /fix-cause | planned | R68, R69, R70, R71, R72, R73, Q-single-critical-path | |
 
 ## P11 slices
@@ -80,3 +83,5 @@
 | S08 | A search pick continues the run and counts the search spend | completed |
 | S09 | A commit-only skill use is a Handoff writing end | completed |
 | S10 | Wire setup and targeted search into the skill | completed |
+| S11 | setup-draft refuses invalid cause and finding entries | planned |
+| S12 | setup-draft applies the fields and actions of a matched Cause | planned |
