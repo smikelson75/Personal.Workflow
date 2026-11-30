@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
-import { draftHashes, draftRecordHash, fileHash } from './approve.mjs';
+import { addSpend, draftHashes, draftRecordHash, fileHash } from './approve.mjs';
 import { reviewRecord } from './causes.mjs';
 import { parseAreas } from './classify.mjs';
 import { checkQuote, contentHashOf, renderLocked } from './lock.mjs';
@@ -123,8 +123,8 @@ function cleanReview(result, rewrites) {
   return mapStrings(rewritten, (text) => maskSecrets(text).text);
 }
 
-// The pick values `pick` writes: `random`, `triage <digits>`, or `tokens <digits>`.
-const PICK_FROM = /^(random|triage \d+|tokens \d+)$/;
+// The pick values `pick` writes: `random`, `search`, `triage <digits>`, or `tokens <digits>`.
+const PICK_FROM = /^(random|search|triage \d+|tokens \d+)$/;
 
 // Which list the pool file says this Conversation was picked from, or null when it names no such pick.
 function pickedFrom(poolFile, meta) {
@@ -132,6 +132,16 @@ function pickedFrom(poolFile, meta) {
     const picked = JSON.parse(readFileSync(resolve(poolFile), 'utf8'))?.picked;
     const same = picked?.harness === meta.harness && picked?.id === meta.conversation;
     return same && typeof picked.from === 'string' && PICK_FROM.test(picked.from) ? picked.from : null;
+  } catch {
+    return null;
+  }
+}
+
+// The search spend the pool file holds as `{tokens, minutes}`, or null when it holds none.
+function searchSpendOf(poolFile) {
+  try {
+    const spend = JSON.parse(readFileSync(resolve(poolFile), 'utf8'))?.search?.spend;
+    return Number.isFinite(spend?.tokens) && Number.isFinite(spend?.minutes) ? { tokens: spend.tokens, minutes: spend.minutes } : null;
   } catch {
     return null;
   }
@@ -324,7 +334,9 @@ export function observationReviewCommand(args, env) {
   const conversation = readConversation(meta);
   if (!conversation) return fail('log-missing', `${meta.harness} ${meta.conversation}`);
   const now = env.SKILL_REVIEW_NOW || new Date().toISOString();
-  const spend = reviewerSpend(dir, meta, env);
+  // A search pick adds the search spend the pool file holds; `approve` adds the same stored value again.
+  const search = from === 'search' ? searchSpendOf(poolFile) : undefined;
+  const spend = addSpend(reviewerSpend(dir, meta, env), search);
 
   const questions = inputs['recheck-questions.json'];
   const lockedRecheck = inputs['locked-recheck.json'] ?? { answers: [], notices: [] };
@@ -412,7 +424,7 @@ export function observationReviewCommand(args, env) {
   writeFileSync(summaryFile, maskLines(summary).text);
   writeFileSync(join(dir, 'ledger-draft.md'), maskLines(renderView(cleaned.record, now)).text);
   // Written last, so its hashes cover the summary as it stands and a draft never exists without one.
-  draft.hashes = draftHashes({ dir, now, pickedFrom: from, record: recordHash, draft: draftRecordHash(draft) });
+  draft.hashes = draftHashes({ dir, now, pickedFrom: from, record: recordHash, draft: draftRecordHash(draft), search });
   writeFileSync(draftFile, `${JSON.stringify(draft, null, 2)}\n`);
   return {
     lines: [

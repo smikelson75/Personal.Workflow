@@ -41,15 +41,25 @@ export function draftRecordHash(draft) {
   return createHash('sha256').update(JSON.stringify([draft.record, draft.deep])).digest('hex');
 }
 
+// The Spend of the reviewer plus the search spend of a search pick: null when either is null. `search` is
+// undefined when the Conversation was not picked from a search, and then the reviewer Spend stands alone.
+export function addSpend(reviewer, search) {
+  if (search === undefined) return reviewer;
+  if (!reviewer || !search) return null;
+  return { tokens: reviewer.tokens + search.tokens, minutes: reviewer.minutes + search.minutes };
+}
+
 // What `observation-review` stores in the draft so that `approve` can tell whether anything changed since:
 // when it ran, which list the Conversation was picked from, the Review Record hash taken before it was read
-// (`record`), the hash of the draft's record and deep mark (`draft`), and the input folder files.
-export function draftHashes({ dir, now, pickedFrom, record, draft }) {
+// (`record`), the hash of the draft's record and deep mark (`draft`), the input folder files, and for a search
+// pick the search spend (`search`).
+export function draftHashes({ dir, now, pickedFrom, record, draft, search }) {
   return {
     at: now,
     picked: pickedFrom,
     record,
     draft,
+    ...(search !== undefined ? { search } : {}),
     files: Object.fromEntries(HASHED.map((name) => [name, fileHash(join(dir, name))])),
   };
 }
@@ -104,7 +114,7 @@ function summaryName(folder, { at, project, skill }) {
 }
 
 // Replaces one file: temp file, then rename.
-function replaceFile(file, text) {
+export function replaceFile(file, text) {
   mkdirSync(dirname(file), { recursive: true });
   const temp = `${file}.${process.pid}.tmp`;
   writeFileSync(temp, text);
@@ -119,7 +129,7 @@ const firstLine = (res) =>
   `${res.stderr ?? ''}\n${res.stdout ?? ''}`.split(/\r?\n/).find((l) => l.trim() !== '') ?? res.error?.message ?? 'git failed';
 
 // Stages and commits exactly `paths` of the Home Repo; returns {sha} or {problem}.
-function commitPaths(home, env, paths, message) {
+export function commitPaths(home, env, paths, message) {
   for (const args of [['add', '--', ...paths], ['commit', '-m', message, '--', ...paths]]) {
     const res = git(home, env, args);
     if (res.status !== 0) return { problem: firstLine(res) };
@@ -153,8 +163,8 @@ export function approveCommand(args, env) {
   const project = basename(meta.projectRoot ?? '');
   const summaries = join(home, FOLDER, 'summaries');
   const name = summaryName(summaries, { at: draft.hashes.at, project, skill: meta.skill });
-  // The Spend is counted again: follow-up answers during the Observation Review add to it.
-  const spend = reviewerSpend(dir, meta, env);
+  // The Spend is counted again: follow-up answers during the Observation Review add to it, and a search pick adds its search spend.
+  const spend = addSpend(reviewerSpend(dir, meta, env), draft.hashes.search);
   const summary = maskLines(withSpend(files['summary-draft.md'], spend)).text;
 
   const copied = structuredClone(draft.record);

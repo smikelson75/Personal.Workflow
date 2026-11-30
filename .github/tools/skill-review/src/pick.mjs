@@ -53,14 +53,17 @@ export function pickCommand(args, env, cwd) {
     return { lines: ['skill-review: no Conversation picked; nothing reviewed'], code: 0 };
   }
 
+  // A pool file that `search-show` wrote holds a `search` key: its list is the search results, and it has no random pick.
+  const searched = Object.prototype.hasOwnProperty.call(pool, 'search');
   if (/^\d+$/.test(answer) && Object.prototype.hasOwnProperty.call(pool.entries ?? {}, answer)) {
     const { harness, id } = pool.entries[answer];
     const n = Number(answer);
-    const from = n <= 3 ? `triage ${n}` : `tokens ${n}`;
+    const from = searched ? 'search' : n <= 3 ? `triage ${n}` : `tokens ${n}`;
     writePicked(poolFile, pool, { harness, id, from });
     return { lines: [`picked: ${harness} ${id}`], code: 0 };
   }
 
+  if (choice === 'r' && searched) return fail('bad-answer', answer);
   if (choice === 'r') {
     const members = pool.pool ?? [];
     const r = Number(env.SKILL_REVIEW_RANDOM);

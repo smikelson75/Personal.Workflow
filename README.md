@@ -223,7 +223,7 @@ See [`language-addons/README.md`](./language-addons/README.md) for stack details
 - **[Behavior Spec](./.github/skills/behavior-spec/README.md)** — black-box behavioral contract generation and assumption review.
 - **[Work Planner](./.github/skills/work-planner/README.md)** — Phase planning, vertical Slices, Cards, Tiers, Lanes, and Gate structure.
 - **[Pull Work](./.github/skills/pull-work/README.md)** — single-command execution loop, automated commits, and locked-test safety nets.
-- **[Skill Review](./.github/skills/skill-review/README.md)** — post-phase Deep Review of one Conversation per run, with its findings settled by the Developer, in the Home layout.
+- **[Skill Review](./.github/skills/skill-review/README.md)** — post-phase Deep Review of one Conversation per run, with its findings settled by the Developer, in the Home layout; also finds a Conversation by a statement and runs the one-time setup from the hand reviews.
 - **[ADR Writer](./.github/skills/adr-writer/README.md)** — capturing approved, hard-to-reverse architecture decisions.
 - **[Conventional Commit](./.github/skills/conventional-commit/README.md)** — commitlint-compatible Conventional Commits 1.0.0.
 - **[Agents Md](./.github/skills/agents-md/SKILL.md)** (`/agents-md`) — writes or amends a Project Repo's `AGENTS.md`, always with one `Stack:` line.

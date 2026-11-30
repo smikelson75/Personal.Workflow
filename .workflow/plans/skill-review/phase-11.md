@@ -25,7 +25,7 @@
   - R56, the R75 examples, Q-recall, and Q-false-alarms still need real Deep Reviews (plan Carry-forward).
 - **Gate:**
   - suite: `node --test --test-reporter=tap --test-skip-pattern="\[(R29-01|R42-05|R47-03)\]" "tests/**/*.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`
-  - traceability: `node --test --test-reporter=tap "tests/skill-review/*.test.mjs" > <tap file>`, then `node .github/tools/workflow-core/scripts/trace.mjs --tap <tap file> --phase-file .workflow/plans/skill-review/phase-11.md <scenario IDs of S01-S10>`
+  - traceability: `node --test --test-reporter=tap "tests/skill-review/*.test.mjs" > <tap file>`, then `node .github/tools/workflow-core/scripts/trace.mjs --tap <tap file> --phase-file .workflow/plans/skill-review/phase-11.md <scenario IDs of S01-S12>`
   - lock: `git diff --exit-code <Tests locked> -- tests/skill-review`
   - mutation: unsupported for node - no mutation Language Add-on installed
 
@@ -284,7 +284,7 @@
 - **Goal:** a writing-skill use that only committed an artifact counts as its writing end.
 - **Depends on:** none
 - **Tier:** delegate - one new touch source in `handoffs.mjs`
-- **Review:** required - spawns git and parses shell commands from logs
+- **Review:** required - test literal in product code
 - **Scenarios:** `<proj>` holds a graduated incubation committed at time T; no log record writes it with an edit tool; a later `brain-storm` Conversation reads it
   - R55-68: Given a Copilot `incubate` use with a `powershell` `git commit -m x` call 1 second before T, when `review-input brain-storm` runs for the reader, then `meta.json` `handoffs` lists the incubation
   - R55-69: Given a Claude Code `incubate` use with a `Bash` call `git add f && git commit -m x` before T, then the same
@@ -327,3 +327,53 @@
 - **Do not:** edit `tests/skill-review/**`; add or edit an agent file.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R78-32, R78-33, R78-34, R79-15, R79-16, R79-17, R80-04; 7 target tests run
 - **Stop and report if:** a file outside Files must change; a P10 test fails; a locked test looks wrong; the same failure after 3 attempts.
+
+## S11 - setup-draft refuses invalid cause and finding entries
+
+- **Kind:** build
+- **Goal:** a `findings.json` entry that would record a wrong or untraced `Cause` or `Observation` stops `setup-draft` with one line.
+- **Depends on:** none
+- **Tier:** delegate - adds checks beside the existing ones
+- **Review:** required - test literal in product code
+- **Scenarios:** `setup-draft <dir>`; each refusal is `skill-review: review-invalid: findings.json <where>: <problem>`, exit 1, no draft, both repos unchanged
+  - R78-35: Given a watching `C04` and two cause entries `recap` then `again`, each with `match` `C04` and each used by one finding of one review, then `causes.2.match: C04 already matched by recap` (failure)
+  - R78-36: Given a `part change` cause with a committed `change` named in the document and no `fixType`, then `causes.1.fixType: part change needs Fix type and reason` (failure)
+  - R78-37: Given a cause with `fixType` `banana` and one Medium finding, then `causes.1.fixType: unknown Fix type` (failure)
+  - R78-38: Given an observation with `causes` `[]`, then `observations.1.causes: needs a cause` (failure)
+  - R78-39: Given `causes` whose first entry is `null`, then `causes.1: not an object` (failure)
+- **Acceptance tests:** `tests/skill-review/p11-s11.test.mjs`
+- **Files:** edit `.github/tools/skill-review/src/setup-record.mjs`
+- **Patterns:** `.github/tools/skill-review/src/setup-record.mjs:41 - causeProblem checks`; `.github/tools/skill-review/src/causes.mjs:89 - unknown Fix type`
+- **Decisions:**
+  - Every non-object entry of `causes` is refused, used or not. Other checks of an unused cause stay skipped.
+  - Among used causes, one existing Cause ID can be the `match` of one entry only.
+  - A given (non-null) `fixType` must be in `FIX_TYPES`.
+  - An empty `causes` list of an observation is refused after the list check.
+  - The `part change needs Fix type and reason` check applies to a Cause that ends `confirmed` or `changed`.
+- **Do not:** edit `tests/skill-review/**`; change `causes.mjs`.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R78-35 to R78-39; 5 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
+
+## S12 - setup-draft applies the fields and actions of a matched Cause
+
+- **Kind:** build
+- **Goal:** a cause entry that matches a stored `Cause` gives it its outcome and fix fields, and its `dismiss` or `change` is applied or refused, never ignored.
+- **Depends on:** S11
+- **Tier:** delegate - mirrors `giveFields` and `dismissCause`
+- **Review:** required - test literal in product code
+- **Scenarios:** `setup-draft <dir>`; the record holds `C04` with one Medium `Observation` `O13`; one cause entry has `match` `C04` and one Medium finding
+  - R78-40: Given a watching `part change` `C04` with no `fixType` and no `fixReason`, and an entry that gives both, then `C04` is `confirmed`, holds both, keeps its description, and stdout holds `- C04 watching -> confirmed (2 Observations)`
+  - R78-41: Given a watching `C04` and an entry with `dismiss` `{reason: "model habit", name: "gemini-4-neon"}`, then `C04` is `dismissed` with both values, counts the new Observation, and stdout holds `- C04 watching -> dismissed (model habit: gemini-4-neon)`
+  - R78-42: Given a confirmed `C04` and an entry with a committed `change` `<c>` named in the document, then `C04` is `changed` with `changeCommit` and `trackerCommitAt`, and stdout holds `- C04 confirmed -> changed (<c>)`
+  - R78-43: Given a changed `C04` and an entry with `dismiss`, then `review-invalid: findings.json causes.1.dismiss: cannot dismiss a changed Cause` and no draft (failure)
+  - R78-44: Given a dismissed `C04` and an entry with `change`, then `review-invalid: findings.json causes.1.change: cannot change a dismissed Cause` and no draft (failure)
+- **Acceptance tests:** `tests/skill-review/p11-s12.test.mjs`
+- **Files:** edit `.github/tools/skill-review/src/setup-record.mjs`
+- **Patterns:** `.github/tools/skill-review/src/causes.mjs:171 - dismissCause state rule and message`; `.github/tools/skill-review/src/causes.mjs:206 - giveFields`
+- **Decisions:**
+  - Each non-null `outcome`, `outcomeReason`, `fixType`, `fixReason` of a matching entry replaces the stored value. `part`, `step`, and `description` stay.
+  - `dismiss` and `change` apply to a new, watching, or confirmed Cause. Any other stored state is refused: `causes.<n>.<dismiss|change>: cannot <dismiss|change> <a|an> <state> Cause`.
+  - A matched entry without `dismiss` or `change` keeps today's state rule: watching -> confirmed only.
+- **Do not:** edit `tests/skill-review/**`; change `causes.mjs`.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R78-40 to R78-44; 5 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.

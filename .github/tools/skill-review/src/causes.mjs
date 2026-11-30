@@ -24,7 +24,7 @@ function localDate(iso) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-function newCause(id, trace, match) {
+export function newCause(id, trace, match) {
   return {
     id,
     part: trace.part,

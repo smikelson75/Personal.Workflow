@@ -27,6 +27,7 @@ export function parseLine(line) {
   }
 }
 
+// A null projectRoot returns every Conversation Log, with no folder filter.
 export function findCopilotConversations(copilotHome, projectRoot) {
   const base = join(copilotHome, 'session-state');
   if (!existsSync(base)) return [];
@@ -44,7 +45,7 @@ export function findCopilotConversations(copilotHome, projectRoot) {
         break;
       }
     }
-    if (typeof cwd === 'string' && isInside(cwd, projectRoot)) {
+    if (projectRoot === null || (typeof cwd === 'string' && isInside(cwd, projectRoot))) {
       found.push({ harness: 'Copilot CLI', id: entry.name, file, lines });
     }
   }
@@ -70,7 +71,7 @@ export function findClaudeConversations(claudeHome, projectRoot) {
           break;
         }
       }
-      if (cwd !== null && isInside(cwd, projectRoot)) {
+      if (projectRoot === null || (cwd !== null && isInside(cwd, projectRoot))) {
         found.push({ harness: 'Claude Code', id: entry.name.slice(0, -'.jsonl'.length), file, lines });
       }
     }

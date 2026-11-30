@@ -1,7 +1,7 @@
 ---
 name: skill-review
-description: "Deep Review of one Conversation against a skill's rules in the Home layout: pick it from the skill's Pool, review it blind, settle the findings with the Developer, then write and commit the records."
-argument-hint: "[<skill>]"
+description: "Deep Review of one Conversation against a skill's rules in the Home layout: pick it from the skill's Pool or by a statement, review it blind, settle the findings with the Developer, then write and commit the records. Also runs the one-time setup from the hand reviews."
+argument-hint: "[<skill> [\"<statement>\"] | setup]"
 user-invocable: true
 ---
 
@@ -10,14 +10,14 @@ user-invocable: true
 Question rules: follow `.github/user-interaction.md`.
 Core paths: when the environment variable WORKFLOW_HOME is set (Home layout), read each Workflow Core path written here as follows: .github/skills/ is $WORKFLOW_HOME/.claude/skills/, .github/agents/ is $WORKFLOW_HOME/.claude/agents/, .github/tools/ is $WORKFLOW_HOME/.workflow-core/tools/, .github/hooks/ is $WORKFLOW_HOME/.workflow-core/hooks/, .github/user-interaction.md is $WORKFLOW_HOME/.workflow-core/user-interaction.md; run every command from the Project Repo root and never from $WORKFLOW_HOME. Without WORKFLOW_HOME (copy layout) read the paths as written.
 
-One run reviews at most one Conversation: one Deep Review, one Recheck, one Observation Review. The script does all counting, checking, and writing. You pick nothing, rate nothing, and judge nothing in the Deep Review; the `skill-reviewer` agent does that.
+One run reviews at most one Conversation: one Deep Review, one Recheck, one Observation Review. A setup run reviews none (section 9). The script does all counting, checking, and writing. You pick nothing, rate nothing, and judge nothing in the Deep Review; the `skill-reviewer` agent does that.
 
 ## Rules
 
 - Home layout only. Without `WORKFLOW_HOME`, print `skill-review failed: home-layout-required: start the Harness with the Launch Script` and stop.
 - Never change the Project Repo.
 - Never open a Conversation Log. The commands read the logs; you read only their output and the input folder.
-- Keep the pool file and the input folder in a temporary folder outside the Project Repo and the Home Repo.
+- Keep the pool file, the input folder, the search folder, and the setup folder in a temporary folder outside the Project Repo and the Home Repo.
 - Show every `notice:` line and every failure line exactly as printed. After a `skill-review failed:` line, stop.
 - The Review Record is written only after the Developer answers `approve all`. A run that ends earlier, for any reason, writes nothing, and the Conversation stays in the Pool.
 
@@ -25,9 +25,10 @@ Each command runs as `node "$WORKFLOW_HOME/.workflow-core/tools/skill-review/bin
 
 ## 1. Pool
 
-1. With no skill named, run `pool`. It lists each skill that has a Pool. Show the list and ask which skill. Do nothing else before the answer: ask which skill first, then continue with that skill.
-2. Run `pool <skill> --out <pool file>` and show the lists as printed.
-3. `skill-review: nothing to review` or `skill-review: nothing to review for <skill>` ends the run. A targeted statement (`/skill-review <skill> "<statement>"`) is not built yet: say so and stop.
+1. First check the arguments: `setup` goes to section 9, and a targeted statement (`/skill-review <skill> "<statement>"`) goes to section 8. Neither runs `pool`.
+2. With no skill named, run `pool`. It lists each skill that has a Pool. Show the list and ask which skill. Do nothing else before the answer: ask which skill first, then continue with that skill.
+3. Run `pool <skill> --out <pool file>` and show the lists as printed.
+4. `skill-review: nothing to review` or `skill-review: nothing to review for <skill>` ends the run.
 
 ## 2. Pick
 
@@ -106,6 +107,54 @@ This is a Checkpoint under `.github/user-interaction.md`: show every item at onc
 - On `commit-failed`, show the lines. The written records stay on disk.
 - End with the printed Executive Summary path and commit line.
 
+## 8. Targeted search
+
+A statement says what the Developer remembers about one Conversation. The search finds up to 3 Conversations by meaning.
+
+1. Run `search-input <skill> "<statement>" --out <search folder>`. `skill-review: no Conversation matches the statement` ends the run.
+2. Dispatch one `general-purpose` subagent, on a mid-tier model where the Harness lets you choose. Its prompt is only the search folder path, absolute, as `search-input` printed it, and `follow instructions.md`. Give it no other statement or hint. The search spend is found through that path.
+3. Run `search-show <search folder> --out <pool file>` and show every line as printed. A candidate marked `deep` has no number: it shows `reviewed deep <date> in <path>; it cannot be reviewed again`.
+4. On `review-invalid: search-result.json` or `review-invalid: ste candidates`, send that line to the same subagent, let it fix `search-result.json`, and run `search-show` again.
+5. When no `skill-review: pool file:` line is printed, the run ends.
+6. Ask for one number or `none`; a search list has no `R`. Run `pick <skill> <answer> --pool <pool file>`.
+7. `skill-review: no Conversation picked; nothing reviewed` ends the run. Else continue at section 3 with the same pool file, so that `Picked from: search` and the search spend are counted.
+
+## 9. Setup
+
+Setup runs once, in `Personal.Workflow`. It turns the hand reviews into `deep` marks, Observations, and Causes, and removes the flag-review records.
+
+1. Run `setup-input --out <setup folder>`. `skill-review: setup already done` ends the run.
+2. Read only docs/research/incubate-session-review.md. Do not read a Conversation Log, the Review Record, the Ledger, or a summary.
+3. Write `findings.json` in the setup folder, in this shape:
+
+   ```json
+   {
+     "reviews": [
+       { "label": "S5", "heading": "<heading without # marks>", "conversation": null, "start": "2026-11-24T01:31:00Z", "date": "2026-11-24" }
+     ],
+     "causes": [
+       { "key": "<short key>", "part": "<Part>", "step": "<Step>", "sentence": "<why it happens>", "outcome": "part change", "outcomeReason": null, "fixType": "clarified rule", "fixReason": "<why no cheaper fix type>", "change": null, "dismiss": null, "match": null }
+     ],
+     "observations": [
+       { "review": "S5", "time": null, "behavior": "<what the run did>", "kind": "rule adherence", "outcomes": [{ "impact": "Medium", "outcome": "<bad outcome>", "reason": "<why this Impact>" }], "causes": ["<short key>"] }
+     ],
+     "notProposed": [{ "heading": "<heading>", "summary": "<one sentence>" }]
+   }
+   ```
+
+   - `reviews`: one entry for each hand review. `label` is unique. `conversation` is a Conversation ID of 8 or more characters, else `null`. `start` is the stated start time, else `null`. `date` is the review date, else `null`.
+   - `causes`: `outcome` is `part change`, `Developer note`, or `no action` (with `outcomeReason`). A `part change` Cause that becomes confirmed needs `fixType` (`check or script`, `clarified rule`, `removed rule`, `new prose`) and `fixReason`.
+   - Set one `change` (the commit hash) on each Cause whose fix the Signal Tracker lists. Set `dismiss` (`{"reason": "model habit", "name": "<model>"}`, or the reason `Harness limit`) for a confirmed model habit. Never set both.
+   - Leave `match` `null`. Set it to a `C<nn>` ID only when the Developer names an existing Cause.
+   - `observations`: `review` is a `label`. `kind` is `rule adherence`, `Developer contribution`, `growth without payoff`, or `token cost`. `impact` is `Critical`, `High`, `Medium`, or `Low`. `time` is a full date and time, else `null`. One review names a Cause key at most once.
+   - A finding about the Developer is an Observation only when a workflow Cause exists; that Cause has outcome `Developer note`. Else put it in `notProposed`.
+   - Write in Simplified Technical English: at most 25 words a sentence, and at most 20 words in an outcome `reason`. Never copy Conversation text.
+4. Run `setup-draft <setup folder>`. On a `review-invalid` line, fix what it names in `findings.json` and run it again.
+5. This is one Checkpoint under `.github/user-interaction.md`: show every printed item at once (notices, `deep` marks, unmatched reviews, not proposed entries, Observations, Causes, removals, and pending Handoffs) and ask one question.
+6. Apply each Developer change by editing `findings.json`, run `setup-draft` again, and show the new result.
+7. Only the answer `approve all` runs `setup-approve <setup folder>`. It writes the Review Record and `ledger.md` and commits only those two files in the Home Repo. A run that stops before it writes nothing.
+8. On `review-invalid: setup-draft.json`, run `setup-draft` again and show the Checkpoint again. On `commit-failed`, show the lines; the written records stay on disk.
+
 ## Failures
 
 | Line | Meaning |
@@ -116,3 +165,9 @@ This is a Checkpoint under `.github/user-interaction.md`: show every item at onc
 | `skill-review failed: log-missing: <Harness> <ID>` | The Conversation Log is gone or unreadable. |
 | `skill-review failed: review-failed: <reason>` | The reviewer stopped before its report was complete. |
 | `skill-review failed: commit-failed: <detail>` | The Home Repo commit was rejected. |
+| `skill-review failed: empty-statement` | The search statement holds no text. |
+| `skill-review failed: search-missing: <detail>` | The search folder or a candidate in it is gone. |
+| `skill-review failed: not-personal-workflow: run setup in Personal.Workflow` | Setup ran in another repository. |
+| `skill-review failed: hand-reviews-missing: <file>` | The hand-review document is not there. |
+| `skill-review failed: input-missing: <file>` | A file that a command needs is not there. |
+| `skill-review failed: out-not-empty: <folder>` | The folder holds files the command did not make. |

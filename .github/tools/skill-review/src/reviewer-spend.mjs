@@ -100,8 +100,11 @@ function claudeAgent(lines) {
   return { tokens, events };
 }
 
-// Claude Code: <claudeHome>/projects/*/*/subagents/agent-*.jsonl of skill-reviewer agents naming the folder.
-function claudeAgents(claudeHome, dirNorm) {
+// True when `value` is the wanted agent type; a null `agentType` wants every agent.
+const wanted = (value, agentType) => agentType === null || value === agentType;
+
+// Claude Code: <claudeHome>/projects/*/*/subagents/agent-*.jsonl of agents naming the folder.
+function claudeAgents(claudeHome, dirNorm, agentType) {
   const out = [];
   const projects = join(claudeHome, 'projects');
   for (const p of dirsOf(projects)) {
@@ -110,7 +113,7 @@ function claudeAgents(claudeHome, dirNorm) {
       for (const name of filesOf(sub)) {
         if (!/^agent-.*\.jsonl$/.test(name)) continue;
         const meta = readJson(join(sub, name.replace(/\.jsonl$/, '.meta.json')));
-        if (meta?.agentType !== REVIEWER) continue;
+        if (agentType !== null && meta?.agentType !== agentType) continue;
         const lines = readJsonl(join(sub, name));
         const first = lines.find((r) => r.type === 'user');
         if (!first || !namesDir(textOf(first.message?.content), dirNorm)) continue;
@@ -121,8 +124,8 @@ function claudeAgents(claudeHome, dirNorm) {
   return out;
 }
 
-// Copilot CLI: in <copilotHome>/session-state/*/events.jsonl, the skill-reviewer tasks naming the folder.
-function copilotAgents(copilotHome, dirNorm) {
+// Copilot CLI: in <copilotHome>/session-state/*/events.jsonl, the agent tasks naming the folder.
+function copilotAgents(copilotHome, dirNorm, agentType) {
   const out = [];
   const base = join(copilotHome, 'session-state');
   for (const s of dirsOf(base)) {
@@ -130,7 +133,7 @@ function copilotAgents(copilotHome, dirNorm) {
     const calls = new Set();
     for (const r of recs) {
       const args = r.data?.arguments;
-      if (r.type === 'tool.execution_start' && r.data?.toolName === 'task' && args?.agent_type === REVIEWER && namesDir(args.prompt, dirNorm)) {
+      if (r.type === 'tool.execution_start' && r.data?.toolName === 'task' && wanted(args?.agent_type, agentType) && namesDir(args.prompt, dirNorm)) {
         calls.add(r.data.toolCallId);
       }
     }
@@ -167,14 +170,15 @@ function spentBy({ tokens, events }, notBefore) {
   return { tokens, ms };
 }
 
-// `{tokens, minutes}` of this run's skill-reviewer agents for the input folder `dir`, or null when none is counted.
-export function reviewerSpend(dir, meta, env = process.env) {
+// `{tokens, minutes}` of the subagents of type `agentType` (null: any type) whose prompt names the folder `dir`,
+// that began at or after `createdAt`; null when none is counted.
+export function agentSpend(dir, createdAt, agentType, env = process.env) {
   const dirNorm = slash(dir).replace(/\/+$/, '');
-  const created = typeof meta?.createdAt === 'string' ? Date.parse(meta.createdAt) : NaN;
+  const created = typeof createdAt === 'string' ? Date.parse(createdAt) : NaN;
   const notBefore = Number.isNaN(created) ? null : created;
   const claudeHome = env.SKILL_REVIEW_CLAUDE_HOME || join(homedir(), '.claude');
   const copilotHome = env.SKILL_REVIEW_COPILOT_HOME || join(homedir(), '.copilot');
-  const agents = [...claudeAgents(claudeHome, dirNorm), ...copilotAgents(copilotHome, dirNorm)];
+  const agents = [...claudeAgents(claudeHome, dirNorm, agentType), ...copilotAgents(copilotHome, dirNorm, agentType)];
 
   let tokens = 0;
   let ms = 0;
@@ -187,4 +191,9 @@ export function reviewerSpend(dir, meta, env = process.env) {
     ms += spent.ms;
   }
   return counted ? { tokens, minutes: Math.round(ms / 60000) } : null;
+}
+
+// `{tokens, minutes}` of this run's skill-reviewer agents for the input folder `dir`, or null when none is counted.
+export function reviewerSpend(dir, meta, env = process.env) {
+  return agentSpend(dir, meta?.createdAt, REVIEWER, env);
 }
