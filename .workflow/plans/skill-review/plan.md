@@ -4,9 +4,9 @@
 - Lane: standard
 - Next: P12 S14, S15
 - Review pending: S14, S15, S16
-- Tests locked: `f2dc286`
+- Tests locked: `3bf67d3`
 - Oracle: `tests/skill-review`
-- Phase base: `c36e4c2`
+- Phase base: `8bf6fdc`
 - Reconciled: `0f0b7afe3f0b4c3bef500708cad7ae31477416b6`
 
 ## Current state
