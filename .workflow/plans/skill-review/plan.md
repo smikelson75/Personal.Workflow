@@ -2,7 +2,7 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: gate P12
+- Next: review P12
 - Review pending: S17, S18
 - Tests locked: `485e6dc`
 - Oracle: `tests/skill-review`
