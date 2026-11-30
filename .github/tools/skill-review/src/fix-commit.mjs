@@ -112,16 +112,12 @@ export function fixCommitCommand(args, env, cwd) {
   const named = (record.causes ?? []).find((c) => c.id === id);
   if (!named || named.state !== 'confirmed') return invalid(`${id} is not a confirmed Cause`);
 
-  // One plan file serves every pick of a run: the Causes already changed in this run are offered as confirmed.
-  const copy = structuredClone(record);
-  for (const c of copy.causes) {
-    if (c.state === 'changed' && c.id !== id) c.state = 'confirmed';
-  }
-  const read = readFixPlan(file, copy);
+  // One plan file serves every pick of a run: only the picks of the named Cause are checked.
+  const read = readFixPlan(file, record, id);
   if (read.problem) return invalid(read.problem);
   const pick = read.picks.find((p) => p.cause === id);
   if (!pick) return invalid(`plan: no pick for ${id}`);
-  const cause = copy.causes.find((c) => c.id === id);
+  const cause = record.causes.find((c) => c.id === id);
 
   const isPlanned = plannedMatcher(root, env, pick.files);
   const edited = changedPaths(root, env).filter(isPlanned);

@@ -453,7 +453,7 @@
 - **Goal:** `fix-commit` runs a pick even when another pick's `Cause` in the same plan file is no longer offered.
 - **Depends on:** none
 - **Tier:** delegate - narrows one validation call to the named pick
-- **Review:** required - parses untrusted input; destructive git operations
+- **Review:** required - test literal in product code; parses untrusted input; destructive git operations
 - **Scenarios:** one plan file with picks `C05`, `C03`, `C07`; the fake repo's test suite edits the Review Record while the checks of `C05` run
   - R70-22: Given `C05` becomes dismissed during its checks, when `fix-commit` then runs for `C03` and `C07` with passing checks, then both are committed and `changed`, and `C05` stays dismissed (failure)
   - R70-23: Given `C05` is gone from the record after its checks, when `fix-commit` then runs for `C03`, then `C03` is committed and `changed` (boundary)
@@ -475,7 +475,7 @@
 - **Goal:** `fix-plan` refuses a `files` entry that would add lines to the Checkpoint.
 - **Depends on:** none
 - **Tier:** delegate - one validation rule
-- **Review:** required - parses untrusted input
+- **Review:** required - test literal in product code; parses untrusted input
 - **Scenarios:**
   - R69-17: Given a pick whose `files` entry holds `\n` or `\r`, then `fix-cause: plan-invalid: <where>: <problem>`, exit 1, no `Part:` line prints, and neither repo changes (failure)
 - **Acceptance tests:** `tests/skill-review/p12-s18.test.mjs`

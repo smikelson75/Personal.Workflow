@@ -35,6 +35,7 @@ const isObject = (value) => value !== null && typeof value === 'object' && !Arra
 // The problem with one entry of `files`, or null when it is a repo-relative path with / separators.
 function pathProblem(file) {
   if (!isText(file)) return 'must be a path';
+  if (/[\r\n]/.test(file)) return 'must be one line';
   if (file.includes('\\')) return 'use / between folders, not \\';
   if (file.startsWith('/') || /^[A-Za-z]:/.test(file)) return 'must be relative to the repo';
   if (file.split('/').some((part) => part === '' || part === '.' || part === '..')) {
@@ -53,15 +54,18 @@ export function subjectOf(pick, cause) {
   return `${pick.type}(${cause.part.replaceAll(' ', '-')}): ${pick.subject} (${cause.id})`;
 }
 
-// Checks every pick against the offered Causes and returns the picks; throws PlanProblem on the first failure.
-function checkPicks(data, record) {
+// Checks the picks against the offered Causes and returns the checked picks; throws PlanProblem on the first failure.
+// With `only`, just the picks whose Cause is `only` are checked; the other entries are skipped.
+function checkPicks(data, record, only) {
   const picks = data?.picks;
   if (!Array.isArray(picks) || picks.length === 0) bad('plan', 'picks must be a non-empty list');
   const offered = new Map(offeredCauses(record).map((c) => [c.id, c]));
   const listed = new Set();
+  const checked = [];
 
   picks.forEach((pick, i) => {
     const where = `picks.${i + 1}`;
+    if (only !== undefined && !(isObject(pick) && pick.cause === only)) return;
     if (!isObject(pick)) bad(where, 'must be an object');
 
     const cause = offered.get(pick.cause);
@@ -112,12 +116,14 @@ function checkPicks(data, record) {
     oneLine(`${where}.subject`, pick.subject);
     const length = subjectOf(pick, cause).length;
     if (length > HEADER) bad(`${where}.subject`, `the header is ${length} characters, limit ${HEADER}`);
+    checked.push(pick);
   });
-  return picks;
+  return checked;
 }
 
-// The picks of the plan file, checked; or {problem} with `where: problem` for the first failure.
-export function readFixPlan(file, record) {
+// The picks of the plan file, checked (only those of the Cause `only` when given); or {problem} with
+// `where: problem` for the first failure.
+export function readFixPlan(file, record, only) {
   let data;
   try {
     data = JSON.parse(readFileSync(file, 'utf8'));
@@ -125,7 +131,7 @@ export function readFixPlan(file, record) {
     return { problem: 'plan: not a readable JSON file' };
   }
   try {
-    return { picks: checkPicks(data, record) };
+    return { picks: checkPicks(data, record, only) };
   } catch (err) {
     if (err instanceof PlanProblem) return { problem: err.message };
     throw err;
