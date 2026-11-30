@@ -26,7 +26,7 @@
   - Q-ste: the skill's 3 rewrite rounds. S05 tests the check; S10 tests the limit by marker.
 - **Gate:**
   - suite: `node --test --test-reporter=tap --test-skip-pattern="\[(R29-01|R42-05|R47-03)\]" "tests/**/*.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`
-  - traceability: `node --test --test-reporter=tap "tests/skill-review/*.test.mjs" > <tap file>`, then `node .github/tools/workflow-core/scripts/trace.mjs --tap <tap file> --phase-file .workflow/plans/skill-review/phase-12.md <scenario IDs of S02-S11 and S13-S16>`
+  - traceability: `node --test --test-reporter=tap "tests/skill-review/*.test.mjs" > <tap file>`, then `node .github/tools/workflow-core/scripts/trace.mjs --tap <tap file> --phase-file .workflow/plans/skill-review/phase-12.md <scenario IDs of S02-S11 and S13-S18>`
   - lock: `git diff --exit-code <Tests locked> -- tests/skill-review`
   - mutation: unsupported for node - no mutation Language Add-on installed
 
@@ -384,7 +384,7 @@
 - **Goal:** `/fix-cause` asks which Causes to fix, shows every R69 line, follows the shared Checkpoint rules, and does not run on past a stray file.
 - **Depends on:** S10
 - **Tier:** delegate - adds pinned steps to one skill file
-- **Review:** required - changes a public interface
+- **Review:** required - test literal in product code; changes a public interface
 - **Scenarios:** text of `.github/skills/fix-cause/SKILL.md`
   - R68-19: after `fix-list` it shows the output, asks the Developer which Causes to fix, and ends the turn before it writes the plan file
   - R69-13: the `## Checkpoint` section shows each pick's `fix-plan` block unchanged and names `Part:`, `Change:`, `Cause:`, `Confidence:`, `Correlation:`, `Track record:`, `Can go wrong:`, and `Can go right:`
@@ -408,7 +408,7 @@
 - **Goal:** `fix-plan` refuses `.` path segments and line breaks, and `fix-commit` restores an edit whose planned path differs only in letter case.
 - **Depends on:** none
 - **Tier:** delegate - two validation rules and one path match
-- **Review:** required - parses untrusted input; destructive git operations
+- **Review:** required - test literal in product code; parses untrusted input; destructive git operations
 - **Scenarios:**
   - R69-15: Given a pick whose `files` holds `./a.txt` or `src/./a.txt`, then `fix-cause: plan-invalid: <where>: <problem>`, exit 1, and neither repo changes (failure)
   - R69-16: Given a line break in `subject`, `change`, `other`, `behavior`, `outcome`, or `canGoRight`, then `plan-invalid`, exit 1 (failure)
@@ -431,7 +431,7 @@
 - **Goal:** `fix-commit` never overwrites Review Record data written during its checks.
 - **Depends on:** S15
 - **Tier:** delegate - re-reads the record at two pinned points
-- **Review:** required - destructive git operations; writes a persisted format
+- **Review:** required - test literal in product code; destructive git operations; writes a persisted format
 - **Scenarios:** the fake repo's test suite edits the Review Record while the checks run
   - R61-14: Given the record gains an `Observation` during the checks, then `C05` is committed and `changed`, and the record still holds that `Observation` (boundary)
   - R70-19: Given `C05` is no longer confirmed when the checks end, then `check-failed: C05: record changed`, exit 1, the edit is restored, no commit exists, and the record is not written (failure)
@@ -445,4 +445,44 @@
   - After the commit: re-read again, apply the S06 record changes to that fresh object, and write it with `writeRecord`. When that read fails or the named Cause is gone, write nothing, keep the commit, and return `fixFail('records-unreadable', <record path>)`.
 - **Do not:** edit `tests/skill-review/**`; change `approve.mjs`.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R61-14, R61-15, R70-19, R70-20; 4 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
+
+## S17 - A Cause that changes mid-run leaves the other picks working
+
+- **Kind:** build
+- **Goal:** `fix-commit` runs a pick even when another pick's `Cause` in the same plan file is no longer offered.
+- **Depends on:** none
+- **Tier:** delegate - narrows one validation call to the named pick
+- **Review:** required - parses untrusted input; destructive git operations
+- **Scenarios:** one plan file with picks `C05`, `C03`, `C07`; the fake repo's test suite edits the Review Record while the checks of `C05` run
+  - R70-22: Given `C05` becomes dismissed during its checks, when `fix-commit` then runs for `C03` and `C07` with passing checks, then both are committed and `changed`, and `C05` stays dismissed (failure)
+  - R70-23: Given `C05` is gone from the record after its checks, when `fix-commit` then runs for `C03`, then `C03` is committed and `changed` (boundary)
+- **Acceptance tests:** `tests/skill-review/p12-s17.test.mjs`
+- **Files:** edit `.github/tools/skill-review/src/fix-plan.mjs`; edit `.github/tools/skill-review/src/fix-commit.mjs`
+- **Patterns:** `.github/tools/skill-review/src/fix-plan.mjs:57 - checkPicks`
+- **Decisions:**
+  - `readFixPlan(file, record, only)`: when `only` is a Cause ID, `checkPicks` checks the picks whose `cause` equals `only` and skips every other entry. Pick numbers in messages stay the position in the file. Without `only`, every pick is checked as now.
+  - `fix-commit` calls `readFixPlan(file, record, id)` with the record from `fixPreflight`. Remove the record copy that turns `changed` Causes into `confirmed`.
+  - A named Cause that is not `confirmed` stays `plan-invalid`. No pick for the named Cause stays `plan: no pick for <id>`. A named Cause listed twice stays `plan-invalid`.
+  - `fix-plan` calls `readFixPlan` without `only`.
+- **Do not:** edit `tests/skill-review/**`; run `git clean` or restore the whole tree.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R70-22, R70-23; 2 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
+
+## S18 - Refuse a line break in a plan file path
+
+- **Kind:** build
+- **Goal:** `fix-plan` refuses a `files` entry that would add lines to the Checkpoint.
+- **Depends on:** none
+- **Tier:** delegate - one validation rule
+- **Review:** required - parses untrusted input
+- **Scenarios:**
+  - R69-17: Given a pick whose `files` entry holds `\n` or `\r`, then `fix-cause: plan-invalid: <where>: <problem>`, exit 1, no `Part:` line prints, and neither repo changes (failure)
+- **Acceptance tests:** `tests/skill-review/p12-s18.test.mjs`
+- **Files:** edit `.github/tools/skill-review/src/fix-plan.mjs`
+- **Patterns:** `.github/tools/skill-review/src/fix-plan.mjs:36 - pathProblem`
+- **Decisions:**
+  - `pathProblem` refuses an entry that holds `\n` or `\r` with the problem `must be one line`.
+- **Do not:** edit `tests/skill-review/**`.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R69-17; 1 target test runs
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.

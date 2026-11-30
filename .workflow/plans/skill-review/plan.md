@@ -2,8 +2,8 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: P12 S14, S15
-- Review pending: S14, S15, S16
+- Next: phase review P12
+- Review pending: S17, S18
 - Tests locked: `3bf67d3`
 - Oracle: `tests/skill-review`
 - Phase base: `8bf6fdc`
@@ -83,6 +83,8 @@
 | S11 | One Critical Observation reaches fix-cause | completed |
 | S12 | Add the change sentence to the setup test fixtures | completed |
 | S13 | Setup requires, shows, and stores the change sentence | completed |
-| S14 | fix-cause asks for picks and shows the full Checkpoint | ready |
-| S15 | Refuse plan text and paths that break the commit or the restore | ready |
-| S16 | fix-commit keeps records written while the checks run | ready |
+| S14 | fix-cause asks for picks and shows the full Checkpoint | completed |
+| S15 | Refuse plan text and paths that break the commit or the restore | completed |
+| S16 | fix-commit keeps records written while the checks run | completed |
+| S17 | A Cause that changes mid-run leaves the other picks working | planned |
+| S18 | Refuse a line break in a plan file path | planned |

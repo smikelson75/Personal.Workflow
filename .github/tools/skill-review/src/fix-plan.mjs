@@ -37,9 +37,16 @@ function pathProblem(file) {
   if (!isText(file)) return 'must be a path';
   if (file.includes('\\')) return 'use / between folders, not \\';
   if (file.startsWith('/') || /^[A-Za-z]:/.test(file)) return 'must be relative to the repo';
-  if (file.split('/').some((part) => part === '' || part === '..')) return 'must not be empty or go up with ..';
+  if (file.split('/').some((part) => part === '' || part === '.' || part === '..')) {
+    return 'must not contain an empty, ., or .. folder name';
+  }
   return null;
 }
+
+// Throws unless `text` is one line: a line break would split the Checkpoint line it is printed on.
+const oneLine = (where, text) => {
+  if (/[\r\n]/.test(text)) bad(where, 'must be one line');
+};
 
 // The commit subject of a pick: `<type>(<part, spaces as ->): <subject> (<id>)`.
 export function subjectOf(pick, cause) {
@@ -69,6 +76,7 @@ function checkPicks(data, record) {
     });
 
     if (!isText(pick.change)) bad(`${where}.change`, 'must be text');
+    oneLine(`${where}.change`, pick.change);
 
     if (cause.gapArea) {
       if (pick.confidence !== undefined || pick.other !== undefined) {
@@ -79,6 +87,7 @@ function checkPicks(data, record) {
         bad(`${where}.confidence`, 'must be a whole number from 0 to 100');
       }
       if (!isText(pick.other)) bad(`${where}.other`, 'must be text');
+      oneLine(`${where}.other`, pick.other);
     }
 
     if (!Array.isArray(pick.canGoWrong) || pick.canGoWrong.length === 0) {
@@ -90,13 +99,17 @@ function checkPicks(data, record) {
       if (!isText(wrong.behavior)) bad(`${at}.behavior`, 'must be text');
       if (!IMPACTS.includes(wrong.impact)) bad(`${at}.impact`, `must be one of ${IMPACTS.join(', ')}`);
       if (!isText(wrong.outcome)) bad(`${at}.outcome`, 'must be text');
+      oneLine(`${at}.behavior`, wrong.behavior);
+      oneLine(`${at}.outcome`, wrong.outcome);
     });
 
     if (!isText(pick.canGoRight)) bad(`${where}.canGoRight`, 'must be text');
+    oneLine(`${where}.canGoRight`, pick.canGoRight);
     if (!TYPES.includes(pick.type)) bad(`${where}.type`, `must be one of ${TYPES.join(', ')}`);
     if (!isText(pick.subject) || !/^[a-z]/.test(pick.subject) || pick.subject.endsWith('.')) {
       bad(`${where}.subject`, 'must start lowercase and must not end in a period');
     }
+    oneLine(`${where}.subject`, pick.subject);
     const length = subjectOf(pick, cause).length;
     if (length > HEADER) bad(`${where}.subject`, `the header is ${length} characters, limit ${HEADER}`);
   });

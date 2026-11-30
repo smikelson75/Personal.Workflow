@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { commitPaths } from './approve.mjs';
 import { fixFail, fixPreflight } from './fix.mjs';
 import { readFixPlan, subjectOf } from './fix-plan.mjs';
-import { writeRecord } from './home.mjs';
+import { recordPath, writeRecord } from './home.mjs';
+import { readReviewRecord } from './review-record.mjs';
 import { maskLines } from './secrets.mjs';
 
 const WORKFLOW_CHECK = '.github/tools/workflow-check/bin/workflow-check.mjs';
@@ -77,9 +78,26 @@ function runChecks(root, env) {
   return null;
 }
 
+// Whether a changed path is one of the planned paths. With core.ignorecase true, letter case does not count.
+function plannedMatcher(root, env, files) {
+  const ignoreCase = git(root, env, ['config', '--bool', 'core.ignorecase']).stdout.trim() === 'true';
+  const fold = (p) => (ignoreCase ? p.toLowerCase() : p);
+  const keys = new Set(files.map(fold));
+  return (p) => keys.has(fold(p));
+}
+
+// The Review Record as it is on disk now, or null when it cannot be read.
+function readNow(home) {
+  try {
+    return readReviewRecord(home);
+  } catch {
+    return null;
+  }
+}
+
 // Restores the planned changed paths and returns the failure line for `reason`.
-function refuse(root, env, id, planned, reason) {
-  restore(root, env, changedPaths(root, env).filter((p) => planned.has(p)));
+function refuse(root, env, id, isPlanned, reason) {
+  restore(root, env, changedPaths(root, env).filter(isPlanned));
   return checkFailed(id, reason);
 }
 
@@ -105,26 +123,36 @@ export function fixCommitCommand(args, env, cwd) {
   if (!pick) return invalid(`plan: no pick for ${id}`);
   const cause = copy.causes.find((c) => c.id === id);
 
-  const planned = new Set(pick.files);
-  const edited = changedPaths(root, env).filter((p) => planned.has(p));
+  const isPlanned = plannedMatcher(root, env, pick.files);
+  const edited = changedPaths(root, env).filter(isPlanned);
   if (edited.length === 0) return checkFailed(id, 'no edit');
 
   const failed = runChecks(root, env);
-  if (failed) return refuse(root, env, id, planned, failed);
+  if (failed) return refuse(root, env, id, isPlanned, failed);
 
   const after = changedPaths(root, env);
-  const unplanned = after.filter((p) => !planned.has(p));
-  if (unplanned.length) return refuse(root, env, id, planned, `unplanned change: ${unplanned.join(', ')}`);
+  const unplanned = after.filter((p) => !isPlanned(p));
+  if (unplanned.length) return refuse(root, env, id, isPlanned, `unplanned change: ${unplanned.join(', ')}`);
 
-  const paths = after.filter((p) => planned.has(p));
+  // The checks may have changed the Review Record; the named Cause must still be confirmed to commit.
+  const beforeCommit = readNow(home);
+  if (beforeCommit?.causes?.find((c) => c.id === id)?.state !== 'confirmed') {
+    return refuse(root, env, id, isPlanned, 'record changed');
+  }
+
+  // The paths as git spells them, so the commit names the file that changed.
+  const paths = after.filter(isPlanned);
   if (paths.length === 0) return checkFailed(id, 'no edit');
 
   const committed = commitPaths(root, env, paths, subjectOf(pick, cause));
-  if (committed.problem) return refuse(root, env, id, planned, `commit failed: ${committed.problem}`);
+  if (committed.problem) return refuse(root, env, id, isPlanned, `commit failed: ${committed.problem}`);
 
   const sha = committed.sha;
   const at = env.SKILL_REVIEW_NOW || new Date().toISOString();
-  const live = record.causes.find((c) => c.id === id);
+  // A Git hook may have written the record during the commit, so the change is applied to a fresh read.
+  const fresh = readNow(home);
+  const live = fresh?.causes?.find((c) => c.id === id);
+  if (!live) return fixFail('records-unreadable', recordPath(home));
   Object.assign(live, {
     state: 'changed',
     changeCommit: sha,
@@ -133,7 +161,7 @@ export function fixCommitCommand(args, env, cwd) {
     chances: [],
     applied: [...(live.applied ?? []), { commit: sha, at }],
   });
-  record.source = root;
-  writeRecord(home, record);
+  fresh.source = root;
+  writeRecord(home, fresh);
   return { lines: [masked(`fix-cause: fixed ${id} in ${sha}`)], code: 0 };
 }

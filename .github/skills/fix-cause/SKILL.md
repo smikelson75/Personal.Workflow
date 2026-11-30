@@ -33,7 +33,8 @@ On any `fix-cause failed:` line, show the output and stop. Do not ask the Develo
    node "$WORKFLOW_HOME/.workflow-core/tools/skill-review/bin/skill-review.mjs" fix-list
    ```
    If it prints `fix-cause: nothing to fix`, show that output and stop.
-2. For each Cause the Developer chooses, write a plan file in a new temporary folder outside both repos. The plan file holds:
+2. Show the full output of `fix-list`. Ask the Developer which Causes to fix: name the Cause IDs (`C<nn>`), or say all. Only the picked Causes go into the plan file. End the turn.
+3. For each picked Cause, write a plan file in a new temporary folder outside both repos. The plan file holds:
    ```json
    {"picks":[{"cause","files","change","confidence","other","canGoWrong":[{"behavior","impact","outcome"}],"canGoRight","type","subject"}]}
    ```
@@ -41,21 +42,20 @@ On any `fix-cause failed:` line, show the output and stop. Do not ask the Develo
    - `confidence` is the whole percent that the named Step causes the Observations.
    - `other` names at least one other source: model habit, Harness limit, the Developer's input, or another Part.
    - A question gap pick has no `confidence` or `other`.
-3. Run `fix-plan` on the plan file. It prints the Checkpoint lines of each valid pick:
+4. Run `fix-plan` on the plan file. It prints the Checkpoint lines of each valid pick:
    ```sh
    node "$WORKFLOW_HOME/.workflow-core/tools/skill-review/bin/skill-review.mjs" fix-plan <plan file>
    ```
    If `fix-plan` exits non-zero, correct the plan file and run `fix-plan` again.
-4. Before any file changes, run one Checkpoint (following `.github/user-interaction.md`):
+5. Before any file changes, run one Checkpoint, as set out in the Checkpoint section below.
 
 ## Checkpoint
 
-Show, per pick and in STE:
-- the part
-- a summary of the change
-- the Cause (`C<nn>`) it should fix
+Show the fix-plan output of each pick word for word and unchanged. Each block has these lines: `Part:`, `Change:`, `Cause:`, `Confidence:`, `Correlation:`, `Track record:`, `Can go wrong:`, and `Can go right:`.
 
-Ask one question: approve all picks, or name the picks to reject.
+Follow the Checkpoint rules in `.github/user-interaction.md`. Ask one question: approve all, or name items.
+
+Approve all: every pick is approved, and the run continues with no further question. Name items: unnamed picks are approved. Each named pick is discussed one at a time, in the order named, and ends approved, changed and approved, or rejected. A changed pick updates the plan file and runs `fix-plan` again.
 
 No file changes before the Developer approves the picks at this Checkpoint.
 Remove each rejected pick from the plan file. A rejected pick is not committed and stays confirmed.
@@ -67,13 +67,15 @@ Remove each rejected pick from the plan file. A rejected pick is not committed a
    ```sh
    node "$WORKFLOW_HOME/.workflow-core/tools/skill-review/bin/skill-review.mjs" fix-commit <plan file> <C<nn>>
    ```
-   If it prints `check-failed:`, the pick stays confirmed. Continue with the next pick.
+   If it prints `check-failed:`, the pick stays confirmed. Continue with the next pick, unless the rule after this list applies.
    When it prints `fix-cause: fixed`, record the Cause ID and commit SHA.
 3. After the last pick, if at least one pick printed `fix-cause: fixed`, run `fix-finish` once with only those committed Cause IDs:
    ```sh
    node "$WORKFLOW_HOME/.workflow-core/tools/skill-review/bin/skill-review.mjs" fix-finish <C<nn>> ...
    ```
    Show the full output of `fix-finish`. If no pick was committed, do not run `fix-finish`.
+
+If `fix-commit` prints `check-failed:` with `unplanned change:`, show the paths listed after it. Ask the Developer to move or restore those paths. End the turn. Delete nothing. Run the next `fix-commit` or `fix-finish` only after the paths are gone.
 
 ## Undo Mode (`/fix-cause undo C<nn>`)
 
