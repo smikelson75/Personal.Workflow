@@ -54,7 +54,7 @@
 - **Goal:** `parse-args.mjs` prints the usage line of the command that invoked it.
 - **Depends on:** S01
 - **Tier:** delegate - small edit to one existing script with every string pinned
-- **Review:** none
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R94-01: Given args `--command work-planner calc bug:   `, when parse-args runs, then it exits 2, stdout is empty, and stderr is exactly the line `/work-planner [<slug>] bug: <description>` (failure)
   - R94-02: Given args `--command work-planner plan v1`, when parse-args runs, then it exits 2 with stderr `/work-planner [<slug>] bug: <description>` (failure)
@@ -129,9 +129,10 @@
   - R21-13: Given only calc's plan at `Next: done`, reconciled, when R runs `work-planner bug: total ignores negatives`, then `mode` is `defect`, `slug` is `calc`, and `bug` is `total ignores negatives`
   - R21-14: Given `calc-spec.md` and no calc plan, when R runs `work-planner calc bug: x`, then exit 3 and stdout `No Plan for calc: a defect report needs a Plan.` (failure)
 - **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p05-s04.test.mjs`
-- **Files:** create `.github/skills/pull-work/scripts/route.mjs`
+- **Files:** create `.github/skills/pull-work/scripts/route.mjs`; edit `.github/skills/pull-work/scripts/parse-args.mjs`
 - **Patterns:** `.github/skills/pull-work/scripts/reconcile-check.mjs:63 - candidate scan and Next line parsing`; `.github/skills/pull-work/scripts/glossary-check.mjs:14 - Glossary message`
 - **Decisions:**
+  - Revised after a stop: S02's `parse-args.mjs --command work-planner` accepts only `[<slug>] bug: <description>` and rejects a slug alone or no text, so `route.mjs work-planner calc` exits 2. Restore S02's "parsing rules unchanged": both commands parse the same grammar (nothing, a slug alone, or `[<slug>] bug: <description>`); only the usage line printed on an invalid input differs, as S02's Decisions state. R94-01..R94-06 and R21-03, R21-04 must keep passing.
   - Usage `node route.mjs <work-planner|pull-work> [<argument text>...]`; another first argument prints `usage: node route.mjs <work-planner|pull-work> [<argument text>...]` on stderr, exit 2.
   - Step order: (1) spawn sibling `parse-args.mjs --command <cmd> <text>` with `process.execPath`, passing its exit 2 stderr through; (2) Glossary; (3) plan selection; (4) mode. S05 and S06 insert steps; keep each step a named function.
   - Selection: with a slug, use it; `bug` set without slug: candidates are every `.workflow/plans/*/plan.md`; otherwise candidates come from sibling `reconcile-check.mjs candidates`. One candidate is selected; several: exit 4, one line per candidate `<slug>\t<Next value or "no plan">`, sorted by slug; none: R94-15 line when `.workflow/specs/` has no `*-spec.md`, else `No open Plan: every Plan is complete.` exit 3.
@@ -140,7 +141,7 @@
   - work-planner mode, first match: spec `changed` -> `reconcile`; `bug` -> `defect` (`bug` and no plan -> R21-14 line); no plan -> `plan`; a part `blocked SNN...` -> `revise`; `phase review PNN` -> `phase-review`; `plan PNN` -> `plan`; a part `PNN S..` naming a card whose `## SNN` section in `phase-NN.md` has `- **Kind:** setup` -> `setup-build`; `done` -> R92-02 line; else the R92-01 two lines.
   - pull-work mode (before S05): `done` and unchanged -> R92-02 line; a part `PNN S..` or `running ...` -> `dispatch`; `fixture repair SNN` -> `fixture-repair`; `gate PNN` -> `gate`; `review PNN` -> `review`; `triage PNN` -> `triage`; else `Unrecognized Next for <slug>: <next>.` exit 3.
   - Exit 0 JSON keys in this order: `command`, `slug`, `bug`, `mode`, `next` (null without a plan).
-- **Do not:** edit `.github/tools/workflow-core/tests/**`; write, stage, or commit files; change other scripts; add dependencies.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; have `route.mjs` write, stage, or commit files; change scripts other than these two; add dependencies.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0; targets the 14 scenarios above; 14 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts.
 
@@ -225,4 +226,25 @@
   - Keep every marker existing locked tests read in this file (R14-10, R14-11, R15-10, R17-09, R22-02, R23-06, Q-clean-handoff).
 - **Do not:** edit `.github/tools/workflow-core/tests/**`; edit `work-planner` files; touch Dispatch Tier routing (P06).
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0; targets the 6 scenarios above; 6 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts.
+
+## S08 - route.mjs reads quoted paths from git status
+
+- **Kind:** build
+- **Goal:** the clean-tree check compares and lists the real path of a changed file whose name `git status` quotes (a space, a quote, or a non-ASCII character).
+- **Depends on:** S06
+- **Tier:** delegate - one function changes and the fix is pinned
+- **Review:** required - spawns `git`
+- **Scenarios:**
+  - R94-19: Given `Next: running S03`, S03's `- **Files:**` path `src/my file.js` committed and then modified, when R runs `pull-work calc`, then exit 0 and `mode` is `dispatch`
+  - R94-20: Given `Next: P02 S03` and an untracked `my notes.txt`, when R runs `work-planner calc`, then exit 3 and stdout is exactly `Uncommitted changes stop /work-planner:`, `- ./: my notes.txt`, and the R94-12 recommendation line naming `/work-planner` (failure)
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p05-s08.test.mjs`
+- **Files:** edit `.github/skills/pull-work/scripts/route.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/route.mjs - changedPaths() from S06`
+- **Decisions:**
+  - Source: P05 code review finding on S06 - `git status --porcelain` without `-z` C-quotes such paths, so `isAllowed` and the folder listing see `"src/my file.js"`.
+  - `changedPaths()` runs `git status --porcelain -z --untracked-files=all` and splits stdout on `\0`, dropping the empty last field. Each entry is `XY <path>` (path from character 3). When `X` or `Y` is `R` or `C`, the next field is the original path: skip it and keep the entry's path.
+  - Everything else in the clean-tree check (allowed paths, folder grouping, sorting, output lines, exit 3) is unchanged.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; write, stage, stash, or discard files; change other scripts.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0; targets R94-19, R94-20; 2 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts.

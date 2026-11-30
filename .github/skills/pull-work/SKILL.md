@@ -1,7 +1,7 @@
 ---
 name: pull-work
 description: "Pull the next work item from the plan and run the workflow until it is done or the user is needed: clean-tree check, dispatch, commits, gate, critical-code review."
-argument-hint: "Optional: the artifact slug when more than one plan is open."
+argument-hint: "Optional: the artifact slug when more than one plan is open. Plan with /work-planner."
 user-invocable: true
 ---
 
@@ -10,60 +10,42 @@ user-invocable: true
 Question rules: follow `.github/user-interaction.md`.
 Core paths: when the environment variable WORKFLOW_HOME is set (Home layout), read each Workflow Core path written here as follows: .github/skills/ is $WORKFLOW_HOME/.claude/skills/, .github/agents/ is $WORKFLOW_HOME/.claude/agents/, .github/tools/ is $WORKFLOW_HOME/.workflow-core/tools/, .github/hooks/ is $WORKFLOW_HOME/.workflow-core/hooks/, .github/user-interaction.md is $WORKFLOW_HOME/.workflow-core/user-interaction.md; run every command from the Project Repo root and never from $WORKFLOW_HOME. Without WORKFLOW_HOME (copy layout) read the paths as written.
 
-The single entry point for moving a plan forward. Each run checks the working tree, reads `plan.md`'s `Next` line, and runs steps back to back until it reaches a point in Escalate Only, or the active phase completes. Never wait for "go ahead" between steps; the `Next` line is the instruction.
+The execution command. Each run decides its step with one script, then runs execution steps back to back until it reaches a point in Escalate Only, planning is due, or the active phase completes. Never wait for "go ahead" between steps; the `Next` line is the instruction. Planning (Plan, Phase Review, Revise, Reconcile, Defect, setup Cards) belongs to `/work-planner` ([work-planner](../work-planner/SKILL.md)); this skill never runs it.
 
-Formats live with `work-planner`: [PLAN-FORMAT](../work-planner/references/PLAN-FORMAT.md) and [PHASE-FORMAT](../work-planner/references/PHASE-FORMAT.md). Planning modes (Plan, Phase Review, Revise) live in [work-planner](../work-planner/SKILL.md); load that skill when `Next` routes there, then continue here.
+Formats live with `work-planner`: [PLAN-FORMAT](../work-planner/references/PLAN-FORMAT.md) and [PHASE-FORMAT](../work-planner/references/PHASE-FORMAT.md).
 
 Required input: `.workflow/language.md` (product vocabulary).
 
 ## Preflight
 
-Arguments are parsed first by `node .github/skills/pull-work/scripts/parse-args.mjs <arguments>`, which prints JSON with `slug` and `bug`; exit 2 shows the usage line `/pull-work [<slug>] bug: <description>` and stops with no question and no change. With `bug` set, Preflight and the spec reconcile run first, then load `work-planner` and run Defect mode. With `bug` set and no plan for the slug, or no plan at all, report that and change nothing.
-
-Run these as commands, not reasoning.
-
-1. Run `node .github/skills/pull-work/scripts/glossary-check.mjs`. Exit 2 stops with its message, `Missing required Glossary at .workflow/language.md. Run /brain-storm to establish it before continuing with /pull-work.`, and changes nothing.
-2. Find `.workflow/plans/*/plan.md` files whose `Next` is not `done`. Use the argument's slug, the only open plan, or ask which one (one question, listing each plan's `Next`). With no plan: no spec in `.workflow/specs/` means redirect to `brain-storm`; a spec without a plan means load `work-planner` for Plan mode.
-3. `git status --porcelain` lists only work the selected plan expects in flight:
-   - `Next: phase review PNN`: the `Acceptance tests` paths of the active phase's `planned` cards, which are tests awaiting approval. Resume Phase Review by presenting their existing diff; don't author them again.
-   - `Next` includes `running SNN`: `plan.md` and the `Files` of those slices, which are partial work from an interrupted run. Resume Dispatch.
-   - Anything else was made outside the workflow, because the workflow commits everything it writes. Stop and show the files grouped by folder, then recommend `/conventional-commit` for finished work or `git stash` for experiments. Never commit, stash, or discard them yourself.
-
-Plan candidates come from `node .github/skills/pull-work/scripts/reconcile-check.mjs candidates`: open plans, `done` plans whose spec changed, and specs with no plan. After selecting a plan, run `node .github/skills/pull-work/scripts/reconcile-check.mjs status <slug>`; on `changed`, load `work-planner` and run Reconcile mode before routing on `Next`.
+Run `node .github/skills/pull-work/scripts/route.mjs pull-work <arguments>` as a command, not reasoning; it checks the arguments, the Glossary, the selected plan, whether planning is due, and the working tree: exit 2 prints its stderr usage line and stops; exit 3 prints its stdout verbatim and stops with no question, change, commit, or dispatch (this covers a missing Glossary, a defect report, due planning, a complete plan, and uncommitted changes the plan does not expect); exit 4 asks one question listing each candidate line (`<slug>` and its `Next`), then reruns with the chosen slug; exit 0 prints JSON whose `mode` picks the step in Route.
 
 ## Route
 
-| `Next` | Step |
+| `mode` | Step |
 |---|---|
-| `plan PNN`, `phase review PNN`, `blocked SNN` | load `work-planner`; run Plan, Phase Review, or Revise |
-| `PNN S..`, `running ...` | Dispatch |
-| `fixture repair SNN` | Fixture Repair |
-| `gate PNN` | Gate |
-| `review PNN` | Review |
-| `triage PNN` | Triage |
-| `done` | report that the plan is complete |
+| `dispatch` | Dispatch |
+| `fixture-repair` | Fixture Repair |
+| `gate` | Gate |
+| `review` | Review |
+| `triage` | Triage |
 
 After each step, re-read `Next` and route again. Stop when:
 
 - the next step needs the user (Escalate Only); ask the one question and wait
-- a phase just completed; give the phase brief and tell the user that `/pull-work` in a fresh session plans the next phase, because a new session costs less than carrying this one's context
-- `Next` is `done`
+- a step sets `Next` to `phase review PNN` or `blocked SNN`, or a phase completes with `Next: plan PNN+1`: commit, give the brief, and end with the Continue line (Brief), because planning runs in `/work-planner` in a fresh Conversation, which costs less than carrying this one's context
+- `Next` is `done`: give the brief with no Continue line
 
 ## Commits
 
-Commit at every transition, without asking: an approval, a passing gate, or a completed slice is the permission. Stage only the transition's paths, never `git add -A`. Every commit also carries the `.workflow/` files the transition changed (`plan.md`, the phase file, new ADRs), except that lock commits hold `plan.md` back for the follow-up commit. Messages follow [conventional-commit](../conventional-commit/SKILL.md)'s Message Rules, with the plan's slug as scope.
+Commit at every execution transition, without asking: a passing gate or a completed slice is the permission. Planning commits are in `work-planner`'s Commits. Stage only the transition's paths, never `git add -A`. Every commit also carries the `.workflow/` files the transition changed (`plan.md`, the phase file, new ADRs), except that lock commits hold `plan.md` back for the follow-up commit. Messages follow [conventional-commit](../conventional-commit/SKILL.md)'s Message Rules, with the plan's slug as scope.
 
 | Transition | Paths besides `.workflow/` | Message |
 |---|---|---|
-| Plan, Revise, or tests ready for review | the tests awaiting review stay uncommitted | `docs(<slug>): plan PNN`, `docs(<slug>): revise SNN` |
-| Phase Review approved | the reviewed cards' `Acceptance tests` (without `plan.md`) | `test(<slug>): lock PNN acceptance tests` |
-| then | none; `plan.md` records that commit as `Tests locked` | `docs(<slug>): start PNN` |
-| slice completed | the card's `Files` | `feat(<slug>): <slice name>`; `fix` for `fix` cards; `build` for setup cards |
+| slice completed | the card's `Files` | `feat(<slug>): <slice name>`; `fix` for `fix` cards |
 | Fixture Repair passed | the card's `Acceptance tests` (without `plan.md`) | `test(<slug>): repair fixtures for SNN` |
 | then | none; `plan.md` records that commit as `Tests locked` | `docs(<slug>): relock tests after SNN` |
-| Fixture Repair failed, gate or review routed to triage, phase completed | none | `docs(<slug>): <what changed>` |
-| Reconcile spec | none | `docs(<slug>): reconcile spec` |
-| Defect planned | none | `docs(<slug>): plan fix PNN` |
+| Fixture Repair failed, gate or review routed to triage, slice blocked, phase completed | none | `docs(<slug>): <what changed>` |
 
 Moving the lock takes two commits because a commit cannot record its own hash. Once a transition's commits are done, `git status --porcelain` may list only the `Files` of other slices still `in progress`. Anything else means a slice wrote outside its `Files`: revert those paths and set that slice `blocked`.
 
@@ -83,7 +65,7 @@ One card at a time per implementer; never fold several cards into one pass. For 
 6. For a passing `delegate` card, run `node .github/skills/pull-work/scripts/fixture-leak.mjs --spec <spec> --tests <card's Acceptance tests> --src <card's Files>`. Exit 1 sets the card's `Review` to `required - test literal in product code`; the slice still completes.
 7. Set the slice `completed`, recompute `Next`, and commit.
 
-A `coder` stop climbs one rung at a time: first you take the card over once as `main`, then Revise in `work-planner`, and the user only through Escalate Only. An oracle change found in step 5 is restored to `Tests locked` and counts as a stop.
+A `coder` stop climbs one rung at a time: first you take the card over once as `main`, then set the slice `blocked` so `/work-planner` runs Revise, and the user only through Escalate Only. An oracle change found in step 5 is restored to `Tests locked` and counts as a stop.
 
 When a `Scope: fixture` card is `planned`, set `Next: fixture repair SNN` for the lowest such card before dispatching slices that wait on it. When nothing is `ready` or `in progress` and other `planned` cards remain, set `Next: phase review PNN`. When every slice is `completed`, set the phase `gating` and `Next: gate PNN`.
 
@@ -159,11 +141,14 @@ Bring the user in only for:
 
 Everything else proceeds without the user and appears in the brief. Spec gaps and new requirements redirect to `behavior-spec` or `brain-storm`. When you ask, follow the rules in `.github/user-interaction.md`: say where the plan stands, why the answer matters, and the options with a recommendation.
 
-Setup-card approval, Phase Review, and an ADR candidate from Revise are Checkpoints: one bundled question, run by the `## Checkpoint` rules in `.github/user-interaction.md`.
+Setup-Card Approval, Phase Review, and an ADR candidate from Revise are Checkpoints: one bundled question each, run by `/work-planner` under the `## Checkpoint` rules in `.github/user-interaction.md`.
 
 ## Brief
 
 At every stop, report: slices completed with their commits, fixture repairs, review findings and what became of them, blocked slices with reasons, and the `Next` line. Define any workflow term the user hasn't seen in this session.
+
+When planning is due (`Next` is `phase review PNN`, `blocked SNN`, or `plan PNN+1`), end the brief with this line, with the plan's slug in place of `<slug>`; with `Next: done`, print no Continue line:
+Continue: run /work-planner <slug> in a fresh Conversation.
 
 In the Home layout (`WORKFLOW_HOME` is set), end the brief of a completed Phase with this line; in the copy layout, do not print it:
 Next: run /skill-review to review this Phase's Conversations.

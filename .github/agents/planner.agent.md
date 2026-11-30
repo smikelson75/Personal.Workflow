@@ -22,7 +22,7 @@ Load the `work-planner` skill and run its Plan mode only. You stand in for the m
 - Commit: when `plan.md` and the active phase file are written, commit them, with any ADR written in the same run, as one commit `docs(<slug>): plan PNN`.
 - Stage: only the files you wrote, by path.
 - Checkpoint: run Setup-Card Approval when the phase opens with setup-card Cards; it is part of Plan mode.
-- Run ends: state the `Next` line and tell the Developer to continue with `/pull-work` in the main session.
-- Never: run Phase Review, Dispatch, or any later mode; write acceptance tests; push; use `--no-verify`.
+- Run ends: state the committed `Next` line, then end with `Continue: run /work-planner <slug> in the main session.`
+- Never: run Phase Review, Dispatch, or any later mode; build setup Cards; write acceptance tests; push; use `--no-verify`.
 - Clean handoff: when you finish, `git status --porcelain` lists only changes you did not make.
 - On rejection: when a hook rejects the commit, fix the cause if it lies in your own message or files and retry; otherwise stop and show the rejection output, leaving the files on disk.

@@ -1,7 +1,7 @@
 ---
 name: work-planner
 description: "Turn the behavior spec into a phased plan of thin vertical slices, each with pre-written acceptance tests and a closed-world card a weaker model can execute."
-argument-hint: "Say what to plan (e.g. 'plan v1', 'S03 stopped: ...'). Use /pull-work to move a plan forward."
+argument-hint: "[<slug>] or [<slug>] bug: <description>. Use /pull-work to execute a plan."
 user-invocable: true
 ---
 
@@ -14,7 +14,11 @@ After `behavior-spec`, plan the gap between the repo as it is and the spec's tar
 
 Formats: [references/PLAN-FORMAT.md](references/PLAN-FORMAT.md) and [references/PHASE-FORMAT.md](references/PHASE-FORMAT.md). Artifacts live in `.workflow/plans/<artifact-slug>/`; the slug matches the spec's.
 
-This skill owns the planning modes: Plan, Phase Review, and Revise. Execution (Dispatch, Fixture Repair, Gate, Review, Triage), commits, and the list of times the user is asked live in [pull-work](../pull-work/SKILL.md), which loads this skill when `Next` routes to planning and continues after it. Invoked directly, run the requested mode, then tell the user `/pull-work` continues from `Next`.
+`/work-planner` owns every planning mode (Plan, Phase Review, Revise, Reconcile, Defect, Setup Build) and every planning commit. Execution (Dispatch, Fixture Repair, Gate, Review, Triage) and the list of times the user is asked (Escalate Only) live in [pull-work](../pull-work/SKILL.md). Run modes back to back until `Next` is executable, `done`, or an Escalate Only stop; then commit, give the brief (Exit), and end with the Continue line.
+
+## Preflight
+
+Run `node .github/skills/pull-work/scripts/route.mjs work-planner <arguments>` as a command, not reasoning; it checks the arguments, the Glossary, the working tree, and the spec, and selects the plan: exit 2 prints its stderr usage line and stops; exit 3 prints its stdout verbatim and stops with no question and no change (this covers a `bug` with no plan, and nothing to plan); exit 4 asks one question listing each candidate line (`<slug>` and its `Next`), then reruns with the chosen slug; exit 0 prints JSON whose `mode` picks the mode below (`reconcile`, `defect` runs Defect for `/work-planner [<slug>] bug: <description>`, `plan`, `setup-build`, `phase-review`, `revise`), and after Reconcile you rerun `route.mjs` before routing again.
 
 ## Roles
 
@@ -32,7 +36,7 @@ Run this skill in the main session. The main session holds the conversation and 
 
 The main session never reads the repo broadly. It asks `repo-scout` specific questions and plans from the fact sheet, opening a file only to pin a decision the fact sheet leaves ambiguous or to implement a `main` card.
 
-The `planner` agent is opt-in: the user picks it when a first plan needs the strongest model. It runs Plan mode with the user directly; every later mode returns to the main session.
+The `planner` agent is opt-in: the user picks it when a first plan needs the strongest model. It runs Plan mode with the user directly and ends with `Continue: run /work-planner <slug> in the main session.`; the main session then continues from the planner's committed `Next` without asking, and runs every later mode.
 
 ## Lanes
 
@@ -59,14 +63,15 @@ Stop and redirect to `behavior-spec` when the spec is missing, has a blocking `O
 - The spec is the target; this skill owns all current-state truth, sequencing, and the implementation decisions in the spec's `Left To Planning`.
 - Never edit the spec, sessions, or glossary. A discovery that changes observable behavior redirects to `behavior-spec`; anything else lands in the plan.
 - Do not reopen settled product decisions. Ask the user only for what pull-work's Escalate Only lists.
-- End every mode by committing what it wrote, per pull-work's Commits table. Approval is the permission; never ask again before committing.
+- End every mode by committing what it wrote, per the Commits table below. Approval is the permission; never ask again before committing.
+- Never runs: Dispatch, Fixture Repair, Gate, Review, or Triage, and never dispatches a build, fix, verify, or test-fix Card.
 - Never contradict an `Accepted` ADR silently: either follow it, or raise a superseding ADR candidate.
 - Write current truth only; no history, no proposals.
 - Checkpoints (setup-card approval, Phase Review, an ADR candidate from Revise with no Phase Review after it) are each one bundled question, run by the `## Checkpoint` rules in `.github/user-interaction.md`.
 
 ## Modes
 
-Pick the mode from the request and `plan.md`'s `Next` line.
+Preflight's `mode` picks the mode. After each mode, re-read `Next` and continue with the mode it routes to.
 
 ### Plan (`Next: plan PNN`, or no plan yet)
 
@@ -75,7 +80,7 @@ Pick the mode from the request and `plan.md`'s `Next` line.
 2a. Run `node .github/skills/work-planner/scripts/mutation-addon.mjs <stack>` and copy its output line into Current state and each phase Gate's mutation line; ask the Developer nothing about mutation. A mutation Language Add-on is a skill under `.github/skills/` whose `SKILL.md` has the lines `- **Mutation stack:** <stack>` and `- **Mutation command:** <command>`; one installed later takes effect at the next Plan mode. If the script exits 1 (a mutation config exists at the repo root with no matching add-on), stop and report its message to the Developer instead of marking mutation unsupported.
 3. Write or update `plan.md`: lane (see Lanes), current state, gap, phase roadmap. Shape phases around end-to-end value. On a new plan, map every requirement and every quality threshold to a phase. Consume any `Carry-forward` items in `plan.md` that belong to this phase and drop them once planned into a card.
 4. Write the active `phase-NN.md`: header, then every card (see Slicing).
-5. If the harness or the suite baseline needs work, the phase opens with setup cards, which run before any test authoring. Present them, their tiers, and any `ADR candidates` to the user. On approval, record approved candidates (see ADR Gate), set the setup cards `ready`, the phase `in progress`, `Phase base` to `HEAD`, and `Next: PNN S01`. Otherwise set `Next: phase review PNN`.
+5. If the harness or the suite baseline needs work, the phase opens with setup cards, which run before any test authoring. Present them, their tiers, and any `ADR candidates` to the user. On approval, record approved candidates (see ADR Gate), set the setup cards `ready`, the phase `in progress`, `Phase base` to `HEAD`, and `Next: PNN S01`, then run Setup Build. Otherwise set `Next: phase review PNN`.
 6. Commit `plan.md` and the phase file, then continue straight into Phase Review when `Next` says so; don't ask whether to start it.
 
 ### Phase Review (`Next: phase review PNN`)
@@ -86,7 +91,13 @@ Pick the mode from the request and `plan.md`'s `Next` line.
 
    Record the test paths in each card's `Acceptance tests`.
 2. Commit `plan.md` and the phase file (the tests stay uncommitted), then present to the user in one checkpoint: the cards, the tests (or the test diff for test-fix cards), proposed tiers and `Review` flags with their one-line reasons, any `ADR candidates`, and any scenario that could not be expressed as a black-box test. Define `delegate`, `main`, and `Review: required` in plain words the first time they appear in a session.
-3. On approval, record approved ADR candidates (see ADR Gate), set the phase to `in progress`, reviewed `test-fix` cards with `Scope: assertion` to `completed` (their work is the approved diff), and the other reviewed cards to `ready`. `Scope: fixture` cards stay `planned` for Fixture Repair. In the `standard` lane, commit the tests, then move the lock ref and set `Phase base` to that commit when the phase is just starting (see PLAN-FORMAT and pull-work's Commits). Set `Next` (a pending `Scope: fixture` card comes first) and hand back to `pull-work`, which continues in the same turn.
+3. On approval, record approved ADR candidates (see ADR Gate), set the phase to `in progress`, reviewed `test-fix` cards with `Scope: assertion` to `completed` (their work is the approved diff), and the other reviewed cards to `ready`. `Scope: fixture` cards stay `planned` for Fixture Repair. In the `standard` lane, commit the tests, then move the lock ref and set `Phase base` to that commit when the phase is just starting (see PLAN-FORMAT and Commits). Set `Next` (a pending `Scope: fixture` card comes first) and commit; `Next` is now executable, so end the run with the Continue line.
+
+### Setup Build (`Next` names a setup Card)
+
+1. Build each setup Card named in `Next` in this session, one at a time, under the rules in `.github/agents/coder.agent.md`; setup Cards are never dispatched.
+2. Run its `Done when` command; a failure sets the Card `blocked` and routes to Revise.
+3. Set the Card `completed`, recompute `Next` (Phase Review comes next when every setup Card is built), and commit (Commits).
 
 ### Revise (`Next: blocked SNN`)
 
@@ -96,11 +107,11 @@ Edit only the affected cards. If the stop reveals a spec gap, redirect to `behav
 - Otherwise, if the fix changes what a locked test asserts: add a `test-fix` card with `Scope: assertion` and set `Next: phase review PNN`.
 - Otherwise, the new code is wrong: revise the blocked card so it keeps the locked behavior, set it `ready`, and recompute `Next`. The approved tests are unchanged, so no new approval is needed.
 
-Commit the revision (pull-work's Commits), then hand back to `pull-work`.
+Commit the revision (Commits), then continue from `Next`.
 
 ### Reconcile (spec changed since the plan's reconcile point)
 
-- Trigger: pull-work's `reconcile-check.mjs status <slug>` prints `changed`.
+- Trigger: `route.mjs` prints `mode` `reconcile` because `reconcile-check.mjs status <slug>` prints `changed`; rerun `route.mjs` after the Reconcile commit.
 - Plan: Plan mode also writes the `Reconciled` header line.
 - Done plan: add a new phase `PNN+1` for the change, completed phases stay `completed`.
 - Mid-phase: revise unstarted cards, and completed slices the change invalidates get `fix` or `test-fix` cards.
@@ -108,12 +119,12 @@ Commit the revision (pull-work's Commits), then hand back to `pull-work`.
 - Redirect: a missing spec file, or a changed requirement with a blocking `Open Decision`, redirects to `behavior-spec` and leaves the plan unchanged.
 - Record: set `Reconciled` to `git log -1 --format=%H -- <spec>`, update gap, phases, and cards, and commit `docs(<slug>): reconcile spec`.
 
-### Defect (`/pull-work [<slug>] bug: <description>`)
+### Defect (`/work-planner [<slug>] bug: <description>`)
 
 - Classify: built behavior that breaks the spec becomes fix work; spec silent or wrong redirects to `behavior-spec`; new behavior redirects to `brain-storm`; a redirect leaves the plan unchanged.
 - Scenario: the fix card's scenario reproduces the defect and fails before the fix.
 - Place: a `done` plan gets a new phase `PNN+1`, otherwise the fix goes into the active phase.
-- Next: set `Next: phase review PNN` so the reproducing tests reach the Developer at Phase Review.
+- Next: set `Next: phase review PNN` and run Phase Review in the same run, so the reproducing tests reach the Developer at its Checkpoint.
 - Card: a `build` card owns the scenario and its Goal is `Defect: <description>` with the description verbatim.
 - Commit: `docs(<slug>): plan fix PNN`.
 
@@ -145,8 +156,28 @@ Candidates go to the user at the next checkpoint (setup-card approval or phase r
 - Approved: load the `adr-writer` skill, write the ADR, and drop the candidate from `plan.md`.
 - Rejected: the decision itself is rejected. Drop the candidate and revise the cards that relied on it before they are approved.
 
+## Commits
+
+Commit at every transition, without asking: an approval or a completed mode is the permission. Stage only the transition's paths, never `git add -A`. Every commit also carries the `.workflow/` files the transition changed (`plan.md`, the phase file, new ADRs), except that lock commits hold `plan.md` back for the follow-up commit. Messages follow [conventional-commit](../conventional-commit/SKILL.md)'s Message Rules, with the plan's slug as scope.
+
+| Transition | Paths besides `.workflow/` | Message |
+|---|---|---|
+| Plan, Revise, or tests ready for review | the tests awaiting review stay uncommitted | `docs(<slug>): plan PNN`, `docs(<slug>): revise SNN` |
+| Phase Review approved | the reviewed cards' `Acceptance tests` (without `plan.md`) | `test(<slug>): lock PNN acceptance tests` |
+| then | none; `plan.md` records that commit as `Tests locked` | `docs(<slug>): start PNN` |
+| Phase Review approved (small lane) | the reviewed cards' `Acceptance tests`; there is no lock | `test(<slug>): add PNN acceptance tests` |
+| setup Card built | the card's `Files` | `build(<slug>): <slice name>` |
+| Reconcile | none | `docs(<slug>): reconcile spec` |
+| Defect | none | `docs(<slug>): plan fix PNN` |
+
+Moving the lock takes two commits because a commit cannot record its own hash.
+
+Clean handoff: every stop leaves `git status --porcelain` empty, except the tests awaiting approval at Phase Review.
+
 ## Exit
 
 Write only when every card you touched is dispatch-ready or its gap is a question you are asking. Otherwise ask the next blocking question and do not write.
 
-Return a brief: status changes, cards added or revised, tests written, tiers and `Review` flags awaiting confirmation, ADR candidates awaiting approval, ADRs written, commits made, and the `Next` line. The artifacts are durable; the brief is disposable.
+Return a brief: status changes, cards added or revised, tests written, tiers and `Review` flags awaiting confirmation, ADR candidates awaiting approval, ADRs written, commits made, and the `Next` line. The artifacts are durable; the brief is disposable. When `Next` is executable, end the brief with this line, with the plan's slug in place of `<slug>`:
+
+Continue: run /pull-work <slug> in a fresh Conversation.
