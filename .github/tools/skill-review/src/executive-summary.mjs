@@ -63,11 +63,14 @@ export function moveText(move) {
 }
 
 // `- <id> <part> <step>: <effective>[, moved to <ids>|, rejected][. Quote <time>: "<text>"]`
-function recheckLine(row, result, changes) {
+// A `seen` or `partial` row is followed by a `  - Ran on: ...` line when `ranOnOf` is given.
+function recheckLines(row, result, changes, ranOnOf) {
   const cause = result.record.causes.find((c) => c.id === row.id);
   const quoted = PROPOSED.includes(row.effective) && row.quote ? `. Quote ${row.quote.time}: "${row.quote.text}"` : '';
   const move = moveText(recheckMove(row, result, changes));
-  return `- ${row.id} ${cause.part} ${cause.step}: ${row.effective}${move}${quoted}`;
+  const lines = [`- ${row.id} ${cause.part} ${cause.step}: ${row.effective}${move}${quoted}`];
+  if (ranOnOf && PROPOSED.includes(row.effective)) lines.push(`  - ${ranOnOf(row.quote ? [row.quote] : [])}`);
+  return lines;
 }
 
 // The Review Record changes of one review: its Observations, every touched Cause, the Developer's changes,
@@ -120,9 +123,9 @@ function noticeLines(lists) {
 
 // The sections after the locked report: Recheck, Review Record changes, and Notices (omitted when empty).
 // `notices` is {pool, locked, recheck, spend, ste}, each a list of notice lines.
-export function reviewSections({ result, changes, notices }) {
+export function reviewSections({ result, changes, notices, ranOnOf = null }) {
   const sections = [
-    summarySection('Recheck', result.recheck.map((row) => recheckLine(row, result, changes))),
+    summarySection('Recheck', result.recheck.flatMap((row) => recheckLines(row, result, changes, ranOnOf))),
     summarySection('Review Record changes', recordChangeLines(result)),
   ];
   const lines = noticeLines([notices.pool, notices.locked, notices.recheck, notices.spend ?? [], notices.ste ?? []]);
@@ -151,11 +154,13 @@ export function withSpend(summary, spend) {
 }
 
 // `locked` is the whole text of locked-report.md; it is appended unchanged, then each of `sections`.
-export function renderSummary({ meta, now, pickedFrom, opening, workflow, locked, spend = null, sections = [] }) {
+// `models` is the Models line (models.mjs modelsLine) of the reviewed Conversation.
+export function renderSummary({ meta, now, pickedFrom, opening, workflow, locked, models, spend = null, sections = [] }) {
   const header = [
     `# Skill Review - ${meta.skill} - ${basename(meta.projectRoot ?? '')} - ${timeText(now)}`,
     '',
     `Conversation: ${meta.harness} ${meta.conversation}, started ${timeText(meta.start)}, opening request "${opening}"`,
+    models,
     `Picked from: ${pickedFrom}`,
     `Skill version: ${meta.skillVersion ?? 'unknown'}`,
     `Workflow version: ${workflow.version} (source ${workflow.source})`,

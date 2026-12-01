@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { installedAt } from './causes.mjs';
 import { parseLine, splitLines } from './logs.mjs';
+import { mainSettings } from './models.mjs';
 import { classify } from './records.mjs';
 import { maskSecrets } from './secrets.mjs';
 
@@ -210,9 +211,11 @@ export function conversationFacts(conv, skill, record) {
   };
   const hits = SIGNALS.filter(([name]) => present[name]);
   const after = afterCauses(record, skill, start);
+  const settings = mainSettings(conv);
   const text =
     `${localTime(start)} ${conv.harness} ${conv.id.slice(0, 8)} "${quote(openingRequest(conv, conv.uses[0]))}"` +
-    ` - ${minutes} min${resumed ? ', resumed' : ''}, after: ${after.length ? after.join(', ') : 'none'}`;
+    ` - ${minutes} min${resumed ? ', resumed' : ''}, after: ${after.length ? after.join(', ') : 'none'}` +
+    `, models: ${settings.length ? settings.join(', ') : 'unknown'}`;
   return {
     harness: conv.harness,
     id: conv.id,

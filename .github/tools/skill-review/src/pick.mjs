@@ -37,6 +37,12 @@ function writePicked(file, pool, picked) {
   writeFileSync(file, JSON.stringify({ ...pool, picked }, null, 2) + '\n');
 }
 
+// The printed question for a bad answer: a search list has no R.
+function badAnswer(searched) {
+  const line = searched ? 'Answer with a number or none.' : 'Answer with a number, R, or none.';
+  return { lines: [line], code: 1 };
+}
+
 // `pick <skill> <answer> [--pool <file>]`. Checks, in order: Home layout, pool file for the skill, answer.
 export function pickCommand(args, env, cwd) {
   const { skill, answer, poolFile: poolArg } = parsePickArgs(args);
@@ -63,7 +69,7 @@ export function pickCommand(args, env, cwd) {
     return { lines: [`picked: ${harness} ${id}`], code: 0 };
   }
 
-  if (choice === 'r' && searched) return fail('bad-answer', answer);
+  if (choice === 'r' && searched) return badAnswer(true);
   if (choice === 'r') {
     const members = pool.pool ?? [];
     const r = Number(env.SKILL_REVIEW_RANDOM);
@@ -75,5 +81,5 @@ export function pickCommand(args, env, cwd) {
     return { lines: [`picked: ${member.harness} ${member.id} (random)`, `R. ${member.text}`], code: 0 };
   }
 
-  return fail('bad-answer', answer);
+  return badAnswer(searched);
 }

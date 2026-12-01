@@ -2,7 +2,7 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: P13 S02, S03, S07
+- Next: plan P14
 - Tests locked: `e7ca0bc`
 - Oracle: `tests/skill-review`
 - Phase base: `e7ca0bc`
@@ -11,7 +11,7 @@
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies, ADR 0001); node v25.9.0; no root `package.json`.
 - harness: `node --test --test-reporter=tap "tests/skill-review/*.test.mjs"` - drives the CLI `.github/tools/skill-review/bin/skill-review.mjs` as a child process against temp Home Repos, Project Repos, and fixture Conversation Logs; `.github/tools/workflow-core/support/harness.mjs` (`tempRepo`, `read`, `lines`, `files`) is the only shared test helper; runs
-- suite baseline: failing: `[R29-01]` glossary-alignment (54 Glossary terms over the 40 cap), `[R42-05]` home-repo-workflow (its fixture copies the live Glossary, whose `Retired by` lines name Sessions the fixture lacks), `[R47-03]` home-repo-workflow (README renamed `wf` to `pwf` in `a760c8f`, against home-repo-workflow R47); 890 of 893 pass
+- suite baseline: failing: `[R29-01]` glossary-alignment (54 Glossary terms over the 40 cap), `[R42-05]` home-repo-workflow (its fixture copies the live Glossary, whose `Retired by` lines name Sessions the fixture lacks), `[R47-03]` home-repo-workflow (README renamed `wf` to `pwf` in `a760c8f`, against home-repo-workflow R47); 1127 of 1130 pass (P13 gate)
 - mutation: `unsupported for node - no mutation Language Add-on installed`
 - in place: what is left of the P01-P06 design: CLI `record-install`; reusable modules `logs.mjs` (Conversation discovery by working folder), `uses.mjs` (skill-use spans), `records.mjs` (`classify`), `signals.mjs`, `handoffs.mjs`, `installs.mjs`; `.github/skills/skill-review/SKILL.md`; `pull-work` suggestion line (R66, unchanged)
 - in place from P07: CLI `pool [<skill>]` and `pick <skill> <answer>`; `review-record.mjs` (`readReviewRecord`, `format: 2`, in-memory `format: 1` upgrade); `pool.mjs` (`knownSkills`, `buildPools`, 15-minute running rule, `deep` exclusion, notices); `entries.mjs` (start, active minutes, tokens, opening request, Triage signals, `after:` Causes); `secrets.mjs` (`maskSecrets`: PEM, labelled values, prefixed keys); the pool file `{skill, entries, pool}`; `.gitignore` ignores `.claude/worktrees/`
@@ -20,9 +20,10 @@
 - in place from P10: the flag-review commands `prepare`, `slice`, `finish`, and `commit` and their tests are retired; CLI `observation-review <dir> --pool <file>` writes `summary-draft.md` (header, locked sections, Recheck, record changes, notices, reviewer Spend), the draft Review Record view, `review-draft.json`, and `draft-hashes.json`; `approve <dir>` writes the Executive Summary, `review-record.json`, and `ledger.md` to the Home Repo, marks the Conversation `deep`, records pending Handoffs, and commits only those files; privacy and STE checks with `rewrites.json`; `secrets.mjs` `maskLines` (per-line masking, escaped, multi-line, and triple-quoted values) used by every composed-text write and by `renderTranscript`; `review-input` replaces only its own folder; the `skill-review` skill runs the whole flow
 - in place from P11: CLI `setup-input`, `setup-draft`, and `setup-approve` (`setup.mjs`, `setup-match.mjs`, `setup-record.mjs`; writes the Review Record and `ledger.md` only), `search-input` and `search-show` (`search.mjs`, `search-rules.md`; failure line `search-missing`); `pick` and `observation-review` handle `Picked from: search` and the search spend; a commit-only skill use is a Handoff writing end (`handoffs.mjs`); the `skill-review` skill sections 8 (targeted search) and 9 (setup)
 - in place from P12: the apply flow is retired (`home.mjs` and `ids.mjs` hold the shared functions); CLI `fix-list` (`fix.mjs`: `fixPreflight`, `fixFail`, `offeredCauses`), `fix-plan` (`fix-plan.mjs`: `readFixPlan(file, record, only)` checks only the named Cause's picks when `only` is set, `subjectOf`; a `files` entry must be one line), `fix-commit` (checks only its own pick, so a Cause that changes mid-run leaves the other picks working), `fix-finish` (`installAndCommit`), `fix-undo-check`, and `fix-undo`; `.github/skills/fix-cause/SKILL.md`; each `Observation` stores its `change` sentence, and setup requires it
-- Model Settings (P13): Claude Code logs `message.model` and a top-level `effort` on each `assistant` record, and a `/model` switch as a `user` record then a `<local-command-stdout>Set model to ...` record; Copilot CLI logs `data.model` on `assistant.message`, `data.reasoningEffort` on `session.start`, `session.model_change`, and `subagent.configured`, and subagent records inline in `events.jsonl` under a top-level `agentId` named by `subagent.started` `data.agentName`. No code reads effort or normalizes model names yet; the transcript prints the model in `usage:` lines.
+- Model Settings (P13): Claude Code logs `message.model` and a top-level `effort` on each `assistant` record, and a `/model` switch as a `user` record then a `<local-command-stdout>Set model to ...` record; Copilot CLI logs `data.model` on `assistant.message`, `data.reasoningEffort` on `session.start`, `session.model_change`, and `subagent.configured`, and subagent records inline in `events.jsonl` under a top-level `agentId` named by `subagent.started` `data.agentName`.
+- in place from P13: `models.mjs` (`shownModel`, `shownSetting`, `modelReplies`, `mainSettings`, `conversationAgents`, `modelsLine`, `quotePair`, `ranOnLine`; `part()` drops any log-supplied value that is not 1-64 chars of `[A-Za-z0-9._:[]-]`); pool and search entries end `models: ...`; `summary-draft.md` and the Executive Summary carry `Models:` and `Ran on:` lines; the Review Record stores `ranOn` per new `Observation` and `models` on the deep mark; `transcript.mjs` drops the model from `usage:` lines, `session.model_change` records, and `Set model to` output; `pick` bad answers print `Answer with a number, R, or none.` or `Answer with a number or none.`; the `skill-review` skill shows pick lists as plain text with one fixed question
 - Harness limits: Claude Code Conversation Logs hold no resume record, so `resumed` shows for Copilot CLI only (`session.resume`); Claude Code subagents live in `<log folder>/<Conversation ID>/subagents/agent-*.jsonl`; Claude Code replies repeat per content block and count once per `message.id`.
-- gap to spec: R102, R103, R104, R105, R106, R60 partial, R61 partial, R64 partial, R74 partial, R75 partial, R76 partial, R79 partial, Q-recognition partial, Q-model-settings, Q-plain-pick
+- gap to spec: Q-plain-pick partial
 
 ## Decisions pinned by the plan
 - One CLI, `.github/tools/skill-review/bin/skill-review.mjs`, does all deterministic work; the `skill-review` and `fix-cause` skills run the model steps around it. `.github/tools/**` installs to `$WORKFLOW_HOME/.workflow-core/tools/`.
@@ -44,6 +45,7 @@
 - An `Observation`'s `Change to consider:` sentence is its `change` key, in the Review Record and in setup's `findings.json`; a `Cause`'s `change` in `findings.json` stays a commit hash (P12 S03, S13).
 
 ## Carry-forward
+- P13 review: `behavior-spec` - R105 keeps Developer-typed text word for word and drops only a model-switch command's output, so a typed `/model haiku` or `/effort high` command line still names a Model Setting in the reviewer's input, and the output of `/effort` is not named. The spec must say whether those lines are Model Settings.
 - P13: Developer action, not a card: Q-plain-pick needs one real `/skill-review` run per Harness after P13, checking that every printed pick-list line is in the run's message and no question form comes before the pick.
 - P12: Developer action, not a card: run the known-answer Deep Reviews of S5, S1, and the agent-model-pin `brain-storm` Conversation (R56, R75 examples, Q-recall, Q-false-alarms) before approving `/skill-review setup`, and stop each at its Observation Review. An approved run before setup takes `O13` and `C01`.
 - Outside this plan: `[R29-01]` and `[R42-05]` need a Glossary decision (term cap, `Retired by` links in fixtures) from `brain-storm` or the glossary-alignment and home-repo-workflow plans; `[R47-03]` needs home-repo-workflow R47 to follow the `pwf` rename or the README to return to `wf`. Until all three pass, R70 makes every real `/fix-cause` pick fail its suite check.
@@ -65,17 +67,5 @@
 | P10 | Records, commit, skill wiring, flag-review retirement | completed | R52, R54, R55, R56, R57, R58, R59, R60, R61, R63, R64, R65, R66, R67, R75 (Spend), R76, R77, R83 (view), Q-ste, Q-privacy, Q-cost-visibility, Q-offline, Q-recall, Q-false-alarms | [phase-10](phase-10.md) |
 | P11 | One-time setup and targeted search | completed | R55 partial, R60 partial, R75 partial, R78, R79, R80, R84, Q-recognition (search) | [phase-11](phase-11.md) |
 | P12 | /fix-cause | completed | R58, R61, R64, R68, R69, R70, R71, R72, R73, R75, R78, Q-single-critical-path, Q-recognition | [phase-12](phase-12.md) |
-| P13 | Model Settings and plain pick lists | in progress | R102, R103, R104, R105, R106, R60, R61, R64, R74, R75, R76, R79, Q-recognition, Q-model-settings, Q-plain-pick partial | [phase-13](phase-13.md) |
-
-## P13 slices
-
-| # | Slice | Status |
-|---|-------|--------|
-| S01 | Rewrite the locked assertions that P13 changes | completed |
-| S02 | models: on pool and search entries | ready |
-| S03 | Keep Model Settings out of the reviewer's input | ready |
-| S04 | Models line in the Executive Summary header | ready |
-| S05 | Ran on lines on What went wrong and Recheck entries | ready |
-| S06 | Model Settings in the Review Record | ready |
-| S07 | Plain pick question | ready |
+| P13 | Model Settings and plain pick lists | completed | R102, R103, R104, R105, R106, R60, R61, R64, R74, R75, R76, R79, Q-recognition, Q-model-settings, Q-plain-pick partial | [phase-13](phase-13.md) |
 

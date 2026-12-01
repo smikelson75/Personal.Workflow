@@ -57,7 +57,7 @@
 - **Goal:** each pool entry and search candidate shows the main session's Model Settings over the whole Conversation.
 - **Depends on:** S01
 - **Tier:** senior - creates `models.mjs`, which S04 to S06 build on
-- **Review:** required - creates a shared structure; parses untrusted input
+- **Review:** required - test literal in product code; creates a shared structure; parses untrusted input
 - **Scenarios:** `skill-review pool incubate --out <file>` and `search-show`, fixture logs in the temporary Harness homes
   - R74-13: Given a Claude Code main session whose replies ran `claude-sonnet-5-5` `medium`, then `claude-opus-5-5` `high`, then `claude-sonnet-5-5` `medium`, then its Triage entry ends `after: none, models: sonnet-5.5/medium, opus-5.5/high` and its Tokens entry holds `after: none, models: sonnet-5.5/medium, opus-5.5/high, <n> tokens`
   - R74-14: Given a Copilot CLI Conversation whose `assistant.message` records hold `data.model` `gpt-5.4-nano-2026-03-17` and no record has `reasoningEffort`, then its entry ends `models: gpt-5.4-nano/unknown`
@@ -88,7 +88,7 @@
 - **Goal:** `review-input` writes no model ID, recorded effort, model-change record, or model-switch output, and keeps every typed text word for word.
 - **Depends on:** S01
 - **Tier:** junior - three local edits to existing record renderers
-- **Review:** required - parses untrusted input; the reviewer's blindness depends on it
+- **Review:** required - test literal in product code; parses untrusted input; the reviewer's blindness depends on it
 - **Scenarios:** `skill-review review-input incubate <claude|copilot> <ID> --out <dir>`
   - R105-01: Given a Claude Code Conversation whose replies change from `claude-sonnet-5-5` `medium` to `claude-opus-5-5` `high`, then `transcript.md` holds no `sonnet-5`, `opus-5`, or `effort`, no other input file holds `sonnet-5` or `opus-5`, and each usage line reads `usage: input <n>, cache read <n>, cache write <n>, output <n>`
   - R105-02: Given a Copilot CLI Conversation with a `session.model_change` record and replies on `claude-opus-5.5`, then `transcript.md` has no line for the `session.model_change` record, holds no `opus-5.5`, and its usage line reads `usage: <aiu> AIU, input <n>, cache read <n>, cache write <n>, output <n>`
@@ -113,7 +113,7 @@
 - **Goal:** `summary-draft.md`, and the Executive Summary `approve` writes from it, show the reviewed Conversation's agents and Model Settings after the `Conversation:` line.
 - **Depends on:** S02
 - **Tier:** junior - one new function in `models.mjs` and one header line
-- **Review:** required - changes a persisted format
+- **Review:** required - test literal in product code; changes a persisted format
 - **Scenarios:** `observation-review <dir> --pool <file>`, then `approve <dir>` where stated
   - R103-01: Given main replies on `claude-sonnet-5-5` `medium` then `claude-opus-5-5` `high`, a `junior-engineer` subagent on `claude-haiku-5-5` `low`, and a `test-author` subagent on `claude-sonnet-5-5` `high`, then line 4 of `summary-draft.md` is `Models: main: sonnet-5.5/medium, opus-5.5/high; junior-engineer: haiku-5.5/low; test-author: sonnet-5.5/high`
   - R103-02: Given 3 `junior-engineer` subagent files, all on `claude-haiku-5-5` `low`, then the line holds `junior-engineer (3 runs): haiku-5.5/low` once
@@ -140,7 +140,7 @@
 - **Goal:** each What went wrong entry and each `seen` or `partial` Recheck answer in `summary-draft.md` shows the agent and Model Setting of each quote; the locked text is otherwise unchanged.
 - **Depends on:** S04
 - **Tier:** senior - ties quotes to records across files and agents
-- **Review:** required - no mutation gate
+- **Review:** required - test literal in product code; no mutation gate
 - **Scenarios:** `observation-review <dir> --pool <file>`; main changes from `claude-sonnet-5-5` `medium` to `claude-opus-5-5` `high` at 10:15:00
   - R104-01: Given W1 quotes a main reply at 10:20:12, then W1's quote line is followed by `- Ran on: main opus-5.5/high`
   - R104-02: Given W2 quotes a Developer message at 10:14:50 and main's next reply at 10:15:30 ran on `opus-5.5/high`, then W2 shows `- Ran on: main opus-5.5/high`
@@ -171,7 +171,7 @@
 - **Goal:** an approved run stores each new `Observation`'s `Ran on:` pairs and the Conversation's `Models:` agents in the Review Record, and nothing else reads them.
 - **Depends on:** S05
 - **Tier:** senior - the Recheck merge path needs care
-- **Review:** required - changes a persisted format
+- **Review:** required - test literal in product code; changes a persisted format
 - **Scenarios:** `observation-review <dir> --pool <file>`, then `approve <dir>`; main on `claude-sonnet-5-5` `medium`, then `claude-opus-5-5` `high` from 10:15:00
   - R106-01: Given W1 shows `Ran on: main opus-5.5/high`, then its `Observation` in `review-record.json` holds `"ranOn": ["main opus-5.5/high"]`, and `deep.incubate["<harness>:<id>"].models` is `[{"agent":"main","runs":1,"settings":["sonnet-5.5/medium","opus-5.5/high"]}]`
   - R106-02: Given W2 shows `Ran on: unknown`, then its `Observation` holds `"ranOn": ["unknown"]`
@@ -199,7 +199,7 @@
 - **Goal:** a wrong pick answer prints the R102 prompt, and the `skill-review` skill shows the lists as plain text and asks one fixed plain question.
 - **Depends on:** S01
 - **Tier:** junior - one message change and pinned skill sentences
-- **Review:** required - changes a public interface
+- **Review:** required - test literal in product code; changes a public interface
 - **Scenarios:**
   - R102-01: Given triage pool output, then `.github/skills/skill-review/SKILL.md` section 2 holds `Which Conversation? Answer with a number, R, or none.` and tells the run to show every printed line in its own message, unchanged and in order
   - R102-02: Given search candidates, then section 8 holds `Which Conversation? Answer with a number or none.` and the same show-as-printed rule
@@ -221,3 +221,22 @@
 - **Do not:** edit `tests/skill-review/**`; change any other skill section or command.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R102-01 to R102-07, R105-08, and restores R74-12, R79-13; 10 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
+
+## S08 - Keep log-supplied names from forging summary lines
+
+- **Kind:** fix
+- **Goal:** a model ID, reasoning effort, or agent name read from a Conversation Log or `.meta.json` cannot add a line, a `;`-separated agent, or Markdown to the `Models:` or `Ran on:` lines or to `ranOn` and `models` in the Review Record.
+- **Depends on:** S06
+- **Tier:** junior - one rule in one private helper
+- **Review:** required - parses untrusted input
+- **Restores:** review - `models.mjs` `part()` only trims untrusted `message.model`, `effort`, `data.model`, `reasoningEffort`, `agentType`, and `agentName`, so a value holding a newline, `;`, or Markdown is written unchanged into `summary-draft.md`, the Executive Summary, and the Review Record (for example `agentType` `"x\n## Verdict"` forges a heading)
+- **Acceptance tests:** none - the full suite guards the existing behavior
+- **Files:** edit `.github/tools/skill-review/src/models.mjs`
+- **Patterns:** `.github/tools/skill-review/src/models.mjs:7 - part()`
+- **Decisions:**
+  - `part(v)` returns `null` unless `v` is a string whose trimmed value is 1 to 64 characters and matches `^[A-Za-z0-9._:\[\]-]+$`; otherwise it returns the trimmed value, as now.
+  - A `null` part keeps its current fallback: the model or effort shows `unknown`, and an agent name shows `subagent`.
+  - Nothing else changes: `shownModel` rules, reply rules, agent grouping, and line formats stay as they are.
+- **Do not:** edit `tests/**`; change any file other than `models.mjs`; escape or rewrite a value in place of dropping it.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="\[(R29-01|R42-05|R47-03)\]" "tests/**/*.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0; 1127 tests run
+- **Stop and report if:** a file outside Files must change; a locked test fails after the change; the same failure after 3 attempts.

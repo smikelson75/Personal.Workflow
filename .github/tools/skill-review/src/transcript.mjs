@@ -39,11 +39,19 @@ function resultText(content) {
   return content.filter((i) => i?.type === 'text').map((i) => str(i.text)).join('');
 }
 
+// Claude Code prints the reply to a /model command as a user record; it holds a Model Setting, so it is not transcript text.
+const MODEL_SETTING_PREFIX = '<local-command-stdout>Set model to `';
+
 function claudeLines(rec, seen) {
   const content = rec.message?.content;
   if (rec.type === 'user') {
-    if (typeof content === 'string') return [`user: ${flat(content)}`];
+    if (typeof content === 'string') {
+      if (content.startsWith(MODEL_SETTING_PREFIX)) return [];
+      return [`user: ${flat(content)}`];
+    }
     if (!Array.isArray(content)) return [`other: ${rec.type}`];
+    const firstText = content.find((i) => i?.type === 'text');
+    if (typeof firstText?.text === 'string' && firstText.text.startsWith(MODEL_SETTING_PREFIX)) return [];
     const out = [];
     for (const item of content) {
       if (item?.type === 'tool_result') {
@@ -66,7 +74,7 @@ function claudeLines(rec, seen) {
     if (u && typeof u === 'object' && !(typeof id === 'string' && seen.has(id))) {
       if (typeof id === 'string') seen.add(id);
       out.push(
-        `usage: ${str(rec.message?.model)} input ${num(u.input_tokens)}, cache read ${num(u.cache_read_input_tokens)}, ` +
+        `usage: input ${num(u.input_tokens)}, cache read ${num(u.cache_read_input_tokens)}, ` +
           `cache write ${num(u.cache_creation_input_tokens)}, output ${num(u.output_tokens)}`,
       );
     }
@@ -96,10 +104,13 @@ function copilotLines(rec) {
       const u = data.usage ?? {};
       const aiu = (num(u.copilotUsage?.totalNanoAiu) / 1e9).toFixed(2);
       return [
-        `usage: ${str(u.model)} ${aiu} AIU, input ${num(u.inputTokens)}, cache read ${num(u.cacheReadTokens)}, ` +
+        `usage: ${aiu} AIU, input ${num(u.inputTokens)}, cache read ${num(u.cacheReadTokens)}, ` +
           `cache write ${num(u.cacheWriteTokens)}, output ${num(u.outputTokens)}`,
       ];
     }
+    // A session.model_change record holds a Model Setting, so it prints no line.
+    case 'session.model_change':
+      return [];
     default:
       return [`other: ${str(rec.type)}`];
   }

@@ -14,6 +14,7 @@ import {
   reviewSections,
   workflowVersion,
 } from './executive-summary.mjs';
+import { conversationAgents, modelsLine, quotePair, ranOnLine } from './models.mjs';
 import { mapStrings, privacyProblems, rewriteProposals, rewriteRecord, rewriteText } from './privacy.mjs';
 import { recordPath } from './home.mjs';
 import { locateQuote } from './quotes.mjs';
@@ -354,6 +355,8 @@ export function observationReviewCommand(args, env) {
     areas,
     now,
     locate: locator(meta),
+    pairsOf: (quotes) => [...new Set((quotes ?? []).map((q) => quotePair(meta, q)))],
+    agents: conversationAgents(meta),
   };
   // The STE proposal is offered on every pass, so a Developer change to it is known; it is dropped below when
   // no STE field fails.
@@ -406,11 +409,13 @@ export function observationReviewCommand(args, env) {
     pickedFrom: from,
     opening: openingOf(conversation, meta.skill),
     workflow: workflowVersion(home, record),
-    locked: inputs['locked-report.md'],
+    locked: renderLocked(locked, (o) => ranOnLine(meta, o.quotes)),
+    models: modelsLine(conversationAgents(meta)),
     spend,
     sections: reviewSections({
       result: cleaned,
       changes,
+      ranOnOf: (quotes) => ranOnLine(meta, quotes),
       notices: {
         pool: poolNotices(poolFile),
         locked: lockedNotices,

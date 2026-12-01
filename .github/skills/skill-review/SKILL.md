@@ -32,8 +32,8 @@ Each command runs as `node "$WORKFLOW_HOME/.workflow-core/tools/skill-review/bin
 
 ## 2. Pick
 
-1. Ask for one number, `R`, or `none`.
-2. Run `pick <skill> <answer> --pool <pool file>`. It saves the pick in the pool file.
+1. Ask for one number, `R`, or `none`: show every line `pool` printed in your own message as plain text, unchanged and in order, then end that message with this exact question: `Which Conversation? Answer with a number, R, or none.` Do not call AskUserQuestion or ask_user for the pick. Do not name a default, recommended, or suggested entry.
+2. Run `pick <skill> <answer> --pool <pool file>`. It saves the pick in the pool file. On an `Answer with ...` line, show it and wait for a new answer.
 3. `skill-review: no Conversation picked; nothing reviewed` ends the run. After `R`, show the printed entry and start the review at once; do not offer another choice.
 
 ## 3. Deep Review
@@ -46,7 +46,7 @@ Each command runs as `node "$WORKFLOW_HOME/.workflow-core/tools/skill-review/bin
 
 1. Run `lock <input folder>`. On `report-invalid`, send that line to the same reviewer, let it fix `report.json`, and run `lock` again. The locked report never changes after this.
 2. Run `recheck <input folder>`. On `skill-review: no Cause to recheck`, go to step 5.
-3. Continue the same reviewer: ask it to answer `recheck-questions.md` and write `recheck-answers.json`.
+3. Continue the same reviewer: ask it to answer `recheck-questions.md` and write `recheck-answers.json`. Never name a model or a reasoning effort to the reviewer.
 4. Run `recheck-lock <input folder>`. Handle `report-invalid` as in point 1.
 
 ## 5. Match and draft
@@ -97,7 +97,7 @@ This is a Checkpoint under `.github/user-interaction.md`: show every item at onc
    ```
 
    `kind`, `missLabel`, `efficiency`, `side`, and `area` go on an Observation entry in the same way.
-4. A follow-up question goes to the same reviewer. It answers on screen, with a quote and its time for each claim about the Conversation. Follow-up answers never change the locked report.
+4. A follow-up question goes to the same reviewer. It answers on screen, with a quote and its time for each claim about the Conversation. Follow-up answers never change the locked report. Never name a model or a reasoning effort to the reviewer.
 
 ## 7. Approve
 
@@ -113,10 +113,10 @@ A statement says what the Developer remembers about one Conversation. The search
 
 1. Run `search-input <skill> "<statement>" --out <search folder>`. `skill-review: no Conversation matches the statement` ends the run.
 2. Dispatch one `general-purpose` subagent, on a mid-tier model where the Harness lets you choose. Its prompt is only the search folder path, absolute, as `search-input` printed it, and `follow instructions.md`. Give it no other statement or hint. The search spend is found through that path.
-3. Run `search-show <search folder> --out <pool file>` and show every line as printed. A candidate marked `deep` has no number: it shows `reviewed deep <date> in <path>; it cannot be reviewed again`.
+3. Run `search-show <search folder> --out <pool file>` and show every line `search-show` printed in your own message as plain text, unchanged and in order. A candidate marked `deep` has no number: it shows `reviewed deep <date> in <path>; it cannot be reviewed again`.
 4. On `review-invalid: search-result.json` or `review-invalid: ste candidates`, send that line to the same subagent, let it fix `search-result.json`, and run `search-show` again.
-5. When no `skill-review: pool file:` line is printed, the run ends.
-6. Ask for one number or `none`; a search list has no `R`. Run `pick <skill> <answer> --pool <pool file>`.
+5. When no `skill-review: pool file:` line is printed because every candidate is `deep`, show the candidates and ask no question; the run ends.
+6. Show every line `search-show` printed in your own message as plain text, unchanged and in order, then end that message with this exact question: `Which Conversation? Answer with a number or none.` A search list has no `R`. Do not call AskUserQuestion or ask_user for the pick. Do not name a default, recommended, or suggested entry. Run `pick <skill> <answer> --pool <pool file>`. On an `Answer with ...` line, show it and wait for a new answer.
 7. `skill-review: no Conversation picked; nothing reviewed` ends the run. Else continue at section 3 with the same pool file, so that `Picked from: search` and the search spend are counted.
 
 ## 9. Setup

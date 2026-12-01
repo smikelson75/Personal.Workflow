@@ -270,7 +270,7 @@ function recheckProposal(row, cause, matches) {
   };
 }
 
-function observationRecord(id, proposal, meta, now, locate) {
+function observationRecord(id, proposal, meta, now, locate, pairsOf) {
   const o = proposal.observation;
   const quotes = o.quotes ?? [];
   let found = null;
@@ -278,6 +278,7 @@ function observationRecord(id, proposal, meta, now, locate) {
     found = locate(q);
     if (found) break;
   }
+  const ranOn = pairsOf(o.ranOnQuotes ?? o.quotes ?? []);
   return {
     id,
     skill: o.skill ?? meta.skill,
@@ -298,15 +299,16 @@ function observationRecord(id, proposal, meta, now, locate) {
     area: o.area ?? [],
     ...(o.change ? { change: o.change } : {}),
     causes: [...new Set(proposal.traces.map((t) => t.cause.id))],
+    ranOn: ranOn.length ? ranOn : ['unknown'],
     recordedAt: now,
   };
 }
 
 // Records each proposal in W order (IDs follow W order). A Cause counts only one Observation of the review: the
 // traced one with the highest Impact after the Developer's changes; equal Impact keeps the lowest W.
-function recordObservations(record, proposals, meta, now, locate, touched) {
+function recordObservations(record, proposals, meta, now, locate, touched, pairsOf) {
   const recorded = proposals.map((proposal) => {
-    const observation = observationRecord(idText('O', record.nextObservation), proposal, meta, now, locate);
+    const observation = observationRecord(idText('O', record.nextObservation), proposal, meta, now, locate, pairsOf);
     record.nextObservation += 1;
     record.observations.push(observation);
     proposal.id = observation.id;
@@ -599,6 +601,8 @@ export function reviewRecord({
   steProposal = false,
   now,
   locate,
+  pairsOf = () => [],
+  agents = [],
 }) {
   const record = structuredClone(given);
   for (const key of ['handoffs', 'observations', 'causes', 'installs']) record[key] ??= [];
@@ -660,14 +664,20 @@ export function reviewRecord({
       mergedInto.set(row.id, target.label);
       const o = target.observation;
       const impact = higherImpact(o.impact, row.impact);
-      if (impact !== o.impact) {
-        target.observation = {
-          ...o,
-          impact,
-          outcomes: [...o.outcomes, row.outcome],
-          quotes: [...(o.quotes ?? []), ...(row.quote ? [row.quote] : [])],
-        };
-      }
+      const ranOnQuotes = [...(o.ranOnQuotes ?? o.quotes ?? []), ...(row.quote ? [row.quote] : [])]
+        .map((q, i) => ({ q, i }))
+        .sort((a, b) => (a.q.time < b.q.time ? -1 : a.q.time > b.q.time ? 1 : a.i - b.i))
+        .map(({ q }) => q);
+      target.observation =
+        impact !== o.impact
+          ? {
+              ...o,
+              impact,
+              outcomes: [...o.outcomes, row.outcome],
+              quotes: [...(o.quotes ?? []), ...(row.quote ? [row.quote] : [])],
+              ranOnQuotes,
+            }
+          : { ...o, ranOnQuotes };
     }
 
     // Each other `seen` or `partial` answer proposes its reserved W, traced to its Cause.
@@ -721,7 +731,7 @@ export function reviewRecord({
 
     const opened = pairRequirementsMisses(record, proposals, matches, touched);
 
-    recordObservations(record, proposals, meta, now, locate, touched);
+    recordObservations(record, proposals, meta, now, locate, touched, pairsOf);
     shown = rows.map((row) => ({
       id: row.id,
       answer: row.answer,
@@ -743,7 +753,7 @@ export function reviewRecord({
 
   const handoffs = reviewHandoffs(record, meta, now);
   const key = conversationKey(meta);
-  record.deep[meta.skill] = { ...record.deep[meta.skill], [key]: { date: localDate(now), path: null } };
+  record.deep[meta.skill] = { ...record.deep[meta.skill], [key]: { date: localDate(now), path: null, models: agents } };
 
   return {
     record,

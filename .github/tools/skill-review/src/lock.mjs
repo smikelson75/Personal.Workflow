@@ -135,10 +135,11 @@ export function observationsOf(report, meta, env, classes = []) {
   return list.map(({ index, ...o }, i) => ({ id: `W${i + 1}`, ...o }));
 }
 
-function entryLines(o) {
+function entryLines(o, ranOnOf) {
   const lines = [`${o.id} - ${o.impact}`, o.behavior];
   for (const out of o.outcomes) lines.push(`- ${out.impact}: ${out.outcome} - ${out.reason}`);
   for (const q of o.quotes) lines.push(`- Quote ${q.time}: "${q.text}"`);
+  if (ranOnOf) lines.push(`- ${ranOnOf(o)}`);
   lines.push(`- Rule: ${o.rule.file}: ${o.rule.rule}`);
   lines.push(`- Extra spend: ${o.extraSpend}`);
   if (o.causes.length) for (const c of o.causes) lines.push(`- Cause: ${c.part} ${c.step}: ${c.sentence}`);
@@ -154,11 +155,11 @@ function section(name, bodyLines) {
 }
 
 // The four blind sections as one Markdown text.
-export function renderLocked({ observations, wentWell, notChecked, verdict }) {
+export function renderLocked({ observations, wentWell, notChecked, verdict }, ranOnOf = null) {
   const wrong = [];
   observations.forEach((o, i) => {
     if (i > 0) wrong.push('');
-    wrong.push(...entryLines(o));
+    wrong.push(...entryLines(o, ranOnOf));
   });
   const well = wentWell.map((w) => `- ${w.text}${w.quote ? ` Quote ${w.quote.time}: "${w.quote.text}"` : ''}`);
   const parts = [
