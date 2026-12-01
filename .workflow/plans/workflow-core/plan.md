@@ -3,9 +3,9 @@
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
 - Next: P06 S01, S02, S03
-- Tests locked: `ecf85f9`
+- Tests locked: `3c5328c`
 - Oracle: `.github/tools/workflow-core/tests`
-- Phase base: `ecf85f9`
+- Phase base: `3c5328c`
 - Reconciled: `b343bf7`
 
 ## Current state
