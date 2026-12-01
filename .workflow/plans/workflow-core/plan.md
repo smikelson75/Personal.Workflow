@@ -2,10 +2,10 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: phase review P07
-- Tests locked: `a2b1dc4`
+- Next: P07 S02, S04
+- Tests locked: `664d931`
 - Oracle: `.github/tools/workflow-core/tests`
-- Phase base: `3c5328c`
+- Phase base: `664d931`
 - Reconciled: `b343bf7`
 
 ## Current state
@@ -39,14 +39,14 @@
 | P04 | AGENTS.md allow-list (spec reconcile) | completed | R22 (allow-list only) | [phase-04](phase-04.md) |
 | P05 | Command split: `/work-planner` plans, `/pull-work` executes | completed | R92, R93, R94, R95 (commit row), R13, R20, R21, R23 (Checkpoint location), Q-redirect-cost, Q-clean-handoff (`/work-planner`) | [phase-05](phase-05.md) |
 | P06 | Three Tiers, engineer agents, escalation ladder | completed | R95, R96, R97, R98, R99, R17 (`senior`), R22 (never-ask list), Q-no-cold-start-on-small-work | [phase-06](phase-06.md) |
-| P07 | Live docs and seamless transition | planned | R100, R101, Q-context-zone-observational-not-a-gate (not expressible) | [phase-07](phase-07.md) |
+| P07 | Live docs and seamless transition | in progress | R100, R101, Q-context-zone-observational-not-a-gate (not expressible) | [phase-07](phase-07.md) |
 
 ## P07 slices
 
 | # | Slice | Status |
 |---|-------|--------|
-| S01 | [R22-04] stops naming coder | planned |
-| S02 | Retire the coder agent | planned |
-| S03 | Workflow Core skill docs name the engineers | planned |
-| S04 | Root README and walkthroughs name the engineers | planned |
-| S05 | Seamless transition holds | planned |
+| S01 | [R22-04] stops naming coder | completed |
+| S02 | Retire the coder agent | ready |
+| S03 | Workflow Core skill docs name the engineers | ready |
+| S04 | Root README and walkthroughs name the engineers | ready |
+| S05 | Seamless transition holds | ready |
