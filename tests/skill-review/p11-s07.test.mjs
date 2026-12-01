@@ -41,9 +41,9 @@ const copilot = (id, start, request, replies = [[360, 'The work is finished.']])
 const claude = (id, start, args) => ({ harness: 'Claude Code', id, start, args });
 
 const OLDER = copilot('c0b1a2d3-0000-4000-8000-000000000001', '2026-11-26T14:05:00Z', 'explore an idea about pools');
-const OLDER_TEXT = '2026-11-26 14:05 Copilot CLI c0b1a2d3 "explore an idea about pools" - 6 min, after: none';
+const OLDER_TEXT = '2026-11-26 14:05 Copilot CLI c0b1a2d3 "explore an idea about pools" - 6 min, after: none, models: unknown/unknown';
 const NEWER = claude('e7f80912-0000-4000-8000-000000000002', '2026-11-27T09:30:00Z', 'weigh two search designs');
-const NEWER_TEXT = '2026-11-27 09:30 Claude Code e7f80912 "/incubate weigh two search designs" - 6 min, after: none';
+const NEWER_TEXT = '2026-11-27 09:30 Claude Code e7f80912 "/incubate weigh two search designs" - 6 min, after: none, models: unknown/unknown';
 
 const OLDER_REASON = 'It explores how the pool lists work.';
 const NEWER_REASON = 'It compares two ways to search.';
@@ -337,7 +337,7 @@ test('[R79-11] a quote found at its time shows with the entry; one not found pri
   const conv = copilot('a11c0de5-0000-4000-8000-000000000001', '2026-11-26T09:14:00Z', 'please keep the old layout', [
     [70, 'I will rewrite the whole page now'],
   ]);
-  const text = '2026-11-26 09:14 Copilot CLI a11c0de5 "please keep the old layout" - 1 min, after: none';
+  const text = '2026-11-26 09:14 Copilot CLI a11c0de5 "please keep the old layout" - 1 min, after: none, models: unknown/unknown';
   const reason = 'It changed a page without a request.';
   const quoted = 'rewrite the whole page';
   // the older Conversation (K2) keeps both Harnesses present, so no other notice prints

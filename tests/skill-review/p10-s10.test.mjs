@@ -294,7 +294,8 @@ function assertLockedSections(summary, lockedMd) {
   const from = summary.indexOf('## What went wrong');
   const to = summary.indexOf('\n## Recheck');
   assert.ok(from >= 0 && to > from, summary);
-  assert.equal(summary.slice(from, to).trimEnd(), lockedMd.trimEnd());
+  const shown = summary.slice(from, to).split('\n').filter((l) => !/^\s*- Ran on: /.test(l)).join('\n');
+  assert.equal(shown.trimEnd(), lockedMd.trimEnd());
 }
 
 // The notice, and the Low proposal `W2` on a new `skill-review` Cause.

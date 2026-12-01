@@ -189,7 +189,7 @@ test('[R64-35] the draft summary holds no multi-line secret and keeps the whole 
   withFixture({ reply: K, wrong: [multiline(K)] }, (f) => {
     f.run('observation-review');
 
-    const summary = f.read('summary-draft.md');
+    const summary = f.read('summary-draft.md').split('\n').filter((l) => !/^\s*- Ran on: /.test(l)).join('\n');
     assert.ok(!summary.includes(VALUE), summary);
     assert.ok(summary.includes(`${f.read('locked-report.md')}\n## Recheck`), summary);
   });

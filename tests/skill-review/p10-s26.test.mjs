@@ -199,7 +199,7 @@ test('[R60-50] an empty quoted value keeps the whole locked report in the draft 
     assert.ok(locked.includes(`"${quoted}"`), locked);
     f.run('observation-review');
 
-    const summary = f.read('summary-draft.md');
+    const summary = f.read('summary-draft.md').split('\n').filter((l) => !/^\s*- Ran on: /.test(l)).join('\n');
     assert.ok(summary.includes(`${locked}\n## Recheck`), summary);
   });
 });

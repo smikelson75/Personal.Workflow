@@ -207,7 +207,7 @@ test('[R75-03] a tool call shows its name and input, and a message.id seen twice
     assert.equal(res.status, 0, res.stdout);
     const text = readFileSync(join(fx.outDir, 'transcript.md'), 'utf8');
     assert.ok(text.includes('tool: Bash {"command":"git push"}'), text);
-    const usageLines = text.split(/\r?\n/).filter((l) => l.includes('usage: claude-sonnet-5.5 input 10, cache read 2000000, cache write 5, output 7'));
+    const usageLines = text.split(/\r?\n/).filter((l) => l.includes('usage: input 10, cache read 2000000, cache write 5, output 7'));
     assert.equal(usageLines.length, 1, text);
     assert.equal(text.split(/\r?\n/).filter((l) => l.includes('usage: ')).length, 1, text);
   } finally {
@@ -247,7 +247,7 @@ test('[R75-04] a Copilot usage record shows the model, AIU to 2 decimals, and th
     const res = fx.reviewInput('incubate', 'copilot', id);
     assert.equal(res.status, 0, res.stdout);
     const text = readFileSync(join(fx.outDir, 'transcript.md'), 'utf8');
-    assert.ok(text.includes('usage: gpt-6.1-sol 17.63 AIU, input 57547, cache read 0, cache write 0, output 241'), text);
+    assert.ok(text.includes('usage: 17.63 AIU, input 57547, cache read 0, cache write 0, output 241'), text);
   } finally {
     fx.cleanup();
   }

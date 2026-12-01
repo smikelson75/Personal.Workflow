@@ -236,7 +236,7 @@ test('[R79-13] the answer R to a search pool file is a bad answer', (t) => {
 
   const res = fx.cli('pick', 'incubate', 'R', '--pool', fx.poolFile);
 
-  assert.deepEqual(res.lines, ['skill-review failed: bad-answer: R']);
+  assert.deepEqual(res.lines, ['Answer with a number or none.']);
   assert.equal(res.status, 1, res.stderr);
   assert.equal(readFileSync(fx.poolFile, 'utf8'), pool, 'the pool file changed');
   assert.deepEqual(fx.homeState(), home, 'the Home Repo changed');

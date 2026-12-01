@@ -197,7 +197,7 @@ test('[R74-03] a Copilot entry shows time, Harness, short ID, quoted opening req
     stdCopilot(fx, id, '2026-11-26T14:05:00Z', { request: 'explore an idea about pools', tokens: [2000, 400] });
     const res = fx.pool();
     assert.equal(res.status, 0, res.stdout);
-    const entry = '2026-11-26 14:05 Copilot CLI a1b2c3d4 "explore an idea about pools" - 6 min, after: none';
+    const entry = '2026-11-26 14:05 Copilot CLI a1b2c3d4 "explore an idea about pools" - 6 min, after: none, models: unknown/unknown';
     assert.ok(res.body.includes(`1. ${entry}`), res.stdout);
     assert.ok(res.body.includes(`4. ${entry}, 2K tokens (also 1)`), res.stdout);
   } finally {
@@ -306,8 +306,8 @@ test('[R74-07] after: lists Causes of the skill whose change an earlier install 
     const a = entryFor(res.body, later);
     const b = entryFor(res.body, earlier);
     assert.ok(a && b, res.stdout);
-    assert.ok(a.endsWith(', after: C03'), a);
-    assert.ok(b.endsWith(', after: none'), b);
+    assert.ok(a.endsWith(', after: C03, models: unknown/unknown'), a);
+    assert.ok(b.endsWith(', after: none, models: unknown/unknown'), b);
   } finally {
     fx.cleanup();
   }

@@ -176,7 +176,7 @@ test('[R60-47] a quote that ends with a label keeps the whole locked report in t
     assert.ok(locked.includes(`"${K}"`), locked);
     f.run('observation-review');
 
-    const summary = f.read('summary-draft.md');
+    const summary = f.read('summary-draft.md').split('\n').filter((l) => !/^\s*- Ran on: /.test(l)).join('\n');
     assert.ok(summary.includes(`${locked}\n## Recheck`), summary);
   });
 });
@@ -189,8 +189,8 @@ test('[R60-48] an opening request that ends with a label keeps the header lines'
     const at = lines.findIndex((l) => l.startsWith('Conversation:'));
     assert.ok(at >= 0, lines.join('\n'));
     assert.ok(lines[at].endsWith(`opening request "${K}"`), lines.join('\n'));
-    assert.ok(lines[at + 1].startsWith('Picked from:'), lines.join('\n'));
-    assert.equal(lines[at + 2], 'Skill version: c1c1c1c', lines.join('\n'));
+    assert.ok(lines[at + 2].startsWith('Picked from:'), lines.join('\n'));
+    assert.equal(lines[at + 3], 'Skill version: c1c1c1c', lines.join('\n'));
   });
 });
 

@@ -167,7 +167,7 @@ test('[R74-12] an answer that is not a listed entry, R, or none is a bad-answer 
     fx.runPool();
     const res = fx.exec(['pick', 'incubate', '9', '--pool', fx.poolFile]);
     assert.equal(res.status, 1, res.stdout);
-    assert.deepEqual(res.lines, ['skill-review failed: bad-answer: 9']);
+    assert.deepEqual(res.lines, ['Answer with a number, R, or none.']);
   } finally {
     fx.cleanup();
   }

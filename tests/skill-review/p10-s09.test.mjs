@@ -229,7 +229,7 @@ test('[Q-privacy-03] rewrites.json replaces the copied record text and leaves th
     assert.ok(!view.includes(COPIES_8), view);
 
     assert.deepEqual(LOCKED.map(f.read), locked);
-    const summary = f.read('summary-draft.md');
+    const summary = f.read('summary-draft.md').split('\n').filter((l) => !/^\s*- Ran on: /.test(l)).join('\n');
     assert.ok(summary.includes(locked[0]), summary);
   });
 });

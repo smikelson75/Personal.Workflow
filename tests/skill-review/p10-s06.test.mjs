@@ -303,6 +303,7 @@ test('[R76-25] the Recheck section shows each asked Cause with its answer and th
 
   assert.deepEqual(section(res.draft(), 'Recheck'), [
     `- C10 incubate Step 4: seen. ${quoted}`,
+    '  - Ran on: main unknown/unknown',
     '- C12 incubate Step 5: no',
   ]);
 });
@@ -379,6 +380,7 @@ test('[R77-18] a moved Recheck Observation shows the Cause it moved to on screen
   assertLine(res.lines, '- C10: seen -> W2, moved to C12');
   assert.deepEqual(section(res.draft(), 'Recheck'), [
     `- C10 incubate Step 4: seen, moved to C12. ${quoted}`,
+    '  - Ran on: main unknown/unknown',
     '- C12 incubate Step 5: no',
   ]);
 });

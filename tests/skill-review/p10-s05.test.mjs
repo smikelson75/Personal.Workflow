@@ -181,7 +181,7 @@ function makeFixture(t, { opening = USER_TEXT, skillVersion = 'c1c1c1c', manifes
     review: () => must('observation-review', '--pool', poolFile),
     must,
     summary,
-    header: () => summary().split('\n').slice(0, 8),
+    header: () => summary().split('\n').slice(0, 9),
     // Leaves drafts of an earlier run in the input folder.
     staleDrafts() {
       put(summaryFile, 'stale summary draft\n');
@@ -215,36 +215,37 @@ test('[R60-30] the draft Executive Summary starts with the eight header lines', 
   f.review();
 
   const header = f.header();
-  assert.deepEqual(header.slice(0, 6), [
+  assert.deepEqual(header.slice(0, 7), [
     TITLE,
     '',
     conversationLine(USER_TEXT),
+    'Models: main: unknown/unknown',
     'Picked from: triage 2',
     'Skill version: c1c1c1c',
     'Workflow version: 1a2b3c4 (source fedcba9)',
   ]);
-  assert.ok(header[6].startsWith('Spend: '), `line 7 is: ${header[6]}`);
-  assert.equal(header[7], '');
-  assert.equal(f.summary().split('\n')[8], '## What went wrong');
+  assert.ok(header[7].startsWith('Spend: '), `line 8 is: ${header[7]}`);
+  assert.equal(header[8], '');
+  assert.equal(f.summary().split('\n')[9], '## What went wrong');
 });
 
 test('[R60-31] a missing manifest or install record shows as unknown in the Workflow version line', (t) => {
   const noManifest = makeFixture(t, { manifest: null });
   noManifest.review();
-  assert.equal(noManifest.header()[5], 'Workflow version: unknown (source unknown)');
+  assert.equal(noManifest.header()[6], 'Workflow version: unknown (source unknown)');
 
   const noInstall = makeFixture(t, {
     installs: [{ version: '9999999', source: '8888888', at: '2026-11-28T10:00:00Z', contains: [] }],
   });
   noInstall.review();
-  assert.equal(noInstall.header()[5], 'Workflow version: 1a2b3c4 (source unknown)');
+  assert.equal(noInstall.header()[6], 'Workflow version: 1a2b3c4 (source unknown)');
 });
 
 test('[R60-32] a Conversation with no skill version shows Skill version: unknown', (t) => {
   const f = makeFixture(t, { skillVersion: null });
   f.review();
 
-  assert.equal(f.header()[4], 'Skill version: unknown');
+  assert.equal(f.header()[5], 'Skill version: unknown');
 });
 
 test('[R60-33] the draft holds the locked report word for word after a Developer raises an Impact', (t) => {
@@ -257,7 +258,7 @@ test('[R60-33] the draft holds the locked report word for word after a Developer
   const res = f.review();
 
   assert.ok(res.lines.includes('- W1 outcome 1 Impact High -> Critical'), `fixture: change not applied: ${res.lines.join(' | ')}`);
-  const afterHeader = f.summary().split('\n').slice(8).join('\n');
+  const afterHeader = f.summary().split('\n').slice(9).filter((l) => !/^\s*- Ran on: /.test(l)).join('\n');
   assert.equal(afterHeader.slice(0, locked.length), locked);
   assert.ok(afterHeader.slice(0, locked.length).split('\n').includes('W1 - High'));
   assert.equal(readFileSync(lockedFile, 'utf8'), locked, 'locked-report.md changed');
@@ -286,7 +287,7 @@ test('[R77-15] observation-review without --pool succeeds and shows Picked from:
   const res = f.cli('observation-review');
 
   assert.equal(res.status, 0, `${res.lines.join(' | ')} ${res.stderr}`);
-  assert.equal(f.header()[3], 'Picked from: unknown');
+  assert.equal(f.header()[4], 'Picked from: unknown');
 });
 
 test('[R77-16] a pool file that picked another Conversation is review-invalid and leaves no draft', (t) => {

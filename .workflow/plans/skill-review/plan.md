@@ -2,11 +2,11 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: done
-- Tests locked: `485e6dc`
+- Next: P13 S02, S03, S07
+- Tests locked: `03b0ced`
 - Oracle: `tests/skill-review`
-- Phase base: `8bf6fdc`
-- Reconciled: `0f0b7afe3f0b4c3bef500708cad7ae31477416b6`
+- Phase base: `03b0ced`
+- Reconciled: `e68a7f72b2ac9c62417a723d9fdce6262e70e8d7`
 
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies, ADR 0001); node v25.9.0; no root `package.json`.
@@ -20,8 +20,9 @@
 - in place from P10: the flag-review commands `prepare`, `slice`, `finish`, and `commit` and their tests are retired; CLI `observation-review <dir> --pool <file>` writes `summary-draft.md` (header, locked sections, Recheck, record changes, notices, reviewer Spend), the draft Review Record view, `review-draft.json`, and `draft-hashes.json`; `approve <dir>` writes the Executive Summary, `review-record.json`, and `ledger.md` to the Home Repo, marks the Conversation `deep`, records pending Handoffs, and commits only those files; privacy and STE checks with `rewrites.json`; `secrets.mjs` `maskLines` (per-line masking, escaped, multi-line, and triple-quoted values) used by every composed-text write and by `renderTranscript`; `review-input` replaces only its own folder; the `skill-review` skill runs the whole flow
 - in place from P11: CLI `setup-input`, `setup-draft`, and `setup-approve` (`setup.mjs`, `setup-match.mjs`, `setup-record.mjs`; writes the Review Record and `ledger.md` only), `search-input` and `search-show` (`search.mjs`, `search-rules.md`; failure line `search-missing`); `pick` and `observation-review` handle `Picked from: search` and the search spend; a commit-only skill use is a Handoff writing end (`handoffs.mjs`); the `skill-review` skill sections 8 (targeted search) and 9 (setup)
 - in place from P12: the apply flow is retired (`home.mjs` and `ids.mjs` hold the shared functions); CLI `fix-list` (`fix.mjs`: `fixPreflight`, `fixFail`, `offeredCauses`), `fix-plan` (`fix-plan.mjs`: `readFixPlan(file, record, only)` checks only the named Cause's picks when `only` is set, `subjectOf`; a `files` entry must be one line), `fix-commit` (checks only its own pick, so a Cause that changes mid-run leaves the other picks working), `fix-finish` (`installAndCommit`), `fix-undo-check`, and `fix-undo`; `.github/skills/fix-cause/SKILL.md`; each `Observation` stores its `change` sentence, and setup requires it
+- Model Settings (P13): Claude Code logs `message.model` and a top-level `effort` on each `assistant` record, and a `/model` switch as a `user` record then a `<local-command-stdout>Set model to ...` record; Copilot CLI logs `data.model` on `assistant.message`, `data.reasoningEffort` on `session.start`, `session.model_change`, and `subagent.configured`, and subagent records inline in `events.jsonl` under a top-level `agentId` named by `subagent.started` `data.agentName`. No code reads effort or normalizes model names yet; the transcript prints the model in `usage:` lines.
 - Harness limits: Claude Code Conversation Logs hold no resume record, so `resumed` shows for Copilot CLI only (`session.resume`); Claude Code subagents live in `<log folder>/<Conversation ID>/subagents/agent-*.jsonl`; Claude Code replies repeat per content block and count once per `message.id`.
-- gap to spec: none
+- gap to spec: R102, R103, R104, R105, R106, R60 partial, R61 partial, R64 partial, R74 partial, R75 partial, R76 partial, R79 partial, Q-recognition partial, Q-model-settings, Q-plain-pick
 
 ## Decisions pinned by the plan
 - One CLI, `.github/tools/skill-review/bin/skill-review.mjs`, does all deterministic work; the `skill-review` and `fix-cause` skills run the model steps around it. `.github/tools/**` installs to `$WORKFLOW_HOME/.workflow-core/tools/`.
@@ -43,6 +44,7 @@
 - An `Observation`'s `Change to consider:` sentence is its `change` key, in the Review Record and in setup's `findings.json`; a `Cause`'s `change` in `findings.json` stays a commit hash (P12 S03, S13).
 
 ## Carry-forward
+- P13: Developer action, not a card: Q-plain-pick needs one real `/skill-review` run per Harness after P13, checking that every printed pick-list line is in the run's message and no question form comes before the pick.
 - P12: Developer action, not a card: run the known-answer Deep Reviews of S5, S1, and the agent-model-pin `brain-storm` Conversation (R56, R75 examples, Q-recall, Q-false-alarms) before approving `/skill-review setup`, and stop each at its Observation Review. An approved run before setup takes `O13` and `C01`.
 - Outside this plan: `[R29-01]` and `[R42-05]` need a Glossary decision (term cap, `Retired by` links in fixtures) from `brain-storm` or the glossary-alignment and home-repo-workflow plans; `[R47-03]` needs home-repo-workflow R47 to follow the `pwf` rename or the README to return to `wf`. Until all three pass, R70 makes every real `/fix-cause` pick fail its suite check.
 - Outside this plan: the spec does not say what `/fix-cause` does when a stored `Cause` description still fails the STE check after 3 rewrites; the plan file cannot change it, so that `Cause` cannot reach the Checkpoint. Needs `behavior-spec`.
@@ -63,4 +65,17 @@
 | P10 | Records, commit, skill wiring, flag-review retirement | completed | R52, R54, R55, R56, R57, R58, R59, R60, R61, R63, R64, R65, R66, R67, R75 (Spend), R76, R77, R83 (view), Q-ste, Q-privacy, Q-cost-visibility, Q-offline, Q-recall, Q-false-alarms | [phase-10](phase-10.md) |
 | P11 | One-time setup and targeted search | completed | R55 partial, R60 partial, R75 partial, R78, R79, R80, R84, Q-recognition (search) | [phase-11](phase-11.md) |
 | P12 | /fix-cause | completed | R58, R61, R64, R68, R69, R70, R71, R72, R73, R75, R78, Q-single-critical-path, Q-recognition | [phase-12](phase-12.md) |
+| P13 | Model Settings and plain pick lists | in progress | R102, R103, R104, R105, R106, R60, R61, R64, R74, R75, R76, R79, Q-recognition, Q-model-settings, Q-plain-pick partial | [phase-13](phase-13.md) |
+
+## P13 slices
+
+| # | Slice | Status |
+|---|-------|--------|
+| S01 | Rewrite the locked assertions that P13 changes | completed |
+| S02 | models: on pool and search entries | ready |
+| S03 | Keep Model Settings out of the reviewer's input | ready |
+| S04 | Models line in the Executive Summary header | ready |
+| S05 | Ran on lines on What went wrong and Recheck entries | ready |
+| S06 | Model Settings in the Review Record | ready |
+| S07 | Plain pick question | ready |
 

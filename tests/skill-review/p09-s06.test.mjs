@@ -551,7 +551,11 @@ test('[R61-05] the draft marks only the Handoff in meta.json reviewed and marks 
     assert.ok(second, 'the other Handoff must stay in the draft record');
     assertFields(second, { state: 'pending', writtenAt: STORED_AT, reviewedAt: null });
     assert.deepEqual(draft.handoffs, [`brain-storm:${artifact}`]);
-    assert.deepEqual(draft.record.deep['behavior-spec']['Copilot CLI:conv-1'], { date: '2026-12-01', path: null });
+    assert.deepEqual(draft.record.deep['behavior-spec']['Copilot CLI:conv-1'], {
+      date: '2026-12-01',
+      path: null,
+      models: [{ agent: 'main', runs: 1, settings: ['unknown/unknown'] }],
+    });
     assertFields(draft.deep, { skill: 'behavior-spec', key: 'Copilot CLI:conv-1' });
     assertFields(observationOf(draft, 'O01'), {
       skill: 'behavior-spec',
