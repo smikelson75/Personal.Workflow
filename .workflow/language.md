@@ -38,6 +38,7 @@
 - `ADR` - a point-in-time record of an approved, hard-to-reverse build decision and its trade-offs (`ADR candidate` before approval). Code: `.workflow/adr/`
 - `Conversation` - one agent chat in one Harness, identified by its Harness ID; distinct from a `Session` file. Avoid: chat, transcript.
 - `Conversation Log` - a Harness's local record of one Conversation (Copilot CLI `events.jsonl`, Claude Code project `.jsonl`).
+- `Model Setting` - the model and reasoning effort one agent ran with for part of a Conversation; a Conversation can have several, in order of first use. Avoid: model pair, profile.
 - `Skill Review` - the hand-run skill that reviews skill uses and Handoffs since the last run in a Project Repo and writes its records to the Home Repo. Code: `/skill-review`
 - `Fix Cause` - the hand-run skill in `Personal.Workflow` that applies fixes for the confirmed Causes the Developer picks, or undoes one. Code: `/fix-cause`
 - `Observation` - one behavior in a Conversation that likely leads to a bad outcome; it records its bad outcomes with their Impact and is traced to one or more Causes; proposed until the Observation Review records it. Avoid: lesson, insight.
