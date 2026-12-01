@@ -2,7 +2,7 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: plan P14
+- Next: done
 - Tests locked: `e7ca0bc`
 - Oracle: `tests/skill-review`
 - Phase base: `e7ca0bc`
@@ -23,7 +23,7 @@
 - Model Settings (P13): Claude Code logs `message.model` and a top-level `effort` on each `assistant` record, and a `/model` switch as a `user` record then a `<local-command-stdout>Set model to ...` record; Copilot CLI logs `data.model` on `assistant.message`, `data.reasoningEffort` on `session.start`, `session.model_change`, and `subagent.configured`, and subagent records inline in `events.jsonl` under a top-level `agentId` named by `subagent.started` `data.agentName`.
 - in place from P13: `models.mjs` (`shownModel`, `shownSetting`, `modelReplies`, `mainSettings`, `conversationAgents`, `modelsLine`, `quotePair`, `ranOnLine`; `part()` drops any log-supplied value that is not 1-64 chars of `[A-Za-z0-9._:[]-]`); pool and search entries end `models: ...`; `summary-draft.md` and the Executive Summary carry `Models:` and `Ran on:` lines; the Review Record stores `ranOn` per new `Observation` and `models` on the deep mark; `transcript.mjs` drops the model from `usage:` lines, `session.model_change` records, and `Set model to` output; `pick` bad answers print `Answer with a number, R, or none.` or `Answer with a number or none.`; the `skill-review` skill shows pick lists as plain text with one fixed question
 - Harness limits: Claude Code Conversation Logs hold no resume record, so `resumed` shows for Copilot CLI only (`session.resume`); Claude Code subagents live in `<log folder>/<Conversation ID>/subagents/agent-*.jsonl`; Claude Code replies repeat per content block and count once per `message.id`.
-- gap to spec: Q-plain-pick partial
+- gap to spec: none
 
 ## Decisions pinned by the plan
 - One CLI, `.github/tools/skill-review/bin/skill-review.mjs`, does all deterministic work; the `skill-review` and `fix-cause` skills run the model steps around it. `.github/tools/**` installs to `$WORKFLOW_HOME/.workflow-core/tools/`.
