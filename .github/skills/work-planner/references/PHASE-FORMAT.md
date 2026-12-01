@@ -2,7 +2,7 @@
 
 Purpose: `.workflow/plans/<artifact-slug>/phase-NN.md` holds what no single slice owns (invariants, harness, gate) and every Card for the phase. It is written just in time, when the phase becomes active, and kept after the phase completes.
 
-A card is the brief. The main session sends a `delegate` card's section verbatim to `coder`, adding only the materialized `Done when` command, and implements a `main` card itself. Either way, a weaker model given only that and the repo must finish without asking about intent.
+A card is the brief. The main session sends a `junior` or `senior` card's section verbatim to `junior-engineer` or `senior-engineer`, adding only the materialized `Done when` command, and implements a `main` card itself. Either way, a weaker model given only that and the repo must finish without asking about intent.
 
 ## Phase Header
 
@@ -27,11 +27,11 @@ A card is the brief. The main session sends a `delegate` card's section verbatim
 
 Write cards in plain, literal sentences. No pronouns pointing at other cards and no "as discussed". Fields are mandatory unless marked optional.
 
-- **Kind:** `build` (adds scenarios), `verify` (adds scenarios for a quality threshold or cross-cutting check expected to pass on existing code; `Files: none`), `setup` (no scenarios), `fix` (restores failing scenarios), or `test-fix` (rewrites, strengthens, or repairs locked tests; never dispatched to `coder`)
+- **Kind:** `build` (adds scenarios), `verify` (adds scenarios for a quality threshold or cross-cutting check expected to pass on existing code; `Files: none`), `setup` (no scenarios), `fix` (restores failing scenarios), or `test-fix` (rewrites, strengthens, or repairs locked tests; never dispatched to an engineer agent)
 - **Scope** (`test-fix` only): `fixture` (only fixture setup changes, every expectation stays the same; applied by Fixture Repair without the user) or `assertion` (what a test expects changes; approved by the user at phase review)
 - **Goal:** one sentence describing the observable result
 - **Depends on:** card IDs, or `none`
-- **Tier:** `delegate` (`coder` agent) | `main` (main session) - one-line reason
+- **Tier:** `junior` (`junior-engineer` agent; the default) | `senior` (`senior-engineer` agent) | `main` (the `/pull-work` session, inline) - one-line reason; the former value `delegate` runs as `junior`
 - **Review:** `required - <criterion>` | `none` (work-planner SKILL.md Slicing lists the criteria)
 - **Scenarios** (`build`, `verify` only): `R3-01: Given <concrete>, when <concrete>, then <concrete>`, one per line. This card owns them. The Given names only the fault; the rest of the fixture is implicitly valid under the whole spec.
 - **Restores** (`fix` and `test-fix` only): scenario IDs owned by other cards, plus the gate finding being addressed; or `review - <finding>` for a defect from Review that no black-box test can express
@@ -39,10 +39,11 @@ Write cards in plain, literal sentences. No pronouns pointing at other cards and
 - **Files:** `create <path>` / `edit <path>`, the complete list (or `none` for `verify` cards). When a mutation Language Add-on is installed, `build` cards that add or edit mutated production code include the matching unit-test file path(s) here.
 - **Patterns:** `<path>:<line> - <what to copy from it>`, at least one per new file
 - **Decisions:** pinned facts such as names, signatures, data shapes, and error categories, stated as facts and not as options
-- **Do not:** out-of-bounds files, behaviors, and dependencies; for coder kinds this always includes the oracle paths
+- **Do not:** out-of-bounds files, behaviors, and dependencies; for engineer kinds this always includes the oracle paths
 - **Done when:** `<command>` exits 0, plus the target tests and expected count. Write it with the placeholder `{regression-exclude}`; the main session fills it in.
-- **Stop and report if:** conditions under which the agent must stop rather than improvise. Always includes needing a file outside `Files`, needing to change a locked test (coder kinds), and the same failure after 3 attempts.
+- **Stop and report if:** conditions under which the agent must stop rather than improvise. Always includes needing a file outside `Files`, needing to change a locked test (engineer kinds), and the same failure after 3 attempts.
 - **Outcome** (optional): written once on completion, only if the slice deviated from the card
+- **Diagnosis** (optional): written when the Card is set `blocked`: what stopped, what was tried, and the cause
 
 ## Materializing Done When
 
@@ -103,7 +104,7 @@ Any miss fails the repair.
 - **Kind:** build
 - **Goal:** ...
 - **Depends on:** none
-- **Tier:** delegate - mirrors an existing command handler
+- **Tier:** junior - mirrors an existing command handler
 - **Review:** none
 - **Scenarios:**
   - R3-01: Given ..., when ..., then ...

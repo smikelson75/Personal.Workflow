@@ -8,6 +8,8 @@ The `.github/agents/` folder defines the custom subagents used by `work-planner`
 | --- | --- | --- | --- | --- | --- |
 | `repo-scout` | [repo-scout.agent.md](./repo-scout.agent.md) | Read-only repository survey returning a cited fact sheet (< 60 lines) so raw file reading stays out of the main context. | Cheap | `low` | No |
 | `coder` | [coder.agent.md](./coder.agent.md) | Implements one `delegate`-tier Card until its locked acceptance tests pass. Makes no design decisions and never asks the user. | Cheap (or local) | `medium` | Yes (typically dispatched by `pull-work`) |
+| `junior-engineer` | [junior-engineer.agent.md](./junior-engineer.agent.md) | Implements one `junior`-tier Card until its locked acceptance tests pass. Reads only the Card, makes no design decisions, and never asks the user. | Cheap (or local) | `medium` | Yes (typically dispatched by `pull-work`) |
+| `senior-engineer` | [senior-engineer.agent.md](./senior-engineer.agent.md) | Implements one `senior`-tier, setup, or escalated Card inside its `Files`, choosing only what the Card's `Decisions` leave unpinned. Never asks the user. | Mid | `medium` | Yes (typically dispatched by `pull-work` or `work-planner`) |
 | `test-author` | [test-author.agent.md](./test-author.agent.md) | Writes failing black-box acceptance tests for a Card, or performs fixture-only repairs on `test-fix` Cards. | Mid | `medium` | No |
 | `test-reviewer` | [test-reviewer.agent.md](./test-reviewer.agent.md) | Read-only reviewer that approves or rejects fixture repairs to locked tests so the author never approves its own edit. | Mid | `medium` | No |
 | `planner` | [planner.agent.md](./planner.agent.md) | Optional stand-in for `work-planner`'s Plan mode on the strongest model for large or architecture-heavy first plans. | Strongest | `high` | Yes |
@@ -24,6 +26,8 @@ Each agent file lists models in priority order in its YAML frontmatter; the host
 | --- | --- | --- | --- | --- |
 | `repo-scout` | `Claude Haiku 5.5` | `GPT-6 Luna` | `Gemini 3.8 Flash` | `low` |
 | `coder` | `Claude Haiku 5.5` | `GPT-6 Luna` | `Gemini 3.8 Flash` | `medium` |
+| `junior-engineer` | `Claude Haiku 5.5` | `GPT-6 Luna` | `Gemini 3.8 Flash` | `medium` |
+| `senior-engineer` | `Claude Sonnet 5.5` | `GPT-6.1 Terra` | `Gemini 4 Neon` | `medium` |
 | `test-author` | `Claude Sonnet 5.5` | `GPT-6.1 Terra` | `Gemini 4 Neon` | `medium` |
 | `test-reviewer` | `Claude Sonnet 5.5` | `GPT-6.1 Terra` | `Gemini 4 Neon` | `medium` |
 | `planner` | `Claude Opus 5.5` | `GPT-6.1 Sol` | `Gemini 4 Neon` | `high` |

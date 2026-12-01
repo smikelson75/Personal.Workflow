@@ -20,7 +20,7 @@
   - Q-no-cold-start-on-small-work: the dispatch count of a real run - agent runtime behavior; S06 pins that `main` Cards dispatch no engineer agent
 - **Gate:**
   - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`
-  - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-06.md R22-05 R22-06 R98-01 R98-02 R98-03 R98-04 R98-05 R98-06 R99-01 R99-02 R99-03 R99-04 R97-01 R97-02 R97-03 R97-04 R97-05 R17-10 R96-01 R96-02 R96-03 R96-04 R96-05 R95-02 R95-03 R97-06 R97-07 R97-08 R98-07 R98-08 Q-no-cold-start-on-small-work R99-05 R99-06 R99-07 R99-08 R99-09`
+  - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-06.md R22-05 R22-06 R98-01 R98-02 R98-03 R98-04 R98-05 R98-06 R99-01 R99-02 R99-03 R99-04 R97-01 R97-02 R97-03 R97-04 R97-05 R17-10 R96-01 R96-02 R96-03 R96-04 R96-05 R95-02 R95-03 R97-06 R97-07 R97-08 R98-07 R98-08 Q-no-cold-start-on-small-work R99-05 R99-06 R99-07 R99-08 R99-09 R98-09 R98-10 R99-10 R99-11`
   - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
   - mutation: unsupported for node - no mutation Language Add-on installed
 
@@ -84,7 +84,7 @@
 - **Goal:** the phase format and `work-planner`'s Slicing rules define `junior`, `senior`, and `main`, limit `main`, and flag `senior` Cards for review when mutation is unsupported.
 - **Depends on:** none
 - **Tier:** delegate - text edits with every line pinned
-- **Review:** none
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R97-01: Given `PHASE-FORMAT.md`, then a line starting `- **Tier:**` contains `` `junior` ``, `` `senior` ``, `` `main` ``, `junior-engineer`, and `senior-engineer`
   - R97-02: Given `PHASE-FORMAT.md`, then a line starting `- **Diagnosis**` contains `blocked`
@@ -111,7 +111,7 @@
 - **Goal:** `work-planner`'s Setup Build dispatches each setup Card to `senior-engineer`, checks it with commands, retries once, and blocks with a clean tree.
 - **Depends on:** S01, S02, S03
 - **Tier:** delegate - replaces one section with pinned lines
-- **Review:** none
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R96-01: Given the `### Setup Build` section of `work-planner` SKILL.md, then a line starting `- Dispatch:` contains `senior-engineer` and `Done when`, and no line of the section contains `coder.agent.md` or `in this session`
   - R96-02: Given the section, then a line starting `- Pass:` contains `card-check.mjs <slug> <SNN>` and `build(<slug>): <slice name>`
@@ -140,7 +140,7 @@
 - **Goal:** a `small`-lane Phase Review commits its approved tests in one commit and hands execution to `/pull-work` like the `standard` lane.
 - **Depends on:** S04
 - **Tier:** delegate - two pinned sentence edits
-- **Review:** none
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R95-02: Given the `### Phase Review` section of `work-planner` SKILL.md, then one line contains `` `small` ``, `test(<slug>): add PNN acceptance tests`, and `Continue line`
   - R95-03: Given the `## Lanes` section, then the line starting `` - `small`: `` contains `/pull-work`
@@ -160,7 +160,7 @@
 - **Goal:** `/pull-work` routes `junior`, `senior`, and `main` Cards to their implementer and checks every return with commands.
 - **Depends on:** S01, S02
 - **Tier:** delegate - replaces Dispatch steps 4-6 with pinned lines
-- **Review:** none
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R97-06: Given the `## Dispatch` section of `pull-work` SKILL.md, then one line contains `` `junior` `` and `junior-engineer`, and one line contains `` `senior` `` and `senior-engineer`
   - R97-07: Given the section, then one line contains `` `delegate` `` and `` `junior` ``
@@ -186,7 +186,7 @@
 - **Goal:** a stop reverts the Card's changes, climbs once from `junior-engineer` to `senior-engineer`, and otherwise ends `blocked` with a diagnosis, a clean tree, and the `/work-planner` Continue line.
 - **Depends on:** S06, S02
 - **Tier:** delegate - replaces one paragraph with pinned lines
-- **Review:** none
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R99-05: Given `pull-work` SKILL.md, then a `## Escalation` section exists, and its line starting `- Junior stop:` contains `card-check.mjs <slug> <SNN> --revert`, `senior-engineer`, and `stop report`
   - R99-06: Given the section, then a line starting `- Senior stop` contains `read-only`, `Diagnosis`, `Next: blocked SNN`, and `Continue: run /work-planner <slug> in a fresh Conversation.`
@@ -206,4 +206,31 @@
   - Route's step table and Brief stay unchanged.
 - **Do not:** edit `.github/tools/workflow-core/tests/**`; change other sections.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0; targets the 5 scenarios above; 5 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts.
+
+## S08 - card-check.mjs treats a rename as a change to both paths
+
+- **Kind:** build
+- **Goal:** `card-check.mjs` checks and reverts a staged rename's original path as well as its new path, and a revert never deletes or rewrites another running Card's file.
+- **Depends on:** S02
+- **Tier:** main - destructive git logic in a shared script; the fix follows a P06 Review finding
+- **Review:** required - runs git operations and deletes files
+- **Scenarios:**
+  - R98-09: Given S05 `- **Files:** create \`src/c.js\`` and a staged `git mv src/registry.js src/c.js`, when K runs `calc S05`, then exit 1 and stdout is exactly `outside Files: src/registry.js` (failure)
+  - R98-10: Given S05 `Files` `create src/c.js` and a staged `git mv tests/acceptance/x.test.mjs src/c.js`, when K runs `calc S05`, then exit 1, stdout has the line `Oracle changed: tests/acceptance/x.test.mjs`, and no line `outside Files: tests/acceptance/x.test.mjs` (failure)
+  - R99-10: Given a staged `git mv src/registry.js .workflow/plans/calc/registry.md`, when K runs `calc S05 --revert`, then exit 0, `src/registry.js` equals HEAD, `.workflow/plans/calc/registry.md` still exists, stdout is `reverted: src/registry.js`, and `git status --porcelain` lists only paths under `.workflow/plans/calc/`
+  - R99-11: Given S03 `in progress` owning `src/b.js`, `src/b.js` changed to `b2`, then a staged `git mv src/b.js src/c.js`, when K runs `calc S05 --revert`, then exit 0, `src/c.js` is absent, `src/b.js` holds `b2`, stdout is `reverted: src/c.js`, and `git status --porcelain` lists only `src/b.js`
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p06-s08.test.mjs`
+- **Files:** edit `.github/skills/pull-work/scripts/card-check.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/card-check.mjs:112 - changedEntries() already records a rename's source`
+- **Decisions:**
+  - A rename entry (`R` in the status code) yields two changed paths: its new path and its original path. Each is matched against `Files`, the Oracle, and the ignore rules on its own, in check mode and in `--revert`. A copy (`C`) yields only its new path.
+  - `--revert` on a rename, by which paths are ignored (plan folder, or another `in progress` Card's `Files`):
+    - neither ignored: revert both as today (new path removed, original restored to HEAD); print both.
+    - new path ignored, original not: `git restore --source=HEAD --staged --worktree -- <original>`; print only the original.
+    - original ignored, new path not: move the file back with `git mv -f -- <new> <original>`, keeping its content; print only the new path.
+    - both ignored: touch neither, print nothing.
+  - Every other path keeps S02's revert behavior; output stays sorted `reverted: <path>` lines.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; stage, commit, stash, or edit `.workflow/`; add dependencies; change S02's usage, exit codes, or output lines.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0; targets the 4 scenarios above; 4 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts.

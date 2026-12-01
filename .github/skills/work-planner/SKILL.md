@@ -30,7 +30,8 @@ Run this skill in the main session. The main session holds the conversation and 
 | `repo-scout` | agent, cheap | read-only survey; returns a fact sheet | nothing |
 | `test-author` | agent, mid | failing acceptance tests for one card; fixture repairs | test files, fixtures |
 | `test-reviewer` | agent, mid | approves or rejects one fixture repair | nothing |
-| `coder` | agent, cheap (a local model once configured) | makes one `delegate` card's tests pass | product code |
+| `junior-engineer` | agent, cheap | makes one `junior` card's tests pass | product code |
+| `senior-engineer` | agent, mid | makes one `senior`, setup, or escalated card's tests pass | product code |
 | `code-review` | built-in agent | reviews `Review: required` cards once per phase | nothing |
 | `planner` | agent, strongest; optional | Plan mode for a large or architecture-heavy first plan | `plan.md`, `phase-NN.md` |
 
@@ -42,7 +43,7 @@ The `planner` agent is opt-in: the user picks it when a first plan needs the str
 
 Pick the lane in Plan mode and record it on `plan.md`'s `Lane` line.
 
-- `small`: the whole change fits in at most 2 slices, adds no new product interface, and raises no ADR candidate. One phase. The main session writes the acceptance tests itself, there is no lock ref, and the gate is the full suite only.
+- `small`: the whole change fits in at most 2 slices, adds no new product interface, and raises no ADR candidate. One phase. The main session writes the acceptance tests itself, there is no lock ref, and the gate is the full suite only. Like every lane, it plans in `/work-planner` and executes in `/pull-work`.
 - `standard`: everything else.
 
 Move a `small` plan to `standard` as soon as any condition stops holding, and tell the user.
@@ -90,14 +91,17 @@ Preflight's `mode` picks the mode. After each mode, re-read `Next` and continue 
    - Otherwise: dispatch `test-author` once per card, in parallel.
 
    Record the test paths in each card's `Acceptance tests`.
-2. Commit `plan.md` and the phase file (the tests stay uncommitted), then present to the user in one checkpoint: the cards, the tests (or the test diff for test-fix cards), proposed tiers and `Review` flags with their one-line reasons, any `ADR candidates`, and any scenario that could not be expressed as a black-box test. Define `delegate`, `main`, and `Review: required` in plain words the first time they appear in a session.
-3. On approval, record approved ADR candidates (see ADR Gate), set the phase to `in progress`, reviewed `test-fix` cards with `Scope: assertion` to `completed` (their work is the approved diff), and the other reviewed cards to `ready`. `Scope: fixture` cards stay `planned` for Fixture Repair. In the `standard` lane, commit the tests, then move the lock ref and set `Phase base` to that commit when the phase is just starting (see PLAN-FORMAT and Commits). Set `Next` (a pending `Scope: fixture` card comes first) and commit; `Next` is now executable, so end the run with the Continue line.
+2. Commit `plan.md` and the phase file (the tests stay uncommitted), then present to the user in one checkpoint: the cards, the tests (or the test diff for test-fix cards), proposed tiers and `Review` flags with their one-line reasons, any `ADR candidates`, and any scenario that could not be expressed as a black-box test. Define `junior`, `senior`, `main`, and `Review: required` in plain words the first time they appear in a session.
+3. On approval, record approved ADR candidates (see ADR Gate), set the phase to `in progress`, reviewed `test-fix` cards with `Scope: assertion` to `completed` (their work is the approved diff), and the other reviewed cards to `ready`. `Scope: fixture` cards stay `planned` for Fixture Repair. In the `standard` lane, commit the tests, then move the lock ref and set `Phase base` to that commit when the phase is just starting (see PLAN-FORMAT and Commits). In the `small` lane, commit the tests with `plan.md` and the phase file in one commit `test(<slug>): add PNN acceptance tests`; there is no lock. Set `Next` (a pending `Scope: fixture` card comes first) and commit; `Next` is now executable, so end the run with the Continue line.
 
 ### Setup Build (`Next` names a setup Card)
 
-1. Build each setup Card named in `Next` in this session, one at a time, under the rules in `.github/agents/coder.agent.md`; setup Cards are never dispatched.
-2. Run its `Done when` command; a failure sets the Card `blocked` and routes to Revise.
-3. Set the Card `completed`, recompute `Next` (Phase Review comes next when every setup Card is built), and commit (Commits).
+- Dispatch: send each setup Card named in `Next`, in Card order, one at a time, verbatim with its materialized `Done when` command, to `senior-engineer`; never edit a setup Card's `Files` yourself.
+- Pass: the `Done when` command exits 0 and `node .github/skills/pull-work/scripts/card-check.mjs <slug> <SNN>` exits 0; set the Card `completed`, recompute `Next`, and commit `build(<slug>): <slice name>` (Commits).
+- Stop: `senior-engineer` reports it cannot finish, `Done when` fails, or `card-check.mjs` exits 1; run `node .github/skills/pull-work/scripts/card-check.mjs <slug> <SNN> --revert`.
+- Retry: on the first stop of a Card in this run, tighten the Card (pin the `Decisions` or `Do not` lines the stop showed missing) and dispatch it once more; a cause outside the repository (a missing tool, network, credential, or permission) gets no retry.
+- Blocked: on a second stop in this run, or a cause outside the repository, write `- **Diagnosis:**` on the Card, set it `blocked` and `Next: blocked SNN`, commit, and stop with a brief naming the cause and what the Developer must do, ending with `Continue: run /work-planner <slug> in a fresh Conversation.` Ask no question.
+- Then: when every setup Card is `completed`, continue into Phase Review in the same run. A later run at `Next: blocked SNN` runs Revise, and the Card again gets at most one retry.
 
 ### Revise (`Next: blocked SNN`)
 
@@ -138,14 +142,15 @@ Commit the revision (Commits), then continue from `Next`.
 - Setup cards (harness, suite repair) have no scenarios and run before test authoring. Scope legacy test debt to what this phase needs; list the rest as `Known failures` with an owning later phase.
 - Pin every decision a weaker model would otherwise make: names, signatures, data shapes, error categories, file locations. A card with an open design choice is not ready.
 - Keep a card under ~60 lines. If it needs more, the planning isn't finished; split or pin more.
-- Propose a tier per card with a one-line reason. `delegate` (the default) goes to the cheap `coder` agent: the card follows an existing pattern and its Decisions pin everything. `main` means the main session implements it, and is only for cards that create structure later cards build on (module layout, a registry or framework, a core data model) or that need judgment the card can't pin. Setup cards are `main`. The user confirms tiers at phase review.
+- Propose a Tier per card with a one-line reason. `junior` (the default) goes to `junior-engineer`: the card follows an existing pattern and its Decisions pin everything. `senior` goes to `senior-engineer`: cards that create structure later cards build on or need judgment the card can't pin. Setup cards are `senior`. The user confirms Tiers at phase review.
+- `main` is implemented inline by `/pull-work`: propose it only for every non-setup card of a `small`-lane plan and, in the `standard` lane, a `fix` card whose planned change is one line in one product file.
 - Mark each card `Review: required - <criterion>` or `Review: none`. A card is critical, and gets code review once the phase's gate passes, when it:
   - touches security, secrets, authentication, or permissions
   - performs destructive work: overwrites or deletes files, runs git operations, migrates data
   - crosses a trust boundary: parses untrusted input, spawns processes, makes network calls
   - creates a shared structure later cards build on
   - changes a public interface or a persisted format
-  When the plan's mutation testing is unsupported, every `main` card is also `Review: required - no mutation gate`, because review is then the only check on the code beyond the tests. The user confirms the flags with the tiers.
+  When the plan's mutation testing is unsupported, every `senior` and `main` card is also `Review: required - no mutation gate`, because review is then the only check on the code beyond the tests. The user confirms the flags with the tiers.
 
 ## ADR Gate
 
@@ -167,6 +172,7 @@ Commit at every transition, without asking: an approval or a completed mode is t
 | then | none; `plan.md` records that commit as `Tests locked` | `docs(<slug>): start PNN` |
 | Phase Review approved (small lane) | the reviewed cards' `Acceptance tests`; there is no lock | `test(<slug>): add PNN acceptance tests` |
 | setup Card built | the card's `Files` | `build(<slug>): <slice name>` |
+| setup Card blocked | none | `docs(<slug>): block SNN` |
 | Reconcile | none | `docs(<slug>): reconcile spec` |
 | Defect | none | `docs(<slug>): plan fix PNN` |
 

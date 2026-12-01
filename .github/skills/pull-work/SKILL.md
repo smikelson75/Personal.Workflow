@@ -59,15 +59,24 @@ One card at a time per implementer; never fold several cards into one pass. For 
 2. Run the card's Pre-Dispatch Check (PHASE-FORMAT). On a miss, set the slice `blocked`.
 3. Materialize the `Done when` command (PHASE-FORMAT) and set the slice `in progress`.
 4. Route by `Tier`:
-   - `delegate`: send the card verbatim to `coder`, adding only the materialized command. `delegate` cards whose `Files` don't overlap run in parallel.
-   - `main`: implement it yourself in this session, under the rules in `.github/agents/coder.agent.md`.
-5. Verify with commands: rerun the materialized command (exit 0 with the expected test count), and run `git diff --exit-code <Tests locked> -- <Oracle>` to catch locked-test edits made through a shell. Any failure is a stop (below).
-6. For a passing `delegate` card, run `node .github/skills/pull-work/scripts/fixture-leak.mjs --spec <spec> --tests <card's Acceptance tests> --src <card's Files>`. Exit 1 sets the card's `Review` to `required - test literal in product code`; the slice still completes.
+   - `junior`: send the card verbatim to `junior-engineer`, adding only the materialized command. A card with the former value `delegate` is a `junior` card; edit no phase file.
+   - `senior`: send the card verbatim to `senior-engineer`, adding only the materialized command. `junior` and `senior` cards whose `Files` don't overlap run in parallel.
+   - `main`: implement it inline in this session, with no engineer agent, under the rules in `.github/agents/junior-engineer.agent.md`. Never implement a `junior` or `senior` card inline.
+5. Verify with commands after every card: rerun the materialized `Done when` command (exit 0 with the expected test count), run `git diff --exit-code <Tests locked> -- <Oracle>` (`HEAD` in the `small` lane), and run `node .github/skills/pull-work/scripts/card-check.mjs <slug> <SNN>`. Any failure is a stop (Escalation).
+6. For a passing `junior` or `senior` card, run `node .github/skills/pull-work/scripts/fixture-leak.mjs --spec <spec> --tests <card's Acceptance tests> --src <card's Files>`. Exit 1 sets the card's `Review` to `required - test literal in product code`; the slice still completes.
 7. Set the slice `completed`, recompute `Next`, and commit.
 
-A `coder` stop climbs one rung at a time: first you take the card over once as `main`, then set the slice `blocked` so `/work-planner` runs Revise, and the user only through Escalate Only. An oracle change found in step 5 is restored to `Tests locked` and counts as a stop.
-
 When a `Scope: fixture` card is `planned`, set `Next: fixture repair SNN` for the lowest such card before dispatching slices that wait on it. When nothing is `ready` or `in progress` and other `planned` cards remain, set `Next: phase review PNN`. When every slice is `completed`, set the phase `gating` and `Next: gate PNN`.
+
+## Escalation
+
+A stop is an agent stop, a failed check in Dispatch step 5, or an out-of-`Files` edit. An Oracle change counts as a stop.
+
+- Junior stop: run `node .github/skills/pull-work/scripts/card-check.mjs <slug> <SNN> --revert`, then dispatch the card once to `senior-engineer` with `junior-engineer`'s stop report. The `Tier` line stays; the brief names the escalation. A pass completes the slice normally.
+- Senior stop (a `senior` card, or an escalated card's `senior-engineer` dispatch): do a read-only once-over of the card, the stop reports, and `git diff`, editing no product file; run `card-check.mjs <slug> <SNN> --revert`; write `- **Diagnosis:**` on the card; set it `blocked` and `Next: blocked SNN`; commit; end with `Continue: run /work-planner <slug> in a fresh Conversation.`
+- Main stop: run `card-check.mjs <slug> <SNN> --revert` and follow the Senior stop path with no agent dispatch.
+- Outside cause: when the cause is a missing tool, network, credential, or permission, or an Escalate Only item, the brief names the cause and what the Developer must do; an Escalate Only item asks its one question. The card still ends `blocked` with the tree clean.
+- Limit: no card is dispatched more than twice in one run, a stop never reverts another card's `Files`, and this session never implements a `junior` or `senior` card's code.
 
 ## Fixture Repair (`Next: fixture repair SNN`)
 
