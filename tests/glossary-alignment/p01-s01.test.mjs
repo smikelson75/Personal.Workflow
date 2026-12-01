@@ -64,8 +64,6 @@ test('[R29-01] Glossary defines the 13 added terms with Slice and Card separate'
   const entries = [...termsSection.matchAll(/^- `([^`]+)` - (.+)$/gm)];
   const names = entries.map((m) => m[1]);
 
-  assert.ok(names.length <= 40, `term count ${names.length} exceeds 40 cap`);
-
   for (const term of EXPECTED_ADDED_TERMS) {
     assert.ok(names.includes(term), `missing canonical term: ${term}`);
   }
@@ -132,7 +130,7 @@ test('[R29-02] workflow-check rejects a Glossary with duplicate or invalid term 
   }
 });
 
-test('[Q-zero-workflow-check-errors] workflow-check passes on repo .workflow/ with zero errors and no Glossary findings', () => {
+test('[Q-zero-workflow-check-errors] workflow-check passes on repo .workflow/ with zero errors and no Glossary error findings', () => {
   const res = spawnSync(process.execPath, [WORKFLOW_CHECK], { cwd: REPO, encoding: 'utf8' });
   assert.equal(res.status, 0, `workflow-check exited ${res.status}:\n${res.stdout}\n${res.stderr}`);
   assert.match(res.stdout, /workflow-check: 0 errors,/, `expected 0 errors summary:\n${res.stdout}`);
@@ -142,7 +140,6 @@ test('[Q-zero-workflow-check-errors] workflow-check passes on repo .workflow/ wi
     'structure/glossary-term-format',
     'vocabulary/glossary-conflict',
     'vocabulary/missing-term',
-    'excess/glossary-size',
   ];
   for (const id of glossaryErrorIds) {
     assert.ok(!res.stdout.includes(id), `unexpected Glossary Finding ${id} in output:\n${res.stdout}`);

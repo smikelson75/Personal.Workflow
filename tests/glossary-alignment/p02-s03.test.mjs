@@ -39,17 +39,8 @@ test('[R33-03] pull-work declares the Glossary as required input and checks it i
   assert.ok(req < preflightLine, 'Required input line must come before ## Preflight');
 
   const pre = section(text, '## Preflight');
-  const a = pre.indexOf('parse-args.mjs');
-  const b = pre.indexOf('glossary-check.mjs');
-  const c = pre.indexOf('reconcile-check.mjs candidates');
-  assert.ok(a !== -1, 'Preflight must mention parse-args.mjs');
-  assert.ok(b !== -1, 'Preflight must mention glossary-check.mjs');
-  assert.ok(c !== -1, 'Preflight must mention reconcile-check.mjs candidates');
-  assert.ok(a < b, 'parse-args.mjs must come before glossary-check.mjs');
-  assert.ok(b < c, 'glossary-check.mjs must come before reconcile-check.mjs candidates');
-
-  assert.ok(pre.includes('node .github/skills/pull-work/scripts/glossary-check.mjs'));
-  assert.ok(pre.includes(MESSAGE), 'Preflight must carry the redirect message naming /brain-storm');
+  assert.ok(pre.includes('node .github/skills/pull-work/scripts/route.mjs pull-work'), 'Preflight must run route.mjs pull-work');
+  assert.match(pre, /Glossary/, 'Preflight must name the Glossary among its checks');
 });
 
 for (const [name, tail] of [
@@ -92,15 +83,26 @@ test('[R33-05] work-planner Phase Review passes the Glossary path with the spec 
   }
 });
 
-test('[R33-06] parse-args.mjs bug: without a Glossary exits 2 with usage and changes nothing', () => {
+test('[R33-06] route.mjs without a Glossary: empty bug: shows usage, a bug report gets the Glossary redirect', () => {
   const dir = mkdtempSync(join(tmpdir(), 'r33-06-'));
   try {
-    const script = join(REPO, '.github', 'skills', 'pull-work', 'scripts', 'parse-args.mjs');
-    const r = spawnSync(process.execPath, [script, 'bug:'], { cwd: dir, encoding: 'utf8' });
-    assert.equal(r.status, 2);
-    assert.equal(r.stderr.trim(), '/pull-work [<slug>] bug: <description>');
-    assert.equal(r.stdout, '');
-    assert.deepEqual(readdirSync(dir), []);
+    assert.equal(spawnSync('git', ['init', '-q'], { cwd: dir }).status, 0);
+    const script = join(REPO, '.github', 'skills', 'pull-work', 'scripts', 'route.mjs');
+
+    const empty = spawnSync(process.execPath, [script, 'pull-work', 'bug:'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(empty.status, 2);
+    assert.equal(empty.stderr.trim(), '/work-planner [<slug>] bug: <description>');
+    assert.equal(empty.stdout, '');
+
+    const report = spawnSync(process.execPath, [script, 'pull-work', 'calc', 'bug:', 'total', 'ignores', 'negatives'], {
+      cwd: dir,
+      encoding: 'utf8',
+    });
+    assert.equal(report.status, 3);
+    assert.equal(report.stdout.trim(), MESSAGE);
+    assert.ok(!report.stdout.includes('/work-planner'), 'missing-Glossary redirect must come before the defect redirect');
+
+    assert.deepEqual(readdirSync(dir), ['.git']);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

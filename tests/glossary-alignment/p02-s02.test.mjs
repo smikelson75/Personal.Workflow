@@ -116,7 +116,8 @@ test('[R32-03] setup-card markers stay and Card terminology replaces slice card 
   for (const f of [
     '.github/skills/work-planner/SKILL.md',
     '.github/skills/pull-work/SKILL.md',
-    '.github/agents/coder.agent.md',
+    '.github/agents/junior-engineer.agent.md',
+    '.github/agents/senior-engineer.agent.md',
   ]) {
     const text = read(f);
     assert.match(text, /\bCard\b/, `${f}: must contain the word Card`);

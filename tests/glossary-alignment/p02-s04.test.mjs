@@ -43,11 +43,13 @@ test('[R34-02] repo-scout declares an optional Glossary input that never blocks'
   );
 });
 
-test('[R34-03] coder stays closed-world: no language.md or glossary mention', () => {
-  const text = read('.github', 'agents', 'coder.agent.md');
-  assert.doesNotMatch(text, /language\.md/i);
-  assert.doesNotMatch(text, /glossary/i);
-});
+for (const name of ['junior-engineer', 'senior-engineer']) {
+  test(`[R34-03] ${name} stays closed-world: no language.md or glossary mention`, () => {
+    const text = read('.github', 'agents', `${name}.agent.md`);
+    assert.doesNotMatch(text, /language\.md/i);
+    assert.doesNotMatch(text, /glossary/i);
+  });
+}
 
 test('[Q-suite-preservation] the three existing acceptance suites pass together', () => {
   const dirs = [
