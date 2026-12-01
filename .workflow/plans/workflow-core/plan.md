@@ -2,10 +2,10 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: plan P06
-- Tests locked: `e0ab151`
+- Next: P06 S01, S02, S03
+- Tests locked: `ecf85f9`
 - Oracle: `.github/tools/workflow-core/tests`
-- Phase base: `31c8822`
+- Phase base: `ecf85f9`
 - Reconciled: `b343bf7`
 
 ## Current state
@@ -38,11 +38,23 @@
 | P03 | Reconcile, defects, pair coverage | completed | R20, R21, R16, R23, Q-clean-handoff, Q-checkpoint-cost | [phase-03](phase-03.md) |
 | P04 | AGENTS.md allow-list (spec reconcile) | completed | R22 (allow-list only) | [phase-04](phase-04.md) |
 | P05 | Command split: `/work-planner` plans, `/pull-work` executes | completed | R92, R93, R94, R95 (commit row), R13, R20, R21, R23 (Checkpoint location), Q-redirect-cost, Q-clean-handoff (`/work-planner`) | [phase-05](phase-05.md) |
-| P06 | Three Tiers, engineer agents, escalation ladder | planned | R95, R96, R97, R98, R99, R17 (`senior`), R22 (never-ask list), Q-no-cold-start | |
+| P06 | Three Tiers, engineer agents, escalation ladder | in progress | R95, R96, R97, R98, R99, R17 (`senior`), R22 (never-ask list), Q-no-cold-start | [phase-06](phase-06.md) |
 | P07 | Live docs and seamless transition | planned | R100, R101, Q-context-zone | |
 
+## P06 slices
+
+| # | Slice | Status |
+|---|-------|--------|
+| S01 | junior-engineer and senior-engineer agents | ready |
+| S02 | card-check.mjs checks and reverts one Card's changes | ready |
+| S03 | Three Tiers in the phase format and planning rules | ready |
+| S04 | /work-planner builds setup Cards through senior-engineer | ready |
+| S05 | The small lane hands execution to /pull-work | ready |
+| S06 | /pull-work dispatches by three Tiers and checks every return | ready |
+| S07 | Escalation ladder in /pull-work | ready |
+
 ## Carry-forward
-- P06 and later: write each phase Gate traceability line with scenario IDs (or a command that derives them from the phase file); `trace.mjs` matches exact scenario IDs, so the requirement-level list in phase-05's Gate line fails as written.
-- P06: rewrite `[R22-04]` (`p01-s03.test.mjs`), which names `coder`, through a `test-fix` Card with `Scope: assertion`; create `junior-engineer.agent.md` and `senior-engineer.agent.md` without deleting `coder.agent.md`.
+- P07: write the phase Gate traceability line with scenario IDs (or a command that derives them from the phase file); `trace.mjs` matches exact scenario IDs, so the requirement-level list in phase-05's Gate line fails as written.
+- P07: rewrite `[R22-04]` (`p01-s03.test.mjs`), which names `coder`, through a `test-fix` Card with `Scope: assertion` in the phase that deletes `coder.agent.md`; P06 S01 adds `[R22-05]` for the new agents, and rewriting `[R22-04]` before they exist would fail a completed scenario at every P06 Pre-Dispatch Check.
 - P07: plan only once `glossary-alignment` and `home-repo-workflow` show `Reconciled` at or after `b343bf7`; its last gate runs every acceptance suite in the repository (R100 "full acceptance suite"), including `tests/`.
 - P07: Q-context-zone is observational (read from Conversation Logs, not a Gate); present it at Phase Review as not expressible.
