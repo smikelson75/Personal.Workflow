@@ -4,14 +4,14 @@
 - Lane: standard
 - Next: phase review P07
 - Tests locked: `a2b1dc4`
-- Oracle: `.github/tools/workflow-core/tests`, `tests/acceptance/p01-s01.test.mjs`, `tests/acceptance/p01-s02.test.mjs`, `tests/acceptance/p01-s03.test.mjs`, `tests/home-repo-workflow/p04-s03.test.mjs`
+- Oracle: `.github/tools/workflow-core/tests`
 - Phase base: `3c5328c`
 - Reconciled: `b343bf7`
 
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies); the product is markdown skills and agents under `.github/` plus small Node scripts. `C` = `.github/tools/workflow-core`.
 - harness: `node --test --test-reporter=tap ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/**/*.test.mjs"` (every acceptance suite in the repository, 187 files, ~110s) - drives skill text and scripts through `C/support/harness.mjs`; runs
-- suite baseline: 1078 of 1080 pass; failing `[R42-05] helpers run from the Home Repo operate on the Project Repo only and write nothing` (fixture copies one Session; the Glossary now names two more - P07 S03) and `[R47-03] README shows launch by full path, launch version, and a wf PowerShell function forwarding all arguments by path` (README renamed `wf` to `pwf` in `a760c8f`; home-repo-workflow R41 names `wf` - P07 S08)
+- suite baseline: 1078 of 1080 pass; failing `[R42-05] helpers run from the Home Repo operate on the Project Repo only and write nothing` (fixture copies one Session; the Glossary now names two more - owned by home-repo-workflow) and `[R47-03] README shows launch by full path, launch version, and a wf PowerShell function forwarding all arguments by path` (README renamed `wf` to `pwf` in `a760c8f`; home-repo-workflow R41 names `wf` - owned by home-repo-workflow)
 - mutation: unsupported for node - no mutation Language Add-on installed
 - in place: six skills (adr-writer, behavior-spec, brain-storm, conventional-commit, pull-work, work-planner), agents `coder`, `junior-engineer`, `senior-engineer`, `planner`, `repo-scout`, `test-author`, `test-reviewer`, `code-review`, `skill-reviewer`, locked-tests hook, `.github/user-interaction.md`, `workflow-check`; `pull-work/scripts/` holds `route.mjs` (the one Preflight for `/work-planner` and `/pull-work`: arguments, Glossary, plan selection, planning-due redirect, clean-tree check via `git status --porcelain -z`, mode), `parse-args.mjs --command <work-planner|pull-work>`, `glossary-check.mjs`, `reconcile-check.mjs`, `plan-check.mjs`, `fixture-leak.mjs`, `card-check.mjs <slug> <SNN> [--revert]` (reports a Card's changes outside its `Files` or on the Oracle, counting both paths of a rename, and reverts them without touching other running Cards); `work-planner/scripts/mutation-addon.mjs`; `C/scripts/trace.mjs` honors Known Failures and takes scenario IDs, not requirement IDs; `work-planner` runs every planning mode (Plan, Phase Review, Revise, Reconcile, Defect, Setup Build), owns the planning commit rows, builds setup Cards through `senior-engineer` with one retry, and ends with `Continue: run /pull-work <slug> in a fresh Conversation.`; `planner` hands back with `Continue: run /work-planner <slug> in the main session.`; `pull-work` runs only Dispatch, Fixture Repair, Gate, Review, and Triage, dispatches `junior` Cards to `junior-engineer` and `senior` Cards to `senior-engineer`, implements `main` Cards inline, checks every return with `Done when`, the Oracle diff, and `card-check.mjs`, climbs a stop `junior` -> `senior` -> `blocked` (`## Escalation`), and hands planning back with `Continue: run /work-planner <slug> in a fresh Conversation.`; Tier values are `junior`, `senior`, and `main`; the former value `delegate` runs as `junior`
 - gap to spec: R100, R101, Q-context-zone-observational-not-a-gate
@@ -26,7 +26,7 @@
 - plan header gains a `Reconciled` line holding a commit sha (R20); phase-header `Known failures` entries are written `` `<test title>` - owner PNN `` (R14).
 - phase files written by this plan use the Tier values `junior`, `senior`, and `main` that P06 shipped; P01-P06 cards keep `delegate`, which runs as `junior`.
 - `coder.agent.md` is deleted in P07 S04; no locked test of the `glossary-alignment` or `home-repo-workflow` plans reads it (both reconciled at or after `b343bf7`), and workflow-core's `[R22-04]` is rewritten first by S01.
-- the companion workflow-check spec's rules are planned in the workflow-check plan; this plan does not edit other plans' files. P07 rewrites locked tests other plans wrote (`tests/acceptance/p01-s0[1-3].test.mjs`, `tests/home-repo-workflow/p04-s03.test.mjs`) only because R100's "full acceptance suite passes" needs them; those paths join this plan's Oracle.
+- the companion workflow-check spec's rules are planned in the workflow-check plan; this plan does not edit other plans' files or their locked tests (the locked-tests hook enforces each plan's own lock). P07's full-suite Gate (R100) therefore waits on three fixes owned elsewhere, listed in phase-07's Gate: the `calc-repl-walkthroughs` spec still pins `/pull-work calc-repl bug:`, and `home-repo-workflow` owns `[R42-05]` and `[R47-03]`.
 - cards that share a file depend on each other and never run in parallel.
 
 ## Phases
@@ -46,11 +46,7 @@
 | # | Slice | Status |
 |---|-------|--------|
 | S01 | [R22-04] stops naming coder | planned |
-| S02 | Walkthrough tests expect the /work-planner defect command | planned |
-| S03 | [R42-05] fixture carries the Sessions its Glossary names | planned |
-| S04 | Retire the coder agent | planned |
-| S05 | Workflow Core skill docs name the engineers | planned |
-| S06 | Root README and walkthroughs name the engineers | planned |
-| S07 | Walkthroughs report defects through /work-planner | planned |
-| S08 | README short command matches the spec | planned |
-| S09 | Seamless transition holds | planned |
+| S02 | Retire the coder agent | planned |
+| S03 | Workflow Core skill docs name the engineers | planned |
+| S04 | Root README and walkthroughs name the engineers | planned |
+| S05 | Seamless transition holds | planned |
