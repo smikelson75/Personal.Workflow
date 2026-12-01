@@ -2,7 +2,7 @@
 
 - Spec: [glossary-alignment-spec.md](../../specs/glossary-alignment-spec.md)
 - Lane: standard
-- Next: gate P04
+- Next: done
 - Tests locked: `74275ae`
 - Oracle: `tests/glossary-alignment`
 - Phase base: `74275ae`
@@ -28,11 +28,4 @@
 | P01 | Glossary, language-addons rename, and walkthrough alignment | completed | R29, R30, R31, Q-zero-workflow-check-errors, Q-zero-stale-language-skills-references | [phase-01](phase-01.md) |
 | P02 | Workflow Core prose and Glossary contracts | completed | R32, R33, R34, Q-zero-vocabulary-drift, Q-suite-preservation | [phase-02](phase-02.md) |
 | P03 | Reconcile Glossary count and Session immutability tests | completed | R29 (term count only), R30 (Session immutability only) | [phase-03](phase-03.md) |
-| P04 | Reconcile Glossary size warning, engineer agents, and route.mjs Preflight | in progress | R29, R32, R33, R34, Q-zero-workflow-check-errors (locked assertions only) | [phase-04](phase-04.md) |
-
-## P04 slices
-
-| # | Slice | Status |
-|---|-------|--------|
-| S01 | Drop the Glossary cap and allow warning Findings | completed |
-| S02 | Engineer agents and route.mjs Preflight in the contract tests | completed |
+| P04 | Reconcile Glossary size warning, engineer agents, and route.mjs Preflight | completed | R29, R32, R33, R34, Q-zero-workflow-check-errors (locked assertions only) | [phase-04](phase-04.md) |
