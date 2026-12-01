@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
 
-const AGENTS = ['coder', 'planner', 'repo-scout', 'test-author', 'test-reviewer', 'code-review', 'skill-reviewer'];
+const AGENTS = ['junior-engineer', 'senior-engineer', 'planner', 'repo-scout', 'test-author', 'test-reviewer', 'code-review', 'skill-reviewer'];
 
 const COPILOT_TO_CLAUDE = {
   read: ['Read'],
@@ -17,7 +17,8 @@ const COPILOT_TO_CLAUDE = {
 };
 
 const COPILOT_NAMES = {
-  coder: ['read', 'search', 'edit', 'execute'],
+  'junior-engineer': ['read', 'search', 'edit', 'execute'],
+  'senior-engineer': ['read', 'search', 'edit', 'execute'],
   planner: ['read', 'search', 'edit', 'execute', 'agent', 'todo'],
   'repo-scout': ['read', 'search', 'execute'],
   'test-author': ['read', 'search', 'edit', 'execute'],
@@ -86,7 +87,7 @@ test('[R43-02] code-review is read-only and its body states the finding classes 
   assert.match(body, /`none`/);
 });
 
-test('[R43-03] the Update Script installs seven agent files per form: Copilot equals source, Claude keeps the body with a Claude model alias', () => {
+test('[R43-03] the Update Script installs one agent file per source agent per form: Copilot equals source, Claude keeps the body with a Claude model alias', () => {
   const repo = tempRepo();
   try {
     const home = realpathSync.native(repo.dir);
@@ -97,10 +98,15 @@ test('[R43-03] the Update Script installs seven agent files per form: Copilot eq
     assert.equal(res.status, 0, `${res.stdout}\n${res.stderr}`);
     const dir = join(home, '.claude', 'agents');
     assert.ok(existsSync(dir), '.claude/agents missing');
-    const expected = AGENTS.map((n) => `${n}.agent.md`).sort();
+    const expected = readdirSync(join(repoRoot, '.github', 'agents'))
+      .filter((f) => f.endsWith('.agent.md'))
+      .sort();
+    for (const name of AGENTS) {
+      assert.ok(expected.includes(`${name}.agent.md`), `${name}.agent.md missing from source agents`);
+    }
     assert.deepEqual(readdirSync(dir).sort(), expected);
     const stripFront = (t) => t.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
-    for (const name of AGENTS) {
+    for (const name of expected.map((f) => f.replace(/\.agent\.md$/, ''))) {
       const source = readText(agentPath(name));
       const copilot = readText(join(home, '.github', 'agents', `${name}.agent.md`));
       assert.equal(copilot, source, `${name}: Copilot form differs from source`);
