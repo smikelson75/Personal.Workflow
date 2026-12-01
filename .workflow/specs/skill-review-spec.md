@@ -1,13 +1,13 @@
 # Behavior Spec - Skill Review
 
 ## Sources
-- Sessions: `context-2026-11-30-2123.md` (amends `context-2026-11-28-2052.md`), `context-2026-11-28-2052.md` (amends `context-2026-11-28-1748.md`, which amends `context-2026-11-26-1519.md`)
-- Background: `.workflow/incubations/skill-review-depth.md`, `.workflow/incubations/session-review.md` (both graduated)
+- Sessions: `context-2026-12-01-0907.md` (amends `context-2026-11-30-2123.md`), `context-2026-11-30-2123.md` (amends `context-2026-11-28-2052.md`), `context-2026-11-28-2052.md` (amends `context-2026-11-28-1748.md`, which amends `context-2026-11-26-1519.md`)
+- Background: `.workflow/incubations/skill-review-depth.md`, `.workflow/incubations/session-review.md`, `.workflow/incubations/skill-review-log-record-drift.md` (all graduated)
 - Language: `.workflow/language.md`
 - Companion specs: [home-repo-workflow-spec.md](home-repo-workflow-spec.md) (Home layout, Update Script, workflow version), [workflow-check-spec.md](workflow-check-spec.md), [workflow-core-spec.md](workflow-core-spec.md)
 
 ## Target Outcome
-- once v1 is done, the Developer runs `/skill-review <skill>` in any Home-layout Project Repo, picks one Conversation from two short readable lists, a random option, or a targeted search, and a fresh reviewer reads that whole Conversation against the skill's rules at its version. The reviewer records each behavior that likely leads to a bad outcome as an `Observation`, rates each bad outcome with an `Impact`, and traces it to one or more `Cause` records. After a bundled Recheck and the Observation Review, the run writes a new dated STE Executive Summary, updates the Review Record and its readable view, and marks the Conversation `deep`. A `Cause` is confirmed at its first Critical `Observation` or at 2 `Observation` records. In `Personal.Workflow`, `/fix-cause` offers the confirmed `Cause` records highest `Impact` first, each with a confidence score and tradeoffs, applies the ones the Developer picks, one commit each, installs them, and can undo one. Later Deep Reviews report each fixed `Cause` as improved or unchanged through their Recheck. Each pick list and Executive Summary shows the Model Settings the Conversation ran on, so the Developer can weigh each `Observation` against them; the reviewer never sees them.
+- once v1 is done, the Developer runs `/skill-review <skill>` in any Home-layout Project Repo, picks one Conversation from two short readable lists, a random option, or a targeted search, and a fresh reviewer reads that whole Conversation against the skill's rules at its version. The reviewer records each behavior that likely leads to a bad outcome as an `Observation`, rates each bad outcome with an `Impact`, and traces it to one or more `Cause` records. After a bundled Recheck and the Observation Review, the run writes a new dated STE Executive Summary, updates the Review Record and its readable view, and marks the Conversation `deep`. A `Cause` is confirmed at its first Critical `Observation` or at 2 `Observation` records. In `Personal.Workflow`, `/fix-cause` offers the confirmed `Cause` records highest `Impact` first, each with a confidence score and tradeoffs, applies the ones the Developer picks, one commit each, installs them, and can undo one. Later Deep Reviews report each fixed `Cause` as improved or unchanged through their Recheck. Each pick list and Executive Summary shows the Model Settings the Conversation ran on, so the Developer can weigh each `Observation` against them; the reviewer never sees them. The reviewer also sees the Developer's form answers and interrupts, compactions, and Copilot CLI mode changes. No notice prints during a run: notices and one table of unknown Record Types, with a new flag, end the Executive Summary.
 
 ## Terms Used Here
 - **Home layout**: the run's Harness has `WORKFLOW_HOME` set (started by the Launch Script); otherwise the run is in the copy layout.
@@ -23,7 +23,10 @@
 - **Idle gap**: a gap of more than 15 minutes between two consecutive records of one Conversation Log.
 - **Running Conversation**: the Conversation that runs `/skill-review`, and any Conversation whose last record is less than 15 minutes old when the run starts.
 - **Quote**: text copied from a Conversation Log, at most 25 words, cut with `...` when longer, always shown with its time (`HH:mm:ss`).
-- **Records**: the Executive Summary files, the Review Record, and the Review Record view (`ledger.md`) in the Home Repo.
+- **Records**: the Executive Summary files, the Review Record, the Review Record view (`ledger.md`), and the seen-types file (R109) in the Home Repo.
+- **Developer line**: a line of the reviewer's input that holds the Developer's own words: a typed Developer message, or a form answer (R110). Only Developer lines are quoted as the Developer's words and checked for a correction.
+- **Correction signal**: what makes R74 Triage give a Conversation its reason that the Developer corrected the agent. A Developer line that starts as a correction (such as `No`, `Stop`, `Wrong`) sets it, as a typed message does; a Developer interrupt sets it at once (R111).
+- **Active mode**: the Copilot CLI mode in effect at a record: the new mode of the last `session.mode_changed` record before it in the Conversation Log; before the first one, that record's old mode; with no such record, `interactive`.
 - **Agent**: `main` for the reviewed Conversation's main session; a subagent by the agent name its Conversation Log records (such as `junior-engineer`), else `subagent`.
 - **Shown Model Setting**: `<model>/<effort>`. `<model>` is the model ID the Conversation Log records, in lowercase, with a leading `claude-` and a trailing date (`-YYYY-MM-DD` or `-YYYYMMDD`) removed, and each `-` between two digits changed to `.`. `<effort>` is the recorded reasoning effort as written (such as `low`, `medium`, `high`, `xhigh`, `max`, or `none`). A missing model or effort shows `unknown`. A record with no model of its own (Claude Code `<synthetic>`) gives no Model Setting. A change of effort alone is a new Model Setting.
 - **In order of first use**: each distinct Model Setting once, in the order it first ran; a Model Setting used again later is not shown again.
@@ -139,7 +142,7 @@
   - The Review Record holds the install records and, for each changed `Cause`, its change commit.
   - A change is installed when an install record's source commit contains that change commit. The install time of the earliest such record starts its chances to recur. A change commit from the R78 Signal Tracker with no install record counts as installed at its commit time.
   - The Review Record view shows a changed `Cause` as `changed, not yet installed` until then, and as `changed, installed <version>` after (`changed, installed at commit time` for an R78 Signal Tracker commit).
-  - Each `/skill-review` run reads the Home Repo's current workflow version. When it matches no install record, the run prints `notice: unrecorded-install: <version>` and no installation state changes.
+  - Each `/skill-review` run reads the Home Repo's current workflow version. When it matches no install record, `## Notices` lists `notice: unrecorded-install: <version>` (R114), and no installation state changes.
 - Examples:
   - Given C08 changed and installed, and 5 later `conventional-commit` Conversations with no Deep Review, when the Review Record view is written, then C08 shows 0 chances to recur.
   - Given C05 committed in `Personal.Workflow` but not installed, when the Review Record view is written, then C05 shows `changed, not yet installed`.
@@ -162,13 +165,14 @@
     - `## Verdict` - `Critical problems`, `High problems`, `Medium problems`, `Low problems`, or `clean`, then at most 3 STE sentences
     - `## Recheck` - one entry per `Cause` asked (R76): ID, Part and Step, answer `seen`, `partial`, or `no`, with its quote, time, and `Ran on:` line (R104) for `seen` and `partial`
     - `## Review Record changes` - each `Observation` recorded, with its ID, `Impact`, and `Cause` IDs; each `Cause` created or changed with state before -> after, `Impact`, `Observation` count, and chances; each Developer change at the Observation Review (`Impact`, `Cause`, match, side, dismiss, reject, Recheck answer), with the Developer's reason when given; each Handoff reviewed; the `deep` mark
-    - `## Notices` - only when there is a notice (R59, R64, R65, R76)
+    - `## Notices` - only when there is a notice (R114)
+    - `## Unknown Record Types` - always present, always last (R107)
   - A section with nothing in it holds `None.`
   - The Verdict word is set by the highest `Impact` in What went wrong; it is `clean` when What went wrong holds `None.`
   - The four blind sections (What went wrong, What went well, Not checked, Verdict) are the locked report (R76), word for word, apart from the `Ran on:` lines added after the lock (R105). A Developer change to an `Impact` or a `Cause` shows only under `## Review Record changes`.
   - Every run that writes an Executive Summary also rewrites the Review Record view from the Review Record. Hand edits to the view are replaced; git history keeps them. The view lists every `Cause` grouped by state in this order: confirmed, changed, watching, improved, dismissed; inside each group, highest `Impact` first, then most `Observation` records, then oldest ID. Each entry shows ID, Part and Step, state, `Impact`, `question gap` with its Area when it is one, its `Observation` IDs and count, chances to recur, outcome, the `Fix type:` line when confirmed, the change commit and offered confidence score (R69) when changed, and its STE description. Requirements misses with no `Cause` follow, grouped by Area. Pending Handoffs follow last.
-  - The STE check measures, outside quotes: each `Change to consider:` sentence, each `Impact` reason, and each R74 or R79 reason has at most 20 words; every other sentence has at most 25 words; each paragraph has at most 6 sentences. It covers the Executive Summary, the Review Record view, and the R69 and R72 statements.
-  - When the check fails, the run rewrites the failing text, at most 3 times, except the locked report, which is never rewritten. When text still fails, the run writes and commits the records, puts `STE check failed: <n> sentences` under `## Notices`, and the Observation Review proposes a Low `Observation` traced to a `Cause` in `skill-review`.
+  - The STE check measures, outside quotes, notice lines, and the R107 table: each `Change to consider:` sentence, each `Impact` reason, and each R74 or R79 reason has at most 20 words; every other sentence has at most 25 words; each paragraph has at most 6 sentences. It covers the Executive Summary, the Review Record view, and the R69 and R72 statements.
+  - When the check fails, the run rewrites the failing text, at most 3 times, except the locked report, which is never rewritten. When text still fails, the run writes and commits the records, puts `notice: ste-check-failed: <n> sentences` under `## Notices`, and the Observation Review proposes a Low `Observation` traced to a `Cause` in `skill-review`.
 - Examples:
   - Given an approved Deep Review with 2 proposed `Observation` records, 1 Recheck answer, and S5 marked `deep`, when the Executive Summary is written, then it holds every header line and section above, in order, and passes the STE check.
   - Given What went wrong with one High and one Low entry, when the Executive Summary is written, then the High entry is `W1` and the Verdict starts with `High problems`.
@@ -179,7 +183,7 @@
 
 ### R61 - Review Record
 - Rules:
-  - One Review Record in the Home Repo, in a fixed layout for agents (not STE), holds Depth marks, Handoffs and their states, `Observation` records with their bad outcomes, `Impact`, Area, traced `Cause` IDs, and `Change to consider:` sentence when they have one, `Cause` records with state, `Impact`, counts, chances, outcome, change commit, and offered confidence score, install records, the agent and Model Setting pairs of each `Observation` and the agents and Model Settings of each reviewed Conversation (R106), and the next free `O<nn>` and `C<nn>` IDs.
+  - One Review Record in the Home Repo, in a fixed layout for agents (not STE), holds Depth marks, Handoffs and their states, `Observation` records with their bad outcomes, `Impact`, Area, traced `Cause` IDs, and `Change to consider:` sentence when they have one, `Cause` records with state, `Impact`, counts, chances, outcome, change commit, and offered confidence score, install records, the agent and Model Setting pairs of each `Observation`, with the active mode for Copilot CLI (R113), and the agents and Model Settings of each reviewed Conversation (R106), and the next free `O<nn>` and `C<nn>` IDs.
   - A run needs only the Review Record, not earlier Executive Summaries or the Review Record view, to continue all counts, states, and Pools.
 - Failure: see `records-unreadable` in R52.
 - Examples:
@@ -189,7 +193,7 @@
 - Rules:
   - `/skill-review` reads only local Conversation Logs, the Project Repo's `.workflow/` folder and git history, and the local `Personal.Workflow` git history for skill and rule text at a version (R75).
   - Its tools make no network calls; only the Harness's own model traffic uses the network.
-  - It writes only the records in the Home Repo, and it commits only those paths there with `docs(skill-review): review <skill> in <Project Repo folder name>`.
+  - It writes only the records (Executive Summary, Review Record, view, seen-types file) in the Home Repo, and it commits only those paths there with `docs(skill-review): review <skill> in <Project Repo folder name>`.
   - It never changes the Project Repo, any Part, or any other Home Repo file.
 - Examples:
   - Given network access off for everything except the Harness's model traffic, when `/skill-review incubate` runs, then it completes.
@@ -208,13 +212,17 @@
   - Given a fixture Conversation Log that holds `sk-test-9f8e7d6c5b4a`, when an approved run ends, then that string is in no record and no Home Repo commit. (failure)
   - Given an `Observation` with a 40-word quote, when it is written, then the Executive Summary shows its first 25 words followed by `...`, and the Review Record holds no word of it.
 
-### R65 - Unrecognized or missing Conversation Logs are named
+### R65 - Unknown Record Types are counted, never named line by line
 - Rules:
-  - Each Conversation Log record the run's script does not recognize prints `notice: unknown-record: <Harness> <Conversation ID> line <n>: type "<type>"` and is listed under `## Notices`. The run continues.
-  - When a Harness has no Conversation Log for the Project Repo, the run prints `notice: no-conversation-log: <Harness>` and continues with the other Harness.
+  - A record whose Record Type is `unknown` is never skipped silently: it is counted in its row under `## Unknown Record Types` (R107).
+  - No output, notice, or record names it by Conversation ID or line. The run continues, and the rest of its Conversation Log is read.
+  - The reviewer is not shown an `unknown` record (R75): its content is not understood, so it cannot be checked for Model Settings (R105).
+  - A record's Record Type is its `type` value. A known `type` with an unrecognized subtype (such as a Claude Code `system` record with a new `subtype`) is not an `unknown` Record Type.
+  - A line that is not a JSON object with a text `type` counts as Record Type `(unreadable)`. A log's last line that has no line end yet is still being written and is skipped.
 - Examples:
-  - Given a fixture Claude Code Conversation Log with a record of type `thinking_v9` at line 12, when `/skill-review` runs, then it prints `notice: unknown-record: Claude Code <id> line 12: type "thinking_v9"`.
-  - Given no Claude Code Conversation Log for the Project Repo, when `/skill-review incubate` runs, then it prints `notice: no-conversation-log: Claude Code` and the Pool holds Copilot CLI Conversations only.
+  - Given a fixture Claude Code Conversation Log with a record of type `thinking_v9` at line 12, when the run's Executive Summary is written, then `## Unknown Record Types` has a `Claude Code` row for `thinking_v9`, and no output or record holds `line 12`.
+  - Given a fixture Copilot CLI log with a line `{not json` followed by a line end, when the run ends, then a `Copilot CLI` row for `(unreadable)` counts it. (failure)
+  - Given a running Conversation whose last line is `{"type":"assi` with no line end, when the run scans it, then that line is in no row.
 
 ### R66 - pull-work suggests a review
 - Rules:
@@ -340,7 +348,7 @@
 
 ### R75 - The Deep Review
 - Rules:
-  - A fresh reviewer, with nothing else in its context, receives: every record of the picked Conversation and of its subagents; the skill's text and `.github/user-interaction.md` at the version the Conversation started with; each Handoff artifact per R55; the R81 and R82 `Impact` rules; and the Harness name.
+  - A fresh reviewer, with nothing else in its context, receives: every record of the picked Conversation and of its subagents, except `ignore` and `unknown` records (R108, R65), compaction summary text (R112), and Model Settings (R105), with `use` records shown per R110-R113; the skill's text and `.github/user-interaction.md` at the version the Conversation started with; each Handoff artifact per R55; the R81 and R82 `Impact` rules; and the Harness name.
   - The reviewer does not receive the Review Record, the view, any Executive Summary, any hand review, the list or reason it was picked from, an R79 statement, or any Model Setting (R105).
   - The reviewer reads every record, including records of more than 2,000 characters, in full.
   - Each proposed `Observation` records one behavior, its bad outcomes with `Impact` and reason (R81), and one or more `Cause` records, each named by Part, Step, and one STE sentence. A requirements miss names Area values in place of a `Cause` (R83). No `Observation` says its `Cause` is not visible.
@@ -360,12 +368,12 @@
   - When more than 10 `Cause` records qualify, the question asks about 10: changed ones first, then watching ones by highest `Impact`, then most `Observation` records, then oldest ID. `## Not checked` names the rest.
   - Each answer is `seen` or `partial` with a quote, its time, and the bad outcome with `Impact` and reason (R81), or `no`.
   - A `seen` or `partial` answer proposes an `Observation` traced to that `Cause`, subject to R58's one-per-Deep-Review rule.
-  - The run looks up every quote in the Conversation Log at its stated time. A quote not found prints `notice: quote-not-found: <W<n> or C<nn>> <time>`, and a Recheck answer whose quote is not found counts as `no` unless the Developer changes it at the Observation Review.
+  - The run looks up every quote in the Conversation Log at its stated time. A quote not found is listed as `notice: quote-not-found: <W<n> or C<nn>> <time>` under `## Notices` of the draft and the written Executive Summary (R114), and a Recheck answer whose quote is not found counts as `no` unless the Developer changes it at the Observation Review.
   - When no `Cause` qualifies, no Recheck is asked and `## Recheck` holds `None.`
 - Examples:
   - Given `incubate` with C10 and C12 watching and C11 confirmed, when the Recheck runs, then it asks about C10 and C12 as two items, and the Executive Summary shows an answer for each.
   - Given a locked report, when the Executive Summary is written after Recheck and follow-up questions, then its four blind sections, without their `Ran on:` lines, equal the locked report word for word.
-  - Given a Recheck answer for C12 quoting text found nowhere in the Conversation Log, when the Observation Review shows, then C12's answer reads `no` with `notice: quote-not-found: C12 <time>`. (failure)
+  - Given a Recheck answer for C12 quoting text found nowhere in the Conversation Log, when the Observation Review shows, then C12's answer reads `no`, and the draft Executive Summary's `## Notices` lists `notice: quote-not-found: C12 <time>`. (failure)
 
 ### R77 - Observation Review
 - Rules:
@@ -483,7 +491,7 @@
 
 ### R102 - Pick lists shown as plain text
 - Rules:
-  - The run shows the R74 lists and the R79 candidates in its own message as plain text, every line as the run's script printed it, in printed order: numbers, reasons and `Why:` lines, quotes, `models:` fields, `(also <n>)`, `R`, R80 lines, and notices printed with them. No line is removed, merged, reordered, or reworded.
+  - The run shows the R74 lists and the R79 candidates in its own message as plain text, every line as the run's script printed it, in printed order: numbers, reasons and `Why:` lines, quotes, `models:` fields, `(also <n>)`, `R`, R80 lines, and the R114 missing-log lines. No line is removed, merged, reordered, or reworded.
   - The message then ends with one plain question, exactly `Which Conversation? Answer with a number, R, or none.` after R74 lists, or `Which Conversation? Answer with a number or none.` after R79 candidates.
   - Before the Developer answers, the run makes no question-form call (Copilot CLI `ask_user`, Claude Code `AskUserQuestion`) and shows no default, pre-picked, recommended, or suggested entry.
   - When every R79 candidate is `deep` (R80), the candidates show and no question is asked.
@@ -507,11 +515,12 @@
 
 ### R104 - Agent and Model Setting on each Observation
 - Rules:
-  - Each What went wrong entry, and each `seen` or `partial` Recheck answer, has one `Ran on:` line: `<agent> <Model Setting>` for each of its quotes, in quote order, separated by `; `. A pair that repeats is shown once.
+  - Each What went wrong entry, and each `seen` or `partial` Recheck answer, has one `Ran on:` line: `<agent> <Model Setting>` for each of its quotes, followed by ` (<active mode>)` for a Copilot CLI quote (R113), in quote order, separated by `; `. A pair that repeats, with its mode, is shown once.
   - A quote's agent is the agent whose Conversation Log records hold it. Its Model Setting is that of the model reply that holds it; for a quote from a Developer message, tool result, or other record, that agent's next model reply after it, else its last model reply before it.
   - A quote not found at its time (R76) gives `unknown` for its pair; an entry with no quote shows `Ran on: unknown`.
   - An `Observation` that R58 merges from the blind report and a Recheck answer keeps the pairs of both, in time order, without repeats.
 - Examples:
+  - In these examples the Conversation is a Claude Code Conversation; a Copilot CLI pair adds its mode (R113).
   - Given the main session changed from `sonnet-5.5/medium` to `opus-5.5/high` at 10:15:00, when W1 quotes a main reply at 10:20:12, then W1 shows `Ran on: main opus-5.5/high`.
   - Given W2 quotes a Developer message at 10:14:50 and main's next reply, at 10:15:30, ran on `opus-5.5/high`, when W2 is written, then it shows `Ran on: main opus-5.5/high`.
   - Given W3 quotes a `junior-engineer` reply on `haiku-5.5/low` and then a main reply on `opus-5.5/high`, when W3 is written, then it shows `Ran on: junior-engineer haiku-5.5/low; main opus-5.5/high`.
@@ -528,13 +537,118 @@
 
 ### R106 - Model Settings in the Review Record
 - Rules:
-  - On approval, the Review Record keeps each recorded `Observation`'s agent and Model Setting pairs (R104) and the reviewed Conversation's agents and Model Settings (R103), as shown.
+  - On approval, the Review Record keeps each recorded `Observation`'s agent and Model Setting pairs, with the active mode for a Copilot CLI pair (R104, R113), and the reviewed Conversation's agents and Model Settings (R103), as shown.
   - `Observation` records written before this change, including the R78 setup records, get no Model Setting; no run fills them in later.
-  - In v1, the Review Record view, `/fix-cause` (R68-R73), and the `pull-work` suggestion (R66) show no Model Setting.
+  - In v1, the Review Record view, `/fix-cause` (R68-R73), and the `pull-work` suggestion (R66) show no Model Setting and no active mode.
 - Examples:
   - Given an approved run whose W1 shows `Ran on: main opus-5.5/high`, when the records are written, then W1's `Observation` in the Review Record holds `main` and `opus-5.5/high`, and the Conversation's entry holds its `Models:` values.
   - Given the same Review Record with and without Model Settings, when `/fix-cause` runs, then its output is identical.
   - Given a run stopped before approval, when it ends, then the Review Record holds no Model Setting from it. (failure)
+
+### R107 - Unknown Record Types section
+- Rules:
+  - The scan covers every Conversation Log of the Project Repo, in both Harnesses: running, `deep`, and unpooled Conversations, and every skill. It uses no model tokens. The R78 setup scans the Conversation Logs of the Project Repo it runs in.
+  - `## Unknown Record Types` is the last section of the Executive Summary (R60) and of the draft shown at the Observation Review (R77). In setup, it ends the one-time Observation Review (R78).
+  - It is one table, `| Harness | Record Type | Records | Logs | New |`, with one row per Harness and `unknown` Record Type:
+    - `Harness`: `Copilot CLI` or `Claude Code`.
+    - `Record Type`: the `type` value as recorded, in backticks, or `(unreadable)` (R65).
+    - `Records`: the number of records of that Record Type.
+    - `Logs`: the number of Conversation Log files that hold one; a Claude Code subagent file counts as its own file.
+    - `New`: `yes` or `no` (R109).
+  - Row order: `yes` rows first; then `Copilot CLI` before `Claude Code`; then most records; then Record Type in A-Z order.
+  - With no `unknown` Record Type, the section holds `None.`
+- Examples:
+  - Given 3 `bridge-session` records in 2 Claude Code Conversation Logs, one of them outside the Pool, when the Executive Summary is written, then it has one row `| Claude Code | `bridge-session` | 3 | 2 | ... |`.
+  - Given unseen `instruction.update_delivery` (14 records) and seen `session.permission_grants_recorded` (2 records), when the table is written, then the `instruction.update_delivery` row with `yes` comes first.
+  - Given the same Record Type name in both Harnesses, when the table is written, then it has one row for each Harness.
+  - Given no `unknown` Record Type in any Conversation Log, when the Executive Summary is written, then `## Unknown Record Types` holds `None.` and is the last section.
+
+### R108 - Record Type classes
+- Rules:
+  - `ignore` Record Types are shown neither to the reviewer nor in `## Unknown Record Types`: Copilot CLI `system.notification`, `session.binary_asset`, `session.warning`, `session.mode_notice_delivered`, `session.task_complete`, and any already-recognized Record Type that holds neither Developer nor agent text.
+  - `use` Record Types are shown to the reviewer and follow R110-R113: Copilot CLI `abort`, `human_response.recorded`, `session.compaction_start`, `session.compaction_complete`, and `session.mode_changed`, and every other recognized Record Type that holds Developer or agent text, as R75 requires.
+  - Every other Record Type is `unknown`. Among them are Copilot CLI `instruction.update_delivery` and `session.permission_grants_recorded`, and Claude Code `derived-from`, `bridge-session`, `continued-in`, and `data-flow-incomplete`.
+- Examples:
+  - Given one record of each of the 5 listed `ignore` Record Types, when the run ends, then `## Unknown Record Types` has no row for them and the reviewer's input has no line for them.
+  - Given one `instruction.update_delivery` record, when the run ends, then `## Unknown Record Types` has a `Copilot CLI` row for it.
+  - Given one `continued-in` record, when the run ends, then `## Unknown Record Types` has a `Claude Code` row for it.
+
+### R109 - New flag and the seen-types file
+- Rules:
+  - One seen-types file in the Home Repo, separate from the Review Record, holds each Harness and Record Type pair that an approved run listed in `## Unknown Record Types`. It holds no other Conversation Log text.
+  - A row is `New: yes` when its Harness and Record Type pair is not in the file when the run starts; otherwise `no`.
+  - On approval (R77), and on an approved R78 setup, every listed pair is added to the file, and the file is committed with the records. A run stopped before approval leaves the file unchanged.
+  - The file serves every Project Repo on the machine: a pair seen in one Project Repo is `no` in every other.
+  - A pair stays in the file when later runs no longer find it.
+- Failure:
+  - The file is missing -> every row is `yes`; on approval, the file is created.
+  - The file does not match its layout -> the run continues, every row is `yes`, and `## Notices` lists `notice: seen-types-unreadable: <file>`. On approval, the file is written again from this run's rows; git history keeps the earlier file.
+- Examples:
+  - Given `bridge-session` not in the file, when a run in `Personal.Workflow` is approved, then its row is `yes`, and the file then holds `Claude Code` `bridge-session`.
+  - Given that approved run, when a later run in `C:\Projects\Scheduler` finds `bridge-session`, then its row is `no`.
+  - Given a run that shows `bridge-session` as `yes` and is stopped at the Observation Review, when the next run shows it, then it is still `yes`. (failure)
+  - Given a seen-types file holding `{{broken`, when a run starts, then every row is `yes`, `## Notices` lists `notice: seen-types-unreadable`, and the run's Deep Review still starts. (failure)
+
+### R110 - Developer form answers
+- Rules:
+  - A Developer's answer in a question form (Copilot CLI `human_response.recorded`, Claude Code `AskUserQuestion` answer) is a full Developer turn: a Developer line, checked for the correction signal, and quotable as the Developer's words.
+  - The reviewer sees one line per question the form asked, in question order, at the answer's time: `Developer form answer: <answer>`, or `Developer form answer (<header>): <answer>` when the Harness records a short question header.
+  - `<answer>` is the answer as recorded: the text, or the structured content as compact JSON (such as `{"decision":"approve"}`). A Developer note on a selection follows as ` (note: <note>)`.
+  - The correction check reads each answer and note text value, not the JSON keys.
+  - The reviewer sees each answer once: a tool result that only repeats the answer gives no second line.
+  - A form answer is never the opening request of a skill use (R74).
+  - A form the Developer declined gives no form-answer line; its tool result shows as recorded.
+- Examples:
+  - Given a Copilot CLI `human_response.recorded` whose answer is `No, keep the old plan`, when the run reads it, then the reviewer's input holds `Developer form answer:` with that text, the Conversation has the correction signal, and a quote of it is shown as the Developer's words.
+  - Given the same answer to a Claude Code `AskUserQuestion` with header `Plan`, when the run reads it, then the reviewer's input holds `Developer form answer (Plan): No, keep the old plan` once, and the Conversation has the correction signal.
+  - Given one `AskUserQuestion` call with 2 questions answered `Opus` and `Yes`, when the run reads it, then the reviewer sees 2 Developer lines in question order with the same time.
+  - Given a Copilot CLI answer `{"decision":"approve"}`, when the reviewer's input is checked, then it holds `Developer form answer: {"decision":"approve"}`, and no correction signal is set.
+  - Given a skill use whose first Developer line is a form answer and whose first typed message comes later, when its Pool entry shows, then the opening request is the typed message.
+
+### R111 - Developer interrupts
+- Rules:
+  - A Developer interrupt (Copilot CLI `abort` with reason `user_initiated`; Claude Code `[Request interrupted by user]` or `[Request interrupted by user for tool use]`) shows the reviewer one line at its time: `Developer interrupt: the agent's turn ended early.` It sets the correction signal.
+  - A Claude Code interrupt text is not a typed Developer message: it is never the opening request and never quoted as the Developer's words.
+  - A Copilot CLI `abort` with another reason shows `Turn ended early: <reason>.` and sets no correction signal.
+- Examples:
+  - Given a Copilot CLI `abort` with reason `user_initiated` at 10:02:03, when the run reads it, then the reviewer's input holds `Developer interrupt: the agent's turn ended early.` at 10:02:03, and the Conversation has the correction signal.
+  - Given a Claude Code `[Request interrupted by user for tool use]` record, when the run reads it, then the reviewer's input holds the same interrupt line, and the Conversation has the correction signal.
+  - Given a Copilot CLI `abort` with reason `timeout`, when the run reads it, then the reviewer's input holds `Turn ended early: timeout.`, and no correction signal is set.
+
+### R112 - Compactions
+- Rules:
+  - A completed compaction (Copilot CLI `session.compaction_complete`; Claude Code compact boundary, a `system` record with subtype `compact_boundary`) shows the reviewer one line at its time: `Compaction: earlier records left the agent's context here; later re-reads are expected.`
+  - Its summary text is not shown (Copilot CLI summary content; the Claude Code summary record after the boundary). The Claude Code summary record is not a Developer line and never the opening request.
+  - A `session.compaction_start` shows nothing. A start without a later complete gives no line and restarts no count.
+  - A compaction inside a skill use restarts that use's Handoff `artifact-reread` count. The flag shows when 3 or more reads of the artifact fall between two compactions, or between a compaction and the start or end of the use.
+- Examples:
+  - Given 4 reads of a Session in one `behavior-spec` use, with a compaction after the second, when the Handoff check runs, then no `artifact-reread` flag shows.
+  - Given 3 reads after that compaction, when the Handoff check runs, then the `artifact-reread` flag shows.
+  - Given a Claude Code compact boundary followed by a summary record of 1,800 words, when the reviewer's input is checked, then it holds the `Compaction:` line and no word of the summary.
+  - Given a `session.compaction_start` with no complete, and 3 reads after it, when the Handoff check runs, then the `artifact-reread` flag shows.
+
+### R113 - Copilot CLI mode
+- Rules:
+  - A Copilot CLI `session.mode_changed` shows the reviewer one line at its time: `Mode changed: <old mode> -> <new mode>.`
+  - When any record of the Conversation ran in `autopilot` mode, the reviewer's instructions state: in `autopilot` mode, not stopping to ask the Developer is not a rule break by itself.
+  - Each Copilot CLI pair on a `Ran on:` line (R104) shows its quote's active mode, and the Review Record keeps it (R106). A quote not found gives `unknown` for its pair. A Claude Code pair shows no mode.
+  - No other skill reads the active mode in v1.
+- Examples:
+  - Given a `session.mode_changed` from `interactive` to `autopilot` at 09:30:00 and W1 quoting a main reply at 09:31:10 on `opus-5.5/high`, when the Executive Summary is written, then W1 shows `Ran on: main opus-5.5/high (autopilot)`, and the Review Record holds `autopilot` for W1.
+  - Given a Copilot CLI Conversation with no mode change, when W1 quotes its main reply, then W1 shows `(interactive)`.
+  - Given a Conversation whose only mode change is `autopilot -> interactive` at 11:00:00, when W2 quotes a record at 10:45:00, then W2 shows `(autopilot)`.
+  - Given a Claude Code Conversation, when W1 is written, then its `Ran on:` line shows no mode.
+
+### R114 - No notice during a run
+- Rules:
+  - No `notice:` line prints in the Conversation during a run. Every notice is listed only under `## Notices` of the draft Executive Summary at the Observation Review and of the written Executive Summary. In setup, `## Notices` ends the one-time Observation Review, before `## Unknown Record Types`.
+  - Notices are: `notice: unrecorded-install: <version>` (R59), `notice: secret-removed: <n> quotes` (R64), `notice: quote-not-found: <W<n> or C<nn>> <time>` (R76), `notice: ste-check-failed: <n> sentences` (R60), `notice: seen-types-unreadable: <file>` (R109), and `notice: no-conversation-log: <Harness>`.
+  - When a Harness has no Conversation Log for the Project Repo, the run continues with the other Harness, and the R74 lists and R79 candidates start with the line `No <Harness> Conversation Log for this Project Repo.` The same line prints before a R52 `nothing to review` line.
+  - A run that writes no Executive Summary shows no notice, apart from that line.
+- Examples:
+  - Given no Claude Code Conversation Log for the Project Repo, when `/skill-review incubate` runs and is approved, then no output line starts with `notice:`, the lists start with `No Claude Code Conversation Log for this Project Repo.`, the Pool holds Copilot CLI Conversations only, and `## Notices` lists `notice: no-conversation-log: Claude Code`.
+  - Given a workflow version with no install record, when the run shows its lists, then no `unrecorded-install` line shows; the written Executive Summary lists it under `## Notices`.
+  - Given no Claude Code Conversation Log and an empty `incubate` Pool, when `/skill-review incubate` runs, then it prints `No Claude Code Conversation Log for this Project Repo.` and then `skill-review: nothing to review for incubate`.
 
 ## Quality Thresholds
 - Recall -> the Deep Reviews of S5 and S1 meet their R75 examples, and the R56 Deep Review meets its example, in each known-answer run.
@@ -548,6 +662,8 @@
 - Privacy -> 0 runs of 8 or more consecutive Conversation Log words in the Review Record or its view; every quote at most 25 words; 0 secrets matched by the R64 check in any record or commit.
 - Cost visibility -> 100% of approved runs show a `Spend:` line; a Deep Review costs about 130K-330K tokens (2 probe runs), and no cap applies.
 - Offline -> `/skill-review` completes with all network access off except the Harness's model traffic.
+- Quiet run -> 0 `notice:` lines and 0 per-record Record Type lines print in the Conversation of a run; the only notice-like output is one R114 missing-log line per Harness.
+- Unknown Record Types -> at most one row per Harness and Record Type; the R107 scan adds 0 model tokens to the `Spend:` line.
 
 ## External Constraints
 - Copilot CLI Conversation Log (`~\.copilot\session-state\<id>\events.jsonl`, typed records such as `user.message`, `skill.invoked`, `system.message`, `subagent.*`, `session.usage_record`; a cost per request as `totalNanoAiu`; per-request `model` and `reasoningEffort` and `session.model_change` records; model IDs such as `claude-opus-5.5` and `gpt-5.4-nano-2026-03-17`; lines up to about 42,000 characters) - GitHub.
@@ -557,11 +673,12 @@
 - Reuse: `workflow-check` (R70), the Update Script and its workflow version (home-repo-workflow R36), the Home-layout signal `WORKFLOW_HOME` (ADR 0002), the existing Review Record and its install records, and `brain-storm`'s root branch list for Area values (R83) - existing Workflow Core.
 
 ## Product Interfaces
-- `/skill-review [<skill> ["<statement>"]]` and `/skill-review setup`: lists, questions, output lines, notices, and failure categories in R52, R54, R59, R64, R65, R67, R74-R80, R84, R102.
+- `/skill-review [<skill> ["<statement>"]]` and `/skill-review setup`: lists, questions, output lines, notices, and failure categories in R52, R54, R59, R64, R65, R67, R74-R80, R84, R102, R109, R114.
 - `/fix-cause [undo C<nn>]`: offer list, Checkpoint, output lines, failure categories, and commit subjects in R68-R73.
-- Executive Summary files: `<Home Repo>\skill-review\summaries\<YYYY-MM-DD-HHmm>-<Project Repo folder name>-<skill>.md`, layout in R60, R103, and R104.
+- Executive Summary files: `<Home Repo>\skill-review\summaries\<YYYY-MM-DD-HHmm>-<Project Repo folder name>-<skill>.md`, layout in R60, R103, R104, R107, R113, and R114.
 - Review Record view: `<Home Repo>\skill-review\ledger.md`, layout in R60.
 - Review Record: one file under `<Home Repo>\skill-review\`; its layout is left to planning.
+- Seen-types file: one file under `<Home Repo>\skill-review\`, separate from the Review Record (R109); its name and layout are left to planning.
 
 ## Left To Planning
 - Review Record layout for `Observation`, `Cause`, Area, `Impact`, confidence, and Model Setting data, and how the R84 removal is done.
@@ -577,8 +694,27 @@
 - How the STE check, the secret check, and the quote lookup are built.
 - How setup finds the S1-S6 reviews, their stated times, findings, and Signal Tracker rows inside `docs/research/incubate-session-review.md`.
 - How `/fix-cause` finds which acceptance and unit suites to run.
+- The seen-types file's name and layout, and how a Harness's form answers, interrupts, compactions, and mode changes are found in its Conversation Log (R109-R113).
+- Which already-recognized Record Types are `ignore` under R108's rule, and how a tool result that only repeats a form answer is found (R110).
+- How the R113 `autopilot` rule is given to the reviewer within R75's input.
 
 ## Assumptions
+- R114: notices are listed only in the Executive Summary, so a run that ends without one shows none; the missing-log line also prints before `nothing to review` - Q13 keeps only notices that change what the Developer does, and a missing log explains an empty Pool.
+- R109: an unreadable seen-types file flags every row `yes`, adds a notice, and is written again on approval - the flag is a hint, so blocking the review would cost more than a false `yes`; git history keeps the old file, as for the view (R60).
+- R109: an approved R78 setup also adds its listed pairs to the seen-types file - the session puts setup under the same rules as a review run, and its one-time Observation Review shows the table.
+- R65/R75: `unknown` records are not shown to the reviewer - their content cannot be checked for Model Settings, which R105 forbids, and R107 already shows the Developer that they exist.
+- R65: an unparseable line counts as `(unreadable)`, but a last line with no line end is skipped - R65 forbids silent skips, and a running Conversation's last line is often half-written.
+- R107: `New: yes` rows come first, then Harness, most records, and A-Z - the new flag is what the Developer acts on; the other keys keep the order stable.
+- R107: `Logs` counts files, with each Claude Code subagent file on its own - a file is what the Developer can open, and the session's Accept counts logs.
+- R110: a structured answer shows as recorded compact JSON, and the correction check reads only its text values - word for word keeps the R76 quote lookup working and matches R105; keys such as `decision` are not the Developer's words.
+- R110: one line per question, with the Claude Code header when present, and a Developer note appended - a Claude Code form asks up to several questions in one call, and a note is the Developer's own words.
+- R110: an answer is shown once, and a form answer never opens a skill use - a repeated tool result costs reviewer tokens; R74's opening request is the first typed message.
+- R111: both Claude Code interrupt texts are the same interrupt, and an `abort` with another reason is a turn end with no correction signal - the session's default; local logs show only `user_initiated`.
+- R112: only a completed compaction shows a line and restarts the count, and any compaction in the use restarts it - a start without a complete did not replace the context; compactions are rare, so one rule is enough for a reviewer hint.
+- R113: the active mode follows log order, starts as the first change's old mode, else `interactive`, and Claude Code pairs show no mode - local logs show both `interactive -> autopilot` and `autopilot -> interactive`; the session says Claude Code has no equivalent.
+- R113: the `autopilot` rule is given only when the Conversation ran in `autopilot` - it is not needed otherwise, and the reviewer's input stays smaller.
+- R114/R60: the STE notice reads `notice: ste-check-failed: <n> sentences` - every `## Notices` line then has one `notice: <category>:` form.
+- R109: the seen-types file holds Record Type values, which R64's no-copied-text rule does not cover - they are Harness keys, not message text.
 - R81: High, Medium, and Low are worded as results for the work (rework needed, extra cost with a correct result, no effect), with AIU bands of 350-1,399, 35-349, and below 35 - the session rates bad outcomes on the work, not agent behavior; the bands are a quarter and a fortieth of the Critical line, and the P06 `pull-work` review shows single wastes of about 1-17 AIU, which stay Low or Medium.
 - R81: the most likely result sets the `Impact`, and a tie goes to the higher level - the session says "its most likely bad outcome"; the higher level keeps a near-Critical outcome from waiting for a second `Observation`.
 - R82: the Critical items get concrete examples (caught or acted-on invented replies and false denials for lost trust; skipped Checkpoints and loops for lost control) - S5's invented replies and false denial are the session's lost-trust case, and the incubation's loop is its lost-control case.
