@@ -308,7 +308,7 @@ test('[R75-32] an unknown search spend makes the whole Spend unknown with the mi
     const { written, lines } = fx.approve();
     assert.deepEqual(headed(written, 'Spend:'), ['Spend: unknown'], `${name}: written summary`);
     assert.equal(noticeCount(written), 1, `${name}: the written summary holds the notice once`);
-    assert.ok(lines.includes(MISSING_LOG), `${name}: approve printed ${lines.join(' | ')}`);
+    assert.ok(!lines.some((l) => l.startsWith('notice:')), `${name}: approve printed ${lines.join(' | ')}`);
   }
 });
 

@@ -13,7 +13,7 @@
     - Claude Code `use`: `user`, `assistant`, `system`. Claude Code `ignore`: every other type in `logs.mjs` `CLAUDE_TYPES`.
     - Every other `type` is `unknown`. A line that is not a JSON object with a string `type` is Record Type `(unreadable)`. A file's last line with no line end after it is skipped.
   - Seen-types file: `<Home Repo>/skill-review/seen-record-types.json`, exactly `{"format":1,"types":[{"harness":"<Harness>","type":"<Record Type>"},...]}` written with 2-space indent and a final newline; `types` sorted `Copilot CLI` before `Claude Code`, then `type` A-Z by code unit. Any other content is unreadable.
-  - A test-fix S01 rewritten scenario restored by a card that is not `completed` is added to `{regression-exclude}` at dispatch.
+  - A scenario rewritten by a `test-fix` card (S01, S11, S12) and restored by a card that is not `completed` is added to `{regression-exclude}` at dispatch.
 - **Harness:**
   - run: `node --test --test-reporter=tap --test-name-pattern="<regex of IDs>" "tests/skill-review/*.test.mjs"`; exclude with `--test-skip-pattern="<regex>"`
   - tag: test title starts with `[R107-01]`
@@ -130,8 +130,8 @@
 
 - **Kind:** build
 - **Goal:** no command prints a `notice:` line; a missing Conversation Log prints one plain line; every notice reaches `## Notices` of the draft.
-- **Depends on:** S03
-- **Tier:** senior - one rule across six commands and the skill text
+- **Depends on:** S03, S11
+- **Tier:** senior - one rule across seven commands and the skill text
 - **Review:** required - changes a public interface; no mutation gate
 - **Scenarios:**
   - R114-01: Given no Claude Code Conversation Log, when `pool incubate --out <file>` runs, then no stdout line starts with `notice:`, the first line is `No Claude Code Conversation Log for this Project Repo.`, the pool file `notices` holds `notice: no-conversation-log: Claude Code`, and the later draft's `## Notices` lists it
@@ -148,18 +148,18 @@
   - R102-08: Given SKILL.md section 2, then its list of printed lines to show names `No <Harness> Conversation Log for this Project Repo.` and not notices
   - Q-quiet-run-01: Given a full run (pool, review-input, lock, recheck, recheck-lock, observation-review, approve) with no Claude Code log, an unrecorded install, an unknown Record Type, a secret, and a quote not found, then no stdout line of any command starts with `notice:` and one line is the missing-log line
 - **Acceptance tests:** `tests/skill-review/p14-s04.test.mjs`
-- **Files:** edit `.github/tools/skill-review/src/pool.mjs`; edit `.github/tools/skill-review/src/search.mjs`; edit `.github/tools/skill-review/src/lock.mjs`; edit `.github/tools/skill-review/src/recheck.mjs`; edit `.github/tools/skill-review/src/approve.mjs`; edit `.github/tools/skill-review/src/ste.mjs`; edit `.github/skills/skill-review/SKILL.md`
+- **Files:** edit `.github/tools/skill-review/src/pool.mjs`; edit `.github/tools/skill-review/src/search.mjs`; edit `.github/tools/skill-review/src/lock.mjs`; edit `.github/tools/skill-review/src/recheck.mjs`; edit `.github/tools/skill-review/src/approve.mjs`; edit `.github/tools/skill-review/src/ste.mjs`; edit `.github/tools/skill-review/src/review.mjs`; edit `.github/skills/skill-review/SKILL.md`
 - **Patterns:** `.github/tools/skill-review/src/pool.mjs:90 - notices`; `.github/tools/skill-review/src/search.mjs:274 - search-show lines`; `.github/tools/skill-review/src/ste.mjs:122 - steNotice`
 - **Decisions:**
   - `buildPools` returns `{notices, missing, pools}`: `missing` holds `No <Harness> Conversation Log for this Project Repo.` per Harness, `Copilot CLI` first; `notices` keeps unrecorded-install and no-conversation-log, and loses unknown-record entirely.
   - `pool` prints `missing`, then its lists; it writes `notices` to the pool file as now. `search-input` keeps `notices` and `missing` in `meta.json` and prints neither; `search-show` prints `missing` first, writes `notices` plus its quote-not-found lines to the pool file, and prints no notice.
   - `lock`, `recheck-lock`, and `approve` print no notice; `locked-report.json` and `locked-recheck.json` keep theirs.
+  - `observation-review` prints no notice: `reviewLines(result, changes)` in `review.mjs` loses its `recheckNotices` parameter, so stdout's `Recheck` section lists only the Recheck answer lines; `review-draft.json` `notices` and the summary's `## Notices` keep the Recheck notices as now.
   - `steNotice(n)` returns `notice: ste-check-failed: ${n} sentences`.
   - SKILL.md line 21 becomes: `No \`notice:\` line prints during a run. Show every failure line exactly as printed. After a \`skill-review failed:\` line, stop.`; section 2's list of printed lines to show replaces notices with the `No <Harness> Conversation Log for this Project Repo.` line, and section 2 then holds no word `notice` in any case; line 76 says `adds the \`notice: ste-check-failed\` notice`.
 - **Do not:** edit `tests/skill-review/**`; drop a notice from the pool file, locked files, or draft; change `setup-draft` (S05).
-- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R114-01 to R114-10, R60-53, R102-08, Q-quiet-run-01, and restores R65-07, R65-08, R65-10, R65-11, R65-13, R59-11, R64-12, R64-16, R64-21, R76-03, R76-04, R76-13, R76-19, R79-11, Q-quote-accuracy-01, R60-41, R60-42, R60-44, Q-ste-09, Q-ste-10; 33 target tests run
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R114-01 to R114-10, R60-53, R102-08, Q-quiet-run-01, and restores R65-07, R65-08, R65-10, R65-11, R65-13, R59-11, R64-12, R64-16, R64-21, R76-03, R76-04, R76-13, R76-19, R79-11, Q-quote-accuracy-01, R60-41, R60-42, R60-44, Q-ste-09, Q-ste-10, R75-32; 34 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
-- **Diagnosis:** senior stop; every target but Q-quiet-run-01 and R76-19 passed (12 of 13 in p14-s04). `observation-review` prints the Recheck notices on stdout from `reviewLines` in `review.mjs` (`...recheckNotices`, about line 287), and `review.mjs` is not in this card's Files. A second locked test, [R75-32] in p11-s08.test.mjs, expects `approve` to print the missing-log notice, against R114; S01 did not rewrite it. Needs: `review.mjs` added to S04's Files, and a `test-fix` card (`Scope: assertion`, Developer approval) for R75-32. The S04 edits were reverted.
 
 ## S05 - Notices and the table in setup
 
@@ -268,7 +268,7 @@
 
 - **Kind:** build
 - **Goal:** each Copilot CLI `Ran on:` pair shows the quote's active mode, the Review Record keeps it, and the view and `/fix-cause` show none.
-- **Depends on:** S06
+- **Depends on:** S06, S12
 - **Tier:** junior - extends `quotePair` following its pattern
 - **Review:** required - changes a persisted format
 - **Scenarios:** `observation-review --pool`, `approve`
@@ -284,7 +284,7 @@
 - **Patterns:** `.github/tools/skill-review/src/models.mjs:156 - quotePair`; `.github/tools/skill-review/src/models.mjs:178 - ranOnLine`
 - **Decisions:** `activeMode(file, line)` returns the `data.newMode` of the last `session.mode_changed` before `line` in that file, else the `data.previousMode` of the first one after, else `interactive`; a mode value must pass `part()`, else `unknown`. `quotePair` appends ` (<mode>)` for a Copilot CLI quote that was found; repeat removal compares the whole pair with its mode.
 - **Do not:** edit `tests/skill-review/**`; edit any file but `models.mjs`; add the mode to the `Models:` line or the deep mark.
-- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R113-02 to R113-05, R104-10, R104-11, R106-08; 7 target tests run
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R113-02 to R113-05, R104-10, R104-11, R106-08, and restores R104-09, R76-25, R77-18; 10 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
 
 ## S10 - The autopilot rule for the reviewer
@@ -307,4 +307,31 @@
 - **Do not:** edit `tests/skill-review/**`; name a mode anywhere else in the reviewer's input.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R113-06 to R113-10; 5 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
-- **Diagnosis:** junior stop; the locked tests R104-09 (p13-s05), R76-25 and R77-18 (p10-s06) expect a found Copilot CLI quote with no mode change to show no mode suffix, while spec R113 (line 638) and R113-03 require `(interactive)`. S01 did not rewrite them. Needs a `test-fix` card with `Scope: assertion` (Developer approval) that restores R104-09, R76-25, R77-18 to the `(<mode>)` form, then S09 can run.
+
+## S11 - approve prints no missing reviewer log notice
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** the locked R75-32 expects `approve` to print no `notice:` line, as R114 requires, and keeps every other assert.
+- **Depends on:** none
+- **Tier:** main - test-fix cards are never dispatched to an engineer agent
+- **Review:** none
+- **Restores:** R75-32 (by S04); finding: S04 stop - R75-32 expects `approve` to print `notice: reviewer-log-missing`, against R114, and S01 did not rewrite it
+- **Acceptance tests:** `tests/skill-review/p11-s08.test.mjs`
+- **Files:** none
+- **Decisions:** in R75-32, `assert.ok(lines.includes(MISSING_LOG), ...)` becomes `assert.ok(!lines.some((l) => l.startsWith('notice:')), ...)` with the same message; the draft and written-summary `noticeCount` asserts stay, so the notice still reaches `## Notices`.
+- **Do not:** change a test title, a fixture record, or any other assert; add tests.
+
+## S12 - Copilot CLI Ran on pairs in locked tests carry the mode
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** locked asserts on a found Copilot CLI quote's `Ran on:` pair expect the R113 ` (interactive)` suffix, and nothing else changes.
+- **Depends on:** none
+- **Tier:** main - test-fix cards are never dispatched to an engineer agent
+- **Review:** none
+- **Restores:** R104-09, R76-25, R77-18 (by S09); finding: S09 stop - these expect a found Copilot CLI pair with no mode change to show no mode, against R113 and spec line 638; a probe that adds ` (interactive)` to every found Copilot CLI pair fails only these three locked tests outside the S01 and P14 lists
+- **Acceptance tests:** `tests/skill-review/p13-s05.test.mjs`, `tests/skill-review/p10-s06.test.mjs`
+- **Files:** none
+- **Decisions:** R104-09 expects `- Ran on: junior-engineer haiku-5.5/low (interactive)`; R76-25 and R77-18 expect `  - Ran on: main unknown/unknown (interactive)`. The fixtures hold no `session.mode_changed`, so the mode is `interactive`.
+- **Do not:** change a test title, a fixture record, or any other assert; add tests.

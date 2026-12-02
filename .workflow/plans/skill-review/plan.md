@@ -2,8 +2,8 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: blocked S04 - review.mjs outside Files, R75-32 stale; blocked S09 - R104-09, R76-25, R77-18 stale
-- Tests locked: `ecffb54`
+- Next: P14 S04, S09
+- Tests locked: `7267bbf`
 - Oracle: `tests/skill-review`
 - Phase base: `ecffb54`
 - Reconciled: `4db11be0084af94750b445bff9a0168001da5b08`
@@ -83,10 +83,12 @@
 | S01 | Rewrite the locked assertions that P14 changes | completed |
 | S02 | Unknown Record Types table in the draft | completed |
 | S03 | New flag and the seen-types file | completed |
-| S04 | No notice during a run | blocked |
+| S04 | No notice during a run | ready |
 | S05 | Notices and the table in setup | ready |
 | S06 | What the reviewer sees: classes, interrupts, compactions, mode | completed |
 | S07 | Developer form answers | completed |
 | S08 | Interrupts and compaction summaries in Triage | completed |
-| S09 | Active mode on Copilot CLI Ran on pairs | blocked |
+| S09 | Active mode on Copilot CLI Ran on pairs | ready |
 | S10 | The autopilot rule for the reviewer | ready |
+| S11 | approve prints no missing reviewer log notice | completed |
+| S12 | Copilot CLI Ran on pairs in locked tests carry the mode | completed |

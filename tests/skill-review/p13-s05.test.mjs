@@ -393,7 +393,7 @@ test('[R104-09] a Copilot CLI quote from a junior-engineer run shows junior-engi
   ];
   const wrong = [wrongEntry('High', 'The skill let a junior write the file.', [{ time: '10:10:30', text: JUNIOR_TEXT }], STEP)];
   const { summary } = review(t, { harness: 'Copilot CLI', logs: [{ name: 'events.jsonl', text: jsonl(records) }], wrong });
-  assertAfterLastQuote(entry(summary, 'W1'), '- Ran on: junior-engineer haiku-5.5/low');
+  assertAfterLastQuote(entry(summary, 'W1'), '- Ran on: junior-engineer haiku-5.5/low (interactive)');
 });
 
 // ---- Locked text ----
