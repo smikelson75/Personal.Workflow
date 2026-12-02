@@ -1,4 +1,6 @@
-const OTHER = { role: 'other', text: '', tools: [], toolError: false, touches: [] };
+import { recordClass } from './record-types.mjs';
+
+const OTHER ={ role: 'other', text: '', tools: [], toolError: false, touches: [] };
 
 function str(v) {
   return typeof v === 'string' ? v : '';
@@ -52,6 +54,35 @@ export function claudeFormAnswers(rec) {
       values: [...stringValues(value), ...(note ? [note] : [])],
     };
   });
+}
+
+// The string content of a Claude Code user record, or its first text item; '' when it has neither.
+function userText(rec) {
+  if (rec === null || typeof rec !== 'object' || rec.type !== 'user') return '';
+  const content = rec.message?.content;
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  const first = content.find((i) => i?.type === 'text');
+  return typeof first?.text === 'string' ? first.text : '';
+}
+
+const LEFT_OUT_COMMAND = /<command-name>\s*\/?(?:model|effort|fast)\s*<\/command-name>/;
+const COMMAND_OUTPUT = /^<local-command-(?:stdout|stderr)>/;
+
+// The indexes of recs (one Claude Code log file, null for an unreadable line) that are a /model, /effort, or /fast command or its output.
+export function leftOutCommands(recs) {
+  const out = new Set();
+  for (let i = 0; i < recs.length; i++) {
+    if (!LEFT_OUT_COMMAND.test(userText(recs[i]))) continue;
+    out.add(i);
+    for (let j = i + 1; j < recs.length; j++) {
+      const cls = recordClass('Claude Code', recs[j]);
+      if (cls === 'ignore' || cls === 'unknown') continue;
+      if (!COMMAND_OUTPUT.test(userText(recs[j]))) break;
+      out.add(j);
+    }
+  }
+  return out;
 }
 
 function classifyCopilot(rec) {

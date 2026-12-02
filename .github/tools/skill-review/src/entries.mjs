@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { installedAt } from './causes.mjs';
 import { parseLine, splitLines } from './logs.mjs';
 import { mainSettings } from './models.mjs';
-import { classify } from './records.mjs';
+import { classify, leftOutCommands } from './records.mjs';
 import { maskSecrets } from './secrets.mjs';
 
 const GAP_MS = 15 * 60 * 1000;
@@ -95,8 +95,11 @@ function isTypedClaudeUser(rec) {
 
 export function openingRequest(conv, use) {
   if (conv.harness === 'Claude Code') {
+    const recs = conv.lines.map((line) => parseLine(line));
+    const leftOut = leftOutCommands(recs);
     for (let n = use.start; n <= conv.lines.length; n++) {
-      const rec = parseLine(conv.lines[n - 1]);
+      if (leftOut.has(n - 1)) continue;
+      const rec = recs[n - 1];
       if (!isTypedClaudeUser(rec)) continue;
       const content = rec.message.content;
       if (typeof content === 'string') return commandText(content) ?? content;

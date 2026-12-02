@@ -1,7 +1,7 @@
 import { basename } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { parseLine, splitLines } from './logs.mjs';
-import { classify, claudeFormAnswers, copilotFormAnswer } from './records.mjs';
+import { classify, claudeFormAnswers, copilotFormAnswer, leftOutCommands } from './records.mjs';
 import { recordClass } from './record-types.mjs';
 import { maskLines } from './secrets.mjs';
 
@@ -172,9 +172,11 @@ export function renderTranscript(files, harness) {
   const seen = new Set();
   files.forEach((file, i) => {
     if (i > 0) out.push('', `## Subagent ${basename(file)}`, '');
-    splitLines(readFileSync(file, 'utf8')).forEach((line, n) => {
-      const rec = parseLine(line);
+    const recs = splitLines(readFileSync(file, 'utf8')).map((line) => parseLine(line));
+    const leftOut = harness === 'Claude Code' ? leftOutCommands(recs) : new Set();
+    recs.forEach((rec, n) => {
       records++;
+      if (leftOut.has(n)) return;
       const stamp = `[${n + 1}] ${clockOf(rec)}`;
       for (const item of transcriptLines(rec, harness, seen)) out.push(`${stamp} ${item}`);
     });
