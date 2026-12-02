@@ -171,7 +171,8 @@ test('[R105-04] a Claude Code /model command and its Set model to output are bot
     ]);
     fx.reviewInput('claude', id);
     const t = fx.transcript();
-    assert.ok(!t.split(/\r?\n/).some((l) => l.includes('/model') || l.includes('<command-name>')), `no /model command line: ${t}`);
+    assert.ok(!t.split(/\r?\n/).some((l) => l.includes('/model')), `no /model command line: ${t}`);
+    assert.ok(t.split(/\r?\n/).some((l) => l.includes('/incubate')), `the /incubate skill command line stays: ${t}`);
     assert.ok(!t.includes('Set model to'), t);
     assert.ok(t.includes('a reply'), t);
   } finally {

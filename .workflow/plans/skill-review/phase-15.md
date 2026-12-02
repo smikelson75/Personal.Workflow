@@ -8,7 +8,7 @@
   - Only `approve`, `setup-approve`, `record-install`, `fix-commit`, `fix-finish`, and `fix-undo` write the Home Repo. `review-input` writes only its own input folder.
   - Times come from `SKILL_REVIEW_NOW` when set. Tests pass `TZ=UTC` and a temporary `WORKFLOW_HOME`, `SKILL_REVIEW_COPILOT_HOME`, and `SKILL_REVIEW_CLAUDE_HOME`.
   - Left-out command (S02, `records.mjs` `leftOutCommands`): a Claude Code `user` record whose string content, or first `text` item, holds `<command-name>/model</command-name>`, `<command-name>/effort</command-name>`, or `<command-name>/fast</command-name>` (the leading `/` optional, the name trimmed), with or without `<command-args>`. Its output is each following record, skipping records whose `recordClass` is `ignore` or `unknown` and unreadable lines, while the record is a `user` record whose string content or first `text` item starts with `<local-command-stdout>` or `<local-command-stderr>`; the output stops at the first other record.
-  - A scenario rewritten by the `test-fix` card S01 and restored by a card that is not `completed` is added to `{regression-exclude}` at dispatch.
+  - A scenario rewritten by the `test-fix` cards S01 or S06 and restored by a card that is not `completed` is added to `{regression-exclude}` at dispatch.
 - **Harness:**
   - run: `node --test --test-reporter=tap --test-name-pattern="<regex of IDs>" "tests/skill-review/*.test.mjs"`; exclude with `--test-skip-pattern="<regex>"`
   - tag: test title starts with `[R112-09]`
@@ -48,7 +48,7 @@
 
 - **Kind:** build
 - **Goal:** `review-input` writes no `transcript.md` line for a Claude Code `/model`, `/effort`, or `/fast` command or for any record of its output.
-- **Depends on:** S01
+- **Depends on:** S01, S06
 - **Tier:** senior - creates `leftOutCommands`, which S03 builds on
 - **Review:** required - creates a shared structure later cards build on
 - **Scenarios:** `review-input incubate claude <ID>`, reading `transcript.md` and every file in the input folder
@@ -69,7 +69,6 @@
 - **Do not:** edit `tests/skill-review/**`; edit any file but `records.mjs` and `transcript.mjs`; change Copilot CLI rendering; change `models.mjs` (Model Settings for `Ran on:` still read the `Set model to` record).
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R105-04, R105-09 to R105-14; 7 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
-- **Diagnosis:** the S02 implementation passed 6 of its 7 targets (R105-09 to R105-14), and the suite had no other failure. `[R105-04]` as rewritten by S01 cannot pass: it asserts no `transcript.md` line holds `<command-name>`, but that fixture opens with the `user` record `<command-name>/incubate</command-name> ...` (the skill command, correctly kept), so that line is always present. S01's Decisions over-reach: the assert should reject only `/model` and its command-name wrapper, not every `<command-name>`. Needs a new `test-fix` card (`Scope: assertion`, so Developer approval) at Phase Review; S02's `leftOutCommands` design needs no change. The engineer's edits were reverted.
 
 ## S03 - A left-out command is never the opening request
 
@@ -141,3 +140,20 @@
 - **Do not:** edit any product file.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R112-19, R105-17; 2 target tests run
 - **Stop and report if:** a target test fails; the same failure after 3 attempts.
+
+## S06 - Narrow the /model assertion to the /model command
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** the locked test `[R105-04]` rejects only a `transcript.md` line that holds `/model`, and expects the kept `/incubate` skill command line; nothing else in the locked tests changes.
+- **Depends on:** S01
+- **Tier:** main - test-fix cards are never dispatched to an engineer agent
+- **Review:** none
+- **Restores:** R105-04 (by S02); finding: S01's assert rejects every line holding `<command-name>`, but the fixture's first record is the `/incubate` skill command, which R105 keeps, so `[R105-04]` cannot pass
+- **Acceptance tests:** `tests/skill-review/p13-s03.test.mjs`
+- **Files:** none
+- **Decisions:**
+  - In `[R105-04]`, replace the assert that no line holds `/model` or `<command-name>` with an assert that no `transcript.md` line holds `/model`.
+  - Add one assert that some `transcript.md` line holds `/incubate`.
+  - Keep the title, the fixture, and the `Set model to` and `a reply` asserts.
+- **Do not:** change any other test, fixture record, or assert; add tests.
