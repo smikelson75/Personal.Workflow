@@ -86,7 +86,8 @@ function commandText(content) {
 }
 
 function isTypedClaudeUser(rec) {
-  if (rec?.type !== 'user' || rec.isMeta === true) return false;
+  if (rec?.type !== 'user' || rec.isMeta === true || rec.isCompactSummary === true) return false;
+  if (classify(rec, 'Claude Code').role === 'interrupt') return false;
   const content = rec.message?.content;
   if (Array.isArray(content) && content.some((i) => i?.type === 'tool_result')) return false;
   return typeof content === 'string' || Array.isArray(content);
@@ -178,7 +179,9 @@ export function conversationFacts(conv, skill, record) {
     for (const { rec } of recs) {
       if (!rec) continue;
       const c = classify(rec, conv.harness);
-      if (c.role === 'user' && !rec.isMeta && CORRECTION.test(c.text.trim())) correction = true;
+      if (c.role === 'user' && !rec.isMeta && rec.isCompactSummary !== true && CORRECTION.test(c.text.trim())) correction = true;
+      if (c.role === 'interrupt') correction = true;
+      if (c.role === 'form-answer' && c.text.split('\n').some((line) => CORRECTION.test(line.trim()))) correction = true;
       if (c.toolError) toolErrors++;
       for (const t of c.tools) if (QUESTION_TOOLS.has(t)) questions++;
       if (c.role === 'assistant' && c.text.length > 4000) longReply = true;

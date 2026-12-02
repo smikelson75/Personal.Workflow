@@ -18,7 +18,9 @@ import { conversationAgents, modelsLine, quotePair, ranOnLine } from './models.m
 import { mapStrings, privacyProblems, rewriteProposals, rewriteRecord, rewriteText } from './privacy.mjs';
 import { recordPath } from './home.mjs';
 import { locateQuote } from './quotes.mjs';
+import { scanLogs, tableLines } from './record-types.mjs';
 import { readReviewRecord } from './review-record.mjs';
+import { pairKey, readSeenTypes, seenTypesPath } from './seen-types.mjs';
 import { reviewerSpend } from './reviewer-spend.mjs';
 import { maskLines, maskSecrets } from './secrets.mjs';
 import { STE_REWRITES, steNotice, steProblems } from './ste.mjs';
@@ -391,6 +393,20 @@ export function observationReviewCommand(args, env) {
     };
   }
 
+  // Each row is new unless the seen-types file holds its pair; new rows come first.
+  const seenTypes = readSeenTypes(home);
+  const harnessOrder = (h) => (h === 'Copilot CLI' ? 0 : 1);
+  const unknownRows = scanLogs({ projectRoot: meta.projectRoot, env })
+    .map((r) => ({ ...r, new: !seenTypes.pairs.has(pairKey(r.harness, r.type)) }))
+    .sort(
+      (a, b) =>
+        Number(b.new) - Number(a.new) ||
+        harnessOrder(a.harness) - harnessOrder(b.harness) ||
+        b.records - a.records ||
+        (a.type < b.type ? -1 : a.type > b.type ? 1 : 0),
+    );
+  writeFileSync(join(dir, 'unknown-types.json'), `${JSON.stringify({ rows: unknownRows }, null, 2)}\n`);
+  const seenNotices = seenTypes.unreadable ? [`notice: seen-types-unreadable: ${seenTypesPath(home)}`] : [];
   const recheckNotices = noticesOf(lockedRecheck.notices);
   const lockedNotices = noticesOf(locked.notices);
   const draft = {
@@ -401,7 +417,7 @@ export function observationReviewCommand(args, env) {
     changes: cleaned.changes,
     handoffs: cleaned.handoffs,
     deep: cleaned.deep,
-    notices: [...lockedNotices, ...recheckNotices, ...steNotices],
+    notices: [...lockedNotices, ...recheckNotices, ...steNotices, ...seenNotices],
   };
   const summary = renderSummary({
     meta,
@@ -416,12 +432,13 @@ export function observationReviewCommand(args, env) {
       result: cleaned,
       changes,
       ranOnOf: (quotes) => ranOnLine(meta, quotes),
+      unknownTypes: tableLines(unknownRows),
       notices: {
         pool: poolNotices(poolFile),
         locked: lockedNotices,
         recheck: recheckNotices,
         spend: spend === null ? [MISSING_LOG_NOTICE] : [],
-        ste: steNotices,
+        ste: [...steNotices, ...seenNotices],
       },
     }),
   });

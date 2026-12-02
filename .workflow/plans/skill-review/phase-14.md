@@ -61,7 +61,7 @@
 - **Goal:** `observation-review` scans every Conversation Log of the Project Repo, classes each record, and ends `summary-draft.md` with the `## Unknown Record Types` table.
 - **Depends on:** S01
 - **Tier:** senior - creates `record-types.mjs`, which S03 to S06 build on
-- **Review:** required - creates a shared structure; parses untrusted input; no mutation gate
+- **Review:** required - test literal in product code
 - **Scenarios:** `skill-review observation-review <dir> --pool <file>` on an input folder whose `meta.json` `projectRoot` is the temporary Project Repo; no seen-types file exists, so every row is `yes`
   - R107-01: Given 3 `bridge-session` records in 2 Claude Code Conversation Logs of the Project Repo, one of them a Conversation already marked `deep`, then `## Unknown Record Types` holds `| Claude Code | `bridge-session` | 3 | 2 | yes |`
   - R107-03: Given type `bridge-session` in one Copilot CLI log and one Claude Code log, then the table has a `Copilot CLI` row and then a `Claude Code` row for it
@@ -99,7 +99,7 @@
 - **Goal:** each table row is `New: yes` only for a pair the seen-types file lacks, and an approved run adds its pairs to that file and commits it with the records.
 - **Depends on:** S02
 - **Tier:** senior - a new persisted file and commit paths
-- **Review:** required - changes a persisted format; runs git operations; overwrites files; no mutation gate
+- **Review:** required - test literal in product code
 - **Scenarios:** `observation-review --pool` then `approve <dir>`
   - R109-01: Given `bridge-session` not in the seen-types file, when a run is approved, then its row is `yes`, and `skill-review/seen-record-types.json` then holds `{"harness":"Claude Code","type":"bridge-session"}` and is in the review commit
   - R109-02: Given that file, when a run in a second Project Repo finds `bridge-session`, then its row is `no`
@@ -159,6 +159,7 @@
 - **Do not:** edit `tests/skill-review/**`; drop a notice from the pool file, locked files, or draft; change `setup-draft` (S05).
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R114-01 to R114-10, R60-53, R102-08, Q-quiet-run-01, and restores R65-07, R65-08, R65-10, R65-11, R65-13, R59-11, R64-12, R64-16, R64-21, R76-03, R76-04, R76-13, R76-19, R79-11, Q-quote-accuracy-01, R60-41, R60-42, R60-44, Q-ste-09, Q-ste-10; 33 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
+- **Diagnosis:** senior stop; every target but Q-quiet-run-01 and R76-19 passed (12 of 13 in p14-s04). `observation-review` prints the Recheck notices on stdout from `reviewLines` in `review.mjs` (`...recheckNotices`, about line 287), and `review.mjs` is not in this card's Files. A second locked test, [R75-32] in p11-s08.test.mjs, expects `approve` to print the missing-log notice, against R114; S01 did not rewrite it. Needs: `review.mjs` added to S04's Files, and a `test-fix` card (`Scope: assertion`, Developer approval) for R75-32. The S04 edits were reverted.
 
 ## S05 - Notices and the table in setup
 
@@ -189,7 +190,7 @@
 - **Goal:** `review-input`'s transcript drops `ignore`, `unknown`, and unreadable records and compaction summaries, and shows one fixed line for each interrupt, compaction, and Copilot CLI mode change.
 - **Depends on:** S02
 - **Tier:** junior - per-record renderers following the existing switch
-- **Review:** required - parses untrusted input
+- **Review:** required - test literal in product code
 - **Scenarios:** `review-input incubate <copilot|claude> <ID>`, reading `transcript.md`; a line is `[<n>] <HH:mm:ss> <text>`
   - R108-05: Given one record each of the 5 R108 `ignore` types and one `hook.start`, then `transcript.md` has no line for them
   - R75-34: Given a `bridge-session` record and a line `{not json`, then `transcript.md` has no line for either and no `other:` line
@@ -217,7 +218,7 @@
 - **Goal:** each form answer is one Developer line per question in the reviewer's input, is quotable, and sets the correction signal when it reads as a correction.
 - **Depends on:** S06
 - **Tier:** senior - reads nested, untrusted answer shapes of two Harnesses
-- **Review:** required - parses untrusted input; no mutation gate
+- **Review:** required - test literal in product code
 - **Scenarios:** `review-input` (transcript), `pool incubate` (Triage `Why:` and opening request), `lock` (quote lookup)
   - R110-01: Given a Copilot CLI `human_response.recorded` whose `data.response.content` is `No, keep the old plan`, then the transcript holds `Developer form answer: No, keep the old plan` and the Triage entry's `Why:` line is `The Developer corrected the assistant during this work.`
   - R110-02: Given a Claude Code `AskUserQuestion` with header `Plan` answered `No, keep the old plan`, then the transcript holds `Developer form answer (Plan): No, keep the old plan` once, no `tool-result:` line for it, and the correction `Why:` line
@@ -246,7 +247,7 @@
 - **Goal:** a Developer interrupt sets the correction signal, and neither an interrupt nor a compaction summary is ever an opening request or a correction.
 - **Depends on:** S07
 - **Tier:** junior - two pinned checks in existing Triage code
-- **Review:** none
+- **Review:** required - test literal in product code
 - **Scenarios:** `pool incubate --out <file>`, reading the Triage entry
   - R111-04: Given a Copilot CLI `abort` with reason `user_initiated` inside the use, then the entry's `Why:` line is `The Developer corrected the assistant during this work.`
   - R111-05: Given a Claude Code `[Request interrupted by user]` user record inside the use, then the same `Why:` line shows
@@ -306,3 +307,4 @@
 - **Do not:** edit `tests/skill-review/**`; name a mode anywhere else in the reviewer's input.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R113-06 to R113-10; 5 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
+- **Diagnosis:** junior stop; the locked tests R104-09 (p13-s05), R76-25 and R77-18 (p10-s06) expect a found Copilot CLI quote with no mode change to show no mode suffix, while spec R113 (line 638) and R113-03 require `(interactive)`. S01 did not rewrite them. Needs a `test-fix` card with `Scope: assertion` (Developer approval) that restores R104-09, R76-25, R77-18 to the `(<mode>)` form, then S09 can run.

@@ -54,6 +54,18 @@ function changedEntries(list, stored) {
   return (list ?? []).filter((e) => before.get(e.id) !== JSON.stringify(e));
 }
 
+// The lines of a summary text the STE check reads: it skips every line of the `## Unknown Record Types` section
+// and every line that starts with `notice: `.
+export function steCheckedLines(lines) {
+  const kept = [];
+  let skipping = false;
+  for (const line of lines) {
+    if (line.startsWith('## ')) skipping = line === '## Unknown Record Types';
+    if (!skipping && !line.startsWith('notice: ')) kept.push(line);
+  }
+  return kept;
+}
+
 // Every failing STE field as {where, rewritable, kind, count, limit, text}. `locked` is locked-report.json; `record`
 // is the rewritten and masked draft Review Record; `stored` is the Review Record before the review; `changes` is the
 // Developer's changes.json or null.

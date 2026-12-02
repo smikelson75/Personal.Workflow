@@ -1,7 +1,8 @@
 import { basename } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { parseLine, splitLines } from './logs.mjs';
-import { classify } from './records.mjs';
+import { classify, claudeFormAnswers, copilotFormAnswer } from './records.mjs';
+import { recordClass } from './record-types.mjs';
 import { maskLines } from './secrets.mjs';
 
 function str(v) {
@@ -42,14 +43,32 @@ function resultText(content) {
 // Claude Code prints the reply to a /model command as a user record; it holds a Model Setting, so it is not transcript text.
 const MODEL_SETTING_PREFIX = '<local-command-stdout>Set model to `';
 
+// One fixed line for each interrupt, compaction, and mode change; the summary text of a compaction never shows.
+const INTERRUPT_LINE = "Developer interrupt: the agent's turn ended early.";
+const COMPACTION_LINE = "Compaction: earlier records left the agent's context here; later re-reads are expected.";
+const INTERRUPT_MARKS = new Set(['[Request interrupted by user]', '[Request interrupted by user for tool use]']);
+const isInterrupt = (text) => typeof text === 'string' && INTERRUPT_MARKS.has(text.trim());
+
 function claudeLines(rec, seen) {
   const content = rec.message?.content;
   if (rec.type === 'user') {
+    if (rec.isCompactSummary === true) return [];
+    const forms = claudeFormAnswers(rec);
+    if (forms) {
+      return forms.map((f) => `Developer form answer${f.header ? ` (${flat(f.header)})` : ''}: ${flat(f.answer)}${f.note ? ` (note: ${flat(f.note)})` : ''}`);
+    }
     if (typeof content === 'string') {
+      if (isInterrupt(content)) return [INTERRUPT_LINE];
       if (content.startsWith(MODEL_SETTING_PREFIX)) return [];
       return [`user: ${flat(content)}`];
     }
-    if (!Array.isArray(content)) return [`other: ${rec.type}`];
+    if (!Array.isArray(content)) return [];
+    const texts = content.map((i) => {
+      if (i?.type === 'text') return i.text;
+      if (i?.type === 'tool_result') return resultText(i.content);
+      return undefined;
+    });
+    if (texts.some(isInterrupt)) return [INTERRUPT_LINE];
     const firstText = content.find((i) => i?.type === 'text');
     if (typeof firstText?.text === 'string' && firstText.text.startsWith(MODEL_SETTING_PREFIX)) return [];
     const out = [];
@@ -60,7 +79,7 @@ function claudeLines(rec, seen) {
         out.push(`user: ${flat(item.text)}`);
       }
     }
-    return out.length ? out : [`other: ${rec.type}`];
+    return out;
   }
   if (rec.type === 'assistant') {
     const out = [];
@@ -78,12 +97,16 @@ function claudeLines(rec, seen) {
           `cache write ${num(u.cache_creation_input_tokens)}, output ${num(u.output_tokens)}`,
       );
     }
-    return out.length ? out : [`other: ${rec.type}`];
+    return out;
   }
-  return [`other: ${str(rec.type)}`];
+  if (rec.type === 'system') return rec.subtype === 'compact_boundary' ? [COMPACTION_LINE] : [];
+  return [];
 }
 
-function copilotLines(rec) {
+// Key prefix in the shared seen set for a Copilot CLI toolCallId whose form was answered.
+const FORM_KEY = 'form:';
+
+function copilotLines(rec, answered) {
   const data = rec.data ?? {};
   switch (rec.type) {
     case 'user.message':
@@ -92,7 +115,14 @@ function copilotLines(rec) {
       return [`assistant: ${flat(data.content)}`];
     case 'tool.execution_start':
       return [`tool: ${str(data.toolName)} ${flat(json(data.arguments))}`];
+    case 'human_response.recorded': {
+      const form = copilotFormAnswer(rec);
+      if (!form) return [];
+      if (form.toolCallId !== null) answered.add(`${FORM_KEY}${form.toolCallId}`);
+      return [`Developer form answer: ${flat(form.answer)}`];
+    }
     case 'tool.execution_complete': {
+      if (typeof data.toolCallId === 'string' && answered.has(`${FORM_KEY}${data.toolCallId}`)) return [];
       const { text, toolError } = classify(rec, 'Copilot CLI');
       return [`tool-result: ${toolError ? 'ERROR ' : ''}${flat(text)}`];
     }
@@ -111,15 +141,28 @@ function copilotLines(rec) {
     // A session.model_change record holds a Model Setting, so it prints no line.
     case 'session.model_change':
       return [];
+    case 'abort': {
+      if (data.reason === 'user_initiated') return [INTERRUPT_LINE];
+      return [`Turn ended early: ${flat(data.reason) || 'unknown'}.`];
+    }
+    // The summary of a compaction is never shown; only the fixed Compaction line is.
+    case 'session.compaction_complete':
+      return [COMPACTION_LINE];
+    case 'session.compaction_start':
+      return [];
+    case 'session.mode_changed':
+      return [`Mode changed: ${flat(data.previousMode) || 'unknown'} -> ${flat(data.newMode) || 'unknown'}.`];
     default:
-      return [`other: ${str(rec.type)}`];
+      return [];
   }
 }
 
 // The `<label>: <content>` strings of one record; seenMessageIds keeps Claude Code usage to once per message.id.
+// Only `use` records render; `ignore`, `unknown`, and unreadable records give no line.
 export function transcriptLines(rec, harness, seenMessageIds = new Set()) {
-  if (rec === null || typeof rec !== 'object') return ['other: unparseable'];
-  return harness === 'Claude Code' ? claudeLines(rec, seenMessageIds) : copilotLines(rec);
+  if (rec === null || typeof rec !== 'object') return [];
+  if (recordClass(harness, rec) !== 'use') return [];
+  return harness === 'Claude Code' ? claudeLines(rec, seenMessageIds) : copilotLines(rec, seenMessageIds);
 }
 
 // files: absolute log paths, main log first. Returns {text, records}; text is masked once and never truncated.

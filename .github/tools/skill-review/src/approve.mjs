@@ -15,13 +15,14 @@ import { recordPath } from './home.mjs';
 import { readReviewRecord } from './review-record.mjs';
 import { reviewerSpend } from './reviewer-spend.mjs';
 import { maskLines, maskSecrets } from './secrets.mjs';
+import { pairKey, readSeenTypes, writeSeenTypes } from './seen-types.mjs';
 import { renderView } from './view.mjs';
 import { claudeSkillStart, copilotSkillStart } from './uses.mjs';
 
 const USAGE = 'skill-review approve <input folder>';
 const FOLDER = 'skill-review';
 // The input folder files a draft is made from, and the draft summary itself.
-const HASHED = ['meta.json', 'matches.json', 'changes.json', 'rewrites.json', 'locked-report.json', 'summary-draft.md'];
+const HASHED = ['meta.json', 'matches.json', 'changes.json', 'rewrites.json', 'locked-report.json', 'unknown-types.json', 'summary-draft.md'];
 
 function fail(category, detail) {
   return { lines: [`skill-review failed: ${category}: ${detail}`], code: 1 };
@@ -198,14 +199,25 @@ export function approveCommand(args, env) {
   const written = mapStrings(copied, (text) => maskSecrets(text).text);
   written.deep[draft.deep.skill][draft.deep.key].path = `${FOLDER}/summaries/${name}`;
 
-  const paths = [`${FOLDER}/summaries/${name}`, `${FOLDER}/ledger.md`, `${FOLDER}/review-record.json`];
-  const [summaryFile, viewFile, recordFile] = paths.map((p) => join(home, p));
+  const paths = [`${FOLDER}/summaries/${name}`, `${FOLDER}/ledger.md`, `${FOLDER}/review-record.json`, `${FOLDER}/seen-record-types.json`];
+  const [summaryFile, viewFile, recordFile, seenFile] = paths.map((p) => join(home, p));
+  // The pairs of this run's table are added to the seen-types file; an unreadable file is replaced by them alone.
+  let shown = [];
+  try {
+    shown = JSON.parse(readFileSync(join(dir, 'unknown-types.json'), 'utf8')).rows ?? [];
+  } catch {
+    shown = [];
+  }
+  const seenBefore = readSeenTypes(home);
+  const seenPairs = new Set(seenBefore.unreadable ? [] : seenBefore.pairs);
+  for (const r of shown) seenPairs.add(pairKey(r.harness, r.type));
   // Another run may have changed the Review Record while the spend and Handoffs were computed; nothing is written then.
   if (fileHash(recordPath(home)) !== draft.hashes.record) {
     return invalid('review-draft.json', 'the Review Record changed; rerun observation-review');
   }
   replaceFile(summaryFile, summary);
   replaceFile(viewFile, maskLines(renderView(written, now)).text);
+  writeSeenTypes(home, seenPairs);
   // The Review Record goes last: until it is replaced, no mark or count of this run exists.
   replaceFile(recordFile, `${JSON.stringify(written, null, 2)}\n`);
 
@@ -213,7 +225,7 @@ export function approveCommand(args, env) {
   const committed = commitPaths(home, env, paths, `docs(${FOLDER}): review ${meta.skill} in ${project}`);
   if (committed.problem) {
     return {
-      lines: [`skill-review failed: commit-failed: ${committed.problem}`, ...[recordFile, viewFile, summaryFile].map((f) => `record: ${f}`)],
+      lines: [`skill-review failed: commit-failed: ${committed.problem}`, ...[recordFile, viewFile, summaryFile, seenFile].map((f) => `record: ${f}`)],
       code: 1,
     };
   }

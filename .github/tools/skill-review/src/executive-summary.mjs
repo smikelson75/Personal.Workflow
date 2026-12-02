@@ -123,13 +123,15 @@ function noticeLines(lists) {
 
 // The sections after the locked report: Recheck, Review Record changes, and Notices (omitted when empty).
 // `notices` is {pool, locked, recheck, spend, ste}, each a list of notice lines.
-export function reviewSections({ result, changes, notices, ranOnOf = null }) {
+// `unknownTypes` is the body of the last section, `## Unknown Record Types`; none leaves the section out.
+export function reviewSections({ result, changes, notices, ranOnOf = null, unknownTypes = null }) {
   const sections = [
     summarySection('Recheck', result.recheck.flatMap((row) => recheckLines(row, result, changes, ranOnOf))),
     summarySection('Review Record changes', recordChangeLines(result)),
   ];
   const lines = noticeLines([notices.pool, notices.locked, notices.recheck, notices.spend ?? [], notices.ste ?? []]);
   if (lines.length) sections.push(summarySection('Notices', lines));
+  if (unknownTypes) sections.push(summarySection('Unknown Record Types', unknownTypes));
   return sections;
 }
 
@@ -139,11 +141,20 @@ export const MISSING_LOG_NOTICE = 'notice: reviewer-log-missing';
 const spendLine = (spend) => `Spend: ${spend ? `${spend.tokens} tokens, ${spend.minutes} minutes` : 'unknown'}`;
 
 const NOTICES = '\n## Notices\n\n';
+const UNKNOWN_TYPES = '\n## Unknown Record Types\n';
 
 // A rendered summary with its Spend line and its missing-reviewer-log notice brought up to date with `spend`.
 // A Notices section left empty is dropped.
 export function withSpend(summary, spend) {
-  const text = summary.replace(/^Spend: .*$/m, () => spendLine(spend));
+  const whole = summary.replace(/^Spend: .*$/m, () => spendLine(spend));
+  // The Unknown Record Types section ends the summary and stays as it is.
+  const tailAt = whole.lastIndexOf(UNKNOWN_TYPES);
+  const tail = tailAt < 0 ? '' : whole.slice(tailAt);
+  const text = tailAt < 0 ? whole : whole.slice(0, tailAt);
+  return `${withNotices(text, spend)}${tail}`;
+}
+
+function withNotices(text, spend) {
   const at = text.lastIndexOf(NOTICES);
   const body = at < 0 ? text : text.slice(0, at);
   const notices = at < 0 ? [] : text.slice(at + NOTICES.length).split('\n').filter((l) => l !== '');
