@@ -348,7 +348,7 @@
 
 ### R75 - The Deep Review
 - Rules:
-  - A fresh reviewer, with nothing else in its context, receives: every record of the picked Conversation and of its subagents, except `ignore` and `unknown` records (R108, R65), compaction summary text (R112), and Model Settings (R105), with `use` records shown per R110-R113; the skill's text and `.github/user-interaction.md` at the version the Conversation started with; each Handoff artifact per R55; the R81 and R82 `Impact` rules; and the Harness name.
+  - A fresh reviewer, with nothing else in its context, receives: every record of the picked Conversation and of its subagents, except `ignore` and `unknown` records (R108, R65), compaction summary text (R112), and Model Settings (R105), with `use` records shown per R110-R113; the skill's text and `.github/user-interaction.md` at the version the Conversation started with; each Handoff artifact per R55, with its `Handoff re-read:` line when it has the `artifact-reread` flag (R112); the R81 and R82 `Impact` rules; and the Harness name.
   - The reviewer does not receive the Review Record, the view, any Executive Summary, any hand review, the list or reason it was picked from, an R79 statement, or any Model Setting (R105).
   - The reviewer reads every record, including records of more than 2,000 characters, in full.
   - Each proposed `Observation` records one behavior, its bad outcomes with `Impact` and reason (R81), and one or more `Cause` records, each named by Part, Step, and one STE sentence. A requirements miss names Area values in place of a `Cause` (R83). No `Observation` says its `Cause` is not visible.
@@ -528,11 +528,19 @@
 
 ### R105 - The reviewer never sees Model Settings
 - Rules:
-  - The reviewer's input (R75), the Recheck question (R76), and follow-up questions (R77) hold no Model Setting: each record's model and reasoning effort, the Harness's model-change records, and a model-switch command's output are left out. Text the Developer or an agent wrote is kept word for word, also when it names a model.
+  - The reviewer's input (R75), the Recheck question (R76), and follow-up questions (R77) hold no Model Setting: each record's model and reasoning effort, the Harness's model-change records, and every model or effort command with its output are left out.
+  - A model or effort command is a Developer command that sets the model, the reasoning effort, or a mode that can change the model, with or without arguments: Claude Code `/model`, `/effort`, and `/fast`, and Copilot CLI `/model` when its Conversation Log records the command. Its output is every record the Harness writes in reply to it, whatever the record says. Both are left out whole and leave no line.
+  - A left-out command is not a Developer line: it sets no correction signal, is never the opening request (R74), and is never quoted as the Developer's words.
+  - Other text the Developer or an agent wrote is kept word for word, also when it names a model or an effort.
   - The `Models:` header line and every `Ran on:` line are added only after the report is locked; the locked text is otherwise unchanged (R60, R76).
 - Examples:
   - Given a Claude Code Conversation that changed from `claude-sonnet-5-5` to `claude-opus-5-5`, when the reviewer's input is checked, then it holds neither model ID, no effort value from a record's effort field, and no model-change record.
   - Given a Developer message `use opus for the next part`, when the reviewer's input is checked, then that message is in it word for word.
+  - Given a Claude Code `/effort` command with arguments `medium`, followed by its reply `Set effort level to medium (saved as your default for new sessions): Balanced approach with standard implementation and testing`, when the reviewer's input is checked, then it holds no line from either record.
+  - Given a Claude Code `/model` command with arguments `haiku`, when the reviewer's input is checked, then it holds no line from the command and none from its reply.
+  - Given a Claude Code `/model` command with no arguments and its reply ``Set model to `Opus 5.5` and saved as your default for new sessions``, when the reviewer's input is checked, then it holds no line from either record.
+  - Given a Claude Code `/fast` command and its reply, whatever the reply says, when the reviewer's input is checked, then it holds no line from either record.
+  - Given a skill use whose first typed Developer line is `/model haiku` and whose next typed message is `review the plan`, when its Pool entry shows, then the opening request is `review the plan`.
   - Given a locked report and its Executive Summary, when the `Ran on:` lines are removed from What went wrong, then the four blind sections equal the locked report word for word.
 
 ### R106 - Model Settings in the Review Record
@@ -620,12 +628,19 @@
   - A completed compaction (Copilot CLI `session.compaction_complete`; Claude Code compact boundary, a `system` record with subtype `compact_boundary`) shows the reviewer one line at its time: `Compaction: earlier records left the agent's context here; later re-reads are expected.`
   - Its summary text is not shown (Copilot CLI summary content; the Claude Code summary record after the boundary). The Claude Code summary record is not a Developer line and never the opening request.
   - A `session.compaction_start` shows nothing. A start without a later complete gives no line and restarts no count.
-  - A compaction inside a skill use restarts that use's Handoff `artifact-reread` count. The flag shows when 3 or more reads of the artifact fall between two compactions, or between a compaction and the start or end of the use.
+  - A Handoff given to the reviewer (R55) has the `artifact-reread` flag when, inside one use of the using skill in the reviewed Conversation, 3 or more reads of its artifact fall in one context: between two compactions, between the start of the use and a compaction, between a compaction and the end of the use, or anywhere in a use with no compaction. A compaction restarts the count; reads in different uses are never added together. A read is one tool call that reads the artifact, or a file inside a folder artifact.
+  - The flag shows only in the reviewer's input, as one line for that Handoff: `Handoff re-read: <artifact> was read <n> times with no compaction between. Revisions after it was written: <r>.` `<artifact>` is the artifact path as R55 names it, `<n>` is the highest count in one context, and `<r>` is the number of commits that changed the artifact, or a file inside a folder artifact, after the Handoff's write and before the end of that use; `<r>` is shown also when it is 0. A Handoff without the flag gets no such line, so its revisions are not shown.
+  - The flag is a hint for the reviewer, not an `Observation`: the reviewer decides whether a `restated or re-verified` efficiency `Observation` follows (R55). The Executive Summary, the Review Record, and its view show no flag.
 - Examples:
-  - Given 4 reads of a Session in one `behavior-spec` use, with a compaction after the second, when the Handoff check runs, then no `artifact-reread` flag shows.
-  - Given 3 reads after that compaction, when the Handoff check runs, then the `artifact-reread` flag shows.
+  - Given 4 reads of `.workflow/sessions/context-2026-12-01-0907.md` in one `behavior-spec` use, with a compaction after the second, when the reviewer's input is checked, then it holds no `Handoff re-read:` line.
+  - Given 3 reads of that Session after the compaction, when the reviewer's input is checked, then it holds `Handoff re-read: .workflow/sessions/context-2026-12-01-0907.md was read 3 times with no compaction between. Revisions after it was written: 0.`
+  - Given a `behavior-spec` use with no compaction and 5 reads of that Session, when the reviewer's input is checked, then it holds `Handoff re-read: .workflow/sessions/context-2026-12-01-0907.md was read 5 times with no compaction between. Revisions after it was written: 0.`
+  - Given that Session was committed by `brain-storm`, then changed by 2 commits before the `behavior-spec` use ended and by 1 commit after it, and the use read it 3 times with no compaction, when the reviewer's input is checked, then it holds `Handoff re-read: .workflow/sessions/context-2026-12-01-0907.md was read 3 times with no compaction between. Revisions after it was written: 2.`
+  - Given that Session was changed by 2 commits after it was written and read 2 times in the use, when the reviewer's input is checked, then it holds no `Handoff re-read:` line and no revision count.
+  - Given 2 reads of that Session in each of two `behavior-spec` uses of one Conversation, when the reviewer's input is checked, then it holds no `Handoff re-read:` line.
   - Given a Claude Code compact boundary followed by a summary record of 1,800 words, when the reviewer's input is checked, then it holds the `Compaction:` line and no word of the summary.
-  - Given a `session.compaction_start` with no complete, and 3 reads after it, when the Handoff check runs, then the `artifact-reread` flag shows.
+  - Given a `session.compaction_start` with no complete, and 3 reads after it, when the reviewer's input is checked, then it holds the `Handoff re-read:` line with `3 times`.
+  - Given a Deep Review whose reviewer's input held a `Handoff re-read:` line, when the run is approved, then the Executive Summary, the Review Record, and its view hold no `artifact-reread` flag and no `Handoff re-read:` text.
 
 ### R113 - Copilot CLI mode
 - Rules:
@@ -682,13 +697,13 @@
 
 ## Left To Planning
 - Review Record layout for `Observation`, `Cause`, Area, `Impact`, confidence, and Model Setting data, and how the R84 removal is done.
-- How each Harness's model and effort records are read and tied to quote times (R104), and how they are kept out of the reviewer's input (R105).
+- How each Harness's model and effort records, model and effort commands, and their replies are found and tied to quote times (R104), and how they are kept out of the reviewer's input (R105).
 - How the run makes its message hold the printed lines and avoid a question form on each Harness (R102).
 - How the triage ranking and its reasons are made (script, model, or both), within R74's output rules.
 - How each Harness's working folder, skill use, subagents, `resumed` state, token counts, and AIU are found, and how extra spend is estimated.
 - How the reviewer reads long Conversation Log lines and large logs in full, and which model it runs on.
 - How the skill and rule text at a Conversation's version is found (Conversation Log, install record, or `Personal.Workflow` history).
-- How a Handoff's using end is found to have read its artifact, and how proposed `Cause` matches to existing `C<nn>` records are made without showing the reviewer the Review Record.
+- How a Handoff's using end is found to have read its artifact, how one read is matched to the artifact and how a revision commit is found (R112), where the `Handoff re-read:` line sits in the reviewer's input, and how proposed `Cause` matches to existing `C<nn>` records are made without showing the reviewer the Review Record.
 - How the confidence score is produced, within R69's format.
 - How the targeted search ranks by meaning and decides that nothing matches.
 - How the STE check, the secret check, and the quote lookup are built.
@@ -711,6 +726,9 @@
 - R110: an answer is shown once, and a form answer never opens a skill use - a repeated tool result costs reviewer tokens; R74's opening request is the first typed message.
 - R111: both Claude Code interrupt texts are the same interrupt, and an `abort` with another reason is a turn end with no correction signal - the session's default; local logs show only `user_initiated`.
 - R112: only a completed compaction shows a line and restarts the count, and any compaction in the use restarts it - a start without a complete did not replace the context; compactions are rare, so one rule is enough for a reviewer hint.
+- R112: the `artifact-reread` flag shows only in the reviewer's input, as a plain fact line - the session pairs the count with the reviewer's compaction line, and R55 makes `restated or re-verified` the reviewer's judgement; no requirement has the Developer act on the flag, so the view and Review Record keep none.
+- R112: a read is one tool call, counted per use of the using skill, and the line shows the highest count in one context - this keeps the current Handoff check's per-use count of 3 or more reads; artifact size stays unshown, because no requirement asks for it.
+- R112: the re-read line also shows the revision count, set by the Developer at the assumption review; only on a flagged Handoff, counting commits from the write to the end of the reviewed use, 0 included - the count explains extra reads, a commit after the use cannot explain them, and a fixed form keeps the line testable.
 - R113: the active mode follows log order, starts as the first change's old mode, else `interactive`, and Claude Code pairs show no mode - local logs show both `interactive -> autopilot` and `autopilot -> interactive`; the session says Claude Code has no equivalent.
 - R113: the `autopilot` rule is given only when the Conversation ran in `autopilot` - it is not needed otherwise, and the reviewer's input stays smaller.
 - R114/R60: the STE notice reads `notice: ste-check-failed: <n> sentences` - every `## Notices` line then has one `notice: <category>:` form.
@@ -768,5 +786,7 @@
 - R103: a subagent name that ran several times shows once with `(<n> runs)` - planning Conversations start many subagents of one name, and one line each would hide the main session.
 - R104: a quote from a non-model record takes its agent's next model reply's Model Setting - that reply is the turn the quoted message started.
 - R104: `Ran on:` also shows on `seen` and `partial` Recheck answers - they become `Observation` records, and R104 covers each `Observation`.
-- R105: text the Developer or an agent wrote stays word for word even when it names a model - R75 requires every record in full, and changing written text would change the evidence.
+- R105: `/fast` and its reply are left out like `/model`, set by the Developer at the assumption review - fast mode can change the model, and no local log shows whether its reply names one, so leaving it out keeps the reviewer blind.
+- R105: `/model` and `/effort` commands and their replies are Model Settings and are left out whole, also with no arguments - the session says Model Settings never reach the reviewer, and the command line names the same value as the model-change record that is left out; local Claude Code logs record `/effort` with `medium` and the reply `Set effort level to medium ...`.
+- R105: other text the Developer or an agent wrote stays word for word even when it names a model - R75 requires every record in full, and changing written text would change the evidence; a command is a Harness setting, not a message to the agent.
 - R106: the Review Record view shows no Model Setting, and older `Observation` records stay without one - the session keeps v1 data in the Review Record only, unread by other skills.
