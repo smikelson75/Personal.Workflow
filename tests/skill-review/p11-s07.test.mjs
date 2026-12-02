@@ -362,11 +362,15 @@ test('[R79-11] a quote found at its time shows with the entry; one not found pri
   assert.equal(missing.status, 0, missing.output);
   assert.deepEqual(missing.lines, [
     SPEND_UNKNOWN,
-    'notice: quote-not-found: K1 09:25:10',
     `1. ${text}`,
     why(reason),
     `skill-review: pool file: ${fx.poolFile}`,
   ]);
+  assert.ok(!missing.lines.some((l) => l.startsWith('notice:')), missing.output);
+  assert.ok(
+    JSON.parse(readFileSync(fx.poolFile, 'utf8')).notices.includes('notice: quote-not-found: K1 09:25:10'),
+    'the pool file holds the notice',
+  );
   assert.ok(!missing.stdout.includes(quoted), missing.output);
 });
 

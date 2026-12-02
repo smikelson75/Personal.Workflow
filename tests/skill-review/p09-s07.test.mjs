@@ -326,10 +326,10 @@ test('[R76-19] an answer with an unfound quote shows as no with its notice and g
 
   const notice = 'notice: quote-not-found: C12 09:15:10';
   has(lines, '- C12: no');
-  has(lines, notice);
+  assert.ok(!lines.some((l) => l.startsWith('notice:')), lines.join('\n'));
+  assert.ok(draft.notices.includes(notice), JSON.stringify(draft.notices));
   assert.ok(lines.indexOf('Recheck') >= 0 && lines.indexOf('Recheck') < lines.indexOf('- C12: no'), lines.join('\n'));
-  assert.ok(lines.indexOf('- C12: no') < lines.indexOf(notice), lines.join('\n'));
-  assert.ok(lines.indexOf(notice) < lines.indexOf('Causes'), lines.join('\n'));
+  assert.ok(lines.indexOf('- C12: no') < lines.indexOf('Causes'), lines.join('\n'));
   assert.deepEqual(headings(lines), []);
 
   assert.deepEqual(causeOf(draft, 'C12').observations, ['O01']);

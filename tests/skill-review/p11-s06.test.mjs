@@ -472,11 +472,13 @@ test('[R65-13] search-input reports an unknown record type on stdout and in meta
 
     const res = f.run(['incubate', STATEMENT, '--out', f.out]);
 
-    assert.ok(res.lines.includes(notice), res.stdout);
+    assert.ok(!res.lines.some((l) => l.startsWith('notice:')), res.stdout);
+    assert.ok(!res.stdout.includes('unknown-record') && !res.stdout.includes('line 12'), res.stdout);
     assert.ok(res.lines.includes(`skill-review: search folder: ${f.out}`), res.stdout);
     assert.equal(res.status, 0);
     const meta = JSON.parse(readFileSync(join(f.out, 'meta.json'), 'utf8'));
-    assert.deepEqual(meta.notices, [notice]);
+    assert.deepEqual(meta.notices, []);
+    assert.ok(!JSON.stringify(meta).includes(notice) && !JSON.stringify(meta).includes('line 12'), JSON.stringify(meta));
   } finally {
     f.cleanup();
   }

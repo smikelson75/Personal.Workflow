@@ -274,6 +274,7 @@ test('[R63-11] a full run leaves the Project Repo unchanged and commits only the
   assert.deepEqual(committed, [
     'skill-review/ledger.md',
     'skill-review/review-record.json',
+    'skill-review/seen-record-types.json',
     `skill-review/summaries/${summaries[0]}`,
   ].sort());
 });

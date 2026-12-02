@@ -22,7 +22,7 @@ const STE_OUTCOME = {
   reason: 'A wording rule was broken with no other effect.',
 };
 const STE_FIX_REASON = 'A check already finds the failure.';
-const STE_NOTICE = 'STE check failed: 1 sentences';
+const STE_NOTICE = 'notice: ste-check-failed: 1 sentences';
 
 // One sentence each, at and past the limits.
 const FIX_26 =
@@ -300,7 +300,7 @@ function assertLockedSections(summary, lockedMd) {
 
 // The notice, and the Low proposal `W2` on a new `skill-review` Cause.
 function assertNoticeAndProposal(result) {
-  assert.deepEqual(notices(result.summary).filter((l) => l.includes('STE check failed')), [STE_NOTICE], result.summary);
+  assert.deepEqual(notices(result.summary).filter((l) => l.includes('ste-check-failed')), [STE_NOTICE], result.summary);
   has(result.lines, 'W1 - High');
   has(result.lines, 'W2 - Low');
   has(result.lines, STE_BEHAVIOR);
@@ -409,7 +409,7 @@ test('[R60-44] the STE proposal can be rejected, and it confirms a stored watchi
     assert.deepEqual(result.record.observations.filter((o) => o.skill === 'skill-review'), []);
     assert.equal(result.record.nextObservation, 2);
     assert.equal(result.record.nextCause, 2);
-    assert.deepEqual(notices(result.summary).filter((l) => l.includes('STE check failed')), [STE_NOTICE], result.summary);
+    assert.deepEqual(notices(result.summary).filter((l) => l.includes('ste-check-failed')), [STE_NOTICE], result.summary);
     assert.ok(result.summary.split('\n').includes('- Developer: W2 rejected by the Developer'), result.summary);
   }
 
@@ -433,6 +433,6 @@ test('[R60-44] the STE proposal can be rejected, and it confirms a stored watchi
     assert.equal(added.impact, 'Low');
     assert.equal(added.description, STE_BEHAVIOR);
     assert.deepEqual(added.causes, ['C01']);
-    assert.deepEqual(notices(result.summary).filter((l) => l.includes('STE check failed')), [STE_NOTICE], result.summary);
+    assert.deepEqual(notices(result.summary).filter((l) => l.includes('ste-check-failed')), [STE_NOTICE], result.summary);
   }
 });

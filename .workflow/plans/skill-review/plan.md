@@ -2,11 +2,11 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: done
-- Tests locked: `e7ca0bc`
+- Next: P14 S02
+- Tests locked: `30aefa5`
 - Oracle: `tests/skill-review`
-- Phase base: `e7ca0bc`
-- Reconciled: `e68a7f72b2ac9c62417a723d9fdce6262e70e8d7`
+- Phase base: `30aefa5`
+- Reconciled: `4db11be0084af94750b445bff9a0168001da5b08`
 
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies, ADR 0001); node v25.9.0; no root `package.json`.
@@ -23,7 +23,8 @@
 - Model Settings (P13): Claude Code logs `message.model` and a top-level `effort` on each `assistant` record, and a `/model` switch as a `user` record then a `<local-command-stdout>Set model to ...` record; Copilot CLI logs `data.model` on `assistant.message`, `data.reasoningEffort` on `session.start`, `session.model_change`, and `subagent.configured`, and subagent records inline in `events.jsonl` under a top-level `agentId` named by `subagent.started` `data.agentName`.
 - in place from P13: `models.mjs` (`shownModel`, `shownSetting`, `modelReplies`, `mainSettings`, `conversationAgents`, `modelsLine`, `quotePair`, `ranOnLine`; `part()` drops any log-supplied value that is not 1-64 chars of `[A-Za-z0-9._:[]-]`); pool and search entries end `models: ...`; `summary-draft.md` and the Executive Summary carry `Models:` and `Ran on:` lines; the Review Record stores `ranOn` per new `Observation` and `models` on the deep mark; `transcript.mjs` drops the model from `usage:` lines, `session.model_change` records, and `Set model to` output; `pick` bad answers print `Answer with a number, R, or none.` or `Answer with a number or none.`; the `skill-review` skill shows pick lists as plain text with one fixed question
 - Harness limits: Claude Code Conversation Logs hold no resume record, so `resumed` shows for Copilot CLI only (`session.resume`); Claude Code subagents live in `<log folder>/<Conversation ID>/subagents/agent-*.jsonl`; Claude Code replies repeat per content block and count once per `message.id`.
-- gap to spec: none
+- gap to spec (P14): every run prints `notice:` lines from `pool`, `search-input`, `search-show`, `lock`, `recheck-lock`, `setup-draft`, and `approve`, including one `unknown-record` line per record; no `## Unknown Record Types` table, seen-types file, or Record Type classes exist (the transcript renders every other type as `other: <type>`); form answers, interrupts, compactions, and Copilot CLI mode changes have no reviewer line, signal, or count rule; `Ran on:` pairs carry no mode; the STE notice reads `STE check failed: <n> sentences`.
+- Log shapes (P14): Copilot CLI `abort` `data.reason`; `human_response.recorded` `data.response.content` (object or string), `data.response.action` (`decline`, `cancel`) on a declined form, `data.toolCallId` matching the `ask_user` call whose `tool.execution_complete` repeats the answer; `session.compaction_complete` `data.summaryContent`; `session.mode_changed` `data.previousMode` and `data.newMode`. Claude Code `AskUserQuestion` answers are a `user` record with top-level `toolUseResult.questions[]` (`question`, `header`), `answers`, and `annotations`; interrupt text sits in string content, text items, or `tool_result` content. No local Claude Code log holds a compaction; P14 follows the spec (`system` subtype `compact_boundary`, then a `user` record with `isCompactSummary: true`).
 
 ## Decisions pinned by the plan
 - One CLI, `.github/tools/skill-review/bin/skill-review.mjs`, does all deterministic work; the `skill-review` and `fix-cause` skills run the model steps around it. `.github/tools/**` installs to `$WORKFLOW_HOME/.workflow-core/tools/`.
@@ -43,8 +44,13 @@
 - Times on screen are local; tests run the CLI with `TZ=UTC` and `SKILL_REVIEW_NOW`.
 - Harness locations are overridable for tests with `SKILL_REVIEW_COPILOT_HOME` (default `~/.copilot`) and `SKILL_REVIEW_CLAUDE_HOME` (default `~/.claude`).
 - An `Observation`'s `Change to consider:` sentence is its `change` key, in the Review Record and in setup's `findings.json`; a `Cause`'s `change` in `findings.json` stays a commit hash (P12 S03, S13).
+- Record Types (P14): `record-types.mjs` classes each record `use`, `ignore`, or `unknown` (phase-14 Invariants). The R107 scan runs in `observation-review` and `setup-draft`, not at `pool` time: the seen-types file changes only on approval, so its `New` flag is the same as at the run's start, and no pool-file field is needed. `observation-review` writes the rows to a hashed `unknown-types.json`, which `approve` reads.
+- The seen-types file is `<Home Repo>/skill-review/seen-record-types.json`, `{"format":1,"types":[{harness, type}]}`, written only by `approve` and `setup-approve` and committed with the records.
+- No command prints a `notice:` line (R114). Notices travel in the pool file, `meta.json`, and the locked JSON files to the draft's `## Notices`; only the setup Observation Review prints a `## Notices` block. A missing log prints `No <Harness> Conversation Log for this Project Repo.` from `pool` and `search-show`.
+- The R113 `autopilot` rule reaches the reviewer as `mode-rules.md` in its input folder, written only when the Conversation ran in `autopilot`; the agent file says to read it.
 
 ## Carry-forward
+- P14: `behavior-spec` - R112 says a compaction restarts the Handoff `artifact-reread` count, but no product interface shows that flag: `approve` drops Handoff `flags` and `signals`, and the command that printed them was retired in P10. The spec must say where the flag shows (for example in the pending Handoff entries or the view) before the count rule can be built and tested.
 - P13 review: `behavior-spec` - R105 keeps Developer-typed text word for word and drops only a model-switch command's output, so a typed `/model haiku` or `/effort high` command line still names a Model Setting in the reviewer's input, and the output of `/effort` is not named. The spec must say whether those lines are Model Settings.
 - P13: Developer action, not a card: Q-plain-pick needs one real `/skill-review` run per Harness after P13, checking that every printed pick-list line is in the run's message and no question form comes before the pick.
 - P12: Developer action, not a card: run the known-answer Deep Reviews of S5, S1, and the agent-model-pin `brain-storm` Conversation (R56, R75 examples, Q-recall, Q-false-alarms) before approving `/skill-review setup`, and stop each at its Observation Review. An approved run before setup takes `O13` and `C01`.
@@ -68,4 +74,19 @@
 | P11 | One-time setup and targeted search | completed | R55 partial, R60 partial, R75 partial, R78, R79, R80, R84, Q-recognition (search) | [phase-11](phase-11.md) |
 | P12 | /fix-cause | completed | R58, R61, R64, R68, R69, R70, R71, R72, R73, R75, R78, Q-single-critical-path, Q-recognition | [phase-12](phase-12.md) |
 | P13 | Model Settings and plain pick lists | completed | R102, R103, R104, R105, R106, R60, R61, R64, R74, R75, R76, R79, Q-recognition, Q-model-settings, Q-plain-pick partial | [phase-13](phase-13.md) |
+| P14 | Quiet runs and log record drift | in progress | R107, R108, R109, R110, R111, R112 partial, R113, R114, R59, R60, R61, R62, R65, R75, R76, R102, R104, R106 (P14 amendments), Q-quiet-run, Q-unknown-types | [phase-14](phase-14.md) |
 
+## P14 slices
+
+| # | Slice | Status |
+|---|-------|--------|
+| S01 | Rewrite the locked assertions that P14 changes | completed |
+| S02 | Unknown Record Types table in the draft | ready |
+| S03 | New flag and the seen-types file | ready |
+| S04 | No notice during a run | ready |
+| S05 | Notices and the table in setup | ready |
+| S06 | What the reviewer sees: classes, interrupts, compactions, mode | ready |
+| S07 | Developer form answers | ready |
+| S08 | Interrupts and compaction summaries in Triage | ready |
+| S09 | Active mode on Copilot CLI Ran on pairs | ready |
+| S10 | The autopilot rule for the reviewer | ready |

@@ -331,10 +331,9 @@ test('[R65-07] pool reports an unknown Claude Code record type before the skill 
   try {
     f.claudeLog('cc1', { skills: ['incubate'], total: 14, types: { 12: 'thinking_v9' } });
     const res = f.run();
-    assert.deepEqual(res.lines, [
-      'notice: unknown-record: Claude Code cc1 line 12: type "thinking_v9"',
-      'incubate (1 in Pool)',
-    ]);
+    assert.deepEqual(res.lines, ['incubate (1 in Pool)']);
+    assert.ok(!res.stdout.includes('unknown-record'), res.stdout);
+    assert.ok(!res.stdout.includes('line 12'), res.stdout);
     assert.equal(res.status, 0);
   } finally {
     f.cleanup();
@@ -345,8 +344,11 @@ test('[R65-08] pool notices a missing Claude Code log when only Copilot logs exi
   const f = makeFixture({ claudeFiller: false });
   try {
     f.copilotLog('i1', { skills: ['incubate'] });
-    const res = f.run(['incubate']);
-    assert.ok(res.lines.includes('notice: no-conversation-log: Claude Code'), res.stdout);
+    const poolFile = join(f.root, 'pool.json');
+    const res = f.run(['incubate', '--out', poolFile]);
+    assert.equal(res.lines[0], 'No Claude Code Conversation Log for this Project Repo.', res.stdout);
+    assert.ok(!res.lines.some((l) => l.startsWith('notice:')), res.stdout);
+    assert.ok(JSON.parse(readFileSync(poolFile, 'utf8')).notices.includes('notice: no-conversation-log: Claude Code'));
     assert.equal(res.status, 0);
   } finally {
     f.cleanup();
@@ -389,9 +391,12 @@ test('[R59-11] pool notices an install version with no install record', () => {
       f.copilotLog('i1', { skills: ['incubate'] });
     }
     const a = without.run();
-    assert.ok(a.lines.includes('notice: unrecorded-install: 7e8d9f0'), a.stdout);
+    assert.ok(!a.lines.some((l) => l.startsWith('notice:')), a.stdout);
     assert.ok(a.lines.includes('incubate (1 in Pool)'), a.stdout);
     assert.equal(a.status, 0);
+    const poolFile = join(without.root, 'pool.json');
+    without.run(['incubate', '--out', poolFile]);
+    assert.ok(JSON.parse(readFileSync(poolFile, 'utf8')).notices.includes('notice: unrecorded-install: 7e8d9f0'));
     const b = withRecord.run();
     assert.ok(b.lines.includes('incubate (1 in Pool)'), b.stdout);
     assert.ok(!b.lines.some((l) => l.includes('unrecorded-install')), b.stdout);

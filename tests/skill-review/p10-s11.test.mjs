@@ -18,7 +18,7 @@ const SUMMARY_NAME = '2026-11-30-1405-Sched-incubate.md';
 const SECOND_NAME = '2026-11-30-1405-Sched-incubate-2.md';
 const SUMMARY_PATH = `skill-review/summaries/${SUMMARY_NAME}`;
 const HEADER = '# Skill Review - incubate - Sched - 2026-11-30 14:05';
-const COMMIT_PATHS = ['skill-review/ledger.md', 'skill-review/review-record.json'];
+const COMMIT_PATHS = ['skill-review/ledger.md', 'skill-review/review-record.json', 'skill-review/seen-record-types.json'];
 
 function put(file, text) {
   mkdirSync(dirname(file), { recursive: true });
@@ -433,9 +433,9 @@ test('[R52-42] a failing pre-commit hook prints commit-failed and the record pat
 
   assert.equal(res.lines[0], 'skill-review failed: commit-failed: pre-commit refused the records', res.text);
   assert.equal(res.status, 1);
-  assert.equal(res.lines.length, 4, res.text);
+  assert.equal(res.lines.length, 5, res.text);
   const summary = join(f.summaries, SUMMARY_NAME);
-  const records = [f.recordFile, f.ledgerFile, summary].map((file) => resolve(file)).sort();
+  const records = [f.recordFile, f.ledgerFile, summary, join(f.home, 'skill-review', 'seen-record-types.json')].map((file) => resolve(file)).sort();
   const named = res.lines.slice(1).map((line) => {
     assert.ok(line.startsWith('record: '), `expected a record line, got "${line}"`);
     return resolve(f.home, line.slice('record: '.length));

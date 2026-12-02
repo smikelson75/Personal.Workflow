@@ -351,13 +351,17 @@ test('[R65-12] setup-draft prints the unknown-record and missing Claude Code log
     const id = 'bc4d62d8-3c4d-4e5f-8a6b-1c2d3e4f5a6b';
     f.copilotLog(id, { start: '2026-11-24T01:25:44Z', use: '2026-11-24T01:31:33Z', unknownType: 'telemetry_v9' });
     const res = f.goodDraft([review('S5', H5, { start: '2026-11-24T01:31:00Z' })]);
-    const unknown = `notice: unknown-record: Copilot CLI ${id} line 4: type "telemetry_v9"`;
     const missing = 'notice: no-conversation-log: Claude Code';
-    assert.ok(res.lines.includes(unknown), res.stdout);
-    assert.ok(res.lines.includes(missing), res.stdout);
+    assert.ok(!res.stdout.includes('unknown-record'), res.stdout);
+    assert.ok(!res.stdout.includes('line 4'), res.stdout);
+    const heading = res.lines.indexOf('## Notices');
+    assert.ok(heading >= 0, res.stdout);
+    assert.ok(!res.lines.slice(0, heading).some((l) => l.startsWith('notice:')), res.stdout);
+    const at = res.lines.indexOf(missing);
+    assert.ok(at > heading, res.stdout);
     const mark = res.lines.indexOf(`deep mark: S5 Copilot CLI ${id} 2026-11-24 ${DOC}#${H5}`);
-    assert.ok(mark >= 0, res.stdout);
-    assert.ok(res.lines.indexOf(unknown) < mark && res.lines.indexOf(missing) < mark, res.stdout);
+    assert.ok(mark >= 0 && mark < heading, res.stdout);
+    assert.ok(at < res.lines.indexOf('## Unknown Record Types'), res.stdout);
   } finally {
     f.cleanup();
   }
@@ -368,7 +372,11 @@ test('[R59-27] setup-draft notices a Home manifest version that no install recor
   try {
     put(join(f.home, '.git', 'personal-workflow', 'manifest.json'), JSON.stringify({ version: '7e8d9f0' }));
     const res = f.goodDraft([]);
-    assert.ok(res.lines.includes('notice: unrecorded-install: 7e8d9f0'), res.stdout);
+    const heading = res.lines.indexOf('## Notices');
+    assert.ok(heading >= 0, res.stdout);
+    assert.ok(!res.lines.slice(0, heading).some((l) => l.startsWith('notice:')), res.stdout);
+    const at = res.lines.indexOf('notice: unrecorded-install: 7e8d9f0');
+    assert.ok(at > heading && at < res.lines.indexOf('## Unknown Record Types'), res.stdout);
   } finally {
     f.cleanup();
   }

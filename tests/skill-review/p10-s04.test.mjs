@@ -197,9 +197,10 @@ test('[R65-10] the pool file notices are exactly the notice lines that pool prin
     // The unknown record is line 4 of this Conversation Log.
     fx.copilotConv(id, { day: '2026-11-27', request: 'think about graphs', tokens: 500, extra: ['thinking_v9'] });
     const res = fx.runPool();
-    const printed = res.lines.filter((l) => l.startsWith('notice: '));
-    assert.ok(printed.includes(`notice: unknown-record: Copilot CLI ${id} line 4: type "thinking_v9"`), res.stdout);
-    assert.deepEqual(JSON.parse(fx.readText()).notices, printed);
+    assert.deepEqual(res.lines.filter((l) => l.startsWith('notice:')), [], res.stdout);
+    assert.ok(!res.stdout.includes('unknown-record') && !res.stdout.includes('line 4'), res.stdout);
+    const fileNotices = JSON.parse(fx.readText()).notices;
+    assert.ok(!fileNotices.some((n) => n.includes('unknown-record') || n.includes('line 4')), JSON.stringify(fileNotices));
   } finally {
     fx.cleanup();
   }

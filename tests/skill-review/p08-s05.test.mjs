@@ -209,7 +209,7 @@ test('[R64-12] secret quotes are masked, long quotes are cut to 25 words, and a 
     assert.ok(md.includes('"export OPENAI_KEY=[secret removed] then rerun"'), md);
     assert.ok(md.includes(`"${LONG_CUT}"`), md);
     assert.ok(!md.includes(LONG_WORDS[25]), 'words past 25 are cut');
-    assert.ok(res.lines.includes('notice: secret-removed: 1 quotes'), res.stdout);
+    assert.ok(!res.lines.some((l) => l.startsWith('notice:')), res.stdout);
     const json = JSON.parse(readFileSync(fx.json, 'utf8'));
     assert.ok(json.notices.some((n) => String(n).includes('notice: secret-removed: 1 quotes')), JSON.stringify(json.notices));
     for (const text of [res.stdout, md, readFileSync(fx.json, 'utf8')]) {

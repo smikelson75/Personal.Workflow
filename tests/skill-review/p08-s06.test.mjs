@@ -145,7 +145,7 @@ test('[R76-03] a quote not in the log prints a notice and stays in the locked re
   const f = makeFolder({ wrong: [{ time: '09:15:10', text: 'I never said that' }] });
   try {
     const res = f.run();
-    assert.ok(res.lines.includes('notice: quote-not-found: W1 09:15:10'), res.lines.join(' | '));
+    assert.ok(!res.lines.some((l) => l.startsWith('notice:')), res.lines.join(' | '));
     assert.ok(notices(res).includes('notice: quote-not-found: W1 09:15:10'));
     assert.ok(res.md.includes('I never said that'));
   } finally {
@@ -157,7 +157,7 @@ test('[R76-04] a well quote more than 60 seconds from its record prints a notice
   const f = makeFolder({ well: [{ time: '09:16:30', text: USER_TEXT }] });
   try {
     const res = f.run();
-    assert.ok(res.lines.includes('notice: quote-not-found: well 1 09:16:30'), res.lines.join(' | '));
+    assert.ok(!res.lines.some((l) => l.startsWith('notice:')), res.lines.join(' | '));
     assert.ok(notices(res).includes('notice: quote-not-found: well 1 09:16:30'));
   } finally {
     f.cleanup();
@@ -175,7 +175,8 @@ test('[Q-quote-accuracy-01] of 3 quotes, only the invented one is named', () => 
   try {
     const res = f.run();
     assert.ok(res.lines.some((l) => l.startsWith('skill-review: report locked:')), res.lines.join(' | '));
-    assert.deepEqual(notFound(res.lines), ['notice: quote-not-found: W1 09:14:03']);
+    assert.deepEqual(notFound(res.lines), []);
+    assert.deepEqual(notices(res).filter((n) => n.includes('quote-not-found')), ['notice: quote-not-found: W1 09:14:03']);
   } finally {
     f.cleanup();
   }

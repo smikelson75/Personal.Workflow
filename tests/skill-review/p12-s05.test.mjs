@@ -473,7 +473,7 @@ test('[Q-ste-09] a 26-word change prints in full, then fails the STE check (fail
   assert.equal(res.status, 1, `exit code: ${res.text}`);
   assert.deepEqual(res.filled, [
     ...blockOf('C03', { change }),
-    'STE check failed: 1 sentences',
+    'notice: ste-check-failed: 1 sentences',
     '- picks.1.change: 26 words, limit 25',
   ]);
 });
@@ -490,7 +490,7 @@ test('[Q-ste-10] a canGoWrong outcome of 21 words fails the STE check with limit
 
   assert.equal(res.status, 1, `exit code: ${res.text}`);
   const block = blockOf('C03', { outcome });
-  assert.deepEqual(res.filled.slice(0, -1), [...block, 'STE check failed: 1 sentences']);
+  assert.deepEqual(res.filled.slice(0, -1), [...block, 'notice: ste-check-failed: 1 sentences']);
   assert.match(res.filled.at(-1), /^- picks\.1\.\S+: 21 words, limit 20$/, res.text);
 });
 

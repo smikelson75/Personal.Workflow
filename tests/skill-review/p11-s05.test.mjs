@@ -12,7 +12,7 @@ const BLOCK = pathToFileURL(join(repoRoot, 'tests', 'skill-review', 'fixtures', 
 const DOCUMENT = 'docs/research/incubate-session-review.md';
 const NOW = '2026-11-29T12:00:00Z';
 const SUBJECT = 'docs(skill-review): set up from hand reviews';
-const RECORD_PATHS = ['skill-review/ledger.md', 'skill-review/review-record.json'];
+const RECORD_PATHS = ['skill-review/ledger.md', 'skill-review/review-record.json', 'skill-review/seen-record-types.json'];
 
 // The two hand-reviewed Conversations and one that no hand review names.
 const S1_ID = 'bc4d62d8-1111-4222-8333-000000000001';
@@ -496,11 +496,14 @@ test('[R78-31] a failing pre-commit hook prints commit-failed and both record pa
 
   assert.equal(res.lines[0], 'skill-review failed: commit-failed: pre-commit refused the records', res.text);
   assert.equal(res.status, 1, res.text);
-  assert.equal(res.lines.length, 3, res.text);
+  assert.equal(res.lines.length, 4, res.text);
   const named = res.lines.slice(1).map((line) => {
     assert.ok(line.startsWith('record: '), `expected a record line, got "${line}"`);
     return resolve(fx.home, line.slice('record: '.length));
   });
-  assert.deepEqual(named.sort(), [resolve(fx.ledgerFile), resolve(fx.recordFile)].sort());
+  assert.deepEqual(
+    named.sort(),
+    [resolve(fx.ledgerFile), resolve(fx.recordFile), resolve(fx.home, 'skill-review', 'seen-record-types.json')].sort(),
+  );
   assert.equal(fx.head(), head, 'no new commit');
 });

@@ -412,7 +412,8 @@ test('[R59-23] a pool unrecorded-install notice is listed under Notices, the las
   const res = review(t, { installs: [], poolNotices: [notice] });
 
   const draft = res.draft();
-  assert.equal(headings(draft).at(-1), '## Notices', headings(draft).join(' | '));
+  assert.equal(headings(draft).at(-1), '## Unknown Record Types', headings(draft).join(' | '));
+  assert.equal(headings(draft).at(-2), '## Notices', headings(draft).join(' | '));
   assertLine(section(draft, 'Notices'), notice);
 });
 
@@ -423,7 +424,7 @@ test('[R65-11] a pool unknown-record notice is listed under Notices', (t) => {
     extraEvents: [{ type: 'mystery.event', data: {}, id: 'e8', timestamp: '2026-11-29T09:23:00Z', parentId: null }],
   });
 
-  assertLine(section(res.draft(), 'Notices'), notice);
+  assert.ok(!res.lines.some((l) => l.includes('unknown-record') || l.includes('line 8')), res.lines.join(' | '));
 });
 
 test('[R64-21] secret-removed notices of the lock and the Recheck lock merge into one summed notice', (t) => {
@@ -433,8 +434,8 @@ test('[R64-21] secret-removed notices of the lock and the Recheck lock merge int
     answers: [seen('C10', RECHECK_SECRET)],
     matches: { 'W1.1': NEW },
   });
-  assertLine(res.lockLines, 'notice: secret-removed: 1 quotes');
-  assertLine(res.recheckLines, 'notice: secret-removed: 1 quotes');
+  assert.ok(!res.lockLines.some((l) => l.startsWith('notice:')), res.lockLines.join(' | '));
+  assert.ok(!res.recheckLines.some((l) => l.startsWith('notice:')), res.recheckLines.join(' | '));
 
   const notices = section(res.draft(), 'Notices');
   assert.deepEqual(

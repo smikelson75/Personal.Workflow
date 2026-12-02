@@ -281,7 +281,7 @@ test('[R76-12] seen and no answers lock in asked order and leave the locked repo
 test('[R76-13] a seen answer with an unfound quote prints a notice and counts as no', () => {
   run((f) => {
     f.answers([no('C10'), seen('C12', { quote: { time: '09:15:10', text: 'I never said that' } })]);
-    succeeds(f.recheckLock(), [f.lockedLine, 'notice: quote-not-found: C12 09:15:10', 'C10: no', 'C12: no']);
+    succeeds(f.recheckLock(), [f.lockedLine, 'C10: no', 'C12: no']);
     const locked = f.locked();
     const c12 = answerOf(locked, 'C12');
     assert.equal(c12.answer, 'seen');
@@ -333,7 +333,7 @@ test('[R64-16] a secret in a Recheck quote is removed from every output', () => 
   run((f) => {
     f.answers([seen('C10', { quote: { time: '09:17:30', text: SECRET_TEXT } }), no('C12')]);
     const res = f.recheckLock();
-    succeeds(res, [f.lockedLine, 'notice: secret-removed: 1 quotes', 'C10: seen', 'C12: no']);
+    succeeds(res, [f.lockedLine, 'C10: seen', 'C12: no']);
     const text = readFileSync(f.lockedFile, 'utf8');
     assert.ok(text.includes('token=[secret removed]'), `locked-recheck.json holds the mask\n${text}`);
     assert.deepEqual(f.locked().notices, ['notice: secret-removed: 1 quotes']);
