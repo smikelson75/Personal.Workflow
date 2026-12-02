@@ -7,68 +7,81 @@ Updated: 2026-12-01
 ## Spark
 - Triggered by a real `skill-review` P15 loop observed in local Claude Code Conversation Logs (`3b885464`, `4bf72f5f`, `62cfda69`, `d19b0ca7`): `/work-planner skill-review` saw remaining work waiting on `behavior-spec` in Carry-forward and moved to close the plan; `/behavior-spec skill-review` then exited with no changes because `behavior-spec/SKILL.md` (`:20-30`) forbids reading `.workflow/plans/`; the Developer had to copy-paste two Carry-forward items manually into `/behavior-spec` (and a third differently worded `behavior-spec` item in `skill-review/plan.md` was missed).
 - A related pain surfaced in the same audit: when Carry-forward items point across Plans or to `brain-storm`, the Developer had to guess which product and skill to run first.
-- Goal: understand how loose ends discovered in planning/execution should reach the right skill automatically—preserving clean stage boundaries and removing ordering guesswork.
+- Follow-up root-cause question raised before designing any router: **why do Carry-forward items exist in the first place?** Are agents failing to inspect the code or explore the repo properly upstream, can these be prevented before they ever become Carry-forward, or is Carry-forward irreducible and in need of routing?
 
 ## Current Mental Model
-- **Observed Carry-forward audit across all 6 `.workflow/plans/*/plan.md` files (14 items total; 3 plans have no section):** today's `## Carry-forward` mixes four distinct owners in free prose:
-  1. **Next-Phase planner / card notes (6):** all 6 `P07:` items in `workflow-core/plan.md`.
-  2. **Observable spec gaps for this product (4):** 3 in `skill-review/plan.md` (P14 R112 `artifact-reread` visibility, P13 review R105 `/model` & `/effort` lines, plus an uncopied `Outside this plan:` item on `/fix-cause` STE failure after 3 rewrites) and 1 unlabelled item in `workflow-check/plan.md` (`Next: done`, duplicate `Retired by` behavior).
-  3. **Cross-plan / `brain-storm` decisions (1):** `skill-review/plan.md`'s `[R29-01]`/`[R42-05]` Glossary decision and `[R47-03]` `pwf` vs `wf` conflict with `home-repo-workflow`.
-  4. **Developer manual / ops actions (3):** `skill-review/plan.md` Q-plain-pick live Harness checks and S5/S1 known-answer Deep Reviews; `workflow-check/plan.md` Home Repo sync of `LANGUAGE-FORMAT.md`.
-- **Reframed upstream boundaries (observed in `.github/skills/`):**
-  - `incubate`: early sense-making and tradeoffs (safe to pause or drop).
-  - `brain-storm`: settling product truth, scope, Glossary terms, and numbered requirements (grounded in code via `explore`, but records no implementation design).
-  - `behavior-spec`: pinning observable contracts for already-settled requirements (forbids reading `.workflow/plans/`, but `SKILL.md:30` explicitly allows reading code/artifacts to confirm external constraints, existing behavior, or calibration values—as observed in `62cfda69`).
-  - `work-planner`: sequencing Phases, Cards, tests, and implementation decisions.
-- **Current leaning (tentative):** instead of letting `behavior-spec` read `plan.md` or inserting a non-deterministic "Special Master" LLM sanitizer, give loose ends typed routing (who acts next + optional blocker link) so a deterministic reader feeds each skill *only* the items meant for it, redirects blocked runs in prerequisite order, and can power a single repo-wide "what order?" view.
+- **Full-history archaeology across all 6 `.workflow/plans/*/plan.md` files (verified via `git log` across the entire repo history; ~44 distinct Carry-forward bullets ever recorded: 0 in `calc-repl-walkthroughs`, 0 in `glossary-alignment`, 8 in `home-repo-workflow`, ~28 in `skill-review`, 2 in `workflow-check`, 6 in `workflow-core`):**
+  - `PLAN-FORMAT.md:27-29` originally defined `## Carry-forward` narrowly for **intra-plan cross-phase reminders** (`P03: ...`) that survive fresh `/pull-work` sessions. Because no other bucket existed, three other very different things accumulated there.
+  - Across the full history, Carry-forward splits into **two fundamentally different halves**:
+    1. **Structural / irreducible Carry-forward (~60% of historical items):** exists *by design* of phased delivery, not because an agent missed something:
+       - *Intentional multi-phase staging handoffs:* e.g., `skill-review` P07->P10 ("retire old `prepare`/`slice`/`finish` in P10"), `workflow-core` P06->P07 ("delete `coder.agent.md` only in P07 after other plans reconcile"), `home-repo-workflow` P04->P05 ("keep `.claude\skills` and `.claude\agents` in P05's README rewrite").
+       - *Manual / live-Harness checks automated tests cannot run:* e.g., `skill-review` `Q-plain-pick` live Harness runs, known-answer Deep Reviews before `/skill-review setup`, `home-repo-workflow` live trusted-folder hook probes, `workflow-check` Home Repo sync, `workflow-core` observational `Q-context-zone`.
+       - *Genuine emergent discoveries (small unavoidable tail):* e.g., `skill-review` P10 `[R52-11]` failing when a random temp folder contained `k3`; `workflow-core` P06 `code-review` spotting a low-confidence `git mv -f` edge case in `card-check.mjs --revert`; `fixture-leak.mjs` false-positiving on markdown-only Cards once P06 ran them.
+    2. **Preventable upstream leaks (~40% of historical items—and nearly all of the painful "go back to `behavior-spec` / `brain-storm` / other plan" loops):** caused by **four verified instruction and exploration blind spots** before coding ever starts:
+       - *Blind spot 1 — Shallow code grounding that never traces to a live Product Interface:* in `skill-review` P14 (`artifact-reread`, R112), `brain-storm` (`context-2026-12-01-0907.md:13`) cited `src/handoffs.mjs:219` without checking whether anything displayed the flag after P10 retired the old command. Worse, in `behavior-spec` (`df220897` L203–L218), the agent *actually grepped* callers of `handoffs.mjs`, got only `approve.mjs:10` and `review-input.mjs:7` with zero matches on `flags`, and moved on without opening `approve.mjs`—writing a spec example (`when the Handoff check runs`) naming no live Product Interface.
+       - *Blind spot 2 — Under-inspecting real external formats and existing renderers:* `behavior-spec/SKILL.md:30` cautions agents to read code sparingly. In `824743f4` L144–L172 (R105), `behavior-spec` grepped Claude Code logs only for `"model":` and `"effort":`, never checking how `/model` and `/effort` commands appear as `user` records or how `transcript.mjs` renders them—so it assumed Developer-typed text stayed verbatim, creating a leak only caught at P13 `code-review` (`4229450a` L928–L980).
+       - *Blind spot 3 — Single-product tunnel vision (no cross-spec or repo-baseline check):* `behavior-spec/SKILL.md:20-26` reads only `.workflow/language.md`, this product's session chain, and this product's spec—never sibling `.workflow/specs/*-spec.md` files or repo-wide failing tests. That let `home-repo-workflow` R44 directly contradict `workflow-core` R22 (`b5a3270`), and left `[R29-01]`, `[R42-05]`, and `[R47-03]` carrying across 9 phases of `skill-review` (P07–P15) and blocking `/fix-cause` R70.
+       - *Blind spot 4 — Per-requirement / per-phase tunnel vision (missing cross-requirement and retry-exhaustion checks):* `behavior-spec` checks requirements mostly one by one, missing contradictions *within the same spec* (`skill-review` P12 G1: R72 undo vs. R78 shared commit; G2: R68 `Change to consider:` vs. R78/R76 records; P12 STE failure after 3 rewrites; `workflow-check` P06 duplicate `Retired by` lines). Likewise, `work-planner` plans one phase at a time without checking what later-phase requirements expect from data shapes pinned in earlier phases (P11 ended by dumping 4 P12 Carry-forward items at once in `5916734`).
+- **Strategic reframe (tentative):** **Prevention first, lightweight routing second.**
+  - Tightening upstream verification (interface-reachability grounding, real-artifact inspection, sibling-spec/baseline check, cross-requirement + retry-exhaustion self-check, and forward-phase data-contract check in planning) should eliminate most expensive "re-open spec after building" loops.
+  - Because phased staging notes, manual/live probes, and a small emergent tail are *genuinely irreducible*, Carry-forward will not drop to zero—so lightweight typed separation and deterministic routing still pay off, while likely removing the need for a heavy cross-plan dependency engine.
 
 ```text
-  [Any Plan / Review]
-     |  records typed loose end:
-     |   - who acts next (target product + skill, or Developer)
-     |   - what it blocks (optional: this plan / next phase)
-     v
-  +----------------------------------------------------+
-  |  Deterministic Router & Cross-Plan Order View      |
-  +----------------------------------------------------+
-        |                          |
-        | (calling a blocked skill)| (calling the target skill)
-        v                          v
-  Redirects you to the       Feeds ONLY the items meant
-  prerequisite skill/product  for that skill (never the
-  in dependency order         rest of plan.md)
+  Where Carry-Forward Actually Comes From (observed across all 6 plans)
+
+  A. PREVENTABLE UPSTREAM LEAKS (~40%, drives painful back-routing)
+     [brain-storm / behavior-spec]
+       |-- shallow code grounding (dead internal flag not traced to UI/CLI)
+       |-- real log/renderer not checked (assumed rule contradicts format)
+       |-- sibling specs / repo baseline unread (cross-product collision)
+       |-- single-req & single-phase checks (cross-req / retry-limit gaps)
+       v
+     Caught late in work-planner or code-review -> costly rework loop
+     --> FIX UPSTREAM so these rarely become Carry-forward at all
+
+  B. IRREDUCIBLE BY-DESIGN ITEMS (~60%, normal phased delivery)
+     [work-planner / pull-work]
+       |-- intentional multi-phase staging (P0N -> P0N+k handoffs)
+       |-- Developer manual / live-Harness probes (not unit-testable)
+       |-- small emergent tail from real runs / code-review
+       v
+     --> KEEP SEPARATED & LIGHTLY ROUTED (deterministic extract + manual bucket)
 ```
 
 ## What Fits vs. What Clashes
 
-| Dimension | Initial / Borrowed Idea | Our Context & Take |
+| Dimension | Initial Framing (Routing-Only) | Reframed View (Prevention First + Light Routing) |
 | --- | --- | --- |
-| **Stage isolation** | Keep `behavior-spec` completely out of `.workflow/plans/`. | Keep `plan.md` (`Current state`, `Decisions pinned`, Phases) hidden from `behavior-spec`, while letting a deterministic extract hand it only items explicitly addressed to it. |
-| **Leak prevention ("Special Master")** | Use an isolated LLM agent to read Carry-forward items and strip implementation details before `behavior-spec` sees them. | Clashes with determinism, costs tokens, and risks telephone-game distortion. Observed `behavior-spec/SKILL.md:30` and `brain-storm/SKILL.md:19-25` already allow reading existing code and protect *outputs* via boundary tests—so writing upstream items as behavioral/product questions + deterministic extraction looks cleaner (still open to Developer challenge). |
-| **`brain-storm` identity** | Historically felt like vague ideation, overlapping with `incubate`. | Framing `brain-storm` as *settling product truth, Glossary, and requirements* makes the split crisp: scope/Glossary/cross-product loose ends go to `brain-storm`; unpinned observable details of existing requirements go to `behavior-spec`. |
-| **Cross-plan ordering** | Dependencies sit as free prose inside individual `plan.md` files; Developer guesses run order. | Typed destination + blocker links enable both entry redirects on blocked skills and a repo-wide dependency-ordered view. |
-| **Developer manual actions** | Mixed into the same `## Carry-forward` list as automated work. | Separate bucket so manual verification/ops checks stay visible without looking like missing Cards or blocking automated routing. |
+| **Root problem** | Treated all 14 active Carry-forward items as a routing/ordering problem. | Splits ~60% structural phased/manual items from ~40% preventable upstream leaks; routing alone would just make rework loops faster instead of preventing expensive rework tokens. |
+| **Code inspection upstream** | Assumed `behavior-spec` was staying out of code properly and just needed Carry-forward fed back to it. | Observed `df220897` and `824743f4` show `behavior-spec` *already reads code/logs* (`SKILL.md:30`), just too narrowly—stopping before tracing an internal flag to a live Product Interface or inspecting actual command records/renderers. |
+| **Cross-product collisions** | Focused on building a cross-plan dependency router after collisions land in `plan.md`. | Many collisions (`R44` vs `R22`, `[R29-01]`, `[R47-03]`) happen because neither `brain-storm` nor `behavior-spec` checks sibling `.workflow/specs/*-spec.md` or existing suite health. Catching them upstream shrinks cross-plan tangles. |
+| **Stage isolation & "Special Master"** | Debated an LLM sanitizer to pass `plan.md` items back to `behavior-spec`. | Still leans against a non-deterministic Special Master: prevent most leaks upstream, and for the remaining rare spec gap use clean black-box phrasing + deterministic extraction. |
+| **Developer manual actions** | Mixed into `## Carry-forward` alongside planner notes and spec gaps. | Separating manual/live-Harness checks from automated Carry-forward remains valuable even after upstream prevention improves. |
+| **`brain-storm` vs. `incubate` vs. `behavior-spec`** | Clarified `brain-storm` as settling product truth/Glossary/requirements and `behavior-spec` as observable contracts. | Still holds—and sharpens `behavior-spec`'s contract: every Given/When/Then example should name a verified Product Interface, not an internal helper. |
 
 ## Tensions & Tradeoffs
-- **Boundary strictness vs. determinism:** Clean-at-write + deterministic extraction is cheap and predictable, but relies on the writer phrasing upstream items as black-box questions rather than internal prescriptions (e.g., `skill-review`'s `P14` bullet mixed a real spec gap with internal references like `approve` and `P10`).
-- **Lifecycle and single-writer ownership (unexplored):** Once `behavior-spec` or `brain-storm` handles a routed item, how is it retired or marked resolved without breaking `work-planner`'s ownership of `plan.md` (or does it belong outside `plan.md`)?
-- **Inconsistent phrasing & `done` plans:** Observed items used three different styles (`P14: behavior-spec - ...`, `Outside this plan: ... Needs behavior-spec.`, and unlabelled prose in `workflow-check/plan.md`, whose `Next` is already `done`).
-- **Simplest 80/20 baseline:** Standardize typed target routing on Carry-forward items plus a deterministic extract that hands `behavior-spec` (and `brain-storm`) only items addressed to them—no Special Master and no full cross-plan graph yet. The heavier version adds blocker links, entry redirects across Plans, and a repo-wide ordering view; worth checking next time how often multi-plan tangles recur.
+- **Upstream thoroughness vs. token cost & stage creep:** Asking `brain-storm` / `behavior-spec` to trace interfaces, check sibling specs, and verify real input shapes prevents expensive rework tokens—but if pushed too far, `behavior-spec` could drift into doing `work-planner`'s architecture survey or burning tokens reading whole repos. The discipline is *targeted black-box verification* (verify interface reachability, real external formats, and sibling spec rules—never internal design).
+- **Single-phase planning vs. whole-spec foresight:** `work-planner` plans one phase at a time to stay lean and avoid premature design, yet pinning data shapes in P09/P11 without checking P12's requirements (`R68`, `R72`) created four Carry-forward items at once. A lightweight "scan later-phase requirements that touch the same persisted record" check could reduce this without turning into waterfall design.
+- **Boundary strictness vs. determinism (when a leak still happens):** Clean-at-write + deterministic extraction is cheap and predictable, but relies on the writer phrasing upstream items as black-box questions rather than internal prescriptions.
+- **Lifecycle and single-writer ownership (unexplored):** Once `behavior-spec` or `brain-storm` handles a routed item, how is it retired without breaking `work-planner`'s ownership of `plan.md`—and how do items in already-`done` plans (like `workflow-check/plan.md`) avoid silently vanishing?
+- **Simplest 80/20 baseline:**
+  1. **Prevention (high leverage):** add four targeted upstream checks (verify existing targeted features reach a live Product Interface; require every `behavior-spec` example to name a Product Interface and verify real external input shapes; check sibling `.workflow/specs/*-spec.md` for collisions; add cross-requirement invariant and retry-exhaustion checks to `behavior-spec` Self-Check).
+  2. **Light routing (for the irreducible remainder):** separate Developer manual actions from planner Carry-forward, and use typed target tags + a deterministic extract so rare `behavior-spec`/`brain-storm` items reach the right skill without manual copy-paste—holding off on a full cross-plan dependency graph unless multi-plan tangles still recur after prevention.
 - **Assumptions to verify:**
-  - Whether dropping the Special Master feels safe enough to the Developer after seeing that `behavior-spec` and `brain-storm` already inspect existing code when needed (unanswered—paused before Developer reaction).
-  - Whether cross-plan ordering conflicts happen often enough to justify cross-plan dependency tracking vs. a lighter reminder view.
-  - How items in already-`done` plans (like `workflow-check/plan.md`) should surface so they don't silently vanish.
+  - Whether adding targeted sibling-spec and Product-Interface verification to `behavior-spec` (and `brain-storm` grounding) stays lightweight in token cost and does not cause `behavior-spec` to drift into implementation design.
+  - Whether dropping the Special Master feels safe enough to the Developer once upstream leaks are rarer and `behavior-spec`/`brain-storm` already read code when needed.
+  - Whether cross-plan ordering conflicts become rare enough after sibling-spec checks to skip a full cross-plan graph, or still warrant a lightweight repo-wide view.
+  - Note on observation scope: the git Carry-forward audit scanned every commit of all 6 `.workflow/plans/*/plan.md` files (complete, untruncated); Conversation Log inspection targeted the specific upstream/review runs `df220897`, `824743f4`, `71a9cb84`, `4229450a`, `3b885464`, `4bf72f5f`, `62cfda69`, and `d19b0ca7` rather than every historical log in `~/.claude`.
 
 ## Sources
 - none
 
 ## Open Threads
-- Reaction to the Special Master challenge: what (if anything) still feels risky about passing targeted Carry-forward items deterministically to `behavior-spec` and `brain-storm`?
-- Ownership and retirement lifecycle: where should routed items live, and which skill clears them once addressed?
-- Cross-plan ordering ergonomics: entry redirects on blocked skills, a single repo-wide order view, or both?
-- Keeping Developer manual actions visible without polluting skill queues.
-- Handling loose ends left in `Next: done` plans (like `workflow-check/plan.md`).
-- Whether `brain-storm`'s role/docs also need sharpening relative to `incubate`, or if this stays a mental-model clarification only.
+- Developer reaction to the prevention-first vs. routing split: which of the four upstream blind spots feels most worth fixing first, and do any risk making `brain-storm`/`behavior-spec` too heavy?
+- Should this incubation stay one topic or split into two tracks (upstream prevention in `brain-storm`/`behavior-spec`/`work-planner` vs. lightweight Carry-forward separation/routing)?
+- Reaction to the Special Master challenge: what (if anything) still feels risky about passing rare targeted Carry-forward items deterministically to `behavior-spec` and `brain-storm`?
+- Ownership and retirement lifecycle: where should routed items and Developer manual actions live, and which skill clears them once addressed (including in `Next: done` plans)?
+- How much cross-plan ordering support is still worth building if sibling-spec checks catch most collisions upstream?
 
 ## Pick Up Here
-- Resume on the open question from Turn 3: given that `behavior-spec` and `brain-storm` already read existing code when needed and guard their *outputs* with boundary tests, what still feels risky or uncomfortable about letting targeted Carry-forward items reach them deterministically without a Special Master? Next, explore item lifecycle/ownership (who clears handled items) and how much cross-plan ordering support is worth building.
+- Review the root-cause findings from the full-history Carry-forward audit (the ~60% irreducible phased/manual/emergent split vs. the ~40% preventable upstream leaks across the four blind spots: unwired internal flags like R112 `artifact-reread`, under-inspected real input formats like R105 `/model`/`/effort`, unread sibling specs like R44 vs. R22 and `[R29-01]`/`[R47-03]`, and missed cross-requirement/retry-exhaustion checks like P12 G1/G2 and STE-after-3). Decide together whether to tackle upstream prevention first, keep routing lightweight (80/20), or split the two into separate follow-ups.
