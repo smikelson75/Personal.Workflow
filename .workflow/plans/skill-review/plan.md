@@ -3,7 +3,7 @@
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
 - Next: P15 S02
-- Tests locked: `c3f127d`
+- Tests locked: `f2540de`
 - Oracle: `tests/skill-review`
 - Phase base: `9cdeafb`
 - Reconciled: `dd1e9fd73d0d2878b4fefe38607af91bc23969f9`
