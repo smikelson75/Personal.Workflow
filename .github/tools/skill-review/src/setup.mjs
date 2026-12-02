@@ -4,17 +4,18 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { commitPaths, fileHash, replaceFile } from './approve.mjs';
 import { localTime } from './entries.mjs';
-import { CLAUDE_TYPES, COPILOT_TYPES, findClaudeConversations, findCopilotConversations } from './logs.mjs';
+import { findClaudeConversations, findCopilotConversations } from './logs.mjs';
 import { mapStrings, privacyProblems } from './privacy.mjs';
 import { gitToplevel, nowOf, unrecordedInstall } from './pool.mjs';
 import { homeFor, recordPath } from './home.mjs';
 import { readReviewRecord } from './review-record.mjs';
+import { scanLogs, tableLines } from './record-types.mjs';
 import { maskLines, maskSecrets } from './secrets.mjs';
+import { seenTypesPath, pairKey, readSeenTypes, writeSeenTypes } from './seen-types.mjs';
 import { findingsProblem, notProposedPrivacyProblems, notProposedSteProblems, proposeFindings } from './setup-record.mjs';
 import { matchReviews, reviewProblem } from './setup-match.mjs';
 import { steProblems } from './ste.mjs';
 import { renderView } from './view.mjs';
-import { unknownRecords } from './uses.mjs';
 
 export const HAND_REVIEWS = 'docs/research/incubate-session-review.md';
 const USAGE = 'skill-review setup-input [--out <dir>]';
@@ -118,18 +119,13 @@ function allConversations(env) {
   return { copilot, claude };
 }
 
-// Notices name an unrecorded install, a Harness with no log, and unknown records of matched logs.
-function noticeLines({ home, record, logs, matched }) {
+// Notices name an unrecorded install and a Harness with no log. Unknown records are in the table instead.
+function noticeLines({ home, record, logs }) {
   const lines = [];
   const version = unrecordedInstall(home, record);
   if (version) lines.push(`notice: unrecorded-install: ${version}`);
   if (!logs.copilot.length) lines.push('notice: no-conversation-log: Copilot CLI');
   if (!logs.claude.length) lines.push('notice: no-conversation-log: Claude Code');
-  for (const { conv } of matched) {
-    for (const u of unknownRecords(conv, conv.harness === 'Copilot CLI' ? COPILOT_TYPES : CLAUDE_TYPES)) {
-      lines.push(`notice: unknown-record: ${conv.harness} ${conv.id} line ${u.line}: type "${u.type}"`);
-    }
-  }
   return lines;
 }
 
@@ -210,7 +206,7 @@ export function setupDraftCommand(args, env, cwd) {
 
   // Secrets are masked before anything is built, shown, or checked, so the screen and the draft never hold one.
   const shown = { ...findings, ...mapStrings({ observations: findings.observations, causes: findings.causes, notProposed: findings.notProposed }, maskText) };
-  const lines = noticeLines({ home, record, logs, matched });
+  const lines = [];
   lines.push(...markDeep(draft, matched, localTime(now).slice(0, 10)));
   for (const m of matches.filter((x) => !x.conv)) lines.push(`unmatched: ${m.review.heading}: ${m.reason}`);
   const proposed = proposeFindings({ draft, findings: shown, matched, projectRoot, now });
@@ -231,14 +227,21 @@ export function setupDraftCommand(args, env, cwd) {
   draft.setup = { at: new Date(now).toISOString(), file: HAND_REVIEWS };
   draft.source = projectRoot;
 
+  // The unknown Record Types of the Project Repo's logs, each marked new when the seen-types file lacks it.
+  const seen = readSeenTypes(home);
+  const unknownTypes = scanLogs({ projectRoot, env }).map((row) => ({ ...row, new: !seen.pairs.has(pairKey(row.harness, row.type)) }));
+  const notices = noticeLines({ home, record, logs });
+  if (notices.length) lines.push('## Notices', ...notices);
+  lines.push('## Unknown Record Types', ...tableLines(unknownTypes));
+
   hashes.draft = sha256(JSON.stringify(draft));
-  writeFileSync(draftFile, `${JSON.stringify({ record: draft, hashes }, null, 2)}\n`);
+  writeFileSync(draftFile, `${JSON.stringify({ record: draft, hashes, unknownTypes }, null, 2)}\n`);
   lines.push(`skill-review: setup draft: ${draftFile}`);
   return { lines, code: 0 };
 }
 
 // `setup-approve <setup folder>`: writes exactly the shown setup-draft.json record to the Review Record and
-// ledger.md, then commits only those two files. It refuses a draft that no longer matches what it was made from.
+// ledger.md, merges the draft's Record Types into the seen-types file, then commits only those three files. It refuses a draft that no longer matches what it was made from.
 export function setupApproveCommand(args, env, cwd) {
   if (args.length !== 1) return fail('usage', APPROVE_USAGE);
   const checked = setupChecks(env, cwd);
@@ -267,14 +270,23 @@ export function setupApproveCommand(args, env, cwd) {
   const draft = drafted.record;
   const ledgerFile = join(home, FOLDER, 'ledger.md');
   const recordFile = recordPath(home);
+  const seenFile = seenTypesPath(home);
+  // This run's pairs join the seen-types file; when that file is unreadable, only this run's pairs are kept.
+  const seen = readSeenTypes(home);
+  const thisRun = new Set((drafted.unknownTypes ?? []).map((r) => pairKey(r.harness, r.type)));
+  const pairs = seen.unreadable ? thisRun : new Set([...seen.pairs, ...thisRun]);
   const ledger = maskLines(renderView(draft, new Date(nowOf(env)).toISOString())).text;
   replaceFile(ledgerFile, ledger);
+  writeSeenTypes(home, pairs);
   // The Review Record goes last: until it is replaced, the setup is not done.
   replaceFile(recordFile, `${JSON.stringify(draft, null, 2)}\n`);
 
-  const committed = commitPaths(home, env, [`${FOLDER}/ledger.md`, `${FOLDER}/review-record.json`], SETUP_SUBJECT);
+  const committed = commitPaths(home, env, [`${FOLDER}/ledger.md`, `${FOLDER}/review-record.json`, `${FOLDER}/seen-record-types.json`], SETUP_SUBJECT);
   if (committed.problem) {
-    return { lines: [`skill-review failed: commit-failed: ${committed.problem}`, `record: ${ledgerFile}`, `record: ${recordFile}`], code: 1 };
+    return {
+      lines: [`skill-review failed: commit-failed: ${committed.problem}`, `record: ${ledgerFile}`, `record: ${seenFile}`, `record: ${recordFile}`],
+      code: 1,
+    };
   }
   return { lines: [`skill-review: committed ${committed.sha}`], code: 0 };
 }

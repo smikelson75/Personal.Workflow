@@ -335,3 +335,19 @@
 - **Files:** none
 - **Decisions:** R104-09 expects `- Ran on: junior-engineer haiku-5.5/low (interactive)`; R76-25 and R77-18 expect `  - Ran on: main unknown/unknown (interactive)`. The fixtures hold no `session.mode_changed`, so the mode is `interactive`.
 - **Do not:** change a test title, a fixture record, or any other assert; add tests.
+
+## S13 - Escape a Record Type in the table row
+
+- **Kind:** fix
+- **Goal:** a log-supplied Record Type cannot break the `## Unknown Record Types` table or add lines or headings to the draft, the Executive Summary, or setup's printed output.
+- **Depends on:** none
+- **Tier:** junior - one display function, exact rewrite rules
+- **Review:** required - trust boundary on log-supplied text
+- **Restores:** review - `tableLines` writes `rec.type` into a markdown row unescaped (`record-types.mjs:117`); a type holding a newline, `|`, or a backtick adds lines, a heading, or columns
+- **Acceptance tests:** `tests/skill-review/p14-s02.test.mjs`
+- **Files:** edit `.github/tools/skill-review/src/record-types.mjs`
+- **Patterns:** `.github/tools/skill-review/src/record-types.mjs:117 - tableLines row`
+- **Decisions:** in `tableLines` only, show a Record Type (not `(unreadable)`) as `` `<shown>` `` where `shown` is the type with every run of control characters (`\u0000-\u001f`, `\u007f`, ` `, ` `) replaced by one space, each `|` written `\|`, each backtick written `'`, and any text past the first 80 characters replaced by `...`. The row key, `unknown-types.json`, the seen-types file, and the sort stay on the raw type. Normal types (`[A-Za-z0-9._:-]`) show exactly as before.
+- **Do not:** edit `tests/skill-review/**`; edit any file but `record-types.mjs`; change `scanLogs` or the stored type.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="\[(R29-01|R42-05|R47-03)\]" "tests/skill-review/*.test.mjs"` exits 0 and a probe row for the type `a|b` + newline + `## Notices` prints on one line with `\|` and no heading; 717 tests pass
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.

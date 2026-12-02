@@ -9,7 +9,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { localTime } from './entries.mjs';
 import { findHandoffs } from './handoffs.mjs';
 import { findClaudeConversations, findCopilotConversations } from './logs.mjs';
-import { MISSING_LOG_NOTICE, withSpend } from './executive-summary.mjs';
+import { withSpend } from './executive-summary.mjs';
 import { mapStrings } from './privacy.mjs';
 import { recordPath } from './home.mjs';
 import { readReviewRecord } from './review-record.mjs';
@@ -221,7 +221,6 @@ export function approveCommand(args, env) {
   // The Review Record goes last: until it is replaced, no mark or count of this run exists.
   replaceFile(recordFile, `${JSON.stringify(written, null, 2)}\n`);
 
-  const notices = spend === null ? [MISSING_LOG_NOTICE] : [];
   const committed = commitPaths(home, env, paths, `docs(${FOLDER}): review ${meta.skill} in ${project}`);
   if (committed.problem) {
     return {
@@ -230,7 +229,7 @@ export function approveCommand(args, env) {
     };
   }
   return {
-    lines: [...notices, `skill-review: Executive Summary: ${summaryFile}`, `skill-review: committed ${committed.sha}`],
+    lines: [`skill-review: Executive Summary: ${summaryFile}`, `skill-review: committed ${committed.sha}`],
     code: 0,
   };
 }

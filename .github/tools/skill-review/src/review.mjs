@@ -280,11 +280,11 @@ function recheckLine(r, result, changes) {
   return `- ${r.id}: ${r.effective} -> ${r.mergedInto ? `counted with ${r.mergedInto}` : r.label}${move}`;
 }
 
-function reviewLines(result, changes, recheckNotices) {
+function reviewLines(result, changes) {
   return [
     ...section('Developer changes', result.changes.map((c) => `- ${c}`)),
     ...result.proposals.flatMap((p) => proposalLines(p, result.causes)),
-    ...section('Recheck', [...result.recheck.map((r) => recheckLine(r, result, changes)), ...recheckNotices]),
+    ...section('Recheck', [...result.recheck.map((r) => recheckLine(r, result, changes))]),
     ...section('Causes', result.causes.map(stateLine)),
     ...section('Handoffs reviewed', result.handoffs.map((id) => `- ${id}`)),
     ...section('Deep mark', [`- ${result.deep.key} deep for ${result.deep.skill}`]),
@@ -451,7 +451,7 @@ export function observationReviewCommand(args, env) {
   return {
     lines: [
       `skill-review: Observation Review draft: ${draftFile}`,
-      ...reviewLines(cleaned, changes, recheckNotices),
+      ...reviewLines(cleaned, changes),
       `skill-review: draft Executive Summary: ${summaryFile}`,
     ],
     code: 0,

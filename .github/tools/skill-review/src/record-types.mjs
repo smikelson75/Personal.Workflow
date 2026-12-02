@@ -110,11 +110,22 @@ export function scanLogs({ projectRoot, env }) {
   );
 }
 
+// A Record Type as one table cell: control characters and line/paragraph separators become one space per run,
+// `|` becomes `\|`, a backtick becomes `'`, and text past the first 80 characters becomes `...`.
+const CONTROL_RUN = /[\u0000-\u001f\u007f\u2028\u2029]+/g;
+const TYPE_MAX = 80;
+export function shownType(type) {
+  const flat = type.replace(CONTROL_RUN, ' ');
+  const chars = Array.from(flat);
+  const clipped = chars.length > TYPE_MAX ? `${chars.slice(0, TYPE_MAX).join('')}...` : flat;
+  return clipped.replace(/\|/g, '\\|').replace(/`/g, "'");
+}
+
 // The body lines of the `## Unknown Record Types` section: the table, or `None.` when there is no row.
 export function tableLines(rows) {
   if (rows.length === 0) return ['None.'];
   const lines = rows.map((r) => {
-    const type = r.type === UNREADABLE ? r.type : `\`${r.type}\``;
+    const type = r.type === UNREADABLE ? r.type : `\`${shownType(r.type)}\``;
     return `| ${r.harness} | ${type} | ${r.records} | ${r.logs} | ${r.new === false ? 'no' : 'yes'} |`;
   });
   return [...HEADER_LINES, ...lines];

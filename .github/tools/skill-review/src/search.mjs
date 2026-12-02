@@ -116,9 +116,9 @@ export function searchInputCommand(args, env, cwd) {
 
   const projectRoot = gitToplevel(cwd);
   const now = nowOf(env);
-  const { notices, pools } = buildPools({ home, projectRoot, env, now, record, known, includeDeep: true });
+  const { notices, missing, pools } = buildPools({ home, projectRoot, env, now, record, known, includeDeep: true });
   const members = (pools.get(skill) ?? []).map((conv) => ({ conv, start: startOf(conv.lines) })).sort(newestFirst);
-  const lines = [...notices];
+  const lines = [];
   if (!members.length) {
     lines.push(NO_MATCH);
     return { lines, code: 0 };
@@ -147,6 +147,7 @@ export function searchInputCommand(args, env, cwd) {
     projectRoot,
     createdAt: new Date(now).toISOString(),
     notices,
+    missing,
     candidates,
   };
   mkdirSync(outDir, { recursive: true });
@@ -272,7 +273,8 @@ export function searchShowCommand(args, env, cwd) {
   const spend = agentSpend(dir, meta.createdAt, null, env);
   const spendLine = spend ? `skill-review: search spend: ${spend.tokens} tokens` : 'skill-review: search spend: unknown';
   const notices = [...(meta.notices ?? [])];
-  if (!checked.picks.length) return { lines: [spendLine, ...notices, NO_MATCH], code: 0 };
+  const missing = meta.missing ?? [];
+  if (!checked.picks.length) return { lines: [...missing, spendLine, NO_MATCH], code: 0 };
 
   const known = knownSkills(home);
   const { pools } = buildPools({ home, projectRoot, env, now: nowOf(env), record, known, includeDeep: true });
@@ -299,13 +301,13 @@ export function searchShowCommand(args, env, cwd) {
       body.push(`${number}. ${facts.text}`, because);
     }
   }
-  if (!number) return { lines: [spendLine, ...notices, ...quoteNotices, ...body, NO_PICK], code: 0 };
+  if (!number) return { lines: [...missing, spendLine, ...body, NO_PICK], code: 0 };
 
   mkdirSync(dirname(poolFile), { recursive: true });
-  const pool = { skill: meta.skill, entries, pool: [], notices, search: { dir, spend } };
+  const pool = { skill: meta.skill, entries, pool: [], notices: [...notices, ...quoteNotices], search: { dir, spend } };
   writeFileSync(poolFile, `${JSON.stringify(pool, null, 2)}\n`);
   return {
-    lines: [spendLine, ...notices, ...quoteNotices, ...body, `skill-review: pool file: ${poolFile}`],
+    lines: [...missing, spendLine, ...body, `skill-review: pool file: ${poolFile}`],
     code: 0,
   };
 }

@@ -257,7 +257,7 @@ export function lockCommand(args, env) {
   const contentSha256 = contentHashOf({ observations, wentWell, notChecked, verdict, notices });
   writeFileSync(jsonFile, `${JSON.stringify({ sha256, contentSha256, observations, wentWell, notChecked, verdict, notices }, null, 2)}\n`);
   return {
-    lines: [`skill-review: report locked: ${mdFile}`, ...notices, `verdict: ${verdict.word}`],
+    lines: [`skill-review: report locked: ${mdFile}`, `verdict: ${verdict.word}`],
     code: 0,
   };
 }

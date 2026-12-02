@@ -206,7 +206,7 @@ export function recheckLockCommand(args, env) {
 
   writeFileSync(lockedFile, `${JSON.stringify({ answers: rows, notices }, null, 2)}\n`);
   return {
-    lines: [`skill-review: recheck locked: ${lockedFile}`, ...notices, ...rows.map((r) => `${r.id}: ${r.effective}`)],
+    lines: [`skill-review: recheck locked: ${lockedFile}`, ...rows.map((r) => `${r.id}: ${r.effective}`)],
     code: 0,
   };
 }

@@ -152,7 +152,22 @@ export function conversationAgents(meta) {
   ];
 }
 
-// The agent and Model Setting a quote ran on: `<agent> <setting>`, or `unknown`.
+// The Copilot CLI mode at a line of one log file: the newMode of the last `session.mode_changed` before it,
+// else the previousMode of the first one after it, else `interactive`.
+export function activeMode(file, line) {
+  const changes = splitLines(readFileSync(file, 'utf8'))
+    .map((text, i) => ({ n: i + 1, rec: parseLine(text) }))
+    .filter((x) => x.rec?.type === 'session.mode_changed');
+  const modeOf = (v) => part(v) ?? UNKNOWN;
+  const before = changes.findLast((c) => c.n < line);
+  if (before) return modeOf(before.rec.data?.newMode);
+  const after = changes.find((c) => c.n > line);
+  if (after) return modeOf(after.rec.data?.previousMode);
+  return 'interactive';
+}
+
+// The agent and Model Setting a quote ran on: `<agent> <setting>`, or `unknown`. A found Copilot CLI quote
+// also shows its active mode: `<agent> <setting> (<mode>)`.
 export function quotePair(meta, quote) {
   const found = locateQuote(meta, quote?.time, quote?.text);
   if (!found) return UNKNOWN;
@@ -171,7 +186,9 @@ export function quotePair(meta, quote) {
   const after = replies.find((r) => r.line > found.line);
   const before = replies.findLast((r) => r.line < found.line);
   const setting = (own ?? after ?? before)?.setting;
-  return setting === undefined ? UNKNOWN : `${run.agent} ${setting}`;
+  if (setting === undefined) return UNKNOWN;
+  const pair = `${run.agent} ${setting}`;
+  return meta.harness === 'Claude Code' ? pair : `${pair} (${activeMode(found.file, found.line)})`;
 }
 
 // `Ran on: main opus-5.5/high; junior-engineer haiku-5.5/low`; `Ran on: unknown` without quotes.

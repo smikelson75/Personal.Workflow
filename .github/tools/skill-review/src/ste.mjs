@@ -131,5 +131,5 @@ export function steNotice(problems) {
     else manySentences.add(`${p.limit}|${p.text}`);
   }
   const n = longSentences.size + manySentences.size;
-  return n === 0 ? [] : [`STE check failed: ${n} sentences`];
+  return n === 0 ? [] : [`notice: ste-check-failed: ${n} sentences`];
 }

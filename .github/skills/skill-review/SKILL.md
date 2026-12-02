@@ -18,7 +18,7 @@ One run reviews at most one Conversation: one Deep Review, one Recheck, one Obse
 - Never change the Project Repo.
 - Never open a Conversation Log. The commands read the logs; you read only their output and the input folder.
 - Keep the pool file, the input folder, the search folder, and the setup folder in a temporary folder outside the Project Repo and the Home Repo.
-- Show every `notice:` line and every failure line exactly as printed. After a `skill-review failed:` line, stop.
+- No `notice:` line prints during a run. Show every failure line exactly as printed. After a `skill-review failed:` line, stop.
 - The Review Record is written only after the Developer answers `approve all`. A run that ends earlier, for any reason, writes nothing, and the Conversation stays in the Pool.
 
 Each command runs as `node "$WORKFLOW_HOME/.workflow-core/tools/skill-review/bin/skill-review.mjs" <command> <arguments>`.
@@ -32,7 +32,7 @@ Each command runs as `node "$WORKFLOW_HOME/.workflow-core/tools/skill-review/bin
 
 ## 2. Pick
 
-1. Ask for one number, `R`, or `none`: show every line `pool` printed in your own message as plain text, unchanged and in order, then end that message with this exact question: `Which Conversation? Answer with a number, R, or none.` Do not call AskUserQuestion or ask_user for the pick. Do not name a default, recommended, or suggested entry.
+1. Ask for one number, `R`, or `none`: show every line `pool` printed in your own message as plain text, unchanged and in order (the `No <Harness> Conversation Log for this Project Repo.` line, then the lists), then end that message with this exact question: `Which Conversation? Answer with a number, R, or none.` Do not call AskUserQuestion or ask_user for the pick. Do not name a default, recommended, or suggested entry.
 2. Run `pick <skill> <answer> --pool <pool file>`. It saves the pick in the pool file. On an `Answer with ...` line, show it and wait for a new answer.
 3. `skill-review: no Conversation picked; nothing reviewed` ends the run. After `R`, show the printed entry and start the review at once; do not offer another choice.
 
@@ -73,7 +73,7 @@ Only now read the Review Record, `$WORKFLOW_HOME/skill-review/review-record.json
 2. Run `observation-review <input folder> --pool <pool file> --rewrites <n>`, with `<n>` 0 at first.
 3. On a `review-invalid` line, fix what it names and run the command again:
    - `privacy <ID> <field>` or `ste <where>`: put the new text in `rewrites.json` as `{"rewrites": [{"from": "<exact old text>", "to": "<new text>"}]}`. For `ste changes <label> reason`, you can also shorten the reason in `changes.json`.
-   - Raise `<n>` by 1 after each STE rewrite. Make at most 3 STE rewrites; at `--rewrites 3` the run continues, adds the STE notice, and proposes a Low Observation. A privacy line always needs a rewrite.
+   - Raise `<n>` by 1 after each STE rewrite. Make at most 3 STE rewrites; at `--rewrites 3` the run continues, adds the `notice: ste-check-failed` notice, and proposes a Low Observation. A privacy line always needs a rewrite.
    - Any other line names the entry in `matches.json` or `changes.json` to correct.
    - Never rewrite the locked report.
 

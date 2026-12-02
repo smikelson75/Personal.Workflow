@@ -2,7 +2,7 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: P14 S04, S09
+- Next: plan P15
 - Tests locked: `d01e7a3`
 - Oracle: `tests/skill-review`
 - Phase base: `ecffb54`
@@ -22,8 +22,9 @@
 - in place from P12: the apply flow is retired (`home.mjs` and `ids.mjs` hold the shared functions); CLI `fix-list` (`fix.mjs`: `fixPreflight`, `fixFail`, `offeredCauses`), `fix-plan` (`fix-plan.mjs`: `readFixPlan(file, record, only)` checks only the named Cause's picks when `only` is set, `subjectOf`; a `files` entry must be one line), `fix-commit` (checks only its own pick, so a Cause that changes mid-run leaves the other picks working), `fix-finish` (`installAndCommit`), `fix-undo-check`, and `fix-undo`; `.github/skills/fix-cause/SKILL.md`; each `Observation` stores its `change` sentence, and setup requires it
 - Model Settings (P13): Claude Code logs `message.model` and a top-level `effort` on each `assistant` record, and a `/model` switch as a `user` record then a `<local-command-stdout>Set model to ...` record; Copilot CLI logs `data.model` on `assistant.message`, `data.reasoningEffort` on `session.start`, `session.model_change`, and `subagent.configured`, and subagent records inline in `events.jsonl` under a top-level `agentId` named by `subagent.started` `data.agentName`.
 - in place from P13: `models.mjs` (`shownModel`, `shownSetting`, `modelReplies`, `mainSettings`, `conversationAgents`, `modelsLine`, `quotePair`, `ranOnLine`; `part()` drops any log-supplied value that is not 1-64 chars of `[A-Za-z0-9._:[]-]`); pool and search entries end `models: ...`; `summary-draft.md` and the Executive Summary carry `Models:` and `Ran on:` lines; the Review Record stores `ranOn` per new `Observation` and `models` on the deep mark; `transcript.mjs` drops the model from `usage:` lines, `session.model_change` records, and `Set model to` output; `pick` bad answers print `Answer with a number, R, or none.` or `Answer with a number or none.`; the `skill-review` skill shows pick lists as plain text with one fixed question
+- in place from P14: no command prints `notice:` (notices travel in the pool file, `meta.json`, locked JSON files, and the draft `## Notices`; setup-draft prints its own `## Notices` block); `record-types.mjs` (Record Type classes, `scanLogs`, `tableLines` with display escaping) and `seen-types.mjs` (`seen-record-types.json`, written by `approve` and `setup-approve`); the draft, Executive Summary, and setup output end with `## Unknown Record Types`; the reviewer sees form answers, interrupts, compactions, and mode changes; Copilot CLI `Ran on:` pairs end `(<mode>)` via `activeMode` in `models.mjs`; `mode-rules.md` is written for an `autopilot` Conversation. Suite: 1211 of 1211 pass with the three known failures skipped.
 - Harness limits: Claude Code Conversation Logs hold no resume record, so `resumed` shows for Copilot CLI only (`session.resume`); Claude Code subagents live in `<log folder>/<Conversation ID>/subagents/agent-*.jsonl`; Claude Code replies repeat per content block and count once per `message.id`.
-- gap to spec (P14): every run prints `notice:` lines from `pool`, `search-input`, `search-show`, `lock`, `recheck-lock`, `setup-draft`, and `approve`, including one `unknown-record` line per record; no `## Unknown Record Types` table, seen-types file, or Record Type classes exist (the transcript renders every other type as `other: <type>`); form answers, interrupts, compactions, and Copilot CLI mode changes have no reviewer line, signal, or count rule; `Ran on:` pairs carry no mode; the STE notice reads `STE check failed: <n> sentences`.
+- gap to spec: R112 partial, Q-plain-pick partial, Q-unknown-record-types
 - Log shapes (P14): Copilot CLI `abort` `data.reason`; `human_response.recorded` `data.response.content` (object or string), `data.response.action` (`decline`, `cancel`) on a declined form, `data.toolCallId` matching the `ask_user` call whose `tool.execution_complete` repeats the answer; `session.compaction_complete` `data.summaryContent`; `session.mode_changed` `data.previousMode` and `data.newMode`. Claude Code `AskUserQuestion` answers are a `user` record with top-level `toolUseResult.questions[]` (`question`, `header`), `answers`, and `annotations`; interrupt text sits in string content, text items, or `tool_result` content. No local Claude Code log holds a compaction; P14 follows the spec (`system` subtype `compact_boundary`, then a `user` record with `isCompactSummary: true`).
 
 ## Decisions pinned by the plan
@@ -74,21 +75,4 @@
 | P11 | One-time setup and targeted search | completed | R55 partial, R60 partial, R75 partial, R78, R79, R80, R84, Q-recognition (search) | [phase-11](phase-11.md) |
 | P12 | /fix-cause | completed | R58, R61, R64, R68, R69, R70, R71, R72, R73, R75, R78, Q-single-critical-path, Q-recognition | [phase-12](phase-12.md) |
 | P13 | Model Settings and plain pick lists | completed | R102, R103, R104, R105, R106, R60, R61, R64, R74, R75, R76, R79, Q-recognition, Q-model-settings, Q-plain-pick partial | [phase-13](phase-13.md) |
-| P14 | Quiet runs and log record drift | in progress | R107, R108, R109, R110, R111, R112 partial, R113, R114, R59, R60, R61, R62, R65, R75, R76, R102, R104, R106 (P14 amendments), Q-quiet-run, Q-unknown-types | [phase-14](phase-14.md) |
-
-## P14 slices
-
-| # | Slice | Status |
-|---|-------|--------|
-| S01 | Rewrite the locked assertions that P14 changes | completed |
-| S02 | Unknown Record Types table in the draft | completed |
-| S03 | New flag and the seen-types file | completed |
-| S04 | No notice during a run | ready |
-| S05 | Notices and the table in setup | ready |
-| S06 | What the reviewer sees: classes, interrupts, compactions, mode | completed |
-| S07 | Developer form answers | completed |
-| S08 | Interrupts and compaction summaries in Triage | completed |
-| S09 | Active mode on Copilot CLI Ran on pairs | ready |
-| S10 | The autopilot rule for the reviewer | ready |
-| S11 | approve prints no missing reviewer log notice | completed |
-| S12 | Copilot CLI Ran on pairs in locked tests carry the mode | completed |
+| P14 | Quiet runs and log record drift | completed | R107, R108, R109, R110, R111, R112 partial, R113, R114, R59, R60, R61, R62, R65, R75, R76, R102, R104, R106 (P14 amendments), Q-quiet-run, Q-unknown-types | [phase-14](phase-14.md) |

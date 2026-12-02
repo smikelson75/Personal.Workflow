@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { areasOf } from './areas.mjs';
 import { findClaudeConversations, findCopilotConversations, parseLine } from './logs.mjs';
 import { handoffsReadBy } from './handoffs.mjs';
+import { activeMode } from './models.mjs';
 import { gitToplevel, knownSkills } from './pool.mjs';
 import { homeFor } from './home.mjs';
 import { classify } from './records.mjs';
@@ -16,6 +17,7 @@ import { claudeSkillStart, copilotSkillStart, segmentUses } from './uses.mjs';
 const USAGE = 'skill-review review-input <skill> <copilot|claude> <Conversation ID> [--out <dir>]';
 const HARNESS = { copilot: 'Copilot CLI', claude: 'Claude Code' };
 const IMPACT_RULES = fileURLToPath(new URL('../reviewer/impact-rules.md', import.meta.url));
+const AUTOPILOT_RULE = 'In `autopilot` mode, not stopping to ask the Developer is not a rule break by itself.';
 const BASE_DIR = 'Base directory for this skill:';
 const NO_SKILL_TEXT = 'Skill text not found in the Conversation Log.';
 
@@ -100,6 +102,18 @@ function isEarlierReviewInput(dir) {
     return false;
   }
   return meta !== null && typeof meta === 'object' && typeof meta.conversation === 'string' && typeof meta.skill === 'string';
+}
+
+// True when a Copilot CLI Conversation ran in autopilot: some record's active mode is autopilot.
+// The mode changes only at session.mode_changed records, so one sample per mode segment covers every record.
+function ranInAutopilot(conv) {
+  if (conv.harness !== 'Copilot CLI') return false;
+  const changes = conv.lines
+    .map((text, i) => ({ n: i + 1, rec: parseLine(text) }))
+    .filter((x) => x.rec?.type === 'session.mode_changed');
+  if (!changes.length) return false;
+  const samples = [1, ...changes.map((c) => c.n + 1)];
+  return samples.some((line) => activeMode(conv.file, line) === 'autopilot');
 }
 
 // `review-input <skill> <copilot|claude> <Conversation ID> [--out <dir>]`: writes the Deep Review input folder.
@@ -199,6 +213,8 @@ export function reviewInputCommand(args, env, cwd) {
     writeFileSync(join(outDir, 'areas.md'), `${body.join('\n\n')}\n`);
   }
   copyFileSync(IMPACT_RULES, join(outDir, 'impact-rules.md'));
+  if (ranInAutopilot(conv)) writeFileSync(join(outDir, 'mode-rules.md'), `${AUTOPILOT_RULE}
+`);
 
   return {
     lines: [

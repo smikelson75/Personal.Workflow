@@ -21,6 +21,8 @@ The input folder holds:
 - `skill.md`: the skill's text at the version the Conversation started with.
 - `user-interaction.md`: the question and Checkpoint rules at that version.
 - `impact-rules.md`: how to rate each bad outcome.
+
+When the input folder holds `mode-rules.md`, read it and apply it.
 - `handoffs/`: when present, each artifact the skill used from an earlier skill, as committed before the Conversation started.
 - `areas.md`: when present, the Area values you can give a requirements miss, listed under each Handoff artifact.
 

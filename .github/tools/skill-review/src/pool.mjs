@@ -6,7 +6,7 @@ import { conversationFacts, formatTokens, tokensOrder, triageOrder } from './ent
 import { CLAUDE_TYPES, COPILOT_TYPES, findClaudeConversations, findCopilotConversations, parseLine } from './logs.mjs';
 import { homeFor } from './home.mjs';
 import { readReviewRecord } from './review-record.mjs';
-import { claudeSkillStart, copilotSkillStart, segmentUses, unknownRecords } from './uses.mjs';
+import { claudeSkillStart, copilotSkillStart, segmentUses } from './uses.mjs';
 
 // A Conversation whose last record is newer than this is running and stays out of every Pool.
 export const IDLE_MS = 15 * 60 * 1000;
@@ -79,7 +79,7 @@ export function unrecordedInstall(home, record) {
   return version;
 }
 
-// Returns {notices, pools: Map<skill, Conversation[]>}; each Conversation carries the uses of that skill.
+// Returns {notices, missing, pools: Map<skill, Conversation[]>}; each Conversation carries the uses of that skill.
 // includeDeep keeps Conversations already marked deep for their skill.
 export function buildPools({ home, projectRoot, env, now, record, known = knownSkills(home), includeDeep = false }) {
   const copilotHome = env.SKILL_REVIEW_COPILOT_HOME || join(homedir(), '.copilot');
@@ -90,8 +90,15 @@ export function buildPools({ home, projectRoot, env, now, record, known = knownS
   const notices = [];
   const version = unrecordedInstall(home, record);
   if (version) notices.push(`notice: unrecorded-install: ${version}`);
-  if (!copilot.length) notices.push('notice: no-conversation-log: Copilot CLI');
-  if (!claude.length) notices.push('notice: no-conversation-log: Claude Code');
+  const missing = [];
+  if (!copilot.length) {
+    notices.push('notice: no-conversation-log: Copilot CLI');
+    missing.push('No Copilot CLI Conversation Log for this Project Repo.');
+  }
+  if (!claude.length) {
+    notices.push('notice: no-conversation-log: Claude Code');
+    missing.push('No Claude Code Conversation Log for this Project Repo.');
+  }
 
   const pools = new Map();
   const groups = [
@@ -100,9 +107,6 @@ export function buildPools({ home, projectRoot, env, now, record, known = knownS
   ];
   for (const { convs, start, types } of groups) {
     for (const conv of convs) {
-      for (const u of unknownRecords(conv, types)) {
-        notices.push(`notice: unknown-record: ${conv.harness} ${conv.id} line ${u.line}: type "${u.type}"`);
-      }
       const last = lastTimestamp(conv);
       if (last !== null && now - last < IDLE_MS) continue;
       const bySkill = new Map();
@@ -118,7 +122,7 @@ export function buildPools({ home, projectRoot, env, now, record, known = knownS
       }
     }
   }
-  return { notices, pools };
+  return { notices, missing, pools };
 }
 
 function parsePoolArgs(args) {
@@ -150,8 +154,8 @@ export function poolCommand(args, env, cwd) {
   }
 
   const projectRoot = gitToplevel(cwd);
-  const { notices, pools } = buildPools({ home, projectRoot, env, now: nowOf(env), record, known });
-  const lines = [...notices];
+  const { notices, missing, pools } = buildPools({ home, projectRoot, env, now: nowOf(env), record, known });
+  const lines = [...missing];
   if (skill === null) {
     const names = [...pools.keys()].sort();
     if (!names.length) lines.push('skill-review: nothing to review');
