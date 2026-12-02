@@ -3,9 +3,9 @@
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
 - Next: P14 S02
-- Tests locked: `30aefa5`
+- Tests locked: `ecffb54`
 - Oracle: `tests/skill-review`
-- Phase base: `30aefa5`
+- Phase base: `ecffb54`
 - Reconciled: `4db11be0084af94750b445bff9a0168001da5b08`
 
 ## Current state
