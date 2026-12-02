@@ -2,11 +2,11 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: plan P15
-- Tests locked: `d01e7a3`
+- Next: P15 S02, S04
+- Tests locked: `fb97051`
 - Oracle: `tests/skill-review`
-- Phase base: `ecffb54`
-- Reconciled: `4db11be0084af94750b445bff9a0168001da5b08`
+- Phase base: `fb97051`
+- Reconciled: `dd1e9fd73d0d2878b4fefe38607af91bc23969f9`
 
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies, ADR 0001); node v25.9.0; no root `package.json`.
@@ -24,7 +24,7 @@
 - in place from P13: `models.mjs` (`shownModel`, `shownSetting`, `modelReplies`, `mainSettings`, `conversationAgents`, `modelsLine`, `quotePair`, `ranOnLine`; `part()` drops any log-supplied value that is not 1-64 chars of `[A-Za-z0-9._:[]-]`); pool and search entries end `models: ...`; `summary-draft.md` and the Executive Summary carry `Models:` and `Ran on:` lines; the Review Record stores `ranOn` per new `Observation` and `models` on the deep mark; `transcript.mjs` drops the model from `usage:` lines, `session.model_change` records, and `Set model to` output; `pick` bad answers print `Answer with a number, R, or none.` or `Answer with a number or none.`; the `skill-review` skill shows pick lists as plain text with one fixed question
 - in place from P14: no command prints `notice:` (notices travel in the pool file, `meta.json`, locked JSON files, and the draft `## Notices`; setup-draft prints its own `## Notices` block); `record-types.mjs` (Record Type classes, `scanLogs`, `tableLines` with display escaping) and `seen-types.mjs` (`seen-record-types.json`, written by `approve` and `setup-approve`); the draft, Executive Summary, and setup output end with `## Unknown Record Types`; the reviewer sees form answers, interrupts, compactions, and mode changes; Copilot CLI `Ran on:` pairs end `(<mode>)` via `activeMode` in `models.mjs`; `mode-rules.md` is written for an `autopilot` Conversation. Suite: 1211 of 1211 pass with the three known failures skipped.
 - Harness limits: Claude Code Conversation Logs hold no resume record, so `resumed` shows for Copilot CLI only (`session.resume`); Claude Code subagents live in `<log folder>/<Conversation ID>/subagents/agent-*.jsonl`; Claude Code replies repeat per content block and count once per `message.id`.
-- gap to spec: R112 partial, Q-plain-pick partial, Q-unknown-record-types
+- gap to spec: R112 partial, R105 partial, Q-plain-pick partial, Q-unknown-record-types
 - Log shapes (P14): Copilot CLI `abort` `data.reason`; `human_response.recorded` `data.response.content` (object or string), `data.response.action` (`decline`, `cancel`) on a declined form, `data.toolCallId` matching the `ask_user` call whose `tool.execution_complete` repeats the answer; `session.compaction_complete` `data.summaryContent`; `session.mode_changed` `data.previousMode` and `data.newMode`. Claude Code `AskUserQuestion` answers are a `user` record with top-level `toolUseResult.questions[]` (`question`, `header`), `answers`, and `annotations`; interrupt text sits in string content, text items, or `tool_result` content. No local Claude Code log holds a compaction; P14 follows the spec (`system` subtype `compact_boundary`, then a `user` record with `isCompactSummary: true`).
 
 ## Decisions pinned by the plan
@@ -51,8 +51,6 @@
 - The R113 `autopilot` rule reaches the reviewer as `mode-rules.md` in its input folder, written only when the Conversation ran in `autopilot`; the agent file says to read it.
 
 ## Carry-forward
-- P14: `behavior-spec` - R112 says a compaction restarts the Handoff `artifact-reread` count, but no product interface shows that flag: `approve` drops Handoff `flags` and `signals`, and the command that printed them was retired in P10. The spec must say where the flag shows (for example in the pending Handoff entries or the view) before the count rule can be built and tested.
-- P13 review: `behavior-spec` - R105 keeps Developer-typed text word for word and drops only a model-switch command's output, so a typed `/model haiku` or `/effort high` command line still names a Model Setting in the reviewer's input, and the output of `/effort` is not named. The spec must say whether those lines are Model Settings.
 - P13: Developer action, not a card: Q-plain-pick needs one real `/skill-review` run per Harness after P13, checking that every printed pick-list line is in the run's message and no question form comes before the pick.
 - P12: Developer action, not a card: run the known-answer Deep Reviews of S5, S1, and the agent-model-pin `brain-storm` Conversation (R56, R75 examples, Q-recall, Q-false-alarms) before approving `/skill-review setup`, and stop each at its Observation Review. An approved run before setup takes `O13` and `C01`.
 - Outside this plan: `[R29-01]` and `[R42-05]` need a Glossary decision (term cap, `Retired by` links in fixtures) from `brain-storm` or the glossary-alignment and home-repo-workflow plans; `[R47-03]` needs home-repo-workflow R47 to follow the `pwf` rename or the README to return to `wf`. Until all three pass, R70 makes every real `/fix-cause` pick fail its suite check.
@@ -76,3 +74,14 @@
 | P12 | /fix-cause | completed | R58, R61, R64, R68, R69, R70, R71, R72, R73, R75, R78, Q-single-critical-path, Q-recognition | [phase-12](phase-12.md) |
 | P13 | Model Settings and plain pick lists | completed | R102, R103, R104, R105, R106, R60, R61, R64, R74, R75, R76, R79, Q-recognition, Q-model-settings, Q-plain-pick partial | [phase-13](phase-13.md) |
 | P14 | Quiet runs and log record drift | completed | R107, R108, R109, R110, R111, R112 partial, R113, R114, R59, R60, R61, R62, R65, R75, R76, R102, R104, R106 (P14 amendments), Q-quiet-run, Q-unknown-types | [phase-14](phase-14.md) |
+| P15 | Handoff re-read hint and left-out setting commands | in progress | R112 (Handoff count and re-read line), R105 (model and effort commands), R75, R74, R55 | [phase-15](phase-15.md) |
+
+## P15 slices
+
+| # | Slice | Status |
+|---|-------|--------|
+| S01 | Rewrite the locked /model assertion | completed |
+| S02 | Leave model and effort commands out of the transcript | ready |
+| S03 | A left-out command is never the opening request | ready |
+| S04 | Handoff re-read line in the reviewer's input | ready |
+| S05 | The hint and left-out commands stay out of records and signals | ready |

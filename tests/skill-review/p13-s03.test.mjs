@@ -159,7 +159,7 @@ test('[R105-03] a Developer message that names a model is kept word for word', (
   }
 });
 
-test('[R105-04] a Claude Code /model command stays and its Set model to output is dropped', () => {
+test('[R105-04] a Claude Code /model command and its Set model to output are both dropped', () => {
   const fx = makeFixture();
   try {
     const id = '10500000-0000-4000-8000-000000000004';
@@ -171,7 +171,7 @@ test('[R105-04] a Claude Code /model command stays and its Set model to output i
     ]);
     fx.reviewInput('claude', id);
     const t = fx.transcript();
-    assert.ok(t.split(/\r?\n/).some((l) => /user: .*\/model/.test(l)), `the /model command line: ${t}`);
+    assert.ok(!t.split(/\r?\n/).some((l) => l.includes('/model') || l.includes('<command-name>')), `no /model command line: ${t}`);
     assert.ok(!t.includes('Set model to'), t);
     assert.ok(t.includes('a reply'), t);
   } finally {
