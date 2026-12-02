@@ -69,6 +69,7 @@
 - **Do not:** edit `tests/skill-review/**`; edit any file but `records.mjs` and `transcript.mjs`; change Copilot CLI rendering; change `models.mjs` (Model Settings for `Ran on:` still read the `Set model to` record).
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R105-04, R105-09 to R105-14; 7 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
+- **Diagnosis:** the S02 implementation passed 6 of its 7 targets (R105-09 to R105-14), and the suite had no other failure. `[R105-04]` as rewritten by S01 cannot pass: it asserts no `transcript.md` line holds `<command-name>`, but that fixture opens with the `user` record `<command-name>/incubate</command-name> ...` (the skill command, correctly kept), so that line is always present. S01's Decisions over-reach: the assert should reject only `/model` and its command-name wrapper, not every `<command-name>`. Needs a new `test-fix` card (`Scope: assertion`, so Developer approval) at Phase Review; S02's `leftOutCommands` design needs no change. The engineer's edits were reverted.
 
 ## S03 - A left-out command is never the opening request
 

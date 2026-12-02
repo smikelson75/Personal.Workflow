@@ -25,6 +25,7 @@ The input folder holds:
 When the input folder holds `mode-rules.md`, read it and apply it.
 - `handoffs/`: when present, each artifact the skill used from an earlier skill, as committed before the Conversation started.
 - `areas.md`: when present, the Area values you can give a requirements miss, listed under each Handoff artifact.
+- `handoff-rereads.md`: when present, one line for each Handoff the skill read 3 or more times in one context. It is a hint, not an Observation: decide from the transcript whether a `restated or re-verified` efficiency entry follows.
 
 Read no file outside the input folder.
 Read every line of transcript.md in full.

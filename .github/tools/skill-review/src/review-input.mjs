@@ -212,6 +212,13 @@ export function reviewInputCommand(args, env, cwd) {
     const body = areaSections.map(({ artifact, values }) => [`## ${artifact}`, '', ...values.map((v) => `- ${v}`)].join('\n'));
     writeFileSync(join(outDir, 'areas.md'), `${body.join('\n\n')}\n`);
   }
+  const rereads = handoffs.filter((h) => h.reread);
+  if (rereads.length) {
+    const lines = rereads.map(
+      (h) => `Handoff re-read: ${h.artifact} was read ${h.reread.n} times with no compaction between. Revisions after it was written: ${h.reread.r}.`,
+    );
+    writeFileSync(join(outDir, 'handoff-rereads.md'), `${lines.join('\n')}\n`);
+  }
   copyFileSync(IMPACT_RULES, join(outDir, 'impact-rules.md'));
   if (ranInAutopilot(conv)) writeFileSync(join(outDir, 'mode-rules.md'), `${AUTOPILOT_RULE}
 `);

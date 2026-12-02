@@ -266,6 +266,79 @@ function writtenStartOf(writes, usingStart, startOf) {
   return best ?? usingStart;
 }
 
+const REREAD_MIN = 3;
+
+function isCompaction(rec, harness) {
+  return harness === 'Copilot CLI'
+    ? rec.type === 'session.compaction_complete'
+    : rec.type === 'system' && rec.subtype === 'compact_boundary';
+}
+
+const wholeSeconds = (ms) => Math.floor(ms / 1000);
+
+// The highest read count of the artifact in one context of one use, with the first use that reaches it.
+function rereadPeak({ projectRoot, ownUses, art }) {
+  let best = null;
+  for (const { conv, use } of ownUses) {
+    let count = 0;
+    let peak = 0;
+    for (let line = use.start; line <= use.end; line++) {
+      const rec = parseLine(conv.lines[line - 1]);
+      if (!rec) continue;
+      if (isCompaction(rec, conv.harness)) {
+        count = 0;
+        continue;
+      }
+      if (typeof rec.timestamp !== 'string' || !rec.timestamp) continue;
+      const { touches } = classify(rec, conv.harness);
+      if (touches.some((t) => !t.write && matchesArtifact(projectRoot, t.path, art))) {
+        count++;
+        if (count > peak) peak = count;
+      }
+    }
+    if (peak > (best?.n ?? 0)) best = { n: peak, conv, use };
+  }
+  return best;
+}
+
+// First and last record times (ms) of a use.
+function useSpan(conv, use) {
+  let first = NaN;
+  let last = NaN;
+  for (let line = use.start; line <= use.end; line++) {
+    const rec = parseLine(conv.lines[line - 1]);
+    if (typeof rec?.timestamp !== 'string') continue;
+    const ms = Date.parse(rec.timestamp);
+    if (Number.isNaN(ms)) continue;
+    if (Number.isNaN(first)) first = ms;
+    last = ms;
+  }
+  return { first, last };
+}
+
+// {n, r} when the artifact was read 3 or more times in one context of one use; else null.
+function rereadOf({ projectRoot, uses, ownUses, skill, art }) {
+  const peak = rereadPeak({ projectRoot, ownUses: ownUses.filter(({ use }) => use.skill === skill), art });
+  if (!peak || peak.n < REREAD_MIN) return { reread: null };
+  const { first, last } = useSpan(peak.conv, peak.use);
+  const writeMs = touchesIn({ projectRoot, uses, skill: art.writingSkill, art, write: true })
+    .map((w) => Date.parse(w.timestamp))
+    .filter((ms) => !Number.isNaN(ms) && (Number.isNaN(first) || ms <= first))
+    .sort((a, b) => b - a)[0];
+  let r = 0;
+  if (writeMs !== undefined && !Number.isNaN(last)) {
+    const rel = art.artifact.replace(/\/$/, '');
+    const listing = gitOut(projectRoot, ['log', '--reverse', '--format=%H %cI', '--', rel]) ?? '';
+    const times = listing
+      .split('\n')
+      .map((l) => Date.parse(l.trim().split(' ')[1] ?? ''))
+      .filter((ms) => !Number.isNaN(ms));
+    const at = times.findIndex((ms) => wholeSeconds(ms) >= wholeSeconds(writeMs));
+    if (at >= 0) r = times.slice(at + 1).filter((ms) => wholeSeconds(ms) <= wholeSeconds(last)).length;
+  }
+  return { reread: { n: peak.n, r } };
+}
+
 // Handoff artifacts the Conversation read in a use of `skill`, as committed before the Conversation started.
 export function handoffsReadBy({ projectRoot, groups, conv, skill }) {
   if (!projectRoot || !conv) return [];
@@ -312,7 +385,8 @@ export function handoffsReadBy({ projectRoot, groups, conv, skill }) {
       if (text !== null) files = [{ name, text }];
     }
     if (!files.length) continue;
-    out.push({ writingSkill: art.writingSkill, artifact: art.artifact, commit, name, isFolder: art.isFolder, files, writtenStart });
+    const { reread } = rereadOf({ projectRoot, uses, ownUses, skill, art });
+    out.push({ writingSkill: art.writingSkill, artifact: art.artifact, commit, name, isFolder: art.isFolder, files, writtenStart, reread });
   }
   out.sort((a, b) => (a.artifact < b.artifact ? -1 : a.artifact > b.artifact ? 1 : 0));
   return out;

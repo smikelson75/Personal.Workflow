@@ -2,7 +2,7 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: P15 S02, S04
+- Next: blocked S02
 - Tests locked: `9cdeafb`
 - Oracle: `tests/skill-review`
 - Phase base: `9cdeafb`
@@ -81,7 +81,7 @@
 | # | Slice | Status |
 |---|-------|--------|
 | S01 | Rewrite the locked /model assertion | completed |
-| S02 | Leave model and effort commands out of the transcript | ready |
+| S02 | Leave model and effort commands out of the transcript | blocked |
 | S03 | A left-out command is never the opening request | ready |
-| S04 | Handoff re-read line in the reviewer's input | ready |
+| S04 | Handoff re-read line in the reviewer's input | completed |
 | S05 | The hint and left-out commands stay out of records and signals | ready |
