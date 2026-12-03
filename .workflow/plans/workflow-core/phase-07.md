@@ -42,6 +42,7 @@
 - **Do not:** edit `.github/tools/workflow-core/tests/**`, `tests/**`, `.workflow/sessions/**`, or completed phase files.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0; targets R100-01, R100-02, R100-03, R100-04; 4 target tests run.
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts.
+- **Diagnosis:** Both `junior-engineer` and escalated `senior-engineer` stopped without editing any files because `docs/walkthrough-csharp.md` (lines 248 and 258) is a live doc under R100-02 using `` `delegate` `` without `junior`, and is missing from `Files`. Additionally, `docs/walkthrough-typescript.md:260` (and `:249`), `docs/walkthrough-node.md:247`, `.github/skills/work-planner/README.md:12,21`, and `.github/skills/pull-work/README.md:14` use `` `delegate` `` without `junior` and need Decisions coverage.
 
 ## S02 - Rewrite [R22-04] for junior-engineer and senior-engineer
 
