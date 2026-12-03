@@ -17,7 +17,10 @@
 - `Checkpoint` - a planned stop where the Developer reviews or approves, answered as one bundled question; distinct from the Gate, which runs without the Developer. Avoid: approval step.
 - `Known Failure` - a pre-existing failing test listed with an owning later phase; excluded from the Gate. Avoid: flaky test, legacy failure.
 - `Behavior Spec` - black-box behavioral contract derived from the Session Chain. Avoid: PRD, design doc. Code: `.workflow/specs/<slug>-spec.md`
+- `Product` - one independently specified and planned unit of delivery in a `Project Repo`, identified by its stable kebab-case `<slug>` shared by `.workflow/specs/<slug>-spec.md` and `.workflow/plans/<slug>/plan.md`.
+- `Product Interface` - a live, externally drivable entry point (CLI command, API, file format, or skill invocation) in a `Product`'s `Behavior Spec` that callers and acceptance tests can invoke directly. Code: `## Product Interfaces`
 - `Plan` - routing record and current-state status for a product, holding `Lane`, `Next`, `Oracle`, and `Tests locked`. Code: `.workflow/plans/<slug>/plan.md`
+- `Carry-forward` - the section in a `Plan` holding only intra-plan staging notes (`P0N -> P0N+k`) and unresolved closing holds (cross-plan failing suites and rare late spec gaps); cleared by `work-planner` and empty before `Next: done`. Code: `## Carry-forward`
 - `Phase` - one delivery stage delivering end-to-end value, defined in `phase-NN.md`. States: planned -> in progress -> gating -> completed.
 - `Slice` - one thin vertical unit of observable behavior delivered end-to-end through every layer it touches.
 - `Card` - one closed-world work brief in a Phase file specifying a Slice, setup work (`Setup Card`), fix, or verification repair (`Kind`: build, setup, fix, test-fix). States: planned -> ready -> in progress -> completed. Avoid: task, ticket, story.
