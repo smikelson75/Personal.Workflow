@@ -7,7 +7,6 @@ The `.github/agents/` folder defines the custom subagents used by `work-planner`
 | Agent | File | Role | Model Tier | Effort | User-Invocable |
 | --- | --- | --- | --- | --- | --- |
 | `repo-scout` | [repo-scout.agent.md](./repo-scout.agent.md) | Read-only repository survey returning a cited fact sheet (< 60 lines) so raw file reading stays out of the main context. | Cheap | `low` | No |
-| `coder` | [coder.agent.md](./coder.agent.md) | Implements one `delegate`-tier Card until its locked acceptance tests pass. Makes no design decisions and never asks the user. | Cheap (or local) | `medium` | Yes (typically dispatched by `pull-work`) |
 | `junior-engineer` | [junior-engineer.agent.md](./junior-engineer.agent.md) | Implements one `junior`-tier Card until its locked acceptance tests pass. Reads only the Card, makes no design decisions, and never asks the user. | Cheap (or local) | `medium` | Yes (typically dispatched by `pull-work`) |
 | `senior-engineer` | [senior-engineer.agent.md](./senior-engineer.agent.md) | Implements one `senior`-tier, setup, or escalated Card inside its `Files`, choosing only what the Card's `Decisions` leave unpinned. Never asks the user. | Mid | `medium` | Yes (typically dispatched by `pull-work` or `work-planner`) |
 | `test-author` | [test-author.agent.md](./test-author.agent.md) | Writes failing black-box acceptance tests for a Card, or performs fixture-only repairs on `test-fix` Cards. | Mid | `medium` | No |
@@ -25,7 +24,6 @@ Each agent file lists models in priority order in its YAML frontmatter; the host
 | Agent | Anthropic | OpenAI | Google | Reasoning Effort |
 | --- | --- | --- | --- | --- |
 | `repo-scout` | `Claude Haiku 5.5` | `GPT-6 Luna` | `Gemini 3.8 Flash` | `low` |
-| `coder` | `Claude Haiku 5.5` | `GPT-6 Luna` | `Gemini 3.8 Flash` | `medium` |
 | `junior-engineer` | `Claude Haiku 5.5` | `GPT-6 Luna` | `Gemini 3.8 Flash` | `medium` |
 | `senior-engineer` | `Claude Sonnet 5.5` | `GPT-6.1 Terra` | `Gemini 4 Neon` | `medium` |
 | `test-author` | `Claude Sonnet 5.5` | `GPT-6.1 Terra` | `Gemini 4 Neon` | `medium` |
@@ -37,5 +35,5 @@ Each agent file lists models in priority order in its YAML frontmatter; the host
 
 - To change an agent's model preference, edit the `model:` list in its `.agent.md` frontmatter.
 - Model names are host-specific. Use your editor's hover or completions in the agent file to verify availability.
-- To run `delegate` Cards on a local model, place your local model ID first in [coder.agent.md](./coder.agent.md).
-- If `coder` repeatedly stops on the same type of Card, tighten the Card's `Decisions` and `Patterns` rather than upgrading `coder`'s model.
+- To run `junior` Cards on a local model, place your local model ID first in [junior-engineer.agent.md](./junior-engineer.agent.md).
+- If `junior-engineer` repeatedly stops on the same type of Card, tighten the Card's `Decisions` and `Patterns` rather than upgrading `junior-engineer`'s model.

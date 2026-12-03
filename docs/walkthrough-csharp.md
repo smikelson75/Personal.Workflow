@@ -245,7 +245,7 @@ From here on, `/pull-work` drives the workflow automatically until a **Checkpoin
 
 3. **Phase Review:**
    - Authors failing black-box acceptance tests in `tests/CalcRepl.AcceptanceTests/` tagged with `[R1-01]`, `[R1-02]`, … that pipe expressions into the built `CalcRepl.Cli` executable (spawned with redirected stdin/stdout/stderr) and assert on its output and exit code (never referencing `CalcRepl.Core` internals).
-   - Presents all cards, tests, `delegate`/`main` tiers, `Review: required` flags, and any ADR candidates in one checkpoint.
+   - Presents all cards, tests, `junior`/`senior`/`main` tiers, `Review: required` flags, and any ADR candidates in one checkpoint.
    - Reply in **Copilot Chat**:
 
      ```text
@@ -255,7 +255,7 @@ From here on, `/pull-work` drives the workflow automatically until a **Checkpoin
    - Commits and locks the acceptance tests (`test(calc-repl): lock P01 acceptance tests` + `docs(calc-repl): start P01`). From this point on, the pre-tool hook in [locked-tests.json](../.github/hooks/locked-tests.json) blocks edits to locked acceptance tests.
 
 4. **Dispatch (automatic):**
-   - `main` cards establish core domain types (tokens, parser, evaluator) in `CalcRepl.Core`; `delegate` cards implement individual behaviors (in parallel when files don't overlap).
+   - `main` cards establish core domain types (tokens, parser, evaluator) in `CalcRepl.Core`; `junior` cards implement individual behaviors (in parallel when files don't overlap).
    - Each completed slice is verified and committed (`feat(calc-repl): <slice name>`).
 
 5. **Phase Gate & Critical-Code Review (automatic):**

@@ -19,7 +19,7 @@ This repository consolidates skills, agents, hooks, and tooling into a single re
 | **Requirement drift across sessions** | `/brain-storm` captures numbered `R#` Requirements in an append-only Session Chain and maintains a shared Glossary (`.workflow/language.md`) checked by `workflow-check`. |
 | **Specs leaking implementation details** | `/behavior-spec` produces a black-box behavioral contract (rules, failure outcomes, examples, thresholds) with explicit boundary checks—leaving architecture to planning. |
 | **Agents weakening tests to make code pass** | Acceptance tests are authored beforehand from Scenarios, committed, and locked. A pre-tool hook (`.github/hooks/locked-tests.json`) blocks edits to locked tests during implementation, and the Gate verifies the lock and Traceability. |
-| **Expensive models wasted on routine coding** | `work-planner` breaks work into closed-world Cards. Routine `delegate` Cards run on the cheap `coder` agent against locked tests; only structural or judgment-heavy `main` Cards run in the main session. |
+| **Expensive models wasted on routine coding** | `work-planner` breaks work into closed-world Cards. Routine `junior` Cards run on the cheap `junior-engineer` agent against locked tests; only structural or judgment-heavy `main` Cards run in the main session. |
 | **Constant "go ahead / run next" prompting** | `/pull-work` reads the Plan's `Next` state and executes planning, test authoring, coding, commits, Gates, and targeted code review continuously until a Checkpoint or Phase completion. |
 | **Forgotten architectural reasoning** | Hard-to-reverse decisions are surfaced as ADR candidates during planning and recorded in `.workflow/adr/` via `adr-writer` so later Phases do not silently undo them. |
 | **Inconsistent linting, testing, and mutation setups** | Optional Language Add-ons standardize code style, unit vs. black-box acceptance test layouts, and unit-only Stryker mutation gates per stack. |
@@ -176,7 +176,7 @@ Hunch ──▶ (optional) /incubate ──▶ /brain-storm ──▶ /behavior-
      .workflow/incubations/     .workflow/sessions/  .workflow/specs/        ├─ Write failing acceptance tests (test-author)
        (graduated only,         .workflow/language.md                        ├─ Phase Review Checkpoint (approve Cards & ADRs)
         explicit handoff)               │                                    ├─ Lock tests & write ADRs (adr-writer)
-                                        └── checked by workflow-check        ├─ Build Slices (coder for delegate / main for main)
+                                        └── checked by workflow-check        ├─ Build Slices (junior-engineer for junior / main for main)
                                                                              ├─ Commit each Slice (conventional-commit rules)
                                                                              └─ Phase Gate (suite, traceability, lock, mutation)
                                                                                 └─ code-review (Review: required Cards only)
@@ -231,7 +231,7 @@ See [`language-addons/README.md`](./language-addons/README.md) for stack details
 
 ### Supporting Components
 
-- **[Workflow Agents](./.github/agents/README.md)** — custom subagents (`repo-scout`, `coder`, `test-author`, `test-reviewer`, `planner`), model pins, and local-model configuration.
+- **[Workflow Agents](./.github/agents/README.md)** — custom subagents (`repo-scout`, `junior-engineer`, `senior-engineer`, `test-author`, `test-reviewer`, `planner`), model pins, and local-model configuration.
 - **[workflow-check](./.github/tools/workflow-check/README.md)** — zero-dependency CLI for checking `.workflow/` structure, chains, vocabulary, and boundaries.
 - **[Language Add-ons](./language-addons/README.md)** — stack-specific style, test harness, and Stryker mutation-testing skills.
 

@@ -246,7 +246,7 @@ From here on, `/pull-work` drives the workflow automatically until a **Checkpoin
 
 3. **Phase Review:**
    - Authors failing acceptance tests (`tests/acceptance/p01-s02.test.ts`, etc.) with `[R1-01]` scenario tags that spawn `node dist/cli.js` (never importing `src/`).
-   - Presents cards, tests, `delegate`/`main` tiers, `Review: required` flags, and any ADR candidates in one checkpoint.
+   - Presents cards, tests, `junior`/`senior`/`main` tiers, `Review: required` flags, and any ADR candidates in one checkpoint.
    - Reply in **Copilot Chat**:
 
      ```text
@@ -256,8 +256,8 @@ From here on, `/pull-work` drives the workflow automatically until a **Checkpoin
    - Commits and locks the acceptance tests (`test(calc-repl): lock P01 acceptance tests` + `docs(calc-repl): start P01`). The pre-tool hook in [locked-tests.json](../.github/hooks/locked-tests.json) now blocks edits to locked acceptance tests.
 
 4. **Dispatch (automatic):**
-   - `main` cards build core structure/types in the main session; `delegate` cards run in parallel on the `coder` subagent.
-   - Each slice runs `npm run typecheck && npm run build && npx vitest run -t "\[(...)\]"`, runs [fixture-leak.mjs](../.github/skills/pull-work/scripts/fixture-leak.mjs) on `delegate` cards, and commits (`feat(calc-repl): <slice name>`).
+   - `main` cards build core structure/types in the main session; `junior` cards run in parallel on the `junior-engineer` subagent.
+   - Each slice runs `npm run typecheck && npm run build && npx vitest run -t "\[(...)\]"`, runs [fixture-leak.mjs](../.github/skills/pull-work/scripts/fixture-leak.mjs) on `junior` and `senior` cards, and commits (`feat(calc-repl): <slice name>`).
 
 5. **Phase Gate & Critical-Code Review (automatic):**
    - Runs all 4 gate checks:

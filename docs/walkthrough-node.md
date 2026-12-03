@@ -244,7 +244,7 @@ From here on, `/pull-work` is the **only command you need**. It Reads `Next:` in
 
 3. **Phase Review:**
    - Authors failing black-box acceptance tests (`tests/acceptance/p01-s02.test.js`, etc.) with `[R1-01]` scenario tags—leaving them uncommitted so you can inspect the diff.
-   - Presents all cards, tests, `delegate`/`main` tiers, `Review: required` flags, and any ADR candidates in one bundled checkpoint.
+   - Presents all cards, tests, `junior`/`senior`/`main` tiers, `Review: required` flags, and any ADR candidates in one bundled checkpoint.
    - Reply in **Copilot Chat**:
 
      ```text
@@ -255,8 +255,8 @@ From here on, `/pull-work` is the **only command you need**. It Reads `Next:` in
 
 4. **Dispatch (automatic, no prompts unless blocked):**
    - `main` cards (e.g., core parser/module structure) are built in the main session.
-   - `delegate` cards (independent slices following an established pattern) are dispatched to the `coder` subagent—in parallel when their `Files` don't overlap.
-   - After each card passes its `Done when` command, `/pull-work` runs [fixture-leak.mjs](../.github/skills/pull-work/scripts/fixture-leak.mjs) on `delegate` cards and commits the slice (`feat(calc-repl): <slice name>`).
+   - `junior` cards (independent slices following an established pattern) are dispatched to the `junior-engineer` subagent—in parallel when their `Files` don't overlap.
+   - After each card passes its `Done when` command, `/pull-work` runs [fixture-leak.mjs](../.github/skills/pull-work/scripts/fixture-leak.mjs) on `junior` and `senior` cards and commits the slice (`feat(calc-repl): <slice name>`).
 
 5. **Phase Gate & Critical-Code Review (automatic):**
    - Runs all 4 gate checks:

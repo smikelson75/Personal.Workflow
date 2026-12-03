@@ -11,12 +11,12 @@
 
 ## Safety Nets
 
-- [fixture-leak.mjs](./scripts/fixture-leak.mjs) flags test literals copied into product code by a `delegate` card. A hit sends that card to code review.
+- [fixture-leak.mjs](./scripts/fixture-leak.mjs) flags test literals copied into product code by a `junior` or `senior` card. A hit sends that card to code review.
 - [locked-tests.json](../../hooks/locked-tests.json) is a pre-tool hook that denies edits to locked acceptance tests except during fixture repair and phase review. It needs `node` on the PATH; without it the hook allows edits, and the gate's lock check is the backstop.
 
 ## Recommended Models
 
-`/pull-work` runs in your main session as the orchestrator: it reads `plan.md`, dispatches `delegate` Cards to `coder` and test authoring to `test-author`, implements `main`-tier Cards directly, and triages Gate failures.
+`/pull-work` runs in your main session as the orchestrator: it reads `plan.md`, dispatches `junior` Cards to `junior-engineer`, `senior` Cards to `senior-engineer`, and test authoring to `test-author`, implements `main`-tier Cards directly, and triages Gate failures.
 
 A strong mid-tier model at `medium` effort balances coordination speed with implementation judgment on `main` Cards.
 
@@ -35,5 +35,5 @@ A strong mid-tier model at `medium` effort balances coordination speed with impl
 
 ### Notes
 
-- Delegated subagents (`repo-scout`, `coder`, `test-author`, `test-reviewer`) use their own pinned models in [.github/agents/](../../agents/README.md) regardless of the main session's model.
+- Delegated subagents (`repo-scout`, `junior-engineer`, `senior-engineer`, `test-author`, `test-reviewer`) use their own pinned models in [.github/agents/](../../agents/README.md) regardless of the main session's model.
 
