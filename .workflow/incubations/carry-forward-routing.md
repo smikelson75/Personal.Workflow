@@ -1,6 +1,6 @@
 # Incubation - Carry-Forward Routing & Cross-Plan Ordering
 
-Status: incubating
+Status: graduated
 Started: 2026-12-01
 Updated: 2026-12-02
 
@@ -105,69 +105,82 @@ Updated: 2026-12-02
       '-- Spec detail only -> escalate Contradiction + draft prompt for /behavior-spec B
 ```
 
-- **Carry-forward closing-gate triage on `done` Plans (Developer's working sequence):**
-  1. **Manual Developer probes — solve FIRST:** should **not** block `Next: done`. Verified in `work-planner/SKILL.md:116-123` that Defect mode (`/work-planner <slug> bug: <description>`) already reopens a `done` Plan on failure and routes to fix, `behavior-spec`, or `brain-storm`. What is still missing is (a) visibility of open manual checks across closed Plans, and (b) a low-friction **pass** check-off that does not leave a dirty tree for `/pull-work`.
-  2. **Cross-plan failing tests & late spec gaps — solve SECOND:** both should **stop a Plan from reaching `Next: done`**; still need to design the exit path that lets the Plan resolve them and close.
-  3. **Doubtful `code-review` notes — solve LAST:** Developer is still undecided on whether these should block closing a Plan; the Session 2 proof ladder stays parked until items 2, 3, and 4 are settled.
+### Session 4 (2026-12-02): Complete Carry-forward map & closing-gate model
+
+- **Item 2 — Developer manual notes split into two non-Carry-forward buckets:**
+  - *Casual smoke checks* (e.g., `skill-review/plan.md:56`, P13 `Q-plain-pick`): **not** Carry-forward and **not** tracked. Surface once in the Phase/Plan completion brief ("go run this"); pass requires no edit or commit, and failure already reopens a `done` Plan via `/work-planner <slug> bug: <description>` (`work-planner/SKILL.md:116-123`). This eliminates the clean-tree check-off problem (`route.mjs:208-222`).
+  - *Known-answer live Harness checks* (e.g., `skill-review/plan.md:57`, P12 `R56`/`R75`/`Q-recall`/`Q-false-alarms`, currently marked `Not expressible` in `phase-05.md:21` and `phase-10.md:22`): these are **not** manual prose notes—they point to a separate **opt-in live workflow E2E test capability** (isolated temp `WORKFLOW_HOME`, outside the fast per-Card Gate, same or lower token cost than running by hand, eliminating the `setup`/`O13`/`C01` ordering footgun in `skill-review-spec.md:392-425,756`). Parked as its own separate future effort outside this graduation.
+- **Items 3 & 4 — Cross-plan failing tests & rare late spec gaps block `Next: done` with copy-paste cleanup steps:**
+  - Upstream Prevention should eliminate most of these, not 100%. Rather than building cross-plan automation before seeing post-tightening frequency, keep the Plan **open** (never `Next: done`) whenever unresolved cross-plan failures or late spec gaps remain, and have `/work-planner <product>` print ordered, needs-first, ready-to-copy-and-paste chat prompts (with black-box phrasing for `/behavior-spec <product>` so `behavior-spec/SKILL.md:30` keeps its strict no-`plans/` isolation, and naming the owning skill/product for cross-plan failures).
+  - When the Developer finishes those steps and re-runs `/work-planner <product>`, Reconcile + suite checks verify what cleared, print any remaining steps, or clear the blockers and close to `Next: done`.
+- **Item 1 — Doubtful `code-review` notes use the Session 2 proof ladder (blocks closing):**
+  - Do not rely on `code-review` guessing confidence or parking "minor notes" in `## Carry-forward`. Require a concrete failing input and run the 3-step proof ladder before closing:
+    1. Cheap to test -> write and run a **probe test first**; if it passes, discard the probe and record `"checked, holds"` without touching `Tests locked`; if it fails, route through the existing confirmed-defect Card path.
+    2. Test too costly -> measure reachability on real data (`far out of reach` -> `"checked, holds"` + number + revisit trigger; `within reach` -> step 3).
+    3. Fix cheaper than proof -> `fix` Card with full suite as `Done when`.
+- **Single-writer ownership preserved:** `work-planner` remains the sole writer of `plan.md`, and no `done` Plan ever closes with orphaned Carry-forward items.
 
 ```text
-  Manual Developer probe loop (does not block Next: done)
+  Unified Way-Forward Map (every former Carry-forward kind has an owner and exit)
 
-  [Phase / Plan closes] --> surfaces item: what to try + pass signal
-                                  |
-                                  v
-                        Developer runs it live
-                           /              \
-                     Pass /                \ Fail
-                         v                  v
-              mark checked off      /work-planner <slug> bug: <what failed>
-              (TBD: where & git)    (already reopens a done Plan)
+  1. Intra-plan staging (P0N -> P0N+k)       -> ## Carry-forward -> cleared by work-planner in P0N+k
+  2. Casual smoke checks (e.g., P13)         -> wrap-up brief only (never in Carry-forward; bug: on fail)
+  3. Live Harness known-answer (e.g., P12)   -> parked separately (opt-in live workflow E2E tests)
+  4. Cross-plan failures & late spec gaps    -> Plan stays open (not done) -> ordered copy-paste chat steps
+                                                -> Developer returns with /work-planner <product> to close
+  5. Doubtful code-review edge cases         -> concrete failing input + Session 2 proof ladder
+                                                (probe-first on Step 1; resolved before closing, never parked)
 ```
 
 ## What Fits vs. What Clashes
 
-| Dimension | Initial Framing (Routing-Only) | Reframed View (Prevention First + Light Routing) |
+| Dimension | Initial Framing (Routing-Only) | Graduated Framing (Prevention First + Way-Forward Closing Gate) |
 | --- | --- | --- |
-| **Root problem** | Treated all 14 active Carry-forward items as a routing/ordering problem. | Splits ~60% structural phased/manual items from ~40% preventable upstream leaks; routing alone would just make rework loops faster instead of preventing expensive rework tokens. |
-| **Code inspection upstream** | Assumed `behavior-spec` was staying out of code properly and just needed Carry-forward fed back to it. | Observed `df220897` and `824743f4` show `behavior-spec` *already reads code/logs* (`SKILL.md:30`), just too narrowly—stopping before tracing an internal flag to a live Product Interface or inspecting actual command records/renderers. |
-| **Cross-product collisions** | Focused on building a cross-plan dependency router after collisions land in `plan.md`. | Many collisions (`R44` vs `R22`, `[R29-01]`, `[R47-03]`) happen because neither `brain-storm` nor `behavior-spec` checks sibling `.workflow/specs/*-spec.md` or existing suite health. Catching them upstream shrinks cross-plan tangles. |
-| **Stage isolation & "Special Master"** | Debated an LLM sanitizer to pass `plan.md` items back to `behavior-spec`. | Still leans against a non-deterministic Special Master: prevent most leaks upstream, and for the remaining rare spec gap use clean black-box phrasing + deterministic extraction. |
-| **Developer manual actions** | Mixed into `## Carry-forward` alongside planner notes and spec gaps. | Should not block `Next: done`. Failure path already exists via `/work-planner <slug> bug: ...`; still need visibility across closed Plans and a clean-tree-friendly pass check-off. |
-| **Sibling-spec collisions** | Discovered late in `work-planner` or `code-review`, leaving Developer to guess order across Plans. | Touchpoint-scoped grep across `.workflow/specs/*.md` (never full-read all ~255 KB). Call collisions out loud with explicit run order (or "any order works") and drafted prompts; `brain-storm` may write a multi-product `amend` Session naming target product per `R#`, while `behavior-spec` stays read-only on Sessions. |
-| **Doubtful review findings** | Reviewer drops anything it is unsure of; any notes that leak out get parked as prose in Carry-forward. | Reviewer must give a concrete failing input or omit the finding. The test (or, when too costly, measured reachability or a cheap fix) decides, and every outcome has an exit. |
-| **`brain-storm` vs. `incubate` vs. `behavior-spec`** | Clarified `brain-storm` as settling product truth/Glossary/requirements and `behavior-spec` as observable contracts. | Still holds—and sharpens `behavior-spec`'s contract: every Given/When/Then example should name a verified Product Interface, not an internal helper. |
+| **Root problem** | Treated all 14 active Carry-forward items as a routing/ordering problem. | Splits ~60% structural phased/manual items from ~40% preventable upstream leaks; tighten upstream first so rework loops rarely happen. |
+| **Code inspection upstream** | Assumed `behavior-spec` stayed out of code properly and just needed Carry-forward fed back to it. | Observed `df220897` and `824743f4` show `behavior-spec` *already reads code/logs* (`SKILL.md:30`), just too narrowly—stopping before tracing an internal flag to a live Product Interface or inspecting actual command records/renderers. |
+| **Cross-product collisions** | Focused on building a cross-plan dependency router after collisions land in `plan.md`. | Touchpoint-scoped grep across `.workflow/specs/*.md` (never full-read all ~255 KB). Call collisions out loud with explicit run order (or "any order works") and drafted prompts; `brain-storm` may write a multi-product `amend` Session naming target product per `R#`, while `behavior-spec` stays read-only on Sessions. |
+| **Stage isolation & "Special Master"** | Debated an LLM sanitizer to pass `plan.md` items back to `behavior-spec`. | Rejected Special Master and kept `behavior-spec/SKILL.md:30` blind to `.workflow/plans/`. Rare remaining spec gaps hold the Plan open and print a black-box copy-paste prompt for `/behavior-spec <product>` in chat. |
+| **Developer manual actions** | Mixed into `## Carry-forward` alongside planner notes and spec gaps; debated building a pass-check tracker. | Dropped tracking completely: casual smoke checks print once in the wrap-up brief (untracked; failures use `/work-planner <slug> bug: ...`), while live Harness known-answer checks point to a separate opt-in live workflow E2E capability. |
+| **Cross-plan failing tests** | Skipped as `Known failures` while Plan closed to `Next: done`. | Block `Next: done`; Plan stays open and prints ordered copy-paste cleanup steps so the Developer clears them and returns with `/work-planner <product>` to close. |
+| **Doubtful review findings** | Reviewer drops anything unsure; leaked notes get parked as prose in Carry-forward. | Concrete failing input + Session 2 proof ladder (probe-first so passing checks avoid `Tests locked` churn); blocks closing and never parks prose in Carry-forward. |
+| **`plan.md` ownership** | Unclear who clears routed Carry-forward items. | `work-planner` stays the sole writer of `plan.md`; `done` Plans never retain orphaned Carry-forward items. |
 
 ## Tensions & Tradeoffs
-- **Upstream thoroughness vs. token cost & stage creep:** Asking `brain-storm` / `behavior-spec` to trace interfaces, check sibling specs, and verify real input shapes prevents expensive rework tokens—but if pushed too far, `behavior-spec` could drift into doing `work-planner`'s architecture survey or burning tokens reading whole repos. The discipline is *targeted black-box verification* (verify interface reachability, real external formats, and sibling spec rules—never internal design).
-- **Single-phase planning vs. whole-spec foresight:** `work-planner` plans one phase at a time to stay lean and avoid premature design, yet pinning data shapes in P09/P11 without checking P12's requirements (`R68`, `R72`) created four Carry-forward items at once. A lightweight "scan later-phase requirements that touch the same persisted record" check could reduce this without turning into waterfall design.
-- **Boundary strictness vs. determinism (when a leak still happens):** Clean-at-write + deterministic extraction is cheap and predictable, but relies on the writer phrasing upstream items as black-box questions rather than internal prescriptions.
-- **Lifecycle and single-writer ownership (unexplored):** Once `behavior-spec` or `brain-storm` handles a routed item, how is it retired without breaking `work-planner`'s ownership of `plan.md`—and how do items in already-`done` plans (like `workflow-check/plan.md`) avoid silently vanishing?
-- **Proof cost vs. certainty (session 2):** proving every doubt by test is clean but can cost more than the defect (the 1 MB case would need ~40k commits in a fixture). The proposed ladder trades a test for measured reachability or a cheap fix. The risk is that "measure" becomes a back door to wave doubts away, so a "checked, holds" record needs its number and a revisit trigger.
-- **Clean-tree friction on manual check-offs (session 3):** `/pull-work` and `/work-planner` require a clean `git status --porcelain`. If open manual Developer checks live in a git-tracked `.workflow/` file, hand-ticking a passed check leaves a dirty tree until committed; if they live outside repo git (e.g., Home Repo or untracked), check-offs are frictionless but verification history is not committed with the repo.
-- **Keyword grep vs. conceptual collisions (session 3):** Grepping sibling `.workflow/specs/*.md` avoids reading ~255 KB of specs on every run, but relies on canonical Glossary terms matching across specs; differently worded conceptual overlaps can still slip through.
-- **Simplest 80/20 baseline:**
-  1. **Prevention (high leverage):** touchpoint-scoped `explore` trace to live Product Interface in `brain-storm`; live Product Interface in every `behavior-spec` example, real-artifact format/renderer inspection, touchpoint-scoped sibling-spec grep with loud collision callout + explicit 2+ product ordering, and cross-req/retry-exhaustion `Self-Check`; light forward-phase contract peek + early baseline-failure surfacing in `work-planner` (observe before hardening further).
-  2. **Way forward for the irreducible remainder:** non-blocking manual Developer probes (reusing `/work-planner <slug> bug: ...` on failure, plus visible queue & low-friction pass check-off), blocking exits for cross-plan failing tests and rare late spec gaps before `Next: done`, and a decision on doubtful `code-review` notes last.
-- **Assumptions to verify:**
-  - Whether touchpoint-scoped sibling-spec grep and Product-Interface verification stay lightweight in token cost and do not pull `behavior-spec` into implementation design.
-  - Whether the light `work-planner` forward-phase peek is sufficient in practice, or whether later `/skill-review` runs reveal recurring planner leaks that need stronger rules.
+- **Upstream thoroughness vs. token cost & stage creep:** Asking `brain-storm` / `behavior-spec` to trace interfaces, grep sibling specs, and inspect real external formats prevents expensive rework tokens, but must stay *targeted black-box verification* (never implementation design or full-repo surveys).
+- **Single-phase planning vs. whole-spec foresight:** `work-planner` plans one phase at a time to stay lean; a light forward-phase peek on shared persisted shapes avoids multi-item phase-end dumps without turning into waterfall design (observe real runs before hardening further).
+- **Manual copy-paste cleanup steps vs. cross-plan automation:** Printing ordered copy-paste chat prompts on an open Plan intentionally avoids heavy cross-plan automation until post-tightening data shows how often Items 3 & 4 still happen.
+- **Proof cost vs. certainty (Session 2 proof ladder):** Running the 3-step proof ladder costs more tokens than dropping doubts, but addresses returned edge cases systematically without leaving unverified prose behind. Probe-first on Step 1 avoids touching `Tests locked` for false alarms; Step 2 requires a measured number plus a revisit trigger so "measure" does not become a back door to wave real bugs away.
+- **Keyword grep vs. conceptual collisions:** Grepping sibling `.workflow/specs/*.md` avoids reading ~255 KB of specs every run, but relies on canonical Glossary terms matching across specs; differently worded conceptual overlaps can still slip through.
+- **Simplest 80/20 baseline (adopted):**
+  1. **Prevention pass:** touchpoint-scoped `explore` trace to live Product Interface in `brain-storm`; verified `Product Interfaces` in every `behavior-spec` example, real-artifact format/renderer inspection, touchpoint-scoped sibling-spec grep with loud collision callout + explicit 2+ product ordering, and sharper `Self-Check` (cross-req conflicts + bounded-retry terminal outcomes); light forward-phase contract peek + early baseline-failure surfacing in `work-planner`.
+  2. **Way-forward & closing gate:** keep `## Carry-forward` strictly for intra-plan staging and blocking external/spec items; never close to `Next: done` while blockers remain—print ordered copy-paste cleanup steps instead; keep casual smoke checks out of Carry-forward (wrap-up brief only); enforce concrete failing input + Session 2 proof ladder for `code-review` doubts.
+- **Assumptions to verify (post-implementation):**
+  - Whether touchpoint-scoped sibling-spec grep and Product-Interface verification stay lightweight in token cost and keep `behavior-spec` out of implementation design.
+  - How often Items 3 & 4 still occur after upstream tightening (data to decide later whether deeper cross-plan automation is ever warranted).
+  - Whether the light `work-planner` forward-phase peek is sufficient in practice, or whether later `/skill-review` runs show recurring planner leaks.
   - Whether multi-product `amend` Sessions in `brain-storm` stay unambiguous for `behavior-spec` once each `R#` names its target product/spec.
-  - Whether dropping the Special Master feels safe enough to the Developer once upstream leaks are rarer and `behavior-spec`/`brain-storm` already read code when needed.
-  - Note on observation scope: the git Carry-forward audit scanned every commit of all 6 `.workflow/plans/*/plan.md` files (complete, untruncated); `.workflow/specs/*.md` sizes (~255 KB across 6 files) were measured on 2026-12-02; Conversation Log inspection targeted the specific upstream/review runs `df220897`, `824743f4`, `71a9cb84`, `4229450a`, `3b885464`, `4bf72f5f`, `62cfda69`, and `d19b0ca7` rather than every historical log in `~/.claude`.
+  - Whether probe-first Step 1 + Step 2 reachability measurements stay disciplined in practice without churning `Tests locked` or waving away genuine bugs.
+  - Note on observation scope: the git Carry-forward audit scanned every commit of all 6 `.workflow/plans/*/plan.md` files (complete, untruncated); `.workflow/specs/*.md` sizes (~255 KB across 6 files) were measured on 2026-12-02; Conversation Log inspection targeted the specific runs `df220897`, `824743f4`, `71a9cb84`, `4229450a`, `3b885464`, `4bf72f5f`, `62cfda69`, `d19b0ca7`, `a29656f3`, and `c0e71b80` rather than every historical log in `~/.claude`.
 
 ## Sources
-- Local Conversation Logs (Claude Code, `~/.claude/projects/C--Projects-Personal-Workflow/`): `a29656f3-3d9e-45f5-b067-4ba04f34b09d.jsonl` (P15 `/pull-work`), its subagent `agent-ac3eff6c99b12dc05.jsonl` (P15 `code-review` handback), `c0e71b80-6226-4772-a0b9-1c63426bf617.jsonl` (closing `/work-planner`).
-- Workflow Core: `code-review.agent.md:14-21`, `pull-work/SKILL.md:110-120`, `brain-storm/SKILL.md:19-28,102`, `brain-storm/references/CONTEXT-FORMAT.md`, `behavior-spec/SKILL.md:20-30,62-84`, `behavior-spec/references/SPEC-FORMAT.md`, `work-planner/SKILL.md:72-86,116-135`, `work-planner/references/PLAN-FORMAT.md:21-25`.
-- Project artifacts inspected (2026-12-02): `.workflow/specs/*.md` (6 files, ~255 KB / ~2,000 lines; `skill-review-spec.md` 108 KB / 792 lines), `.workflow/specs/workflow-check-spec.md` (Session Chain & `chain/duplicate-id` rules), `.workflow/plans/skill-review/plan.md:54-59`, `.workflow/plans/workflow-check/plan.md`, `.workflow/plans/workflow-core/plan.md`.
+- Local Conversation Logs (Claude Code, `~/.claude/projects/C--Projects-Personal-Workflow/`): `a29656f3-3d9e-45f5-b067-4ba04f34b09d.jsonl` (P15 `/pull-work`), its subagent `agent-ac3eff6c99b12dc05.jsonl` (P15 `code-review` handback), `c0e71b80-6226-4772-a0b9-1c63426bf617.jsonl` (closing `/work-planner`), plus upstream logs `df220897`, `824743f4`, `71a9cb84`, `4229450a`, `3b885464`, `4bf72f5f`, `62cfda69`, `d19b0ca7`.
+- Workflow Core: `code-review.agent.md:14-21`, `pull-work/SKILL.md:50-52,110-120`, `pull-work/scripts/route.mjs:208-222`, `brain-storm/SKILL.md:19-28,102`, `brain-storm/references/CONTEXT-FORMAT.md`, `behavior-spec/SKILL.md:20-30,62-84`, `behavior-spec/references/SPEC-FORMAT.md`, `work-planner/SKILL.md:72-86,116-135`, `work-planner/references/PLAN-FORMAT.md:21-25`, `.gitignore:1`.
+- Project artifacts inspected (2026-12-02): `.workflow/specs/*.md` (6 files, ~255 KB / ~2,000 lines; `skill-review-spec.md` 108 KB / 792 lines including `:98-115,195,349-425,665-675,687,756`), `.workflow/specs/workflow-check-spec.md` (Session Chain & `chain/duplicate-id` rules), `.workflow/plans/skill-review/plan.md:54-60`, `.workflow/plans/skill-review/phase-05.md:21`, `.workflow/plans/skill-review/phase-10.md:22`, `.workflow/plans/skill-review/phase-12.md:16-19`, `.workflow/plans/workflow-check/plan.md:27-29`, `.workflow/plans/workflow-core/plan.md:44-49`.
 - Node `child_process.spawnSync` default `maxBuffer` of 1 MB (from Node documentation, not re-fetched this session).
 
 ## Open Threads
-- **Next (Item 2 — Manual Developer probes):** How the Developer wants to see open manual checks across closed Plans and mark a passed check off cleanly without tripping `/pull-work`'s clean-tree rule (given `/work-planner <slug> bug: ...` already handles failures on a `done` Plan).
-- **After Item 2 (Items 3 & 4 — Blocking `Next: done`):** Both cross-plan failing tests (`[R29-01]`/`[R42-05]`/`[R47-03]`) and late spec gaps (STE after 3 rewrites) should stop a Plan from reaching `Next: done`; define the concrete exit path that resolves them so the Plan can close (including how rare spec gaps reach `behavior-spec` cleanly and deterministically).
-- **Last (Item 1 — Doubtful `code-review` notes):** Whether doubtful findings should block closing a Phase/Plan, reaction to the Session 2 proof ladder (cheap test -> measure reachability -> cheap fix Card), and how a proof test interacts with `Tests locked`.
-- **Track framing:** Whether this incubation stays one topic or splits into two tracks (upstream prevention in `brain-storm`/`behavior-spec`/`work-planner` vs. Carry-forward way-forward / closing-gate rules).
-- **Ownership and retirement lifecycle:** Which skill clears resolved Carry-forward items and manual probes once addressed.
+- none
 
-## Pick Up Here
-- Session 3 shaped the Prevention-first pass (touchpoint-scoped checks, grep-first sibling-spec collision handling with explicit 2+ product ordering, light `work-planner` peek) and set the working order for the 4 leftover Carry-forward kinds in `done` Plans: **Item 2 (manual probes) first, Items 3 & 4 (cross-plan failures + late spec gaps) second, Item 1 (doubtful review notes) last.**
-- Resume directly on **Item 2**: `/work-planner <slug> bug: <description>` already covers the failure path for a manual probe on a `done` Plan; ask how the Developer wants to view open manual checks across closed Plans and mark one passed without creating dirty-tree friction for `/pull-work`. Then move to the closing exit paths for Items 3 & 4, and finally revisit Item 1 and the Session 2 proof ladder.
+## Graduation Framing
+- **Distilled idea:** Replace passive prose Carry-forward accumulation with two complementary Workflow Core upgrades: (1) an **Upstream Prevention pass** across `brain-storm`, `behavior-spec`, and `work-planner` so ~40% of historical Carry-forward leaks never happen, and (2) a **Way-Forward & Closing Gate** across `work-planner`, `pull-work`, and `code-review` so every remaining item has a single owner and concrete exit, and no `done` Plan closes with orphaned prose.
+- **What we are keeping:**
+  - *Prevention:* touchpoint-scoped `explore` trace to live `Product Interfaces` in `brain-storm`; live `Product Interfaces` in every `behavior-spec` example, real-artifact format/renderer inspection, grep-first sibling-spec collision checks (never full-read all specs) with loud callout + explicit 2+ product run order (or "any order works") and multi-product `amend` Sessions in `brain-storm` (read-only Sessions in `behavior-spec`); sharper `behavior-spec` `Self-Check` (cross-req conflicts on shared artifacts + bounded-retry terminal outcomes); light forward-phase contract peek + early baseline-failure surfacing in `work-planner`.
+  - *Closing gate & way-forward:* `## Carry-forward` holds only intra-plan staging (`P0N -> P0N+k`) and unresolved blockers (cross-plan failing tests, rare late spec gaps); `work-planner` remains sole writer of `plan.md`; unresolved blockers prevent `Next: done` and cause `/work-planner <product>` to print ordered, copy-and-pasteable chat cleanup prompts (keeping `behavior-spec` blind to `.workflow/plans/`); casual Developer smoke checks print once in the completion brief and stay untracked (failures use `/work-planner <slug> bug: ...`); doubtful `code-review` findings require a concrete failing input and follow the Session 2 proof ladder (probe-first Step 1 -> measure reachability Step 2 -> cheap fix Card Step 3) before closing.
+- **What we are rejecting / parking:**
+  - *Rejected:* automated cross-plan dependency router (wait for post-tightening data first); LLM "Special Master" sanitizer or allowing `behavior-spec` to read `.workflow/plans/`; persistent queue or pass check-off tracking for casual Developer smoke checks; parking low-confidence `code-review` "minor notes" in `## Carry-forward`.
+  - *Parked separately:* **opt-in live workflow E2E tests** (running real Harnesses in an isolated temp `WORKFLOW_HOME` outside the per-Card Gate for known-answer eval checks like P12 `R56`/`R75`/`Q-recall`/`Q-false-alarms`).
+- **Main questions for `brain-storm`:**
+  - Whether to land Prevention and Way-Forward/Closing-Gate in one `amend` Session on `workflow-core` or split into two sequential Sessions.
+  - Exact v1 boundaries and observable accept signals for each amended skill (`brain-storm`, `behavior-spec`, `work-planner`, `pull-work`, `code-review`), including any `workflow-core` Glossary terms or retired behaviors (e.g., `code-review` "leave it out" vs. concrete-failing-input + proof ladder).
+  - Exact blocking/waiting behavior and copy-paste prompt rules for open Plans when cross-plan failures or late spec gaps remain, and exact boundaries for Step 2 reachability ("checked, holds" record & revisit trigger) vs. Step 3 cheap fix Card.
+- Handoff: `/brain-storm from .workflow/incubations/carry-forward-routing.md`
