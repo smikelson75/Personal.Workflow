@@ -2,7 +2,7 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: P08 S03, S05, S06
+- Next: P08 S07
 - Tests locked: `36ff50d`
 - Oracle: `.github/tools/workflow-core/tests`
 - Phase base: `36ff50d`
@@ -48,10 +48,10 @@
 |---|-------|--------|
 | S01 | brain-storm Product Interfaces trace, sibling-spec check, and multi-product amend | completed |
 | S02 | behavior-spec multi-product amend, Product Interfaces, and external format inspection | completed |
-| S03 | behavior-spec sibling-spec touchpoint grep and Self-Check guards | ready |
+| S03 | behavior-spec sibling-spec touchpoint grep and Self-Check guards | completed |
 | S04 | Carry-forward routing in route.mjs and Next: done gate in plan-check.mjs | completed |
-| S05 | work-planner forward peek, cross-plan baseline halt, and Carry-forward mode | ready |
-| S06 | pull-work Carry-forward closing gate and casual manual smoke probes | ready |
+| S05 | work-planner forward peek, cross-plan baseline halt, and Carry-forward mode | completed |
+| S06 | pull-work Carry-forward closing gate and casual manual smoke probes | completed |
 | S07 | code-review concrete failing input and pull-work 3-step proof ladder | ready |
 
 ## Carry-forward

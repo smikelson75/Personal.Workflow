@@ -33,7 +33,7 @@ Run `node .github/skills/pull-work/scripts/route.mjs pull-work <arguments>` as a
 After each step, re-read `Next` and route again. Stop when:
 
 - the next step needs the user (Escalate Only); ask the one question and wait
-- a step sets `Next` to `phase review PNN` or `blocked SNN`, or a phase completes with `Next: plan PNN+1`: commit, give the brief, and end with the Continue line (Brief), because planning runs in `/work-planner` in a fresh Conversation, which costs less than carrying this one's context
+- a step sets `Next` to `phase review PNN` or `blocked SNN`, or a phase completes with `Next: plan PNN+1` or `Next: carry-forward`: commit, give the brief, and end with the Continue line (Brief), because planning runs in `/work-planner` in a fresh Conversation, which costs less than carrying this one's context
 - `Next` is `done`: give the brief with no Continue line
 
 ## Commits
@@ -117,7 +117,7 @@ Reviews only critical code, once per phase, after the gate passes. Critical card
 | code is right but the spec is wrong or silent | redirect to `behavior-spec` |
 | style, naming, or preference | drop it |
 
-After classifying, replace `Review pending` with only the review-driven `fix` cards, so the next pass after the gate reviews just those. With no actionable finding, remove the `Review pending` line, record any cross-phase reminders under `Carry-forward` in `plan.md` (not only in the brief), set the phase `completed`, set `Next: plan PNN+1` (or `Next: done` once every requirement and quality threshold in the spec has a passing scenario), and commit. Before the completion commit, run `node .github/skills/pull-work/scripts/plan-check.mjs <slug> PNN` and fix every line it prints; it checks that `plan.md` shows PNN completed, has no PNN slice table or `Review pending` line, and lists exactly the uncovered IDs in its gap (`none` when `Next: done`).
+After classifying, replace `Review pending` with only the review-driven `fix` cards, so the next pass after the gate reviews just those. With no actionable finding, remove the `Review pending` line, record any cross-phase reminders under `## Carry-forward` in `plan.md` (not only in the brief), set the phase `completed`, and set the next `Next`. Mid-plan, set `Next: plan PNN+1`. On the final Phase, when `## Carry-forward` is non-empty, set `Next: carry-forward` (the brief then ends with the `/work-planner` Continue line, followed by the skill-review line in Home layout). When `## Carry-forward` is omitted or empty, set `Next: done` directly with no Continue line, once every requirement and quality threshold in the spec has a passing scenario. Then commit. `/pull-work` may append staging notes or closing holds to `## Carry-forward` and never deletes entries from it. Before the completion commit, run `node .github/skills/pull-work/scripts/plan-check.mjs <slug> PNN` and fix every line it prints; it checks that `plan.md` shows PNN completed, has no PNN slice table or `Review pending` line, and lists exactly the uncovered IDs in its gap (`none` when `Next: done`).
 
 ## Triage (`Next: triage PNN`)
 
@@ -156,8 +156,10 @@ Setup-Card Approval, Phase Review, and an ADR candidate from Revise are Checkpoi
 
 At every stop, report: slices completed with their commits, fixture repairs, review findings and what became of them, blocked slices with reasons, and the `Next` line. Define any workflow term the user hasn't seen in this session.
 
-When planning is due (`Next` is `phase review PNN`, `blocked SNN`, or `plan PNN+1`), end the brief with this line, with the plan's slug in place of `<slug>`; with `Next: done`, print no Continue line:
+When planning is due (`Next` is `phase review PNN`, `blocked SNN`, `plan PNN+1`, or `carry-forward`), end the brief with this line, with the plan's slug in place of `<slug>`; with `Next: done`, print no Continue line:
 Continue: run /work-planner <slug> in a fresh Conversation.
+
+Manual smoke probes (optional): when the Developer's manual checks surface casual probes, print them once in the completion brief under `Manual smoke probes (optional):`, each noting `/work-planner <slug> bug: <description>` as the way to file it. Casual manual smoke probes never enter `## Carry-forward` or tracked files, and never block `Next: done`.
 
 In the Home layout (`WORKFLOW_HOME` is set), end the brief of a completed Phase with this line; in the copy layout, do not print it:
 Next: run /skill-review to review this Phase's Conversations.
