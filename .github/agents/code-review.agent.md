@@ -21,8 +21,8 @@ Review only the critical code in the diff. Report only high-confidence defects i
 3. Resource or data loss: leaked handles or processes, unbounded growth, or writes that can destroy or corrupt existing data.
 4. Shared structures that later cards will misuse: an interface, file format, or helper whose contract a later card would likely get wrong, judged against the spec and each Card's `Decisions`.
 
-Skip style, naming, and preference. When you are not sure a defect is real, leave it out.
+Skip style, naming, and preference. When you are not sure a defect is real, leave it out. Omit any speculative concern lacking a concrete failing input.
 
 Report:
 
-- `findings` as `path:line - class - what is wrong and why`, one per line, or `none` when there are none
+- `findings` as `path:line - class - what is wrong and why - failing input: <concrete input>`, one per line, every line carrying `- failing input: <concrete input>`, or `none` when there are none
