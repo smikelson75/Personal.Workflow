@@ -2,7 +2,7 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: P07 S03
+- Next: gate P07
 - Tests locked: `b981b5b`
 - Oracle: `.github/tools/workflow-core/tests`
 - Phase base: `b981b5b`
@@ -39,7 +39,7 @@
 | P04 | AGENTS.md allow-list (spec reconcile) | completed | R22 (allow-list only) | [phase-04](phase-04.md) |
 | P05 | Command split: `/work-planner` plans, `/pull-work` executes | completed | R92, R93, R94, R95 (commit row), R13, R20, R21, R23 (Checkpoint location), Q-redirect-cost, Q-clean-handoff (`/work-planner`) | [phase-05](phase-05.md) |
 | P06 | Three Tiers, engineer agents, escalation ladder | completed | R95, R96, R97, R98, R99, R17 (`senior`), R22 (never-ask list), Q-no-cold-start-on-small-work | [phase-06](phase-06.md) |
-| P07 | Live docs and seamless transition | in progress | R100, R101, Q-context-zone | [phase-07](phase-07.md) |
+| P07 | Live docs and seamless transition | gating | R100, R101, Q-context-zone | [phase-07](phase-07.md) |
 | P08 | Carry-forward prevention, code-review proof ladder, and closing gate | planned | R15 (Carry-forward gate), R92-R94 (carry-forward routing), R115, R116, R117, R118, R119, R120, R121, R122, Q-touchpoint-scoped-sibling-spec-read, Q-clean-plan-closing-overhead | |
 
 ## P07 slices
@@ -48,7 +48,7 @@
 |---|-------|--------|
 | S01 | Live docs and delete coder.agent.md | completed |
 | S02 | Rewrite [R22-04] for junior-engineer and senior-engineer | completed |
-| S03 | Verify seamless transition via Update Script and copy layout | ready |
+| S03 | Verify seamless transition via Update Script and copy layout | completed |
 
 ## Carry-forward
 - P08: `card-check.mjs --revert` moves another running Card's renamed file back with `git mv -f`; the moved-back file ends staged, and a missing parent folder makes `git mv` throw mid-revert (P06 review, below the high-confidence bar). Add a scenario if P08 touches the revert path.
