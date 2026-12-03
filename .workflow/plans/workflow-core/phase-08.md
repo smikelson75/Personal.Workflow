@@ -25,7 +25,7 @@
 - **Goal:** Update `brain-storm` and `CONTEXT-FORMAT.md` to trace ideas to live `Product Interfaces`, check sibling specs by touchpoint, and support multi-product `amend` Sessions with `Run order:`.
 - **Depends on:** none
 - **Tier:** junior - adds pinned Ground First steps, `CONTEXT-FORMAT.md` syntax, and exit brief markers
-- **Review:** none
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R115-01: Given `.github/skills/brain-storm/SKILL.md`, when checked for Ground First and `explore` instructions, then it traces referenced flags/behaviors to `## Product Interfaces` (reporting unexposed/dead ones before Q1) and checks sibling `.workflow/specs/*.md` by touchpoint without full-reading every spec (reporting none if `.workflow/specs/` is absent).
   - R115-02: Given `.github/skills/brain-storm/references/CONTEXT-FORMAT.md` and `SKILL.md`, then multi-product `amend` syntax is documented with comma-separated backticked `Builds on:` files, per-requirement `` - R<n> - `<slug>`: <behavior>. Accept: <signal>. `` lines, unprefixed single-product and retired lines, and an exit brief printing `Run order: 1. /behavior-spec ...` or `Run order: any order`.
@@ -46,7 +46,7 @@
 - **Goal:** Update `behavior-spec` to filter multi-product `amend` Sessions by target slug, verify `Product Interfaces` in `Self-Check`, and inspect real samples or renderers for external formats.
 - **Depends on:** none
 - **Tier:** junior - adds pinned input-filtering, format-inspection, and `Self-Check` rules to `behavior-spec/SKILL.md`
-- **Review:** none
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R115-03: Given `.github/skills/behavior-spec/SKILL.md`, when checked for multi-product `amend` input handling, then it specifies only `R#` entries tagged `` `<slug>`: `` (plus untagged `R#` entries and retirements in `<slug>`'s ancestry) and leaves other Products' `R#` entries to their own `/behavior-spec` runs.
   - R116-01: Given `.github/skills/behavior-spec/SKILL.md`, when checked for `Product Interfaces` verification, then `Self-Check` rejects any example whose `when` clause drives an internal helper or unverified entry point instead of a `## Product Interfaces` entry (or redirects to `/brain-storm` if missing).

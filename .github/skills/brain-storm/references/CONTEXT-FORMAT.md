@@ -23,6 +23,11 @@ Purpose: a compact, self-contained record of one brain-storm session at `.workfl
 - acceptance stays coarse: one observable outcome per requirement; detailed rules, examples, and failure outcomes belong to `behavior-spec`
 - requirement IDs are stable across sessions: continue from the highest existing ID in the session chain; never reuse or renumber
 - an `amend` session restates each requirement it changes under its existing ID and retires replaced ones: `R4 - retired, superseded by R9.`
+- a multi-product `amend` session lists each affected Product's prior session in `Builds on:` as comma-separated backticked files, for example ``Builds on: `context-a.md`, `context-b.md` ``
+- multi-product requirements carry the Product slug: ``- R<n> - `<slug>`: <behavior>. Accept: <signal>.``; single-product Sessions omit the slug prefix
+- `retired` lines stay unprefixed (`R4 - retired, superseded by R9.`), even in a multi-product session
+- `brain-storm` never edits a prior Session or `plan.md`; each amend writes a new Session file
+- the exit brief prints the run order: `Run order: 1. /behavior-spec <slug-a>, 2. /behavior-spec <slug-b>` with the dependency reason, or `Run order: any order`
 - a format imposed from outside (an import file, external API, existing data) is a constraint: record that it exists and who owns it; `behavior-spec` details it
 - record quality needs in the user's terms (`quality need: feels instant on search`); `behavior-spec` makes them measurable
 - `deferred-to-spec` holds behavioral detail only (exact limits, rules, error outcomes, examples)

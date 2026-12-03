@@ -23,7 +23,9 @@ Before asking anything:
    - domain terms as named in code (entities, actions, states)
    - current state: working, partial, stubbed/TODO, broken
    - areas the idea is likely to touch (use the user's idea as the focus)
-3. Open with a grounding brief: what exists, its current state, its vocabulary, and how the idea appears to fit. Explain how this shapes the conversation, and ask the user to correct or add to anything before starting questions.
+   - Product Interfaces trace: for every flag, script, or command the idea references, trace it to `## Product Interfaces` in `.workflow/specs/*-spec.md`. Report every item that is unexposed, internal-only, or dead (absent from Product Interfaces or no longer reachable) before Q1, so the user decides whether it matters.
+   - Sibling specs: grep sibling `.workflow/specs/*.md` by touchpoint (the files, commands, and names the idea touches). Do not full-read every spec. Report the matching specs and their overlaps. When `.workflow/specs/` is absent, report none.
+3. Open with a grounding brief: what exists, its current state, its vocabulary, how the idea appears to fit, and the Product Interfaces and sibling-spec findings (or none). Explain how this shapes the conversation, and ask the user to correct or add to anything before starting questions.
 
 Do not ask the user what the code or prior sessions already answer; confirm it instead. Use the solution's existing terms unless the user decides to rename them.
 
@@ -115,6 +117,8 @@ Go deep on decisions affecting product, v1, workflow, security, or planning orde
 
 Number requirements continuing from the highest ID in the session chain; never reuse or renumber. When amending, restate the changed requirement under its existing ID or retire it with its replacement.
 
+When an `amend` touches 2+ Products, record one Session that lists each affected Product's `Builds on:` file (comma-separated, backticked) and gives each requirement the prefix `- R<n> - \`<slug>\`: <behavior>. Accept: <signal>.` Single-product Sessions and `retired` lines stay unprefixed.
+
 Exit only when:
 
 - problem, user, workflow, scope, constraints, success, and core vocabulary are each answerable in 1-2 sentences;
@@ -128,6 +132,7 @@ Never steer toward exit to save time; the user decides when the idea is ready. T
 All artifacts live in `.workflow/`:
 
 - **Session file** `.workflow/sessions/context-YYYY-MM-DD-HHmm.md` (local time at session start). Every session creates a new file; never edit a prior session file. It is self-contained for this idea; if it builds on or supersedes a prior session, link it. Format: [references/CONTEXT-FORMAT.md](references/CONTEXT-FORMAT.md).
+- **Multi-product amend:** a multi-product `amend` Session links each affected Product's prior session in `Builds on:` and uses the per-requirement `- R<n> - \`<slug>\`: <behavior>. Accept: <signal>.` form. `brain-storm` never edits prior `Session` files or `plan.md` files.
 - **Glossary** `.workflow/language.md`: one durable glossary across sessions, holding current truth, not a change log. Add, update, or retire terms settled this session. Format: [references/LANGUAGE-FORMAT.md](references/LANGUAGE-FORMAT.md).
 
 If the user ends early, still write the session file with `Status: draft` and the open nodes so the next session can resume from it.
@@ -152,4 +157,4 @@ After the Check, commit what you wrote.
 - On rejection: fix the cause if it lies in your own message or files and retry; otherwise stop and show the rejection output, leaving the files on disk.
 - Messages: follow the `conventional-commit` skill's Message Rules with type `docs`.
 
-Finish with a brief: finalized requirements, branch map summary, new/changed terms, and architecture-shaping security concerns. Offer the next step (plan, spec, or implementation).
+Finish with a brief: finalized requirements, branch map summary, new/changed terms, and architecture-shaping security concerns. When 2+ Products are affected, also print the run order: `Run order: 1. /behavior-spec <slug-a>, 2. /behavior-spec <slug-b>` with the dependency reason for each step, or `Run order: any order` when no Product depends on another. Offer the next step (plan, spec, or implementation).
