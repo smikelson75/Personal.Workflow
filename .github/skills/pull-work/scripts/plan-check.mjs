@@ -151,5 +151,9 @@ if (nextValue === 'done') {
   for (const pair of pairs) problems.push(`uncovered pair: ${pair}`);
 }
 
+if (nextValue === 'done' && planLines.some((line) => /^## Carry-forward\b/.test(line))) {
+  problems.push('Next is done with non-empty Carry-forward section');
+}
+
 for (const problem of problems) console.error(problem);
 process.exit(problems.length ? 1 : 0);

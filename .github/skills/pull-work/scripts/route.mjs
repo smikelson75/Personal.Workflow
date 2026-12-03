@@ -158,6 +158,7 @@ function workPlannerMode(plan, parsed) {
   if (anyPart(plan, /^blocked S\d+/)) return 'revise';
   if (anyPart(plan, /^phase review P\d+$/)) return 'phase-review';
   if (anyPart(plan, /^plan P\d+$/)) return 'plan';
+  if (anyPart(plan, /^carry-forward(?:\s+P\d+)?$/)) return 'carry-forward';
   if (setupCardOf(plan) !== null) return 'setup-build';
   if (plan.next === 'done') throw new Stop(3, [`The ${plan.slug} Plan is complete (Next: done).`]);
   throw new Stop(3, [
@@ -171,7 +172,7 @@ function planningDueReason(plan) {
   if (!plan.hasPlan) return 'the spec has no Plan';
   if (plan.spec === 'changed') return 'the spec changed since the Plan last reconciled';
   for (const part of plan.parts) {
-    if (/^(plan P\d+|phase review P\d+)$/.test(part)) return `Next: ${part}`;
+    if (/^(plan P\d+|phase review P\d+|carry-forward(?:\s+P\d+)?)$/.test(part)) return `Next: ${part}`;
   }
   for (const part of plan.parts) {
     const blocked = /^blocked (S\d+)/.exec(part);
