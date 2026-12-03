@@ -2,8 +2,8 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: phase review P09
-- Tests locked: `a3c3651`
+- Next: gate P09
+- Tests locked: `2e50ef4`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `007c02b`
 - Reconciled: `b343bf7c94b2fd524fd8b087b047831ec019181d`
@@ -45,5 +45,5 @@
 
 | # | Slice | Status |
 |---|-------|--------|
-| S01 | Copy Glossary Retired sessions in R42-05 fixture | planned |
+| S01 | Copy Glossary Retired sessions in R42-05 fixture | completed |
 | S02 | Restore wf short command in README.md | completed |
