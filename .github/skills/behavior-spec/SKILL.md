@@ -22,6 +22,8 @@ Format, boundary tests, and stage ownership: [references/SPEC-FORMAT.md](referen
 2. The active session chain in `.workflow/sessions/`: every `Status: final` session for this product not superseded by another. Apply retirements (`R4 - retired, superseded by R9`); only active requirement IDs are specified. Older sessions may say `deferred-to-PRD`; treat it as `deferred-to-spec`.
 3. The existing `.workflow/specs/<artifact-slug>-spec.md`, if present.
 
+For a multi-product `amend` Session, read only the `R#` entries tagged `` `<slug>`: `` (plus untagged `R#` entries and retirements in `<slug>`'s ancestry). Other products' `R#` entries stay out of this run and belong to their own `/behavior-spec` runs.
+
 Stop and redirect to `brain-storm` when: the newest session is a draft, no final session exists, requirement IDs collide, or the user's direction conflicts with the session chain or glossary.
 
 Before reading the inputs, run `node .github/tools/workflow-check/bin/workflow-check.mjs` from the repo root. When any `error` Finding appears or the exit code is 2, stop, show the `error` Findings, and redirect to `brain-storm`. `warning` Findings do not stop it.
@@ -64,7 +66,7 @@ When one option fits the settled sources and the others would reopen `brain-stor
 ## Workflow
 
 1. Validate inputs. Determine new spec or amendment; for an amendment, touch only requirements, thresholds, or constraints whose observable behavior changed.
-2. Draft every requirement (start with `deferred-to-spec` items): rules, data, states, and failure outcomes. Classify each detail as above.
+2. Draft every requirement (start with `deferred-to-spec` items): rules, data, states, and failure outcomes. Classify each detail as above. Before writing rules or examples about an external format, inspect at least one real sample or the existing renderer or parser; if none is available, escalate or set a blocking `Open Decision`.
 3. Failure pass. For each capability, check the externally observable adverse outcomes:
    - which invalid requests are rejected, and with what category
    - which safety or authorization boundaries apply
@@ -86,6 +88,9 @@ Before escalating or writing, review your own draft adversarially:
 - **Acceptance**: what scenario could `work-planner` not write as a black-box test without asking a question?
 - **Planning**: what would `work-planner` get wrong, over-build, or read as a free choice when it is not?
 - **Self-impact**: does the spec contradict or trip over its own source sessions?
+- **Product Interfaces**: every example's `when` clause must drive an entry point listed in `## Product Interfaces`. Reject any example that drives an internal helper, an unexposed flag, or an unverified entry point. If the needed interface is missing, redirect to `/brain-storm`.
+- **Boundaries**: `.workflow/sessions/` is read-only in this skill; never edit it.
+- **Blind spots**: never read or edit `.workflow/plans/` or `plan.md`.
 
 Resolve findings yourself. Never turn them into confirmation questions.
 
