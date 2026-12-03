@@ -19,7 +19,7 @@
 ## S01 - Copy Glossary Retired sessions in R42-05 fixture
 
 - **Kind:** test-fix
-- **Scope:** fixture
+- **Scope:** assertion
 - **Goal:** Defect: fix failing tests [R42-05] (workflow-check fails on broken Retired links in .workflow/language.md:65-66) and [R47-03] (README.md is missing a PowerShell block defining function wf) — copy every session file named in the live Glossary's `## Retired` entries into `projectRepo()`'s `.workflow/sessions/` so `workflow-check` exits 0 with 0 errors.
 - **Depends on:** none
 - **Tier:** junior - fixture repair runs via `test-author`
@@ -34,6 +34,7 @@
 - **Do not:** change any assertion, expectation, or test title in `tests/home-repo-workflow/p04-s03.test.mjs`; edit any file outside `tests/home-repo-workflow/p04-s03.test.mjs`.
 - **Done when:** `node --test --test-reporter=tap --test-name-pattern="R42-05" "tests/home-repo-workflow/*.test.mjs"` exits 0; 1 target test runs
 - **Stop and report if:** a copied Retired session file causes a `workflow-check` error; any assertion line would need to change.
+- **Diagnosis:** `test-author` copied `context-2026-11-28-2052.md` and `context-2026-11-28-1748.md` into `projectRepo()`, which resolved `.workflow/language.md:65-66` `chain/broken-link` errors, but `context-2026-11-28-1748.md` failed `workflow-check` with 3 errors because its `Builds on` ancestor `context-2026-11-26-1519.md` is missing from the temp repo (`.workflow/sessions/context-2026-11-28-1748.md:6,36,43`). Needs `Builds on` ancestor closure or copying all `.workflow/sessions/*.md` files.
 
 ## S02 - Restore wf short command in README.md
 

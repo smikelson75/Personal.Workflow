@@ -2,7 +2,7 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: fixture repair S01; P09 S02
+- Next: P09 S02
 - Tests locked: `a3c3651`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `007c02b`
