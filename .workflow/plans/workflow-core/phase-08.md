@@ -68,7 +68,7 @@
 - **Goal:** Add touchpoint-scoped sibling-spec collision handling and shared-artifact / bounded-retry `Self-Check` guards to `behavior-spec`.
 - **Depends on:** S02
 - **Tier:** junior - adds pinned grep-scoping, collision-routing, and `Self-Check` rules to `behavior-spec/SKILL.md`
-- **Review:** none
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R117-01: Given `.github/skills/behavior-spec/SKILL.md`, when checked for sibling-spec collision handling, then it never silently edits sibling specs or any `plan.md`, prints `Run order:` (or `Run order: any order`), redirects to `/brain-storm` with a drafted prompt when an `R#` change is needed, and escalates with a drafted `/behavior-spec <sibling-slug>` prompt when within settled `R#` boundaries.
   - R117-02: Given `.github/skills/behavior-spec/SKILL.md`, then touchpoints are derived and grepped across sibling `.workflow/specs/*.md`, opening only matching sections.
@@ -138,7 +138,7 @@
 - **Goal:** Update `pull-work/SKILL.md` so final Phase completion sets `Next: carry-forward` when `## Carry-forward` is non-empty (or `Next: done` directly when empty), never deletes `## Carry-forward` entries, and prints casual manual smoke probes once without tracking them.
 - **Depends on:** S04
 - **Tier:** junior - adds pinned `## Carry-forward` and `Manual smoke probes (optional):` rules to `pull-work/SKILL.md`
-- **Review:** none
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R120-03: Given `.github/skills/pull-work/SKILL.md`, when checked for `## Carry-forward` ownership and final Phase completion, then `/pull-work` never deletes entries from `## Carry-forward`, sets `Next: carry-forward` with the `/work-planner` Continue line when `## Carry-forward` is non-empty at final Phase completion, and sets `Next: done` with no Continue line when empty.
   - Q-clean-plan-closing-overhead: Given `.github/skills/pull-work/SKILL.md`, when a final Phase completes with `## Carry-forward` empty, then `Next: done` is set in that Phase's completion commit with 0 extra `/work-planner` runs, 0 extra commits, and 0 Developer questions.

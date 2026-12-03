@@ -35,6 +35,19 @@ Do not read `.workflow/plans/` or survey the repo for progress. Read code or exi
 - `<artifact-slug>`: lowercase kebab-case from the product name in `language.md`, else from the session chain; ask if neither settles it.
 - Keep the same slug across spec and plan artifacts.
 
+## Sibling-Spec Collisions
+
+Run after validating inputs and before drafting:
+
+1. Derive touchpoints: the artifact names, interfaces, data stores, and external formats that the target's requirements touch.
+2. Grep sibling `.workflow/specs/*.md` (excluding the target spec) for each touchpoint.
+3. On 0 touchpoint hits, or when no sibling spec exists, open 0 sibling spec files. On hits, open only the matching sections, never full-reading all sibling specs.
+4. On a collision (a sibling spec already specifies the same touchpoint):
+   - Never silently edit a sibling spec, and never edit any `plan.md`.
+   - State the run order in the brief as `Run order: 1. <slug>, 2. <slug>` or `Run order: any order`.
+   - If an `R#` change is needed, redirect to `/brain-storm` with a drafted prompt. Write and commit nothing.
+   - If the collision sits within settled `R#` boundaries, escalate with a drafted `/behavior-spec <sibling-slug>` prompt for the user to run. Repeat it in the exit brief.
+
 ## Contract
 
 - The spec owns observable behavior only. Apply the three boundary tests (observability, divergence, reversibility) to every detail before it enters the spec.
@@ -91,6 +104,8 @@ Before escalating or writing, review your own draft adversarially:
 - **Product Interfaces**: every example's `when` clause must drive an entry point listed in `## Product Interfaces`. Reject any example that drives an internal helper, an unexposed flag, or an unverified entry point. If the needed interface is missing, redirect to `/brain-storm`.
 - **Boundaries**: `.workflow/sessions/` is read-only in this skill; never edit it.
 - **Blind spots**: never read or edit `.workflow/plans/` or `plan.md`.
+- **Shared-artifact conflict** (mandatory): for every requirement, including unchanged ones on an amendment, check that no shared artifact (file, table, key, interface, output path) is given conflicting meaning by another requirement or a sibling spec. Do not write until each conflict is resolved or escalated.
+- **Bounded retry/loop termination** (mandatory): every retry or loop in the spec states both a bound or stop condition and a terminal failure outcome. Do not write before both are present for every retry or loop.
 
 Resolve findings yourself. Never turn them into confirmation questions.
 
@@ -121,6 +136,7 @@ Write only when every active requirement meets the Quality Bar, or its gap is a 
 Return a brief:
 
 - requirements specified, and escalations asked with their answers
+- sibling-spec collisions: the `Run order:` line (or `Run order: any order`), and any drafted `/behavior-spec <sibling-slug>` escalation prompt repeated from the collision check
 - `Assumptions`, grouped by requirement, highest impact first; say the user can amend any of them and that an amendment only rewrites the affected requirements
 - blocking open decisions and `Left To Planning` items
 - whether `work-planner` can proceed
