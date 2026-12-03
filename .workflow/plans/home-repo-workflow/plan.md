@@ -2,10 +2,10 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: phase review P09
+- Next: fixture repair S01; P09 S02
 - Tests locked: `a3c3651`
 - Oracle: `tests/home-repo-workflow`
-- Phase base: `a3c3651`
+- Phase base: `007c02b`
 - Reconciled: `b343bf7c94b2fd524fd8b087b047831ec019181d`
 
 ## Current state
@@ -39,11 +39,11 @@
 | P06 | Claude Code agent pins from one edit | completed | R48, R49, R50, R51 | [phase-06](phase-06.md) |
 | P07 | Count skill-reviewer among the installed agents | completed | R43 (restores R43-03) | [phase-07](phase-07.md) |
 | P08 | R43 roster names junior-engineer and senior-engineer | completed | R43 (roster change; restores R43-03) | [phase-08](phase-08.md) |
-| P09 | Restore [R42-05] fixture and [R47-03] wf short command | planned | R42, R47 (restores R42-05, R47-03) | [phase-09](phase-09.md) |
+| P09 | Restore [R42-05] fixture and [R47-03] wf short command | in progress | R42, R47 (restores R42-05, R47-03) | [phase-09](phase-09.md) |
 
 ## P09 slices
 
 | # | Slice | Status |
 |---|-------|--------|
 | S01 | Copy Glossary Retired sessions in R42-05 fixture | planned |
-| S02 | Restore wf short command in README.md | planned |
+| S02 | Restore wf short command in README.md | ready |
