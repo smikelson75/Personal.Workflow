@@ -174,3 +174,18 @@
 - **Do not:** edit `.github/tools/workflow-core/tests/**`
 - **Done when:** `node --test --test-name-pattern="R122-01|R122-02|R122-03|R122-04" ".github/tools/workflow-core/tests/acceptance/p08-s07.test.mjs"` exits 0 (and full suite excluding `{regression-exclude}` exits 0); targets R122-01, R122-02, R122-03, R122-04; 4 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S08 - Include Spec and Reconciled in P01 cross-plan baseline halt minimal plan.md
+
+- **Kind:** fix
+- **Goal:** Ensure `2b. Cross-plan baseline halt` in `work-planner/SKILL.md` includes `Spec` and `Reconciled` (set to HEAD's spec commit) in a minimal `P01` `plan.md` so the next `/work-planner` run routes to `carry-forward` rather than `reconcile`.
+- **Depends on:** S07
+- **Tier:** main - 1-line inline fix to `work-planner/SKILL.md`
+- **Review:** required - review-driven fix card
+- **Restores:** review - P01 cross-plan baseline halt minimal plan.md omits Spec and Reconciled, causing route.mjs to route to reconcile instead of carry-forward
+- **Files:** edit `.github/skills/work-planner/SKILL.md`
+- **Patterns:** `.github/skills/work-planner/SKILL.md:84 - 2b. Cross-plan baseline halt`
+- **Decisions:** In `.github/skills/work-planner/SKILL.md` line 84 (`2b. Cross-plan baseline halt`), change `(slug, lane, current state)` to `(slug, Spec, Lane, Reconciled set to HEAD's spec commit, Current state)`.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit `route.mjs` or `reconcile-check.mjs`
+- **Done when:** `node --test --test-skip-pattern="\[R42-05\]|\[R47-03\]" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts

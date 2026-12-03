@@ -7,6 +7,7 @@
 - Oracle: `.github/tools/workflow-core/tests`
 - Phase base: `36ff50d`
 - Reconciled: `bbb2817c3c20e5800666767e1caa583266161d3e`
+- Review pending: S08
 
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies); the product is markdown skills and agents under `.github/` plus small Node scripts. `C` = `.github/tools/workflow-core`.
@@ -53,6 +54,7 @@
 | S05 | work-planner forward peek, cross-plan baseline halt, and Carry-forward mode | completed |
 | S06 | pull-work Carry-forward closing gate and casual manual smoke probes | completed |
 | S07 | code-review concrete failing input and pull-work 3-step proof ladder | completed |
+| S08 | Include Spec and Reconciled in P01 cross-plan baseline halt minimal plan.md | completed |
 
 ## Carry-forward
 - P08 -> closing hold (failing suite): target `home-repo-workflow`; command `node --test "tests/home-repo-workflow/*.test.mjs"`; failing: `[R42-05]` and `[R47-03]` (pre-existing known failures excluded from P07/P08 Gates, to verify or hold under R119/R120 before `Next: done`).
