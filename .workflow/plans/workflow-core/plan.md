@@ -2,7 +2,7 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: plan P07
+- Next: phase review P07
 - Tests locked: `a2b1dc4`
 - Oracle: `.github/tools/workflow-core/tests`
 - Phase base: `3c5328c`
@@ -39,13 +39,18 @@
 | P04 | AGENTS.md allow-list (spec reconcile) | completed | R22 (allow-list only) | [phase-04](phase-04.md) |
 | P05 | Command split: `/work-planner` plans, `/pull-work` executes | completed | R92, R93, R94, R95 (commit row), R13, R20, R21, R23 (Checkpoint location), Q-redirect-cost, Q-clean-handoff (`/work-planner`) | [phase-05](phase-05.md) |
 | P06 | Three Tiers, engineer agents, escalation ladder | completed | R95, R96, R97, R98, R99, R17 (`senior`), R22 (never-ask list), Q-no-cold-start-on-small-work | [phase-06](phase-06.md) |
-| P07 | Live docs and seamless transition | planned | R100, R101, Q-context-zone | |
+| P07 | Live docs and seamless transition | planned | R100, R101, Q-context-zone | [phase-07](phase-07.md) |
 | P08 | Carry-forward prevention, code-review proof ladder, and closing gate | planned | R15 (Carry-forward gate), R92-R94 (carry-forward routing), R115, R116, R117, R118, R119, R120, R121, R122, Q-touchpoint-scoped-sibling-spec-read, Q-clean-plan-closing-overhead | |
 
+## P07 slices
+
+| # | Slice | Status |
+|---|-------|--------|
+| S01 | Live docs and delete coder.agent.md | planned |
+| S02 | Rewrite [R22-04] for junior-engineer and senior-engineer | planned |
+| S03 | Verify seamless transition via Update Script and copy layout | planned |
+
 ## Carry-forward
-- P07: write the phase Gate traceability line with scenario IDs (or a command that derives them from the phase file); `trace.mjs` matches exact scenario IDs, so the requirement-level list in phase-05's Gate line fails as written.
-- P07: rewrite `[R22-04]` (`p01-s03.test.mjs`), which names `coder`, through a `test-fix` Card with `Scope: assertion` in the phase that deletes `coder.agent.md`; P06 S01 adds `[R22-05]` for the new agents, and rewriting `[R22-04]` before they exist would fail a completed scenario at every P06 Pre-Dispatch Check.
-- P07: plan only once `glossary-alignment` and `home-repo-workflow` show `Reconciled` at or after `b343bf7`; its last gate runs every acceptance suite in the repository (R100 "full acceptance suite"), including `tests/`.
-- P07: Q-context-zone is observational (read from Conversation Logs, not a Gate); present it at Phase Review as not expressible.
-- P07: `card-check.mjs --revert` moves another running Card's renamed file back with `git mv -f`; the moved-back file ends staged, and a missing parent folder makes `git mv` throw mid-revert (P06 review, below the high-confidence bar). Add a scenario if P07 touches the revert path.
-- P07: `fixture-leak.mjs` flags the pinned marker lines of markdown-only Cards (every P06 text Card got `Review: required - test literal in product code`); consider scoping it to code files when planning P07's checks.
+- P08: `card-check.mjs --revert` moves another running Card's renamed file back with `git mv -f`; the moved-back file ends staged, and a missing parent folder makes `git mv` throw mid-revert (P06 review, below the high-confidence bar). Add a scenario if P08 touches the revert path.
+- P08: `fixture-leak.mjs` flags the pinned marker lines of markdown-only Cards (every P06 text Card got `Review: required - test literal in product code`); consider scoping it to code files when planning P08's checks.
+- P08: `tests/home-repo-workflow/` has 2 pre-existing known failures (`[R42-05]`, `[R47-03]`) excluded from P07's Gate; verify or hold under R119/R120 before `Next: done`.
