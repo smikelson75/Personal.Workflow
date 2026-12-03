@@ -29,12 +29,11 @@
 - **Files:** none
 - **Patterns:** `tests/home-repo-workflow/p04-s03.test.mjs:40 - projectRepo() copies .workflow/language.md and .workflow/sessions/context-2026-11-20-1124.md`
 - **Decisions:**
-  - In `projectRepo()` (`tests/home-repo-workflow/p04-s03.test.mjs`), read `language` from `.workflow/language.md`, match every `Retired by \`(context-[^\`]+)\`` entry, and copy each referenced `.workflow/sessions/<file>` from `repoRoot` into the temp repo alongside `context-2026-11-20-1124.md`.
+  - In `projectRepo()` (`tests/home-repo-workflow/p04-s03.test.mjs`), copy every `.md` file from `.workflow/sessions/` in `repoRoot` into the temp repo's `.workflow/sessions/` so all `Retired` links in `.workflow/language.md` and their `Builds on` ancestor chains resolve.
   - Change no `assert` or `test(` line in `tests/home-repo-workflow/p04-s03.test.mjs`.
 - **Do not:** change any assertion, expectation, or test title in `tests/home-repo-workflow/p04-s03.test.mjs`; edit any file outside `tests/home-repo-workflow/p04-s03.test.mjs`.
 - **Done when:** `node --test --test-reporter=tap --test-name-pattern="R42-05" "tests/home-repo-workflow/*.test.mjs"` exits 0; 1 target test runs
 - **Stop and report if:** a copied Retired session file causes a `workflow-check` error; any assertion line would need to change.
-- **Diagnosis:** `test-author` copied `context-2026-11-28-2052.md` and `context-2026-11-28-1748.md` into `projectRepo()`, which resolved `.workflow/language.md:65-66` `chain/broken-link` errors, but `context-2026-11-28-1748.md` failed `workflow-check` with 3 errors because its `Builds on` ancestor `context-2026-11-26-1519.md` is missing from the temp repo (`.workflow/sessions/context-2026-11-28-1748.md:6,36,43`). Needs `Builds on` ancestor closure or copying all `.workflow/sessions/*.md` files.
 
 ## S02 - Restore wf short command in README.md
 
