@@ -22,7 +22,12 @@ Phase files sit beside it as `phase-NN.md` ([format](PHASE-FORMAT.md)).
 
 ## Carry-forward
 
-Cross-phase reminders discovered during an earlier phase (for example, an edge-case test to include in a later phase) that must survive fresh `/pull-work` sessions instead of living only in a disposable phase brief. One bullet per item naming the target phase (`P03: ...`). Remove each item once planned into a card; omit the section when empty.
+Items that must survive fresh `/pull-work` sessions instead of living only in a disposable phase brief. One bullet per item, of two kinds:
+
+- Intra-plan staging note: `P0N -> P0N+k: <note>` (for example, an edge-case test to include in a later phase); the legacy `PNN: <note>` form is still accepted.
+- Closing hold: a failing-suite hold (the failing suite command and the cross-plan failure) or a spec-gap hold (the gap, with the spec commit hash that must resolve it).
+
+Only `work-planner` clears entries (the sole clearing owner): staging notes once planned into a card or covered by completed work, closing holds once verified. Omit the section when empty.
 
 ## ADR Candidates
 
@@ -41,6 +46,8 @@ One line stating what happens next. During execution it can join the parts below
 - `review PNN` means the gate passed and `Review: required` cards await code review.
 - `triage PNN` means the gate or review failed.
 - `plan PNN` means the previous phase completed.
+- `carry-forward PNN` means phase `PNN` is held on a cross-plan failure; `work-planner` re-verifies the hold.
+- `carry-forward` means plan work is finished but `## Carry-forward` entries remain to verify before closing.
 - `done` means every requirement and quality threshold has a passing scenario, and every rule-by-capability pair has a passing scenario or an approved not-expressible entry.
 
 Whoever changes a status recomputes `Next` in the same write.

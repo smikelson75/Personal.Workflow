@@ -79,10 +79,21 @@ Preflight's `mode` picks the mode. After each mode, re-read `Next` and continue 
 1. Validate inputs.
 2. Dispatch `repo-scout` with concrete questions: stack and build/test commands; full-suite baseline (pass, or the failing tests); whether a harness can drive the spec's product interfaces and whether it runs; existing code each requirement touches; candidate pattern pointers.
 2a. Run `node .github/skills/work-planner/scripts/mutation-addon.mjs <stack>` and copy its output line into Current state and each phase Gate's mutation line; ask the Developer nothing about mutation. A mutation Language Add-on is a skill under `.github/skills/` whose `SKILL.md` has the lines `- **Mutation stack:** <stack>` and `- **Mutation command:** <command>`; one installed later takes effect at the next Plan mode. If the script exits 1 (a mutation config exists at the repo root with no matching add-on), stop and report its message to the Developer instead of marking mutation unsupported.
+2b. Cross-plan baseline halt: when the baseline has a failing test outside `Known Failures`, halt `PNN` instead of planning it. On `P01` write a minimal `plan.md` (slug, lane, current state). Record the hold in `## Carry-forward` (failing-suite command and failure), set `Next: carry-forward PNN`, commit `docs(<slug>): hold PNN on cross-plan failure`, then print a pasteable target prompt (`/work-planner <slug>` for the owning plan) and end with `Continue: run /work-planner <slug> in a fresh Conversation.`
 3. Write or update `plan.md`: lane (see Lanes), current state, gap, phase roadmap. Shape phases around end-to-end value. On a new plan, map every requirement and every quality threshold to a phase. Consume any `Carry-forward` items in `plan.md` that belong to this phase and drop them once planned into a card.
+3a. Forward peek: before finalizing `Decisions` for any shared persisted-shape (a file format or data shape that later phases also read or write), inspect the later-phase spec requirements that touch it and pin the shape to serve them. On an unresolved gap or conflict, redirect to `/behavior-spec <slug>` and do not finalize.
 4. Write the active `phase-NN.md`: header, then every card (see Slicing).
 5. If the harness or the suite baseline needs work, the phase opens with setup cards, which run before any test authoring. Present them, their tiers, and any `ADR candidates` to the user. On approval, record approved candidates (see ADR Gate), set the setup cards `ready`, the phase `in progress`, `Phase base` to `HEAD`, and `Next: PNN S01`, then run Setup Build. Otherwise set `Next: phase review PNN`.
 6. Commit `plan.md` and the phase file, then continue straight into Phase Review when `Next` says so; don't ask whether to start it.
+
+### Carry-forward (`Next: carry-forward PNN`, or `Next: carry-forward`)
+
+`work-planner` is the sole owner that clears `## Carry-forward` entries; verify each entry once per run.
+
+- `carry-forward PNN`: re-run each failing-suite command once. If all pass, clear those entries, set `Next: plan PNN`, commit `docs(<slug>): clear carry-forward`, and resume Plan mode. If any still fail, keep `Next: carry-forward PNN`, reprint the target prompts and `Continue: run /work-planner <slug> in a fresh Conversation.`
+- `carry-forward`: verify each entry once. Failing-suite holds: re-run the command. Spec-gap holds: check the recorded spec commit hash, via Reconcile for a same-product spec or a sibling spec commit/diff check for a sibling product. Staging notes (`P0N -> P0N+k:`): cite the covering completed work, or plan `PNN+1` to cover it.
+- Partial clear: remove the verified entries, commit `docs(<slug>): clear carry-forward`, and print `Next actions (in order):` for the remaining entries, keeping `Next: carry-forward`.
+- All clear: omit `## Carry-forward`, set `Next: done`, and commit `docs(<slug>): close plan`.
 
 ### Phase Review (`Next: phase review PNN`)
 
@@ -174,6 +185,9 @@ Commit at every transition, without asking: an approval or a completed mode is t
 | setup Card built | the card's `Files` | `build(<slug>): <slice name>` |
 | setup Card blocked | none | `docs(<slug>): block SNN` |
 | Reconcile | none | `docs(<slug>): reconcile spec` |
+| Cross-plan baseline halt | none | `docs(<slug>): hold PNN on cross-plan failure` |
+| Carry-forward cleared (partial or resume Plan) | none | `docs(<slug>): clear carry-forward` |
+| Carry-forward all clear | none | `docs(<slug>): close plan` |
 | Defect | none | `docs(<slug>): plan fix PNN` |
 
 Moving the lock takes two commits because a commit cannot record its own hash.
