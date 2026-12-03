@@ -2,7 +2,7 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: P09 S02
+- Next: phase review P09
 - Tests locked: `a3c3651`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `007c02b`
@@ -46,4 +46,4 @@
 | # | Slice | Status |
 |---|-------|--------|
 | S01 | Copy Glossary Retired sessions in R42-05 fixture | planned |
-| S02 | Restore wf short command in README.md | ready |
+| S02 | Restore wf short command in README.md | completed |

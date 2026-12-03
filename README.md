@@ -78,13 +78,13 @@ cd C:\Projects\MyApp
 
 Harness arguments pass through (`<home>\launch claude --resume`). The Launch Script reads the `Stack:` line of the Project Repo's `AGENTS.md`: a `Stack:` line in `AGENTS.md` selects the Language Add-on (`csharp`, `node-javascript`, `node-typescript`, or one you add). Run `/agents-md` to write it, and `/addon-author` in a `Personal.Workflow` clone to add a stack.
 
-Optional per-machine short command `pwf` (add to your PowerShell profile):
+Optional per-machine short command `wf` (add to your PowerShell profile):
 
 ```powershell
-  function pwf { & "<home>\launch.cmd" @args }
+  function wf { & "<home>\launch.cmd" @args }
 ```
 
-`pwf version` prints the same output as `<home>\launch version`.
+`wf version` prints the same output as `<home>\launch version`.
 
 #### Remote Control (Claude Code)
 

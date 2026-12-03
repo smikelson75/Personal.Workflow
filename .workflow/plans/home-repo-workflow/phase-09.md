@@ -42,7 +42,7 @@
 - **Goal:** Defect: fix failing tests [R42-05] (workflow-check fails on broken Retired links in .workflow/language.md:65-66) and [R47-03] (README.md is missing a PowerShell block defining function wf) — restore `wf` in place of `pwf` in `README.md` so `[R47-03]` passes and `README.md` matches R41 and R47.
 - **Depends on:** none
 - **Tier:** junior - pinned three-line text replacement in `README.md`
-- **Review:** none
+- **Review:** required - test literal in product code
 - **Restores:** `[R47-03] README shows launch by full path, launch version, and a wf PowerShell function forwarding all arguments by path`, which fails because `README.md` lines 81, 84, and 87 say `pwf` instead of `wf`.
 - **Acceptance tests:** `tests/home-repo-workflow/p05-s06.test.mjs`
 - **Files:** edit `README.md`
