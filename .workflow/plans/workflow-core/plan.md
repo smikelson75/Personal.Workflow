@@ -2,10 +2,10 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: phase review P08
-- Tests locked: `b981b5b`
+- Next: P08 S01, S02, S04
+- Tests locked: `36ff50d`
 - Oracle: `.github/tools/workflow-core/tests`
-- Phase base: `b981b5b`
+- Phase base: `36ff50d`
 - Reconciled: `bbb2817c3c20e5800666767e1caa583266161d3e`
 
 ## Current state
@@ -40,19 +40,19 @@
 | P05 | Command split: `/work-planner` plans, `/pull-work` executes | completed | R92, R93, R94, R95 (commit row), R13, R20, R21, R23 (Checkpoint location), Q-redirect-cost, Q-clean-handoff (`/work-planner`) | [phase-05](phase-05.md) |
 | P06 | Three Tiers, engineer agents, escalation ladder | completed | R95, R96, R97, R98, R99, R17 (`senior`), R22 (never-ask list), Q-no-cold-start-on-small-work | [phase-06](phase-06.md) |
 | P07 | Live docs and seamless transition | completed | R100, R101, Q-context-zone | [phase-07](phase-07.md) |
-| P08 | Carry-forward prevention, code-review proof ladder, and closing gate | planned | R15 (Carry-forward gate), R92-R94 (carry-forward routing), R115, R116, R117, R118, R119, R120, R121, R122, Q-context-zone-observational-not-a-gate, Q-touchpoint-scoped-sibling-spec-read, Q-clean-plan-closing-overhead | [phase-08](phase-08.md) |
+| P08 | Carry-forward prevention, code-review proof ladder, and closing gate | in progress | R15 (Carry-forward gate), R92-R94 (carry-forward routing), R115, R116, R117, R118, R119, R120, R121, R122, Q-context-zone-observational-not-a-gate, Q-touchpoint-scoped-sibling-spec-read, Q-clean-plan-closing-overhead | [phase-08](phase-08.md) |
 
 ## P08 slices
 
 | # | Slice | Status |
 |---|-------|--------|
-| S01 | brain-storm Product Interfaces trace, sibling-spec check, and multi-product amend | planned |
-| S02 | behavior-spec multi-product amend, Product Interfaces, and external format inspection | planned |
-| S03 | behavior-spec sibling-spec touchpoint grep and Self-Check guards | planned |
-| S04 | Carry-forward routing in route.mjs and Next: done gate in plan-check.mjs | planned |
-| S05 | work-planner forward peek, cross-plan baseline halt, and Carry-forward mode | planned |
-| S06 | pull-work Carry-forward closing gate and casual manual smoke probes | planned |
-| S07 | code-review concrete failing input and pull-work 3-step proof ladder | planned |
+| S01 | brain-storm Product Interfaces trace, sibling-spec check, and multi-product amend | ready |
+| S02 | behavior-spec multi-product amend, Product Interfaces, and external format inspection | ready |
+| S03 | behavior-spec sibling-spec touchpoint grep and Self-Check guards | ready |
+| S04 | Carry-forward routing in route.mjs and Next: done gate in plan-check.mjs | ready |
+| S05 | work-planner forward peek, cross-plan baseline halt, and Carry-forward mode | ready |
+| S06 | pull-work Carry-forward closing gate and casual manual smoke probes | ready |
+| S07 | code-review concrete failing input and pull-work 3-step proof ladder | ready |
 
 ## Carry-forward
 - P08 -> closing hold (failing suite): target `home-repo-workflow`; command `node --test "tests/home-repo-workflow/*.test.mjs"`; failing: `[R42-05]` and `[R47-03]` (pre-existing known failures excluded from P07/P08 Gates, to verify or hold under R119/R120 before `Next: done`).
