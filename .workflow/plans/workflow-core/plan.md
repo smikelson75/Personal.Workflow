@@ -2,7 +2,7 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: blocked S01
+- Next: P07 S01
 - Tests locked: `b981b5b`
 - Oracle: `.github/tools/workflow-core/tests`
 - Phase base: `b981b5b`
@@ -46,7 +46,7 @@
 
 | # | Slice | Status |
 |---|-------|--------|
-| S01 | Live docs and delete coder.agent.md | blocked |
+| S01 | Live docs and delete coder.agent.md | ready |
 | S02 | Rewrite [R22-04] for junior-engineer and senior-engineer | completed |
 | S03 | Verify seamless transition via Update Script and copy layout | ready |
 

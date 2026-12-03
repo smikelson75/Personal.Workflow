@@ -32,17 +32,16 @@
   - R100-03: Given `.github/agents/`, then `coder.agent.md` does not exist, `junior-engineer.agent.md` and `senior-engineer.agent.md` exist, and `.github/agents/README.md` lists both in its roster and pinned-models table.
   - R100-04: Given `PHASE-FORMAT.md`, `pull-work/SKILL.md`, and `work-planner/SKILL.md`, then `PHASE-FORMAT.md` lists `junior`, `senior`, `main` on its Tier line, `pull-work/SKILL.md` names `/work-planner` and never instructs loading `work-planner`, and `work-planner/SKILL.md` names `/pull-work` in its `Continue:` line.
 - **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p07-s01.test.mjs`
-- **Files:** delete `.github/agents/coder.agent.md`; edit `README.md`, `docs/walkthrough-node.md`, `docs/walkthrough-typescript.md`, `.github/agents/README.md`, `.github/skills/work-planner/SKILL.md`, `.github/skills/work-planner/README.md`, `.github/skills/pull-work/README.md`
+- **Files:** delete `.github/agents/coder.agent.md`; edit `README.md`, `docs/walkthrough-node.md`, `docs/walkthrough-typescript.md`, `docs/walkthrough-csharp.md`, `.github/agents/README.md`, `.github/skills/work-planner/SKILL.md`, `.github/skills/work-planner/README.md`, `.github/skills/pull-work/README.md`
 - **Patterns:** `.github/tools/workflow-core/tests/acceptance/p06-s06.test.mjs:35 - word-absence check across lines`
 - **Decisions:**
   - Delete `.github/agents/coder.agent.md`.
-  - In `README.md` (`:22`, `:179`, `:234`), `docs/walkthrough-node.md` (`:247`, `:258`, `:259`), `docs/walkthrough-typescript.md` (`:249`, `:259`), `.github/agents/README.md` (`:10`, `:28`, `:40`, `:41`), `.github/skills/work-planner/README.md` (`:12`, `:21`, `:42`, `:54`, `:62`), and `.github/skills/pull-work/README.md` (`:14`, `:19`, `:38`): replace `coder` with `junior-engineer` / `senior-engineer` (or `engineer agents`) and `delegate` Tier references with `junior` / `senior` (noting `delegate` only on a line that also names `junior`).
+  - In `README.md` (`:22`, `:179`, `:234`), `docs/walkthrough-node.md` (`:247`, `:258`, `:259`), `docs/walkthrough-typescript.md` (`:249`, `:259`, `:260`), `docs/walkthrough-csharp.md` (`:248`, `:258`), `.github/agents/README.md` (`:10`, `:28`, `:40`, `:41`), `.github/skills/work-planner/README.md` (`:12`, `:21`, `:42`, `:54`, `:62`), and `.github/skills/pull-work/README.md` (`:14`, `:19`, `:38`): replace `coder` with `junior-engineer` / `senior-engineer` (or `engineer agents`) and replace `delegate` Tier references with `junior` / `senior` (ensuring `delegate` never appears as a Tier value on a line without `junior`).
   - In `.github/skills/work-planner/SKILL.md:141`: replace `the coder's choice` with `the implementer's choice`.
   - Do not edit `.workflow/sessions/`, completed `phase-01.md`..`phase-06.md`, `docs/research/`, or any test file.
 - **Do not:** edit `.github/tools/workflow-core/tests/**`, `tests/**`, `.workflow/sessions/**`, or completed phase files.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0; targets R100-01, R100-02, R100-03, R100-04; 4 target tests run.
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts.
-- **Diagnosis:** Both `junior-engineer` and escalated `senior-engineer` stopped without editing any files because `docs/walkthrough-csharp.md` (lines 248 and 258) is a live doc under R100-02 using `` `delegate` `` without `junior`, and is missing from `Files`. Additionally, `docs/walkthrough-typescript.md:260` (and `:249`), `docs/walkthrough-node.md:247`, `.github/skills/work-planner/README.md:12,21`, and `.github/skills/pull-work/README.md:14` use `` `delegate` `` without `junior` and need Decisions coverage.
 
 ## S02 - Rewrite [R22-04] for junior-engineer and senior-engineer
 
