@@ -44,10 +44,12 @@ function projectRepo() {
   repo.write('.workflow/language.md', readFileSync(join(repoRoot, '.workflow', 'language.md'), 'utf8'));
   repo.write('.workflow/specs/demo-spec.md', SPEC);
   repo.write('.workflow/plans/demo/plan.md', PLAN);
-  repo.write(
-    '.workflow/sessions/context-2026-11-20-1124.md',
-    readFileSync(join(repoRoot, '.workflow', 'sessions', 'context-2026-11-20-1124.md'), 'utf8'),
-  );
+  for (const name of readdirSync(join(repoRoot, '.workflow', 'sessions')).filter((f) => f.endsWith('.md'))) {
+    repo.write(
+      `.workflow/sessions/${name}`,
+      readFileSync(join(repoRoot, '.workflow', 'sessions', name), 'utf8'),
+    );
+  }
   repo.commit('project');
   return repo;
 }
