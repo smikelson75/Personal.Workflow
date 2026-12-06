@@ -2,7 +2,7 @@
 
 - Spec: [workflow-check-spec.md](../../specs/workflow-check-spec.md)
 - Lane: standard
-- Next: plan P08
+- Next: phase review P08
 - Tests locked: `3e2903b`
 - Oracle: `.github/tools/workflow-check/tests`
 - Phase base: `3e2903b`
@@ -28,7 +28,6 @@
 
 ## Carry-forward
 - the Home Repo copy of `brain-storm/references/LANGUAGE-FORMAT.md` under `$WORKFLOW_HOME` was deliberately not edited in P06 (S09); it still shows the Retired line without `Retired by` until synced
-- `retirements()` keeps the first valid `Retired by` when one old term has several Retired lines; the spec does not pin this case
 
 ## Phases
 
@@ -41,4 +40,11 @@
 | P05 | Size-based sections and reword-proof skill checks | completed | R18 | [phase-05](phase-05.md) |
 | P06 | Retirement-aware vocabulary | completed | R85, R86, R87, R88, R89, R90, R91, R2, R3, R4, R5, Q-repo-baseline-r85-r91 | [phase-06](phase-06.md) |
 | P07 | Speed measured as CPU time | completed | Q-speed | [phase-07](phase-07.md) |
-| P08 | Old term on several Retired lines | planned | R4, R85 | |
+| P08 | Old term on several Retired lines | planned | R4, R85 | [phase-08](phase-08.md) |
+
+## P08 slices
+
+| # | Slice | Status |
+|---|-------|--------|
+| S01 | Conflict for an old term on several Retired lines | planned |
+| S02 | Earliest valid retiring Session and one Finding per use | planned |
