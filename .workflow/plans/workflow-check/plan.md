@@ -2,7 +2,7 @@
 
 - Spec: [workflow-check-spec.md](../../specs/workflow-check-spec.md)
 - Lane: standard
-- Next: gate P08
+- Next: carry-forward
 - Tests locked: `050d725`
 - Oracle: `.github/tools/workflow-check/tests`
 - Phase base: `050d725`
@@ -19,7 +19,8 @@
 - in place (P03-P05): vocabulary and excess Rules, skill command checks, required sections by Size
 - in place (P06): `Retired by` format and broken-link check, retirement lookup `R/src/retirement.mjs` (Session-ordered exemptions), per-term Language declarations `R/src/language-terms.mjs`, `vocabulary/retired-in-definition`, 150-Term Glossary limit, LANGUAGE-FORMAT `Retired by` skeleton
 - in place (P07): `[Q-speed]` checks the process's CPU time via the `R/tests/support/cpu-time.mjs` preload
-- gap to spec: R4 partial, R85 partial
+- in place (P08): `vocabulary/glossary-conflict` for an old term on several Retired lines; exemption up to the earliest validly named Session; one Finding per use or definition
+- gap to spec: none
 
 ## Decisions pinned by the plan
 - runtime: Node (zero dependencies, ES modules `.mjs`, built-in `node:test`); invoked `node .github/tools/workflow-check/bin/workflow-check.mjs [file]`; tool root `.github/tools/workflow-check/` (called `R` in cards)
@@ -41,11 +42,4 @@
 | P05 | Size-based sections and reword-proof skill checks | completed | R18 | [phase-05](phase-05.md) |
 | P06 | Retirement-aware vocabulary | completed | R85, R86, R87, R88, R89, R90, R91, R2, R3, R4, R5, Q-repo-baseline-r85-r91 | [phase-06](phase-06.md) |
 | P07 | Speed measured as CPU time | completed | Q-speed | [phase-07](phase-07.md) |
-| P08 | Old term on several Retired lines | gating | R4, R85 | [phase-08](phase-08.md) |
-
-## P08 slices
-
-| # | Slice | Status |
-|---|-------|--------|
-| S01 | Conflict for an old term on several Retired lines | completed |
-| S02 | Earliest valid retiring Session and one Finding per use | completed |
+| P08 | Old term on several Retired lines | completed | R4, R85 | [phase-08](phase-08.md) |
