@@ -2,7 +2,7 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: P09 S02, S07, S08
+- Next: P09 S03; running S08
 - Tests locked: `de0bf8a`
 - Oracle: `.github/tools/workflow-core/tests`
 - Phase base: `de0bf8a`
@@ -53,13 +53,13 @@
 | # | Slice | Status |
 |---|-------|--------|
 | S01 | Retire the mutation-addon scenarios R17-01 to R17-09 | completed |
-| S02 | mutation-check reads the Mutation Config | ready |
+| S02 | mutation-check reads the Mutation Config | completed |
 | S03 | mutation-check resolves the add-on and cross-checks Stack | ready |
 | S04 | mutation-run classifies the Gate line and the Mutation Config | ready |
 | S05 | mutation-run invokes the gate script and relays exit 0, 1, and 2 | ready |
 | S06 | mutation-run treats contract breaches as exit 1 and reverts tree changes | ready |
 | S07 | pull-work Gate step 4 runs mutation-run | ready |
-| S08 | work-planner Plan mode runs mutation-check and asks the R17 question | ready |
+| S08 | work-planner Plan mode runs mutation-check and asks the R17 question | in progress |
 
 ## Carry-forward
 - P09 -> P10: once `home-repo-workflow` has reconciled `[R45-03]`, delete `.github/skills/work-planner/scripts/mutation-addon.mjs` and `tests/mutation-addon.test.mjs`, remove the tool names at `.github/skills/onboard-project/SKILL.md:104-105`, and own the R126 scenario that `.github/**` holds 0 case-insensitive matches of the three tool names.

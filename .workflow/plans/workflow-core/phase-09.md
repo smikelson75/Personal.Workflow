@@ -43,7 +43,7 @@
 - **Goal:** `mutation-check.mjs` reports the `none`, missing, and invalid `Mutation Config` cases with R17's warning lines, and `--record-none` writes `{"addon": "none"}`.
 - **Depends on:** none
 - **Tier:** senior - creates `mutation-contract.mjs`, the shared library S03-S06 build on
-- **Review:** required - creates a shared structure and parses untrusted input; no mutation gate
+- **Review:** required - test literal in product code; creates a shared structure and parses untrusted input; no mutation gate
 - **Scenarios:**
   - R17-11: Given `mutation.workflow.json` is `{"addon": "none"}`, when `mutation-check.mjs` runs, then it exits 0 and stdout is exactly `warning: mutation: Mutation Config is none` then `mutation: none`.
   - R17-12: Given no `mutation.workflow.json`, in the Home layout and in the copy layout, when `mutation-check.mjs` runs, then it exits 3, stdout is exactly `warning: mutation: no Mutation Config at mutation.workflow.json` then `mutation: skipped - no Mutation Config at mutation.workflow.json`, and `git status --porcelain` is unchanged (failure).
