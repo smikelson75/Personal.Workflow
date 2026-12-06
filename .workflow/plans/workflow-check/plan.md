@@ -2,11 +2,11 @@
 
 - Spec: [workflow-check-spec.md](../../specs/workflow-check-spec.md)
 - Lane: standard
-- Next: carry-forward
+- Next: plan P08
 - Tests locked: `3e2903b`
 - Oracle: `.github/tools/workflow-check/tests`
 - Phase base: `3e2903b`
-- Reconciled: `9d8cf2a309892ceb5565760de722f78f9abe69c4`
+- Reconciled: `e13a668cb56910ff41a79dffbead592d3e98bc20`
 
 ## Current state
 - stack: Node ES modules under `.github/tools/workflow-check/` (`R`); runtimes on the machine: node 25.9, python 3.13, dotnet 10, pwsh 7.6.
@@ -19,7 +19,7 @@
 - in place (P03-P05): vocabulary and excess Rules, skill command checks, required sections by Size
 - in place (P06): `Retired by` format and broken-link check, retirement lookup `R/src/retirement.mjs` (Session-ordered exemptions), per-term Language declarations `R/src/language-terms.mjs`, `vocabulary/retired-in-definition`, 150-Term Glossary limit, LANGUAGE-FORMAT `Retired by` skeleton
 - in place (P07): `[Q-speed]` checks the process's CPU time via the `R/tests/support/cpu-time.mjs` preload
-- gap to spec: none
+- gap to spec: R4 partial, R85 partial
 
 ## Decisions pinned by the plan
 - runtime: Node (zero dependencies, ES modules `.mjs`, built-in `node:test`); invoked `node .github/tools/workflow-check/bin/workflow-check.mjs [file]`; tool root `.github/tools/workflow-check/` (called `R` in cards)
@@ -41,3 +41,4 @@
 | P05 | Size-based sections and reword-proof skill checks | completed | R18 | [phase-05](phase-05.md) |
 | P06 | Retirement-aware vocabulary | completed | R85, R86, R87, R88, R89, R90, R91, R2, R3, R4, R5, Q-repo-baseline-r85-r91 | [phase-06](phase-06.md) |
 | P07 | Speed measured as CPU time | completed | Q-speed | [phase-07](phase-07.md) |
+| P08 | Old term on several Retired lines | planned | R4, R85 | |
