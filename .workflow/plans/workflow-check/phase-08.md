@@ -28,7 +28,7 @@
   - R4-13: Given Retired lines, in this order, `` - `Ledger` -> `Review Record` - ... Retired by `context-2026-11-28-1748.md`. `` and `` - `ledger` -> `Executive Summary` - ... Retired by `context-2026-11-26-1201.md`. `` and no Session using either term, when run, then exactly one `vocabulary/glossary-conflict` error at the second line and exit code 1 (failure)
   - R4-14: Given three valid Retired lines for `Ledger`, `LEDGER`, and `ledger`, when run, then `vocabulary/glossary-conflict` errors at the second and third lines only (failure)
 - **Acceptance tests:** `.github/tools/workflow-check/tests/acceptance/p08-s01.test.mjs`
-- **Files:** edit `R/src/rules/vocabulary-conflict.mjs`
+- **Files:** edit `.github/tools/workflow-check/src/rules/vocabulary-conflict.mjs`
 - **Patterns:** `R/src/rules/vocabulary-conflict.mjs:13 - the seen-Set loop over terms that flags the later duplicate`
 - **Decisions:**
   - Add, after the existing `for (const item of retired)` loop, a loop over `retired` in Glossary order with a `seenOld` Set of `lower(item.old)`: when `seenOld` already has it, push `{ path: doc.path, line: item.line, message: \`Retired term ${item.old} is on more than one Retired line\` }`; then add it.
@@ -51,7 +51,7 @@
   - R85-08: Given two Retired lines for `Ledger` both naming missing Sessions and `context-2026-11-26-1519.md` declaring `` `Ledger` - ... ``, when run, then `chain/broken-link` at both lines, `vocabulary/glossary-conflict` at the second, and `vocabulary/missing-term` at the 1519 declaration (failure)
   - R85-09: Given Retired lines for `Ledger` and `ledger` and a Glossary Term whose definition uses "ledger", when run, then exactly one `vocabulary/retired-in-definition` error at that Term line, besides the conflict error (failure)
 - **Acceptance tests:** `.github/tools/workflow-check/tests/acceptance/p08-s02.test.mjs`
-- **Files:** edit `R/src/retirement.mjs`; edit `R/src/rules/vocabulary-retired.mjs`; edit `R/src/rules/vocabulary-definition.mjs`
+- **Files:** edit `.github/tools/workflow-check/src/retirement.mjs`; edit `.github/tools/workflow-check/src/rules/vocabulary-retired.mjs`; edit `.github/tools/workflow-check/src/rules/vocabulary-definition.mjs`
 - **Patterns:** `R/src/retirement.mjs:3 - retirements() map keyed by lowercased old term`
 - **Decisions:**
   - `retirements()` keeps its signature and Map shape (`lowercased old term -> Session name | null`). For each key it keeps the smallest valid `retiredBy` by ordinal string compare (`a < b`); a line with no valid Session sets `null` only when the key has no value yet and never replaces a string.

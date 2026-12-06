@@ -30,6 +30,13 @@ export const vocabularyConflictRules = [
           out.push({ path: doc.path, line: item.line, message: `Retired term ${item.old} is also a Glossary Term` });
         }
       }
+      const seenOld = new Set();
+      for (const item of retired) {
+        if (seenOld.has(lower(item.old))) {
+          out.push({ path: doc.path, line: item.line, message: `Retired term ${item.old} is on more than one Retired line` });
+        }
+        seenOld.add(lower(item.old));
+      }
       return out;
     },
   },

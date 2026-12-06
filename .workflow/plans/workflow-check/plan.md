@@ -2,7 +2,7 @@
 
 - Spec: [workflow-check-spec.md](../../specs/workflow-check-spec.md)
 - Lane: standard
-- Next: P08 S01
+- Next: P08 S02
 - Tests locked: `050d725`
 - Oracle: `.github/tools/workflow-check/tests`
 - Phase base: `050d725`
@@ -28,6 +28,7 @@
 
 ## Carry-forward
 - the Home Repo copy of `brain-storm/references/LANGUAGE-FORMAT.md` under `$WORKFLOW_HOME` was deliberately not edited in P06 (S09); it still shows the Retired line without `Retired by` until synced
+- `pull-work/scripts/card-check.mjs` matches a Card's `Files` paths literally, so a path written with the `R/` alias is reported as `outside Files`; write `Files` with repo-relative paths
 
 ## Phases
 
@@ -46,5 +47,5 @@
 
 | # | Slice | Status |
 |---|-------|--------|
-| S01 | Conflict for an old term on several Retired lines | ready |
+| S01 | Conflict for an old term on several Retired lines | completed |
 | S02 | Earliest valid retiring Session and one Finding per use | ready |
