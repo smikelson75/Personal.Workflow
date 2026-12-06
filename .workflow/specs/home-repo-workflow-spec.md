@@ -1,13 +1,13 @@
 # Behavior Spec - Home Repo Workflow
 
 ## Sources
-- Sessions: `context-2026-11-25-1955.md` (builds on `context-2026-11-21-1859.md`), `context-2026-11-26-1201.md` (R48-R51), `context-2026-11-29-1756.md` (agent roster, workflow-core R97 and R101)
-- Background: `.workflow/incubations/home-repo-workflow.md` (probe results)
+- Sessions: `context-2026-11-25-1955.md` (builds on `context-2026-11-21-1859.md`), `context-2026-11-26-1201.md` (R48-R51), `context-2026-11-29-1756.md` (agent roster, workflow-core R97 and R101), `context-2026-12-06-0922.md` (R45 amend, R130-R132; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`)
+- Background: `.workflow/incubations/home-repo-workflow.md` (probe results), `.workflow/incubations/esm-mutation-testing.md` (`node-esm` runner choice)
 - Language: `.workflow/language.md`
 - Companion specs: [workflow-core-spec.md](workflow-core-spec.md), [workflow-check-spec.md](workflow-check-spec.md), [glossary-alignment-spec.md](glossary-alignment-spec.md), [calc-repl-walkthroughs-spec.md](calc-repl-walkthroughs-spec.md)
 
 ## Target Outcome
-- once v1 is done, each machine has one Home Repo filled by one Update Script run from a `Personal.Workflow` clone or zip. The Launch Script starts Claude Code or Copilot CLI in any Project Repo with Workflow Core, the locked-tests guard, and only that repository's Language Add-on, and prints one visible workflow version. Both Harnesses deny edits to locked Oracle paths in both layouts. New `AGENTS.md` and add-on authoring skills, the Coordination Playbook, and `README.md` cover setup, stacks, and cross-repo ordering. In the Home layout, each Workflow Core agent runs in Claude Code on the Claude family and effort pinned in its one agent file, while Copilot CLI keeps reading the same pins as written.
+- once v1 is done, each machine has one Home Repo filled by one Update Script run from a `Personal.Workflow` clone or zip. The Launch Script starts Claude Code or Copilot CLI in any Project Repo with Workflow Core, the locked-tests guard, and only that repository's Language Add-on, and prints one visible workflow version. Both Harnesses deny edits to locked Oracle paths in both layouts. New `AGENTS.md` and add-on authoring skills, the Coordination Playbook, and `README.md` cover setup, stacks, and cross-repo ordering. In the Home layout, each Workflow Core agent runs in Claude Code on the Claude family and effort pinned in its one agent file, while Copilot CLI keeps reading the same pins as written. Every mutation Language Add-on (`csharp`, `node-javascript`, `node-typescript`, `node-esm`, and any `/addon-author` scaffolds) implements workflow-core's `Mutation Contract` on its own, with no shared protocol file, and `Personal.Workflow` gates its own unit-covered `.mjs` files with `node-esm` while every file installed in a Home Repo stays free of third-party imports.
 
 ## Terms Used Here
 - **Home layout**: Workflow Core attached from a Home Repo while the Harness runs in a Project Repo.
@@ -53,6 +53,7 @@
   - `incomplete-source` - the source lacks Workflow Core or `language-addons/`.
   - `invalid-agent` - a Workflow Core agent file has no frontmatter or frontmatter that does not parse; names the file.
   - `tracked-workflow-files` - files at installed-file paths are committed in the Home Repo; lists them.
+  - `third-party-import` - a `.mjs` file to be installed imports a package (R132); names the file and the specifier.
   - `copy-failed` - a write failed; names the path. The version record is marked incomplete, so the Launch Script refuses (R38) until a rerun succeeds.
 - Examples:
   - Given an empty git repo `C:\work-home` with a committed `AGENTS.md`, when the Update Script runs against it, then output shows `Workflow version: none -> 3f9a2c1`, `AGENTS.md` is byte-identical, and exit is 0.
@@ -75,9 +76,9 @@
   - Invoked as `<Launch Script> <harness> [harness arguments...]`, with `<harness>` being `claude` or `copilot` (case-insensitive), from the Project Repo folder. The Launch Script lives in the Home Repo and finds the Home Repo from its own location.
   - Starts the Harness in the current folder with Workflow Core from the Home Repo, the locked-tests guard active, and only the Language Add-ons named by the stack statement (R44). Other add-ons' skills are not listed in either Harness.
   - Any arguments after `<harness>` are passed to the Harness unchanged (for example `--continue`), and the Harness's exit code is returned.
-  - Stack statement: in the current folder's `AGENTS.md`, the first line matching `Stack: <ids>` (an optional leading `- ` is allowed, key case-insensitive). `<ids>` is a comma-separated list of kebab-case stack IDs. A stack has an add-on when `language-addons/<id>/` was installed (today `csharp`, `node-javascript`, `node-typescript`).
+  - Stack statement: in the current folder's `AGENTS.md`, the first line matching `Stack: <ids>` (an optional leading `- ` is allowed, key case-insensitive). `<ids>` is a comma-separated list of kebab-case stack IDs. A stack has an add-on when `language-addons/<id>/` was installed (today `csharp`, `node-esm`, `node-javascript`, `node-typescript`).
   - Several stack IDs: every ID with an add-on loads; each ID without one gets the R39 warning for that ID.
-  - Shared add-on references (for example `mutation-testing/protocol.md` for Stryker add-ons) resolve whenever an add-on that links them is loaded.
+  - Each loaded add-on is self-contained: only skill folders under `language-addons/<id>/` for a named `<id>` are exposed, and no shared folder outside them (such as a former `mutation-testing/`) is loaded or listed (R130).
   - Guard in the Home layout: locked-path edits in the Project Repo are denied in both Harnesses with R35 semantics, even though Copilot CLI reports the Home Repo as its working folder.
   - Writes no file in the Project Repo or Home Repo. `git status --porcelain` in both is unchanged by a launch.
   - Current folder is the Home Repo: starts Workflow Core only with no add-on and no R39 warning; prints `Stack: none (Home Repo)`.
@@ -109,7 +110,7 @@
     - stack with no add-on: `warning: no Language Add-on for stack '<id>'; available: <installed ids, comma-separated>.` When no named stack has an add-on, `Workflow Core only.` is appended.
 - Examples:
   - Given a folder with no `AGENTS.md`, when `launch copilot` runs, then the first warning prints, `Stack: none` and `Language Add-on: none` print, and Copilot CLI starts.
-  - Given `Stack: powershell`, when `launch claude` runs, then `warning: no Language Add-on for stack 'powershell'; available: csharp, node-javascript, node-typescript. Workflow Core only.` prints and Claude Code starts.
+  - Given `Stack: powershell`, when `launch claude` runs, then `warning: no Language Add-on for stack 'powershell'; available: csharp, node-esm, node-javascript, node-typescript. Workflow Core only.` prints and Claude Code starts.
 
 ### R40 - Version option
 - Rules: `<Launch Script> version` prints `Workflow version: <version>` and `Home Repo: <absolute path>`, exits 0, and starts no Harness. It needs no `AGENTS.md` and can run from any folder.
@@ -157,16 +158,23 @@
 
 ### R45 - `addon-author` skill builds a Language Add-on
 - Rules:
-  - Skill name `addon-author`. Runs only in a `Personal.Workflow` source (Workflow Core plus `language-addons/` present), and writes only under `language-addons/<id>/` and the `Available Stacks` section of `language-addons/README.md`.
-  - The Developer answers only what cannot be derived: the stack ID (kebab-case), which roles apply (code style, test harness, mutation testing), and the tool and commands per role. Everything else follows the shape of the existing add-ons: one skill folder per role with `SKILL.md`, a Gate step line, and links to `mutation-testing/protocol.md` for mutation roles.
+  - Skill name `addon-author`, run as `/addon-author`. Runs only in a `Personal.Workflow` source (Workflow Core plus `language-addons/` present), and writes only under `language-addons/<id>/` and the `Available Stacks` section of `language-addons/README.md`.
+  - The Developer answers only what cannot be derived: the stack ID (kebab-case), which roles apply (code style, test harness, mutation testing), and the tool and native command per role. Everything else follows the shape of the existing add-ons: one skill folder per role named `<tool>-<id>`, each with `SKILL.md`; code-style and test-harness roles carry a Gate suite line.
+  - A mutation role produces a mutation add-on that conforms to the `Mutation Contract` (workflow-core R126) as written:
+    - its `SKILL.md` has exactly one `- **Mutation stack:** <id>` line, and its folder holds `scripts/mutation-gate.mjs`;
+    - its `SKILL.md` describes the setup that writes `mutation.workflow.json` as `{"addon": "<tool>-<id>"}` and the repair to run after an `exit 1` stop (R130), and it names no `.github/skills/` path, no Gate mutation command, and no `protocol.md`;
+    - the scaffolded gate script imports only `node:` modules and relative paths. Until the Developer implements the tool run, it prints one contract-valid result line with `files: []` and exits `1` with cause `<tool>-<id> gate script is a scaffold - implement the <tool> run`; it never exits `0` or `2` before then.
   - Non-code stacks such as database schemas or PowerShell may skip roles. At least one role is required. Each skipped role appears in the README row as `not applicable: <reason>`.
-  - The produced add-on needs no hand edit to be installed by the Update Script (R36) and loaded by the Launch Script for `Stack: <id>` (R38).
-- Failure:
-  - Not in a `Personal.Workflow` source -> stops, says where it must run; nothing written.
-  - `language-addons/<id>/` already exists -> stops, names it; nothing written.
-  - ID not kebab-case -> asks again.
+  - The produced add-on needs no hand edit to be installed by the Update Script (R36), loaded by the Launch Script for `Stack: <id>` (R38), and, for a mutation role, resolved and run at the `/pull-work` Gate in both layouts (workflow-core R126).
+- Failure: every failure writes nothing.
+  - Not in a `Personal.Workflow` source -> `not-a-workflow-source`; stops and says where it must run.
+  - `language-addons/<id>/` already exists -> `addon-exists`; stops and names it.
+  - ID not kebab-case -> `invalid-id`; asks again. No role kept -> `no-roles`; asks for one. Each repeats until the Developer gives a valid answer or stops; stopping ends the run with nothing written.
 - Examples:
   - Given a new `sql-schema` add-on with only a code-style role, when the Update Script runs and then `launch claude` runs in a repo with `Stack: sql-schema`, then `Language Add-on: sql-schema (<its skill>)` prints, and the README row lists test harness and mutation testing as `not applicable`.
+  - Given `/addon-author` with stack `go` and only a mutation role (tool `gremlins`, command `gremlins unleash`), when it finishes, then `language-addons/go/gremlins-go/SKILL.md` contains `- **Mutation stack:** go`, `language-addons/go/gremlins-go/scripts/mutation-gate.mjs` exists, and neither file contains `protocol.md` or `.github/skills/`.
+  - Given that add-on installed by the Update Script and a Project Repo with `Stack: go` and `mutation.workflow.json` `{"addon": "gremlins-go"}`, when the `/pull-work` Gate runs in the Home layout, then the installed gate script runs, and `/pull-work` prints `Mutation stopped: gremlins-go gate script is a scaffold - implement the gremlins run` and `Continue: run /gremlins-go in a fresh Conversation.` (failure)
+  - Given stack ID `Go_Lang`, when `/addon-author` runs, then it asks again for a kebab-case ID; if the Developer stops, `language-addons/` is unchanged. (failure)
 
 ### R46 - Coordination Playbook
 - Rules: one Workflow Core document, installed with Workflow Core. It describes, in this order:
@@ -232,6 +240,66 @@
   - Given `Gemini 4 Neon (copilot)` is moved to the top of `junior-engineer`'s list and the Update Script runs, when new sessions dispatch `junior-engineer`, then Copilot CLI runs it on Gemini 4 Neon and Claude Code still runs it on `haiku`.
   - Given `junior-engineer`'s entry changes from `Claude Haiku 5.5 (copilot)` to `Claude Haiku 6 (copilot)`, when the Update Script runs, then Claude Code still runs `junior-engineer` on `haiku`.
 
+### R130 - Stryker add-ons implement the `Mutation Contract`; `protocol.md` is retired
+- Rules:
+  - The source holds no `language-addons/mutation-testing/` folder. No file under `language-addons/` and no `README.md` mentions `mutation-testing/` or `protocol.md`, and `language-addons/README.md`'s copy-layout instructions copy only the stack's own skill folders into `.github/skills/`.
+  - `stryker-dotnet` (stack `csharp`), `stryker-javascript` (stack `node-javascript`), and `stryker-typescript` (stack `node-typescript`) each conform to workflow-core R126: the `SKILL.md` has exactly one `- **Mutation stack:** <stack-id>` line naming its own stack folder, the folder holds `scripts/mutation-gate.mjs`, and the `SKILL.md` names no `.github/skills/` path and no Gate mutation command.
+  - Gate script (each mutation add-on, including R131's):
+    - Accepts the arguments its own setup writes into the `Mutation Config`, plus `--since <ref>`. It mutates only production files changed since `<ref>` that fall inside its tool configuration's mutate scope, and kills mutants with unit suites only, which it reports as `unitSuites`.
+    - `exit 0`: the run is complete with no `survived` or `no-coverage` mutant, or no changed file is in scope (`files: []`). `exit 2`: the run is complete with at least one `survived` or `no-coverage` mutant, whatever score threshold (such as Stryker's `break`) the tool configuration holds. Timeouts count as killed.
+    - `exit 1` with a `cause` naming the first blocking signal found, in this order: the tool is not installed, did not start, crashed, or the build failed; tests other than unit suites ran against mutants; every mutant of a file was dropped; compile-error mutants exceed 10% of attempted mutants (total minus ignored, minus type-checker rejections the add-on names); timeouts exceed 10% of attempted mutants; any runtime-error or untested mutant remains; zero tests were discovered or zero testable mutants exist while `files` is non-empty.
+    - Report-only signals never change the exit code: compile errors or timeouts at or under 10%, mutants ignored by configuration, and type-checker-rejected mutants.
+    - The full native log is written under the git-ignored `reports/` folder and named in `log`.
+  - Setup (`/<A>`, for example `/stryker-javascript`): installs and configures the tool, writes `mutation.workflow.json` as `{"addon": "<A>", "args": [...]}` naming itself, makes its log and temporary folders git-ignored, and finishes with its changes in one Conventional Commit, so `git status --porcelain` matches its start.
+  - Repair (`/<A>` run after `/pull-work`'s `exit 1` stop, workflow-core R127): fixes the named cause in the tool setup or the `Mutation Config` under the same commit rule, or stops naming the action only the Developer can take (for example installing the .NET SDK). It never edits production code, unit suites, or Oracle paths.
+- Failure:
+  - a repair that cannot fix the cause -> it stops naming the Developer action; the `Mutation Config` is byte-identical and `git status --porcelain` is unchanged.
+- Examples:
+  - Given the source after this change, when `language-addons/` is listed and searched, then `mutation-testing/` is absent and 0 files contain `protocol.md`.
+  - Given a Home Repo installed from a source that shipped `mutation-testing/protocol.md`, when the Update Script runs from this source, then `.workflow-core/language-addons/mutation-testing/protocol.md` is deleted and counted among `removed`.
+  - Given `Stack: node-javascript`, when `launch claude` runs, then `Language Add-on: node-javascript (eslint-javascript, stryker-javascript, vitest-javascript)` prints and no `mutation-testing` skill is listed.
+  - Given the copy layout with only `.github/skills/stryker-typescript/` copied per `language-addons/README.md` and `mutation.workflow.json` `{"addon": "stryker-typescript"}`, when the `/pull-work` Gate runs, then `.github/skills/stryker-typescript/scripts/mutation-gate.mjs` runs and returns a contract-valid result.
+  - Given `stryker.config.json` with `thresholds.break: 60` and a run on `src/total.js` with 40 killed and 1 survived (score 97.6%), when the gate script finishes, then it exits `2` with that survivor in `survivors`.
+  - Given 100 attempted mutants of which 12 timed out, when the gate script finishes, then it exits `1` with a `cause` naming 12% timeouts over the 10% limit. (failure)
+  - Given 100 attempted mutants of which 8 failed to compile and none survived, when the gate script finishes, then it exits `0`.
+  - Given a C# repo where Stryker.NET also ran `tests/CalcRepl.AcceptanceTests`, when the gate script finishes, then it exits `1` with a `cause` naming that non-unit test project. (failure)
+
+### R131 - `node-esm` stack gates `Personal.Workflow`'s own `.mjs` files
+- Rules:
+  - Stack ID `node-esm`: ES Modules in `.mjs` files tested with Node's built-in `node:test`. `language-addons/node-esm/` holds one mutation add-on, `stryker-node-esm` (StrykerJS with its TAP runner), conforming to R130's rules with `- **Mutation stack:** node-esm`.
+  - `language-addons/README.md` lists a `node-esm` section: the `stryker-node-esm` row, plus code style and test harness rows marked `not applicable: <reason>`.
+  - `node-javascript` keeps Vitest; its add-ons are unchanged by this requirement.
+  - Mutation scope: a changed `.mjs` file is mutated only when it is outside every `tests/` folder, is not named `*.test.mjs`, and is imported directly (a static import resolving to it) by at least one suite under `tests/unit/`. Other changed `.mjs` files are not mutated. Only `tests/unit/**/*.test.mjs` run against mutants, and `unitSuites` is `["tests/unit/**/*.test.mjs"]`.
+  - `Personal.Workflow` adopts it as a normal Project Repo:
+    - root `AGENTS.md` holds `Stack: node-esm`;
+    - root `package.json` has `"private": true` and only `devDependencies` (StrykerJS core and its TAP runner), with no `dependencies`, `peerDependencies`, or `optionalDependencies`;
+    - root `mutation.workflow.json` is `{"addon": "stryker-node-esm", ...}`, written by the add-on's setup;
+    - `tests/unit/` holds a unit suite for the pilot module `.github/tools/workflow-check/src/glossary-model.mjs`, and `tests/unit/` is inside no plan's `Oracle`;
+    - `node_modules/`, `reports/`, and `.stryker-tmp/` are git-ignored;
+    - no `.mjs` file outside `tests/` imports a specifier that is neither `node:`-prefixed nor relative, and every existing `node --test` acceptance suite has the same pass or fail result as before adoption.
+- Failure:
+  - devDependencies not installed -> the gate script exits `1` with cause `@stryker-mutator/core is not installed - run npm install`; nothing changes.
+- Examples:
+  - Given `Personal.Workflow` with `Stack: node-esm`, when `launch claude` runs there, then `Stack: node-esm` and `Language Add-on: node-esm (stryker-node-esm)` print.
+  - Given `Stack: node-esm` and `mutation.workflow.json` `{"addon": "stryker-node-esm"}` in the Home layout, when `/work-planner` Plan mode runs, then no mutation warning prints and the phase Gate's mutation line is enabled (workflow-core R17).
+  - Given a Phase that changed `.github/tools/workflow-check/src/glossary-model.mjs` (imported by a `tests/unit/` suite) and `scripts/update-home.mjs` (imported by none), when the Gate runs, then the result's `files` is `[".github/tools/workflow-check/src/glossary-model.mjs"]` and `unitSuites` is `["tests/unit/**/*.test.mjs"]`.
+  - Given a Phase that changed only `scripts/update-home.mjs`, when the Gate runs, then the gate script exits `0` with `files: []` and the Brief prints `Mutation: stryker-node-esm - nothing to mutate`.
+  - Given a fresh clone with no `node_modules/`, when the Gate runs, then `/pull-work` prints `Mutation stopped: @stryker-mutator/core is not installed - run npm install` and `Continue: run /stryker-node-esm in a fresh Conversation.` (failure)
+
+### R132 - Update Script installs `mutation-reviewer` and `node-esm`, never the dev setup
+- Rules:
+  - Installs `mutation-reviewer` like every Workflow Core agent: into both agent discovery locations, with pins handled by R48-R50, and dispatchable as `mutation-reviewer` in both Harnesses in the Home layout.
+  - Installs `language-addons/node-esm/` with the other add-ons, so `node-esm` appears in R39's `available:` list.
+  - Never installs, at any depth: `package.json`, `package-lock.json`, `mutation.workflow.json`, a mutation tool configuration (`stryker.config.*`, `stryker-config.json`), or anything inside a `node_modules/`, `reports/`, or `.stryker-tmp/` folder; and nothing from the source's root `tests/`. Such source files are skipped silently, are not counted in `Files:`, and do not affect the workflow version. A Home Repo file at such a path left by an older install is removed by the mirror (R36).
+  - Before any write, every `.mjs` file to be installed is checked: a static or dynamic import of a specifier that is neither `node:`-prefixed nor relative rejects the run as `third-party-import` (R36).
+- Failure:
+  - `third-party-import` -> `update failed: third-party-import: <source path>: <specifier>`, non-zero exit, no file changed.
+- Examples:
+  - Given a source holding `package.json`, `package-lock.json`, `node_modules/@stryker-mutator/core/`, `mutation.workflow.json`, `reports/mutation/stryker.log`, and `tests/unit/`, when the Update Script runs, then none of those paths exist in the Home Repo, while `.claude/agents/mutation-reviewer.agent.md` and `.workflow-core/language-addons/node-esm/stryker-node-esm/SKILL.md` do.
+  - Given the same source run once with `node_modules/` populated and once without, when each runs against a separate Home Repo, then both print the same new workflow version.
+  - Given `language-addons/node-esm/stryker-node-esm/scripts/mutation-gate.mjs` contains `import { Stryker } from '@stryker-mutator/core'`, when the Update Script runs, then it prints `update failed: third-party-import: language-addons/node-esm/stryker-node-esm/scripts/mutation-gate.mjs: @stryker-mutator/core` and the Home Repo is unchanged. (failure)
+  - Given `mutation-reviewer` lists `Claude Sonnet 5.5 (copilot)` at `reasoning-effort: medium`, when Claude Code dispatches it in the Home layout, then it runs on `sonnet` at `medium`, and the Update Script printed no `Agent default:` line for it.
+
 ## Quality Thresholds
 - Ordering -> R35 holds before any other requirement in this spec is delivered, so Claude Code is guarded while v1 is built.
 - Seamless relay -> switching Harness mid-Card takes exactly one Launch Script call with the other Harness name. No handoff file is written, and `git status --porcelain` in the Project Repo is unchanged by the switch.
@@ -257,11 +325,19 @@
   - Agents under `--add-dir` load at session start only.
   - `/tasks` shows each running agent's model and effort.
 - Copilot CLI agent fields: a `model` list of display names tried in order, and `reasoning-effort` - GitHub.
+- `Mutation Contract` and `Mutation Config` (`mutation.workflow.json`): folder shape, resolution, invocation, exit codes, and result fields - owner: workflow-core R126; this spec specifies only the add-ons that implement it.
+- Native mutation reports and logs - owner: each mutation tool.
+- `node-esm` uses StrykerJS with its TAP runner until StrykerJS ships a native `node:test` runner (StrykerJS PR `#6020`, parked) - `context-2026-12-06-0922.md`.
+- Zero runtime dependencies in `Personal.Workflow` `.mjs` modules and in every file copied to a Home Repo; `Personal.Workflow` stays usable as a normal Project Repo - `context-2026-12-06-0922.md`.
+- `Stack:` line format - owner: `agents-md` (R44) and R38.
 
 ## Product Interfaces
 - Update Script CLI: argument, output lines, and failure categories in R36, and agent pin notices in R48 and R50.
 - Launch Script CLI: `claude|copilot [args...]`, `version`, output lines, warnings, and failure categories in R38-R40.
 - `AGENTS.md` stack statement: `Stack: <id>[, <id>...]` in R38, written by R44.
+- `/addon-author`: the questions, files written, and failure categories in R45.
+- Mutation add-on skills `/stryker-dotnet`, `/stryker-javascript`, `/stryker-typescript`, and `/stryker-node-esm`: setup and repair in R130 and R131.
+- Mutation add-on gate scripts: run by the `/pull-work` Gate through workflow-core's `Mutation Contract` (R126-R127); their scope, exit mapping, and causes are in R130 and R131.
 
 ## Left To Planning
 - Script runtime and file names for the Update Script and Launch Script, within R41's no-setup constraint.
@@ -272,6 +348,12 @@
 - How skills and agents resolve Workflow Core paths in both layouts.
 - How installed agent files carry Copilot's list and effort alongside Claude Code's alias and effort, so each Harness reads only its own pins in the Home layout (R48, R49).
 - Path of the Coordination Playbook.
+- How each gate script maps its tool's report to the gate result, the survivor `id` format, and the exact `args` each setup writes (R130, R131).
+- How `stryker-node-esm` runs StrykerJS from the Project Repo's `node_modules/` without importing it, and the TAP-runner configuration for `node:test` (R131).
+- Path and cases of the pilot unit suite, devDependency versions, and whether `package-lock.json` is committed (R131).
+- How `/addon-author` passes the mutation role to its scaffold helper, and the scaffolded gate script's body (R45).
+- How the Update Script detects package imports and matches excluded names (R132).
+- Commit subjects of add-on setup and repair runs, within the Message Rules (R130).
 
 ## Assumptions
 - R36: Workflow version is a 7-character content fingerprint, not a hand-bumped number. Reason: the Users line asks for no manual upkeep, and a zip has no git history to derive one from.
@@ -287,6 +369,20 @@
 - R44: the skill is named `agents-md`, stacks are proposed from manifests, and it commits only `AGENTS.md`. Reason: workflow stages start from a clean tree.
 - R44: it refuses to run in the Home Repo. Reason: the Home Repo's `AGENTS.md` holds only Project Pointers.
 - R45: the skill is named `addon-author`; an existing stack folder stops it; non-code stacks may skip roles if at least one remains. Reason: deferred depth for non-code stacks; extending an existing add-on is not in scope.
+- R45: a scaffolded mutation gate script exits `1` with a named scaffold cause until implemented. Reason: a tool-specific report cannot be parsed generically, and an `exit 0` placeholder would be the silent skip the Developer rules out; `exit 1` is contract-valid and hands off to the add-on skill.
+- R45: invalid-ID and no-role questions repeat until a valid answer or the Developer stops. Reason: the Developer controls the loop, and stopping writes nothing.
+- R130: Run Completeness signals and their 10% limits carry over from the retired `protocol.md` as `exit 1` causes, except "zero files in scope", which becomes `exit 0` with `files: []` (workflow-core R126), and "scope much smaller than the changed files", which is dropped. Reason: calibrated from the existing protocol; the scope signal had no number and conflicts with R131's unit-covered scope.
+- R130: `exit 2` is any `survived` or `no-coverage` mutant, ignoring the tool's score threshold. Reason: workflow-core R126 defines `exit 2` by survivors; measure-only and `break` policies retire with `protocol.md`.
+- R130: each `Mutation stack` line names exactly its own stack folder ID (today's lines list aliases such as `javascript, node`). Reason: workflow-core R17 compares it with the `Stack:` line, and R126 resolves under `language-addons/<stack-id>/`.
+- R130: add-on setup and repair end with their changes committed. Reason: `/pull-work` needs a clean tree to rerun the Gate after the hand-off.
+- R131: the add-on is named `stryker-node-esm`. Reason: `/addon-author` names folders `<tool>-<id>`; the stack ID is fixed by the session.
+- R131: only `.mjs` files imported directly by a `tests/unit/` suite are mutated. Reason: the session gates "unit-covered" files and parks legacy unit backfill; mutating uncovered files would force that backfill.
+- R131: pilot module `.github/tools/workflow-check/src/glossary-model.mjs`. Reason: 62 lines, 5 exports, no file or process I/O, used by three `workflow-check` rules that every stage runs.
+- R131: code style and test harness are `not applicable` for `node-esm`. Reason: `node:test` needs no setup and the session adds only a mutation add-on.
+- R131/R44: `agents-md` still proposes `node-javascript` for a lone `package.json`, so `Personal.Workflow`'s `Stack: node-esm` is written directly and kept by R44's agreement rule. Reason: R44 is not amended by this session.
+- R132: excluded names apply at any depth of the install set, but the existing `.github/tools/*/tests/` folders keep installing. Reason: the session excludes the source's own `tests/`; the tool test folders ship today and hold no package imports.
+- R132: a package import rejects the whole run instead of skipping the file. Reason: matches `invalid-agent`'s validate-before-write rule; a skipped file would break the add-on silently.
+- R132: excluded files are skipped without a notice. Reason: they are dev-only by design, and a notice would print on every run.
 - R46: the database Phase completes before the consuming API Phase starts. Reason: needs-first ordering was the Session's root-cause fix.
 - R50: the shipped default is `sonnet` at `medium`. Reason: it is the median of the six shipped agents' pins (three use Sonnet, four use `medium`).
 - R48: unknown-family Claude entries are skipped with a notice rather than failing the run. Reason: the Session rejects refusing an install over a pin and prefers a named notice.
