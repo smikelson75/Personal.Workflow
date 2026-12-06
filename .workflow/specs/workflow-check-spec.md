@@ -82,7 +82,7 @@
   - `vocabulary/retired-term` (warning): a Session uses a Glossary `Retired` old term, unless R85 exempts that Session for that term.
   - `vocabulary/missing-term` (error): a term a Session's `## Language` section declares (R91) has no Glossary Term (case-insensitive), unless R85 exempts that Session for that term.
   - `vocabulary/retired-in-definition` (error): see R89.
-  - `vocabulary/glossary-conflict` (error): a canonical term appears twice in the Glossary, or is also listed in an `Avoid:` or as a Retired old term.
+  - `vocabulary/glossary-conflict` (error): a canonical term appears twice in the Glossary, or is also listed in an `Avoid:` or as a Retired old term, or one Retired old term (case-insensitive) is the old term of more than one Retired line. For the last case, one Finding at each Retired line after the first for that old term, in Glossary order.
 - Rationale for severities: ambiguous English words can be legitimate, so word matches warn; a missing or conflicting Glossary entry is objectively wrong, so it fails.
 - Examples:
   - Given Glossary `` `Finding` ... Avoid: issue `` and a Session body line "each issue is reported", when run, then `vocabulary/avoid-synonym` warning at that line.
@@ -165,10 +165,15 @@
   - A Session whose file name sorts before the retiring Session, or that is the retiring Session, gets no `vocabulary/retired-term` and no `vocabulary/missing-term` Finding for that retired term.
   - The exemption covers only that term. Every other Rule and every other term apply to the Session unchanged; a declared term that is neither a Glossary Term nor a Retired old term yields `vocabulary/missing-term` in a Session of any age.
   - A Retired line that names no valid Session (R87 failure) gives no exemption: every Session is checked against that term.
+  - When one old term is on several Retired lines (a `vocabulary/glossary-conflict` error, R4), its retiring Session is the earliest by file name among the Sessions those lines validly name; lines naming no valid Session add nothing, and if none names a valid Session the term gives no exemption. The result does not depend on the lines' order in the Glossary.
+  - An old term on several Retired lines is still one term: each use or declaration yields at most one `vocabulary/retired-term`, `vocabulary/missing-term`, or `vocabulary/retired-in-definition` Finding, whatever the case of the old term on each line.
 - Examples:
   - Given `Apply Observation` retired by `context-2026-11-28-2052.md` and `context-2026-11-26-1519.md` declaring `` `Apply Observation` - the applying skill. `` in its Language section, when run, then no Finding for `Apply Observation` at `context-2026-11-26-1519.md`, and behavior-spec does not stop on it (R12).
   - Given `context-2026-11-28-2052.md` (the retiring Session) using "Apply Observation" in its Decisions text, when run, then no `vocabulary/retired-term` Finding there.
   - Given `context-2026-11-26-1519.md` declaring `` `Widget` - ... `` with no Glossary Term or Retired line for `Widget`, when run, then `vocabulary/missing-term` error (failure).
+  - Given Retired lines, in this order, `` - `Ledger` -> `Review Record` - ... Retired by `context-2026-11-28-1748.md`. `` and `` - `ledger` -> `Executive Summary` - ... Retired by `context-2026-11-26-1201.md`. ``, when run, then one `vocabulary/glossary-conflict` error at the second line and exit code 1; `context-2026-11-26-1201.md` writing "the Ledger" yields no Finding; `context-2026-11-26-1519.md` writing "the Ledger" yields exactly one `vocabulary/retired-term` warning at that line (failure).
+  - Given the same two lines in the opposite order, when run, then the `vocabulary/glossary-conflict` error is at the second line and every other Finding is the same as in the previous example.
+  - Given Retired lines `` - `Ledger` -> `Review Record` - ... Retired by `context-2026-11-27-0000.md`. `` (no such file) and `` - `Ledger` -> `Review Record` - ... Retired by `context-2026-11-28-1748.md`. ``, when run, then `chain/broken-link` error at the first line, `vocabulary/glossary-conflict` error at the second line, and `context-2026-11-26-1519.md` declaring `` `Ledger` - ... `` yields no Finding for `Ledger` (failure).
 
 ### R86 - Sessions newer than a retirement are held to current terms
 - Rules: a Session whose file name sorts after the retiring Session gets `vocabulary/retired-term` (warning) for each use of the old term in its scanned text (R1 scan scope), and `vocabulary/missing-term` (error) for each Language bullet that declares it (R91).
@@ -288,6 +293,9 @@
 - R85: the retiring Session itself is exempt, like older Sessions - it has to name the old term to record the retirement (`context-2026-11-28-2052.md` writes "replaces `Apply Observation`").
 - R85, R86: older and newer use ordinal file-name order - R1 already orders Sessions by file name, and the name carries the Session's timestamp.
 - R85, R87: a Retired line naming no valid Session gives no exemption and yields its own error - the Session rejects treating such a line as a valid retirement; the error blocks it, and checking every Session keeps new Sessions held meanwhile.
+- R4, R85: one old term on several Retired lines is a `vocabulary/glossary-conflict` error, not an allowed form - R85 and R87 speak of the single Session that retired a term; R4 already makes a conflicting Glossary entry an error; the Retired format holds one `New` per line, and the repo's `Ledger` line shows a split into two replacements written as one line. The error sits in the Glossary, which brain-storm may fix (R11), so no prior Session has to change.
+- R85: with several Retired lines, the earliest validly named Session sets the exemption - it is the narrowest exemption the lines support, so no Session that any line places after the retirement is exempt; Glossary order does not matter (Determinism). The built tool lets the first valid line in Glossary order win, so this changes its output only when the lines name different Sessions.
+- R85: a valid line still exempts when another line for the same term is invalid, unlike a term whose only line is invalid - the conflict and broken-line errors already block the run at the Glossary; dropping the exemption would also put `vocabulary/missing-term` errors in prior Sessions, which brain-storm must stop on (R11) and nobody can fix by editing a Session.
 - R87: `Retired by` is the last part of the line, written `` Retired by `context-....md`. `` - both current Retired lines in `.workflow/language.md` already use this form.
 - R87: a malformed `Retired by` reuses `structure/glossary-term-format` and a missing file reuses `chain/broken-link` - existing Rules for a bad Glossary line and a bad Session link; no new rule IDs.
 - R87: only existence of the named file is checked, not its Status or chain membership - R87's Accept asks for "an existing Session file".
