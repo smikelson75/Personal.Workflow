@@ -87,6 +87,7 @@
 - **Do not:** edit `.github/tools/workflow-core/tests/**`; read `.github/skills/` in the Home layout; run any script; edit any SKILL.md
 - **Done when:** `node --test --test-name-pattern="R17-1[5-9]|R126-0[23]" ".github/tools/workflow-core/tests/acceptance/p09-s03.test.mjs"` exits 0 and the full suite with `--test-skip-pattern="{regression-exclude}"` exits 0; targets R17-15, R17-16, R17-17, R17-18, R17-19, R126-02, R126-03; 7 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Diagnosis:** `senior-engineer` stopped after one attempt; the 7 target tests passed, 543 of 544 others passed, and `[R22-03]` failed. Cause: this card puts `readStack`, which names `AGENTS.md`, in `.github/skills/pull-work/scripts/mutation-contract.mjs`, but R22 and the locked `[R22-03]` allow that name only under `.github/skills/onboard-project/` and `.github/skills/agents-md/`. R17 still requires Plan mode to read `Stack:`. Options: (1, recommended) move `readStack` into a script under `.github/skills/agents-md/` and import it, with no file name left elsewhere: changes this card's `Files` and `Decisions`, no spec or test change; check that both layouts install that script. (2) amend R22 and `[R22-03]` to allow this reader: a spec change and a `Scope: assertion` test change. Open point for either: `resolveAddon` accepts a relative `WORKFLOW_HOME`, which would resolve inside the Project Repo.
 
 ## S04 - mutation-run classifies the Gate line and the Mutation Config
 
