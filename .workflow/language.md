@@ -60,6 +60,9 @@
 - `Pool` - a skill's Conversations open to a Deep Review: both Harnesses, minus `deep` and running Conversations. Avoid: backlog.
 - `Recheck` - the one bundled question, asked after the blind report is locked, about each changed and watching Cause of the reviewed skill.
 - `Observation Review` - the Checkpoint after a Deep Review where the Developer questions and settles proposed Observations before anything is recorded.
+- `Mutation Contract` - the `Workflow Core` interface every mutation `Language Add-on` implements: `Mutation Config` shape, central gate-script resolution and `--since` invocation, `0 / 1 / 2` exit codes, compact tool-neutral JSON results, and universal `Gate` guardrails.
+- `Mutation Config` - the declarative JSON file at a `Project Repo` root naming a logical mutation `Language Add-on` and its repo-specific args, or explicit `none`; never a path or shell command.
+- `Mutation Reviewer` - the read-only agent `/pull-work` runs only after a mutation `exit 2`, to reject brittle unit-test fixes and to search for a distinguishing input when survivors are claimed equivalent. Code: `mutation-reviewer`
 
 ## Retired
 - `Apply Observation` -> `Fix Cause` - the fixable record is now a Cause. Retired by `context-2026-11-28-2052.md`.
