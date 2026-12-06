@@ -1,0 +1,81 @@
+# Gate Step 3 — Locked Tests
+
+[← Phase Gate hub](./README.md)
+
+The third Gate step proves the oracle was not weakened: `git diff --exit-code <Tests locked> -- <oracle paths>` must show the acceptance tests byte-identical to the commit where they were locked. This is the backstop behind the real-time guard hook — together they stop an implementer from making code pass by changing what the tests expect.
+
+## The Pieces
+
+| Piece | Where | What it contributes |
+| --- | --- | --- |
+| `Tests locked:` ref | [plan.md](../../.github/skills/work-planner/references/PLAN-FORMAT.md) | One plan-wide git ref: the commit the approved tests were locked at (`none (small lane)` for small plans) |
+| `Oracle:` line | plan.md | Repo-relative paths whose union holds every Card's `Acceptance tests`, fixtures, and test configuration |
+| `Gate: lock:` | [phase-NN.md header](../../.github/skills/work-planner/references/PHASE-FORMAT.md) | `git diff --exit-code <Tests locked> -- <oracle paths>` |
+| [guard-locked-tests.mjs](../../.github/hooks/scripts/guard-locked-tests.mjs) + [locked-tests.json](../../.github/hooks/locked-tests.json) | Pre-tool hook | Denies edit/create/write/patch tool calls that target locked paths, in real time |
+| Fixture Repair pipeline | [pull-work SKILL.md](../../.github/skills/pull-work/SKILL.md) + `test-author` + `test-reviewer` | The only sanctioned way a locked file changes mid-Phase, and only its fixtures |
+| Two-commit relock | pull-work Commits table | `test(<slug>): repair fixtures for SNN` then `docs(<slug>): relock tests after SNN` — a commit cannot record its own hash |
+
+## Defense in Depth
+
+```mermaid
+flowchart TD
+    subgraph T0["Phase Review (the lock is created)"]
+        Approve["User approves Cards + tests"] --> LockC["Tests committed;<br/>plan.md Tests locked = that commit<br/>(separate commit: a commit cannot<br/>record its own hash)"]
+    end
+
+    subgraph T1["Layer 1 — real time, during implementation"]
+        Hook["preToolUse hook:<br/>guard-locked-tests.mjs"]
+    end
+
+    subgraph T2["Layer 2 — at the Gate"]
+        Diff["git diff --exit-code<br/>&lt;Tests locked&gt; -- &lt;oracle&gt;"]
+    end
+
+    LockC --> Hook
+    Hook -->|"edit targets oracle path<br/>tracked at the lock ref"| Deny["deny + reason:<br/>'Stop and report instead of editing it'"]
+    Hook -->|not an oracle path,<br/>or repair/review window open| Allow["allow"]
+    Allow --> Diff
+    Diff -->|exit 0| PASS(["Step passes → Mutation"])
+    Diff -->|oracle changed| FAIL(["Gate fails → Triage:<br/>report to the user; never write a<br/>Card that accepts the change"])
+```
+
+### How the guard hook decides
+
+[guard-locked-tests.mjs](../../.github/hooks/scripts/guard-locked-tests.mjs) runs before every tool call ([locked-tests.json](../../.github/hooks/locked-tests.json) wires it as a `preToolUse` command hook, 10s timeout):
+
+1. Ignore non-edit tools (`edit|create|write|patch|replace|insert`), then extract every target path from the tool arguments (including patch-format `*** Update File:` lines).
+2. For each path, find its repository root and read every `.workflow/plans/*/plan.md` there: collect `Tests locked`, `Oracle`, and `Next`.
+3. **Allow windows:** a plan whose `Next` is `phase review …` is skipped entirely (Phase Review may change tests); a plan whose `Next` is `fixture repair SNN` allows only that Card's `Acceptance tests` paths, read from the newest phase file.
+4. Deny when the path is under an `Oracle` root, outside the allowed repair paths, and tracked at the lock ref — new test files for a future Card are not blocked.
+5. **Fail open by design:** any internal error allows the call, because a broken guard must not block every edit — the Gate's diff is the backstop. The same is true when `node` is missing from the PATH, or when Claude Code is started without the guard settings / Copilot CLI runs in an untrusted folder.
+
+### Fixture Repair — the sanctioned exception
+
+When new, spec-correct code makes an older locked test fail only because its fixture had a second, unchecked fault, `Next: fixture repair SNN` opens a narrow window (no user involved):
+
+```mermaid
+sequenceDiagram
+    participant PW as pull-work (main session)
+    participant TA as test-author
+    participant CHK as Fixture Repair Check (commands)
+    participant TR as test-reviewer
+
+    PW->>PW: restore card's test paths to Tests locked
+    PW->>TA: card + Harness lines + spec + Glossary
+    TA-->>PW: fixture-only repair
+    PW->>CHK: 1) name-only diff lists only this card's paths<br/>2) no added/removed line matches the Harness assert regex<br/>3) Restores tests pass, gate suite passes
+    CHK-->>PW: pass / fail
+    PW->>TR: card + spec + Glossary + lock ref (read-only)
+    TR-->>PW: approve / reject
+    alt both pass
+        PW->>PW: commit repair, move Tests locked to that commit,<br/>second commit records the new ref in plan.md
+    else either fails
+        PW->>PW: restore paths, set Scope: assertion,<br/>Next: phase review PNN (user decides)
+    end
+```
+
+The Harness `assert` regex (e.g. `^\s*(assert|expect)|\btest\(`) is what makes "no expectation changed" a mechanical check, and `test-reviewer` exists so the agent that edited a locked test never approves its own change. Any change to what a test *expects* (`Scope: assertion`) is an Escalate Only item — it goes to the user at Phase Review, never through this pipeline.
+
+## Non-negotiable at Triage
+
+If this step fails — an oracle file changed since the lock outside an approved path — [Triage](./06-triage.md) reports it to the user and **never writes a Card that accepts the change**. It is one of the few hard escalations in the workflow.
