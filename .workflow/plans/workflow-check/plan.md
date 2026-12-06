@@ -2,10 +2,10 @@
 
 - Spec: [workflow-check-spec.md](../../specs/workflow-check-spec.md)
 - Lane: standard
-- Next: phase review P08
-- Tests locked: `3e2903b`
+- Next: P08 S01
+- Tests locked: `050d725`
 - Oracle: `.github/tools/workflow-check/tests`
-- Phase base: `3e2903b`
+- Phase base: `050d725`
 - Reconciled: `e13a668cb56910ff41a79dffbead592d3e98bc20`
 
 ## Current state
@@ -40,11 +40,11 @@
 | P05 | Size-based sections and reword-proof skill checks | completed | R18 | [phase-05](phase-05.md) |
 | P06 | Retirement-aware vocabulary | completed | R85, R86, R87, R88, R89, R90, R91, R2, R3, R4, R5, Q-repo-baseline-r85-r91 | [phase-06](phase-06.md) |
 | P07 | Speed measured as CPU time | completed | Q-speed | [phase-07](phase-07.md) |
-| P08 | Old term on several Retired lines | planned | R4, R85 | [phase-08](phase-08.md) |
+| P08 | Old term on several Retired lines | in progress | R4, R85 | [phase-08](phase-08.md) |
 
 ## P08 slices
 
 | # | Slice | Status |
 |---|-------|--------|
-| S01 | Conflict for an old term on several Retired lines | planned |
-| S02 | Earliest valid retiring Session and one Finding per use | planned |
+| S01 | Conflict for an old term on several Retired lines | ready |
+| S02 | Earliest valid retiring Session and one Finding per use | ready |
