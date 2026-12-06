@@ -2,7 +2,7 @@
 
 - Spec: [workflow-check-spec.md](../../specs/workflow-check-spec.md)
 - Lane: standard
-- Next: P08 S02
+- Next: gate P08
 - Tests locked: `050d725`
 - Oracle: `.github/tools/workflow-check/tests`
 - Phase base: `050d725`
@@ -41,11 +41,11 @@
 | P05 | Size-based sections and reword-proof skill checks | completed | R18 | [phase-05](phase-05.md) |
 | P06 | Retirement-aware vocabulary | completed | R85, R86, R87, R88, R89, R90, R91, R2, R3, R4, R5, Q-repo-baseline-r85-r91 | [phase-06](phase-06.md) |
 | P07 | Speed measured as CPU time | completed | Q-speed | [phase-07](phase-07.md) |
-| P08 | Old term on several Retired lines | in progress | R4, R85 | [phase-08](phase-08.md) |
+| P08 | Old term on several Retired lines | gating | R4, R85 | [phase-08](phase-08.md) |
 
 ## P08 slices
 
 | # | Slice | Status |
 |---|-------|--------|
 | S01 | Conflict for an old term on several Retired lines | completed |
-| S02 | Earliest valid retiring Session and one Finding per use | ready |
+| S02 | Earliest valid retiring Session and one Finding per use | completed |

@@ -6,7 +6,13 @@ export function retirements(glossaryDoc, sessionNames) {
   for (const { old, retiredBy } of parseGlossary(glossaryDoc).retired) {
     const key = old.toLowerCase();
     const value = retiredBy !== null && known.has(retiredBy) ? retiredBy : null;
-    if (!map.has(key) || map.get(key) === null) map.set(key, value);
+    if (!map.has(key)) {
+      map.set(key, value);
+      continue;
+    }
+    if (value === null) continue;
+    const current = map.get(key);
+    if (current === null || value < current) map.set(key, value);
   }
   return map;
 }

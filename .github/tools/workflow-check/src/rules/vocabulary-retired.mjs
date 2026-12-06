@@ -8,7 +8,14 @@ export const vocabularyRetiredRules = [
     severity: 'warning',
     check: (folder) => {
       if (!folder.glossary || folder.glossary.unreadable) return [];
-      const entries = [...new Set(parseGlossary(folder.glossary).retired.map((item) => item.old))];
+      const entries = [];
+      const seen = new Set();
+      for (const { old } of parseGlossary(folder.glossary).retired) {
+        const key = old.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        entries.push(old);
+      }
       const retired = retirements(folder.glossary, folder.sessions.map((s) => s.name));
       const out = [];
       for (const session of folder.sessions) {

@@ -8,7 +8,14 @@ export const vocabularyDefinitionRules = [
     check: (folder) => {
       if (!folder.glossary || folder.glossary.unreadable) return [];
       const doc = parseGlossary(folder.glossary);
-      const entries = [...new Set(doc.retired.map((item) => item.old))];
+      const entries = [];
+      const seen = new Set();
+      for (const { old } of doc.retired) {
+        const key = old.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        entries.push(old);
+      }
       const out = [];
       for (const term of doc.terms) {
         for (const old of entries) {
