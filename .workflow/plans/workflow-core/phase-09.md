@@ -175,7 +175,7 @@
 
 - **Kind:** build
 - **Goal:** `/pull-work`'s Gate step 4 runs `mutation-run.mjs`, prints its lines in the Brief, and acts on exit 0, 1, and 2.
-- **Depends on:** S01
+- **Depends on:** S01, S04
 - **Tier:** junior - text rewrite with pinned lines
 - **Review:** none
 - **Scenarios:**
@@ -198,7 +198,7 @@
 - **Goal:** `work-planner` step 2a runs `mutation-check.mjs`, asks R17's one question on exit 3, and the plan and phase formats show the new mutation lines.
 - **Depends on:** S01
 - **Tier:** junior - text rewrite with pinned lines
-- **Review:** none
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R17-21: Given `.github/skills/work-planner/SKILL.md`, then the line starting `2a.` contains `node .github/skills/work-planner/scripts/mutation-check.mjs` and `--record-none`, and no line contains `mutation-addon.mjs`.
   - R17-22: Given the same file, then one line contains `continue without mutation (default)`, `exit to set up mutation`, and `record none`; one line contains `exit to set up mutation`, `Continue: run /work-planner <slug> in a fresh Conversation.`, and `no file`; one line contains `non-interactive` and `continue without mutation (default)`.

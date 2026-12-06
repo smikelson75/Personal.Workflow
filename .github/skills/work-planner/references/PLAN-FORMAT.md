@@ -99,7 +99,7 @@ The gate fails if `git diff --exit-code <lock> -- <oracle>` shows any change. Be
 - stack: ...
 - harness: <command> - drives <interface>; runs | broken | absent
 - suite baseline: green | failing: <tests>
-- mutation: <tool> | unsupported for <stack>
+- mutation: none | skipped - <cause> | <A> (<stack>)
 - in place: ...
 - gap to spec: R4, R6, R2 partial
 
