@@ -232,7 +232,7 @@
   - Given the intro bullet `` - Restored terms this session; full definitions in `language.md`. ``, when run, then no Finding for `language.md`.
 
 ## Quality Thresholds
-- Speed -> a run on a Workflow Folder of up to 10 Sessions and one Glossary finishes within 2 seconds on a normal dev machine or CI runner.
+- Speed -> a run on a Workflow Folder of up to 10 Sessions and one Glossary uses at most 2,000 ms of CPU time (user plus system time of the `workflow-check` process, from start to exit) on a normal dev machine or CI runner, whatever else runs on the machine at the same time. Wall time is not measured.
 - Agent-readable output -> each Finding line is at most 160 message characters; no output beyond Findings and one summary line.
 - Determinism -> two runs on unchanged files produce byte-identical stdout.
 - Repo baseline (R85-R91) -> on this repo's Workflow Folder: 0 error Findings, 0 `vocabulary/retired-term` warnings in a Session older than or equal to its term's retiring Session, and 0 `excess/glossary-size` warnings.
@@ -257,8 +257,11 @@
 - Where the skills' text invokes the command.
 - How CONTEXT-FORMAT marks each section's required Sizes.
 - How retiring Sessions are looked up and compared per term, and the wording of the new Finding messages.
+- How the Speed check reads the `workflow-check` process's CPU time on Windows and Linux.
 
 ## Assumptions
+- Quality Thresholds (Speed): measured as the process's own CPU time, not wall time - the gate runs suites in parallel; on the Speed fixture (10 Sessions of ~1,000 words, 40-Term Glossary) wall time rose from ~450 ms idle to ~1,300 ms with 2 busy processes per core, while CPU time stayed 250-470 ms. Wall time on an idle machine would need a serial gate step and a machine no other job uses, which neither a dev machine running parallel agent jobs nor a shared CI runner can promise.
+- Quality Thresholds (Speed): the 2,000 ms limit is kept - it leaves about 4x headroom over the measured ~400 ms CPU time.
 - R1: Workflow Folder is found by walking up from the working directory - the session says it runs from within a copied folder, with no path argument.
 - R1: missing Workflow Folder is exit 2, not a Finding - there is no file to anchor it to.
 - R1: findings with no specific line use line 1 - keeps the line field always present.
