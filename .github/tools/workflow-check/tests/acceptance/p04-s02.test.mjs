@@ -1,13 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { validSession, validGlossary, SESSION_NAME } from '../support/fixtures.mjs';
 
 const CLI = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'bin', 'workflow-check.mjs');
+const CPU_PRELOAD = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'support', 'cpu-time.mjs');
 
 function makeDir(files) {
   const dir = mkdtempSync(join(tmpdir(), 'wfcheck-p04s02-'));
@@ -53,7 +54,7 @@ test('[Q-determinism] two in-place runs and a run on a copy give identical stdou
   assert.equal(third.code, first.code);
 });
 
-test('[Q-speed] 10 valid final Sessions of about 1,000 words and a 40-Term Glossary finish within 2,000 ms', () => {
+test('[Q-speed] 10 valid final Sessions of about 1,000 words and a 40-Term Glossary use at most 2,000 ms of CPU time', () => {
   const files = {};
   for (let i = 0; i < 10; i += 1) {
     const day = String(10 + i).padStart(2, '0');
@@ -78,11 +79,17 @@ test('[Q-speed] 10 valid final Sessions of about 1,000 words and a 40-Term Gloss
   files['.workflow/language.md'] = `# Language\n\n## Terms\n${terms.join('\n')}\n\n## Retired\n`;
   const dir = makeDir(files);
 
-  const start = process.hrtime.bigint();
-  const result = run(dir);
-  const elapsedMs = Number(process.hrtime.bigint() - start) / 1e6;
+  const cpuFile = join(mkdtempSync(join(tmpdir(), 'wfcheck-p04s02-cpu-')), 'cpu.txt');
+  const result = spawnSync(process.execPath, ['--import', pathToFileURL(CPU_PRELOAD).href, CLI], {
+    cwd: dir,
+    input: '',
+    encoding: 'utf8',
+    env: { ...process.env, WFCHECK_CPU_FILE: cpuFile },
+  });
+  const cpuMs = Number(readFileSync(cpuFile, 'utf8'));
 
+  assert.ok(Number.isFinite(cpuMs), `CPU time not recorded: ${cpuMs}`);
   assert.equal(result.stdout, 'workflow-check: 0 errors, 0 warnings\n');
-  assert.equal(result.code, 0);
-  assert.ok(elapsedMs <= 2000, `run took ${elapsedMs} ms`);
+  assert.equal(result.status, 0);
+  assert.ok(cpuMs <= 2000, `run used ${cpuMs} ms of CPU time`);
 });

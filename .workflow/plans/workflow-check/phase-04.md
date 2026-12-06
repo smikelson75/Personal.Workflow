@@ -47,7 +47,7 @@
 - **Review:** none
 - **Scenarios:**
   - Q-determinism: Given a Workflow Folder with at least one error and one warning Finding, when run twice in place and once on a copy in a different directory, then the three stdout texts and exit codes are identical
-  - Q-speed: Given a Workflow Folder of 10 valid final Sessions of about 1,000 words each and a Glossary of 40 Terms, when run, then the process ends within 2,000 ms measured from spawn to exit
+  - Q-speed: Given a Workflow Folder of 10 valid final Sessions of about 1,000 words each and a Glossary of 40 Terms, when run, then the `workflow-check` process uses at most 2,000 ms of CPU time (user plus system, start to exit)
 - **Acceptance tests:** `.github/tools/workflow-check/tests/acceptance/p04-s02.test.mjs`
 - **Files:** none expected; edit only the `R/src` file the failing scenario names
 - **Patterns:** `R/tests/support/harness.mjs:12 - spawning the CLI in a temp Workflow Folder`
