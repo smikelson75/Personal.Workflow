@@ -1,12 +1,12 @@
 # Behavior Spec - Workflow Core
 
 ## Sources
-- Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`)
+- Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`), `context-2026-12-06-0922.md` (R17 amend, R126-R129; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`)
 - Language: `.workflow/language.md`
-- Companion specs: [workflow-check-spec.md](workflow-check-spec.md) holds R2, R11, and R18 from the same Session; [home-repo-workflow-spec.md](home-repo-workflow-spec.md) holds the Update Script and agent pins; [glossary-alignment-spec.md](glossary-alignment-spec.md) holds Glossary input contracts.
+- Companion specs: [workflow-check-spec.md](workflow-check-spec.md) holds R2, R11, and R18 from the same Session; [home-repo-workflow-spec.md](home-repo-workflow-spec.md) holds the Update Script, agent pins, the `Stack:` statement (R38), and the mutation `Language Add-ons` that implement the `Mutation Contract` (R45, R130-R132); [glossary-alignment-spec.md](glossary-alignment-spec.md) holds Glossary input contracts.
 
 ## Target Outcome
-- once v1 is done, brain-storm -> behavior-spec -> `/work-planner` -> `/pull-work` reaches `done` with every stage starting from a clean working tree, stops only at Checkpoints, takes in spec changes and defect reports without hand edits, stops preventable upstream leaks before they reach `## Carry-forward`, verifies every `code-review` finding via a concrete failing input and 3-step proof ladder, and reaches `done` only when every spec rule has a passing acceptance test in each capability it governs and `## Carry-forward` is empty (with `work-planner` as its sole clearer). Planning and execution run in separate Conversations, and Cards are coded by the cheapest Tier that can do them.
+- once v1 is done, brain-storm -> behavior-spec -> `/work-planner` -> `/pull-work` reaches `done` with every stage starting from a clean working tree, stops only at Checkpoints, takes in spec changes and defect reports without hand edits, stops preventable upstream leaks before they reach `## Carry-forward`, verifies every `code-review` finding via a concrete failing input and 3-step proof ladder, and reaches `done` only when every spec rule has a passing acceptance test in each capability it governs and `## Carry-forward` is empty (with `work-planner` as its sole clearer). Mutation gating is tool-blind and runs the same in Home and copy layouts; surviving mutants are fixed inside `/pull-work` by unit-suite-only `fix` Cards. Planning and execution run in separate Conversations, and Cards are coded by the cheapest Tier that can do them.
 
 ## Requirements
 
@@ -68,15 +68,35 @@
   - Given a later phase adds `vocabulary/avoid-synonym` and workflow-check R1 limits superseded Sessions to `structure` and `chain/broken-link` Findings, when that phase is planned, then the card adding the Rule owns a scenario where a superseded Session uses an Avoid word and gets no warning.
   - Given one pair has no passing scenario, when the last planned phase completes, then `Next` is not `done` (failure).
 
-### R17 - Mutation is unsupported without a mutation Language Add-on
+### R17 - Plan mode cross-checks the `Mutation Config` against the `Stack:` statement
 - Rules:
-  - A mutation Language Add-on is installed when `.github/skills/` contains a skill that supplies a mutation command for the repository's stack.
-  - With none installed, Plan mode records `mutation: unsupported for <stack> - no mutation Language Add-on installed` in Current state and in each phase Gate's mutation line. The Gate skips mutation and treats it as passed. No question about mutation goes to the Developer.
-  - With none installed, every `senior` and `main` Card carries `Review: required - no mutation gate`.
-  - An add-on installed later takes effect at the next Plan mode.
+  - Every Plan mode, before it writes the phase file, reads the `Mutation Config` (R126), resolves its add-on (R126), and reads the `Stack:` statement in the Project Repo's `AGENTS.md` (home-repo-workflow R38). It never looks for tool files (for example `stryker*.json`) and behaves the same in Home and copy layouts.
+  - Outcome by case, first match wins:
+
+    | Case | Warning line | Question | Recorded mutation line |
+    |---|---|---|---|
+    | `{"addon": "none"}` | `warning: mutation: Mutation Config is none` | none | `mutation: none` |
+    | no `Mutation Config` file | `warning: mutation: no Mutation Config at mutation.workflow.json` | yes | per answer |
+    | `Mutation Config` invalid (R126) | `warning: mutation: Mutation Config is invalid - <detail>` | yes | per answer |
+    | add-on `<A>` does not resolve | `warning: mutation: add-on '<A>' is not installed` | yes | per answer |
+    | `<A>`'s `Mutation stack` is not among the `Stack:` IDs, or `AGENTS.md` or its `Stack:` statement is missing | `warning: mutation: add-on '<A>' is for stack '<s>' but Stack: is '<ids or none>'` | yes | per answer |
+    | otherwise | none | none | `mutation: <A> (<s>)` |
+
+  - The question is one question with three choices, default first: `continue without mutation (default)` records `mutation: skipped - <warning cause>`; `exit to set up mutation` stops Plan mode before any file is written, with a brief naming the cause and the fix (run the add-on's setup skill, install the add-on, or run `/agents-md`) and ending with `Continue: run /work-planner <slug> in a fresh Conversation.`; `record none` writes `{"addon": "none"}` to `mutation.workflow.json`, records `mutation: none`, and commits the file with the Plan-mode commit.
+  - When no Developer can answer (a non-interactive Harness run), the default applies with no question and the warning appears in the brief.
+  - The recorded mutation line goes into Current state and each phase Gate's mutation line. A later change to the `Mutation Config`, the add-on, or the `Stack:` statement takes effect at the next Plan mode.
+  - `/work-planner` writes the `Mutation Config` only on the `record none` choice, and only with the content `{"addon": "none"}`.
+  - With `mutation: none` or `mutation: skipped - ...`, every `senior` and `main` Card carries `Review: required - no mutation gate`.
+  - Legacy mutation lines in in-flight phase files run with no edit: `unsupported for <stack> ...` counts as `skipped`; a line naming a command counts as enabled, and the Gate resolves the add-on from the `Mutation Config` (R126), never from the line.
+- Failure:
+  - `exit to set up mutation` -> `plan.md`, phase files, and the `Mutation Config` unchanged; no commit; `git status --porcelain` unchanged.
 - Examples:
-  - Given a repository with no mutation Language Add-on, when the Plan runs to `done`, then `plan.md` records mutation unsupported, no Gate routes to triage for mutation, and no Developer question mentions mutation.
-  - Given the same repository, when Phase Review presents a `senior` Card S02 and a `junior` Card S03 with no other Review criterion, then S02 carries `Review: required - no mutation gate` and S03 carries `Review: none`.
+  - Given `mutation.workflow.json` is `{"addon": "none"}`, when Plan mode runs, then it prints `warning: mutation: Mutation Config is none`, asks nothing about mutation, and P01's Gate line is `mutation: none`.
+  - Given no `mutation.workflow.json` in the Home layout, when Plan mode runs and the Developer picks `continue without mutation (default)`, then P01's Gate line is `mutation: skipped - no Mutation Config at mutation.workflow.json` and a `senior` Card S02 carries `Review: required - no mutation gate`.
+  - Given `{"addon": "stryker-typescript"}`, an installed `stryker-typescript` add-on for stack `node-typescript`, and `AGENTS.md` with `Stack: node-javascript`, when Plan mode runs, then it prints `warning: mutation: add-on 'stryker-typescript' is for stack 'node-typescript' but Stack: is 'node-javascript'` and asks the question (failure).
+  - Given the same mismatch, when the Developer picks `exit to set up mutation`, then no file changes, no commit is made, and the last line is `Continue: run /work-planner <slug> in a fresh Conversation.` (failure).
+  - Given no `mutation.workflow.json`, when the Developer picks `record none`, then the Plan-mode commit contains `mutation.workflow.json` with `{"addon": "none"}` and the next Plan mode asks nothing.
+  - Given `{"addon": "stryker-javascript"}` with the add-on installed only under `$WORKFLOW_HOME` (Home layout) and `Stack: node-javascript`, when Plan mode runs, then no warning prints and the Gate line is `mutation: stryker-javascript (node-javascript)`.
 
 ### R19 - brain-storm and behavior-spec commit their own output
 - Rules:
@@ -447,6 +467,91 @@
   - Given `code-review` flags a 1 MB buffer overflow requiring ~40,000 commits while real data has 6 commits (`>100x` headroom), when `/pull-work` runs Step 2 of the proof ladder, then the brief prints `- src/handoffs.mjs:153 — checked, holds (measured: 6 commits vs limit ~40,000; revisit if a Handoff file exceeds 4,000 commits)` and nothing is written to `plan.md` or `phase-NN.md`.
   - Given `code-review` flags a 1 MB cap where the largest real spec is 108 KB (~10x headroom, `<=100x`), when `/pull-work` runs Step 2 of the proof ladder, then `/pull-work` proceeds to Step 3 and creates a `fix` Card with the full suite as `Done when`.
 
+### R126 - `Workflow Core` owns the tool-blind `Mutation Contract`
+- Data:
+  - `Mutation Config`: the file `mutation.workflow.json` at the Project Repo root; one JSON object, either `{"addon": "none"}` or `{"addon": "<A>", "args": ["<arg>", ...]}`. `addon` matches `[a-z0-9][a-z0-9-]*`. `args` is optional (default `[]`), an array of strings, and contains no `--since`. No other keys are allowed.
+  - Mutation add-on: a skill folder named `<A>` whose `SKILL.md` has the line `- **Mutation stack:** <stack-id>` and which holds the gate script `scripts/mutation-gate.mjs`.
+  - Gate result: the gate script's stdout is exactly one line holding one JSON object:
+    - `files`: array of repo-relative production paths it mutated (may be empty)
+    - `unitSuites`: array of repo-relative paths or globs of the unit suites it ran
+    - `counts`: object with integer `killed` and `survived`, and optional integer `noCoverage`, `timeout`, `ignored`
+    - `survivors`: array; each entry has `id` (string, the same across runs while the production file is unchanged), `file`, `line` (integer), `mutator`, `status` (`survived` or `no-coverage`; a tool that does not split coverage uses `survived` for both), and optional `diff`
+    - `cause`: `null`, or a non-empty string naming why the run is unusable
+    - `log`: repo-relative path of the full native log, on disk and git-ignored
+- Rules:
+  - Resolution: in the Home layout (`WORKFLOW_HOME` set), `<A>` resolves only to a folder `<A>` under `$WORKFLOW_HOME/.workflow-core/language-addons/<stack-id>/`; in the copy layout, only to `.github/skills/<A>/`. Nothing else is read for resolution: not the Project Repo's `.github/skills/` in the Home layout, not the phase file, `AGENTS.md`, or any manifest. A folder without the `Mutation stack` line or the gate script does not resolve.
+  - Invocation: `/pull-work` runs `node <resolved>/scripts/mutation-gate.mjs <args...> --since <ref>` from the Project Repo root without a shell, so each `args` string reaches the script as one literal argument. `<ref>` is a commit before every production change of the Phase, setup Cards included.
+  - Exit codes: `0` complete with no unkilled mutant in scope, or nothing to mutate; `1` the run is unusable (tool missing or failed, incomplete run), with `cause` set; `2` complete with at least one entry in `survivors`.
+  - Contract breach: any other exit code, stdout that is not one JSON line, `0` with survivors, `2` with no survivors, or `1` with no `cause` -> handled as exit `1` with cause `gate script broke the Mutation Contract - <detail>`.
+  - A gate run changes nothing that `git status --porcelain` lists; a run that does is a contract breach, and its changes are reverted.
+  - The Project Repo holds no gate script or command of its own: the `Mutation Config` names a logical add-on and arguments only, and Workflow Core runs no command from the `Mutation Config`, the phase file, or any repo manifest.
+  - `Workflow Core` names no mutation tool: in the `Personal.Workflow` source, `.github/**` contains 0 case-insensitive matches of `stryker`, `gremlins`, or `cargo-mutants` (copied add-ons in a Project Repo's `.github/skills/` are not Workflow Core).
+  - The `Mutation Config` is invalid when it is not one JSON object, has a key other than `addon` and `args`, has an `addon` that fails the pattern, or has `args` that is not an array of strings or contains `--since`.
+- Failure:
+  - invalid `Mutation Config` -> no gate script runs; Plan mode follows R17, the Gate follows R127's stop.
+  - unresolvable add-on -> no script outside the trusted roots runs.
+- Examples:
+  - Given the copy layout, `mutation.workflow.json` `{"addon": "stryker-javascript", "args": ["--config", "stryker.config.json"]}`, and `.github/skills/stryker-javascript/scripts/mutation-gate.mjs`, when the Gate runs, then that script receives exactly `--config`, `stryker.config.json`, `--since`, `<ref>`.
+  - Given the same config in the Home layout and a `stryker-javascript` folder only in the Project Repo's `.github/skills/`, when the Gate runs, then no script runs and the Gate stops with cause `add-on 'stryker-javascript' is not installed` (failure).
+  - Given `{"addon": "../../tools/evil"}`, when read, then it is invalid and no script runs (failure).
+  - Given `{"addon": "stryker-javascript", "args": ["; rm -rf ."]}`, when the Gate runs, then the gate script receives `; rm -rf .` as one argument and no shell interprets it.
+  - Given a gate script that exits `0` with a non-empty `survivors`, when the Gate runs, then it stops with cause `gate script broke the Mutation Contract - exit 0 with survivors` (failure).
+  - Given a Phase whose changed production files are not in the add-on's scope, when the gate script runs, then it exits `0` with `files: []`.
+
+### R127 - `/pull-work` Gate acts on `exit 0` and `exit 1`
+- Rules:
+  - The mutation step runs only when the phase Gate's mutation line is enabled (R17). With `mutation: none` or `mutation: skipped - ...`, it runs no gate script and the Brief prints `Mutation: none` or `Mutation: skipped - <cause>`.
+  - With an enabled line and a `Mutation Config` that is now `{"addon": "none"}`, it runs no gate script and prints `Mutation: skipped - Mutation Config is none`.
+  - `exit 0` -> the Gate continues to `Review`, and the Brief holds the mutation summary:
+    - `Mutation: <A> - <n> files, <killed> killed, <survived> survived, <noCoverage> no coverage, score <s>%` where `s` = (killed + timeout) / (killed + timeout + survived + noCoverage) x 100, one decimal; with `files: []` the line is `Mutation: <A> - nothing to mutate`
+    - `Mutation log: <log>`
+    - after R128 fix rounds: `Mutation fixes: <r> rounds, <k> survivors killed, <e> equivalents`
+    - one line per waived equivalent (R129): `Equivalent: <id> - <reason>`, with ` (Developer-approved)` appended for over-cap approvals
+  - `exit 1` (including contract breaches and an enabled line whose `Mutation Config` is missing, invalid, or does not resolve) -> `/pull-work` stops: it reverts every uncommitted change made by R128 rounds, leaves `Next: gate PNN`, commits nothing for the mutation step, and prints `Mutation stopped: <cause>` and `Log: <log>` (when a log exists), ending with `Continue: run /<A> in a fresh Conversation.` (the add-on's skill repairs its setup and `Mutation Config`).
+  - `/pull-work` never edits the `Mutation Config`, and never classifies or retries an `exit 1`.
+- Failure:
+  - `exit 1` -> `Mutation Config` byte-identical, `git status --porcelain` empty, `Next` unchanged; the next `/pull-work` reruns the Gate.
+- Examples:
+  - Given an enabled line and a gate script that exits `0` with 3 files, 41 killed, 1 timeout, 0 survived, when the Gate finishes, then the Brief holds `Mutation: stryker-javascript - 3 files, 41 killed, 0 survived, 0 no coverage, score 100.0%` and `Review` starts.
+  - Given a gate script that exits `1` with cause `@stryker-mutator/core is not installed`, when the Gate runs, then `/pull-work` prints `Mutation stopped: @stryker-mutator/core is not installed`, `Next` stays `gate P03`, the tree is clean, and the last line is `Continue: run /stryker-javascript in a fresh Conversation.` (failure).
+  - Given `mutation: skipped - no Mutation Config at mutation.workflow.json`, when the Gate runs, then no gate script runs and the Brief prints `Mutation: skipped - no Mutation Config at mutation.workflow.json`.
+
+### R128 - `exit 2` runs capped unit-suite-only `fix` rounds
+- Rules:
+  - On `exit 2`, `/pull-work` runs fix rounds. Each round adds one new `fix` Card (`Tier: senior`) to the phase file that names the round's target survivors (or the reviewer's critique), whose `Files` are only paths matching the result's `unitSuites`, and whose `Done when` is the full suite. The Card is dispatched once; it may claim a survivor `equivalent` with a reason instead of killing it.
+  - After the Card's R98 checks pass, `/pull-work` reruns the gate script (R126). The round passes when the rerun exits `0`, or exits `2` with every survivor either claimed equivalent this run or already confirmed (R129); then `Mutation Reviewer` runs (R129). Otherwise the round fails.
+  - A failed round is any of: the fix Card stops or fails a check (including a changed path outside `unitSuites`, an Oracle path, a tool config, production code, or the `Mutation Config`); the rerun leaves an unclaimed, unconfirmed survivor; `Mutation Reviewer` rejects the diff or finds a distinguishing input. A Card's own failed changes are reverted; diffs of earlier rounds stay uncommitted and are carried into the next round.
+  - Retry cap: 2, shared by every kind of failed round, global in Workflow Core. The first round is free; each failed round spends 1 and starts a new round; a failed round with 0 retries left ends the loop. At most 3 rounds run per Gate run.
+  - Unit-suite changes commit only after `Mutation Reviewer` approves: one commit `test(<slug>): kill PNN mutation survivors` holding the changed unit suites, `plan.md`, and the phase file; then the Gate continues to `Review` with R127's summary.
+  - Exhaustion: every uncommitted change of every round is reverted; the last fix Card is `blocked` with a diagnosis listing the remaining survivor `id`s, the rounds run, and the reviewer's last critique; `Next: blocked SNN`; a `docs(<slug>)` commit holds `plan.md` and the phase file; the Brief repeats the survivors, attempts, and critique and ends with `Continue: run /work-planner <slug> in a fresh Conversation.`
+  - A rerun that exits `1` follows R127's `exit 1` stop.
+  - R99's escalation ladder does not apply to mutation fix Cards: a stop is a failed round, and each fix Card is dispatched once (within R99's two-dispatch limit).
+- Failure:
+  - exhaustion -> no unit-suite change committed; production code, Oracle paths, tool configs, and the `Mutation Config` equal HEAD before the Gate; `git status --porcelain` empty.
+- Examples:
+  - Given `exit 2` with survivor `src/total.mjs:12:9:ConditionalExpression`, when fix Card S08 adds a boundary assertion, the rerun exits `0`, and `Mutation Reviewer` approves, then HEAD is `test(calc): kill P03 mutation survivors` and `Review` starts.
+  - Given S08 edits `src/total.mjs`, when its checks run, then the edit is reverted, 1 retry is spent, and round 2 starts with a new fix Card (failure).
+  - Given three failed rounds in one Gate run, when the third fails, then no fourth Card is dispatched, the third fix Card is `blocked`, `tests/unit/` equals HEAD before the Gate, and the last line is `Continue: run /work-planner calc in a fresh Conversation.` (failure).
+
+### R129 - `Mutation Reviewer` judges `exit 2` fixes and equivalence claims
+- Rules:
+  - `Mutation Reviewer` (`mutation-reviewer`) runs once per passing round (R128) and never otherwise: not on a first-run `exit 0`, not on `exit 1`, not on a failed round.
+  - It receives the round's target survivors, the cumulative uncommitted unit-suite diff, and each equivalence claim with its reason; it may read production code; it changes no file.
+  - It returns `approve` or `reject`. It rejects when any new assertion is brittle (pins incidental output such as formatting, ordering, or timing the spec does not require) or tautological (cannot fail for any production change). A rejection carries a critique naming each such assertion.
+  - For each equivalence claim it searches for an input that makes the original and mutated code behave differently. Found -> the claim is rejected with that input. Not found -> the survivor is confirmed equivalent for the rest of the Gate run, with a one-line reason.
+  - A run that returns no verdict counts as a rejection.
+  - Waiver cap: 3 confirmed equivalents per Gate run, global in Workflow Core. Up to 3 -> waived and listed in the Brief (R127).
+  - Over the cap -> `/pull-work` asks the Developer one question that lists every confirmed equivalent with its reason. `approve` -> all are waived, the R128 commit is made, the Gate continues, and the Brief marks them `(Developer-approved)`. `decline` -> R128's exhaustion outcome, with the over-cap equivalents in the diagnosis. With no Developer to answer (non-interactive run), `decline` applies.
+- Failure:
+  - rejection or found input -> the round fails (R128); nothing commits.
+  - over-cap `decline` -> same state as R128 exhaustion.
+- Examples:
+  - Given a first Gate run that exits `0`, when the Gate finishes, then no `mutation-reviewer` dispatch occurred.
+  - Given S08's new test asserts the full error text including a timestamp, when `Mutation Reviewer` runs, then it rejects with a critique naming that assertion and 1 retry is spent (failure).
+  - Given a claim that `i < len` -> `i != len` is equivalent and the reviewer finds `len = -1` yields different behavior, when it returns, then the claim is rejected with input `len = -1` (failure).
+  - Given 2 confirmed equivalents and an approved diff, when the Gate finishes, then the Brief lists 2 `Equivalent:` lines and no question is asked.
+  - Given 4 confirmed equivalents, when the Developer answers `decline`, then the last fix Card is `blocked`, nothing from the rounds is committed, and the tree is clean (failure).
+
 ## Quality Thresholds
 - Clean handoff -> given a clean tree at its start, `git status --porcelain` is empty when brain-storm, behavior-spec, the `planner` agent, `/work-planner`, or `/pull-work` stops, except while `/work-planner`'s Phase Review Checkpoint waits with acceptance tests awaiting approval.
 - Checkpoint cost -> a Checkpoint where the Developer names no items costs exactly 1 Developer question.
@@ -455,6 +560,9 @@
 - Context zone (observational, not a Gate) -> on a `standard`-lane Phase of up to 9 Slices, each `/work-planner` and `/pull-work` Conversation peaks at 130K context tokens or fewer, read from the Phase's Conversation Logs.
 - Touchpoint-scoped sibling-spec read -> when sibling `.workflow/specs/*.md` files yield 0 touchpoint grep hits, `behavior-spec` opens 0 sibling spec files; when hits occur, it opens only the matching section(s) rather than full-reading all sibling specs.
 - Clean-Plan closing overhead -> when a `Plan`'s final `Phase` completes with `## Carry-forward` empty, `/pull-work` sets `Next: done` in that Phase's completion commit with 0 extra `/work-planner` runs, 0 extra commits, and 0 Developer questions.
+- Clean mutation pass -> a Gate whose first gate run exits `0` makes 0 `mutation-reviewer` dispatches, 0 Developer questions about mutation, and adds at most 2 `Mutation` lines to the Brief.
+- Native logs stay off the context -> the gate script's stdout is 1 line; the full native log exists on disk at the result's `log` path after every run that reports one.
+- Bounded mutation repair -> at most 3 fix rounds and 3 `mutation-reviewer` dispatches per Gate run.
 
 ## External Constraints
 - Session and Glossary formats - owner: brain-storm.
@@ -462,7 +570,13 @@
 - Commit Message Rules - owner: conventional-commit skill.
 - The workflow runs in a git repository; commits are the handoff between stages and between Conversations - Preflight and Commits of both commands.
 - The Workflow Core is copied into target repositories without `AGENTS.md` and must not depend on it - session constraint; `onboard-project` and `agents-md` may name it per R22 but still run without it.
-- No user steps beyond existing Checkpoints - session constraint; the `/work-planner` -> `/pull-work` hand-off is a command, not a Checkpoint.
+- No user steps beyond existing Checkpoints - session constraint; the `/work-planner` -> `/pull-work` hand-off is a command, not a Checkpoint. Exceptions settled by `context-2026-12-06-0922.md`: R17's Plan-time mutation question and R129's over-cap question.
+- The `Mutation Contract` fits StrykerJS, Stryker.NET, Gremlins (Go), and `cargo-mutants` (Rust): `diff` optional, one `survived` status allowed when a tool does not split coverage - `context-2026-12-06-0922.md`.
+- The retry and waiver caps live only in Workflow Core; no per-repo override - `context-2026-12-06-0922.md`.
+- Zero runtime dependencies in Workflow Core `.mjs` files and every file copied to a Home Repo - `context-2026-12-06-0922.md`.
+- Trust boundary: gate scripts resolve only from trusted add-on roots by logical name and run without a shell; `fix` Cards edit only unit suites; `Mutation Reviewer` is read-only - `context-2026-12-06-0922.md`.
+- `Stack:` statement format - owner: home-repo-workflow R38 and `agents-md`.
+- Native mutation reports and logs - owner: each mutation tool; Workflow Core reads only the gate result.
 - Full parity across Copilot CLI and Claude Code in the copy and Home layouts (`WORKFLOW_HOME`) - `context-2026-11-29-1756.md`, `context-2026-12-02-2019.md`.
 - Only existing model tiers (Strongest, Mid, Cheap) - `context-2026-11-29-1756.md`.
 - Zero manual edits on in-flight Plans (`plan.md` and completed `phase-NN.md` files) and prior `Sessions` - `context-2026-11-29-1756.md`, `context-2026-12-02-2019.md`.
@@ -472,17 +586,22 @@
 - Copilot CLI uses its built-in `code-review` agent while Claude Code uses Workflow Core's `.github/agents/code-review.agent.md` - `home-repo-workflow-spec.md` R43.
 - Step 1 review probes run outside the locked `Oracle` and are deleted before any commit so `Tests locked` stays intact - `context-2026-12-02-2019.md`.
 - The Update Script mirrors installed files, deleting ones the source no longer ships - home-repo-workflow R36.
-- Language Add-ons (their mutation protocol and trace scripts) are out of scope - session scope.
+- Language Add-on internals (tool setup, Run Completeness rules, `Mutation Config` writes, `exit 1` repairs, trace scripts) are out of scope here; only the `Mutation Contract` they implement is specified - session scope; the add-ons belong to home-repo-workflow R45, R130-R132.
 
 ## Product Interfaces
 - `/brain-storm <idea>`, `/behavior-spec [<slug>]`, `/work-planner [<slug>] [bug: <description>]`, and `/pull-work [<slug>]` (a `bug:` argument is redirected, R93): the commands the Developer runs; behavior as specified above.
-- The `planner`, `junior-engineer`, `senior-engineer`, and `code-review` agents: dispatchable by name in both Harnesses and layouts (with Copilot CLI using its built-in `code-review` per `home-repo-workflow-spec.md` R43).
+- The `planner`, `junior-engineer`, `senior-engineer`, `code-review`, and `mutation-reviewer` agents: dispatchable by name in both Harnesses and layouts (with Copilot CLI using its built-in `code-review` per `home-repo-workflow-spec.md` R43).
+- `Mutation Config` (`mutation.workflow.json`): the file format in R126, written by mutation add-ons and by `/work-planner` (`none` only).
+- `Mutation Contract`: the add-on folder shape, gate-script invocation, exit codes, and gate result in R126, implemented by every mutation Language Add-on.
 
 ## Left To Planning
 - Location and name of the user-interaction rules file, and how skills refer to it.
 - How the plan records its reconcile point, and how the spec comparison runs.
 - How Known Failures reach the traceability command.
-- How mutation Language Add-on detection works.
+- How resolution scans the trusted roots and reads the `Mutation stack` line (R126), and which commit `/pull-work` passes as `--since`, within R126's rule.
+- The `mutation-reviewer` instruction text, model pins within the Mid tier at medium reasoning effort, and how fix-round state (claims, confirmed equivalents, spent retries) is carried between rounds.
+- Exact wording of R17's question and of the fix Card's target and critique lines.
+- Whether a gate-script run gets a time limit.
 - How acceptance tests observe skill and agent text (R16's stable markers; the companion spec's R18 shows the reword-tolerance standard).
 - Card kinds used for reconcile and defect-fix work.
 - Commit subject wording within the Message Rules, beyond the subjects pinned above.
@@ -497,6 +616,29 @@
 - How `brain-storm` and `behavior-spec` execute the touchpoint-scoped sibling-spec grep and how `work-planner` extracts later-phase persisted-shape references during its forward peek.
 
 ## Assumptions
+- R128, R129: retry cap 2 (at most 3 fix rounds) and waiver cap 3 per Gate run - Developer's answer to Q1 (start with these, adjust from use).
+- R129: over the waiver cap, one Developer question approves or declines; decline and non-interactive runs end as R128 exhaustion - Developer's answer to Q2.
+- R128: a fix round passes only when every remaining survivor is claimed or confirmed equivalent; one `mutation-reviewer` dispatch per passing round, none on failed rounds - keeps a clean `exit 0` and failed rounds free of reviewer tokens.
+- R128: diffs accumulate uncommitted across rounds and commit once after approval; exhaustion and `exit 1` revert them all - "unapproved diffs never commit" and the clean-tree handoff.
+- R128: exhaustion ends as a `blocked` fix Card handed to `/work-planner` (Revise) - reuses R99's blocked path, so a rerun of `/pull-work` never loops on the same survivors.
+- R128: mutation fix Cards are `senior`, one Card per round, dispatched once, outside R99's ladder - killing a mutant without brittle assertions and claiming equivalence need judgment; one dispatch per Card keeps R99's two-dispatch limit.
+- R128: fix Card `Files` are limited to the gate result's `unitSuites` - Workflow Core is tool-blind and learns the unit-suite paths only from the add-on.
+- R128: approved fixes commit as `test(<slug>): kill PNN mutation survivors` - a stable marker for R16 under conventional-commit's `test` type.
+- R126: `Mutation Config` file is `mutation.workflow.json` at the repo root - the Glossary places it at the root; the `.workflow.json` suffix marks it as workflow-owned and avoids colliding with tool configs such as `stryker.config.json`.
+- R126: `none` is written `{"addon": "none"}` and `args` cannot hold `--since` - one shape for both cases; Workflow Core owns `--since`.
+- R126: add-ons are identified by a `- **Mutation stack:** <id>` line in `SKILL.md` and a gate script at `scripts/mutation-gate.mjs` - calibrated from the current `stryker-*` add-ons, which already use both.
+- R126: in the copy layout the trusted root is `.github/skills/`; in the Home layout only `$WORKFLOW_HOME/.workflow-core/language-addons/` - the copy layout has no other place for add-ons, and the Home layout must not trust Project Repo content; "Project Repos hold no gate scripts" therefore means none outside a copied add-on.
+- R126: exit `2` means at least one unkilled mutant in the Phase's changed files, not a score below a threshold - survivors are fixed inside `/pull-work` and equivalents are waived by count, so no score threshold remains.
+- R126: survivor `id`s stay the same across reruns while the production file is unchanged - fix Cards never edit production code, so confirmed equivalents can be matched on rerun.
+- R126: gate-script output must not dirty the tree, and a run that does is a contract breach - the clean-handoff threshold; current add-ons already write logs under git-ignored `reports/`.
+- R126, R127: contract breaches are handled as `exit 1` with a named cause - one stop path, and the add-on skill owns repairs.
+- R127: `exit 1` keeps `Next: gate PNN` and hands off with `Continue: run /<A> in a fresh Conversation.` - the add-on skill name equals the logical add-on name; rerunning `/pull-work` after repair resumes the Gate.
+- R127: score = (killed + timeout) / (killed + timeout + survived + noCoverage), computed by Workflow Core - the formula in today's mutation protocol, kept tool-neutral.
+- R17: the question is asked in Plan mode before files are written, not bundled into Phase Review - the Session places it at Plan time, and `exit` before acceptance tests exist wastes no work.
+- R17: an invalid `Mutation Config` is handled like a missing one, and a missing `AGENTS.md` or `Stack:` statement like a mismatch - each still asks and defaults to continue, so Workflow Core runs without `AGENTS.md`.
+- R17: non-interactive runs take the default (`continue without mutation`) - the Session's default.
+- R17: legacy `unsupported for` lines count as `skipped`, and legacy command lines count as enabled but are never run - zero manual edits on in-flight Plans without running Project Repo commands.
+- R17: `senior` and `main` Cards keep `Review: required - no mutation gate` when mutation is `none` or `skipped` - carried over from the earlier R17; review is then the only check beyond the tests.
 - R122: Step 2 "far out of reach" requires strictly more than `100x` headroom between the measured real-data value and the failure limit; `100x` or less (or no measurable real data) is "within reach" and goes to Step 3 - calibrated from the P15 worked example in `.workflow/incubations/carry-forward-routing.md` (~6,600x headroom judged out of reach; ~10x headroom judged within reach).
 - R119, R120, R92-R94: waiting `Next:` values are `carry-forward` (closing holds after the final Phase) and `carry-forward PNN` (Plan-mode cross-plan baseline halt before `PNN`), routed as planning-due by `/pull-work` and to Carry-forward mode by `/work-planner` - matches `PLAN-FORMAT.md`'s existing `Next:` grammar and Glossary's `Carry-forward` term without colliding with `done` or `plan PNN`.
 - R115: multi-product `amend` `Sessions` prefix each active requirement as `` - R<n> - `<slug>`: <behavior>. Accept: <signal>. `` while single-product `Sessions` omit the prefix and retirements stay unprefixed - verified compatible with `workflow-check` R2/R3 (`structure/requirement-format` and `chain/duplicate-id`), and backticking `<slug>` exempts it from `vocabulary` and `excess` scanning.
@@ -542,7 +684,6 @@
 - R23: the Checkpoint list and phase completion as a question-free stop - taken from work-planner's existing checkpoints.
 - R22: rules content is AGENTS.md's User Interaction section; subagents never ask - the rules being moved; subagents already stop and report.
 - R22: the `AGENTS.md` ban is narrowed to an allow-list of `onboard-project` and `agents-md` - their purpose is the Project Repo's `AGENTS.md`, and skill discovery locations are imposed by the Harnesses.
-- R17: an installed add-on whose tool cannot run is left to Plan mode - Language Add-ons are out of scope.
 - R14: a Known Failure is excluded only before its owning phase; a passing one does not fail - "owning later phase" in the Glossary; debt fixed incidentally is not a defect.
 - R14: applies to the Workflow Core's Gate and trace script; Language Add-on trace scripts are out of scope - Session scope.
 - R15: partial coverage stays in the gap with a marker, and the gap reads `none` at `done` - matches PLAN-FORMAT's `R2 partial` example.
