@@ -2,7 +2,7 @@
 
 - Spec: [workflow-check-spec.md](../../specs/workflow-check-spec.md)
 - Lane: standard
-- Next: carry-forward
+- Next: done
 - Tests locked: `050d725`
 - Oracle: `.github/tools/workflow-check/tests`
 - Phase base: `050d725`
@@ -11,7 +11,7 @@
 ## Current state
 - stack: Node ES modules under `.github/tools/workflow-check/` (`R`); runtimes on the machine: node 25.9, python 3.13, dotnet 10, pwsh 7.6.
 - harness: `node --test --test-reporter=tap ".github/tools/workflow-check/tests/acceptance/*.test.mjs"` (quoted glob; a directory argument fails on Node 25) - drives the CLI via `R/tests/support/harness.mjs`; runs
-- suite baseline: green (117 tests); trace: `node R/scripts/trace.mjs <IDs>`
+- suite baseline: green (124 tests); trace: `node R/scripts/trace.mjs <IDs>`
 - mutation: unsupported for node - no mutation Language Add-on installed
 - git repository on `main`; accepted ADR: [0001](../../adr/0001-node-runtime-for-workflow-check.md)
 - in place: CLI with folder discovery, Finding formatting/sorting/summary, exit codes, Rule registry `R/src/rules/index.mjs` (folder rules, Session header and body Rules)
@@ -26,10 +26,7 @@
 - runtime: Node (zero dependencies, ES modules `.mjs`, built-in `node:test`); invoked `node .github/tools/workflow-check/bin/workflow-check.mjs [file]`; tool root `.github/tools/workflow-check/` (called `R` in cards)
 - a missing section is anchored at line 1 (the spec's "heading line" has no heading to point at)
 - Speed CPU time: a `--import` preload (`R/tests/support/cpu-time.mjs`) writes `process.cpuUsage()` user plus system at process exit to the file named by env `WFCHECK_CPU_FILE`; the same on Windows and Linux
-
-## Carry-forward
-- the Home Repo copy of `brain-storm/references/LANGUAGE-FORMAT.md` under `$WORKFLOW_HOME` was deliberately not edited in P06 (S09); it still shows the Retired line without `Retired by` until synced
-- `pull-work/scripts/card-check.mjs` matches a Card's `Files` paths literally, so a path written with the `R/` alias is reported as `outside Files`; write `Files` with repo-relative paths
+- Card `Files` are repo-relative paths: `pull-work/scripts/card-check.mjs` matches them literally, so a path written with the `R/` alias is reported as `outside Files`
 
 ## Phases
 
