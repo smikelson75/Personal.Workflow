@@ -3,9 +3,9 @@
 - Spec: [calc-repl-walkthroughs-spec.md](../../specs/calc-repl-walkthroughs-spec.md)
 - Lane: standard
 - Next: P02 S04
-- Tests locked: `bd6580e`
+- Tests locked: `19bebcf`
 - Oracle: `tests/acceptance`
-- Phase base: `bd6580e`
+- Phase base: `19bebcf`
 - Reconciled: `57ee9c9c7f565930747ff5a41a9f56e2790fcd4f`
 
 ## Current state
