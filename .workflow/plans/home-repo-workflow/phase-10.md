@@ -166,7 +166,7 @@
 - **Goal:** the source holds no `language-addons/mutation-testing/`, and each Stryker `SKILL.md` carries one own-stack `Mutation stack` line plus Setup and Repair sections in place of protocol links and Gate commands.
 - **Depends on:** S03, S05, S06
 - **Tier:** senior - condenses three protocol-bound adapters into contract-bound Setup and Repair text
-- **Review:** required - no mutation gate
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R130-13: Given the source, when each of `language-addons/csharp/stryker-dotnet/SKILL.md`, `language-addons/node-javascript/stryker-javascript/SKILL.md`, `language-addons/node-typescript/stryker-typescript/SKILL.md` is read, then it has exactly one `Mutation stack` line naming `csharp`, `node-javascript`, `node-typescript` respectively; contains `mutation.workflow.json` and `"addon": "<its folder>"`, a `## Setup` and a `## Repair` heading; and contains none of `.github/skills/`, `Mutation command`, `protocol.md`.
   - R130-14: Given the source, when `language-addons/` is listed and every file under it plus `README.md` is searched, then `mutation-testing/` is absent and 0 files contain `protocol.md` or `mutation-testing/`.

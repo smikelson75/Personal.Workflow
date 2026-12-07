@@ -2,7 +2,7 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: P10 S07
+- Next: phase review P10
 - Tests locked: `cb57f50`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `cb57f50`
@@ -57,8 +57,9 @@
 | S04 | /addon-author scaffolds a contract-conforming mutation add-on | completed |
 | S05 | StrykerJS gate scripts print one Mutation Contract result | completed |
 | S06 | Stryker.NET gate script prints one Mutation Contract result | completed |
-| S07 | Retire mutation-testing/protocol.md from add-ons and READMEs | ready |
+| S07 | Retire mutation-testing/protocol.md from add-ons and READMEs | completed |
 
 ## Carry-forward
 
 - Failing-suite hold (blocks the P10 Gate, not S07): `node --test --test-reporter=tap "tests/glossary-alignment/*.test.mjs"` fails `[R31-01]`, `[R31-02]`, `[R31-03]`, `[Q-zero-vocabulary-drift]` on the phrase "Phase Review Checkpoint" in the Day-2 bug-report example of `docs/walkthrough-{node,typescript,csharp}.md`. `calc-repl-walkthroughs` R27 (spec `57ee9c9`) requires that phrase and `glossary-alignment` R31 forbids it. Resolves when `calc-repl-walkthroughs-spec.md` moves past `57ee9c9` with R27 naming `Phase Review`, that plan's fix lands, and the command exits 0.
+- P10 Gate staging note (run after S07 completed): every other Gate step passed. 363 of 367 suite tests pass, all 24 P10 scenario IDs traced, the lock is unchanged since `cb57f50`, the cross-plan workflow-core suite has the same 32 failures at `Phase base` and HEAD, and mutation is unsupported. The only failures are the four hold tests above. Triage found no card this plan can own, because the conflict is between `calc-repl-walkthroughs` R27 and `glossary-alignment` R31 (both plans are `Next: done`). It is redirected to `/behavior-spec`. Re-run the Gate once the hold command exits 0.
