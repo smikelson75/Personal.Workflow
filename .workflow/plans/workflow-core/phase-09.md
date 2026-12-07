@@ -20,7 +20,7 @@
   - R17 `exit to set up mutation` and the non-interactive default: skill behavior with no script; tested through SKILL.md markers (S08) and through `mutation-check.mjs` writing nothing without `--record-none` (S02).
 - **Gate:**
   - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs"`
-  - traceability: `node --test --test-reporter=tap ".github/tools/workflow-core/tests/acceptance/*.test.mjs" | node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-09.md R17-11 R17-12 R17-13 R17-14 R17-15 R17-16 R17-17 R17-18 R17-19 R17-20 R17-21 R17-22 R17-23 R126-01 R126-02 R126-03 R126-04 R126-05 R126-06 R126-07 R126-08 R126-09 R126-10 R126-11 R126-12 R126-13 R126-14 R127-01 R127-02 R127-03 R127-04 R127-05 R127-06 R127-07 R127-08 R127-09 R127-10 R127-11 R126-15 R126-16 R126-17 R126-18 R126-19 R126-20 Q-native-logs-stay-off-the-context`
+  - traceability: `node --test --test-reporter=tap ".github/tools/workflow-core/tests/acceptance/*.test.mjs" | node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-09.md R17-11 R17-12 R17-13 R17-14 R17-15 R17-16 R17-17 R17-18 R17-19 R17-20 R17-21 R17-22 R17-23 R126-01 R126-02 R126-03 R126-04 R126-05 R126-06 R126-07 R126-08 R126-09 R126-10 R126-11 R126-12 R126-13 R126-14 R127-01 R127-02 R127-03 R127-04 R127-05 R127-06 R127-07 R127-08 R127-09 R127-10 R127-11 R126-15 R126-16 R126-17 R126-18 R126-19 R126-20 R126-21 Q-native-logs-stay-off-the-context`
   - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
   - mutation: unsupported for node - no mutation Language Add-on installed
 
@@ -326,4 +326,24 @@
   - The restore uses `git checkout --detach`, and the parent's index entry for an already-listed submodule is not changed.
 - **Do not:** edit `.github/tools/workflow-core/tests/**`; run `git clean`, `git reset`, or `git stash`
 - **Done when:** `node --test --test-name-pattern="R126-20" ".github/tools/workflow-core/tests/acceptance/p09-s14.test.mjs"` exits 0 and the full suite with `--test-skip-pattern="{regression-exclude}"` exits 0; targets R126-20; 1 target test runs
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S15 - mutation-run reverts changes inside a listed submodule that kept its commit
+
+- **Kind:** build
+- **Goal:** a gate run that changes files inside a clean submodule the parent already listed, without moving its commit, is stopped and those changes are reverted.
+- **Depends on:** S14
+- **Tier:** senior - destructive git revert
+- **Review:** required - destructive work: reverts files after a gate run; no mutation gate
+- **Scenarios:**
+  - R126-21: Given a submodule `sm` with a clean working tree, checked out one commit ahead of the parent's recorded commit (the parent lists ` M sm`), and a gate script that writes the untracked file `sm/out.tmp` and changes the tracked file `sm/lib.mjs` without committing, then exits 0 with a valid result, when `mutation-run.mjs` runs, then exit 1, the first line is `Mutation stopped: gate script broke the Mutation Contract - run changed the working tree`, `sm/out.tmp` is gone, `sm/lib.mjs` has its content from before the run, `sm` is at the commit it was at before the run, and `git status --porcelain` is the same as before the run (failure).
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p09-s15.test.mjs`
+- **Files:** edit `.github/skills/pull-work/scripts/mutation-run.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/mutation-run.mjs:176 - revertListedSubs compares only the submodule's commit, never its inside status; added() drops the listed path, so inside changes are neither reverted nor counted`
+- **Decisions:**
+  - Every submodule that was clean inside before the run is checked for inside changes after the run, whether or not the parent listed it. Its tracked files go back to their pre-run content and its new untracked files are deleted, the same way `revertSub` handles a submodule the parent did not list.
+  - Any such inside change makes the run count as `run changed the working tree`.
+  - Files ignored inside the submodule before the run stay on disk.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; run `git clean`, `git reset`, or `git stash`
+- **Done when:** `node --test --test-name-pattern="R126-21" ".github/tools/workflow-core/tests/acceptance/p09-s15.test.mjs"` exits 0 and the full suite with `--test-skip-pattern="{regression-exclude}"` exits 0; targets R126-21; 1 target test runs
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
