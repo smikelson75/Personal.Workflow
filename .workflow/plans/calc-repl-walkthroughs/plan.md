@@ -2,7 +2,7 @@
 
 - Spec: [calc-repl-walkthroughs-spec.md](../../specs/calc-repl-walkthroughs-spec.md)
 - Lane: standard
-- Next: blocked S06
+- Next: P02 S06
 - Tests locked: `19bebcf`
 - Oracle: `tests/acceptance`
 - Phase base: `19bebcf`
@@ -38,4 +38,4 @@
 | S03 | Widen superseded assertions in p01-s03 | completed |
 | S04 | Project setup matches the current Workflow Core | completed |
 | S05 | Part 3 Step 3 runs the /work-planner -> /pull-work loop | completed |
-| S06 | Day-2, Quick Reference, and Harness naming match the current Workflow Core | blocked |
+| S06 | Day-2, Quick Reference, and Harness naming match the current Workflow Core | ready |
