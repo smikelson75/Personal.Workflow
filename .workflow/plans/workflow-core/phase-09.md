@@ -152,7 +152,7 @@
 - **Goal:** every Mutation Contract breach stops the Gate with cause `gate script broke the Mutation Contract - <detail>`, and a run that changes the working tree is reverted.
 - **Depends on:** S05
 - **Tier:** senior - destructive git revert that must not touch pre-existing changes
-- **Review:** required - destructive work: reverts files after a gate run; no mutation gate
+- **Review:** required - test literal in product code; destructive work: reverts files after a gate run; no mutation gate
 - **Scenarios:**
   - R126-08: Given a gate script that exits 0 with one survivor, then exit 1 and the first line is exactly `Mutation stopped: gate script broke the Mutation Contract - exit 0 with survivors` (failure).
   - R126-09: Given exit 2 with `survivors: []`, then `... - exit 2 with no survivors` (failure).
