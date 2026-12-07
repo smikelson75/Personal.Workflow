@@ -2,19 +2,19 @@
 
 - Spec: [calc-repl-walkthroughs-spec.md](../../specs/calc-repl-walkthroughs-spec.md)
 - Lane: standard
-- Next: done
+- Next: plan P04
 - Tests locked: `af8cc4b`
 - Oracle: `tests/acceptance`
 - Phase base: `af8cc4b`
-- Reconciled: `57ee9c9c7f565930747ff5a41a9f56e2790fcd4f`
+- Reconciled: `8a81a233be6cc5020f8a8a3f3da6e23192126858`
 
 ## Current state
 - stack: Markdown walkthrough docs under `docs/`; acceptance tests in Node ES modules (`.mjs`, built-in `node:test`, zero dependencies) under `tests/acceptance/`, reusing `.github/tools/workflow-core/support/harness.mjs` read-only.
 - harness: `node --test --test-reporter=tap "tests/acceptance/*.test.mjs"` - drives markdown files under `docs/`; runs
 - suite baseline: green for this plan's oracle (42 walkthrough tests) and `workflow-check` (166 tests in the Gate suite); the `workflow-core` tests stay outside this plan's Gate suite (owned by the `workflow-core` plan)
 - mutation: unsupported for node - no mutation Language Add-on installed
-- in place: all three walkthroughs (`docs/walkthrough-node.md`, `docs/walkthrough-typescript.md`, `docs/walkthrough-csharp.md`) run on `calc-repl` and match the current Workflow Core: add-on-only Part 1.3 copy, `/<stryker add-on> baseline` writing `mutation.workflow.json`, an `/agents-md` Stack step, the `/work-planner calc-repl` -> `/pull-work calc-repl` loop until `Next: done`, `/work-planner calc-repl bug:` intake with the four-step evolution pass, and Harness (Copilot CLI or Claude Code) naming; covered by `tests/acceptance/p01-s01..s03.test.mjs` and `p02-s04..s06.test.mjs`; the stale-reference threshold is traced as `Q-zero-stale-workflow-core-references` (P03)
-- gap to spec: none
+- in place: all three walkthroughs (`docs/walkthrough-node.md`, `docs/walkthrough-typescript.md`, `docs/walkthrough-csharp.md`) run on `calc-repl` and match the current Workflow Core: add-on-only Part 1.3 copy, `/<stryker add-on> baseline` (stale: the add-ons take no argument) writing `mutation.workflow.json`, an `/agents-md` Stack step, the `/work-planner calc-repl` -> `/pull-work calc-repl` loop until `Next: done`, `/work-planner calc-repl bug:` intake with the four-step evolution pass, and Harness (Copilot CLI or Claude Code) naming; covered by `tests/acceptance/p01-s01..s03.test.mjs` and `p02-s04..s06.test.mjs`; the stale-reference threshold is traced as `Q-zero-stale-workflow-core-references` (P03)
+- gap to spec: R28 (Stryker setup run as `/stryker-<x>` with no argument in Part 2, the Step 3 Gate item, and the Quick Reference; the Step 3 note on the first Plan mode's mutation question), Q-zero-stale-workflow-core-references (partial: the four `... baseline` Stryker strings)
 
 ## Decisions pinned by the plan
 - acceptance tests live in `tests/acceptance/` at the repo root so `.github/` is untouched (spec External Constraint).
@@ -29,3 +29,4 @@
 | P01 | Migrate all three walkthroughs to calc-repl | completed | R24, R25, R26, R27, R28, Q-cross-stack-consistency, Q-zero-stale-featured-app-leaks, Q-powershell-copy-pasteability | [phase-01](phase-01.md) |
 | P02 | Align all three walkthroughs with the current Workflow Core | completed | R25, R26, R27, R28, Q-cross-stack-consistency, Q-zero-stale-workflow-core-references | [phase-02](phase-02.md) |
 | P03 | Trace the stale-reference threshold under its spec ID | completed | Q-zero-stale-workflow-core-references | [phase-03](phase-03.md) |
+| P04 | Run Stryker setup with no argument and explain the first Plan mode's mutation question | planned | R28, Q-zero-stale-workflow-core-references | [phase-04](phase-04.md) |
