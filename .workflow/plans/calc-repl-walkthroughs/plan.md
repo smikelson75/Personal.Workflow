@@ -2,7 +2,7 @@
 
 - Spec: [calc-repl-walkthroughs-spec.md](../../specs/calc-repl-walkthroughs-spec.md)
 - Lane: standard
-- Next: gate P03
+- Next: done
 - Tests locked: `af8cc4b`
 - Oracle: `tests/acceptance`
 - Phase base: `af8cc4b`
@@ -13,8 +13,8 @@
 - harness: `node --test --test-reporter=tap "tests/acceptance/*.test.mjs"` - drives markdown files under `docs/`; runs
 - suite baseline: green for this plan's oracle (42 walkthrough tests) and `workflow-check` (166 tests in the Gate suite); the `workflow-core` tests stay outside this plan's Gate suite (owned by the `workflow-core` plan)
 - mutation: unsupported for node - no mutation Language Add-on installed
-- in place: all three walkthroughs (`docs/walkthrough-node.md`, `docs/walkthrough-typescript.md`, `docs/walkthrough-csharp.md`) run on `calc-repl` and match the current Workflow Core: add-on-only Part 1.3 copy, `/<stryker add-on> baseline` writing `mutation.workflow.json`, an `/agents-md` Stack step, the `/work-planner calc-repl` -> `/pull-work calc-repl` loop until `Next: done`, `/work-planner calc-repl bug:` intake with the four-step evolution pass, and Harness (Copilot CLI or Claude Code) naming; covered by `tests/acceptance/p01-s01..s03.test.mjs` and `p02-s04..s06.test.mjs`
-- gap to spec: Q-zero-stale-workflow-core-references
+- in place: all three walkthroughs (`docs/walkthrough-node.md`, `docs/walkthrough-typescript.md`, `docs/walkthrough-csharp.md`) run on `calc-repl` and match the current Workflow Core: add-on-only Part 1.3 copy, `/<stryker add-on> baseline` writing `mutation.workflow.json`, an `/agents-md` Stack step, the `/work-planner calc-repl` -> `/pull-work calc-repl` loop until `Next: done`, `/work-planner calc-repl bug:` intake with the four-step evolution pass, and Harness (Copilot CLI or Claude Code) naming; covered by `tests/acceptance/p01-s01..s03.test.mjs` and `p02-s04..s06.test.mjs`; the stale-reference threshold is traced as `Q-zero-stale-workflow-core-references` (P03)
+- gap to spec: none
 
 ## Decisions pinned by the plan
 - acceptance tests live in `tests/acceptance/` at the repo root so `.github/` is untouched (spec External Constraint).
@@ -28,10 +28,4 @@
 |---|-------|--------|--------|--------|
 | P01 | Migrate all three walkthroughs to calc-repl | completed | R24, R25, R26, R27, R28, Q-cross-stack-consistency, Q-zero-stale-featured-app-leaks, Q-powershell-copy-pasteability | [phase-01](phase-01.md) |
 | P02 | Align all three walkthroughs with the current Workflow Core | completed | R25, R26, R27, R28, Q-cross-stack-consistency, Q-zero-stale-workflow-core-references | [phase-02](phase-02.md) |
-| P03 | Trace the stale-reference threshold under its spec ID | in progress | Q-zero-stale-workflow-core-references | [phase-03](phase-03.md) |
-
-## P03 slices
-
-| # | Slice | Status |
-|---|-------|--------|
-| S01 | Retag the stale-reference test with its spec ID | completed |
+| P03 | Trace the stale-reference threshold under its spec ID | completed | Q-zero-stale-workflow-core-references | [phase-03](phase-03.md) |
