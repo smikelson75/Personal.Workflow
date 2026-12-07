@@ -1,7 +1,7 @@
 # P02 - Align all three walkthroughs with the current Workflow Core
 
 - **Outcome:** `docs/walkthrough-node.md`, `docs/walkthrough-typescript.md`, and `docs/walkthrough-csharp.md` each copy only the stack's own Language Add-ons, record the stack with `/agents-md`, set up mutation through the add-on's `baseline` command, plan and build through the `/work-planner calc-repl` -> `/pull-work calc-repl` loop until `Next: done`, take Day-2 bugs through `/work-planner calc-repl bug:`, and name the Harness (Copilot CLI or Claude Code) with zero stale Workflow Core references.
-- **Covers:** R25 (Step 3 loop), R26 (Checkpoints under `/work-planner`), R27 (`/work-planner` bug intake and four-step pass), R28 (add-on-only copy, `/agents-md`, add-on mutation baseline, Harness naming, Quick Reference), Q-cross-stack-consistency (Step 3 loop, via R25-07), Q-zero-stale-workflow-core-refs
+- **Covers:** R25 (Step 3 loop), R26 (Checkpoints under `/work-planner`), R27 (`/work-planner` bug intake and four-step pass), R28 (add-on-only copy, `/agents-md`, add-on mutation baseline, Harness naming, Quick Reference), Q-cross-stack-consistency (Step 3 loop, via R25-07), Q-zero-stale-workflow-core-references
 - **Invariants:**
   - Keep each walkthrough's five-part structure (`## Simple CLI Ideas`, `## Part 1`-`## Part 4`, `## Quick Reference`), `calc-repl` zero runtime dependencies, and Windows PowerShell with backslash (`\`) paths.
   - Keep every P01-pinned prompt verbatim: the Part 3 Step 1 `/brain-storm` prompt, the Step 4 five-line here-string, the Part 4 bug description `chained subtraction like 10 - 3 - 2 returns 9 instead of 5`, and the Part 4 evolution `/brain-storm` prompt.
@@ -10,12 +10,12 @@
   - Acceptance tests live in `tests/acceptance/*.test.mjs` (`node:test`, zero dependencies) and never modify `.github/`.
 - **Harness:**
   - run: `node --test --test-reporter=tap --test-name-pattern="<regex of IDs>" "tests/acceptance/*.test.mjs"`; exclude with `--test-skip-pattern="<regex>"`
-  - tag: test title starts with `[R25-04]` or `[Q-zero-stale-workflow-core-refs]`
+  - tag: test title starts with `[R25-04]` or `[Q-zero-stale-workflow-core-references]`
   - count: the `# pass N` line of the tap output
   - assert: `^\s*assert|\btest\(`
 - **Gate:**
   - suite: `node --test "tests/acceptance/*.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs"` (excludes `workflow-core` tests: their red P10 tests belong to the `workflow-core` plan, and this plan edits only `docs/`)
-  - traceability: `node -e "import {spawnSync} from 'node:child_process'; import {writeFileSync,unlinkSync} from 'node:fs'; import {tmpdir} from 'node:os'; import {join} from 'node:path'; const f=join(tmpdir(),'calc-repl-p02.tap'); const r=spawnSync(process.execPath,['--test','--test-reporter=tap','tests/acceptance/*.test.mjs'],{encoding:'utf8'}); writeFileSync(f,r.stdout); const t=spawnSync(process.execPath,['.github/tools/workflow-core/scripts/trace.mjs','--tap',f,...process.argv.slice(1)],{stdio:'inherit'}); unlinkSync(f); process.exit(t.status??1);" R25-04 R25-05 R25-06 R25-07 R25-08 R26-04 R26-05 R26-06 R27-04 R27-05 R27-06 R27-07 R28-04 R28-05 R28-06 R28-07 R28-08 R28-09 R28-10 R28-11 Q-zero-stale-workflow-core-refs`
+  - traceability: `node -e "import {spawnSync} from 'node:child_process'; import {writeFileSync,unlinkSync} from 'node:fs'; import {tmpdir} from 'node:os'; import {join} from 'node:path'; const f=join(tmpdir(),'calc-repl-p02.tap'); const r=spawnSync(process.execPath,['--test','--test-reporter=tap','tests/acceptance/*.test.mjs'],{encoding:'utf8'}); writeFileSync(f,r.stdout); const t=spawnSync(process.execPath,['.github/tools/workflow-core/scripts/trace.mjs','--tap',f,...process.argv.slice(1)],{stdio:'inherit'}); unlinkSync(f); process.exit(t.status??1);" R25-04 R25-05 R25-06 R25-07 R25-08 R26-04 R26-05 R26-06 R27-04 R27-05 R27-06 R27-07 R28-04 R28-05 R28-06 R28-07 R28-08 R28-09 R28-10 R28-11 Q-zero-stale-workflow-core-references`
   - lock: `git diff --exit-code <Tests locked> -- tests/acceptance`
   - mutation: unsupported for node - no mutation Language Add-on installed
 
@@ -153,7 +153,7 @@
   - R28-09: the same as R28-08 for `docs/walkthrough-typescript.md`.
   - R28-10: the same as R28-08 for `docs/walkthrough-csharp.md`.
   - R28-11: Given a copy of `docs/walkthrough-node.md` whose Quick Reference plan-and-build row is only `/pull-work` with "reply `approve all` at checkpoints", when checked with the R28-08 check, then it is rejected (failure).
-  - Q-zero-stale-workflow-core-refs: Given all three walkthroughs, when scanned, then `/pull-work calc-repl bug:`, `mutation-testing`, `protocol.md`, `mutation-addon.mjs`, `Mutation command`, and `Copilot Chat` occur 0 times.
+  - Q-zero-stale-workflow-core-references: Given all three walkthroughs, when scanned, then `/pull-work calc-repl bug:`, `mutation-testing`, `protocol.md`, `mutation-addon.mjs`, `Mutation command`, and `Copilot Chat` occur 0 times.
 - **Acceptance tests:** `tests/acceptance/p02-s06.test.mjs`
 - **Files:** edit `docs/walkthrough-node.md`, `docs/walkthrough-typescript.md`, `docs/walkthrough-csharp.md`
 - **Patterns:** `docs/walkthrough-node.md:306 - Part 4 bullets`; `docs/walkthrough-node.md:330 - Quick Reference table`
@@ -163,5 +163,5 @@
   - Quick Reference: keep each file's setup rows with Where `Harness`; end with these rows in order: `| Stack statement | Harness | /agents-md |`, `| Mutation testing | Harness *(once unit tests exist)* | /<stryker add-on> baseline |`, `| Requirements | Harness *(fresh Conversation)* | /brain-storm <idea> |`, `| Behavior spec | Harness *(fresh Conversation)* | /behavior-spec calc-repl |`, `| Plan + Checkpoints | Harness *(fresh Conversation)* | /work-planner calc-repl (reply approve all at Setup-Card Approval and Phase Review) |`, `| Build + Gate | Harness *(fresh Conversation)* | /pull-work calc-repl (repeat with /work-planner calc-repl until Next: done) |`, `| Report a bug | Harness *(fresh Conversation)* | /work-planner calc-repl bug: <description> |`, with commands in backticks.
   - Replace any `Copilot Chat` or `new chat` left anywhere in the file with `your Harness` or `a fresh Conversation`.
 - **Do not:** change the pinned bug description or evolution prompt; write `/brain-storm` anywhere in Part 4 outside the evolution block; edit `tests/acceptance/**` or `.github/**`.
-- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/acceptance/*.test.mjs"` exits 0; targets R27-04, R27-05, R27-06, R27-07, R28-08, R28-09, R28-10, R28-11, Q-zero-stale-workflow-core-refs; 9 target tests run.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/acceptance/*.test.mjs"` exits 0; targets R27-04, R27-05, R27-06, R27-07, R28-08, R28-09, R28-10, R28-11, Q-zero-stale-workflow-core-references; 9 target tests run.
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts.

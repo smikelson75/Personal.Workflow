@@ -223,7 +223,7 @@ test('[R28-11] the R28 check rejects a node Quick Reference with only a combined
   assert.throws(() => checkR28([...head, ...tail].join('\n')));
 });
 
-test('[Q-zero-stale-workflow-core-refs] no walkthrough keeps a stale Workflow Core reference', () => {
+test('[Q-zero-stale-workflow-core-references] no walkthrough keeps a stale Workflow Core reference', () => {
   const stale = [
     '/pull-work calc-repl bug:',
     'mutation-testing',

@@ -2,10 +2,10 @@
 
 - Spec: [calc-repl-walkthroughs-spec.md](../../specs/calc-repl-walkthroughs-spec.md)
 - Lane: standard
-- Next: carry-forward
-- Tests locked: `19bebcf`
+- Next: gate P03
+- Tests locked: `710bfaa`
 - Oracle: `tests/acceptance`
-- Phase base: `19bebcf`
+- Phase base: `710bfaa`
 - Reconciled: `57ee9c9c7f565930747ff5a41a9f56e2790fcd4f`
 
 ## Current state
@@ -27,7 +27,11 @@
 | # | Phase | Status | Covers | Detail |
 |---|-------|--------|--------|--------|
 | P01 | Migrate all three walkthroughs to calc-repl | completed | R24, R25, R26, R27, R28, Q-cross-stack-consistency, Q-zero-stale-featured-app-leaks, Q-powershell-copy-pasteability | [phase-01](phase-01.md) |
-| P02 | Align all three walkthroughs with the current Workflow Core | completed | R25, R26, R27, R28, Q-cross-stack-consistency, Q-zero-stale-workflow-core-refs | [phase-02](phase-02.md) |
+| P02 | Align all three walkthroughs with the current Workflow Core | completed | R25, R26, R27, R28, Q-cross-stack-consistency, Q-zero-stale-workflow-core-references | [phase-02](phase-02.md) |
+| P03 | Trace the stale-reference threshold under its spec ID | in progress | Q-zero-stale-workflow-core-references | [phase-03](phase-03.md) |
 
-## Carry-forward
-- ID mismatch (closing hold from P02 completion): the spec threshold "Zero stale Workflow Core references" derives the ID `Q-zero-stale-workflow-core-references`, but the plan, P02 cards, and locked test `tests/acceptance/p02-s06.test.mjs` use `Q-zero-stale-workflow-core-refs`. The behavior is tested and passes (all six stale strings occur 0 times across the three walkthroughs); only the ID does not trace, so `plan-check` holds `Next: done`. Align the ID (spec label or test title) and close the plan.
+## P03 slices
+
+| # | Slice | Status |
+|---|-------|--------|
+| S01 | Retag the stale-reference test with its spec ID | completed |
