@@ -3,9 +3,9 @@
 - Spec: [glossary-alignment-spec.md](../../specs/glossary-alignment-spec.md)
 - Lane: standard
 - Next: gate P05
-- Tests locked: `07b6063`
+- Tests locked: `c4c447a`
 - Oracle: `tests/glossary-alignment`
-- Phase base: `07b6063`
+- Phase base: `c4c447a`
 - Reconciled: `bc044ff4a39ac1d4b36a1b9112f6fbf6601a87b9`
 
 ## Current state
