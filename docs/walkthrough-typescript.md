@@ -240,7 +240,7 @@ Start a fresh Conversation in your Harness and type:
    - Commits `docs(calc-repl): plan P01`.
 
 2. **Setup-Card Approval (if the phase needs harness setup, e.g., `tests/support/cli.ts` spawning `dist/cli.js`):**
-   - Reply in **Copilot Chat**:
+   - Reply in your **Harness**:
 
      ```text
      approve all
@@ -249,7 +249,7 @@ Start a fresh Conversation in your Harness and type:
 3. **Phase Review:**
    - Authors failing acceptance tests (`tests/acceptance/p01-s02.test.ts`, etc.) with `[R1-01]` scenario tags that spawn `node dist/cli.js` (never importing `src/`).
    - Presents cards, tests, `junior`/`senior`/`main` tiers, `Review: required` flags, and any ADR candidates in one checkpoint.
-   - Reply in **Copilot Chat**:
+   - Reply in your **Harness**:
 
      ```text
      approve all
@@ -320,18 +320,24 @@ Running `node dist\cli.js` without piped input starts an interactive session: ty
 
 ## Part 4: Day-2 Usage (Bugs & New Features)
 
-- **Report a spec bug:** in a new Copilot Chat session, run:
+**Found a bug that violates the spec?** In a fresh Conversation, run:
 
   ```text
-  /pull-work calc-repl bug: chained subtraction like 10 - 3 - 2 returns 9 instead of 5
+  /work-planner calc-repl bug: chained subtraction like 10 - 3 - 2 returns 9 instead of 5
   ```
 
-- **Add new features (unary negatives, parentheses, and `^` exponents) in one pass:**
-  1. New chat: `/brain-storm Add unary negative numbers (for example, -5 + 2 = -3), parentheses for grouping (for example, (2 + 3) * 4 = 20), and integer exponents using ^ (for example, 2 ^ 3 = 8), reporting negative exponents like 2 ^ -3 as an unsupported error and re-prompting without crashing.`
-  2. New chat: `/behavior-spec calc-repl`
-  3. New chat: `/pull-work` *(auto-reconciles the updated spec into a new phase)*
+  `/work-planner` routes to Defect mode, writes a reproducing acceptance test, and shows it at the Phase Review Checkpoint for your `approve all`. Then run `/pull-work calc-repl` in a fresh Conversation: it fixes the defect, runs the Gate, and commits.
 
-> **Note:** These three features can alternatively be split into separate smaller passes (for example, unary negatives first, then parentheses, then `^`), each running its own new-chat cycle. Smaller passes produce smaller phases that are easier to review, at the cost of more round trips.
+- **Want to add new features (unary negatives, parentheses, and `^` exponents)?** Use one combined pass, each step in a fresh Conversation:
+  1.
+     ```text
+     /brain-storm Add unary negative numbers (for example, -5 + 2 = -3), parentheses for grouping (for example, (2 + 3) * 4 = 20), and integer exponents using ^ (for example, 2 ^ 3 = 8), reporting negative exponents like 2 ^ -3 as an unsupported error and re-prompting without crashing.
+     ```
+  2. `/behavior-spec calc-repl`
+  3. `/work-planner calc-repl` *(detects the changed spec, reconciles the Plan into a new phase, and runs Phase Review)*
+  4. `/pull-work calc-repl` *(builds and gates the new phase; follow the Step 3 repeat rule until `Next: done`)*
+
+  > **Note:** You can alternatively split these three features into separate smaller passes (one brain-storm → `/behavior-spec calc-repl` → `/work-planner calc-repl` → `/pull-work calc-repl` cycle per feature) if you want smaller reviews.
 
 ---
 
@@ -340,10 +346,12 @@ Running `node dist\cli.js` without piped input starts an interactive session: ty
 | Stage | Where | Command |
 | --- | --- | --- |
 | Repo + workflow copy | PowerShell | Commands in Part 1 (`git init`, `npm init`, `Copy-Item`, initial `git commit`) |
-| TypeScript + ESLint + Prettier | Copilot Chat | `/eslint-typescript baseline` → `/conventional-commit ...` |
-| Test harness | Copilot Chat | `/vitest-typescript setup` → `/conventional-commit ...` |
-| Requirements | Copilot Chat | `/brain-storm <idea>` |
-| Behavior spec | Copilot Chat *(fresh)* | `/behavior-spec <slug>` |
-| Plan + build + gate | Copilot Chat *(fresh per phase)* | `/pull-work` (reply `approve all` at checkpoints) |
-| Mutation testing | Copilot Chat *(once unit tests exist)* | `/stryker-typescript baseline` |
-| Report a bug | Copilot Chat | `/pull-work <slug> bug: <description>` |
+| TypeScript + ESLint + Prettier | Harness | `/eslint-typescript baseline` → `/conventional-commit ...` |
+| Test harness | Harness | `/vitest-typescript setup` → `/conventional-commit ...` |
+| Stack statement | Harness | `/agents-md` |
+| Mutation testing | Harness *(once unit tests exist)* | `/<stryker add-on> baseline` |
+| Requirements | Harness *(fresh Conversation)* | `/brain-storm <idea>` |
+| Behavior spec | Harness *(fresh Conversation)* | `/behavior-spec calc-repl` |
+| Plan + Checkpoints | Harness *(fresh Conversation)* | `/work-planner calc-repl` (reply `approve all` at Setup-Card Approval and Phase Review) |
+| Build + Gate | Harness *(fresh Conversation)* | `/pull-work calc-repl` (repeat with `/work-planner calc-repl` until `Next: done`) |
+| Report a bug | Harness *(fresh Conversation)* | `/work-planner calc-repl bug: <description>` |

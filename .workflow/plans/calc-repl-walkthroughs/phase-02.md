@@ -143,7 +143,7 @@
 - **Goal:** Part 4 and the Quick Reference of all three walkthroughs take bugs through `/work-planner calc-repl bug:` and features through a four-step pass, and no walkthrough keeps a stale Workflow Core reference.
 - **Depends on:** S05
 - **Tier:** junior - replaces two sections with pinned text
-- **Review:** required - changes a Product Interface (the walkthrough docs)
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R27-04: Given `docs/walkthrough-node.md` Part 4, when inspected, then it contains `/work-planner calc-repl bug: chained subtraction like 10 - 3 - 2 returns 9 instead of 5`, says `/pull-work calc-repl` then fixes it, runs the Gate, and commits, has the four-step pass `/brain-storm` -> `/behavior-spec calc-repl` -> `/work-planner calc-repl` -> `/pull-work calc-repl` with each step in a fresh Conversation, and a split note naming `/work-planner calc-repl`.
   - R27-05: the same as R27-04 for `docs/walkthrough-typescript.md`.

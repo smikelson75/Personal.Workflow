@@ -2,7 +2,7 @@
 
 - Spec: [calc-repl-walkthroughs-spec.md](../../specs/calc-repl-walkthroughs-spec.md)
 - Lane: standard
-- Next: P02 S06
+- Next: carry-forward
 - Tests locked: `19bebcf`
 - Oracle: `tests/acceptance`
 - Phase base: `19bebcf`
@@ -11,10 +11,10 @@
 ## Current state
 - stack: Markdown walkthrough docs under `docs/`; acceptance tests in Node ES modules (`.mjs`, built-in `node:test`, zero dependencies) under `tests/acceptance/`, reusing `.github/tools/workflow-core/support/harness.mjs` read-only.
 - harness: `node --test --test-reporter=tap "tests/acceptance/*.test.mjs"` - drives markdown files under `docs/`; runs
-- suite baseline: green for this plan's oracle (21 walkthrough tests) and `workflow-check`; the 32 red `workflow-core` tests (R126-R129, Q-clean-mutation-pass, Q-bounded-mutation-repair) are `workflow-core` P10's locked tests awaiting its in-progress cards, so this plan's Gate suite excludes `.github/tools/workflow-core/tests/`
+- suite baseline: green for this plan's oracle (42 walkthrough tests) and `workflow-check` (166 tests in the Gate suite); the `workflow-core` tests stay outside this plan's Gate suite (owned by the `workflow-core` plan)
 - mutation: unsupported for node - no mutation Language Add-on installed
-- in place: all three walkthroughs (`docs/walkthrough-node.md`, `docs/walkthrough-typescript.md`, `docs/walkthrough-csharp.md`) run on `calc-repl` with shared v1 + Day-2 prompts and PowerShell verification, covered by `tests/acceptance/p01-s01.test.mjs`, `p01-s02.test.mjs`, and `p01-s03.test.mjs`; they still describe the old Workflow Core: `/pull-work` alone plans and holds Checkpoints, bug intake is `/pull-work calc-repl bug:`, Part 1.3 copies `mutation-testing`, Part 2 wires the mutation Gate by hand (`mutation-addon.mjs` tip, `dotnet stryker` example), there is no `/agents-md` Stack step, and Harness steps say `Copilot Chat` and `new chat`
-- gap to spec: R25 partial, R26 partial, R27 partial, R28 partial, Q-cross-stack-consistency partial, Q-zero-stale-workflow-core-refs
+- in place: all three walkthroughs (`docs/walkthrough-node.md`, `docs/walkthrough-typescript.md`, `docs/walkthrough-csharp.md`) run on `calc-repl` and match the current Workflow Core: add-on-only Part 1.3 copy, `/<stryker add-on> baseline` writing `mutation.workflow.json`, an `/agents-md` Stack step, the `/work-planner calc-repl` -> `/pull-work calc-repl` loop until `Next: done`, `/work-planner calc-repl bug:` intake with the four-step evolution pass, and Harness (Copilot CLI or Claude Code) naming; covered by `tests/acceptance/p01-s01..s03.test.mjs` and `p02-s04..s06.test.mjs`
+- gap to spec: Q-zero-stale-workflow-core-references
 
 ## Decisions pinned by the plan
 - acceptance tests live in `tests/acceptance/` at the repo root so `.github/` is untouched (spec External Constraint).
@@ -27,15 +27,7 @@
 | # | Phase | Status | Covers | Detail |
 |---|-------|--------|--------|--------|
 | P01 | Migrate all three walkthroughs to calc-repl | completed | R24, R25, R26, R27, R28, Q-cross-stack-consistency, Q-zero-stale-featured-app-leaks, Q-powershell-copy-pasteability | [phase-01](phase-01.md) |
-| P02 | Align all three walkthroughs with the current Workflow Core | in progress | R25, R26, R27, R28, Q-cross-stack-consistency, Q-zero-stale-workflow-core-refs | [phase-02](phase-02.md) |
+| P02 | Align all three walkthroughs with the current Workflow Core | completed | R25, R26, R27, R28, Q-cross-stack-consistency, Q-zero-stale-workflow-core-refs | [phase-02](phase-02.md) |
 
-## P02 slices
-
-| # | Slice | Status |
-|---|-------|--------|
-| S01 | Widen superseded assertions in p01-s01 | completed |
-| S02 | Widen superseded assertions in p01-s02 | completed |
-| S03 | Widen superseded assertions in p01-s03 | completed |
-| S04 | Project setup matches the current Workflow Core | completed |
-| S05 | Part 3 Step 3 runs the /work-planner -> /pull-work loop | completed |
-| S06 | Day-2, Quick Reference, and Harness naming match the current Workflow Core | ready |
+## Carry-forward
+- ID mismatch (closing hold from P02 completion): the spec threshold "Zero stale Workflow Core references" derives the ID `Q-zero-stale-workflow-core-references`, but the plan, P02 cards, and locked test `tests/acceptance/p02-s06.test.mjs` use `Q-zero-stale-workflow-core-refs`. The behavior is tested and passes (all six stale strings occur 0 times across the three walkthroughs); only the ID does not trace, so `plan-check` holds `Next: done`. Align the ID (spec label or test title) and close the plan.
