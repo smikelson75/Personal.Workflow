@@ -2,10 +2,10 @@
 
 - Spec: [calc-repl-walkthroughs-spec.md](../../specs/calc-repl-walkthroughs-spec.md)
 - Lane: standard
-- Next: phase review P04
-- Tests locked: `af8cc4b`
+- Next: P04 S02
+- Tests locked: `a99f9f9`
 - Oracle: `tests/acceptance`
-- Phase base: `af8cc4b`
+- Phase base: `a99f9f9`
 - Reconciled: `8a81a233be6cc5020f8a8a3f3da6e23192126858`
 
 ## Current state
@@ -29,4 +29,12 @@
 | P01 | Migrate all three walkthroughs to calc-repl | completed | R24, R25, R26, R27, R28, Q-cross-stack-consistency, Q-zero-stale-featured-app-leaks, Q-powershell-copy-pasteability | [phase-01](phase-01.md) |
 | P02 | Align all three walkthroughs with the current Workflow Core | completed | R25, R26, R27, R28, Q-cross-stack-consistency, Q-zero-stale-workflow-core-references | [phase-02](phase-02.md) |
 | P03 | Trace the stale-reference threshold under its spec ID | completed | Q-zero-stale-workflow-core-references | [phase-03](phase-03.md) |
-| P04 | Run Stryker setup with no argument and explain the first Plan mode's mutation question | planned | R28, Q-zero-stale-workflow-core-references | [phase-04](phase-04.md) |
+| P04 | Run Stryker setup with no argument and explain the first Plan mode's mutation question | in progress | R28, Q-zero-stale-workflow-core-references | [phase-04](phase-04.md) |
+
+## P04 slices
+
+| # | Slice | Status |
+|---|-------|--------|
+| S01 | Widen the locked Stryker command check in p02-s04 | completed |
+| S02 | Stryker setup runs with no argument | ready |
+| S03 | Step 3 explains the first Plan mode's mutation question | ready |
