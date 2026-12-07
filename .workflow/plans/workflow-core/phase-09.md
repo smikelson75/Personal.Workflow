@@ -178,7 +178,7 @@
 - **Goal:** `/pull-work`'s Gate step 4 runs `mutation-run.mjs`, prints its lines in the Brief, and acts on exit 0, 1, and 2.
 - **Depends on:** S01, S04
 - **Tier:** junior - text rewrite with pinned lines
-- **Review:** none
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R127-11: Given `.github/skills/pull-work/SKILL.md`, then exactly one line starts `4. mutation:` and contains `node .github/skills/pull-work/scripts/mutation-run.mjs <slug> <PNN>`; no line contains `unsupported for <stack>`; lines start `- **Mutation exit 0:**`, `- **Mutation exit 1:**` (containing `Next: gate PNN`, `mutation.workflow.json`, and `Continue:`), and `- **Mutation exit 2:**` (containing `Next: triage PNN`).
 - **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p09-s07.test.mjs`
