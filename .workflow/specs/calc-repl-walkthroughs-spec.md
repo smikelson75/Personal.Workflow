@@ -64,7 +64,7 @@
 ### R27 - Part 4 Day-2 bug report and combined evolution pass
 - Rules:
   - Part 4 in all three walkthroughs includes:
-    1. A `calc-repl` Day-2 bug-report example entered as `/work-planner calc-repl bug: <description>` in a fresh Conversation, for a concrete v1 defect that uses only v1 operators: `/work-planner calc-repl bug: chained subtraction like 10 - 3 - 2 returns 9 instead of 5`. The example states that `/work-planner` writes a reproducing acceptance test, shows it at the Phase Review Checkpoint, and that `/pull-work calc-repl` in a fresh Conversation then fixes it, runs the Gate, and commits.
+    1. A `calc-repl` Day-2 bug-report example entered as `/work-planner calc-repl bug: <description>` in a fresh Conversation, for a concrete v1 defect that uses only v1 operators: `/work-planner calc-repl bug: chained subtraction like 10 - 3 - 2 returns 9 instead of 5`. The example states that `/work-planner` writes a reproducing acceptance test, shows it at Phase Review, and that `/pull-work calc-repl` in a fresh Conversation then fixes it, runs the Gate, and commits.
     2. One combined Day-2 evolution pass shown as four steps, each in a fresh Conversation: `/brain-storm ...` -> `/behavior-spec calc-repl` -> `/work-planner calc-repl` -> `/pull-work calc-repl`. Its `/brain-storm` prompt adds all three features together:
        - unary negative numbers (e.g., `-5 + 2 = -3`)
        - parentheses for grouping (e.g., `(2 + 3) * 4 = 20`)
