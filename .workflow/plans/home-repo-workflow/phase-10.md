@@ -68,7 +68,7 @@
 - **Goal:** the Launch Script copies only `language-addons/<id>/<skill>/` folders for named stack IDs into the session plugin and never copies `mutation-testing/` or any other shared folder.
 - **Depends on:** S01
 - **Tier:** junior - deletes one pinned branch of existing code
-- **Review:** none
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R38-19: Given a Home Repo whose `language-addons/node-javascript/` holds `eslint-javascript`, `stryker-javascript`, `vitest-javascript` and whose `language-addons/mutation-testing/protocol.md` exists and is linked from `stryker-javascript/SKILL.md`, when `launch claude` runs in a repo with `Stack: node-javascript`, then `Language Add-on: node-javascript (eslint-javascript, stryker-javascript, vitest-javascript)` prints and the session plugin's `skills/` holds exactly those three folders.
   - R38-20: Given the same Home Repo, when `launch copilot` runs in a repo with `Stack: powershell`, then the `available:` list in the warning does not contain `mutation-testing`.
@@ -158,6 +158,7 @@
 - **Do not:** edit `tests/home-repo-workflow/**`, either JS/TS gate script, or `SKILL.md`; import any package.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/home-repo-workflow/*.test.mjs"` exits 0; targets R130-09 to R130-12; 4 target tests run
 - **Stop and report if:** a file outside `Files` must change; same failure after 3 attempts.
+- **Outcome:** beyond the Decisions, an in-scope file missing from the report's `files` counts as "requested file matched nothing". This assumes real Stryker.NET reports list zero-mutant files (unverified, no real tool run); if not, an interface-only change fails the Gate. Review checks this.
 
 ## S07 - Retire mutation-testing/protocol.md from add-ons and READMEs
 
@@ -180,3 +181,9 @@
 - **Do not:** edit `tests/home-repo-workflow/**`, any `scripts/mutation-gate.mjs`, `home/launch.mjs`, `scripts/update-home.mjs`, or `.github/**`.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/home-repo-workflow/*.test.mjs"` exits 0; targets R130-13, R130-14, R130-15; 3 target tests run
 - **Stop and report if:** a file outside `Files` must change; a test outside this card asserts the protocol file exists; same failure after 3 attempts.
+- **Diagnosis:**
+  - Stopped: `junior-engineer`, then `senior-engineer`, both before any edit, on "a test outside this card asserts the protocol file exists".
+  - Cause: `tests/glossary-alignment/p01-s01.test.mjs:28` lists `mutation-testing/protocol.md` in `EXPECTED_ADDON_FILES`, and `[R30-01]` asserts each entry exists. It contradicts `[R130-14]`, so no edit inside `Files` satisfies both. The test is in this phase's Gate suite but outside the card's `Done when` glob, so it needs an approved `test-fix` with `Scope: assertion`.
+  - Also outside `Files`, breaks on deletion: `.github/skills/onboard-project/SKILL.md:103` links the protocol (workflow-core owns that folder); `docs/walkthrough-{node,typescript,csharp}.md` copy and link it; `docs/phase-gate/README.md`, `docs/phase-gate/04-mutation-testing.md`, and `docs/research/mutation-testing-changes.md` link it. `tests/acceptance/p01-s0{1,2,3}.test.mjs` require the text `mutation-testing` in the walkthroughs, so editing the walkthroughs can need the same approval.
+  - Gap in Decisions: all three Stryker `SKILL.md` files also describe behavior S05 and S06 removed (`--mutate`, `mutation: skipped`, `break`-based exit codes, HTML report, "the protocol's survivor rules"). The pinned deletions do not cover all of these lines.
+  - State at block: Gate suite 344/346; only `[R130-13]` and `[R130-14]` fail.

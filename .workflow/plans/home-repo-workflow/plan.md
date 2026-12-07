@@ -2,7 +2,7 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: P10 S03, S04, S05
+- Next: blocked S07
 - Tests locked: `cb57f50`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `cb57f50`
@@ -53,8 +53,8 @@
 |---|-------|--------|
 | S01 | Retarget [R38-16] to self-contained add-ons | completed |
 | S02 | Retarget [R45-03] to a contract-conforming mutation role | completed |
-| S03 | Launch Script exposes only the named stacks' own skill folders | ready |
-| S04 | /addon-author scaffolds a contract-conforming mutation add-on | ready |
-| S05 | StrykerJS gate scripts print one Mutation Contract result | ready |
-| S06 | Stryker.NET gate script prints one Mutation Contract result | ready |
-| S07 | Retire mutation-testing/protocol.md from add-ons and READMEs | ready |
+in progress |
+in progress |
+in progress |
+| S06 | Stryker.NET gate script prints one Mutation Contract result | completed |
+| S07 | Retire mutation-testing/protocol.md from add-ons and READMEs | blocked |
