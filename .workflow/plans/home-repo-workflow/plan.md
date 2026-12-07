@@ -2,17 +2,18 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: plan P11
-- Tests locked: `08de59e`
+- Next: P11 S01, S03
+- Tests locked: `643c7c5`
 - Oracle: `tests/home-repo-workflow`
-- Phase base: `cb57f50`
+- Phase base: `643c7c5`
 - Reconciled: `88a7992ea8605ebc3882f808d2ea55915ba6ee7c`
 
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies, ADR 0001); the product is Workflow Core under `.github/`, `language-addons/`, `README.md`, and small Node scripts.
 - harness: `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs"` - drives scripts through `.github/tools/workflow-core/support/harness.mjs` (`tempRepo().run`) and reads files through its `read`/`lines`; runs
-- suite baseline: `tests/home-repo-workflow` green (152/152); workflow-core's own suite fails only its P10 locked tests (in progress, failing by design), which this plan's Gate runs as a no-new-failure cross-plan check
-- mutation add-ons today: the three Stryker add-ons ship `scripts/mutation-gate.mjs` that print human text and exit 2 on `thresholds.break`; their `Mutation stack` lines list aliases; `SKILL.md`s link `language-addons/mutation-testing/protocol.md`; `home/launch.mjs` copies `mutation-testing/` when a loaded skill links it; `scaffold.mjs` writes the protocol link and a `Mutation command` line
+- suite baseline: `tests/home-repo-workflow` green (183/183); workflow-core's own suite fails only its P10 locked tests (in progress, failing by design), which this plan's Gate runs as a no-new-failure cross-plan check
+- mutation add-ons today: `stryker-dotnet`, `stryker-javascript`, `stryker-typescript` each carry one `Mutation stack` line and a gate script printing one `Mutation Contract` result line (P10); no `node-esm` add-on and no `mutation-reviewer` agent exist yet (workflow-core P10 S08 adds the agent)
+- Update Script install set: `walk` skips folders `tests`, `node_modules`, `.git` at any depth and no file names; no import check; every shipped `.mjs` under the walked roots imports only `node:` and relative specifiers
 - mutation: unsupported for node - no mutation Language Add-on installed
 - in place: locked-tests guard `.github/hooks/scripts/guard-locked-tests.mjs` finds the repository from the edited file (on-disk spelling) and denies with top-level and `hookSpecificOutput` fields; registered for Copilot CLI (`.github/hooks/locked-tests.json`) and Claude Code (`.claude/settings.json`, command `node .github/hooks/scripts/guard-locked-tests.mjs`, no matcher); `README.md` copy steps install both and note the trusted-folder rule; live-probed in both Harnesses (copy layout); Update Script `scripts/update-home.mjs` (install map, `manifest.json` under `git rev-parse --git-path personal-workflow`, `.git/info/exclude` managed block, no network); Launch Script `home/launch.mjs` + `home/launch.cmd` (session plugin `workflow-stack` with add-on skills and the guard hook, passed via `--add-dir`/`--plugin-dir`); Home layout parity (P04): the Launch Script sets `WORKFLOW_HOME`; seven skills and `planner` carry a `Core paths:` line mapping `.github/...` to the Home install (ADR 0002); all seven agents (`coder`, `planner`, `repo-scout`, `test-author`, `test-reviewer`, `code-review`, and skill-review's `skill-reviewer`) list Copilot and Claude Code tool names and install to `.claude/agents/`; README copy block also fills `.claude\skills` and `.claude\agents` (Claude Code sees only `.claude/`); live-probed in Home layout: Claude Code dispatches `repo-scout` and `code-review` by name
 - Claude Code agent pins (R48-R51): installed file contents are tested. Live probe `node scripts/probe-agent-pins.mjs [agent ...]` (Claude Code 2.1.332, Copilot CLI 1.0.116): Claude Code ran `repo-scout` on `claude-haiku-5-5` and `planner` on `claude-opus-5-5` (pinned models match); Copilot CLI switched to its first listed model (`Claude Haiku 5.5 (low)`, `Claude Opus 5.5 (high)`, effort shown). Not verifiable headless: Claude Code reports no effort in `-p` stream-json init, so `/tasks` effort display and per-agent effort being honored remain unprobed (accepted risk).
@@ -28,6 +29,7 @@
 - R48, R50, R51 tests (`p06-s0*.test.mjs`) build synthetic agents in temp repos; the spec's `coder` -> `junior-engineer` example rename changes no expectation, so they stay as locked.
 - Every Stryker gate script maps its report the same way (P10 S05): `unitSuites` from the unit folder, survivor `id` `<file>#<tool mutant id>`, R130's cause order, log under `reports/mutation/`; P12's `stryker-node-esm` reuses that mapping with R131's import-graph scope.
 - P10 lands its locked tests on `main` only after workflow-core P10 gates, because workflow-core's P10 Gate suite globs `tests/home-repo-workflow/*.test.mjs`.
+- The source's `tests/` folders stay uninstalled at every depth, including `.github/tools/*/tests/` (they do not ship today; spec R132's assumption that they do is stale and changes no rule).
 - `coder.agent.md` is deleted by workflow-core P07, not this plan; `[R43-03]` derives its expected install listing from the source `.github/agents/`, so it passes before and after that deletion.
 
 ## Phases
@@ -44,5 +46,13 @@
 | P08 | R43 roster names junior-engineer and senior-engineer | completed | R43 (roster change; restores R43-03) | [phase-08](phase-08.md) |
 | P09 | Restore [R42-05] fixture and [R47-03] wf short command | completed | R42, R47 (restores R42-05, R47-03) | [phase-09](phase-09.md) |
 | P10 | Stryker add-ons and /addon-author implement the Mutation Contract; protocol.md retired | completed | R130, R45 (mutation role, failure categories), R38 (self-contained add-ons) | [phase-10](phase-10.md) |
-| P11 | Update Script installs only runtime files and rejects package imports | planned | R132, R36 (`third-party-import`) | |
+| P11 | Update Script installs only runtime files and rejects package imports | in progress | R132, R36 (`third-party-import`) | [phase-11](phase-11.md) |
 | P12 | node-esm stack gates Personal.Workflow's own .mjs files | planned | R131, R39 (`available:` list) | |
+
+## P11 slices
+
+| # | Slice | Status |
+|---|-------|--------|
+| S01 | Update Script skips the dev setup at any depth | ready |
+| S02 | Update Script rejects package imports before any write | ready |
+| S03 | mutation-reviewer installs with its Claude and Copilot pins | ready |
