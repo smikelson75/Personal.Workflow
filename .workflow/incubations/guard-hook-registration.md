@@ -1,6 +1,6 @@
 # Incubation - Locked-Tests Guard Hook Registration Across Harnesses
 
-Status: graduated
+Status: dropped
 Started: 2026-12-06
 Updated: 2026-12-06
 
@@ -78,17 +78,7 @@ Updated: 2026-12-06
 ## Open Threads
 - none
 
-## Graduation Framing
-- **Distilled idea:** the locked-tests guard must run exactly once, from the right copy, in every Harness. In Home-layout sessions that is the Home Repo copy through the Launch Script plugin. In copy layout it is the repo copy, anchored so it survives a `cd`.
-- **Keep:**
-  - A1: Personal.Workflow keeps its shipped copy-layout hook files where no Harness auto-loads them.
-  - A2: copy layout registers the guard once, in `.claude/settings.json` (read by both Harnesses), with a command that reads `CLAUDE_PROJECT_DIR` as an env var and falls back to the cwd. The `node -e` one-liner is proven.
-  - A2b: remove `.github/hooks/locked-tests.json` and its fail-open fallback.
-  - The shared guard script and its two-format output stay as they are.
-- **Reject:** the `${CLAUDE_PROJECT_DIR}` placeholder; `--setting-sources`; Copilot `disabledHooks`/`disableAllHooks`; a tool matcher (for now); moving all Workflow Core source.
-- **Questions for brain-storm:**
-  - Where the shipped copy-layout files live in Personal.Workflow, and how install/sync and README copy steps change.
-  - How R35 is rewritten (R35-15..18 pin the current path and file).
-  - Whether to add a Harness-onboarding checklist (session package, anchor, deny-format probe), or defer it until a third Harness is chosen.
-- **Separate thread, not this item:** skills and agents load from Personal.Workflow `.github/` instead of the Home Repo during dogfooding.
-- Handoff: `/brain-storm from .workflow/incubations/guard-hook-registration.md`
+## Why Dropped
+- **Absorbed into `.workflow/incubations/workflow-core-source.md` (graduated 2026-12-06):** Moving all `Workflow Core` assets out of `.github/` and `.claude/` into a Harness-neutral core directory completely absorbs A1, and folding A2 and A2b (single copy-layout `.claude/settings.json` with the proven `node -e` one-liner; dropping `.github/hooks/locked-tests.json` and its fail-open fallback) into that move avoids migrating `locked-tests.json` only to delete it and avoids editing `README.md` copy steps and R35 tests twice.
+- **Active handoff:** `/brain-storm from .workflow/incubations/workflow-core-source.md`
+- **When to reconsider standalone:** Only if the full `Workflow Core` source move is cancelled or indefinitely deferred and the live Claude Code hook popup needs a hook-only fix on its own.
