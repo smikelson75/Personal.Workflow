@@ -136,15 +136,15 @@ Commit the harness setup in your **Harness**:
 
 ### 2.3 Configure StrykerJS (Mutation Testing)
 
-Per [stryker-javascript/SKILL.md](../language-addons/node-javascript/stryker-javascript/SKILL.md), **wait to run `/stryker-javascript baseline` until at least one unit test exists** (during or right after Phase 1 setup). Running it before any unit tests exist will stop with *"no unit tests"*.
+Per [stryker-javascript/SKILL.md](../language-addons/node-javascript/stryker-javascript/SKILL.md), **wait to run `/stryker-javascript` until at least one unit test exists** (during or right after Phase 1 setup). Running it before any unit tests exist will stop with *"no unit tests"*.
 
 Once your first unit test exists, run in your **Harness** (use Anthropic Sonnet 5.5 with medium effort):
 
 ```text
-/stryker-javascript baseline
+/stryker-javascript
 ```
 
-It installs `@stryker-mutator/core` and `@stryker-mutator/vitest-runner`, confirms measure-only thresholds (`high: 80`, `low: 60`, `break: null`), and creates `stryker.config.json` pointing `vitest.configFile` at `vitest.unit.config.js`. It also writes the Mutation Config `mutation.workflow.json` at the repository root. The Gate in `/pull-work` reads `mutation.workflow.json` to run mutation testing, so you wire no mutation command by hand.
+It installs `@stryker-mutator/core` and `@stryker-mutator/vitest-runner` and creates `stryker.config.json` pointing `vitest.configFile` at `vitest.unit.config.js`. It also writes the Mutation Config `mutation.workflow.json` at the repository root. The Gate in `/pull-work` reads `mutation.workflow.json` to run mutation testing, so you wire no mutation command by hand.
 
 ### 2.4 Record the Stack in AGENTS.md (/agents-md)
 
@@ -231,6 +231,7 @@ Start a fresh Conversation in your Harness and type:
 
 1. **Plan Mode (automatic):**
    - Reads the `Stack:` line in `AGENTS.md`, then dispatches `repo-scout` to inspect your repo (`package.json`, Vitest config, ESLint config).
+   - On the first plan no Mutation Config exists yet, so Plan mode prints `warning: mutation: no Mutation Config at mutation.workflow.json` and asks one question: pick `continue without mutation (default)`. Mutation gating starts at the next Plan mode after `/stryker-javascript` (Part 2.3) has written `mutation.workflow.json`.
    - Creates `.workflow/plans/calc-repl/plan.md` and `.workflow/plans/calc-repl/phase-01.md` with thin vertical Slices and their Cards (`S01`, `S02`, …).
    - Commits `docs(calc-repl): plan P01`.
 
@@ -275,7 +276,7 @@ Start a fresh Conversation and type:
      1. **Suite:** `npm run lint && npm run format:check && npx vitest run`
      2. **Traceability:** `node .github/skills/vitest-javascript/scripts/trace.mjs <scenario-IDs>` (from [trace.mjs](../language-addons/node-javascript/vitest-javascript/scripts/trace.mjs))
      3. **Lock check:** `git diff --exit-code <Tests locked> -- tests/acceptance`
-     4. **Mutation:** runs the add-on named in `mutation.workflow.json` (skipped until `/stryker-javascript baseline` has written it)
+     4. **Mutation:** runs the add-on named in `mutation.workflow.json` (skipped until `/stryker-javascript` has written it)
    - Runs the `code-review` agent once on any cards marked `Review: required`.
    - Marks Phase 1 `completed`.
 
@@ -343,7 +344,7 @@ Expected output: `14`, `3`, a divide-by-zero error, an invalid-expression error 
 | Linting & formatting | Harness | `/eslint-javascript baseline` → `/conventional-commit ...` |
 | Test harness | Harness | `/vitest-javascript setup` → `/conventional-commit ...` |
 | Stack statement | Harness | `/agents-md` |
-| Mutation testing | Harness *(once unit tests exist)* | `/<stryker add-on> baseline` |
+| Mutation testing | Harness *(once unit tests exist)* | `/<stryker add-on>` |
 | Requirements | Harness *(fresh Conversation)* | `/brain-storm <idea>` |
 | Behavior spec | Harness *(fresh Conversation)* | `/behavior-spec calc-repl` |
 | Plan + Checkpoints | Harness *(fresh Conversation)* | `/work-planner calc-repl` (reply `approve all` at Setup-Card Approval and Phase Review) |

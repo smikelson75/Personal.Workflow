@@ -44,7 +44,7 @@
 - **Goal:** every Stryker command in all three walkthroughs is the add-on name with no argument, and the setup description makes no threshold claim.
 - **Depends on:** S01
 - **Tier:** junior - literal replacements in three files, every string pinned below
-- **Review:** required - changes a Product Interface (the walkthrough docs)
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R28-12: Given `docs/walkthrough-node.md`, when inspected, then Part 2's Stryker subsection has a `text` block whose only command line is `/stryker-javascript`; the Quick Reference row whose first cell is `Mutation testing` has the command cell `` `/<stryker add-on>` ``; and the file holds 0 occurrences of `stryker-javascript baseline`, `stryker-typescript baseline`, `stryker-dotnet baseline`, and `<stryker add-on> baseline`, while `/eslint-javascript baseline` still appears.
   - R28-13: the same as R28-12 for `docs/walkthrough-typescript.md` with `/stryker-typescript` and `/eslint-typescript baseline`.

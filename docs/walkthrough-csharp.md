@@ -143,15 +143,15 @@ Commit the code-style setup in your **Harness**:
 
 ### 2.2 Configure Stryker.NET (Mutation Testing)
 
-Per [stryker-dotnet/SKILL.md](../language-addons/csharp/stryker-dotnet/SKILL.md), **wait to run `/stryker-dotnet baseline` until `CalcRepl.UnitTests` has at least one real unit test covering `CalcRepl.Core`** (during or right after Phase 1 setup).
+Per [stryker-dotnet/SKILL.md](../language-addons/csharp/stryker-dotnet/SKILL.md), **wait to run `/stryker-dotnet` until `CalcRepl.UnitTests` has at least one real unit test covering `CalcRepl.Core`** (during or right after Phase 1 setup).
 
 Once your first unit test exists, run in your **Harness** (use Anthropic Sonnet 5.5 with medium effort):
 
 ```text
-/stryker-dotnet baseline
+/stryker-dotnet
 ```
 
-It confirms measure-only thresholds (`high: 80`, `low: 60`, `break: 0`) and writes `stryker-config.json` at the repository root targeting `CalcRepl.Core.csproj`. Stryker.NET mutates `CalcRepl.Core` using `CalcRepl.UnitTests` only, never `CalcRepl.AcceptanceTests`.
+It writes `stryker-config.json` at the repository root targeting `CalcRepl.Core.csproj`. Stryker.NET mutates `CalcRepl.Core` using `CalcRepl.UnitTests` only, never `CalcRepl.AcceptanceTests`.
 
 It also writes the Mutation Config `mutation.workflow.json` at the repository root. The Gate in `/pull-work` reads `mutation.workflow.json` to run mutation testing, so you wire no mutation command by hand.
 
@@ -238,6 +238,7 @@ Start a fresh Conversation in your Harness and type:
 
 1. **Plan Mode (automatic):**
    - Reads the `Stack:` line in `AGENTS.md`, then `repo-scout` surveys `CalcRepl.sln`, `Directory.Build.props`, `src\`, and `tests\`.
+   - On the first plan no Mutation Config exists yet, so Plan mode prints `warning: mutation: no Mutation Config at mutation.workflow.json` and asks one question: pick `continue without mutation (default)`. Mutation gating starts at the next Plan mode after `/stryker-dotnet` (Part 2.2) has written `mutation.workflow.json`.
    - Creates `.workflow/plans/calc-repl/plan.md` and `.workflow/plans/calc-repl/phase-01.md`.
    - Sets up the .NET test harness conventions (for example, xUnit `[Fact(DisplayName = "[R1-01] ...")]` with `dotnet test --filter "DisplayName~[R1-01]"` and `dotnet build -c Release && dotnet format --verify-no-changes && dotnet test -c Release` in the phase Gate).
    - Commits `docs(calc-repl): plan P01`.
@@ -279,7 +280,7 @@ Start a fresh Conversation and type:
      1. **Suite & Style:** `dotnet build -c Release && dotnet format --verify-no-changes && dotnet test -c Release`
      2. **Traceability:** verifies every owned scenario ID has a passing tagged test
      3. **Lock check:** `git diff --exit-code <Tests locked> -- tests/CalcRepl.AcceptanceTests`
-     4. **Mutation:** runs the add-on named in `mutation.workflow.json` (skipped until `/stryker-dotnet baseline` has written it)
+     4. **Mutation:** runs the add-on named in `mutation.workflow.json` (skipped until `/stryker-dotnet` has written it)
    - Runs `code-review` once on `Review: required` cards and completes the phase.
 
 It stops with a Phase completion brief.
@@ -346,7 +347,7 @@ Running `dotnet run --project src\CalcRepl.Cli -c Release` without piped input s
 | Solution + workflow copy | PowerShell | Commands in Part 1 (`git init`, `dotnet new`, `Copy-Item`, initial `git commit`) |
 | Code style & analyzers | Harness | `/dotnet-editorconfig baseline` → `/conventional-commit ...` |
 | Stack statement | Harness | `/agents-md` |
-| Mutation testing | Harness *(once unit tests exist)* | `/<stryker add-on> baseline` |
+| Mutation testing | Harness *(once unit tests exist)* | `/<stryker add-on>` |
 | Requirements | Harness *(fresh Conversation)* | `/brain-storm <idea>` |
 | Behavior spec | Harness *(fresh Conversation)* | `/behavior-spec calc-repl` |
 | Plan + Checkpoints | Harness *(fresh Conversation)* | `/work-planner calc-repl` (reply `approve all` at Setup-Card Approval and Phase Review) |

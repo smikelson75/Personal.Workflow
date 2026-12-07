@@ -143,15 +143,15 @@ Commit the harness setup in your **Harness**:
 
 ### 2.3 Configure StrykerJS with the TypeScript Checker
 
-Per [stryker-typescript/SKILL.md](../language-addons/node-typescript/stryker-typescript/SKILL.md), **wait to run `/stryker-typescript baseline` until at least one unit test exists** (during or right after Phase 1 setup).
+Per [stryker-typescript/SKILL.md](../language-addons/node-typescript/stryker-typescript/SKILL.md), **wait to run `/stryker-typescript` until at least one unit test exists** (during or right after Phase 1 setup).
 
 Once your first unit test exists and `npm run typecheck` passes, run in your **Harness**:
 
 ```text
-/stryker-typescript baseline
+/stryker-typescript
 ```
 
-It installs `@stryker-mutator/core`, `@stryker-mutator/vitest-runner`, and `@stryker-mutator/typescript-checker`, confirms measure-only thresholds (`high: 80`, `low: 60`, `break: null`), and creates `stryker.config.json` with `"checkers": ["typescript"]`, `"tsconfigFile": "tsconfig.json"`, and `"vitest": { "configFile": "vitest.unit.config.ts" }`. It also writes the Mutation Config `mutation.workflow.json` at the repository root. The Gate in `/pull-work` reads `mutation.workflow.json` to run mutation testing, so you wire no mutation command by hand.
+It installs `@stryker-mutator/core`, `@stryker-mutator/vitest-runner`, and `@stryker-mutator/typescript-checker`, and creates `stryker.config.json` with `"checkers": ["typescript"]`, `"tsconfigFile": "tsconfig.json"`, and `"vitest": { "configFile": "vitest.unit.config.ts" }`. It also writes the Mutation Config `mutation.workflow.json` at the repository root. The Gate in `/pull-work` reads `mutation.workflow.json` to run mutation testing, so you wire no mutation command by hand.
 
 ### 2.4 Record the Stack in AGENTS.md (/agents-md)
 
@@ -236,6 +236,7 @@ Start a fresh Conversation in your Harness and type:
 
 1. **Plan Mode (automatic):**
    - Reads the `Stack:` line in `AGENTS.md`, then `repo-scout` inspects `package.json`, `tsconfig.json`, `tsconfig.build.json`, `vitest.config.ts`, and `eslint.config.js`.
+   - On the first plan no Mutation Config exists yet, so Plan mode prints `warning: mutation: no Mutation Config at mutation.workflow.json` and asks one question: pick `continue without mutation (default)`. Mutation gating starts at the next Plan mode after `/stryker-typescript` (Part 2.3) has written `mutation.workflow.json`.
    - Creates `.workflow/plans/calc-repl/plan.md` and `.workflow/plans/calc-repl/phase-01.md`.
    - Commits `docs(calc-repl): plan P01`.
 
@@ -276,7 +277,7 @@ Start a fresh Conversation and type:
      1. **Suite:** `npm run typecheck && npm run lint && npm run format:check && npm run build && npx vitest run`
      2. **Traceability:** `npm run build && node .github/skills/vitest-typescript/scripts/trace.mjs <scenario-IDs>`
      3. **Lock check:** `git diff --exit-code <Tests locked> -- tests/acceptance`
-     4. **Mutation:** runs the add-on named in `mutation.workflow.json` (skipped until `/stryker-typescript baseline` has written it) *(note: `TypeRejected` mutants are reported as a sign of strong types, not failures)*
+     4. **Mutation:** runs the add-on named in `mutation.workflow.json` (skipped until `/stryker-typescript` has written it) *(note: `TypeRejected` mutants are reported as a sign of strong types, not failures)*
    - Runs `code-review` once on `Review: required` cards and completes the phase.
 
 It stops with a Phase completion brief.
@@ -349,7 +350,7 @@ Running `node dist\cli.js` without piped input starts an interactive session: ty
 | TypeScript + ESLint + Prettier | Harness | `/eslint-typescript baseline` → `/conventional-commit ...` |
 | Test harness | Harness | `/vitest-typescript setup` → `/conventional-commit ...` |
 | Stack statement | Harness | `/agents-md` |
-| Mutation testing | Harness *(once unit tests exist)* | `/<stryker add-on> baseline` |
+| Mutation testing | Harness *(once unit tests exist)* | `/<stryker add-on>` |
 | Requirements | Harness *(fresh Conversation)* | `/brain-storm <idea>` |
 | Behavior spec | Harness *(fresh Conversation)* | `/behavior-spec calc-repl` |
 | Plan + Checkpoints | Harness *(fresh Conversation)* | `/work-planner calc-repl` (reply `approve all` at Setup-Card Approval and Phase Review) |
