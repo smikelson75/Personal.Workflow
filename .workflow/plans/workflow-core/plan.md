@@ -2,9 +2,9 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: phase review P09
+- Next: P09 S10
 - Review pending: S09
-- Tests locked: `de0bf8a`
+- Tests locked: `df93348`
 - Oracle: `.github/tools/workflow-core/tests`
 - Phase base: `de0bf8a`
 - Reconciled: `38377fddb3523d9c10dbe75460087a486c533813`
@@ -62,7 +62,7 @@
 | S07 | pull-work Gate step 4 runs mutation-run | completed |
 | S08 | work-planner Plan mode runs mutation-check and asks the R17 question | completed |
 | S09 | mutation-run keeps exit 2 for survivors when the Gate line is unreadable | completed |
-| S10 | mutation-run revert handles submodules and keeps ignored files | planned |
+| S10 | mutation-run revert handles submodules and keeps ignored files | ready |
 
 ## Carry-forward
 - P09 -> P10: once `home-repo-workflow` has reconciled `[R45-03]`, delete `.github/skills/work-planner/scripts/mutation-addon.mjs` and `tests/mutation-addon.test.mjs`, remove the tool names at `.github/skills/onboard-project/SKILL.md:104-105`, and own the R126 scenario that `.github/**` holds 0 case-insensitive matches of the three tool names.
