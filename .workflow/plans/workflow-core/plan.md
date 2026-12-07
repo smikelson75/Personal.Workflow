@@ -4,7 +4,7 @@
 - Lane: standard
 - Next: P09 S10
 - Review pending: S09
-- Tests locked: `df93348`
+- Tests locked: `a3df6c8`
 - Oracle: `.github/tools/workflow-core/tests`
 - Phase base: `de0bf8a`
 - Reconciled: `38377fddb3523d9c10dbe75460087a486c533813`
