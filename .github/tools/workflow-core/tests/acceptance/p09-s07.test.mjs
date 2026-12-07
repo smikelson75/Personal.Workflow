@@ -31,7 +31,12 @@ test('[R127-11] pull-work Gate step 4 runs mutation-run and acts on exit 0, 1, a
   const exit2 = startingWith('- **Mutation exit 2:**');
   assert.ok(exit2.length >= 1, 'must have a line starting "- **Mutation exit 2:**"');
   assert.ok(
-    exit2.some((l) => l.includes('Next: triage PNN')),
-    'Mutation exit 2 line must contain Next: triage PNN',
+    exit2.some((l) => ['mutation-fix.mjs', 'Mutation Fix Rounds'].every((m) => l.includes(m))),
+    'Mutation exit 2 line must contain mutation-fix.mjs and Mutation Fix Rounds',
+  );
+  assert.deepEqual(
+    lines(SKILL).filter((l) => l.includes('Next: triage PNN') && l.includes('Mutation')),
+    [],
+    'no line may contain both "Next: triage PNN" and "Mutation"',
   );
 });
