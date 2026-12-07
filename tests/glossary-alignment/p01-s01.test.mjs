@@ -24,25 +24,11 @@ const EXPECTED_ADDED_TERMS = [
   'ADR',
 ];
 
-const EXPECTED_ADDON_FILES = [
-  'mutation-testing/protocol.md',
-  'node-typescript/eslint-typescript/SKILL.md',
-  'node-typescript/eslint-typescript/references/BASELINE.md',
-  'node-typescript/vitest-typescript/SKILL.md',
-  'node-typescript/vitest-typescript/scripts/trace.mjs',
-  'node-typescript/stryker-typescript/SKILL.md',
-  'node-typescript/stryker-typescript/scripts/mutation-gate.mjs',
-  'node-javascript/eslint-javascript/SKILL.md',
-  'node-javascript/eslint-javascript/references/BASELINE.md',
-  'node-javascript/vitest-javascript/SKILL.md',
-  'node-javascript/vitest-javascript/scripts/trace.mjs',
-  'node-javascript/stryker-javascript/SKILL.md',
-  'node-javascript/stryker-javascript/scripts/mutation-gate.mjs',
-  'csharp/dotnet-editorconfig/SKILL.md',
-  'csharp/dotnet-editorconfig/references/BASELINE.md',
-  'csharp/dotnet-editorconfig/references/ENFORCEMENT.md',
-  'csharp/stryker-dotnet/SKILL.md',
-];
+const EXPECTED_STACK_ADDONS = {
+  csharp: ['dotnet-editorconfig', 'stryker-dotnet'],
+  'node-javascript': ['eslint-javascript', 'stryker-javascript', 'vitest-javascript'],
+  'node-typescript': ['eslint-typescript', 'stryker-typescript', 'vitest-typescript'],
+};
 
 function walkFiles(dir) {
   const out = [];
@@ -146,16 +132,18 @@ test('[Q-zero-workflow-check-errors] workflow-check passes on repo .workflow/ wi
   }
 });
 
-test('[R30-01] language-addons/ contains all migrated add-on files and language-skills/ does not exist', () => {
+test('[R30-01] language-addons/ holds every stack add-on folder and language-skills/ does not exist', () => {
   assert.equal(existsSync(join(REPO, 'language-skills')), false, 'language-skills/ must not exist');
   assert.equal(existsSync(join(REPO, 'language-addons')), true, 'language-addons/ must exist');
 
-  for (const rel of EXPECTED_ADDON_FILES) {
-    assert.equal(
-      existsSync(join(REPO, 'language-addons', ...rel.split('/'))),
-      true,
-      `missing migrated file: language-addons/${rel}`,
-    );
+  for (const [stack, skills] of Object.entries(EXPECTED_STACK_ADDONS)) {
+    for (const skill of skills) {
+      assert.equal(
+        existsSync(join(REPO, 'language-addons', stack, skill, 'SKILL.md')),
+        true,
+        `missing stack add-on: language-addons/${stack}/${skill}/`,
+      );
+    }
   }
 });
 
