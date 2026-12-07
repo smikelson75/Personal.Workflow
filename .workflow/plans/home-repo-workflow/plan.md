@@ -2,7 +2,7 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: blocked S07 - awaits glossary-alignment R30 spec amendment (Carry-forward)
+- Next: P10 S07
 - Tests locked: `cb57f50`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `cb57f50`
@@ -57,9 +57,8 @@
 | S04 | /addon-author scaffolds a contract-conforming mutation add-on | completed |
 | S05 | StrykerJS gate scripts print one Mutation Contract result | completed |
 | S06 | Stryker.NET gate script prints one Mutation Contract result | completed |
-| S07 | Retire mutation-testing/protocol.md from add-ons and READMEs | blocked |
+| S07 | Retire mutation-testing/protocol.md from add-ons and READMEs | ready |
 
 ## Carry-forward
 
-- Spec-gap hold (blocks P10 S07): `glossary-alignment` R30 (spec `234879a`) still requires `language-addons/` to hold the shared `mutation-testing` protocol, and its locked `[R30-01]` (`tests/glossary-alignment/p01-s01.test.mjs`, `EXPECTED_ADDON_FILES`) asserts `language-addons/mutation-testing/protocol.md` exists, contradicting R130. Resolves when `glossary-alignment-spec.md` moves past `234879a` with R30 no longer naming the protocol and that plan's reconcile lands the `[R30-01]` test-fix.
-- Spec-gap hold (does not block S07): `calc-repl-walkthroughs` R28 (spec `20ce4a5`) still says Part 1.3 copies the shared `mutation-testing` protocol, and `tests/acceptance/p01-s0{1,2,3}.test.mjs` require that text in `docs/walkthrough-*.md`, live docs whose copy step and links break once S07 deletes the folder. Resolves when `calc-repl-walkthroughs-spec.md` moves past `20ce4a5` with Part 1.3 copying only the stack's own add-on skill folders.
+- Failing-suite hold (blocks the P10 Gate, not S07): `node --test --test-reporter=tap "tests/glossary-alignment/*.test.mjs"` fails `[R31-01]`, `[R31-02]`, `[R31-03]`, `[Q-zero-vocabulary-drift]` on the phrase "Phase Review Checkpoint" in the Day-2 bug-report example of `docs/walkthrough-{node,typescript,csharp}.md`. `calc-repl-walkthroughs` R27 (spec `57ee9c9`) requires that phrase and `glossary-alignment` R31 forbids it. Resolves when `calc-repl-walkthroughs-spec.md` moves past `57ee9c9` with R27 naming `Phase Review`, that plan's fix lands, and the command exits 0.

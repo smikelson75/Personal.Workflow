@@ -164,7 +164,7 @@
 
 - **Kind:** build
 - **Goal:** the source holds no `language-addons/mutation-testing/`, and each Stryker `SKILL.md` carries one own-stack `Mutation stack` line plus Setup and Repair sections in place of protocol links and Gate commands.
-- **Depends on:** S03, S05, S06; cross-plan: `tests/glossary-alignment/p01-s01.test.mjs` `[R30-01]` no longer lists `mutation-testing/protocol.md` (Carry-forward spec-gap hold)
+- **Depends on:** S03, S05, S06
 - **Tier:** senior - condenses three protocol-bound adapters into contract-bound Setup and Repair text
 - **Review:** required - no mutation gate
 - **Scenarios:**
@@ -184,13 +184,7 @@
     5. `## Repair`: runs after `/pull-work` prints `Mutation stopped: <cause>`; fixes the cause in tool setup or `mutation.workflow.json` and commits `fix(mutation): <cause summary>`, or stops naming the Developer action (for example installing the .NET SDK); never edits production code, unit suites, or Oracle paths. Then one bullet per stop cause in part 4 with its tool-specific fix, taken from today's sections 7-9 (known-invalid / type-rejected mutants, Safe Mode, other problems that stop a run).
   - Nothing else from today's body survives: no scope-per-phase, thresholds, run-command, what-to-report, or exit-condition sections; no `--mutate`, `mutation: skipped`, `break` exit policy, HTML report, `Mutation command`, `.github/skills/`, or any protocol mention.
   - `language-addons/README.md`: delete the protocol paragraph; copy-layout text copies only the stack's own skill folders into `.github/skills/`. `README.md`: drop the `mutation-testing` mention.
+  - Protocol links outside `Files` stay as they are and are not a stop: `.github/skills/onboard-project/SKILL.md:103` (workflow-core P10 S01, `[R126-23]`, removes it), and `docs/phase-gate/README.md`, `docs/phase-gate/04-mutation-testing.md`, `docs/research/mutation-testing-changes.md` (not live docs). The only other test naming the folder, workflow-core `p10-s01.test.mjs`, asserts it is absent.
 - **Do not:** edit `tests/home-repo-workflow/**`, any `scripts/mutation-gate.mjs`, `home/launch.mjs`, `scripts/update-home.mjs`, or `.github/**`.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/home-repo-workflow/*.test.mjs"` exits 0; targets R130-13, R130-14, R130-15; 3 target tests run; and `git grep -niE "protocol|--mutate|mutation: skipped|thresholds\.break|html report" -- "language-addons/*/stryker-*/SKILL.md" language-addons/README.md README.md` prints no line
 - **Stop and report if:** a file outside `Files` must change; a test outside this card asserts the protocol file exists; same failure after 3 attempts.
-- **Diagnosis:**
-  - Stopped: `junior-engineer`, then `senior-engineer`, both before any edit, on "a test outside this card asserts the protocol file exists".
-  - Cause: `tests/glossary-alignment/p01-s01.test.mjs:28` lists `mutation-testing/protocol.md` in `EXPECTED_ADDON_FILES`, and `[R30-01]` asserts each entry exists. It contradicts `[R130-14]`, so no edit inside `Files` satisfies both. The test is in this phase's Gate suite but outside the card's `Done when` glob, so it needs an approved `test-fix` with `Scope: assertion`.
-  - Also outside `Files`, breaks on deletion: `.github/skills/onboard-project/SKILL.md:103` links the protocol (workflow-core owns that folder); `docs/walkthrough-{node,typescript,csharp}.md` copy and link it; `docs/phase-gate/README.md`, `docs/phase-gate/04-mutation-testing.md`, and `docs/research/mutation-testing-changes.md` link it. `tests/acceptance/p01-s0{1,2,3}.test.mjs` require the text `mutation-testing` in the walkthroughs, so editing the walkthroughs can need the same approval.
-  - Gap in Decisions: all three Stryker `SKILL.md` files also describe behavior S05 and S06 removed (`--mutate`, `mutation: skipped`, `break`-based exit codes, HTML report, "the protocol's survivor rules"). The pinned deletions do not cover all of these lines.
-  - State at block: Gate suite 344/346; only `[R130-13]` and `[R130-14]` fail.
-  - Revise: the `[R30-01]` conflict is a spec gap, not a test-fix this plan may own: `glossary-alignment` R30 still requires the shared protocol, so it waits on `/behavior-spec glossary-alignment` (Carry-forward hold). The walkthroughs follow `calc-repl-walkthroughs` R28, also held for `/behavior-spec`; `docs/phase-gate/` and `docs/research/` are not live docs (workflow-core spec) and stay; workflow-core P10 S01 (`[R126-23]`) removes the onboard-project link. Decisions now pin every `SKILL.md` part.
