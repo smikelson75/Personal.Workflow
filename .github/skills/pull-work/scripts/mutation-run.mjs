@@ -4,13 +4,15 @@
 // Enabled: runs the add-on's scripts/mutation-gate.mjs with the config args and `--since <Phase base>`,
 // then relays its one-line result: exit 0 summary, exit 1 stop, exit 2 `Mutation result: <json>`.
 // A run that breaks the Mutation Contract is a stop; paths the run newly changed are reverted to HEAD
-// (new files are deleted), and paths already changed before the run are never touched.
+// (new files are deleted), and paths already changed before the run are never touched. A submodule that
+// was clean before the run is reverted the same way inside it. A file ignored before the run is never deleted.
 // Stop (exit 1): `Mutation stopped: <cause>`, `Log: <log>` when a log is known, then `Continue: ...`.
 // Exit 2: a usage line on stderr. A missing phase file or Gate line is a stop (exit 1).
 // Usage: node mutation-run.mjs <slug> <PNN>   (run from the repository root)
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
-import { CONFIG_FILE, readConfig, resolveAddon } from './mutation-contract.mjs';
+import { join } from 'node:path';
+import { CONFIG_FILE,readConfig, resolveAddon } from './mutation-contract.mjs';
 
 const USAGE = 'usage: node mutation-run.mjs <slug> <PNN>';
 const PLANS = '.workflow/plans';
@@ -77,45 +79,83 @@ function phaseBase(slug) {
   return match ? match[1] : null;
 }
 
-function git(args, { allowFail = false } = {}) {
-  const res = spawnSync('git', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+function git(args, { cwd, allowFail = false } = {}) {
+  const res = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   if (res.error) throw res.error;
   if (res.status !== 0 && !allowFail) throw new Error(`git ${args.join(' ')} failed: ${res.stderr.trim()}`);
   return res;
 }
 
-// Every path git status lists; a rename or copy entry is followed by its original path.
-function changedPaths() {
-  const fields = git(['status', '--porcelain', '-z', '--untracked-files=all']).stdout.split('\0');
-  const paths = new Set();
+// Every path git status lists in `dir`, changed and ignored apart; a rename or copy entry is
+// followed by its original path. An ignored folder is listed once, with a trailing slash.
+function statusOf(dir) {
+  const args = ['status', '--porcelain', '-z', '--ignored=matching', '--untracked-files=all'];
+  const fields = git(args, { cwd: dir }).stdout.split('\0');
+  const changed = new Set();
+  const ignored = new Set();
   for (let i = 0; i < fields.length; i += 1) {
     if (fields[i] === '') continue;
+    const code = fields[i].slice(0, 2);
+    const paths = code === '!!' ? ignored : changed;
     paths.add(fields[i].slice(3));
-    if (/[RC]/.test(fields[i].slice(0, 2))) paths.add(fields[(i += 1)]);
+    if (/[RC]/.test(code)) paths.add(fields[(i += 1)]);
   }
-  return paths;
+  return { changed, ignored };
 }
 
-const inHead = (path) => git(['cat-file', '-e', `HEAD:${path}`], { allowFail: true }).status === 0;
+// Whether `dir` is the top of its own working tree. In a folder that is not, such as a submodule
+// that is not checked out, git would act on the repository above it.
+function isRepoRoot(dir) {
+  if (!existsSync(join(dir, '.git'))) return false;
+  const res = git(['rev-parse', '--show-cdup'], { cwd: dir, allowFail: true });
+  return res.status === 0 && res.stdout.trim() === '';
+}
 
-// Unstages and deletes one path that HEAD does not have. A new directory entry (a nested
-// repository) is kept when it holds a path that was already listed before the run.
-function removeNew(path, before) {
-  if (path.endsWith('/') && [...before].some((kept) => kept.startsWith(path))) return;
-  git(['--literal-pathspecs', 'rm', '-r', '-q', '-f', '--cached', '--ignore-unmatch', '--', path]);
-  rmSync(path, { recursive: path.endsWith('/'), force: true });
+// What was there before the run: the status of `dir` and of every checked out submodule in it.
+function snapshot(dir) {
+  const subs = new Map();
+  for (const entry of git(['ls-files', '--stage', '-z'], { cwd: dir }).stdout.split('\0')) {
+    if (!entry.startsWith('160000 ')) continue;
+    const path = entry.slice(entry.indexOf('\t') + 1);
+    if (isRepoRoot(join(dir, path))) subs.set(path, snapshot(join(dir, path)));
+  }
+  return { ...statusOf(dir), subs };
+}
+
+// HEAD's tree listing for one path; empty when HEAD does not have it.
+const headEntry = (dir, path) =>
+  git(['--literal-pathspecs', 'ls-tree', 'HEAD', '--', path], { cwd: dir, allowFail: true }).stdout;
+
+const wasIgnored = (path, ignored) =>
+  ignored.has(path) || [...ignored].some((kept) => kept.endsWith('/') && path.startsWith(kept));
+
+// Unstages and deletes one path that HEAD does not have; a path ignored before the run stays on
+// disk. A new directory entry (a nested repository) is kept when it holds a path that was already
+// listed before the run.
+function removeNew(dir, path, before) {
+  const folder = path.endsWith('/');
+  if (folder && [...before.changed, ...before.ignored].some((kept) => kept.startsWith(path))) return;
+  git(['--literal-pathspecs', 'rm', '-r', '-q', '-f', '--cached', '--ignore-unmatch', '--', path], { cwd: dir });
+  if (!wasIgnored(path, before.ignored)) rmSync(join(dir, path), { recursive: folder, force: true });
 }
 
 // Reverts the paths listed now but not before the run. Returns whether there were any.
 // Tracked files and ignore rules go back first, then the list is read again, so that a file
 // that only showed up because the run changed an ignore rule is not deleted.
-function revertRun(before) {
-  const added = () => [...changedPaths()].filter((path) => !before.has(path));
+function revertRun(dir, before) {
+  const added = () => [...statusOf(dir).changed].filter((path) => !before.changed.has(path));
+  const isNew = (path) => headEntry(dir, path) === '';
   const first = added();
   if (first.length === 0) return false;
-  for (const path of first.filter(inHead)) git(['--literal-pathspecs', 'checkout', 'HEAD', '--', path]);
-  for (const path of added().filter((p) => /(^|\/)\.gitignore$/.test(p) && !inHead(p))) removeNew(path, before);
-  for (const path of added().filter((p) => !inHead(p))) removeNew(path, before);
+  for (const path of first) {
+    const entry = headEntry(dir, path);
+    if (entry === '') continue;
+    git(['--literal-pathspecs', 'checkout', 'HEAD', '--', path], { cwd: dir });
+    const sub = entry.startsWith('160000 ') ? before.subs.get(path) : undefined;
+    if (sub?.changed.size === 0 && isRepoRoot(join(dir, path))) revertRun(join(dir, path), sub);
+  }
+  for (const path of added().filter((p) => /(^|\/)\.gitignore$/.test(p) && isNew(p))) removeNew(dir, path, before);
+  for (const path of added().filter(isNew)) removeNew(dir, path, before);
   return true;
 }
 
@@ -216,9 +256,9 @@ function mutationRun(argv) {
   const base = phaseBase(slug);
   if (base === null) throw stop('plan.md has no Phase base');
 
-  const before = changedPaths();
+  const before = snapshot('.');
   const run = runGate(addon.gate, config.args, base);
-  const treeChanged = revertRun(before);
+  const treeChanged = revertRun('.', before);
   const result = parseResult(run.stdout ?? '');
   const log = isText(result?.log) ? result.log : undefined;
   const breach = breachOf(treeChanged, result, run);
