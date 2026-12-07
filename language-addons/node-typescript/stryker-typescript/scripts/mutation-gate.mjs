@@ -17,7 +17,7 @@ const TYPE_ERROR = /error TS\d+:/;
 const SURVIVOR_STATUS = { Survived: 'survived', NoCoverage: 'no-coverage' };
 // Used when the config has no `mutate` key: restates StrykerJS's default scope.
 const DEFAULT_MUTATE = [
-  '{src,lib}/**/*.{cjs,mjs,js,ts,jsx,tsx,html,vue,svelte}',
+  '{src,lib}/**/*.{cjs,mjs,js,ts,mts,cts,jsx,tsx,html,vue,svelte}',
   '!**/*.{spec,test,Spec,Test}.*',
   '!{src,lib}/**/__tests__/**',
 ];
@@ -162,7 +162,7 @@ function gate() {
   result.files = changedInScope(opts.since, include, exclusions.map((p) => p.slice(1)));
   if (result.files.length === 0) return 0;
 
-  const { log, report } = runStryker(opts.config, config, [...result.files, ...exclusions]);
+  const { log, report } = runStryker(opts.config, config, result.files);
   const total = tally(report);
   result.cause = incompleteCause(log, report, total, unit);
   if (result.cause !== null) return 1;

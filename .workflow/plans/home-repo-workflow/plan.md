@@ -2,8 +2,8 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: P10 S11
-- Review pending: S11
+- Next: phase review P10
+- Review pending: S12
 - Tests locked: `80a1ca9`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `cb57f50`
@@ -62,4 +62,5 @@
 | S08 | Correct [R130-13] to expect the add-on folder name | completed |
 | S09 | Stryker skills name their add-on folder | completed |
 | S10 | StrykerJS gate scripts use the default mutate scope | completed |
-| S11 | StrykerJS gate scripts pass only changed files to Stryker | ready |
+| S11 | StrykerJS gate scripts pass only changed files to Stryker | completed |
+| S12 | StrykerJS gate scripts pass changed file paths as literal patterns | planned |

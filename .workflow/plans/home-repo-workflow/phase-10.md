@@ -255,7 +255,7 @@
 - **Goal:** a StrykerJS run is not stopped by comma-containing exclusion patterns, and the default scope covers every file type StrykerJS mutates by default.
 - **Depends on:** none
 - **Tier:** junior - two pinned changes in two identical files
-- **Review:** required - decides what the Gate tests
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R130-18: Given `stryker.config.json` without a `mutate` key, `src/total.js` changed since `--since`, and a Stryker that splits the `--mutate` value on every comma and logs `Glob pattern "<p>" did not result in any files.` for each entry that does not start with `!` and matches no file, when either StrykerJS gate script finishes a run that kills every mutant, then it exits 0 and `cause` is null.
   - R130-19: Given the same Stryker, a config whose `mutate` is `["src/**/*.js", "!src/**/*.{gen,stub}.js"]`, and `src/total.js` and `src/total.gen.js` changed, when the gate script finishes a run that kills every mutant, then it exits 0 and `files` is `["src/total.js"]`.
@@ -269,4 +269,25 @@
   - `DEFAULT_MUTATE`'s include pattern becomes `{src,lib}/**/*.{cjs,mjs,js,ts,mts,cts,jsx,tsx,html,vue,svelte}`, matching the extensions of StrykerJS 10.1.1's default (`schema/stryker-schema.json`, `mutate.default`). Both exclusion patterns stay unchanged.
 - **Do not:** edit `tests/home-repo-workflow/**`, `.github/**`, or any `SKILL.md`; import any package.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/home-repo-workflow/*.test.mjs"` exits 0; targets R130-18, R130-19, R130-20; 3 target tests run
+- **Stop and report if:** a file outside `Files` must change; a locked test looks wrong; same failure after 3 attempts.
+
+## S12 - StrykerJS gate scripts pass changed file paths as literal patterns
+
+- **Kind:** build
+- **Goal:** a changed file whose name holds glob characters or a comma is mutated like any other file.
+- **Depends on:** none
+- **Tier:** junior - one pinned expression in two identical files
+- **Review:** required - decides what the Gate tests
+- **Scenarios:**
+  - R130-21: Given a config whose `mutate` is `["src/**/*.js"]`, `src/routes/[slug].js` and `src/[...rest].js` changed since `--since`, and a Stryker that splits the `--mutate` value on every comma, resolves each entry as a glob, and logs `Glob pattern "<p>" did not result in any files.` for each entry that matches no file, when either StrykerJS gate script finishes a run that kills every mutant, then it exits 0, `cause` is null, and `files` is `["src/[...rest].js","src/routes/[slug].js"]`.
+  - R130-22: Given the same Stryker and config, and `src/a,b.js` changed, when the gate script finishes a run that kills every mutant, then it exits 0, `cause` is null, and `files` is `["src/a,b.js"]`.
+- **Acceptance tests:** `tests/home-repo-workflow/p10-s12.test.mjs`, `tests/home-repo-workflow/fixtures/p10-s12/`
+- **Files:** edit `language-addons/node-javascript/stryker-javascript/scripts/mutation-gate.mjs`; edit `language-addons/node-typescript/stryker-typescript/scripts/mutation-gate.mjs`
+- **Patterns:** `language-addons/node-javascript/stryker-javascript/scripts/mutation-gate.mjs:81 - the --mutate argument`
+- **Decisions:**
+  - Both files stay byte-identical.
+  - In the `--mutate` argument only, each path becomes `path.replace(/[*?[{(]/g, '[$&]').replaceAll(',', '?')`, in that order, then the paths are joined with `,`. `result.files` keeps the real paths.
+  - Probed on StrykerJS 10.1.1: it matches entries with `minimatch` (`dist/src/config/file-matcher.js`). `[slug]` and `[...rest]` passed raw mutate nothing; the character-class form mutates them; backslash escapes mutate nothing on Windows; a comma cannot be escaped, and `?` in its place matches it.
+- **Do not:** edit `tests/home-repo-workflow/**`, `.github/**`, or any `SKILL.md`; import any package.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/home-repo-workflow/*.test.mjs"` exits 0; targets R130-21, R130-22; 2 target tests run
 - **Stop and report if:** a file outside `Files` must change; a locked test looks wrong; same failure after 3 attempts.
