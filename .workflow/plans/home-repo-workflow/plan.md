@@ -3,9 +3,9 @@
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
 - Next: P10 S03, S04, S05
-- Tests locked: `3ee678c`
+- Tests locked: `cb57f50`
 - Oracle: `tests/home-repo-workflow`
-- Phase base: `3ee678c`
+- Phase base: `cb57f50`
 - Reconciled: `88a7992ea8605ebc3882f808d2ea55915ba6ee7c`
 
 ## Current state
