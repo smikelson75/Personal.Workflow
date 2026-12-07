@@ -277,7 +277,7 @@
 - **Goal:** a changed file whose name holds glob characters or a comma is mutated like any other file.
 - **Depends on:** none
 - **Tier:** junior - one pinned expression in two identical files
-- **Review:** required - decides what the Gate tests
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R130-21: Given a config whose `mutate` is `["src/**/*.js"]`, `src/routes/[slug].js` and `src/[...rest].js` changed since `--since`, and a Stryker that splits the `--mutate` value on every comma, resolves each entry as a glob, and logs `Glob pattern "<p>" did not result in any files.` for each entry that matches no file, when either StrykerJS gate script finishes a run that kills every mutant, then it exits 0, `cause` is null, and `files` is `["src/[...rest].js","src/routes/[slug].js"]`.
   - R130-22: Given the same Stryker and config, and `src/a,b.js` changed, when the gate script finishes a run that kills every mutant, then it exits 0, `cause` is null, and `files` is `["src/a,b.js"]`.
@@ -290,4 +290,25 @@
   - Probed on StrykerJS 10.1.1: it matches entries with `minimatch` (`dist/src/config/file-matcher.js`). `[slug]` and `[...rest]` passed raw mutate nothing; the character-class form mutates them; backslash escapes mutate nothing on Windows; a comma cannot be escaped, and `?` in its place matches it.
 - **Do not:** edit `tests/home-repo-workflow/**`, `.github/**`, or any `SKILL.md`; import any package.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/home-repo-workflow/*.test.mjs"` exits 0; targets R130-21, R130-22; 2 target tests run
+- **Stop and report if:** a file outside `Files` must change; a locked test looks wrong; same failure after 3 attempts.
+
+## S13 - Stryker gate scripts ignore the user's git rename and copy settings
+
+- **Kind:** build
+- **Goal:** a new in-scope file that git would report as a copy is mutated like any other new file, whatever `diff.renames` is set to.
+- **Depends on:** none
+- **Tier:** junior - one pinned git flag in three files
+- **Review:** required - decides what the Gate tests
+- **Scenarios:**
+  - R130-23: Given a git repo with `diff.renames` set to `copies`, a config whose `mutate` is `["src/**/*.js"]`, and, committed since `--since`, a modified `src/a.js` plus a new `src/b.js` copied from the old `src/a.js`, when either StrykerJS gate script finishes a run that kills every mutant, then it exits 0 and `files` is `["src/a.js","src/b.js"]`.
+  - R130-24: Given a C# repo with `diff.renames` set to `copies` and, committed since `--since`, a modified `src/Calc.cs` plus a new `src/CalcCopy.cs` copied from the old `src/Calc.cs`, when the Stryker.NET gate script finishes a run that kills every mutant, then it exits 0 and `files` is `["src/Calc.cs","src/CalcCopy.cs"]`.
+- **Acceptance tests:** `tests/home-repo-workflow/p10-s13.test.mjs`, `tests/home-repo-workflow/fixtures/p10-s13/`
+- **Files:** edit `language-addons/node-javascript/stryker-javascript/scripts/mutation-gate.mjs`; edit `language-addons/node-typescript/stryker-typescript/scripts/mutation-gate.mjs`; edit `language-addons/csharp/stryker-dotnet/scripts/mutation-gate.mjs`
+- **Patterns:** `language-addons/node-javascript/stryker-javascript/scripts/mutation-gate.mjs:57 - the git diff call`; `language-addons/csharp/stryker-dotnet/scripts/mutation-gate.mjs:108 - the same call`
+- **Decisions:**
+  - Each `git diff` call gains `--no-renames`; `--diff-filter=AMR` and every other argument stay.
+  - The two StrykerJS files stay byte-identical.
+  - Probed on the StrykerJS script with S12 applied: git reports `src/b.js` as `C100` and `files` is only `["src/a.js"]`. The Stryker.NET script has the same call; it was read, not probed.
+- **Do not:** edit `tests/home-repo-workflow/**`, `.github/**`, or any `SKILL.md`; import any package.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/home-repo-workflow/*.test.mjs"` exits 0; targets R130-23, R130-24; 2 target tests run
 - **Stop and report if:** a file outside `Files` must change; a locked test looks wrong; same failure after 3 attempts.

@@ -78,7 +78,10 @@ function runStryker(configArg, config, mutate) {
   rmSync(reportPath, { force: true });
   mkdirSync(dirname(join(cwd, LOG)), { recursive: true });
 
-  const args = [bin, 'run', configArg, '--reporters', 'json', '--mutate', mutate.join(',')];
+  // Stryker reads --mutate as comma-separated glob patterns: bracket the glob characters so a
+  // file name is matched literally, and turn a comma (which cannot be escaped) into `?`.
+  const literal = (p) => p.replace(/[*?[{(]/g, '[$&]').replaceAll(',', '?');
+  const args = [bin, 'run', configArg, '--reporters', 'json', '--mutate', mutate.map(literal).join(',')];
   const run = spawnSync(process.execPath, args, { cwd, encoding: 'utf8', maxBuffer: MAX_BUFFER });
   const log = `${run.stdout ?? ''}${run.stderr ?? ''}`;
   writeFileSync(join(cwd, LOG), log);
