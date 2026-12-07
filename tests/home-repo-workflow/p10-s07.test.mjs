@@ -31,17 +31,19 @@ function walk(dir) {
 
 test('[R130-13] each Stryker skill has one own-stack Mutation stack line, Setup and Repair, and no protocol or gate text', () => {
   const skills = [
-    ['csharp', 'language-addons/csharp/stryker-dotnet/SKILL.md'],
-    ['node-javascript', 'language-addons/node-javascript/stryker-javascript/SKILL.md'],
-    ['node-typescript', 'language-addons/node-typescript/stryker-typescript/SKILL.md'],
+    ['csharp', 'stryker-dotnet', 'language-addons/csharp/stryker-dotnet/SKILL.md'],
+    ['node-javascript', 'stryker-javascript', 'language-addons/node-javascript/stryker-javascript/SKILL.md'],
+    ['node-typescript', 'stryker-typescript', 'language-addons/node-typescript/stryker-typescript/SKILL.md'],
   ];
-  for (const [folder, rel] of skills) {
+  for (const [stack, addon, rel] of skills) {
     const text = readFileSync(join(ROOT, rel), 'utf8');
     const lines = text.split(/\r?\n/).filter((l) => l.includes('Mutation stack'));
     assert.equal(lines.length, 1, `${rel}: Mutation stack lines: ${lines.length}`);
-    assert.equal(lines[0], `- **Mutation stack:** ${folder}`, `${rel}: Mutation stack line must name exactly ${folder}`);
+    assert.equal(lines[0], `- **Mutation stack:** ${stack}`, `${rel}: Mutation stack line must name exactly ${stack}`);
     assert.ok(text.includes('mutation.workflow.json'), `${rel}: no mutation.workflow.json`);
-    assert.ok(text.includes(`"addon": "${folder}"`), `${rel}: no "addon": "${folder}"`);
+    assert.ok(text.includes(`"addon": "${addon}"`), `${rel}: no "addon": "${addon}"`);
+    assert.ok(text.includes(`Mutation stopped naming ${addon}`), `${rel}: no "Mutation stopped naming ${addon}"`);
+    assert.ok(text.includes(`build(mutation): set up ${addon}`), `${rel}: no "build(mutation): set up ${addon}"`);
     assert.match(text, /^## Setup\s*$/m, `${rel}: no ## Setup`);
     assert.match(text, /^## Repair\s*$/m, `${rel}: no ## Repair`);
     for (const banned of ['.github/skills/', 'Mutation command', 'protocol.md']) {
