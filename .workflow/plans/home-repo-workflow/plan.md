@@ -4,7 +4,7 @@
 - Lane: standard
 - Next: P10 S11
 - Review pending: S11
-- Tests locked: `8bf5c48`
+- Tests locked: `80a1ca9`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `cb57f50`
 - Reconciled: `88a7992ea8605ebc3882f808d2ea55915ba6ee7c`
