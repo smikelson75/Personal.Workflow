@@ -2,9 +2,9 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: phase review P09
+- Next: P09 S13
 - Review pending: S13, S14
-- Tests locked: `6afa4c4`
+- Tests locked: `91f2eb6`
 - Oracle: `.github/tools/workflow-core/tests`
 - Phase base: `de0bf8a`
 - Reconciled: `38377fddb3523d9c10dbe75460087a486c533813`
@@ -65,8 +65,8 @@
 | S10 | mutation-run revert handles submodules and keeps ignored files | completed |
 | S11 | mutation-run revert survives a staged nested repository | completed |
 | S12 | mutation-run revert restores a submodule's commit | completed |
-| S13 | mutation-run revert keeps a nested repository staged before the run | planned |
-| S14 | mutation-run reverts a clean submodule the parent already listed | planned |
+| S13 | mutation-run revert keeps a nested repository staged before the run | ready |
+| S14 | mutation-run reverts a clean submodule the parent already listed | ready |
 
 ## Carry-forward
 - P09 -> P10: once `home-repo-workflow` has reconciled `[R45-03]`, delete `.github/skills/work-planner/scripts/mutation-addon.mjs` and `tests/mutation-addon.test.mjs`, remove the tool names at `.github/skills/onboard-project/SKILL.md:104-105`, and own the R126 scenario that `.github/**` holds 0 case-insensitive matches of the three tool names.
