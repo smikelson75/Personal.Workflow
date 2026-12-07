@@ -2,7 +2,8 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: gate P09
+- Next: P09 S09
+- Review pending: S09
 - Tests locked: `de0bf8a`
 - Oracle: `.github/tools/workflow-core/tests`
 - Phase base: `de0bf8a`
@@ -45,7 +46,7 @@
 | P06 | Three Tiers, engineer agents, escalation ladder | completed | R95, R96, R97, R98, R99, R17 (`senior`), R22 (never-ask list), Q-no-cold-start-on-small-work | [phase-06](phase-06.md) |
 | P07 | Live docs and seamless transition | completed | R100, R101, Q-context-zone | [phase-07](phase-07.md) |
 | P08 | Carry-forward prevention, code-review proof ladder, and closing gate | completed | R15 (Carry-forward gate), R92-R94 (carry-forward routing), R115, R116, R117, R118, R119, R120, R121, R122, Q-context-zone-observational-not-a-gate, Q-touchpoint-scoped-sibling-spec-read, Q-clean-plan-closing-overhead | [phase-08](phase-08.md) |
-| P09 | Tool-blind Mutation Contract: Plan-mode check and Gate exit 0/1 | gating | R17, R126 (except the `.github/**` no-tool-name scan), R127 (exit 0, exit 1, none, skipped), Q-native-logs-stay-off-the-context | [phase-09](phase-09.md) |
+| P09 | Tool-blind Mutation Contract: Plan-mode check and Gate exit 0/1 | in progress | R17, R126 (except the `.github/**` no-tool-name scan), R127 (exit 0, exit 1, none, skipped), Q-native-logs-stay-off-the-context | [phase-09](phase-09.md) |
 | P10 | Mutation fix rounds and Mutation Reviewer | planned | R126 (`.github/**` no-tool-name scan), R127 (round summary, exit 1 revert), R128, R129, Q-clean-mutation-pass, Q-bounded-mutation-repair | |
 
 ## P09 slices
@@ -60,6 +61,8 @@
 | S06 | mutation-run treats contract breaches as exit 1 and reverts tree changes | completed |
 | S07 | pull-work Gate step 4 runs mutation-run | completed |
 | S08 | work-planner Plan mode runs mutation-check and asks the R17 question | completed |
+| S09 | mutation-run keeps exit 2 for survivors when the Gate line is unreadable | in progress |
+| S10 | mutation-run revert handles submodules and keeps ignored files | planned |
 
 ## Carry-forward
 - P09 -> P10: once `home-repo-workflow` has reconciled `[R45-03]`, delete `.github/skills/work-planner/scripts/mutation-addon.mjs` and `tests/mutation-addon.test.mjs`, remove the tool names at `.github/skills/onboard-project/SKILL.md:104-105`, and own the R126 scenario that `.github/**` holds 0 case-insensitive matches of the three tool names.

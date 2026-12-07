@@ -20,7 +20,7 @@
   - R17 `exit to set up mutation` and the non-interactive default: skill behavior with no script; tested through SKILL.md markers (S08) and through `mutation-check.mjs` writing nothing without `--record-none` (S02).
 - **Gate:**
   - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs"`
-  - traceability: `node --test --test-reporter=tap ".github/tools/workflow-core/tests/acceptance/*.test.mjs" | node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-09.md R17-11 R17-12 R17-13 R17-14 R17-15 R17-16 R17-17 R17-18 R17-19 R17-20 R17-21 R17-22 R17-23 R126-01 R126-02 R126-03 R126-04 R126-05 R126-06 R126-07 R126-08 R126-09 R126-10 R126-11 R126-12 R126-13 R126-14 R127-01 R127-02 R127-03 R127-04 R127-05 R127-06 R127-07 R127-08 R127-09 R127-10 R127-11 Q-native-logs-stay-off-the-context`
+  - traceability: `node --test --test-reporter=tap ".github/tools/workflow-core/tests/acceptance/*.test.mjs" | node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-09.md R17-11 R17-12 R17-13 R17-14 R17-15 R17-16 R17-17 R17-18 R17-19 R17-20 R17-21 R17-22 R17-23 R126-01 R126-02 R126-03 R126-04 R126-05 R126-06 R126-07 R126-08 R126-09 R126-10 R126-11 R126-12 R126-13 R126-14 R127-01 R127-02 R127-03 R127-04 R127-05 R127-06 R127-07 R127-08 R127-09 R127-10 R127-11 R126-15 R126-16 Q-native-logs-stay-off-the-context`
   - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
   - mutation: unsupported for node - no mutation Language Add-on installed
 
@@ -213,4 +213,42 @@
   - PLAN-FORMAT Current state line: ``- mutation: none | skipped - <cause> | <A> (<stack>)``. PHASE-FORMAT Gate line: ``  - mutation: `none`, `skipped - <cause>`, or `<A> (<stack>)` (the line recorded by `mutation-check.mjs`; the Gate runs `mutation-run.mjs`)``; the Skeleton's Gate mutation line becomes ``  - mutation: `none` ``.
 - **Do not:** edit `.github/tools/workflow-core/tests/**`; delete `mutation-addon.mjs`; edit `pull-work/SKILL.md`
 - **Done when:** `node --test --test-name-pattern="R17-2[1-3]|R17-10" ".github/tools/workflow-core/tests/acceptance/p09-s08.test.mjs" ".github/tools/workflow-core/tests/acceptance/p06-s03.test.mjs"` exits 0 and the full suite with `--test-skip-pattern="{regression-exclude}"` exits 0; targets R17-21, R17-22, R17-23 (R17-10 keeps passing); 4 tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S09 - mutation-run keeps exit 2 for survivors when the Gate line is unreadable
+
+- **Kind:** fix
+- **Goal:** a missing phase file or a phase file with no mutation Gate line stops `mutation-run.mjs` with exit 1, so exit 2 from a well-formed call always means survivors.
+- **Depends on:** S06
+- **Tier:** junior - two error paths move to the existing stop output
+- **Review:** required - shared structure: exit codes the Gate acts on
+- **Restores:** review - a phase file with no mutation Gate line exits 2, which `/pull-work` reads as survivors and routes to Triage
+- **Files:** edit `.github/skills/pull-work/scripts/mutation-run.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/mutation-run.mjs:40 - the current exit 2 error paths and the stop output helper`
+- **Decisions:**
+  - A missing phase file prints `Mutation stopped: No phase file <path>.` and a phase file with no mutation line prints `Mutation stopped: No mutation Gate line in <path>.`, both on stdout with exit 1, followed by `Continue: run /work-planner <slug> in a fresh Conversation.`
+  - Wrong arguments keep the usage line on stderr with exit 2 (locked R127-06).
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; change any other output
+- **Done when:** the full suite with `--test-skip-pattern="{regression-exclude}"` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S10 - mutation-run revert handles submodules and keeps ignored files
+
+- **Kind:** build
+- **Goal:** reverting a gate run's changes works inside a submodule and never deletes a file that was ignored before the run.
+- **Depends on:** S09
+- **Tier:** senior - destructive git revert
+- **Review:** required - destructive work: reverts files after a gate run; no mutation gate
+- **Scenarios:**
+  - R126-15: Given a clean submodule `vendor/lib` and a gate script that creates `vendor/lib/out.txt`, when `mutation-run.mjs` runs, then exit 1, the first line is `Mutation stopped: gate script broke the Mutation Contract - run changed the working tree`, `vendor/lib/out.txt` is gone, `vendor/lib` is still in the index, and `git status --porcelain` is empty (failure).
+  - R126-16: Given `.gitignore` with an uncommitted added line `.env`, an ignored file `.env`, and a gate script that rewrites `.gitignore` without that line, when `mutation-run.mjs` runs, then exit 1 with the same first line and `.env` still exists with the same bytes (failure).
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p09-s10.test.mjs`
+- **Files:** edit `.github/skills/pull-work/scripts/mutation-run.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/mutation-run.mjs:98 - inHead, removeNew, and the revert order`
+- **Decisions:**
+  - A path counts as in HEAD when `git ls-tree HEAD -- <path>` lists it, so a submodule is never removed from the index.
+  - A changed submodule that was clean before the run is reverted by the same revert applied inside the submodule folder with an empty before list.
+  - Before the run, record ignored paths with `git status --porcelain -z --ignored=matching --untracked-files=all`; never delete a recorded ignored path or a file inside a recorded ignored folder.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; run `git clean`, `git reset`, or `git stash`; touch paths listed before the run
+- **Done when:** `node --test --test-name-pattern="R126-1[56]" ".github/tools/workflow-core/tests/acceptance/p09-s10.test.mjs"` exits 0 and the full suite with `--test-skip-pattern="{regression-exclude}"` exits 0; targets R126-15, R126-16; 2 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
