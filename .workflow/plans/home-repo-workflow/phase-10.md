@@ -298,7 +298,7 @@
 - **Goal:** a new in-scope file that git would report as a copy is mutated like any other new file, whatever `diff.renames` is set to.
 - **Depends on:** none
 - **Tier:** junior - one pinned git flag in three files
-- **Review:** required - decides what the Gate tests
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R130-23: Given a git repo with `diff.renames` set to `copies`, a config whose `mutate` is `["src/**/*.js"]`, and, committed since `--since`, a modified `src/a.js` plus a new `src/b.js` copied from the old `src/a.js`, when either StrykerJS gate script finishes a run that kills every mutant, then it exits 0 and `files` is `["src/a.js","src/b.js"]`.
   - R130-24: Given a C# repo with `diff.renames` set to `copies` and, committed since `--since`, a modified `src/Calc.cs` plus a new `src/CalcCopy.cs` copied from the old `src/Calc.cs`, when the Stryker.NET gate script finishes a run that kills every mutant, then it exits 0 and `files` is `["src/Calc.cs","src/CalcCopy.cs"]`.

@@ -54,7 +54,7 @@ function git(...args) {
 // Committed, uncommitted, and untracked files since `ref` that still exist and are in scope.
 function changedInScope(ref, include, exclude) {
   const changed = [
-    ...git('diff', '--name-only', '-z', '--relative', '--diff-filter=AMR', ref, '--'),
+    ...git('diff', '--name-only', '-z', '--relative', '--no-renames', '--diff-filter=AMR', ref, '--'),
     ...git('ls-files', '-z', '--others', '--exclude-standard'),
   ];
   const inScope = (file) => include.some((g) => matchesGlob(file, g)) && !exclude.some((g) => matchesGlob(file, g));

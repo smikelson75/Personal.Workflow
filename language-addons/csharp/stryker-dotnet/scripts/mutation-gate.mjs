@@ -105,7 +105,7 @@ function findProjectDir(projectFileName) {
 // those globs are relative to its folder; without one, test folders are left out.
 function changedInScope(ref, projectDir, unit, include, exclude) {
   const changed = [
-    ...git('diff', '--name-only', '-z', '--relative', '--diff-filter=AMR', ref, '--'),
+    ...git('diff', '--name-only', '-z', '--relative', '--no-renames', '--diff-filter=AMR', ref, '--'),
     ...git('ls-files', '-z', '--others', '--exclude-standard'),
   ];
   const prefix = projectDir && rel(projectDir) ? `${rel(projectDir)}/` : '';

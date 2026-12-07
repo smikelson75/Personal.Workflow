@@ -2,8 +2,7 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: P10 S13
-- Review pending: S13
+- Next: plan P11
 - Tests locked: `08de59e`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `cb57f50`
@@ -18,7 +17,7 @@
 - in place: locked-tests guard `.github/hooks/scripts/guard-locked-tests.mjs` finds the repository from the edited file (on-disk spelling) and denies with top-level and `hookSpecificOutput` fields; registered for Copilot CLI (`.github/hooks/locked-tests.json`) and Claude Code (`.claude/settings.json`, command `node .github/hooks/scripts/guard-locked-tests.mjs`, no matcher); `README.md` copy steps install both and note the trusted-folder rule; live-probed in both Harnesses (copy layout); Update Script `scripts/update-home.mjs` (install map, `manifest.json` under `git rev-parse --git-path personal-workflow`, `.git/info/exclude` managed block, no network); Launch Script `home/launch.mjs` + `home/launch.cmd` (session plugin `workflow-stack` with add-on skills and the guard hook, passed via `--add-dir`/`--plugin-dir`); Home layout parity (P04): the Launch Script sets `WORKFLOW_HOME`; seven skills and `planner` carry a `Core paths:` line mapping `.github/...` to the Home install (ADR 0002); all seven agents (`coder`, `planner`, `repo-scout`, `test-author`, `test-reviewer`, `code-review`, and skill-review's `skill-reviewer`) list Copilot and Claude Code tool names and install to `.claude/agents/`; README copy block also fills `.claude\skills` and `.claude\agents` (Claude Code sees only `.claude/`); live-probed in Home layout: Claude Code dispatches `repo-scout` and `code-review` by name
 - Claude Code agent pins (R48-R51): installed file contents are tested. Live probe `node scripts/probe-agent-pins.mjs [agent ...]` (Claude Code 2.1.332, Copilot CLI 1.0.116): Claude Code ran `repo-scout` on `claude-haiku-5-5` and `planner` on `claude-opus-5-5` (pinned models match); Copilot CLI switched to its first listed model (`Claude Haiku 5.5 (low)`, `Claude Opus 5.5 (high)`, effort shown). Not verifiable headless: Claude Code reports no effort in `-p` stream-json init, so `/tasks` effort display and per-agent effort being honored remain unprobed (accepted risk).
 - not live-probed: /agents-md and /addon-author running in a Harness; the README's direct Claude Code command (--add-dir, --settings; both flags confirmed present in claude --help)
-- gap to spec: R130, R131, R132
+- gap to spec: R131, R132
 - probed (Copilot CLI 1.0.116, Claude Code 2.1.332, `--add-dir`): Claude Code loads agents only from `<home>/.claude/agents` and accepts a list-form `model`; Copilot CLI loads both `<home>/.github/agents` and `<home>/.claude/agents` and, for the same agent name, uses the `.github/agents` file
 - live-probed in both Harnesses (`-p` mode, Claude Code and Copilot CLI 1.0.116): `--add-dir <home>` lists the Home Repo's `.claude/skills` unprefixed; `--plugin-dir <dir>` (Claude plugin layout) lists plugin skills; Claude Code runs plugin `hooks/hooks.json` hooks; Copilot CLI runs plugin `hooks/hooks.json` hooks only in a trusted folder (`--trust-folder`; the guard denied a locked-test edit, and an untrusted folder skipped it); `WORKFLOW_HOME` is visible in the shell tool of both; Copilot CLI finds the Home Repo's `.claude/agents` under `--add-dir`; `/pull-work` completed a Card end to end in the Home layout (Launch Script, `delegate` Card, Gate, completion)
 
@@ -44,24 +43,6 @@
 | P07 | Count skill-reviewer among the installed agents | completed | R43 (restores R43-03) | [phase-07](phase-07.md) |
 | P08 | R43 roster names junior-engineer and senior-engineer | completed | R43 (roster change; restores R43-03) | [phase-08](phase-08.md) |
 | P09 | Restore [R42-05] fixture and [R47-03] wf short command | completed | R42, R47 (restores R42-05, R47-03) | [phase-09](phase-09.md) |
-| P10 | Stryker add-ons and /addon-author implement the Mutation Contract; protocol.md retired | in progress | R130, R45 (mutation role, failure categories), R38 (self-contained add-ons) | [phase-10](phase-10.md) |
+| P10 | Stryker add-ons and /addon-author implement the Mutation Contract; protocol.md retired | completed | R130, R45 (mutation role, failure categories), R38 (self-contained add-ons) | [phase-10](phase-10.md) |
 | P11 | Update Script installs only runtime files and rejects package imports | planned | R132, R36 (`third-party-import`) | |
 | P12 | node-esm stack gates Personal.Workflow's own .mjs files | planned | R131, R39 (`available:` list) | |
-
-## P10 slices
-
-| # | Slice | Status |
-|---|-------|--------|
-| S01 | Retarget [R38-16] to self-contained add-ons | completed |
-| S02 | Retarget [R45-03] to a contract-conforming mutation role | completed |
-| S03 | Launch Script exposes only the named stacks' own skill folders | completed |
-| S04 | /addon-author scaffolds a contract-conforming mutation add-on | completed |
-| S05 | StrykerJS gate scripts print one Mutation Contract result | completed |
-| S06 | Stryker.NET gate script prints one Mutation Contract result | completed |
-| S07 | Retire mutation-testing/protocol.md from add-ons and READMEs | completed |
-| S08 | Correct [R130-13] to expect the add-on folder name | completed |
-| S09 | Stryker skills name their add-on folder | completed |
-| S10 | StrykerJS gate scripts use the default mutate scope | completed |
-| S11 | StrykerJS gate scripts pass only changed files to Stryker | completed |
-| S12 | StrykerJS gate scripts pass changed file paths as literal patterns | completed |
-| S13 | Stryker gate scripts ignore the user's git rename and copy settings | ready |
