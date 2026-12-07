@@ -15,6 +15,12 @@ const MAX_BUFFER = 256 * 1024 * 1024;
 // checker: the type system already rules that change out, so it is not an attempt.
 const TYPE_ERROR = /error TS\d+:/;
 const SURVIVOR_STATUS = { Survived: 'survived', NoCoverage: 'no-coverage' };
+// Used when the config has no `mutate` key: restates StrykerJS's default scope.
+const DEFAULT_MUTATE = [
+  '{src,lib}/**/*.{cjs,mjs,js,ts,jsx,tsx,html,vue,svelte}',
+  '!**/*.{spec,test,Spec,Test}.*',
+  '!{src,lib}/**/__tests__/**',
+];
 
 const cwd = process.cwd();
 const posix = (p) => p.split('\\').join('/');
@@ -149,7 +155,7 @@ function gate() {
   const configPath = resolve(cwd, opts.config);
   if (!existsSync(configPath)) throw new Error(`config not found: ${opts.config}`);
   const config = JSON.parse(readFileSync(configPath, 'utf8'));
-  const patterns = config.mutate ?? [];
+  const patterns = config.mutate ?? DEFAULT_MUTATE;
   const include = patterns.filter((p) => !p.startsWith('!'));
   const exclusions = patterns.filter((p) => p.startsWith('!'));
 

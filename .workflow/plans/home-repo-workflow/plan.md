@@ -2,8 +2,8 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: P10 S09, S10
-- Review pending: S09, S10
+- Next: phase review P10
+- Review pending: S11
 - Tests locked: `f2c9535`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `cb57f50`
@@ -60,5 +60,6 @@
 | S06 | Stryker.NET gate script prints one Mutation Contract result | completed |
 | S07 | Retire mutation-testing/protocol.md from add-ons and READMEs | completed |
 | S08 | Correct [R130-13] to expect the add-on folder name | completed |
-| S09 | Stryker skills name their add-on folder | ready |
-| S10 | StrykerJS gate scripts use the default mutate scope | ready |
+| S09 | Stryker skills name their add-on folder | completed |
+| S10 | StrykerJS gate scripts use the default mutate scope | completed |
+| S11 | StrykerJS gate scripts pass only changed files to Stryker | planned |

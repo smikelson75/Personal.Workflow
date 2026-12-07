@@ -1,6 +1,6 @@
 ---
 name: stryker-dotnet
-description: "Set up Stryker.NET mutation testing for C#/.NET and repair a stopped /pull-work mutation Gate run. Use when: setting up mutation testing, or after /pull-work prints Mutation stopped naming csharp."
+description: "Set up Stryker.NET mutation testing for C#/.NET and repair a stopped /pull-work mutation Gate run. Use when: setting up mutation testing, or after /pull-work prints Mutation stopped naming stryker-dotnet."
 user-invocable: true
 disable-model-invocation: false
 ---
@@ -23,9 +23,9 @@ The `/pull-work` Gate runs `scripts/mutation-gate.mjs` through workflow-core's `
   - `reporters`: `progress`, `html`, `json`. The JSON report is what the gate script reads.
   - Leave out `ignore-mutations`.
   - `thresholds` may stay in the config, but they do not decide the Gate.
-- Write `mutation.workflow.json` at the repository root: `{"addon": "csharp", "args": ["--config", "stryker-config.json", "--unit", "<unit project folder>"]}`, where `<unit project folder>` is the unit-test project folder.
+- Write `mutation.workflow.json` at the repository root: `{"addon": "stryker-dotnet", "args": ["--config", "stryker-config.json", "--unit", "<unit project folder>"]}`, where `<unit project folder>` is the unit-test project folder.
 - Git-ignore `reports/`.
-- Commit with one Conventional Commit: `build(mutation): set up csharp`.
+- Commit with one Conventional Commit: `build(mutation): set up stryker-dotnet`.
 
 ## Run Completeness
 

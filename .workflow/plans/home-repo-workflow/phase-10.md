@@ -234,7 +234,7 @@
 - **Goal:** a StrykerJS config with no `mutate` key still mutates changed production files under `src/` and `lib/`, instead of passing with `files: []`.
 - **Depends on:** none
 - **Tier:** junior - one pinned default in two identical files
-- **Review:** required - decides what the Gate tests
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R130-16: Given `stryker.config.json` without a `mutate` key and `src/total.js` changed since `--since`, when either StrykerJS gate script finishes a run that kills every mutant, then it exits 0 and `files` is `["src/total.js"]`.
   - R130-17: Given the same config and only `src/total.test.js`, `src/__tests__/total.js`, and `scripts/build.js` changed, when the gate script runs, then it exits 0 with `files: []` and does not start Stryker.
@@ -248,3 +248,25 @@
 - **Do not:** edit `tests/home-repo-workflow/**`, `.github/**`, or any `SKILL.md`; import any package.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/home-repo-workflow/*.test.mjs"` exits 0; targets R130-16, R130-17; 2 target tests run
 - **Stop and report if:** a file outside `Files` must change; same failure after 3 attempts.
+
+## S11 - StrykerJS gate scripts pass only changed files to Stryker
+
+- **Kind:** build
+- **Goal:** a StrykerJS run is not stopped by comma-containing exclusion patterns, and the default scope covers every file type StrykerJS mutates by default.
+- **Depends on:** none
+- **Tier:** junior - two pinned changes in two identical files
+- **Review:** required - decides what the Gate tests
+- **Scenarios:**
+  - R130-18: Given `stryker.config.json` without a `mutate` key, `src/total.js` changed since `--since`, and a Stryker that splits the `--mutate` value on every comma and logs `Glob pattern "<p>" did not result in any files.` for each entry that does not start with `!` and matches no file, when either StrykerJS gate script finishes a run that kills every mutant, then it exits 0 and `cause` is null.
+  - R130-19: Given the same Stryker, a config whose `mutate` is `["src/**/*.js", "!src/**/*.{gen,stub}.js"]`, and `src/total.js` and `src/total.gen.js` changed, when the gate script finishes a run that kills every mutant, then it exits 0 and `files` is `["src/total.js"]`.
+  - R130-20: Given a config without a `mutate` key and only `src/a.mts` and `lib/b.cts` changed, when the gate script finishes a run that kills every mutant, then it exits 0 and `files` is `["lib/b.cts","src/a.mts"]`.
+- **Acceptance tests:** `tests/home-repo-workflow/p10-s11.test.mjs`, `tests/home-repo-workflow/fixtures/p10-s11/`
+- **Files:** edit `language-addons/node-javascript/stryker-javascript/scripts/mutation-gate.mjs`; edit `language-addons/node-typescript/stryker-typescript/scripts/mutation-gate.mjs`
+- **Patterns:** `language-addons/node-javascript/stryker-javascript/scripts/mutation-gate.mjs:19 - DEFAULT_MUTATE`, `:165 - the runStryker call that appends the exclusions`
+- **Decisions:**
+  - Both files stay byte-identical.
+  - The `--mutate` value is `result.files` joined with `,`, with no `!` pattern. `result.files` is already filtered by the exclusions. StrykerJS 10.1.1 splits the value on every comma (`dist/src/stryker-cli.js`, `createSplitter(',')`).
+  - `DEFAULT_MUTATE`'s include pattern becomes `{src,lib}/**/*.{cjs,mjs,js,ts,mts,cts,jsx,tsx,html,vue,svelte}`, matching the extensions of StrykerJS 10.1.1's default (`schema/stryker-schema.json`, `mutate.default`). Both exclusion patterns stay unchanged.
+- **Do not:** edit `tests/home-repo-workflow/**`, `.github/**`, or any `SKILL.md`; import any package.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/home-repo-workflow/*.test.mjs"` exits 0; targets R130-18, R130-19, R130-20; 3 target tests run
+- **Stop and report if:** a file outside `Files` must change; a locked test looks wrong; same failure after 3 attempts.

@@ -1,6 +1,6 @@
 ---
 name: stryker-javascript
-description: "Set up StrykerJS mutation testing for Node.js JavaScript and repair a stopped /pull-work mutation Gate run. Use when: setting up mutation testing, or after /pull-work prints Mutation stopped naming node-javascript."
+description: "Set up StrykerJS mutation testing for Node.js JavaScript and repair a stopped /pull-work mutation Gate run. Use when: setting up mutation testing, or after /pull-work prints Mutation stopped naming stryker-javascript."
 user-invocable: true
 disable-model-invocation: false
 ---
@@ -23,9 +23,9 @@ The `/pull-work` Gate runs `scripts/mutation-gate.mjs` through workflow-core's `
   - `reporters`: `["progress", "clear-text", "html", "json"]`. The JSON report is what the gate script reads.
   - Leave out `ignoreStatic` and `mutator.excludedMutations`.
   - `thresholds` may stay in the config, but they do not decide the Gate.
-- Write `mutation.workflow.json` at the repository root: `{"addon": "node-javascript", "args": ["--config", "stryker.config.json", "--unit", "tests/unit"]}`.
+- Write `mutation.workflow.json` at the repository root: `{"addon": "stryker-javascript", "args": ["--config", "stryker.config.json", "--unit", "tests/unit"]}`.
 - Git-ignore `reports/` and `.stryker-tmp/`.
-- Commit with one Conventional Commit: `build(mutation): set up node-javascript`.
+- Commit with one Conventional Commit: `build(mutation): set up stryker-javascript`.
 
 ## Run Completeness
 
