@@ -325,7 +325,7 @@ Running `dotnet run --project src\CalcRepl.Cli -c Release` without piped input s
   /work-planner calc-repl bug: chained subtraction like 10 - 3 - 2 returns 9 instead of 5
   ```
 
-  `/work-planner` routes to Defect mode, writes a reproducing acceptance test, and shows it at the Phase Review Checkpoint for your `approve all`. Then run `/pull-work calc-repl` in a fresh Conversation: it fixes the defect, runs the Gate, and commits.
+  `/work-planner` routes to Defect mode, writes a reproducing acceptance test, and shows it at Phase Review for your `approve all`. Then run `/pull-work calc-repl` in a fresh Conversation: it fixes the defect, runs the Gate, and commits.
 
 - **Want to add new features (unary negatives, parentheses, and `^` exponents)?** Use one combined pass, each step in a fresh Conversation:
   1.

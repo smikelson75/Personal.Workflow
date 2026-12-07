@@ -23,7 +23,7 @@
 - **Goal:** the Part 4 Day-2 bug example in all three walkthroughs says the reproducing acceptance test is shown "at Phase Review".
 - **Depends on:** none
 - **Tier:** junior - one pinned literal replacement in three files
-- **Review:** required - changes a Product Interface (the walkthrough docs)
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R27-08: Given `docs/walkthrough-node.md`, when Part 4 is inspected, then the prose line containing `writes a reproducing acceptance test` also contains `shows it at Phase Review for your` `` `approve all` ``, and the file holds 0 occurrences of `Phase Review Checkpoint` (case-insensitive).
   - R27-09: the same as R27-08 for `docs/walkthrough-typescript.md`.
