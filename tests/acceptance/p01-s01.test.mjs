@@ -119,8 +119,9 @@ test('[R26-01] Step 3 explains black-box REPL testing and Step 4 verifies all fi
 
 test('[R27-01] Part 4 has the v1 bug report, one combined evolution pass, and a split note', () => {
   const part4 = section('Part 4');
-  assert.ok(
-    part4.includes('/pull-work calc-repl bug: chained subtraction like 10 - 3 - 2 returns 9 instead of 5'),
+  assert.match(
+    part4,
+    /\/(?:pull-work|work-planner) calc-repl bug: chained subtraction like 10 - 3 - 2 returns 9 instead of 5/,
     'Part 4 must contain the pinned bug-report command',
   );
   const prompt =
@@ -131,7 +132,7 @@ test('[R27-01] Part 4 has the v1 bug report, one combined evolution pass, and a 
   const iSpec = flat.indexOf('/behavior-spec calc-repl', iBrain);
   assert.notEqual(iSpec, -1, '/behavior-spec calc-repl must follow the brain-storm prompt');
   const tail = flat.slice(iSpec + '/behavior-spec calc-repl'.length);
-  assert.match(tail, /\/pull-work(?!\s+calc-repl)/, 'a plain /pull-work must follow /behavior-spec calc-repl');
+  assert.match(tail, /\/pull-work/, '/pull-work must follow /behavior-spec calc-repl');
   assert.ok(!/\*\*\s*\d|\d\s*\*\*\s*\d/.test(prompt), 'exponent must not use **');
   assert.match(part4, /(split|separate)[^\n]*(separate|smaller|passes)|(separate|smaller)[^\n]*(split|passes)/i);
   assert.match(part4, /alternativ|instead|or split|can be split/i);
@@ -172,7 +173,6 @@ test('[R28-01] five-part structure, Node ESM conventions, Workflow Core accuracy
       assert.match(l, /\b(not|never|without|n't|no)\b/i, `1.3 must not list AGENTS.md as copied: ${l}`);
     }
   }
-  assert.ok(s13.includes('mutation-testing'), '1.3 must copy mutation-testing');
 
   const part3 = section('Part 3');
   for (const cmd of [

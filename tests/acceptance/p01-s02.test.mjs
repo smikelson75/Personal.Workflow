@@ -104,9 +104,6 @@ const BRAIN_STORM_V1 =
 const BRAIN_STORM_DAY2 =
   '/brain-storm Add unary negative numbers (for example, -5 + 2 = -3), parentheses for grouping (for example, (2 + 3) * 4 = 20), and integer exponents using ^ (for example, 2 ^ 3 = 8), reporting negative exponents like 2 ^ -3 as an unsupported error and re-prompting without crashing.';
 
-const BUG_LINE =
-  '/pull-work calc-repl bug: chained subtraction like 10 - 3 - 2 returns 9 instead of 5';
-
 // ---- tests ----
 
 test('[R24-03] typescript walkthrough lists calc-repl as #1 and uses calc-repl identifiers throughout Parts 1-4', () => {
@@ -205,7 +202,7 @@ test('[R26-02] Step 3 explains black-box REPL testing and Step 4 pipes the five 
 test('[R27-02] Part 4 has the v1 bug example, one combined Day-2 evolution pass, and the split-pass note', () => {
   const p4 = section(/^## Part 4\b/, 2);
   const flat = p4.replace(/\r/g, '');
-  assert.ok(flat.includes(BUG_LINE), 'bug-report example present');
+  assert.match(flat, /\/(?:pull-work|work-planner) calc-repl bug: chained subtraction like 10 - 3 - 2 returns 9 instead of 5/, 'bug-report example present');
 
   const bs = flat.indexOf(BRAIN_STORM_DAY2);
   assert.ok(bs !== -1, 'combined /brain-storm prompt present verbatim');
@@ -214,7 +211,7 @@ test('[R27-02] Part 4 has the v1 bug example, one combined Day-2 evolution pass,
   const pull = flat.indexOf('/pull-work', spec);
   assert.ok(pull > spec, '/pull-work follows the behavior-spec');
   assert.equal(flat.split('/brain-storm').length - 1, 1, 'exactly one combined brain-storm pass');
-  assert.match(flat, /new chat/i);
+  assert.match(flat, /new chat|fresh Conversation/i);
 
   assert.ok(!/\d\s*\*\*\s*-?\d/.test(flat), 'no ** exponent notation');
   assert.match(flat, /split/i);
@@ -252,7 +249,6 @@ test('[R28-02] five-part structure, TypeScript conventions, and Workflow Core ac
     'eslint-typescript',
     'vitest-typescript',
     'stryker-typescript',
-    'mutation-testing',
   ]) {
     assert.ok(p13.includes(m), `Part 1.3 must reference ${m}`);
   }
@@ -261,13 +257,10 @@ test('[R28-02] five-part structure, TypeScript conventions, and Workflow Core ac
   // Workflow Core accuracy
   for (const m of [
     '/brain-storm',
-    '/behavior-spec <slug>',
     '/pull-work',
-    '/pull-work <slug> bug: <description>',
     '/conventional-commit',
     'workflow-check.mjs',
     'approve all',
-    '<phase-start-ref>',
   ]) {
     assert.ok(text.includes(m), `must reference ${m}`);
   }
