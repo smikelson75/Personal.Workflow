@@ -2,7 +2,7 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: gate P09
+- Next: review P09
 - Review pending: S13, S14
 - Tests locked: `622702d`
 - Oracle: `.github/tools/workflow-core/tests`
