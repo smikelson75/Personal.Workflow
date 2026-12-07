@@ -2,7 +2,7 @@
 
 - Spec: [calc-repl-walkthroughs-spec.md](../../specs/calc-repl-walkthroughs-spec.md)
 - Lane: standard
-- Next: plan P04
+- Next: phase review P04
 - Tests locked: `af8cc4b`
 - Oracle: `tests/acceptance`
 - Phase base: `af8cc4b`
