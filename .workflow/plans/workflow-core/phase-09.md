@@ -123,7 +123,7 @@
 - **Goal:** `mutation-run.mjs` runs `node <resolved>/scripts/mutation-gate.mjs <args...> --since <Phase base>` without a shell and turns its one-line result into the R127 Brief lines.
 - **Depends on:** S04
 - **Tier:** junior - extends S04's runner with fully pinned invocation and output
-- **Review:** required - spawns processes with untrusted arguments
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R126-06: Given the copy layout, `{"addon": "fake-mut", "args": ["--config", "fake.json"]}`, `plan.md` line ``- Phase base: `<sha>` ``, and a gate script that records its argv to the file named by env `FAKE_ARGV_OUT` (outside the repo), when the Gate line is enabled, then the recorded argv after the script path is exactly `--config`, `fake.json`, `--since`, `<sha>`.
   - R126-07: Given `args` `["; rm -rf ."]`, then the gate script receives `; rm -rf .` as one argument and every tracked file still exists.

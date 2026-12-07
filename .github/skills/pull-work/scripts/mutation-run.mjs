@@ -1,6 +1,8 @@
 // Runs one phase's mutation Gate: classifies the phase file's `mutation:` line, then the
 // Mutation Config. The Gate line is only read, never run. Writes no file.
 // Not enabled, or Mutation Config none: prints one `Mutation: ...` line and exits 0.
+// Enabled: runs the add-on's scripts/mutation-gate.mjs with the config args and `--since <Phase base>`,
+// then relays its one-line result: exit 0 summary, exit 1 stop, exit 2 `Mutation result: <json>`.
 // Stop (exit 1): `Mutation stopped: <cause>`, `Log: <log>` when a log is known, then `Continue: ...`.
 // Exit 2: a usage line, or an unreadable Gate line, on stderr.
 // Usage: node mutation-run.mjs <slug> <PNN>   (run from the repository root)
@@ -12,6 +14,7 @@ const USAGE = 'usage: node mutation-run.mjs <slug> <PNN>';
 const PLANS = '.workflow/plans';
 const GATE_LINE = /^\s+- mutation:\s*(.*)$/;
 const ENABLED_ADDON = /^([a-z0-9][a-z0-9-]*) \([^()]*\)$/;
+const PHASE_BASE = /^- Phase base: `([^`]+)`\s*$/;
 
 class Stop {
   constructor(code, lines, stream = 'stdout') {
@@ -60,6 +63,52 @@ function stopped(cause, { slug, value, config, log }) {
   ]);
 }
 
+// The Phase base sha from plan.md. Its absence is a stop, decided by the caller.
+function phaseBase(slug) {
+  const file = `${PLANS}/${slug}/plan.md`;
+  if (!existsSync(file)) return null;
+  const match = readFileSync(file, 'utf8')
+    .split(/\r?\n/)
+    .map((line) => PHASE_BASE.exec(line))
+    .find(Boolean);
+  return match ? match[1] : null;
+}
+
+// The score as one decimal; with nothing counted, the score is 100.0.
+function scoreOf({ killed, timeout, survived, noCoverage }) {
+  const total = killed + timeout + survived + noCoverage;
+  return total === 0 ? '100.0' : (((killed + timeout) / total) * 100).toFixed(1);
+}
+
+// The Brief lines for an exit 0 result: the summary, then the log when one is named.
+function passedLines(addon, result) {
+  if ((result.files ?? []).length === 0) return [`Mutation: ${addon} - nothing to mutate`];
+  const counts = result.counts ?? {};
+  const tally = {
+    killed: counts.killed ?? 0,
+    timeout: counts.timeout ?? 0,
+    survived: counts.survived ?? 0,
+    noCoverage: counts.noCoverage ?? 0,
+  };
+  const summary =
+    `Mutation: ${addon} - ${result.files.length} files, ${tally.killed} killed, ` +
+    `${tally.survived} survived, ${tally.noCoverage} no coverage, score ${scoreOf(tally)}%`;
+  const log = typeof result.log === 'string' && result.log !== '' ? result.log : null;
+  return log === null ? [summary] : [summary, `Mutation log: ${log}`];
+}
+
+// Runs the add-on's gate without a shell; its stderr is discarded. Returns the spawn result.
+function runGate(gate, args, base) {
+  return spawnSync(process.execPath, [gate, ...args, '--since', base], {
+    cwd: process.cwd(),
+    env: process.env,
+    encoding: 'utf8',
+    shell: false,
+    maxBuffer: 256 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+}
+
 function mutationRun(argv) {
   const { slug, number } = parseArgs(argv);
   const top = spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' });
@@ -70,12 +119,25 @@ function mutationRun(argv) {
   if (brief !== null) return [brief];
 
   const config = readConfig(process.cwd());
-  const stop = (cause) => stopped(cause, { slug, value, config });
+  const stop = (cause, log) => stopped(cause, { slug, value, config, log });
   if (config.kind === 'none') return ['Mutation: skipped - Mutation Config is none'];
   if (config.kind === 'missing') throw stop(`no Mutation Config at ${CONFIG_FILE}`);
   if (config.kind === 'invalid') throw stop(`Mutation Config is invalid - ${config.detail}`);
-  if (resolveAddon(config.addon) === null) throw stop(`add-on '${config.addon}' is not installed`);
-  return [];
+  const addon = resolveAddon(config.addon);
+  if (addon === null) throw stop(`add-on '${config.addon}' is not installed`);
+
+  const base = phaseBase(slug);
+  if (base === null) throw stop('plan.md has no Phase base');
+
+  const run = runGate(addon.gate, config.args, base);
+  const result = JSON.parse(run.stdout.replace(/\r?\n$/, ''));
+  if (run.status === 0) return passedLines(config.addon, result);
+  if (run.status === 1) {
+    const log = typeof result.log === 'string' && result.log !== '' ? result.log : undefined;
+    throw stop(result.cause, log);
+  }
+  if (run.status === 2) throw new Stop(2, [`Mutation result: ${JSON.stringify(result)}`]);
+  throw new Stop(2, [`Mutation gate exited ${run.status}.`], 'stderr');
 }
 
 try {
