@@ -1,9 +1,9 @@
 # Behavior Spec - Glossary Alignment
 
 ## Sources
-- Sessions: `context-2026-11-21-1859.md` (builds on `context-2026-11-21-1750.md`), `context-2026-11-29-0926.md` (R90: Glossary size never fails), `context-2026-11-29-1756.md` (`coder` replaced by `junior-engineer` and `senior-engineer`; defects enter through `/work-planner`)
+- Sessions: `context-2026-11-21-1859.md` (builds on `context-2026-11-21-1750.md`), `context-2026-11-29-0926.md` (R90: Glossary size never fails), `context-2026-11-29-1756.md` (`coder` replaced by `junior-engineer` and `senior-engineer`; defects enter through `/work-planner`), `context-2026-12-06-0922.md` (home-repo-workflow R130: `language-addons/mutation-testing/` removed)
 - Language: `.workflow/language.md`
-- Companion specs: [workflow-core-spec.md](workflow-core-spec.md), [workflow-check-spec.md](workflow-check-spec.md), [calc-repl-walkthroughs-spec.md](calc-repl-walkthroughs-spec.md)
+- Companion specs: [workflow-core-spec.md](workflow-core-spec.md), [workflow-check-spec.md](workflow-check-spec.md), [calc-repl-walkthroughs-spec.md](calc-repl-walkthroughs-spec.md), [home-repo-workflow-spec.md](home-repo-workflow-spec.md)
 
 ## Target Outcome
 - once v1 is done, the Glossary defines the 13 core workflow terms alongside its other terms, `language-addons/` replaces `language-skills/` across all active files and suites with prior Sessions untouched, all three stack walkthroughs and Workflow Core prose under `.github/` use one consistent canonical vocabulary with no stale remarks or duplicate glossary file, and downstream Workflow Core skills and subagents ground their work in `.workflow/language.md` according to their required, optional, or closed-world contracts.
@@ -27,18 +27,20 @@
 
 ### R30 - Rename `language-skills/` to `language-addons/` and update active references
 - Rules:
-  - `language-addons/` exists at the repository root containing all Language Add-on folders and the shared `mutation-testing` protocol with their relative subpaths preserved; `language-skills/` does not exist.
+  - `language-addons/` exists at the repository root and holds every stack Language Add-on folder (`language-addons/<stack-id>/<skill>/`); `language-skills/` does not exist.
+  - R30 requires no shared folder under `language-addons/`; home-repo-workflow R130 owns the removal of `language-addons/mutation-testing/`.
   - All active references to `language-skills/` point to `language-addons/`:
     - `.workflow/language.md` (`Code: language-addons/` on `Language Add-on`)
     - `docs/walkthrough-node.md`, `docs/walkthrough-typescript.md`, and `docs/walkthrough-csharp.md` (all Markdown links `../language-addons/...` and PowerShell `Copy-Item` paths `$workflowSrc\language-addons\...`)
     - `tests/acceptance/p01-s03.test.mjs` (the PowerShell forward-slash path guard checks `language-addons/` instead of `language-skills/`)
-  - Internal relative links inside `language-addons/` remain unchanged because zero files inside `language-addons/` reference `language-skills/` and existing relative links (such as `../mutation-testing/protocol.md`, `references/BASELINE.md`, `references/ENFORCEMENT.md`, `scripts/trace.mjs`, and `scripts/mutation-gate.mjs`) are target-repo-relative once copied into `.github/skills/`.
+  - Zero files inside `language-addons/` reference `language-skills/`; add-on-internal relative links (such as `references/BASELINE.md`, `references/ENFORCEMENT.md`, and `scripts/mutation-gate.mjs`) stay relative to the add-on's own skill folder.
   - Prior Session files are never modified or deleted; historical `language-skills/` references in them remain untouched. Prior Session files are `context-2026-11-20-1124.md`, `context-2026-11-21-1442.md`, `context-2026-11-21-1750.md`, and `context-2026-11-21-1859.md` in `.workflow/sessions/`. Adding new Session files to `.workflow/sessions/` does not violate this rule.
   - Existing acceptance suites (`tests/acceptance/*.test.mjs`, `.github/tools/workflow-check/tests/acceptance/*.test.mjs`, and `.github/tools/workflow-core/tests/acceptance/*.test.mjs`) pass.
 - Failure:
-  - `language-skills/` still exists, `language-addons/` is missing any migrated file, any active documentation, Glossary entry, add-on file, or acceptance suite file still references `language-skills/`, any prior Session file is modified, or an acceptance suite fails -> rejected as `rename-incomplete`.
+  - `language-skills/` still exists, `language-addons/` is missing any stack add-on folder, any active documentation, Glossary entry, add-on file, or acceptance suite file still references `language-skills/`, any prior Session file is modified, or an acceptance suite fails -> rejected as `rename-incomplete`.
 - Examples:
-  - Given the renamed repository, when checked, then `language-addons/mutation-testing/protocol.md` and every stack add-on exist, `language-skills/` does not exist, zero occurrences of `language-skills` appear outside `.workflow/sessions/`, and all acceptance suites pass.
+  - Given the renamed repository, when checked, then `language-addons/csharp/`, `language-addons/node-javascript/`, and `language-addons/node-typescript/` exist, `language-skills/` does not exist, zero occurrences of `language-skills` appear outside `.workflow/sessions/`, and all acceptance suites pass.
+  - Given the repository after home-repo-workflow R130, with no `language-addons/mutation-testing/` folder, when checked against R30, then R30 passes.
   - Given `docs/walkthrough-typescript.md` or `tests/acceptance/p01-s03.test.mjs` still containing `language-skills`, when checked against R30, then it fails acceptance (failure).
   - Given `.workflow/sessions/context-2026-11-21-1442.md` edited to replace `language-skills/` with `language-addons/`, when checked against R30, then it fails acceptance because prior Sessions are immutable (failure).
   - Given a new Session file `.workflow/sessions/context-2026-11-25-1955.md` added and the four prior Session files unchanged, when checked against R30, then it passes acceptance.
@@ -114,7 +116,7 @@
 
 ## Product Interfaces
 - `.workflow/language.md`: canonical Glossary checked by `node .github/tools/workflow-check/bin/workflow-check.mjs`.
-- `language-addons/`: top-level directory containing stack Language Add-ons and the shared `mutation-testing` protocol.
+- `language-addons/`: top-level directory containing the stack Language Add-ons.
 - `docs/walkthrough-node.md`, `docs/walkthrough-typescript.md`, `docs/walkthrough-csharp.md`: Developer-facing stack walkthroughs.
 - `/pull-work`, `/adr-writer`, and subagents `test-author`, `test-reviewer`, `repo-scout`, `junior-engineer`, `senior-engineer`: Glossary input and missing-Glossary contracts as specified in R32–R34.
 
@@ -127,7 +129,8 @@
 ## Assumptions
 - R29: the Glossary has no exact term count; R29 requires only the 13 added terms, `Slice`/`Card` separation, and zero error Findings on `.workflow/language.md` - the Session's "total 28" described the Glossary when that Session was settled, and the later final Session `context-2026-11-25-1955.md` grew it to 35 terms. Pinning any exact count would make R29 fail every time a later Session adds a term.
 - R30: "prior Session" means the four Session files in this spec's Session Chain; Session files added later are allowed - `brain-storm` adds a new Session file for each Session, and `context-2026-11-25-1955.md` was added rather than edited.
-- R30: zero internal relative links inside `language-addons/` need updating during the rename - verified across all 17 files in `language-skills/`: none reference `language-skills/`, and links such as `../mutation-testing/protocol.md` are already target-repo-relative once copied into `.github/skills/`.
+- R30: the former shared `mutation-testing` protocol is not part of R30's contract - R30's settled text names no protocol, and home-repo-workflow R130 (`context-2026-12-06-0922.md`) removes it, so requiring it here would make the two specs unsatisfiable together.
+- R30: zero internal relative links inside `language-addons/` needed updating during the rename - verified across all 17 files in `language-skills/` at rename time: none referenced `language-skills/`.
 - R33: `.workflow/language.md` is passed by path (not inline) to `test-author` and `test-reviewer` by both `work-planner` (Phase Review) and `pull-work` (Fixture Repair) - matches how both callers already pass the spec path, avoids duplicating Glossary content in prompts, and both agents have `read` access.
 - R33: `pull-work`'s missing-Glossary check runs in Preflight after argument syntax parsing (`parse-args.mjs`) and before the `bug:` redirect, routing, or subagent dispatch, with a plain-language redirect naming `.workflow/language.md` and `/brain-storm` - preserves the empty-`bug:` usage line (`workflow-core` R93) while ensuring no mode or subagent runs without a Glossary; the order matches `workflow-core` R93's Preflight order.
 - R33: `test-author` and `test-reviewer` stop and report to their caller (without writing or approving) if `.workflow/language.md` is missing - follows `workflow-core` R22 (subagents never ask the Developer) and guards direct dispatches.
