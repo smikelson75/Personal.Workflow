@@ -27,7 +27,7 @@
 - **Goal:** the Update Script leaves every dev setup file and folder out of the install set at any depth, so it is never copied, never counted in `Files:`, never part of the workflow version, and removed from a Home Repo where an older install left it.
 - **Depends on:** none
 - **Tier:** junior - extends the existing `SKIPPED_DIRS` walk filter with pinned names
-- **Review:** required - changes which files the Update Script writes and deletes in a Home Repo
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R132-01: Given a source holding `.github/agents/mutation-reviewer.agent.md`, `language-addons/node-esm/stryker-node-esm/SKILL.md`, and at its root `package.json`, `package-lock.json`, `mutation.workflow.json`, `node_modules/@stryker-mutator/core/package.json`, `reports/mutation/stryker.log`, and `tests/unit/glossary-model.test.mjs`, when the Update Script runs, then exit is 0, no Home Repo path ends in or passes through any of those root names, and `.claude/agents/mutation-reviewer.agent.md`, `.github/agents/mutation-reviewer.agent.md`, and `.workflow-core/language-addons/node-esm/stryker-node-esm/SKILL.md` exist
   - R132-02: Given a source that also holds, inside walked folders, `language-addons/node-esm/stryker-node-esm/package.json`, `.github/tools/t/package-lock.json`, `.github/tools/t/mutation.workflow.json`, `language-addons/csharp/stryker-dotnet/stryker-config.json`, `language-addons/node-esm/stryker-node-esm/stryker.config.json`, `language-addons/node-esm/node_modules/x/index.js`, `.github/skills/demo/reports/r.txt`, and `.github/hooks/.stryker-tmp/s.txt`, when it runs against one Home Repo and the same source without those files runs against another, then neither Home Repo holds any of them and both print the same `Workflow version:` and `Files:` lines
@@ -52,7 +52,7 @@
 - **Goal:** before any write, the Update Script checks every `.mjs` file it would install and rejects the run as `third-party-import`, naming the source path and the specifier, when a static, side-effect, re-export, or dynamic import names a specifier that is neither `node:`-prefixed nor relative.
 - **Depends on:** S01
 - **Tier:** junior - adds one validation step following the `invalid-agent` pattern with a pinned regex and order
-- **Review:** required - a validation rule that rejects a whole run by parsing source text
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R132-07: Given `language-addons/node-esm/stryker-node-esm/scripts/mutation-gate.mjs` contains `import { Stryker } from '@stryker-mutator/core'`, when the Update Script runs against a fresh Home Repo, then stdout is exactly `update failed: third-party-import: language-addons/node-esm/stryker-node-esm/scripts/mutation-gate.mjs: @stryker-mutator/core`, exit is 1, and the Home Repo is unchanged (failure)
   - R36-21: Given a Home Repo already installed at version `v` from a valid source, when the Update Script runs from that source after `.github/tools/t/run.mjs` gains `export { a } from 'lodash';`, then it prints `update failed: third-party-import: .github/tools/t/run.mjs: lodash`, exits 1, and every Home Repo file, the manifest, `.git/info/exclude`, and `git status --porcelain` are byte-identical to before (failure)
@@ -95,3 +95,27 @@
 - **Do not:** edit `tests/**` or `scripts/update-home.mjs`.
 - **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[R132-06\]" "tests/home-repo-workflow/*.test.mjs"` exits 0; targets R132-06; 1 target test runs
 - **Stop and report if:** the target test fails (set the slice blocked so Revise adds a fix card)
+
+## S04 - Import detection reads code, not text
+
+- **Kind:** build
+- **Goal:** the Update Script rejects every static, re-export, side-effect, and dynamic package import however it is spaced or argued, and never rejects a file because of words inside a string or comment.
+- **Depends on:** S02
+- **Tier:** senior - replaces the regex matching with a small scanner, which needs judgment the card cannot pin
+- **Review:** required - a validation rule that rejects a whole run by parsing source text
+- **Scenarios:**
+  - R132-15: Given `.github/tools/t/run.mjs` contains `import{ a } from 'lodash';`, when the Update Script runs, then it fails with `update failed: third-party-import: .github/tools/t/run.mjs: lodash` (failure)
+  - R132-16: Given `.github/tools/t/run.mjs` contains `export*from'lodash';`, when the Update Script runs, then it fails with `update failed: third-party-import: .github/tools/t/run.mjs: lodash` (failure)
+  - R132-17: Given `.github/tools/t/run.mjs` contains `await import('lodash', { with: { type: 'json' } });`, when the Update Script runs, then it fails with `update failed: third-party-import: .github/tools/t/run.mjs: lodash` (failure)
+  - R132-18: Given `.github/tools/t/run.mjs` contains `const KEYWORDS = ['import', 'export'];`, when the Update Script runs, then exit is 0 and the file installs
+  - R132-19: Given `.github/tools/t/run.mjs` contains an exported function whose body holds only the comment `// copied from "upstream"`, when the Update Script runs, then exit is 0 and the file installs
+- **Acceptance tests:** `tests/home-repo-workflow/p11-s04.test.mjs`
+- **Files:** edit `scripts/update-home.mjs`
+- **Patterns:** `scripts/update-home.mjs:278 - findPackageImport, the function to rewrite; its caller in checkHome stays as is`
+- **Decisions:**
+  - `findPackageImport(text)` keeps its signature and result: the first specifier in source order that is neither `node:`-prefixed nor `./`/`../` relative, or `null`.
+  - The three regexes pinned by S02 are replaced. The function scans the text into tokens, treating line comments, block comments, string literals, template literals (including code inside `${}`), and regular expression literals as units, and reads specifiers only from `import` and `export` tokens in code.
+  - A dynamic `import(` counts when its first argument is a string literal, whatever follows it.
+- **Do not:** edit `tests/**`; add a dependency or an import that is not `node:` or relative; change any category, output line, or check order; edit any file outside `Files`.
+- **Done when:** `node --test --test-reporter=tap {regression-exclude} "tests/home-repo-workflow/*.test.mjs"` exits 0; targets R132-15, R132-16, R132-17, R132-18, R132-19; 5 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; a shipped `.mjs` file is reported (R132-14 fails) and fixing it needs a change outside `scripts/update-home.mjs`; same failure after 3 attempts

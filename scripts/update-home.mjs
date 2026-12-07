@@ -5,7 +5,8 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const SKIPPED_DIRS = new Set(['tests', 'node_modules', '.git']);
+const SKIPPED_DIRS = new Set(['tests', 'node_modules', '.git', 'reports', '.stryker-tmp']);
+const SKIPPED_FILE = /^(?:package\.json|package-lock\.json|mutation\.workflow\.json|stryker-config\.json|stryker\.config\.[^/]+)$/;
 const USAGE = 'usage: node scripts/update-home.mjs <home-repo-path>';
 const REQUIRED_SOURCE = ['.github/skills', '.github/agents', '.github/hooks', '.github/tools', 'language-addons'];
 const PROJECT_STACK_LINE = /^\s*(?:[-*]\s+)?Stack:/m;
@@ -141,7 +142,7 @@ function walk(rel) {
     const entryRel = `${rel}/${entry.name}`;
     if (entry.isDirectory()) {
       if (!SKIPPED_DIRS.has(entry.name)) found.push(...walk(entryRel));
-    } else if (entry.isFile()) {
+    } else if (entry.isFile() && !SKIPPED_FILE.test(entry.name)) {
       found.push(entryRel);
     }
   }
@@ -269,6 +270,22 @@ function isSameOrInside(child, parent) {
   return rel.split(/[\\/]/)[0] !== '..' && !isAbsolute(rel);
 }
 
+// Returns the first import specifier in text that is neither `node:`-prefixed nor relative, or null.
+// Covers static, re-export, side-effect, and dynamic imports. `require` and `createRequire` are not imports.
+const STATIC_IMPORT = /\b(?:import|export)\s[^'"`;]*?\bfrom\s*(['"])([^'"\r\n]+)\1/g;
+const SIDE_EFFECT_IMPORT = /\bimport\s*(['"])([^'"\r\n]+)\1/g;
+const DYNAMIC_IMPORT = /\bimport\s*\(\s*(['"])([^'"\r\n]+)\1\s*\)/g;
+function findPackageImport(text) {
+  const matches = [STATIC_IMPORT, SIDE_EFFECT_IMPORT, DYNAMIC_IMPORT]
+    .flatMap((pattern) => [...text.matchAll(pattern)])
+    .sort((a, b) => a.index - b.index);
+  for (const match of matches) {
+    const specifier = match[2];
+    if (!/^(?:node:|\.\.?\/)/.test(specifier)) return specifier;
+  }
+  return null;
+}
+
 // Validation step: returns null when the Home Repo target is safe, else { category, detail }.
 // Runs before any write. Order matters: the first failing check wins.
 function checkHome(arg) {
@@ -308,6 +325,12 @@ function checkHome(arg) {
     if (validateAgent(readFileSync(join(sourceRoot, rel), 'utf8')) !== null) {
       return { category: 'invalid-agent', detail: rel };
     }
+  }
+
+  const installed = [...new Set(planInstall().values())].filter((rel) => rel.endsWith('.mjs')).sort();
+  for (const rel of installed) {
+    const specifier = findPackageImport(readFileSync(join(sourceRoot, rel), 'utf8'));
+    if (specifier !== null) return { category: 'third-party-import', detail: `${rel}: ${specifier}` };
   }
 
   const planned = new Set(planInstall().keys());
