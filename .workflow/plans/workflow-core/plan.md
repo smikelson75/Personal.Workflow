@@ -2,7 +2,7 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: P09 S09
+- Next: phase review P09
 - Review pending: S09
 - Tests locked: `de0bf8a`
 - Oracle: `.github/tools/workflow-core/tests`
@@ -61,7 +61,7 @@
 | S06 | mutation-run treats contract breaches as exit 1 and reverts tree changes | completed |
 | S07 | pull-work Gate step 4 runs mutation-run | completed |
 | S08 | work-planner Plan mode runs mutation-check and asks the R17 question | completed |
-| S09 | mutation-run keeps exit 2 for survivors when the Gate line is unreadable | in progress |
+| S09 | mutation-run keeps exit 2 for survivors when the Gate line is unreadable | completed |
 | S10 | mutation-run revert handles submodules and keeps ignored files | planned |
 
 ## Carry-forward

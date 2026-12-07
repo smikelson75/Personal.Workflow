@@ -6,7 +6,7 @@
 // A run that breaks the Mutation Contract is a stop; paths the run newly changed are reverted to HEAD
 // (new files are deleted), and paths already changed before the run are never touched.
 // Stop (exit 1): `Mutation stopped: <cause>`, `Log: <log>` when a log is known, then `Continue: ...`.
-// Exit 2: a usage line, or an unreadable Gate line, on stderr.
+// Exit 2: a usage line on stderr. A missing phase file or Gate line is a stop (exit 1).
 // Usage: node mutation-run.mjs <slug> <PNN>   (run from the repository root)
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
@@ -37,12 +37,13 @@ function parseArgs(argv) {
 // The value of the phase file's first `mutation:` Gate line, without surrounding backticks.
 function gateValue(slug, number) {
   const file = `${PLANS}/${slug}/phase-${number}.md`;
-  if (!existsSync(file)) throw new Stop(2, [`No phase file ${file}.`], 'stderr');
+  const replan = `Continue: run /work-planner ${slug} in a fresh Conversation.`;
+  if (!existsSync(file)) throw new Stop(1, [`Mutation stopped: No phase file ${file}.`, replan]);
   const match = readFileSync(file, 'utf8')
     .split(/\r?\n/)
     .map((line) => GATE_LINE.exec(line))
     .find(Boolean);
-  if (!match) throw new Stop(2, [`No mutation Gate line in ${file}.`], 'stderr');
+  if (!match) throw new Stop(1, [`Mutation stopped: No mutation Gate line in ${file}.`, replan]);
   return match[1].trim().replace(/^`+|`+$/g, '');
 }
 
