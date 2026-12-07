@@ -188,3 +188,63 @@
 - **Do not:** edit `tests/home-repo-workflow/**`, any `scripts/mutation-gate.mjs`, `home/launch.mjs`, `scripts/update-home.mjs`, or `.github/**`.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/home-repo-workflow/*.test.mjs"` exits 0; targets R130-13, R130-14, R130-15; 3 target tests run; and `git grep -niE "protocol|--mutate|mutation: skipped|thresholds\.break|html report" -- "language-addons/*/stryker-*/SKILL.md" language-addons/README.md README.md` prints no line
 - **Stop and report if:** a file outside `Files` must change; a test outside this card asserts the protocol file exists; same failure after 3 attempts.
+
+## S08 - Correct [R130-13] to expect the add-on folder name
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** `[R130-13]` expects each Stryker `SKILL.md` to name its add-on folder in the `Mutation Config`, and its stack ID only on the `Mutation stack` line.
+- **Depends on:** none
+- **Tier:** junior - test rewrite runs via `test-author`
+- **Review:** none
+- **Restores:** `[R130-13]`, whose locked test asserts `"addon": "<stack ID>"` against R130 (Setup writes `mutation.workflow.json` naming the add-on itself). Review finding: following Setup stops the Gate with `add-on 'node-javascript' is not installed`.
+- **Acceptance tests:** `tests/home-repo-workflow/p10-s07.test.mjs`
+- **Files:** none
+- **Patterns:** `tests/home-repo-workflow/p10-s07.test.mjs:30 - the [R130-13] skill list and assertions`
+- **Decisions:**
+  - Pairs of stack ID and add-on folder: `csharp`/`stryker-dotnet`, `node-javascript`/`stryker-javascript`, `node-typescript`/`stryker-typescript`.
+  - The `Mutation stack` line assertion keeps the stack ID. The `"addon": "..."` assertion uses the add-on folder.
+  - Add two assertions per file: the text contains `Mutation stopped naming <folder>` and `build(mutation): set up <folder>`.
+  - Keep the test title and every other assertion. Change no other test in the file.
+- **Do not:** edit any file other than `tests/home-repo-workflow/p10-s07.test.mjs`.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="R130-13" "tests/home-repo-workflow/*.test.mjs"` runs 1 test, which fails until S09 is built
+- **Stop and report if:** the spec names something other than the add-on folder for `"addon"`.
+
+## S09 - Stryker skills name their add-on folder
+
+- **Kind:** fix
+- **Goal:** following any Stryker skill's Setup writes a `Mutation Config` that the `/pull-work` Gate resolves.
+- **Depends on:** S08
+- **Tier:** junior - three pinned substitutions in each of three files
+- **Review:** required - review finding fix
+- **Restores:** `[R130-13]`
+- **Files:** edit `language-addons/csharp/stryker-dotnet/SKILL.md`; edit `language-addons/node-javascript/stryker-javascript/SKILL.md`; edit `language-addons/node-typescript/stryker-typescript/SKILL.md`
+- **Patterns:** `language-addons/node-javascript/stryker-javascript/SKILL.md:26 - the mutation.workflow.json line`
+- **Decisions:**
+  - Add-on folders: `stryker-dotnet`, `stryker-javascript`, `stryker-typescript`.
+  - In each file replace the stack ID with the add-on folder in three places: `Mutation stopped naming <folder>` in the frontmatter `description`, `"addon": "<folder>"`, and `build(mutation): set up <folder>`.
+  - The `- **Mutation stack:** <stack ID>` line stays unchanged.
+- **Do not:** edit `tests/home-repo-workflow/**` or any `scripts/mutation-gate.mjs`.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/home-repo-workflow/*.test.mjs"` exits 0; target R130-13; 1 target test runs
+- **Stop and report if:** a file outside `Files` must change; a locked test looks wrong; same failure after 3 attempts.
+
+## S10 - StrykerJS gate scripts use the default mutate scope
+
+- **Kind:** build
+- **Goal:** a StrykerJS config with no `mutate` key still mutates changed production files under `src/` and `lib/`, instead of passing with `files: []`.
+- **Depends on:** none
+- **Tier:** junior - one pinned default in two identical files
+- **Review:** required - decides what the Gate tests
+- **Scenarios:**
+  - R130-16: Given `stryker.config.json` without a `mutate` key and `src/total.js` changed since `--since`, when either StrykerJS gate script finishes a run that kills every mutant, then it exits 0 and `files` is `["src/total.js"]`.
+  - R130-17: Given the same config and only `src/total.test.js`, `src/__tests__/total.js`, and `scripts/build.js` changed, when the gate script runs, then it exits 0 with `files: []` and does not start Stryker.
+- **Acceptance tests:** `tests/home-repo-workflow/p10-s10.test.mjs`, `tests/home-repo-workflow/fixtures/p10-s10/`
+- **Files:** edit `language-addons/node-javascript/stryker-javascript/scripts/mutation-gate.mjs`; edit `language-addons/node-typescript/stryker-typescript/scripts/mutation-gate.mjs`
+- **Patterns:** `language-addons/node-javascript/stryker-javascript/scripts/mutation-gate.mjs:152 - the config.mutate read`
+- **Decisions:**
+  - Both files stay byte-identical.
+  - When `mutate` is absent the patterns are `{src,lib}/**/*.{cjs,mjs,js,ts,jsx,tsx,html,vue,svelte}`, `!**/*.{spec,test,Spec,Test}.*`, and `!{src,lib}/**/__tests__/**`, which restate StrykerJS's default scope (from model knowledge; not checked against an installed StrykerJS).
+  - A `mutate` key that is present, including `[]`, is used as written.
+- **Do not:** edit `tests/home-repo-workflow/**`, `.github/**`, or any `SKILL.md`; import any package.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/home-repo-workflow/*.test.mjs"` exits 0; targets R130-16, R130-17; 2 target tests run
+- **Stop and report if:** a file outside `Files` must change; same failure after 3 attempts.
