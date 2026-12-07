@@ -5,12 +5,13 @@
 // then relays its one-line result: exit 0 summary, exit 1 stop, exit 2 `Mutation result: <json>`.
 // A run that breaks the Mutation Contract is a stop; paths the run newly changed are reverted to HEAD
 // (new files are deleted), and paths already changed before the run are never touched. A submodule that
-// was clean before the run is reverted the same way inside it. A file ignored before the run is never deleted.
+// was clean before the run is reverted the same way inside it, and goes back to the commit it was at,
+// with a detached HEAD. A file ignored before the run is never deleted.
 // Stop (exit 1): `Mutation stopped: <cause>`, `Log: <log>` when a log is known, then `Continue: ...`.
 // Exit 2: a usage line on stderr. A missing phase file or Gate line is a stop (exit 1).
 // Usage: node mutation-run.mjs <slug> <PNN>   (run from the repository root)
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { CONFIG_FILE,readConfig, resolveAddon } from './mutation-contract.mjs';
 
@@ -111,7 +112,10 @@ function isRepoRoot(dir) {
   return res.status === 0 && res.stdout.trim() === '';
 }
 
-// What was there before the run: the status of `dir` and of every checked out submodule in it.
+// The commit checked out in `dir`; empty when there is none yet.
+const commitOf = (dir) => git(['rev-parse', '-q', '--verify', 'HEAD'], { cwd: dir, allowFail: true }).stdout.trim();
+
+// What was there before the run: the commit and status of `dir` and of every checked out submodule in it.
 function snapshot(dir) {
   const subs = new Map();
   for (const entry of git(['ls-files', '--stage', '-z'], { cwd: dir }).stdout.split('\0')) {
@@ -119,7 +123,7 @@ function snapshot(dir) {
     const path = entry.slice(entry.indexOf('\t') + 1);
     if (isRepoRoot(join(dir, path))) subs.set(path, snapshot(join(dir, path)));
   }
-  return { ...statusOf(dir), subs };
+  return { commit: commitOf(dir), ...statusOf(dir), subs };
 }
 
 // HEAD's tree listing for one path; empty when HEAD does not have it.
@@ -130,13 +134,33 @@ const wasIgnored = (path, ignored) =>
   ignored.has(path) || [...ignored].some((kept) => kept.endsWith('/') && path.startsWith(kept));
 
 // Unstages and deletes one path that HEAD does not have; a path ignored before the run stays on
-// disk. A new directory entry (a nested repository) is kept when it holds a path that was already
-// listed before the run.
+// disk. A new directory (a nested repository) is listed with a trailing slash when untracked and
+// without one when staged. It stays on disk when it, or a path under it, was listed before the run;
+// an untracked one is then left alone, so that nothing staged under it is unstaged.
 function removeNew(dir, path, before) {
-  const folder = path.endsWith('/');
-  if (folder && [...before.changed, ...before.ignored].some((kept) => kept.startsWith(path))) return;
+  const untrackedFolder = path.endsWith('/');
+  const folder = untrackedFolder || lstatSync(join(dir, path), { throwIfNoEntry: false })?.isDirectory() === true;
+  const prefix = untrackedFolder ? path : `${path}/`;
+  const held = folder && [...before.changed, ...before.ignored].some((kept) => kept.startsWith(prefix));
+  if (held && untrackedFolder) return;
   git(['--literal-pathspecs', 'rm', '-r', '-q', '-f', '--cached', '--ignore-unmatch', '--', path], { cwd: dir });
-  if (!wasIgnored(path, before.ignored)) rmSync(join(dir, path), { recursive: folder, force: true });
+  if (!held && !wasIgnored(path, before.ignored)) rmSync(join(dir, path), { recursive: folder, force: true });
+}
+
+// Reverts a submodule that was clean before the run: first its files, so that they do not block the
+// checkout, then its commit. `--detach` moves no branch, so a commit the run made is not lost. A path
+// ignored before the run that the current commit added is unstaged first, so the checkout keeps it.
+// The files are reverted again afterwards, under the ignore rules of the recorded commit.
+function revertSub(dir, before) {
+  revertRun(dir, before);
+  if (before.commit === '' || commitOf(dir) === before.commit) return;
+  const args = ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=A', before.commit, 'HEAD'];
+  for (const path of git(args, { cwd: dir }).stdout.split('\0')) {
+    if (path === '' || !wasIgnored(path, before.ignored)) continue;
+    git(['--literal-pathspecs', 'rm', '-q', '-f', '--cached', '--ignore-unmatch', '--', path], { cwd: dir });
+  }
+  git(['checkout', '-q', '--detach', before.commit], { cwd: dir });
+  revertRun(dir, before);
 }
 
 // Reverts the paths listed now but not before the run. Returns whether there were any.
@@ -152,7 +176,7 @@ function revertRun(dir, before) {
     if (entry === '') continue;
     git(['--literal-pathspecs', 'checkout', 'HEAD', '--', path], { cwd: dir });
     const sub = entry.startsWith('160000 ') ? before.subs.get(path) : undefined;
-    if (sub?.changed.size === 0 && isRepoRoot(join(dir, path))) revertRun(join(dir, path), sub);
+    if (sub?.changed.size === 0 && isRepoRoot(join(dir, path))) revertSub(join(dir, path), sub);
   }
   for (const path of added().filter((p) => /(^|\/)\.gitignore$/.test(p) && isNew(p))) removeNew(dir, path, before);
   for (const path of added().filter(isNew)) removeNew(dir, path, before);

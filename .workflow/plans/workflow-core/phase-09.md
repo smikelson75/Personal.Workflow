@@ -20,7 +20,7 @@
   - R17 `exit to set up mutation` and the non-interactive default: skill behavior with no script; tested through SKILL.md markers (S08) and through `mutation-check.mjs` writing nothing without `--record-none` (S02).
 - **Gate:**
   - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs"`
-  - traceability: `node --test --test-reporter=tap ".github/tools/workflow-core/tests/acceptance/*.test.mjs" | node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-09.md R17-11 R17-12 R17-13 R17-14 R17-15 R17-16 R17-17 R17-18 R17-19 R17-20 R17-21 R17-22 R17-23 R126-01 R126-02 R126-03 R126-04 R126-05 R126-06 R126-07 R126-08 R126-09 R126-10 R126-11 R126-12 R126-13 R126-14 R127-01 R127-02 R127-03 R127-04 R127-05 R127-06 R127-07 R127-08 R127-09 R127-10 R127-11 R126-15 R126-16 R126-17 R126-18 Q-native-logs-stay-off-the-context`
+  - traceability: `node --test --test-reporter=tap ".github/tools/workflow-core/tests/acceptance/*.test.mjs" | node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-09.md R17-11 R17-12 R17-13 R17-14 R17-15 R17-16 R17-17 R17-18 R17-19 R17-20 R17-21 R17-22 R17-23 R126-01 R126-02 R126-03 R126-04 R126-05 R126-06 R126-07 R126-08 R126-09 R126-10 R126-11 R126-12 R126-13 R126-14 R127-01 R127-02 R127-03 R127-04 R127-05 R127-06 R127-07 R127-08 R127-09 R127-10 R127-11 R126-15 R126-16 R126-17 R126-18 R126-19 R126-20 Q-native-logs-stay-off-the-context`
   - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
   - mutation: unsupported for node - no mutation Language Add-on installed
 
@@ -259,7 +259,7 @@
 - **Goal:** a gate run that stages a nested repository still ends in the contract-breach stop, with the run's files reverted and a nested repository that existed before the run left on disk.
 - **Depends on:** S10
 - **Tier:** senior - destructive git revert
-- **Review:** required - destructive work: reverts files after a gate run; no mutation gate
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R126-17: Given an untracked folder `nested/` that is its own repository with one commit, and a gate script that runs `git add -A` and creates `zz-junk.txt`, when `mutation-run.mjs` runs, then exit 1, the first line is `Mutation stopped: gate script broke the Mutation Contract - run changed the working tree`, `zz-junk.txt` is gone, `nested/` keeps its files, and `git status --porcelain` lists only `?? nested/` (failure).
 - **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p09-s11.test.mjs`
@@ -278,7 +278,7 @@
 - **Goal:** a gate run that moves the checked-out commit of a clean submodule leaves the working tree clean after the stop.
 - **Depends on:** S11
 - **Tier:** senior - destructive git revert
-- **Review:** required - destructive work: reverts files after a gate run; no mutation gate
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R126-18: Given a clean submodule `vendor/lib` with two commits, checked out at the second, and a gate script that checks out `HEAD~1` inside it, when `mutation-run.mjs` runs, then exit 1 with the same first line, `vendor/lib` is back at the second commit, and `git status --porcelain` is empty (failure).
 - **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p09-s12.test.mjs`
@@ -289,4 +289,41 @@
   - A submodule that was clean before the run and now has another commit is checked out at the recorded commit with `git checkout --detach`, so no branch is moved and no commit is lost.
 - **Do not:** edit `.github/tools/workflow-core/tests/**`; run `git clean`, `git reset`, or `git stash`; touch paths listed before the run
 - **Done when:** `node --test --test-name-pattern="R126-18" ".github/tools/workflow-core/tests/acceptance/p09-s12.test.mjs"` exits 0 and the full suite with `--test-skip-pattern="{regression-exclude}"` exits 0; targets R126-18; 1 target test runs
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S13 - mutation-run revert keeps a nested repository staged before the run
+
+- **Kind:** build
+- **Goal:** a gate run that unstages a nested repository staged before the run leaves that repository and its commits on disk.
+- **Depends on:** S12
+- **Tier:** senior - destructive git revert
+- **Review:** required - destructive work: reverts files after a gate run; no mutation gate
+- **Scenarios:**
+  - R126-19: Given a folder `lib/` that is its own repository with one commit, staged in the parent before the run, and a gate script that runs `git rm --cached -f lib`, when `mutation-run.mjs` runs, then exit 1, the first line is `Mutation stopped: gate script broke the Mutation Contract - run changed the working tree`, and `lib/` keeps its files and its commit (failure).
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p09-s13.test.mjs`
+- **Files:** edit `.github/skills/pull-work/scripts/mutation-run.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/mutation-run.mjs:140 - removeNew; the before list holds a staged nested repository as <path> and the later status lists it as <path>/`
+- **Decisions:**
+  - A directory listed before the run is the same path with or without a trailing slash, and is never deleted.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; run `git clean`, `git reset`, or `git stash`; touch paths listed before the run
+- **Done when:** `node --test --test-name-pattern="R126-19" ".github/tools/workflow-core/tests/acceptance/p09-s13.test.mjs"` exits 0 and the full suite with `--test-skip-pattern="{regression-exclude}"` exits 0; targets R126-19; 1 target test runs
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S14 - mutation-run reverts a clean submodule the parent already listed
+
+- **Kind:** build
+- **Goal:** a gate run that commits inside a submodule with a clean working tree is stopped and reverted, even when the parent listed the submodule before the run.
+- **Depends on:** S13
+- **Tier:** senior - destructive git revert
+- **Review:** required - destructive work: reverts files after a gate run; no mutation gate
+- **Scenarios:**
+  - R126-20: Given a submodule `sm` with a clean working tree, checked out one commit ahead of the parent's recorded commit, and a gate script that makes a commit inside `sm` and exits 0 with a valid result, when `mutation-run.mjs` runs, then exit 1, the first line is `Mutation stopped: gate script broke the Mutation Contract - run changed the working tree`, `sm` is back at the commit it was at before the run, and `git status --porcelain` is the same as before the run (failure).
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p09-s14.test.mjs`
+- **Files:** edit `.github/skills/pull-work/scripts/mutation-run.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/mutation-run.mjs:170 - added() drops every path listed before the run, so revertSub is never reached for such a submodule`
+- **Decisions:**
+  - Every submodule that was clean inside before the run is compared with its recorded commit, whether or not the parent listed it.
+  - The restore uses `git checkout --detach`, and the parent's index entry for an already-listed submodule is not changed.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; run `git clean`, `git reset`, or `git stash`
+- **Done when:** `node --test --test-name-pattern="R126-20" ".github/tools/workflow-core/tests/acceptance/p09-s14.test.mjs"` exits 0 and the full suite with `--test-skip-pattern="{regression-exclude}"` exits 0; targets R126-20; 1 target test runs
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
