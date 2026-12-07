@@ -6,7 +6,8 @@
 // Usage: node mutation-check.mjs [--record-none]   (run from the repository root)
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CONFIG_FILE, readConfig } from '../../pull-work/scripts/mutation-contract.mjs';
+import { readStack } from '../../agents-md/scripts/stack-line.mjs';
+import { CONFIG_FILE, readConfig, resolveAddon } from '../../pull-work/scripts/mutation-contract.mjs';
 
 const USAGE = 'usage: node mutation-check.mjs [--record-none]';
 const NONE_CONFIG = '{"addon": "none"}\n';
@@ -26,7 +27,22 @@ function check(root) {
   if (config.kind === 'missing') return skipped(`no Mutation Config at ${CONFIG_FILE}`);
   if (config.kind === 'invalid') return skipped(`Mutation Config is invalid - ${config.detail}`);
   if (config.kind === 'none') return answer('none', 'Mutation Config is none');
-  return answer(config.addon);
+  return checkAddon(config.addon, root);
+}
+
+// The add-on must be installed and be for a stack the repository states.
+function checkAddon(addon, root) {
+  const found = resolveAddon(addon, process.env, root);
+  if (!found) return skipped(`add-on '${addon}' is not installed`);
+
+  const ids = readStack(root) ?? [];
+  const stack = found.stacks.find((id) => ids.includes(id));
+  if (stack === undefined) {
+    return skipped(
+      `add-on '${addon}' is for stack '${found.stacks.join(', ')}' but Stack: is '${ids.join(', ') || 'none'}'`,
+    );
+  }
+  return answer(`${addon} (${stack})`);
 }
 
 function recordNone(root) {
