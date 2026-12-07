@@ -33,3 +33,10 @@
   - `[R30-01]` makes no assertion about `language-addons/mutation-testing/`; retitle to `[R30-01] language-addons/ holds every stack add-on folder and language-skills/ does not exist`.
 - **Do not:** change any other test or fixture
 - **Done when:** `node --test --test-reporter=tap "tests/glossary-alignment/*.test.mjs"` exits 0
+
+## Triage - gate P05 (2026-12-07)
+
+- **Lock:** passed; `git diff --exit-code c4c447a -- tests/glossary-alignment` exits 0. **Mutation:** unsupported for node, passed.
+- **Suite:** 418 pass, 32 fail. The 172 tests under `tests/glossary-alignment`, `tests/acceptance`, and `workflow-check` all pass. The 32 failures are workflow-core P10 locked tests in `.github/tools/workflow-core/tests/acceptance` (`[R126-22]`, `[R126-23]`, `[R127-11]`, `[R127-12]`, `[R128-01]`..`[R128-15]`, `[R129-01]`..`[R129-11]`, `[Q-clean-mutation-pass]`, `[Q-bounded-mutation-repair]`) for slices workflow-core has not built yet (its `Next: P10 S01, S03, S08`). No P05 slice caused them, and this Phase lists no `Known failures`.
+- **Traceability:** the Gate line pipes TAP into `trace.mjs`, which ignores stdin and, without `--tap`, runs workflow-core's own suite; it also names `phase-01.md`. Run as `node .github/tools/workflow-core/scripts/trace.mjs --tap <glossary-alignment TAP file> --phase-file .workflow/plans/glossary-alignment/phase-05.md R30-01`, it exits 0 (`[R30-01]` passes).
+- **Revise needed (no card):** fix the Gate block. Either list the 32 tests as `Known failures` owned by workflow-core P10, or drop `.github/tools/workflow-core/tests/acceptance` from the suite step, since this plan's Oracle does not cover it. Also correct the traceability command as above.
