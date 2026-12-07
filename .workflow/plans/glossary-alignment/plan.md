@@ -2,7 +2,7 @@
 
 - Spec: [glossary-alignment-spec.md](../../specs/glossary-alignment-spec.md)
 - Lane: standard
-- Next: gate P05
+- Next: done
 - Tests locked: `c4c447a`
 - Oracle: `tests/glossary-alignment`
 - Phase base: `c4c447a`
@@ -13,8 +13,8 @@
 - harness: `node --test --test-reporter=tap "tests/glossary-alignment/*.test.mjs"` - drives `.workflow/language.md`, `language-addons/`, `docs/walkthrough-*.md`, `.github/**`, and `workflow-check`; runs
 - suite baseline: green except 32 workflow-core P10 tests the workflow-core plan has locked but not built (427 pass, 0 fail with them excluded, across `tests/glossary-alignment`, `tests/acceptance`, `workflow-check`, and `workflow-core`); `workflow-check` exits 0 with 0 errors, 7 warnings in `.workflow/sessions/`)
 - mutation: unsupported for node - no mutation Language Add-on installed
-- in place: `.workflow/language.md` has the 13 added terms (54 terms, no error Findings); `language-addons/` replaces `language-skills/` and holds the `csharp`, `node-javascript`, and `node-typescript` add-ons; walkthroughs and `.github/` prose use canonical vocabulary; `pull-work`, `test-author`, and `test-reviewer` require `.workflow/language.md` (`route.mjs` Preflight redirect, before the `bug:` redirect); `adr-writer` and `repo-scout` read it optionally; `junior-engineer` and `senior-engineer` stay closed-world
-- gap to spec: R30 partial
+- in place: `.workflow/language.md` has the 13 added terms (54 terms, no error Findings); `language-addons/` replaces `language-skills/` and holds the `csharp`, `node-javascript`, and `node-typescript` add-ons (`[R30-01]` checks every stack add-on folder, with or without `language-addons/mutation-testing/`); walkthroughs and `.github/` prose use canonical vocabulary; `pull-work`, `test-author`, and `test-reviewer` require `.workflow/language.md` (`route.mjs` Preflight redirect, before the `bug:` redirect); `adr-writer` and `repo-scout` read it optionally; `junior-engineer` and `senior-engineer` stay closed-world
+- gap to spec: none
 
 ## Decisions pinned by the plan
 - acceptance tests for this plan live in `tests/glossary-alignment/` so the `Oracle` is disjoint from `calc-repl-walkthroughs` (`tests/acceptance`) and `.github/` stays portable.
@@ -30,4 +30,4 @@
 | P02 | Workflow Core prose and Glossary contracts | completed | R32, R33, R34, Q-zero-vocabulary-drift, Q-suite-preservation | [phase-02](phase-02.md) |
 | P03 | Reconcile Glossary count and Session immutability tests | completed | R29 (term count only), R30 (Session immutability only) | [phase-03](phase-03.md) |
 | P04 | Reconcile Glossary size warning, engineer agents, and route.mjs Preflight | completed | R29, R32, R33, R34, Q-zero-workflow-check-errors (locked assertions only) | [phase-04](phase-04.md) |
-| P05 | Reconcile R30 with the retired mutation-testing protocol | in progress | R30 (stack add-on folders only) | [phase-05](phase-05.md) |
+| P05 | Reconcile R30 with the retired mutation-testing protocol | completed | R30 (stack add-on folders only) | [phase-05](phase-05.md) |
