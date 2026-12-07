@@ -2,7 +2,7 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: blocked S03
+- Next: P09 S03
 - Tests locked: `de0bf8a`
 - Oracle: `.github/tools/workflow-core/tests`
 - Phase base: `de0bf8a`
@@ -28,7 +28,7 @@
 - `coder.agent.md` is deleted only in P07, after the `glossary-alignment` and `home-repo-workflow` plans have reconciled their changed specs: their locked tests `[R32-03]`, `[R34-03]` (`tests/glossary-alignment/`), and `tests/home-repo-workflow/p04-s04.test.mjs` read the real `coder.agent.md`, and their rewrites need the `junior-engineer` and `senior-engineer` files P06 creates.
 - the companion workflow-check spec's rules are planned in the workflow-check plan; this plan does not edit other plans.
 - cards that share a file depend on each other and never run in parallel.
-- the Mutation Contract is enforced by Core scripts, not skill text: `.github/skills/pull-work/scripts/mutation-contract.mjs` (shared library: `readConfig`, `resolveAddon`, `readStack`), `.github/skills/work-planner/scripts/mutation-check.mjs [--record-none]` (R17 Plan-mode check; exit 0 no question, 3 question, 2 usage), and `.github/skills/pull-work/scripts/mutation-run.mjs <slug> <PNN>` (R126/R127 Gate runner; reads the phase Gate mutation line and `Phase base`, passes `--since <Phase base>`, runs the gate script with no shell and no time limit, validates the result, reverts tree changes; exit 0 pass, 1 stop, 2 survivors with a `Mutation result: <json>` line).
+- the Mutation Contract is enforced by Core scripts, not skill text: `.github/skills/pull-work/scripts/mutation-contract.mjs` (shared library: `readConfig`, `resolveAddon`; the `Stack:` reader `readStack` lives in `.github/skills/agents-md/scripts/stack-line.mjs`, because R22 lets only `onboard-project` and `agents-md` name `AGENTS.md`), `.github/skills/work-planner/scripts/mutation-check.mjs [--record-none]` (R17 Plan-mode check; exit 0 no question, 3 question, 2 usage), and `.github/skills/pull-work/scripts/mutation-run.mjs <slug> <PNN>` (R126/R127 Gate runner; reads the phase Gate mutation line and `Phase base`, passes `--since <Phase base>`, runs the gate script with no shell and no time limit, validates the result, reverts tree changes; exit 0 pass, 1 stop, 2 survivors with a `Mutation result: <json>` line).
 - `mutation-addon.mjs` and `tests/mutation-addon.test.mjs` are deleted in P10, after the `home-repo-workflow` plan reconciles its changed spec: its locked `[R45-03]` (`tests/home-repo-workflow/p05-s03.test.mjs`) runs `mutation-addon.mjs`; P09 removes every Workflow Core call to it; locked `[R17-01]`-`[R17-09]` (`p02-s05.test.mjs`, `p02-s06.test.mjs`) are retired by a `test-fix` card with `Scope: assertion`; `[R17-10]` stays. New R17 scenarios start at `R17-11`.
 - tests that need the Home or copy layout spawn scripts with an explicit env (`WORKFLOW_HOME` set to a temp Home, or removed); no test or fixture under `.github/` spells a mutation tool name (R126), so synthetic add-ons use names such as `fake-mut`.
 - until P10 lands, a Gate `exit 2` routes to Triage as any survivor did before.
@@ -54,7 +54,7 @@
 |---|-------|--------|
 | S01 | Retire the mutation-addon scenarios R17-01 to R17-09 | completed |
 | S02 | mutation-check reads the Mutation Config | completed |
-| S03 | mutation-check resolves the add-on and cross-checks Stack | blocked |
+| S03 | mutation-check resolves the add-on and cross-checks Stack | ready |
 | S04 | mutation-run classifies the Gate line and the Mutation Config | ready |
 | S05 | mutation-run invokes the gate script and relays exit 0, 1, and 2 | ready |
 | S06 | mutation-run treats contract breaches as exit 1 and reverts tree changes | ready |
