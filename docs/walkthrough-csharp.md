@@ -68,7 +68,7 @@ dotnet test
 
 ### 1.3 Copy the Workflow Core and C# Language Add-ons
 
-This copies the portable workflow pieces (`.github/agents`, `.github/hooks`, `.github/skills`, `.github/tools/workflow-check`, and `.github/user-interaction.md`) along with the C# skills ([dotnet-editorconfig](../language-addons/csharp/dotnet-editorconfig/SKILL.md), [stryker-dotnet](../language-addons/csharp/stryker-dotnet/SKILL.md)) and the shared [mutation-testing](../language-addons/mutation-testing/protocol.md) protocol.
+This copies the portable Workflow Core (`.github/agents`, `.github/hooks`, `.github/skills`, `.github/tools/workflow-check`, and `.github/user-interaction.md`) and only this stack's own Language Add-on skill folders from `language-addons\csharp\` ([dotnet-editorconfig](../language-addons/csharp/dotnet-editorconfig/SKILL.md), [stryker-dotnet](../language-addons/csharp/stryker-dotnet/SKILL.md)).
 
 ```powershell
 $workflowSrc = "C:\Projects\Personal.Workflow"
@@ -83,10 +83,9 @@ Copy-Item -Recurse "$workflowSrc\.github\skills\*"              ".github\skills"
 Copy-Item -Recurse "$workflowSrc\.github\tools\workflow-check"  ".github\tools\workflow-check"
 Copy-Item          "$workflowSrc\.github\user-interaction.md"   ".github\user-interaction.md"
 
-# Copy C# Language Add-ons + shared mutation-testing protocol
+# Copy this stack's Language Add-ons (its own skill folders only)
 Copy-Item -Recurse "$workflowSrc\language-addons\csharp\dotnet-editorconfig" ".github\skills\dotnet-editorconfig"
 Copy-Item -Recurse "$workflowSrc\language-addons\csharp\stryker-dotnet"      ".github\skills\stryker-dotnet"
-Copy-Item -Recurse "$workflowSrc\language-addons\mutation-testing"           ".github\skills\mutation-testing"
 ```
 
 ### 1.4 Ignore Stryker output and make the initial commit
@@ -109,13 +108,13 @@ code C:\Projects\calc-repl
 
 ---
 
-## Part 2: Configure the C# Language Add-ons (Copilot Chat)
+## Part 2: Configure the C# Language Add-ons (Harness)
 
-Open Copilot Chat in the `C:\Projects\calc-repl` workspace.
+Start your Harness (Copilot CLI or Claude Code) in `C:\Projects\calc-repl`.
 
 ### 2.1 Configure `.editorconfig` and `Directory.Build.props`
 
-Type in **Copilot Chat** (use Anthropic Sonnet 5.5 with medium effort):
+Type in your **Harness** (use Anthropic Sonnet 5.5 with medium effort):
 
 ```text
 /dotnet-editorconfig baseline
@@ -134,7 +133,7 @@ dotnet build -c Release
 dotnet format --verify-no-changes
 ```
 
-Commit the code-style setup in **Copilot Chat**:
+Commit the code-style setup in your **Harness**:
 
 ```text
 /conventional-commit add root editorconfig and Directory.Build.props enforcement
@@ -144,24 +143,31 @@ Commit the code-style setup in **Copilot Chat**:
 
 ### 2.2 Configure Stryker.NET (Mutation Testing)
 
-Per [stryker-dotnet/SKILL.md](../language-addons/csharp/stryker-dotnet/SKILL.md) and [protocol.md](../language-addons/mutation-testing/protocol.md), **wait to run `/stryker-dotnet baseline` until `CalcRepl.UnitTests` has at least one real unit test covering `CalcRepl.Core`** (during or right after Phase 1 setup).
+Per [stryker-dotnet/SKILL.md](../language-addons/csharp/stryker-dotnet/SKILL.md), **wait to run `/stryker-dotnet baseline` until `CalcRepl.UnitTests` has at least one real unit test covering `CalcRepl.Core`** (during or right after Phase 1 setup).
 
-Once your first unit test exists, run in **Copilot Chat** (use Anthropic Sonnet 5.5 with medium effort):
+Once your first unit test exists, run in your **Harness** (use Anthropic Sonnet 5.5 with medium effort):
 
 ```text
 /stryker-dotnet baseline
 ```
 
-It confirms measure-only thresholds (`high: 80`, `low: 60`, `break: 0`) and writes `stryker-config.json` at the repository root targeting `CalcRepl.Core.csproj`.
+It confirms measure-only thresholds (`high: 80`, `low: 60`, `break: 0`) and writes `stryker-config.json` at the repository root targeting `CalcRepl.Core.csproj`. Stryker.NET mutates `CalcRepl.Core` using `CalcRepl.UnitTests` only, never `CalcRepl.AcceptanceTests`.
 
-> **Most Important Stryker.NET Rule:** Always run `dotnet stryker` from the **unit-test project folder** (`tests\CalcRepl.UnitTests`), **never** from the solution root. Running from the solution root triggers solution mode, which runs acceptance tests against mutants and invalidates the unit-test mutation score.
->
-> Example command (PowerShell, from the repo root):
-> ```powershell
-> Push-Location tests\CalcRepl.UnitTests
-> dotnet stryker --config-file ..\..\stryker-config.json --configuration Release --since:<phase-start-ref> --output ..\..\StrykerOutput\p01 2>&1 | Tee-Object ..\..\StrykerOutput\p01-console.log
-> Pop-Location
-> ```
+It also writes the Mutation Config `mutation.workflow.json` at the repository root. The Gate in `/pull-work` reads `mutation.workflow.json` to run mutation testing, so you wire no mutation command by hand.
+
+### 2.3 Record the Stack in AGENTS.md (/agents-md)
+
+Before Part 3, start a fresh Conversation in your Harness (Copilot CLI or Claude Code) and run:
+
+```text
+/agents-md
+```
+
+It creates the repository's own root `AGENTS.md` containing the stack statement below and commits only `AGENTS.md`. `/work-planner` Plan mode reads this `Stack:` line.
+
+```text
+Stack: csharp
+```
 
 ---
 
@@ -177,7 +183,7 @@ git status --short
 
 ### Step 1 — Brainstorm Requirements (`/brain-storm`)
 
-Type in **Copilot Chat** (recommended: use Anthropic Opus 5.5 with medium effort):
+Type in your **Harness** (Copilot CLI or Claude Code) (recommended: use Anthropic Opus 5.5 with medium effort):
 
 ```text
 /brain-storm I want to build an interactive integer calculator REPL called calc-repl in C# .NET with zero external runtime dependencies. It reads arithmetic expressions from stdin, evaluates binary +, -, *, and / with standard operator precedence (* and / before + and -), uses truncating integer division toward zero (for example, 7 / 2 = 3), reports a clear error on divide-by-zero or invalid expressions and re-prompts without crashing the loop, and exits cleanly on exit, quit, or EOF.
@@ -199,7 +205,7 @@ Type in **Copilot Chat** (recommended: use Anthropic Opus 5.5 with medium effort
 
 ### Step 2 — Write the Black-Box Behavior Spec (`/behavior-spec`)
 
-Start a **new Copilot Chat session** (with recommended Anthropic Opus 5.5 and medium effort) and type:
+Start a **fresh Conversation** (with recommended Anthropic Opus 5.5 and medium effort) and type:
 
 ```text
 /behavior-spec calc-repl
@@ -218,20 +224,20 @@ Start a **new Copilot Chat session** (with recommended Anthropic Opus 5.5 and me
 
 ---
 
-### Step 3 — Plan, Lock Tests, Build, Gate, and Review (`/pull-work`)
+### Step 3 — Plan, Lock Tests, Build, Gate, and Review (`/work-planner` → `/pull-work`)
 
-Start a **new Copilot Chat session** (with recommended Anthropic Sonnet 5.5 and medium effort) and type:
+**Black-box REPL testing:** acceptance tests never import `CalcRepl.Core` internals. Each test drives the REPL from the outside by piping multi-line input over `stdin` (or spawning the built `CalcRepl.Cli` executable with redirected `stdin`/`stdout`/`stderr`) and then asserts on `stdout`, `stderr`, and the process exit code. Setup-Card Approval and Phase Review (both in `/work-planner`) follow the same pattern, for example a REPL process-runner helper in `tests/CalcRepl.AcceptanceTests/Support/` that spawns the built `CalcRepl.Cli` executable.
+
+**3a. Plan and approve (/work-planner calc-repl)**
+
+Start a fresh Conversation in your Harness and type:
 
 ```text
-/pull-work
+/work-planner calc-repl
 ```
 
-From here on, `/pull-work` drives the workflow automatically until a **Checkpoint** or phase completion.
-
-**Black-box REPL testing:** acceptance tests never import `CalcRepl.Core` internals. Each test drives the REPL from the outside by piping multi-line input over `stdin` (or spawning the built `CalcRepl.Cli` executable with redirected `stdin`/`stdout`/`stderr`) and then asserts on `stdout`, `stderr`, and the process exit code.
-
 1. **Plan Mode (automatic):**
-   - `repo-scout` surveys `CalcRepl.sln`, `Directory.Build.props`, `src\`, and `tests\`.
+   - Reads the `Stack:` line in `AGENTS.md`, then `repo-scout` surveys `CalcRepl.sln`, `Directory.Build.props`, `src\`, and `tests\`.
    - Creates `.workflow/plans/calc-repl/plan.md` and `.workflow/plans/calc-repl/phase-01.md`.
    - Sets up the .NET test harness conventions (for example, xUnit `[Fact(DisplayName = "[R1-01] ...")]` with `dotnet test --filter "DisplayName~[R1-01]"` and `dotnet build -c Release && dotnet format --verify-no-changes && dotnet test -c Release` in the phase Gate).
    - Commits `docs(calc-repl): plan P01`.
@@ -252,26 +258,35 @@ From here on, `/pull-work` drives the workflow automatically until a **Checkpoin
      approve all
      ```
 
-   - Commits and locks the acceptance tests (`test(calc-repl): lock P01 acceptance tests` + `docs(calc-repl): start P01`). From this point on, the pre-tool hook in [locked-tests.json](../.github/hooks/locked-tests.json) blocks edits to locked acceptance tests.
+   - `/work-planner` commits and locks the acceptance tests (`test(calc-repl): lock P01 acceptance tests` + `docs(calc-repl): start P01`). From this point on, the pre-tool hook in [locked-tests.json](../.github/hooks/locked-tests.json) blocks edits to locked acceptance tests.
 
-4. **Dispatch (automatic):**
+It ends by printing `Continue: run /pull-work calc-repl in a fresh Conversation.`
+
+**3b. Build and gate (/pull-work calc-repl)**
+
+Start a fresh Conversation and type:
+
+```text
+/pull-work calc-repl
+```
+
+1. **Dispatch (automatic):**
    - `main` cards establish core domain types (tokens, parser, evaluator) in `CalcRepl.Core`; `junior` cards implement individual behaviors (in parallel when files don't overlap).
    - Each completed slice is verified and committed (`feat(calc-repl): <slice name>`).
 
-5. **Phase Gate & Critical-Code Review (automatic):**
+2. **Phase Gate & Critical-Code Review (automatic):**
    - Runs the phase Gate:
      1. **Suite & Style:** `dotnet build -c Release && dotnet format --verify-no-changes && dotnet test -c Release`
      2. **Traceability:** verifies every owned scenario ID has a passing tagged test
      3. **Lock check:** `git diff --exit-code <Tests locked> -- tests/CalcRepl.AcceptanceTests`
-     4. **Mutation gate:** runs `dotnet stryker` from `tests\CalcRepl.UnitTests` against `CalcRepl.Core.csproj` (once Stryker is configured)
+     4. **Mutation:** runs the add-on named in `mutation.workflow.json` (skipped until `/stryker-dotnet baseline` has written it)
    - Runs `code-review` once on `Review: required` cards and completes the phase.
 
-6. **Next Phase (until `Next: done`):**
-   - Open a **fresh Copilot Chat session** and type:
+It stops with a Phase completion brief.
 
-     ```text
-     /pull-work
-     ```
+**3c. Repeat until Next: done**
+
+Whenever `/pull-work` prints `Continue: run /work-planner calc-repl in a fresh Conversation.`, run `/work-planner calc-repl` in a fresh Conversation, and then `/pull-work calc-repl` again. The loop stops when the Plan reaches `Next: done`. If `/pull-work` stops and names an action only you can take (for example, a mutation add-on repair), do it as printed, then resume the loop.
 
 ### Step 4 — Verify Your Finished CLI (PowerShell)
 

@@ -43,7 +43,7 @@ npm pkg set name="calc-repl" version="0.1.0" type="module" engines.node=">=22.12
 
 ### 1.3 Copy the Workflow Core and Node.js Language Add-ons
 
-This copies the portable workflow pieces (`.github/agents`, `.github/hooks`, `.github/skills`, `.github/tools/workflow-check`, and `.github/user-interaction.md`) along with the Node.js JavaScript skills ([eslint-javascript](../language-addons/node-javascript/eslint-javascript/SKILL.md), [vitest-javascript](../language-addons/node-javascript/vitest-javascript/SKILL.md), [stryker-javascript](../language-addons/node-javascript/stryker-javascript/SKILL.md)) and the shared [mutation-testing](../language-addons/mutation-testing/protocol.md) protocol that `stryker-javascript` links to.
+This copies the portable Workflow Core (`.github/agents`, `.github/hooks`, `.github/skills`, `.github/tools/workflow-check`, and `.github/user-interaction.md`) and only this stack's own Language Add-on skill folders from `language-addons\node-javascript\` ([eslint-javascript](../language-addons/node-javascript/eslint-javascript/SKILL.md), [vitest-javascript](../language-addons/node-javascript/vitest-javascript/SKILL.md), [stryker-javascript](../language-addons/node-javascript/stryker-javascript/SKILL.md)).
 
 ```powershell
 $workflowSrc = "C:\Projects\Personal.Workflow"
@@ -58,11 +58,10 @@ Copy-Item -Recurse "$workflowSrc\.github\skills\*"              ".github\skills"
 Copy-Item -Recurse "$workflowSrc\.github\tools\workflow-check"  ".github\tools\workflow-check"
 Copy-Item          "$workflowSrc\.github\user-interaction.md"   ".github\user-interaction.md"
 
-# Copy Node.js JavaScript Language Add-ons + shared mutation-testing protocol
+# Copy this stack's Language Add-ons (its own skill folders only)
 Copy-Item -Recurse "$workflowSrc\language-addons\node-javascript\eslint-javascript"  ".github\skills\eslint-javascript"
 Copy-Item -Recurse "$workflowSrc\language-addons\node-javascript\vitest-javascript"  ".github\skills\vitest-javascript"
 Copy-Item -Recurse "$workflowSrc\language-addons\node-javascript\stryker-javascript" ".github\skills\stryker-javascript"
-Copy-Item -Recurse "$workflowSrc\language-addons\mutation-testing"                   ".github\skills\mutation-testing"
 ```
 
 ### 1.4 Add `.gitignore` and make the initial commit
@@ -91,13 +90,13 @@ code C:\Projects\calc-repl
 
 ---
 
-## Part 2: Configure the Node.js Language Add-ons (Copilot Chat)
+## Part 2: Configure the Node.js Language Add-ons (Harness)
 
-Open Copilot Chat in the `C:\Projects\calc-repl` workspace. Configure the three Node.js Language Add-ons in order: **ESLint + Prettier** → **Vitest** → **StrykerJS**.
+Start your Harness (Copilot CLI or Claude Code) in `C:\Projects\calc-repl`. Configure the three Node.js Language Add-ons in order: **ESLint + Prettier** → **Vitest** → **StrykerJS**.
 
 ### 2.1 Configure ESLint + Prettier
 
-Type in **Copilot Chat** (use Anthropic Sonnet 5.5 with medium effort):
+Type in your **Harness** (use Anthropic Sonnet 5.5 with medium effort):
 
 ```text
 /eslint-javascript baseline
@@ -111,7 +110,7 @@ The skill will ask you to confirm 3 inputs:
 
 It installs `eslint`, `@eslint/js`, `globals`, `prettier`, and `eslint-config-prettier`, writes `eslint.config.js`, `.prettierrc.json`, `.prettierignore`, `.editorconfig`, and `.gitattributes`, adds `lint`, `lint:fix`, `format`, and `format:check` scripts to `package.json`, runs `npm run lint` and `npm run format:check`, and verifies enforcement with a smoke test.
 
-Commit the style setup cleanly in **Copilot Chat**:
+Commit the style setup cleanly in your **Harness**:
 
 ```text
 /conventional-commit add eslint and prettier baseline
@@ -121,7 +120,7 @@ Commit the style setup cleanly in **Copilot Chat**:
 
 ### 2.2 Configure Vitest
 
-Type in **Copilot Chat** (use Anthropic Sonnet 5.5 with medium effort):
+Type in your **Harness** (use Anthropic Sonnet 5.5 with medium effort):
 
 ```text
 /vitest-javascript setup
@@ -129,7 +128,7 @@ Type in **Copilot Chat** (use Anthropic Sonnet 5.5 with medium effort):
 
 The skill installs `vitest`, creates `vitest.config.js` and `vitest.unit.config.js`, adds `"test": "vitest run"` and `"test:unit": "vitest run --config vitest.unit.config.js"` to `package.json`, and verifies the `tests/unit` and `tests/acceptance` layout.
 
-Commit the harness setup in **Copilot Chat**:
+Commit the harness setup in your **Harness**:
 
 ```text
 /conventional-commit add vitest test harness configuration
@@ -137,26 +136,29 @@ Commit the harness setup in **Copilot Chat**:
 
 ### 2.3 Configure StrykerJS (Mutation Testing)
 
-Per [stryker-javascript/SKILL.md](../language-addons/node-javascript/stryker-javascript/SKILL.md) and [protocol.md](../language-addons/mutation-testing/protocol.md), **wait to run `/stryker-javascript baseline` until at least one unit test exists** (during or right after Phase 1 setup). Running it before any unit tests exist will stop with *"no unit tests"*.
+Per [stryker-javascript/SKILL.md](../language-addons/node-javascript/stryker-javascript/SKILL.md), **wait to run `/stryker-javascript baseline` until at least one unit test exists** (during or right after Phase 1 setup). Running it before any unit tests exist will stop with *"no unit tests"*.
 
-Once your first unit test exists, run in **Copilot Chat** (use Anthropic Sonnet 5.5 with medium effort):
+Once your first unit test exists, run in your **Harness** (use Anthropic Sonnet 5.5 with medium effort):
 
 ```text
 /stryker-javascript baseline
 ```
 
-It installs `@stryker-mutator/core` and `@stryker-mutator/vitest-runner`, confirms measure-only thresholds (`high: 80`, `low: 60`, `break: null`), creates `stryker.config.json` pointing `vitest.configFile` at `vitest.unit.config.js`, and wires the phase Gate's mutation command:
+It installs `@stryker-mutator/core` and `@stryker-mutator/vitest-runner`, confirms measure-only thresholds (`high: 80`, `low: 60`, `break: null`), and creates `stryker.config.json` pointing `vitest.configFile` at `vitest.unit.config.js`. It also writes the Mutation Config `mutation.workflow.json` at the repository root. The Gate in `/pull-work` reads `mutation.workflow.json` to run mutation testing, so you wire no mutation command by hand.
 
-```powershell
-node .github\skills\stryker-javascript\scripts\mutation-gate.mjs --since <phase-start-ref>
+### 2.4 Record the Stack in AGENTS.md (/agents-md)
+
+Before Part 3, start a fresh Conversation in your Harness (Copilot CLI or Claude Code) and run:
+
+```text
+/agents-md
 ```
 
-> **Tip about `mutation-addon.mjs`:** [work-planner](../.github/skills/work-planner/SKILL.md) auto-detects mutation skills via [mutation-addon.mjs](../.github/skills/work-planner/scripts/mutation-addon.mjs), which looks for `- **Mutation stack:**` and `- **Mutation command:**` lines in `.github/skills/*/SKILL.md`. If you want `work-planner` to auto-populate the mutation gate line without copying it manually from [vitest-javascript/SKILL.md](../language-addons/node-javascript/vitest-javascript/SKILL.md), add these two lines to `.github/skills/stryker-javascript/SKILL.md` in your target repo:
->
-> ```markdown
-> - **Mutation stack:** node-javascript
-> - **Mutation command:** node .github/skills/stryker-javascript/scripts/mutation-gate.mjs --since <phase-start-ref>
-> ```
+It creates the repository's own root `AGENTS.md` containing the stack statement below and commits only `AGENTS.md`. `/work-planner` Plan mode reads this `Stack:` line.
+
+```text
+Stack: node-javascript
+```
 
 ---
 
@@ -172,7 +174,7 @@ git status --short
 
 ### Step 1 — Brainstorm Requirements (`/brain-storm`)
 
-Type in **Copilot Chat** (recommended: use Anthropic Opus 5.5 with medium effort):
+Type in your **Harness** (Copilot CLI or Claude Code) (recommended: use Anthropic Opus 5.5 with medium effort):
 
 ```text
 /brain-storm I want to build an interactive integer calculator REPL called calc-repl in Node.js with zero external runtime dependencies. It reads arithmetic expressions from stdin, evaluates binary +, -, *, and / with standard operator precedence (* and / before + and -), uses truncating integer division toward zero (for example, 7 / 2 = 3), reports a clear error on divide-by-zero or invalid expressions and re-prompts without crashing the loop, and exits cleanly on exit, quit, or EOF.
@@ -195,7 +197,7 @@ Type in **Copilot Chat** (recommended: use Anthropic Opus 5.5 with medium effort
 
 ### Step 2 — Write the Black-Box Behavior Spec (`/behavior-spec`)
 
-Start a **new Copilot Chat session** (with recommended Anthropic Opus 5.5 and medium effort) and type:
+Start a **fresh Conversation** (with recommended Anthropic Opus 5.5 and medium effort) and type:
 
 ```text
 /behavior-spec calc-repl
@@ -215,20 +217,20 @@ Start a **new Copilot Chat session** (with recommended Anthropic Opus 5.5 and me
 
 ---
 
-### Step 3 — Plan, Lock Tests, Build, Gate, and Review (`/pull-work`)
+### Step 3 — Plan, Lock Tests, Build, Gate, and Review (`/work-planner` → `/pull-work`)
 
-**Black-box REPL testing:** the acceptance tests treat `calc-repl` as a black box. Each test runs the REPL with multi-line input piped over `stdin` (or by spawning `node bin/calc-repl.js` with redirected `stdin`, `stdout`, and `stderr`) and asserts only on what comes out of `stdout`, `stderr`, and the exit code. Setup cards and Phase Review examples follow the same pattern, for example a `tests/support/repl.js` helper that spawns `node bin/calc-repl.js`.
+**Black-box REPL testing:** the acceptance tests treat `calc-repl` as a black box. Each test runs the REPL with multi-line input piped over `stdin` (or by spawning `node bin/calc-repl.js` with redirected `stdin`, `stdout`, and `stderr`) and asserts only on what comes out of `stdout`, `stderr`, and the exit code. Setup-Card Approval and Phase Review (both in `/work-planner`) follow the same pattern, for example a `tests/support/repl.js` helper that spawns `node bin/calc-repl.js`.
 
-Start a **new Copilot Chat session** (with recommended Anthropic Sonnet 5.5 and medium effort) and type:
+**3a. Plan and approve (/work-planner calc-repl)**
+
+Start a fresh Conversation in your Harness and type:
 
 ```text
-/pull-work
+/work-planner calc-repl
 ```
 
-From here on, `/pull-work` is the **only command you need**. It Reads `Next:` in `.workflow/plans/calc-repl/plan.md` and advances automatically until it hits a **Checkpoint** or finishes the phase:
-
 1. **Plan Mode (automatic):**
-   - Dispatches `repo-scout` to inspect your repo (`package.json`, Vitest config, ESLint config).
+   - Reads the `Stack:` line in `AGENTS.md`, then dispatches `repo-scout` to inspect your repo (`package.json`, Vitest config, ESLint config).
    - Creates `.workflow/plans/calc-repl/plan.md` and `.workflow/plans/calc-repl/phase-01.md` with thin vertical Slices and their Cards (`S01`, `S02`, …).
    - Commits `docs(calc-repl): plan P01`.
 
@@ -251,30 +253,37 @@ From here on, `/pull-work` is the **only command you need**. It Reads `Next:` in
      approve all
      ```
 
-   - `/pull-work` commits and **locks** the acceptance tests (`test(calc-repl): lock P01 acceptance tests` + `docs(calc-repl): start P01`). From this point on, the pre-tool hook in [locked-tests.json](../.github/hooks/locked-tests.json) blocks any agent from editing locked acceptance tests.
+   - `/work-planner` commits and **locks** the acceptance tests (`test(calc-repl): lock P01 acceptance tests` + `docs(calc-repl): start P01`). From this point on, the pre-tool hook in [locked-tests.json](../.github/hooks/locked-tests.json) blocks any agent from editing locked acceptance tests.
 
-4. **Dispatch (automatic, no prompts unless blocked):**
+It ends by printing `Continue: run /pull-work calc-repl in a fresh Conversation.`
+
+**3b. Build and gate (/pull-work calc-repl)**
+
+Start a fresh Conversation and type:
+
+```text
+/pull-work calc-repl
+```
+
+1. **Dispatch (automatic, no prompts unless blocked):**
    - `main` cards (e.g., core parser/module structure) are built in the main session.
    - `junior` cards (independent slices following an established pattern) are dispatched to the `junior-engineer` subagent—in parallel when their `Files` don't overlap.
    - After each card passes its `Done when` command, `/pull-work` runs [fixture-leak.mjs](../.github/skills/pull-work/scripts/fixture-leak.mjs) on `junior` and `senior` cards and commits the slice (`feat(calc-repl): <slice name>`).
 
-5. **Phase Gate & Critical-Code Review (automatic):**
+2. **Phase Gate & Critical-Code Review (automatic):**
    - Runs all 4 gate checks:
      1. **Suite:** `npm run lint && npm run format:check && npx vitest run`
      2. **Traceability:** `node .github/skills/vitest-javascript/scripts/trace.mjs <scenario-IDs>` (from [trace.mjs](../language-addons/node-javascript/vitest-javascript/scripts/trace.mjs))
      3. **Lock check:** `git diff --exit-code <Tests locked> -- tests/acceptance`
-     4. **Mutation gate:** `node .github/skills/stryker-javascript/scripts/mutation-gate.mjs --since <phase-start-ref>` (or skipped if not yet enabled)
+     4. **Mutation:** runs the add-on named in `mutation.workflow.json` (skipped until `/stryker-javascript baseline` has written it)
    - Runs the `code-review` agent once on any cards marked `Review: required`.
-   - Marks Phase 1 `completed` and stops with a phase brief.
+   - Marks Phase 1 `completed`.
 
-6. **Next Phase (until `Next: done`):**
-   - Open a **fresh Copilot Chat session** and type:
+It stops with a Phase completion brief.
 
-     ```text
-     /pull-work
-     ```
+**3c. Repeat until Next: done**
 
-   - Repeat until `/pull-work` reports that `Next` is `done`.
+Whenever `/pull-work` prints `Continue: run /work-planner calc-repl in a fresh Conversation.`, run `/work-planner calc-repl` in a fresh Conversation, and then `/pull-work calc-repl` again. The loop stops when the Plan reaches `Next: done`. If `/pull-work` stops and names an action only you can take (for example, a mutation add-on repair), do it as printed, then resume the loop.
 
 ### Step 4 — Verify Your Finished CLI (PowerShell)
 

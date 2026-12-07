@@ -46,7 +46,7 @@ npm install --save-dev typescript@~6.0.3
 
 ### 1.3 Copy the Workflow Core and TypeScript Language Add-ons
 
-This copies the portable workflow pieces (`.github/agents`, `.github/hooks`, `.github/skills`, `.github/tools/workflow-check`, and `.github/user-interaction.md`) along with the TypeScript skills ([eslint-typescript](../language-addons/node-typescript/eslint-typescript/SKILL.md), [vitest-typescript](../language-addons/node-typescript/vitest-typescript/SKILL.md), [stryker-typescript](../language-addons/node-typescript/stryker-typescript/SKILL.md)) and the shared [mutation-testing](../language-addons/mutation-testing/protocol.md) protocol.
+This copies the portable Workflow Core (`.github/agents`, `.github/hooks`, `.github/skills`, `.github/tools/workflow-check`, and `.github/user-interaction.md`) and only this stack's own Language Add-on skill folders from `language-addons\node-typescript\` ([eslint-typescript](../language-addons/node-typescript/eslint-typescript/SKILL.md), [vitest-typescript](../language-addons/node-typescript/vitest-typescript/SKILL.md), [stryker-typescript](../language-addons/node-typescript/stryker-typescript/SKILL.md)).
 
 ```powershell
 $workflowSrc = "C:\Projects\Personal.Workflow"
@@ -61,11 +61,10 @@ Copy-Item -Recurse "$workflowSrc\.github\skills\*"              ".github\skills"
 Copy-Item -Recurse "$workflowSrc\.github\tools\workflow-check"  ".github\tools\workflow-check"
 Copy-Item          "$workflowSrc\.github\user-interaction.md"   ".github\user-interaction.md"
 
-# Copy Node.js TypeScript Language Add-ons + shared mutation-testing protocol
+# Copy this stack's Language Add-ons (its own skill folders only)
 Copy-Item -Recurse "$workflowSrc\language-addons\node-typescript\eslint-typescript"  ".github\skills\eslint-typescript"
 Copy-Item -Recurse "$workflowSrc\language-addons\node-typescript\vitest-typescript"  ".github\skills\vitest-typescript"
 Copy-Item -Recurse "$workflowSrc\language-addons\node-typescript\stryker-typescript" ".github\skills\stryker-typescript"
-Copy-Item -Recurse "$workflowSrc\language-addons\mutation-testing"                   ".github\skills\mutation-testing"
 ```
 
 ### 1.4 Add `.gitignore` and make the initial commit
@@ -94,15 +93,15 @@ code C:\Projects\calc-repl
 
 ---
 
-## Part 2: Configure the TypeScript Language Add-ons (Copilot Chat)
+## Part 2: Configure the TypeScript Language Add-ons (Harness)
 
-Open Copilot Chat in the `C:\Projects\calc-repl` workspace. Configure the skills in order: **TypeScript + ESLint + Prettier** → **Vitest** → **StrykerJS**.
+Start your Harness (Copilot CLI or Claude Code) in `C:\Projects\calc-repl`. Configure the skills in order: **TypeScript + ESLint + Prettier** → **Vitest** → **StrykerJS**.
 
 ### 2.1 Configure TypeScript + typescript-eslint + Prettier
 
 Run `eslint-typescript` **first** because `vitest-typescript` expects `tsconfig.json` and `tsconfig.build.json` to exist already.
 
-Type in **Copilot Chat**:
+Type in your **Harness**:
 
 ```text
 /eslint-typescript baseline
@@ -116,7 +115,7 @@ The skill will ask you to confirm 3 inputs:
 
 It pins `typescript` to `~6.0.3` (required so typed linting and the Stryker TypeScript checker have the classic compiler API), installs `eslint`, `@eslint/js`, `typescript-eslint`, `prettier`, `eslint-config-prettier`, `globals`, and `@types/node`, writes `tsconfig.json`, `tsconfig.build.json`, `eslint.config.js`, `.prettierrc.json`, `.prettierignore`, `.editorconfig`, and `.gitattributes`, adds `typecheck`, `build`, `lint`, `lint:fix`, `format`, and `format:check` scripts to `package.json`, and verifies enforcement with a floating-promise smoke test.
 
-Commit the setup cleanly in **Copilot Chat**:
+Commit the setup cleanly in your **Harness**:
 
 ```text
 /conventional-commit add typescript, eslint, and prettier baseline
@@ -126,7 +125,7 @@ Commit the setup cleanly in **Copilot Chat**:
 
 ### 2.2 Configure Vitest
 
-Type in **Copilot Chat**:
+Type in your **Harness**:
 
 ```text
 /vitest-typescript setup
@@ -136,7 +135,7 @@ The skill installs `vitest`, creates `vitest.config.ts` and `vitest.unit.config.
 
 > **Important:** Vitest strips types without type-checking them. That is why `vitest-typescript` puts `npm run typecheck && npm run build` in front of `npx vitest run` in the phase `Harness` and `Gate` lines, and why relative imports inside `.ts` files use the `.js` extension (`import { evaluate } from "../src/evaluate.js";`) required by `"module": "nodenext"`.
 
-Commit the harness setup in **Copilot Chat**:
+Commit the harness setup in your **Harness**:
 
 ```text
 /conventional-commit add vitest typescript test harness
@@ -144,26 +143,29 @@ Commit the harness setup in **Copilot Chat**:
 
 ### 2.3 Configure StrykerJS with the TypeScript Checker
 
-Per [stryker-typescript/SKILL.md](../language-addons/node-typescript/stryker-typescript/SKILL.md) and [protocol.md](../language-addons/mutation-testing/protocol.md), **wait to run `/stryker-typescript baseline` until at least one unit test exists** (during or right after Phase 1 setup).
+Per [stryker-typescript/SKILL.md](../language-addons/node-typescript/stryker-typescript/SKILL.md), **wait to run `/stryker-typescript baseline` until at least one unit test exists** (during or right after Phase 1 setup).
 
-Once your first unit test exists and `npm run typecheck` passes, run in **Copilot Chat**:
+Once your first unit test exists and `npm run typecheck` passes, run in your **Harness**:
 
 ```text
 /stryker-typescript baseline
 ```
 
-It installs `@stryker-mutator/core`, `@stryker-mutator/vitest-runner`, and `@stryker-mutator/typescript-checker`, confirms measure-only thresholds (`high: 80`, `low: 60`, `break: null`), creates `stryker.config.json` with `"checkers": ["typescript"]`, `"tsconfigFile": "tsconfig.json"`, and `"vitest": { "configFile": "vitest.unit.config.ts" }`, and wires the phase Gate's mutation command:
+It installs `@stryker-mutator/core`, `@stryker-mutator/vitest-runner`, and `@stryker-mutator/typescript-checker`, confirms measure-only thresholds (`high: 80`, `low: 60`, `break: null`), and creates `stryker.config.json` with `"checkers": ["typescript"]`, `"tsconfigFile": "tsconfig.json"`, and `"vitest": { "configFile": "vitest.unit.config.ts" }`. It also writes the Mutation Config `mutation.workflow.json` at the repository root. The Gate in `/pull-work` reads `mutation.workflow.json` to run mutation testing, so you wire no mutation command by hand.
 
-```powershell
-node .github\skills\stryker-typescript\scripts\mutation-gate.mjs --since <phase-start-ref>
+### 2.4 Record the Stack in AGENTS.md (/agents-md)
+
+Before Part 3, start a fresh Conversation in your Harness (Copilot CLI or Claude Code) and run:
+
+```text
+/agents-md
 ```
 
-> **Tip about `mutation-addon.mjs`:** [work-planner](../.github/skills/work-planner/SKILL.md) auto-detects mutation skills via [mutation-addon.mjs](../.github/skills/work-planner/scripts/mutation-addon.mjs), which looks for `- **Mutation stack:**` and `- **Mutation command:**` lines in `.github/skills/*/SKILL.md`. To have `work-planner` auto-populate the mutation gate line, add these two lines to `.github/skills/stryker-typescript/SKILL.md` in your target repo:
->
-> ```markdown
-> - **Mutation stack:** node-typescript
-> - **Mutation command:** node .github/skills/stryker-typescript/scripts/mutation-gate.mjs --since <phase-start-ref>
-> ```
+It creates the repository's own root `AGENTS.md` containing the stack statement below and commits only `AGENTS.md`. `/work-planner` Plan mode reads this `Stack:` line.
+
+```text
+Stack: node-typescript
+```
 
 ---
 
@@ -179,7 +181,7 @@ git status --short
 
 ### Step 1 — Brainstorm Requirements (`/brain-storm`)
 
-Type in **Copilot Chat**:
+Type in your **Harness** (Copilot CLI or Claude Code):
 
 ```text
 /brain-storm I want to build an interactive integer calculator REPL called calc-repl in Node.js TypeScript with zero external runtime dependencies. It reads arithmetic expressions from stdin, evaluates binary +, -, *, and / with standard operator precedence (* and / before + and -), uses truncating integer division toward zero (for example, 7 / 2 = 3), reports a clear error on divide-by-zero or invalid expressions and re-prompts without crashing the loop, and exits cleanly on exit, quit, or EOF.
@@ -201,7 +203,7 @@ Type in **Copilot Chat**:
 
 ### Step 2 — Write the Black-Box Behavior Spec (`/behavior-spec`)
 
-Start a **new Copilot Chat session** and type:
+Start a **fresh Conversation** and type:
 
 ```text
 /behavior-spec calc-repl
@@ -220,20 +222,20 @@ Start a **new Copilot Chat session** and type:
 
 ---
 
-### Step 3 — Plan, Lock Tests, Build, Gate, and Review (`/pull-work`)
+### Step 3 — Plan, Lock Tests, Build, Gate, and Review (`/work-planner` → `/pull-work`)
 
-Start a **new Copilot Chat session** and type:
+**Black-box REPL testing:** acceptance tests treat `calc-repl` as a black box. They either pipe multi-line input over `stdin` (for example, `2 + 3 * 4` followed by `exit`) into `node dist/cli.js`, or spawn `node dist/cli.js` with redirected `stdin`, `stdout`, and `stderr` and assert on the captured output and exit code. Tests never import `src/`, so the same scenarios hold regardless of internal structure. Setup-Card Approval and Phase Review (both in `/work-planner`) follow the same pattern, for example a `tests/support/repl.ts` helper that spawns `node dist/cli.js`.
+
+**3a. Plan and approve (/work-planner calc-repl)**
+
+Start a fresh Conversation in your Harness and type:
 
 ```text
-/pull-work
+/work-planner calc-repl
 ```
 
-**Black-box REPL testing:** acceptance tests treat `calc-repl` as a black box. They either pipe multi-line input over `stdin` (for example, `2 + 3 * 4` followed by `exit`) into `node dist/cli.js`, or spawn `node dist/cli.js` with redirected `stdin`, `stdout`, and `stderr` and assert on the captured output and exit code. Tests never import `src/`, so the same scenarios hold regardless of internal structure.
-
-From here on, `/pull-work` drives the workflow automatically until a **Checkpoint** or phase completion:
-
 1. **Plan Mode (automatic):**
-   - `repo-scout` inspects `package.json`, `tsconfig.json`, `tsconfig.build.json`, `vitest.config.ts`, and `eslint.config.js`.
+   - Reads the `Stack:` line in `AGENTS.md`, then `repo-scout` inspects `package.json`, `tsconfig.json`, `tsconfig.build.json`, `vitest.config.ts`, and `eslint.config.js`.
    - Creates `.workflow/plans/calc-repl/plan.md` and `.workflow/plans/calc-repl/phase-01.md`.
    - Commits `docs(calc-repl): plan P01`.
 
@@ -253,26 +255,35 @@ From here on, `/pull-work` drives the workflow automatically until a **Checkpoin
      approve all
      ```
 
-   - Commits and locks the acceptance tests (`test(calc-repl): lock P01 acceptance tests` + `docs(calc-repl): start P01`). The pre-tool hook in [locked-tests.json](../.github/hooks/locked-tests.json) now blocks edits to locked acceptance tests.
+   - `/work-planner` commits and locks the acceptance tests (`test(calc-repl): lock P01 acceptance tests` + `docs(calc-repl): start P01`). The pre-tool hook in [locked-tests.json](../.github/hooks/locked-tests.json) now blocks edits to locked acceptance tests.
 
-4. **Dispatch (automatic):**
+It ends by printing `Continue: run /pull-work calc-repl in a fresh Conversation.`
+
+**3b. Build and gate (/pull-work calc-repl)**
+
+Start a fresh Conversation and type:
+
+```text
+/pull-work calc-repl
+```
+
+1. **Dispatch (automatic):**
    - `main` cards build core structure/types in the main session; `junior` cards run in parallel on the `junior-engineer` subagent.
    - Each slice runs `npm run typecheck && npm run build && npx vitest run -t "\[(...)\]"`, runs [fixture-leak.mjs](../.github/skills/pull-work/scripts/fixture-leak.mjs) on `junior` and `senior` cards, and commits (`feat(calc-repl): <slice name>`).
 
-5. **Phase Gate & Critical-Code Review (automatic):**
+2. **Phase Gate & Critical-Code Review (automatic):**
    - Runs all 4 gate checks:
      1. **Suite:** `npm run typecheck && npm run lint && npm run format:check && npm run build && npx vitest run`
      2. **Traceability:** `npm run build && node .github/skills/vitest-typescript/scripts/trace.mjs <scenario-IDs>`
      3. **Lock check:** `git diff --exit-code <Tests locked> -- tests/acceptance`
-     4. **Mutation gate:** `node .github/skills/stryker-typescript/scripts/mutation-gate.mjs --since <phase-start-ref>` *(note: `TypeRejected` mutants are reported as a sign of strong types, not failures)*
+     4. **Mutation:** runs the add-on named in `mutation.workflow.json` (skipped until `/stryker-typescript baseline` has written it) *(note: `TypeRejected` mutants are reported as a sign of strong types, not failures)*
    - Runs `code-review` once on `Review: required` cards and completes the phase.
 
-6. **Next Phase (until `Next: done`):**
-   - Open a **fresh Copilot Chat session** and type:
+It stops with a Phase completion brief.
 
-     ```text
-     /pull-work
-     ```
+**3c. Repeat until Next: done**
+
+Whenever `/pull-work` prints `Continue: run /work-planner calc-repl in a fresh Conversation.`, run `/work-planner calc-repl` in a fresh Conversation, and then `/pull-work calc-repl` again. The loop stops when the Plan reaches `Next: done`. If `/pull-work` stops and names an action only you can take (for example, a mutation add-on repair), do it as printed, then resume the loop.
 
 ### Step 4 — Verify Your Finished CLI (PowerShell)
 

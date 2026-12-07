@@ -88,7 +88,7 @@
 - **Goal:** Parts 1-2 of all three walkthroughs copy only the stack's own add-ons, set up mutation through the add-on's `baseline` command writing `mutation.workflow.json`, and end with an `/agents-md` step that records the stack.
 - **Depends on:** S01, S02, S03
 - **Tier:** junior - prose edits in three files with every sentence and command pinned below
-- **Review:** required - changes a Product Interface (the walkthrough docs)
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R28-04: Given `docs/walkthrough-node.md`, when Parts 1-2 are inspected, then Part 1.3 copies `.github\agents`, `.github\hooks`, `.github\skills`, `.github\tools\workflow-check`, `.github\user-interaction.md` and exactly `eslint-javascript`, `vitest-javascript`, `stryker-javascript` from `language-addons\node-javascript\`, with no `mutation-testing` or `protocol.md`; the Stryker subsection describes `/stryker-javascript baseline` as writing `mutation.workflow.json`; Parts 1-2 contain no `mutation-addon.mjs`, `Mutation stack`, `Mutation command`, or `mutation-gate.mjs`; and the last `###` subsection of Part 2 runs `/agents-md` and shows `Stack: node-javascript`.
   - R28-05: the same as R28-04 for `docs/walkthrough-typescript.md` with `eslint-typescript`, `vitest-typescript`, `stryker-typescript`, `language-addons\node-typescript\`, `/stryker-typescript baseline`, and `Stack: node-typescript`.
@@ -105,6 +105,7 @@
 - **Do not:** edit Part 3, Part 4, Quick Reference, `tests/acceptance/**`, or `.github/**`; remove the C# Part 1.2 tool manifest; mention `AGENTS.md` in Part 1.3.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/acceptance/*.test.mjs"` exits 0; targets R28-04, R28-05, R28-06, R28-07; 4 target tests run.
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts.
+- **Outcome:** the csharp Stryker sentence omits the `(`CalcRepl.Core.csproj`)` parenthetical, because the locked R28-06 regex `[^.]*` cannot cross its dots; the same subsection still names `CalcRepl.Core.csproj` as the `stryker-config.json` target. fixture-leak flagged `mutation-gate.mjs` in Part 3 of node and typescript, which S05 replaces.
 
 ## S05 - Part 3 Step 3 runs the /work-planner -> /pull-work loop
 
@@ -134,6 +135,7 @@
 - **Do not:** edit Parts 1-2, Step 1/Step 4 prompts and blocks, Part 4, Quick Reference, `tests/acceptance/**`, or `.github/**`.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/acceptance/*.test.mjs"` exits 0; targets R25-04, R25-05, R25-06, R25-07, R25-08, R26-04, R26-05, R26-06; 8 target tests run.
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts.
+- **Outcome:** the 3b mutation item names each stack's own add-on (`/stryker-javascript baseline`, `/stryker-typescript baseline`, `/stryker-dotnet baseline`) in place of the `/<stryker add-on> baseline` placeholder; the kept Phase Review item says `/work-planner` (not `/pull-work`) commits and locks; node's "From here on, `/pull-work` is the only command you need" intro was removed; the kept "Reply in **Copilot Chat**" lines in 3a are left for S06's Harness-naming sweep.
 
 ## S06 - Day-2, Quick Reference, and Harness naming match the current Workflow Core
 
@@ -163,3 +165,4 @@
 - **Do not:** change the pinned bug description or evolution prompt; edit `tests/acceptance/**` or `.github/**`.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/acceptance/*.test.mjs"` exits 0; targets R27-04, R27-05, R27-06, R27-07, R28-08, R28-09, R28-10, R28-11, Q-zero-stale-workflow-core-refs; 9 target tests run.
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts.
+- **Diagnosis:** junior stopped, escalated senior stopped: a locked test conflicts with the pinned Decisions. The split-note Decision ("one `/brain-storm` → `/behavior-spec calc-repl` → ... cycle per feature") puts a second `/brain-storm` into Part 4, but locked `tests/acceptance/p01-s02.test.mjs:213` [R27-02] requires `flat.split('/brain-storm').length - 1 === 1` for typescript Part 4 (the pinned evolution block is already that one). With the Decisions followed exactly, all 9 S06 targets passed and only R27-02 failed (42 tests, 41 pass). `p02-s06.test.mjs` needs `/brain-storm` only in the evolution block (lines 114-116), so rewording the note without the literal `/brain-storm` (for example "one brain-storm → `/behavior-spec calc-repl` → ...") satisfies both, with no locked-test change. Changes reverted.
