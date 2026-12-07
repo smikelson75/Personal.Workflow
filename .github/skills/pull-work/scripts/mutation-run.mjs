@@ -154,8 +154,8 @@ function removeNew(dir, path, before) {
 // ignored before the run that the current commit added is unstaged first, so the checkout keeps it.
 // The files are reverted again afterwards, under the ignore rules of the recorded commit.
 function revertSub(dir, before) {
-  revertRun(dir, before);
-  if (before.commit === '' || commitOf(dir) === before.commit) return;
+  const inside = revertRun(dir, before);
+  if (before.commit === '' || commitOf(dir) === before.commit) return inside;
   const args = ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=A', before.commit, 'HEAD'];
   for (const path of git(args, { cwd: dir }).stdout.split('\0')) {
     if (path === '' || !wasIgnored(path, before.ignored)) continue;
@@ -163,19 +163,19 @@ function revertSub(dir, before) {
   }
   git(['checkout', '-q', '--detach', before.commit], { cwd: dir });
   revertRun(dir, before);
+  return true;
 }
 
 // Reverts a submodule that was clean inside before the run and that the parent already listed, so
 // that the run's status shows no new path for it. Its commit is compared with the one before the run;
-// the parent's index entry is not changed. Returns whether any submodule had moved.
+// the parent's index entry is not changed. Returns whether any such submodule changed, inside or in its commit.
 function revertListedSubs(dir, before) {
   let moved = false;
   for (const [path, sub] of before.subs) {
     if (!before.changed.has(path) || sub.changed.size !== 0 || sub.commit === '') continue;
     const full = join(dir, path);
-    if (!isRepoRoot(full) || commitOf(full) === sub.commit) continue;
-    revertSub(full, sub);
-    moved = true;
+    if (!isRepoRoot(full)) continue;
+    if (revertSub(full, sub)) moved = true;
   }
   return moved;
 }

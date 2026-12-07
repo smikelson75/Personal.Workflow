@@ -334,7 +334,7 @@
 - **Goal:** a gate run that changes files inside a clean submodule the parent already listed, without moving its commit, is stopped and those changes are reverted.
 - **Depends on:** S14
 - **Tier:** senior - destructive git revert
-- **Review:** required - destructive work: reverts files after a gate run; no mutation gate
+- **Review:** required - test literal in product code; destructive work: reverts files after a gate run; no mutation gate
 - **Scenarios:**
   - R126-21: Given a submodule `sm` with a clean working tree, checked out one commit ahead of the parent's recorded commit (the parent lists ` M sm`), and a gate script that writes the untracked file `sm/out.tmp` and changes the tracked file `sm/lib.mjs` without committing, then exits 0 with a valid result, when `mutation-run.mjs` runs, then exit 1, the first line is `Mutation stopped: gate script broke the Mutation Contract - run changed the working tree`, `sm/out.tmp` is gone, `sm/lib.mjs` has its content from before the run, `sm` is at the commit it was at before the run, and `git status --porcelain` is the same as before the run (failure).
 - **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p09-s15.test.mjs`
