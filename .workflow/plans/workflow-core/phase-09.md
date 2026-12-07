@@ -95,7 +95,7 @@
 - **Goal:** `mutation-run.mjs <slug> <PNN>` prints the `none` and `skipped` Brief lines without running anything, and stops with exit 1 when an enabled line meets a missing, invalid, or unresolvable `Mutation Config`.
 - **Depends on:** S03
 - **Tier:** senior - creates the Gate runner S05 and S06 extend
-- **Review:** required - creates a shared structure; no mutation gate
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R127-01: Given phase-03 Gate line `  - mutation: none` and a `fake-mut` gate script that would write a marker file, when `mutation-run.mjs demo P03` runs, then stdout is exactly `Mutation: none`, exit 0, and no marker exists.
   - R127-02: Given `  - mutation: skipped - no Mutation Config at mutation.workflow.json`, then stdout is exactly `Mutation: skipped - no Mutation Config at mutation.workflow.json`, exit 0, no marker.

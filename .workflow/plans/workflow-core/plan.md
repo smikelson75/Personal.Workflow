@@ -2,7 +2,7 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: P09 S04
+- Next: P09 S05 S07
 - Tests locked: `de0bf8a`
 - Oracle: `.github/tools/workflow-core/tests`
 - Phase base: `de0bf8a`
@@ -55,7 +55,7 @@
 | S01 | Retire the mutation-addon scenarios R17-01 to R17-09 | completed |
 | S02 | mutation-check reads the Mutation Config | completed |
 | S03 | mutation-check resolves the add-on and cross-checks Stack | completed |
-| S04 | mutation-run classifies the Gate line and the Mutation Config | ready |
+| S04 | mutation-run classifies the Gate line and the Mutation Config | completed |
 | S05 | mutation-run invokes the gate script and relays exit 0, 1, and 2 | ready |
 | S06 | mutation-run treats contract breaches as exit 1 and reverts tree changes | ready |
 | S07 | pull-work Gate step 4 runs mutation-run | ready |
