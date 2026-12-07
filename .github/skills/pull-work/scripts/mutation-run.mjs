@@ -165,14 +165,30 @@ function revertSub(dir, before) {
   revertRun(dir, before);
 }
 
+// Reverts a submodule that was clean inside before the run and that the parent already listed, so
+// that the run's status shows no new path for it. Its commit is compared with the one before the run;
+// the parent's index entry is not changed. Returns whether any submodule had moved.
+function revertListedSubs(dir, before) {
+  let moved = false;
+  for (const [path, sub] of before.subs) {
+    if (!before.changed.has(path) || sub.changed.size !== 0 || sub.commit === '') continue;
+    const full = join(dir, path);
+    if (!isRepoRoot(full) || commitOf(full) === sub.commit) continue;
+    revertSub(full, sub);
+    moved = true;
+  }
+  return moved;
+}
+
 // Reverts the paths listed now but not before the run. Returns whether there were any.
 // Tracked files and ignore rules go back first, then the list is read again, so that a file
 // that only showed up because the run changed an ignore rule is not deleted.
 function revertRun(dir, before) {
   const added = () => [...statusOf(dir).changed].filter((path) => !before.changed.has(path));
   const isNew = (path) => headEntry(dir, path) === '';
+  const moved = revertListedSubs(dir, before);
   const first = added();
-  if (first.length === 0) return false;
+  if (first.length === 0) return moved;
   for (const path of first) {
     const entry = headEntry(dir, path);
     if (entry === '') continue;

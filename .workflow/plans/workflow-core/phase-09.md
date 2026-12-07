@@ -315,7 +315,7 @@
 - **Goal:** a gate run that commits inside a submodule with a clean working tree is stopped and reverted, even when the parent listed the submodule before the run.
 - **Depends on:** S13
 - **Tier:** senior - destructive git revert
-- **Review:** required - destructive work: reverts files after a gate run; no mutation gate
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R126-20: Given a submodule `sm` with a clean working tree, checked out one commit ahead of the parent's recorded commit, and a gate script that makes a commit inside `sm` and exits 0 with a valid result, when `mutation-run.mjs` runs, then exit 1, the first line is `Mutation stopped: gate script broke the Mutation Contract - run changed the working tree`, `sm` is back at the commit it was at before the run, and `git status --porcelain` is the same as before the run (failure).
 - **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p09-s14.test.mjs`
