@@ -297,7 +297,7 @@
 - **Goal:** a gate run that unstages a nested repository staged before the run leaves that repository and its commits on disk.
 - **Depends on:** S12
 - **Tier:** senior - destructive git revert
-- **Review:** required - destructive work: reverts files after a gate run; no mutation gate
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R126-19: Given a folder `lib/` that is its own repository with one commit, staged in the parent before the run, and a gate script that runs `git rm --cached -f lib`, when `mutation-run.mjs` runs, then exit 1, the first line is `Mutation stopped: gate script broke the Mutation Contract - run changed the working tree`, and `lib/` keeps its files and its commit (failure).
 - **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p09-s13.test.mjs`

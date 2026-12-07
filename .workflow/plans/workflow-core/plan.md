@@ -2,7 +2,7 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: P09 S13
+- Next: P09 S14
 - Review pending: S13, S14
 - Tests locked: `622702d`
 - Oracle: `.github/tools/workflow-core/tests`
@@ -65,7 +65,7 @@
 | S10 | mutation-run revert handles submodules and keeps ignored files | completed |
 | S11 | mutation-run revert survives a staged nested repository | completed |
 | S12 | mutation-run revert restores a submodule's commit | completed |
-| S13 | mutation-run revert keeps a nested repository staged before the run | ready |
+| S13 | mutation-run revert keeps a nested repository staged before the run | completed |
 | S14 | mutation-run reverts a clean submodule the parent already listed | ready |
 
 ## Carry-forward

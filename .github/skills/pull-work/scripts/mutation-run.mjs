@@ -141,7 +141,9 @@ function removeNew(dir, path, before) {
   const untrackedFolder = path.endsWith('/');
   const folder = untrackedFolder || lstatSync(join(dir, path), { throwIfNoEntry: false })?.isDirectory() === true;
   const prefix = untrackedFolder ? path : `${path}/`;
-  const held = folder && [...before.changed, ...before.ignored].some((kept) => kept.startsWith(prefix));
+  const bare = untrackedFolder ? path.slice(0, -1) : path;
+  const listed = [...before.changed, ...before.ignored].some((kept) => kept === bare || kept === `${bare}/`);
+  const held = folder && (listed || [...before.changed, ...before.ignored].some((kept) => kept.startsWith(prefix)));
   if (held && untrackedFolder) return;
   git(['--literal-pathspecs', 'rm', '-r', '-q', '-f', '--cached', '--ignore-unmatch', '--', path], { cwd: dir });
   if (!held && !wasIgnored(path, before.ignored)) rmSync(join(dir, path), { recursive: folder, force: true });
