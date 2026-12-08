@@ -96,7 +96,7 @@ Run every step of the phase header's `Gate` commands on every Gate pass (includi
 1. full suite passes, excluding only the `Known failures` listed with an owning phase
 2. traceability: every scenario ID owned by this phase's cards has a tagged test that ran and passed; every failing test is a `Known failures` entry of this phase whose owner is a later phase
 3. locked oracle files are unchanged since the lock ref
-4. mutation testing, scoped to files the phase changed; a mutation line `unsupported for <stack>` is skipped and counts as passed
+4. mutation: run `node .github/skills/pull-work/scripts/mutation-run.mjs <slug> <PNN>` and act on its exit code: 0 continues and copies the printed `Mutation` lines into the Brief; 1 stops the Gate, commits nothing for this step, leaves `Next: gate PNN`, and prints the script's lines verbatim as the last lines of the Brief (`Mutation stopped:` with the reason); 2 sets `Next: triage PNN`. `/pull-work` never edits the `Mutation Config` and never classifies or retries an exit 1. A mutation line `unsupported for <stack>` is skipped and counts as passed
 
 For this repository's Gate, `node .github/tools/workflow-core/scripts/trace.mjs --phase-file <phase file> --skip-pattern` prints the pattern for the suite step's `--test-skip-pattern`, so steps 1 and 2 exclude the same tests.
 
@@ -161,6 +161,8 @@ Setup-Card Approval, Phase Review, and an ADR candidate from Revise are Checkpoi
 ## Brief
 
 At every stop, report: slices completed with their commits, fixture repairs, review findings and what became of them, blocked slices with reasons, and the `Next` line. Define any workflow term the user hasn't seen in this session.
+
+At every Gate stop, include the mutation lines: `Mutation:` holds the result lines `mutation-run.mjs` printed, and `Mutation log:` holds the log path it reported. On exit 1, the `Mutation stopped:` lines come last.
 
 When planning is due (`Next` is `phase review PNN`, `blocked SNN`, `plan PNN+1`, or `carry-forward`), end the brief with this line, with the plan's slug in place of `<slug>`; with `Next: done`, print no Continue line:
 Continue: run /work-planner <slug> in a fresh Conversation.
