@@ -2,10 +2,10 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: phase review P09
-- Tests locked: `36ff50d`
+- Next: P09 S02
+- Tests locked: `8739a1e`
 - Oracle: `.github/tools/workflow-core/tests`
-- Phase base: `36ff50d`
+- Phase base: `8739a1e`
 - Reconciled: `3148afef673c3c1d8afca4704a892f24acbc0eca`
 
 ## Current state
@@ -47,7 +47,7 @@
 | P06 | Three Tiers, engineer agents, escalation ladder | completed | R95, R96, R97, R98, R99, R17 (`senior`), R22 (never-ask list), Q-no-cold-start-on-small-work | [phase-06](phase-06.md) |
 | P07 | Live docs and seamless transition | completed | R100, R101, Q-context-zone | [phase-07](phase-07.md) |
 | P08 | Carry-forward prevention, code-review proof ladder, and closing gate | completed | R15 (Carry-forward gate), R92-R94 (carry-forward routing), R115, R116, R117, R118, R119, R120, R121, R122, Q-context-zone-observational-not-a-gate, Q-touchpoint-scoped-sibling-spec-read, Q-clean-plan-closing-overhead | [phase-08](phase-08.md) |
-| P09 | Tool-blind Mutation Contract: Plan-mode check and Gate exit 0/1 | planned | R17, R126 (all but the zero-tool-name rule), R127 (exit 0, exit 1, none, skipped), Q-native-logs-off-context | [phase-09](phase-09.md) |
+| P09 | Tool-blind Mutation Contract: Plan-mode check and Gate exit 0/1 | in progress | R17, R126 (all but the zero-tool-name rule), R127 (exit 0, exit 1, none, skipped), Q-native-logs-off-context | [phase-09](phase-09.md) |
 | P10 | Mutation fix rounds and Mutation Reviewer | planned | R126 (zero tool names under `.github/`), R127 (round summary, exit 1 revert), R128, R129, Q-clean-mutation-pass, Q-bounded-mutation-repair | |
 | P11 | Working Branch lifecycle, main sync, and /behavior-spec branch discipline | planned | R133, R134, R136, R93 (branch resume, active-work-on-main), R94 (branch check, main sync), Q-clean-handoff (merge-conflict stop) | |
 | P12 | Branch Landing, ref-sync, and main..HEAD diff scoping | planned | R23 (Branch Landing), R92 (Branch Landing), R93 (Branch Landing routing), R135, R137, Q-checkpoint-cost (Branch Landing), Q-clean-plan-closing-overhead (Branch Landing), Q-zero-manual-branch-or-ref-cleanup | |
@@ -56,15 +56,15 @@
 
 | # | Slice | Status |
 |---|-------|--------|
-| S01 | Retire the R17 mutation-addon tests | planned |
-| S02 | mutation-check reads the Mutation Config | planned |
-| S03 | mutation-check resolves the add-on and cross-checks the Stack statement | planned |
-| S04 | mutation-check records none | planned |
-| S05 | work-planner Plan mode runs the mutation check | planned |
-| S06 | mutation-run skips a mutation line that is not enabled | planned |
-| S07 | mutation-run runs the gate script and reports exit 0 | planned |
-| S08 | mutation-run stops on exit 1 and on a contract breach | planned |
-| S09 | pull-work Gate step 4 runs mutation-run | planned |
+| S01 | Retire the R17 mutation-addon tests | completed |
+| S02 | mutation-check reads the Mutation Config | ready |
+| S03 | mutation-check resolves the add-on and cross-checks the Stack statement | ready |
+| S04 | mutation-check records none | ready |
+| S05 | work-planner Plan mode runs the mutation check | ready |
+| S06 | mutation-run skips a mutation line that is not enabled | ready |
+| S07 | mutation-run runs the gate script and reports exit 0 | ready |
+| S08 | mutation-run stops on exit 1 and on a contract breach | ready |
+| S09 | pull-work Gate step 4 runs mutation-run | ready |
 
 ## Carry-forward
 - P09 -> P10: delete `.github/skills/work-planner/scripts/mutation-addon.mjs` and `tests/mutation-addon.test.mjs`, remove the tool names from `.github/skills/onboard-project/SKILL.md` and `.github/skills/onboard-project/references/ONBOARDING-HANDOFF.md`, and add the R126 scenario that `.github/**` holds 0 tool names; needs `home-repo-workflow` to rewrite locked `[R45-03]` first
