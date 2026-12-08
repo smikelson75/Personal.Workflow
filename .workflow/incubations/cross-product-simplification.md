@@ -23,11 +23,10 @@ Updated: 2026-12-07
 ```text
   Single-Repo Simplification (4 Deployable Increments)
   ----------------------------------------------------------------------
-  Increment 1: Phase branch-until-green (no vertical specing yet)
-    - One git branch per active Phase across work-planner & pull-work
-    - Works identically across Claude Code (worktree on branch) & Copilot CLI
-    - Normal commits during Phase; ONE green squash-merge to `main` after Gate
-    - Keeps `main` green and stops mid-Phase Tests-locked SHA churn
+  Increment 1: Phase branch-until-green  [GRADUATED -> phase-branch-until-green.md]
+    - Plain Git branch per active Phase (no worktrees; Claude Code & Copilot CLI)
+    - Auto-switch + merge main on session entry; mid-Phase spec fixes stay in-Phase
+    - Approved green squash-merge to main + automatic ref-sync commit + branch delete
          |
          v
   Increment 2: Developer-owned spec boundaries + retire accidental Products
@@ -53,36 +52,35 @@ Updated: 2026-12-07
 
 | Dimension | Today's Setup | Emerging Direction & Take |
 | --- | --- | --- |
-| **Git & `main` health** | Unspecified in skills; Claude Code spins up per-`Conversation` worktrees; mid-Phase squash-merges put red locked tests on `main` | **Fits cleanly (Increment 1):** One branch per active Phase; normal commits while active; one tidy squash-merge to `main` only after `Gate` + `Review` pass |
-| **Harness parity** | Claude Code favors worktrees; Copilot CLI works in place | **Fits cleanly:** Standard git branch ownership is Harness-neutral; Claude Code simply attaches to the Phase branch instead of creating a new branch per `Conversation` |
+| **Git & `main` health** | Unspecified in skills; Claude Code spins up per-`Conversation` worktrees; mid-Phase squash-merges put red locked tests on `main` | **Graduated (Increment 1 — `phase-branch-until-green.md`):** Plain Git branch per active Phase (no worktrees); merge `main` in on session entry; approved green squash-merge + automatic ref-sync commit after `Gate` + `Review` pass |
+| **Harness parity** | Claude Code favors worktrees; Copilot CLI works in place | **Graduated (Increment 1):** Plain Git Phase branches work identically across both Harnesses without worktree re-entry or deletion locks |
 | **`Product` creation & docs** | Implicitly minted by `behavior-spec` slug; no retire/merge path; passive docs/checks become permanent silos | **Clashes today -> Increment 2:** Developer explicitly approves new specs/Products; fold/retire path exists; each doc/check owned by its one primary spec |
 | **Vertical slicing across domains** | One `Plan` per `Product` forces horizontal slicing (cannot dogfood `workflow-core` contract + `node-esm` add-on together) | **Tension -> Increments 3 & 4:** Keep specs modular for token efficiency, while letting later increments align and slice vertically across touched domain specs |
 | **Separate `Project Repo`s (DB/API/UI)** | Prose `Coordination Playbook` (R46); never run end-to-end yet | **Defer until tested:** Don't rewrite single-repo execution for multi-repo before running one real two-repo slice to gather evidence |
 
 ## Tensions & Tradeoffs
-- **Increment 1 without vertical specing:** Where do `behavior-spec` commits land relative to the Phase branch? Committing specs to `main` before branching preserves today's `Reconciled` ref check (verified in `.github/skills/work-planner/references/PLAN-FORMAT.md` and `scripts/reconcile-check.mjs`), while committing specs on the Phase branch keeps `main` 100% aligned with built code—at the cost of complicating multi-phase features unless vertical specing is added later.
-- **`Tests locked` ref after squash-merge:** Verified in `PLAN-FORMAT.md` that `Tests locked` is a plan-wide git ref while `Phase base` is active-Phase-only and `Reconciled` points to the spec commit. After squashing a completed Phase onto `main`, `Tests locked` must not remain pointing at a deleted Phase-branch commit.
+- **Increment 1 graduated cleanly (`phase-branch-until-green.md`):** Settled on plain Git Phase branches (no worktrees), mid-Phase `/behavior-spec` redirects staying on the Phase branch, Developer approval before squash-merge, and one automatic ref-sync commit on `main` for `Tests locked` / `Reconciled`. Carry-over detail for `/brain-storm`: mutation `--since` scoping after merging `main` into a Phase branch.
 - **Coarse `R#` boundaries under future vertical specing:** Observed in `context-2026-12-06-0922.md` that a single requirement (`R132`) bundled a Slice 1 piece (`node-esm`) with a Slice 2 piece (`mutation-reviewer`). Whole-`R#` vertical specing only works cleanly if either `brain-storm` keeps requirements thin or an `R#` can land thin-first and amend later.
 - **Simplest 80/20 baseline:** Increments 1 and 2 alone (Phase branch-until-green + squash-merge, plus Developer-controlled specs and retiring `glossary-alignment` / `calc-repl-walkthroughs` as standalone `Product`s) eliminate red tests on `main`, manual mid-Phase squash-merges, and ~19 of today's detour `Conversation`s—with no rewrite of `brain-storm`, `behavior-spec`, `work-planner`, or `pull-work` core mechanics. Increments 3 and 4 only add cross-spec alignment/vertical slicing if post-Increment-2 dogfooding shows enough remaining pain between `workflow-core` and `home-repo-workflow`.
 - **Assumptions to verify:**
-  - Whether Claude Code worktree behavior stays predictable when instructed to reuse an existing Phase branch across multiple `Conversation`s (`work-planner` -> `pull-work` -> `Revise`).
-  - How much friction actually remains in `Personal.Workflow` once `glossary-alignment` and `calc-repl-walkthroughs` stop being standalone `Product`s.
+  - Whether running Claude Code without its worktree toggle stays smoothly on plain Git Phase branches across consecutive `Conversation`s once Increment 1 ships.
+  - How much friction actually remains in `Personal.Workflow` once Increment 1 is live and `glossary-alignment` / `calc-repl-walkthroughs` stop being standalone `Product`s.
   - What breaks first when running one real small feature across two separate `Project Repo`s using the existing `Coordination Playbook`.
 
 ## Sources
-- Local repo evidence only (no external URLs fetched):
+- Local repo evidence:
   - `C:\Users\smmik\.claude\projects\` (41 top-level `.jsonl` logs modified `2026-12-07`; 27 pre-merge handoffs sampled for `home-repo-workflow` P10)
   - `.workflow/language.md`
   - `.workflow/sessions/context-2026-12-02-2019.md` and `.workflow/sessions/context-2026-12-06-0922.md`
   - `.workflow/specs/home-repo-workflow-spec.md` (`R46 - Coordination Playbook`)
   - `.github/skills/brain-storm/SKILL.md`, `.github/skills/behavior-spec/SKILL.md`, `.github/skills/work-planner/SKILL.md`, `.github/skills/pull-work/SKILL.md`, `.github/skills/work-planner/references/PLAN-FORMAT.md`, `.github/tools/workflow-check/`
+  - Graduated Increment 1 note: [phase-branch-until-green.md](phase-branch-until-green.md)
 
 ## Open Threads
-- **End-to-end walkthrough of Increment 1 without vertical specing:** How every transition (`behavior-spec` -> `work-planner` Plan/Lock -> `/pull-work` Dispatch/Gate/Review -> `Revise` if blocked -> final squash-merge to `main` + branch/worktree cleanup) actually feels across Claude Code and Copilot CLI.
-- **What happens to `Tests locked` and `plan.md` across a squash-merge** (and multi-phase plans where P01 squashes to `main` and P02 branches off next).
-- **Which of `Personal.Workflow`'s 6 `Product`s fold together in Increment 2** (`workflow-core`, `workflow-check`, `skill-review`, `glossary-alignment`, `calc-repl-walkthroughs`, `home-repo-workflow`).
-- **Coarse requirements in future vertical specing** (how to handle an `R#` like `R132` that spans two vertical slices).
+- **Which of `Personal.Workflow`'s 6 `Product`s fold together in Increment 2** (`workflow-core`, `workflow-check`, `skill-review`, `glossary-alignment`, `calc-repl-walkthroughs`, `home-repo-workflow`), and what a clean Developer-approved `Product` creation / fold / retire flow looks like.
+- **Coarse requirements in future vertical specing (Increment 3)** (how to handle an `R#` like `R132` that spans two vertical slices).
+- **Whether Increment 4 is still needed** after dogfooding Increments 1 and 2.
 - **Future multi-repo validation:** Picking one small real two-repo change to test `R46 - Coordination Playbook`.
 
 ## Pick Up Here
-- Walk through **Increment 1 without vertical specing** step by step from start to finish (a concrete multi-Conversation Phase: `behavior-spec` -> `work-planner` -> `pull-work` -> optional `Revise` -> Gate pass -> squash-merge to `main` -> next Phase) across both Claude Code (with worktrees) and Copilot CLI, so the Developer gets a concrete feel for the exact experience and edge cases before deciding whether to graduate Increment 1 to `/brain-storm`.
+- After **Increment 1** (`.workflow/incubations/phase-branch-until-green.md`) has been built and dogfooded in real runs, resume here to walk through **Increment 2** (Developer-owned spec boundaries + folding/retiring accidental `Product`s in `Personal.Workflow`), grounded in what friction actually remains.
