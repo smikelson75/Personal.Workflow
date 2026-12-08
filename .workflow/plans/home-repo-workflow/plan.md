@@ -2,7 +2,7 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: plan P10
+- Next: carry-forward P10
 - Tests locked: `2e50ef4`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `007c02b`
@@ -11,7 +11,7 @@
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies, ADR 0001); the product is Workflow Core under `.github/`, `language-addons/`, `README.md`, and small Node scripts.
 - harness: `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs"` - drives scripts through `.github/tools/workflow-core/support/harness.mjs` (`tempRepo().run`) and reads files through its `read`/`lines`; runs
-- suite baseline: P09 gate suite green (530/530 passed, 0 failed, 0 skipped)
+- suite baseline: failing: 35 of 596 on the P09 gate suite, all workflow-core P09 locked tests (`[R17-11]`-`[R17-22]`, `[R126-01]`-`[R126-11]`, `[R127-01]`-`[R127-11]`, `[Q-native-logs-off-context]`); `tests/home-repo-workflow` green
 - mutation: unsupported for node - no mutation Language Add-on installed
 - in place: locked-tests guard `.github/hooks/scripts/guard-locked-tests.mjs` finds the repository from the edited file (on-disk spelling) and denies with top-level and `hookSpecificOutput` fields; registered for Copilot CLI (`.github/hooks/locked-tests.json`) and Claude Code (`.claude/settings.json`, command `node .github/hooks/scripts/guard-locked-tests.mjs`, no matcher); `README.md` copy steps install both and note the trusted-folder rule; live-probed in both Harnesses (copy layout); Update Script `scripts/update-home.mjs` (install map, `manifest.json` under `git rev-parse --git-path personal-workflow`, `.git/info/exclude` managed block, no network); Launch Script `home/launch.mjs` + `home/launch.cmd` (session plugin `workflow-stack` with add-on skills and the guard hook, passed via `--add-dir`/`--plugin-dir`); Home layout parity (P04): the Launch Script sets `WORKFLOW_HOME`; seven skills and `planner` carry a `Core paths:` line mapping `.github/...` to the Home install (ADR 0002); all seven agents (`coder`, `planner`, `repo-scout`, `test-author`, `test-reviewer`, `code-review`, and skill-review's `skill-reviewer`) list Copilot and Claude Code tool names and install to `.claude/agents/`; README copy block also fills `.claude\skills` and `.claude\agents` (Claude Code sees only `.claude/`); live-probed in Home layout: Claude Code dispatches `repo-scout` and `code-review` by name
 - Claude Code agent pins (R48-R51): installed file contents are tested. Live probe `node scripts/probe-agent-pins.mjs [agent ...]` (Claude Code 2.1.332, Copilot CLI 1.0.116): Claude Code ran `repo-scout` on `claude-haiku-5-5` and `planner` on `claude-opus-5-5` (pinned models match); Copilot CLI switched to its first listed model (`Claude Haiku 5.5 (low)`, `Claude Opus 5.5 (high)`, effort shown). Not verifiable headless: Claude Code reports no effort in `-p` stream-json init, so `/tasks` effort display and per-agent effort being honored remain unprobed (accepted risk).
@@ -46,3 +46,6 @@
 | P10 | Stryker add-ons and /addon-author implement the Mutation Contract; protocol.md retired | planned | R130, R45 (mutation role, failure categories), R38 (self-contained add-ons) | |
 | P11 | Update Script installs only runtime files and rejects package imports | planned | R132, R36 (`third-party-import`) | |
 | P12 | node-esm stack gates Personal.Workflow's own .mjs files | planned | R131, R39 (`available:` list) | |
+
+## Carry-forward
+- Hold P10 (failing suite): `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/mutation-addon.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` fails 35 tests owned by workflow-core P09 (`[R17-11]`-`[R17-22]`, `[R126-01]`-`[R126-11]`, `[R127-01]`-`[R127-11]`, `[Q-native-logs-off-context]`); clears when workflow-core P09 gates.
