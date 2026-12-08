@@ -2,7 +2,7 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: carry-forward P09
+- Next: plan P09
 - Tests locked: `36ff50d`
 - Oracle: `.github/tools/workflow-core/tests`
 - Phase base: `36ff50d`
@@ -49,6 +49,3 @@
 | P10 | Mutation fix rounds and Mutation Reviewer | planned | R127 (round summary, exit 1 revert), R128, R129, Q-clean-mutation-pass, Q-bounded-mutation-repair | |
 | P11 | Working Branch lifecycle, main sync, and /behavior-spec branch discipline | planned | R133, R134, R136, R93 (branch resume, active-work-on-main), R94 (branch check, main sync), Q-clean-handoff (merge-conflict stop) | |
 | P12 | Branch Landing, ref-sync, and main..HEAD diff scoping | planned | R23 (Branch Landing), R92 (Branch Landing), R93 (Branch Landing routing), R135, R137, Q-checkpoint-cost (Branch Landing), Q-clean-plan-closing-overhead (Branch Landing), Q-zero-manual-branch-or-ref-cleanup | |
-
-## Carry-forward
-- P09 hold (failing suite, owner `workflow-check`): `node --test --test-reporter=tap ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs"` fails `[Q-speed] 10 valid final Sessions of about 1,000 words and a 40-Term Glossary finish within 2,000 ms` (`.github/tools/workflow-check/tests/acceptance/p04-s02.test.mjs`) in 3 of 3 full-suite runs (about 2,400 ms) while passing alone
