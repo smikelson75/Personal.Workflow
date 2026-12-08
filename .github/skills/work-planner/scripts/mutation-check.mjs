@@ -2,9 +2,12 @@
 // Reports the Mutation Config state. Exit 0: no question due; exit 3: a question is due
 // (line 2 is the default recorded line); exit 2: usage error on stderr.
 // Usage: node mutation-check.mjs [--record-none]   (run from the repository root)
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { CONFIG_FILE, readConfig, readStack, resolveAddon } from '../../pull-work/scripts/mutation-contract.mjs';
 
 const USAGE = 'usage: node mutation-check.mjs [--record-none]';
+const RECORD_NONE_REFUSED = 'mutation-check: --record-none applies only when the check asks the question';
 
 class Stop {
   constructor(code, lines, stream = 'stdout') {
@@ -15,9 +18,17 @@ class Stop {
 }
 
 function run(argv) {
-  // --record-none is not implemented yet; it is a usage error until then.
-  if (argv.length > 0) throw new Stop(2, [USAGE], 'stderr');
+  if (argv.length === 0) return check();
+  if (argv.length === 1 && argv[0] === '--record-none') {
+    const plain = check();
+    if (plain.code !== 3) throw new Stop(2, [RECORD_NONE_REFUSED], 'stderr');
+    writeFileSync(join(process.cwd(), CONFIG_FILE), '{"addon": "none"}\n');
+    return new Stop(0, ['mutation: none']);
+  }
+  throw new Stop(2, [USAGE], 'stderr');
+}
 
+function check() {
   const config = readConfig(process.cwd());
   let warning;
   switch (config.kind) {
