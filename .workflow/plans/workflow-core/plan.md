@@ -2,7 +2,7 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: gate P09
+- Next: review P09
 - Tests locked: `8739a1e`
 - Oracle: `.github/tools/workflow-core/tests`
 - Phase base: `8739a1e`
