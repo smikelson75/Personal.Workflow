@@ -270,18 +270,109 @@ function isSameOrInside(child, parent) {
   return rel.split(/[\\/]/)[0] !== '..' && !isAbsolute(rel);
 }
 
+// Sticky patterns for the units of JavaScript source. Each is tried at the scan position only.
+const HASHBANG = /#!.*/y;
+const TRIVIA = /\s+|\/\/.*|\/\*[\s\S]*?(?:\*\/|$)/y;
+const STRING = /'(?:[^'\\\n\r]|\\(?:\r\n|[\s\S]))*'|"(?:[^"\\\n\r]|\\(?:\r\n|[\s\S]))*"/y;
+const REGEX = /\/(?![*\/])(?:[^\\\/\[\n\r]|\\.|\[(?:[^\\\]\n\r]|\\.)*\])+\/[a-z]*/y;
+const WORD = /[\p{ID_Start}$_#\\][\p{ID_Continue}\p{Join_Control}$\\]*/uy;
+const NUMBER = /\.?\d(?:[\w.]|(?<=[eE])[+-])*/y;
+const TEMPLATE_CHUNK = /(?:[^`\\$]|\\[\s\S]|\$(?!\{))*(`|\$\{)?/y;
+const PUNCTUATOR = /\.\.\.|\+\+|--|[\s\S]/y;
+// A slash after one of these words, or after the closing paren of one of these heads, starts a regular expression.
+const BEFORE_EXPRESSION = new Set(['await', 'case', 'delete', 'do', 'else', 'in', 'instanceof', 'new', 'of', 'return', 'throw', 'typeof', 'void', 'yield']);
+const PAREN_HEADS = new Set(['if', 'for', 'while', 'with']);
+
+// Splits source into { type, value } tokens. Comments are dropped; strings, templates, and regular expression
+// literals are single units, and the code inside a template's substitutions is tokenized like any other code.
+function tokenize(text) {
+  const tokens = [];
+  const braces = []; // true for a template substitution, false for a plain brace
+  const parens = []; // true when the paren belongs to a control-flow head
+  let at = 0;
+  let regexAllowed = true;
+
+  const read = (pattern) => {
+    pattern.lastIndex = at;
+    const match = pattern.exec(text);
+    if (match) at = pattern.lastIndex;
+    return match;
+  };
+  const push = (type, value, allowsRegex) => {
+    tokens.push({ type, value });
+    regexAllowed = allowsRegex;
+  };
+  // Consumes template text through the closing backtick or the next substitution opener.
+  const readTemplate = () => {
+    const opens = read(TEMPLATE_CHUNK)[1] === '${';
+    if (opens) braces.push(true);
+    push('template', '', opens);
+  };
+
+  read(HASHBANG);
+  while (at < text.length) {
+    if (read(TRIVIA)) continue;
+    const char = text[at];
+    let match;
+    if (char === '`') {
+      at += 1;
+      readTemplate();
+    } else if ((match = read(STRING))) {
+      push('string', match[0].slice(1, -1), false);
+    } else if (regexAllowed && read(REGEX)) {
+      push('regex', '', false);
+    } else if ((match = read(WORD))) {
+      const isProperty = tokens.at(-1)?.value === '.';
+      push('word', match[0], !isProperty && BEFORE_EXPRESSION.has(match[0]));
+    } else if (read(NUMBER)) {
+      push('number', '', false);
+    } else if (char === '}' && braces.pop()) {
+      at += 1;
+      readTemplate();
+    } else {
+      const value = read(PUNCTUATOR)[0];
+      let allowsRegex = value !== ']';
+      if (value === '{') braces.push(false);
+      if (value === '(') {
+        const head = tokens.at(-1)?.value === 'await' ? tokens.at(-2) : tokens.at(-1);
+        parens.push(PAREN_HEADS.has(head?.value));
+      }
+      if (value === ')') allowsRegex = parens.pop() === true;
+      if (value === '++' || value === '--') allowsRegex = regexAllowed;
+      push('punctuator', value, allowsRegex);
+    }
+  }
+  return tokens;
+}
+
+// The specifier of the `from '...'` that ends the import or re-export clause starting at tokens[index], or null.
+function fromSpecifier(tokens, index) {
+  for (let i = index; i < tokens.length; i += 1) {
+    const { type, value } = tokens[i];
+    if (type === 'word' && value === 'from' && tokens[i + 1]?.type === 'string') return tokens[i + 1].value;
+    if (type !== 'word' && type !== 'string' && !['{', '}', ',', '*'].includes(value)) return null;
+  }
+  return null;
+}
+
+// The specifier named by an `import` or `export` keyword at tokens[index], or null.
+function specifierAt(tokens, index) {
+  const { type, value } = tokens[index];
+  if (type !== 'word' || (value !== 'import' && value !== 'export') || tokens[index - 1]?.value === '.') return null;
+  const next = tokens[index + 1];
+  if (value === 'export') return next?.value === '{' || next?.value === '*' ? fromSpecifier(tokens, index + 1) : null;
+  if (next?.type === 'string') return next.value;
+  if (next?.value === '(') return tokens[index + 2]?.type === 'string' ? tokens[index + 2].value : null;
+  return fromSpecifier(tokens, index + 1);
+}
+
 // Returns the first import specifier in text that is neither `node:`-prefixed nor relative, or null.
 // Covers static, re-export, side-effect, and dynamic imports. `require` and `createRequire` are not imports.
-const STATIC_IMPORT = /\b(?:import|export)\s[^'"`;]*?\bfrom\s*(['"])([^'"\r\n]+)\1/g;
-const SIDE_EFFECT_IMPORT = /\bimport\s*(['"])([^'"\r\n]+)\1/g;
-const DYNAMIC_IMPORT = /\bimport\s*\(\s*(['"])([^'"\r\n]+)\1\s*\)/g;
 function findPackageImport(text) {
-  const matches = [STATIC_IMPORT, SIDE_EFFECT_IMPORT, DYNAMIC_IMPORT]
-    .flatMap((pattern) => [...text.matchAll(pattern)])
-    .sort((a, b) => a.index - b.index);
-  for (const match of matches) {
-    const specifier = match[2];
-    if (!/^(?:node:|\.\.?\/)/.test(specifier)) return specifier;
+  const tokens = tokenize(text);
+  for (let i = 0; i < tokens.length; i += 1) {
+    const specifier = specifierAt(tokens, i);
+    if (specifier !== null && !/^(?:node:|\.\.?\/)/.test(specifier)) return specifier;
   }
   return null;
 }

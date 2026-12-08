@@ -102,7 +102,7 @@
 - **Goal:** the Update Script rejects every static, re-export, side-effect, and dynamic package import however it is spaced or argued, and never rejects a file because of words inside a string or comment.
 - **Depends on:** S02
 - **Tier:** senior - replaces the regex matching with a small scanner, which needs judgment the card cannot pin
-- **Review:** required - a validation rule that rejects a whole run by parsing source text
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R132-15: Given `.github/tools/t/run.mjs` contains `import{ a } from 'lodash';`, when the Update Script runs, then it fails with `update failed: third-party-import: .github/tools/t/run.mjs: lodash` (failure)
   - R132-16: Given `.github/tools/t/run.mjs` contains `export*from'lodash';`, when the Update Script runs, then it fails with `update failed: third-party-import: .github/tools/t/run.mjs: lodash` (failure)
@@ -118,4 +118,27 @@
   - A dynamic `import(` counts when its first argument is a string literal, whatever follows it.
 - **Do not:** edit `tests/**`; add a dependency or an import that is not `node:` or relative; change any category, output line, or check order; edit any file outside `Files`.
 - **Done when:** `node --test --test-reporter=tap {regression-exclude} "tests/home-repo-workflow/*.test.mjs"` exits 0; targets R132-15, R132-16, R132-17, R132-18, R132-19; 5 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; a shipped `.mjs` file is reported (R132-14 fails) and fixing it needs a change outside `scripts/update-home.mjs`; same failure after 3 attempts
+
+## S05 - Import detection has no known pass-through
+
+- **Kind:** build
+- **Goal:** the Update Script rejects a package import that follows a `'.'` string, follows a regular expression after `export default`, or names its specifier in a template literal without substitutions.
+- **Depends on:** S04
+- **Tier:** senior - changes the token rules of a hand-written scanner
+- **Review:** required - a validation rule that rejects a whole run by parsing source text
+- **Scenarios:**
+  - R132-20: Given `.github/tools/t/run.mjs` contains `export const SEP = '.'` followed on the next line by `import x from 'lodash'`, when the Update Script runs, then it fails with `update failed: third-party-import: .github/tools/t/run.mjs: lodash` (failure)
+  - R132-21: Given `.github/tools/t/run.mjs` contains ``export default /`/;`` followed on the next line by `export * from 'lodash';`, when the Update Script runs, then it fails with `update failed: third-party-import: .github/tools/t/run.mjs: lodash` (failure)
+  - R132-22: Given `.github/tools/t/run.mjs` contains `export default /\/*/;` followed on the next line by `export * from 'lodash';`, when the Update Script runs, then it fails with `update failed: third-party-import: .github/tools/t/run.mjs: lodash` (failure)
+  - R132-23: Given `.github/tools/t/run.mjs` contains ``await import(`lodash`);``, when the Update Script runs, then it fails with `update failed: third-party-import: .github/tools/t/run.mjs: lodash` (failure)
+- **Acceptance tests:** `tests/home-repo-workflow/p11-s05.test.mjs`
+- **Files:** edit `scripts/update-home.mjs`
+- **Patterns:** `scripts/update-home.mjs:284 - BEFORE_EXPRESSION; scripts/update-home.mjs:362 - specifierAt, the property-access test (the same test is in isProperty)`
+- **Decisions:**
+  - A `.` marks a property access only when the token is punctuation, never when it is a string literal whose value is `.`.
+  - A `/` after `export default` starts a regular expression literal.
+  - A dynamic `import(` whose first argument is a template literal with no `${}` substitution counts the same as a string literal. This extends the S04 string-literal rule.
+- **Do not:** edit `tests/**`; add a dependency or an import that is not `node:` or relative; change any category, output line, or check order; edit any file outside `Files`.
+- **Done when:** `node --test --test-reporter=tap {regression-exclude} "tests/home-repo-workflow/*.test.mjs"` exits 0; targets R132-20, R132-21, R132-22, R132-23; 4 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; a shipped `.mjs` file is reported (R132-14 fails) and fixing it needs a change outside `scripts/update-home.mjs`; same failure after 3 attempts

@@ -2,7 +2,7 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: P11 S04
+- Next: phase review P11
 - Tests locked: `982ceb7`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `9e71e00`
@@ -56,4 +56,5 @@
 | S01 | Update Script skips the dev setup at any depth | completed |
 | S02 | Update Script rejects package imports before any write | completed |
 | S03 | mutation-reviewer installs with its Claude and Copilot pins | completed |
-| S04 | Import detection reads code, not text | ready |
+| S04 | Import detection reads code, not text | completed |
+| S05 | Import detection has no known pass-through | planned |
