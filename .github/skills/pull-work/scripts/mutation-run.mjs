@@ -2,7 +2,7 @@
 // Exit 0: pass or skipped. Exit 1: stop (stdout). Exit 2: usage or a missing item, on stderr
 //   (from S08, exit 2 also means survivors, with stdout).
 // Usage: node mutation-run.mjs <slug> <PNN>   (run from the repository root)
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { readConfig, resolveAddon } from './mutation-contract.mjs';
@@ -51,7 +51,10 @@ function run(argv) {
 
   const config = readConfig(process.cwd());
   if (config.kind === 'none') return ['Mutation: skipped - Mutation Config is none'];
-  if (config.kind !== 'addon') throw new Stop(1, ['Mutation stopped: gate run is not implemented']);
+  if (config.kind === 'missing') throw new Stop(1, ['Mutation stopped: no Mutation Config at mutation.workflow.json']);
+  if (config.kind === 'invalid') {
+    throw new Stop(1, [`Mutation stopped: Mutation Config is invalid - ${config.detail}`]);
+  }
   return runGate(slug, config);
 }
 
@@ -65,23 +68,99 @@ function phaseBase(slug) {
   throw new Stop(2, [`no Phase base line in ${file}`], 'stderr');
 }
 
+function git(args) {
+  return spawnSync('git', args, { cwd: process.cwd(), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+}
+
+// Changed paths from git status -z: [{ path, source }] (source: a rename's original path).
+function changedEntries() {
+  const fields = git(['status', '--porcelain', '-z', '--untracked-files=all']).stdout.split('\0');
+  if (fields[fields.length - 1] === '') fields.pop();
+  const entries = [];
+  for (let i = 0; i < fields.length; i += 1) {
+    const code = fields[i].slice(0, 2);
+    const entry = { path: fields[i].slice(3), source: null };
+    if (/[RC]/.test(code)) {
+      i += 1;
+      if (code.includes('R')) entry.source = fields[i];
+    }
+    entries.push(entry);
+  }
+  return entries;
+}
+
+function revertPath(path) {
+  if (git(['cat-file', '-e', `HEAD:${path}`]).status === 0) {
+    git(['restore', '--source=HEAD', '--staged', '--worktree', '--', path]);
+    return;
+  }
+  git(['rm', '-q', '-f', '--cached', '--ignore-unmatch', '--', path]);
+  rmSync(path, { force: true });
+}
+
+const breach = (detail) =>
+  new Stop(1, [`Mutation stopped: gate script broke the Mutation Contract - ${detail}`]);
+
+const isStrings = (v) => Array.isArray(v) && v.every((s) => typeof s === 'string');
+
+// Returns the name of the first invalid result field, or null.
+function badField(result) {
+  if (!isStrings(result.files)) return 'files';
+  if (!isStrings(result.unitSuites)) return 'unitSuites';
+  const c = result.counts;
+  if (c === null || typeof c !== 'object' || Array.isArray(c)) return 'counts';
+  if (!Number.isInteger(c.killed)) return 'counts.killed';
+  if (!Number.isInteger(c.survived)) return 'counts.survived';
+  if (!Array.isArray(result.survivors)) return 'survivors';
+  if (!(result.cause === null || (typeof result.cause === 'string' && result.cause !== ''))) return 'cause';
+  if (!(result.log === undefined || result.log === null || typeof result.log === 'string')) return 'log';
+  return null;
+}
+
 function runGate(slug, config) {
   const ref = phaseBase(slug);
   const found = resolveAddon(process.cwd(), config.addon);
-  if (!found) throw new Stop(2, [`add-on not found: ${config.addon}`], 'stderr');
+  if (!found) throw new Stop(1, [`Mutation stopped: add-on '${config.addon}' is not installed`]);
+  const before = new Set(changedEntries().flatMap((e) => [e.path, e.source].filter((p) => p !== null)));
   const res = spawnSync(
     process.execPath,
     [join(found.dir, 'scripts', 'mutation-gate.mjs'), ...config.args, '--since', ref],
     { cwd: process.cwd(), encoding: 'utf8' },
   );
-  if (res.status !== 0) throw new Stop(1, [`Mutation stopped: gate script did not exit 0`]);
+  const added = changedEntries().flatMap((e) => [e.path, e.source].filter((p) => p !== null && !before.has(p)));
+  for (const path of added) revertPath(path);
+
+  if (res.status !== 0 && res.status !== 1 && res.status !== 2) throw breach(`exit code ${res.status}`);
+  const stdout = res.stdout ?? '';
+  const outLines = stdout.split(/\r?\n/).filter((l) => l.trim() !== '');
   let result;
   try {
-    result = JSON.parse(res.stdout.trim());
+    if (outLines.length !== 1) throw new Error('lines');
+    result = JSON.parse(outLines[0]);
   } catch {
-    throw new Stop(1, ['Mutation stopped: gate result is not one JSON line']);
+    throw breach('stdout is not one JSON line');
   }
-  const files = Array.isArray(result.files) ? result.files : [];
+  if (result === null || typeof result !== 'object' || Array.isArray(result)) {
+    throw breach('stdout is not one JSON line');
+  }
+  const bad = badField(result);
+  if (bad !== null) throw breach(`result field ${bad} is invalid`);
+  if (res.status === 0 && result.survivors.length > 0) throw breach('exit 0 with survivors');
+  if (res.status === 2 && result.survivors.length === 0) throw breach('exit 2 with no survivors');
+  if (res.status === 1 && result.cause === null) throw breach('exit 1 with no cause');
+  const logExists = typeof result.log === 'string' && existsSync(result.log);
+  if (typeof result.log === 'string' && !logExists) throw breach(`log ${result.log} does not exist`);
+  if (added.length > 0) throw breach('run changed the working tree');
+
+  if (res.status === 1) {
+    const lines = [`Mutation stopped: ${result.cause}`];
+    if (logExists) lines.push(`Log: ${result.log}`);
+    lines.push(`Continue: run /${config.addon} in a fresh Conversation.`);
+    throw new Stop(1, lines);
+  }
+  if (res.status === 2) throw new Stop(2, [`Mutation result: ${outLines[0]}`]);
+
+  const files = result.files;
   if (files.length === 0) return [`Mutation: ${config.addon} - nothing to mutate`];
   const c = result.counts ?? {};
   const [killed, timeout, survived, noCoverage] = [c.killed, c.timeout, c.survived, c.noCoverage].map((n) => n ?? 0);
