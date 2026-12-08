@@ -63,6 +63,8 @@
 - `Mutation Contract` - the `Workflow Core` interface every mutation `Language Add-on` implements: `Mutation Config` shape, central gate-script resolution and `--since` invocation, `0 / 1 / 2` exit codes, compact tool-neutral JSON results, and universal `Gate` guardrails.
 - `Mutation Config` - the declarative JSON file at a `Project Repo` root naming a logical mutation `Language Add-on` and its repo-specific args, or explicit `none`; never a path or shell command.
 - `Mutation Reviewer` - the read-only agent `/pull-work` runs only after a mutation `exit 2`, to reject brittle unit-test fixes and to search for a distinguishing input when survivors are claimed equivalent. Code: `mutation-reviewer`
+- `Working Branch` - plain Git branch cut off `main` that holds active `Phase` work (for one `Product` or coupled `Product`s) until every modified `Product` is green and landed. Avoid: feature branch, phase branch, worktree branch.
+- `Branch Landing` - the `Checkpoint` after `Gate` and `Review` pass across all modified `Product`s on a `Working Branch`, where the `Developer` approves squash-merging to `main`, deleting the branch, and syncing modified `Plan` refs. Avoid: merge step, closeout.
 
 ## Retired
 - `Apply Observation` -> `Fix Cause` - the fixable record is now a Cause. Retired by `context-2026-11-28-2052.md`.
