@@ -58,7 +58,7 @@
 |---|-------|--------|
 | S01 | Retire the R17 mutation-addon tests | completed |
 | S02 | mutation-check reads the Mutation Config | completed |
-| S03 | mutation-check resolves the add-on and cross-checks the Stack statement | ready |
+| S03 | mutation-check resolves the add-on and cross-checks the Stack statement | completed |
 | S04 | mutation-check records none | ready |
 | S05 | work-planner Plan mode runs the mutation check | ready |
 | S06 | mutation-run skips a mutation line that is not enabled | ready |

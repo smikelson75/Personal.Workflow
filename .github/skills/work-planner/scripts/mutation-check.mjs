@@ -2,7 +2,7 @@
 // Reports the Mutation Config state. Exit 0: no question due; exit 3: a question is due
 // (line 2 is the default recorded line); exit 2: usage error on stderr.
 // Usage: node mutation-check.mjs [--record-none]   (run from the repository root)
-import { CONFIG_FILE, readConfig } from '../../pull-work/scripts/mutation-contract.mjs';
+import { CONFIG_FILE, readConfig, readStack, resolveAddon } from '../../pull-work/scripts/mutation-contract.mjs';
 
 const USAGE = 'usage: node mutation-check.mjs [--record-none]';
 
@@ -23,8 +23,21 @@ function run(argv) {
   switch (config.kind) {
     case 'none':
       return new Stop(0, ['warning: mutation: Mutation Config is none', 'mutation: none']);
-    case 'addon':
-      return new Stop(0, [`mutation: ${config.addon} (unresolved)`]);
+    case 'addon': {
+      const root = process.cwd();
+      const found = resolveAddon(root, config.addon);
+      if (!found) {
+        warning = `add-on '${config.addon}' is not installed`;
+        break;
+      }
+      const { ids } = readStack(root);
+      if (!ids.includes(found.stack)) {
+        const shown = ids.length === 0 ? 'none' : ids.join(', ');
+        warning = `add-on '${config.addon}' is for stack '${found.stack}' but Stack: is '${shown}'`;
+        break;
+      }
+      return new Stop(0, [`mutation: ${config.addon} (${found.stack})`]);
+    }
     case 'missing':
       warning = `no Mutation Config at ${CONFIG_FILE}`;
       break;
