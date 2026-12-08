@@ -21,7 +21,7 @@ A card is the brief. The main session sends a `junior` or `senior` card's sectio
   - suite: `<full test command>`, excluding `Known failures`
   - traceability: `<command or procedure>` listing scenario IDs with a test that ran and passed
   - lock: `git diff --exit-code <Tests locked> -- <oracle paths>`
-  - mutation: `<command scoped to files the phase changed>`, or `unsupported for <stack> - <reason>`
+  - mutation: `<A> (<stack>) | none | skipped - <cause>`, copied from the recorded Current state line. A legacy `unsupported for` line runs as skipped.
 
 ## Card Schema
 
@@ -97,7 +97,7 @@ Any miss fails the repair.
   - suite: `npx mocha`
   - traceability: `npx mocha --reporter json | node scripts/trace.js R3 R4 Q-latency`
   - lock: `git diff --exit-code <Tests locked> -- tests/acceptance`
-  - mutation: `npx stryker run --mutate <phase-changed files>`
+  - mutation: `<A> (<stack>) | none | skipped - <cause>`
 
 ## S01 - <name>
 
