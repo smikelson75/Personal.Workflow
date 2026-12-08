@@ -161,7 +161,7 @@
 - **Goal:** With an enabled line, `mutation-run.mjs` runs the resolved gate script without a shell, passes the `Mutation Config` args and `--since`, and prints the mutation summary on `exit 0`.
 - **Depends on:** S06
 - **Tier:** senior - spawns a process across a trust boundary
-- **Review:** required - spawns processes; no mutation gate
+- **Review:** required - spawns processes; no mutation gate; test literal in product code
 - **Scenarios:**
   - R126-06: Given `{"addon": "fake-mut", "args": ["--config", "x.json", "; rm -rf ."]}` and `Phase base: abc1234` in `plan.md`, when it runs, then the gate script's argv is exactly `--config`, `x.json`, `; rm -rf .`, `--since`, `abc1234`, and its working directory is the Project Repo root.
   - R127-06: Given a gate script that exits 0 with 3 files, 41 killed, 1 timeout, 0 survived, and log `reports/m.log`, when it runs, then stdout is exactly `Mutation: fake-mut - 3 files, 41 killed, 0 survived, 0 no coverage, score 100.0%` then `Mutation log: reports/m.log`, and it exits 0.

@@ -3,7 +3,9 @@
 //   (from S08, exit 2 also means survivors, with stdout).
 // Usage: node mutation-run.mjs <slug> <PNN>   (run from the repository root)
 import { existsSync, readFileSync } from 'node:fs';
-import { readConfig } from './mutation-contract.mjs';
+import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
+import { readConfig, resolveAddon } from './mutation-contract.mjs';
 
 const USAGE = 'usage: node mutation-run.mjs <slug> <PNN>';
 const PLANS = '.workflow/plans';
@@ -49,7 +51,47 @@ function run(argv) {
 
   const config = readConfig(process.cwd());
   if (config.kind === 'none') return ['Mutation: skipped - Mutation Config is none'];
-  throw new Stop(1, ['Mutation stopped: gate run is not implemented']);
+  if (config.kind !== 'addon') throw new Stop(1, ['Mutation stopped: gate run is not implemented']);
+  return runGate(slug, config);
+}
+
+function phaseBase(slug) {
+  const file = `${PLANS}/${slug}/plan.md`;
+  if (!existsSync(file)) throw new Stop(2, [`plan not found: ${file}`], 'stderr');
+  for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const match = /^- Phase base:\s*(.*)$/.exec(line);
+    if (match) return match[1].replace(/`/g, '').trim();
+  }
+  throw new Stop(2, [`no Phase base line in ${file}`], 'stderr');
+}
+
+function runGate(slug, config) {
+  const ref = phaseBase(slug);
+  const found = resolveAddon(process.cwd(), config.addon);
+  if (!found) throw new Stop(2, [`add-on not found: ${config.addon}`], 'stderr');
+  const res = spawnSync(
+    process.execPath,
+    [join(found.dir, 'scripts', 'mutation-gate.mjs'), ...config.args, '--since', ref],
+    { cwd: process.cwd(), encoding: 'utf8' },
+  );
+  if (res.status !== 0) throw new Stop(1, [`Mutation stopped: gate script did not exit 0`]);
+  let result;
+  try {
+    result = JSON.parse(res.stdout.trim());
+  } catch {
+    throw new Stop(1, ['Mutation stopped: gate result is not one JSON line']);
+  }
+  const files = Array.isArray(result.files) ? result.files : [];
+  if (files.length === 0) return [`Mutation: ${config.addon} - nothing to mutate`];
+  const c = result.counts ?? {};
+  const [killed, timeout, survived, noCoverage] = [c.killed, c.timeout, c.survived, c.noCoverage].map((n) => n ?? 0);
+  const denom = killed + timeout + survived + noCoverage;
+  const score = denom === 0 ? '100.0' : (((killed + timeout) / denom) * 100).toFixed(1);
+  const lines = [
+    `Mutation: ${config.addon} - ${files.length} files, ${killed} killed, ${survived} survived, ${noCoverage} no coverage, score ${score}%`,
+  ];
+  if (result.log) lines.push(`Mutation log: ${result.log}`);
+  return lines;
 }
 
 try {
