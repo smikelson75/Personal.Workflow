@@ -2,7 +2,7 @@
 
 Status: incubating
 Started: 2026-12-07
-Updated: 2026-12-07
+Updated: 2026-12-08
 
 ## Spark
 - While delivering `home-repo-workflow` P10 (Mutation Testing) on 2026-12-07, Claude Code sessions bounced repeatedly across multiple `Product`s inside `Personal.Workflow` (`home-repo-workflow`, `glossary-alignment`, `calc-repl-walkthroughs`, plus unbuilt `workflow-core` P10 tests).
@@ -23,17 +23,22 @@ Updated: 2026-12-07
 ```text
   Single-Repo Simplification (4 Deployable Increments)
   ----------------------------------------------------------------------
-  Increment 1: Phase branch-until-green  [GRADUATED -> phase-branch-until-green.md]
-    - Plain Git branch per active Phase (no worktrees; Claude Code & Copilot CLI)
-    - Auto-switch + merge main on session entry; mid-Phase spec fixes stay in-Phase
-    - Approved green squash-merge to main + automatic ref-sync commit + branch delete
+  Increment 1: Phase branch-until-green  [DONE -> phase-branch-until-green.md]
+    - Plain Git Working Branch + Branch Landing (landed in 59eb96b / 86cccbf)
+    - Kept main green; final squash-merge + ref-sync worked cleanly in Copilot CLI
          |
          v
-  Increment 2: Developer-owned spec boundaries + retire accidental Products
-    - Explicit Developer decision before creating a new Product/domain spec
-    - Clean fold/retire path for accidental Products
-    - Every doc/check owned by the one primary spec it documents (avoiding
-      volatile cross-spec duplication); fold Personal.Workflow silos
+  Increment 2: Product boundaries + human docs off Oracle + clean Fold/Retire
+               [GRADUATED -> product-boundaries-and-doc-ownership.md]
+    - Permanent Product = independent live interface + low day-to-day coupling
+    - Exception-only /behavior-spec guardrail (route existing silently;
+      standalone pre-write stop only when proposing a new Product)
+    - Human-facing docs off the Oracle; stay unified, tracked to affected
+      Product(s), refreshed at the end of each deployable slice
+    - Independent on-demand Fold / Retire skill (0 everyday tokens, clean
+      drop, no tombstones, residual-reference sweep + green check)
+    - Clean up Personal.Workflow (6 -> 4 Products: fold glossary-alignment
+      into workflow-core, retire calc-repl-walkthroughs, strip human-doc locks)
          |
          v
   Increment 3: Coherent multi-spec alignment + optional vertical specing
@@ -52,35 +57,40 @@ Updated: 2026-12-07
 
 | Dimension | Today's Setup | Emerging Direction & Take |
 | --- | --- | --- |
-| **Git & `main` health** | Unspecified in skills; Claude Code spins up per-`Conversation` worktrees; mid-Phase squash-merges put red locked tests on `main` | **Graduated (Increment 1 — `phase-branch-until-green.md`):** Plain Git branch per active Phase (no worktrees); merge `main` in on session entry; approved green squash-merge + automatic ref-sync commit after `Gate` + `Review` pass |
-| **Harness parity** | Claude Code favors worktrees; Copilot CLI works in place | **Graduated (Increment 1):** Plain Git Phase branches work identically across both Harnesses without worktree re-entry or deletion locks |
-| **`Product` creation & docs** | Implicitly minted by `behavior-spec` slug; no retire/merge path; passive docs/checks become permanent silos | **Clashes today -> Increment 2:** Developer explicitly approves new specs/Products; fold/retire path exists; each doc/check owned by its one primary spec |
+| **Git & `main` health** | Unspecified previously; mid-Phase squash-merges put red locked tests on `main` | **Done (Increment 1 — `phase-branch-until-green.md`):** `Working Branch` + `Branch Landing` live (`59eb96b`, `86cccbf`); landing worked cleanly, though pre-Increment-1 mutation spillover (`home-repo-workflow` P10 <-> `workflow-core` P13) still showed cross-Product ping-pong |
+| **Harness parity** | Claude Code favors worktrees; Copilot CLI works in place | **Done (Increment 1):** Plain Git `Working Branch` works identically across both Harnesses |
+| **`Product` creation & lifecycle** | Implicitly minted by `behavior-spec` slug; no retire/fold path; routine reviews risk rubberstamping | **Graduated (Increment 2 — `product-boundaries-and-doc-ownership.md`):** Exception-only pre-write stop for new `Product`s; independent on-demand clean-drop Fold / Retire skill (0 tombstones, 0 everyday tokens) |
+| **Human-facing docs** | `README.md` locked by 4 `Product`s; `docs/walkthrough-*.md` and `.github/agents/README.md` each locked by 3 `Product`s | **Graduated (Increment 2):** No locked acceptance tests on human-only docs; keep unified docs tracked to affected `Product`(s) and refreshed at the end of each deployable slice |
 | **Vertical slicing across domains** | One `Plan` per `Product` forces horizontal slicing (cannot dogfood `workflow-core` contract + `node-esm` add-on together) | **Tension -> Increments 3 & 4:** Keep specs modular for token efficiency, while letting later increments align and slice vertically across touched domain specs |
 | **Separate `Project Repo`s (DB/API/UI)** | Prose `Coordination Playbook` (R46); never run end-to-end yet | **Defer until tested:** Don't rewrite single-repo execution for multi-repo before running one real two-repo slice to gather evidence |
 
 ## Tensions & Tradeoffs
-- **Increment 1 graduated cleanly (`phase-branch-until-green.md`):** Settled on plain Git Phase branches (no worktrees), mid-Phase `/behavior-spec` redirects staying on the Phase branch, Developer approval before squash-merge, and one automatic ref-sync commit on `main` for `Tests locked` / `Reconciled`. Carry-over detail for `/brain-storm`: mutation `--since` scoping after merging `main` into a Phase branch.
+- **Increment 1 shipped (`phase-branch-until-green.md`):** `Working Branch` and `Branch Landing` landed cleanly (`59eb96b`, `86cccbf`). Observed post-landing: `workflow-core` remains at `Next: plan P13` waiting on `home-repo-workflow` (`Next: carry-forward P10`), illustrating the remaining cross-`Product` coupling between those two domains.
+- **Increment 2 graduated cleanly (`product-boundaries-and-doc-ownership.md`):** Verified spec sizes (`workflow-core` ~135 KB, `skill-review` ~108 KB / 103 test files, `workflow-check` ~34 KB) confirmed keeping 4 permanent `Product`s rather than collapsing into 2 mega-specs; grepping locked tests revealed 3x–4x overlapping prose locks on `README.md`, `docs/walkthrough-*.md`, and `.github/agents/README.md`.
 - **Coarse `R#` boundaries under future vertical specing:** Observed in `context-2026-12-06-0922.md` that a single requirement (`R132`) bundled a Slice 1 piece (`node-esm`) with a Slice 2 piece (`mutation-reviewer`). Whole-`R#` vertical specing only works cleanly if either `brain-storm` keeps requirements thin or an `R#` can land thin-first and amend later.
-- **Simplest 80/20 baseline:** Increments 1 and 2 alone (Phase branch-until-green + squash-merge, plus Developer-controlled specs and retiring `glossary-alignment` / `calc-repl-walkthroughs` as standalone `Product`s) eliminate red tests on `main`, manual mid-Phase squash-merges, and ~19 of today's detour `Conversation`s—with no rewrite of `brain-storm`, `behavior-spec`, `work-planner`, or `pull-work` core mechanics. Increments 3 and 4 only add cross-spec alignment/vertical slicing if post-Increment-2 dogfooding shows enough remaining pain between `workflow-core` and `home-repo-workflow`.
+- **Simplest 80/20 baseline:** Increments 1 and 2 together (`Working Branch` / `Branch Landing`, exception-only `Product` boundaries, human-facing docs off the `Oracle` with slice-end refresh, and clean-drop Fold / Retire simplifying `Personal.Workflow` to 4 `Product`s) remove red tests on `main`, overlapping prose-doc locks, and accidental `Product` silos. Increments 3 and 4 only add cross-spec alignment/vertical slicing to the degree post-Increment-2 dogfooding proves necessary between `workflow-core` and `home-repo-workflow`.
 - **Assumptions to verify:**
-  - Whether running Claude Code without its worktree toggle stays smoothly on plain Git Phase branches across consecutive `Conversation`s once Increment 1 ships.
-  - How much friction actually remains in `Personal.Workflow` once Increment 1 is live and `glossary-alignment` / `calc-repl-walkthroughs` stop being standalone `Product`s.
+  - Whether running Claude Code without its worktree toggle stays smoothly on plain Git `Working Branch`es across consecutive `Conversation`s now that Increment 1 is live.
+  - Whether exception-only new-`Product` stops break the `/behavior-spec` rubberstamp habit and whether slice-end doc refresh keeps human docs current without locked prose tests.
+  - How much friction actually remains between `workflow-core` and `home-repo-workflow` once Increment 2 ships.
   - What breaks first when running one real small feature across two separate `Project Repo`s using the existing `Coordination Playbook`.
 
 ## Sources
 - Local repo evidence:
   - `C:\Users\smmik\.claude\projects\` (41 top-level `.jsonl` logs modified `2026-12-07`; 27 pre-merge handoffs sampled for `home-repo-workflow` P10)
+  - Local Copilot CLI session store (`045ae8d8`, `54d4e114`, `49bb1a38`) and `git log` (`59eb96b`, `86cccbf`)
   - `.workflow/language.md`
   - `.workflow/sessions/context-2026-12-02-2019.md` and `.workflow/sessions/context-2026-12-06-0922.md`
+  - `.workflow/specs/*.md` (sizes & contents) and `tests/` + `.github/tools/workflow-core/tests/` (locked human-doc overlap)
   - `.workflow/specs/home-repo-workflow-spec.md` (`R46 - Coordination Playbook`)
   - `.github/skills/brain-storm/SKILL.md`, `.github/skills/behavior-spec/SKILL.md`, `.github/skills/work-planner/SKILL.md`, `.github/skills/pull-work/SKILL.md`, `.github/skills/work-planner/references/PLAN-FORMAT.md`, `.github/tools/workflow-check/`
-  - Graduated Increment 1 note: [phase-branch-until-green.md](phase-branch-until-green.md)
+  - Completed Increment 1 note: [phase-branch-until-green.md](phase-branch-until-green.md)
+  - Graduated Increment 2 note: [product-boundaries-and-doc-ownership.md](product-boundaries-and-doc-ownership.md)
 
 ## Open Threads
-- **Which of `Personal.Workflow`'s 6 `Product`s fold together in Increment 2** (`workflow-core`, `workflow-check`, `skill-review`, `glossary-alignment`, `calc-repl-walkthroughs`, `home-repo-workflow`), and what a clean Developer-approved `Product` creation / fold / retire flow looks like.
-- **Coarse requirements in future vertical specing (Increment 3)** (how to handle an `R#` like `R132` that spans two vertical slices).
+- **Coarse requirements in future vertical specing (Increment 3)** (how to handle a requirement spanning two vertical slices, and coherent multi-spec alignment across `workflow-core` and `home-repo-workflow`).
 - **Whether Increment 4 is still needed** after dogfooding Increments 1 and 2.
 - **Future multi-repo validation:** Picking one small real two-repo change to test `R46 - Coordination Playbook`.
 
 ## Pick Up Here
-- After **Increment 1** (`.workflow/incubations/phase-branch-until-green.md`) has been built and dogfooded in real runs, resume here to walk through **Increment 2** (Developer-owned spec boundaries + folding/retiring accidental `Product`s in `Personal.Workflow`), grounded in what friction actually remains.
+- After **Increment 2** (`.workflow/incubations/product-boundaries-and-doc-ownership.md`) has been built and dogfooded in real runs, resume here to walk through **Increment 3** (coherent multi-spec alignment + optional vertical specing), grounded in what cross-`Product` friction still remains across the 4 permanent `Product`s.
