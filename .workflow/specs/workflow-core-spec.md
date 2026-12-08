@@ -1,12 +1,12 @@
 # Behavior Spec - Workflow Core
 
 ## Sources
-- Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`), `context-2026-12-06-0922.md` (R17 amend, R126-R129; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`)
+- Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`), `context-2026-12-06-0922.md` (R17 amend, R126-R129; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-07-2004.md` (R23 amend, R133-R137; builds on `context-2026-12-06-0922.md`)
 - Language: `.workflow/language.md`
 - Companion specs: [workflow-check-spec.md](workflow-check-spec.md) holds R2, R11, and R18 from the same Session; [home-repo-workflow-spec.md](home-repo-workflow-spec.md) holds the Update Script, agent pins, the `Stack:` statement (R38), and the mutation `Language Add-ons` that implement the `Mutation Contract` (R45, R130-R132); [glossary-alignment-spec.md](glossary-alignment-spec.md) holds Glossary input contracts.
 
 ## Target Outcome
-- once v1 is done, brain-storm -> behavior-spec -> `/work-planner` -> `/pull-work` reaches `done` with every stage starting from a clean working tree, stops only at Checkpoints, takes in spec changes and defect reports without hand edits, stops preventable upstream leaks before they reach `## Carry-forward`, verifies every `code-review` finding via a concrete failing input and 3-step proof ladder, and reaches `done` only when every spec rule has a passing acceptance test in each capability it governs and `## Carry-forward` is empty (with `work-planner` as its sole clearer). Mutation gating is tool-blind and runs the same in Home and copy layouts; surviving mutants are fixed inside `/pull-work` by unit-suite-only `fix` Cards. Planning and execution run in separate Conversations, and Cards are coded by the cheapest Tier that can do them.
+- once v1 is done, brain-storm -> behavior-spec -> `/work-planner` -> `/pull-work` reaches `done` with every stage starting from a clean working tree, keeps active `Phase` work off `main` on a plain Git `Working Branch` across both `Harness`es and coupled `Product`s (landing on `main` only after all modified `Product`s are green and the Developer approves `Branch Landing`), stops only at Checkpoints, takes in spec changes and defect reports without hand edits, stops preventable upstream leaks before they reach `## Carry-forward`, verifies every `code-review` finding via a concrete failing input and 3-step proof ladder, and reaches `done` only when every spec rule has a passing acceptance test in each capability it governs and `## Carry-forward` is empty (with `work-planner` as its sole clearer). Mutation gating is tool-blind, diffs against `main` (`main..HEAD`) on a `Working Branch`, and runs the same in Home and copy layouts; surviving mutants are fixed inside `/pull-work` by unit-suite-only `fix` Cards. Planning and execution run in separate Conversations, and Cards are coded by the cheapest Tier that can do them.
 
 ## Requirements
 
@@ -162,35 +162,41 @@
 
 ### R23 - A Checkpoint is one bundled question
 - Rules:
-  - Checkpoints are: Setup-Card Approval in Plan mode, Phase Review, and an ADR candidate raised by Revise when no Phase Review follows. All three run in `/work-planner` (or Setup-Card Approval in the `planner` agent). Phase completion is a planned `/pull-work` stop with a brief and no question.
-  - A Checkpoint presents every item at once, each with a label (card ID such as `S03`, ADR candidate such as `A1`, not-expressible scenario by its scenario ID), then asks one question: approve all, or name items.
+  - Checkpoints are: `Setup-Card Approval` in Plan mode, `Phase Review`, and an `ADR candidate` raised by `Revise` when no `Phase Review` follows (all three in `/work-planner`, or `Setup-Card Approval` in the `planner` agent), plus `Branch Landing` in `/pull-work` when all modified `Product`s on the `Working Branch` are green (R135). Each runs as one bundled question under `.github/user-interaction.md`.
+  - `.github/user-interaction.md` and the workflow skills carry no conflicting rule stating that Phase completion is always a question-free stop; Phase completion stops without a question only when a sibling `Product` modified on the `Working Branch` is still mid-`Phase` (R135).
+  - For planning Checkpoints (`Setup-Card Approval`, `Phase Review`, `Revise` `ADR candidate`), a Checkpoint presents every item at once, each with a label (card ID such as `S03`, ADR candidate such as `A1`, not-expressible scenario by its scenario ID), then asks one question: approve all, or name items.
   - Approve all -> every item is approved and the run continues with no further question.
   - Naming items -> unnamed items are approved; named items are discussed one at a time in the order named, following R22. Each ends approved, changed and approved, or rejected. After the last one, the Checkpoint completes without asking the bundle again.
   - A change agreed for a named item that alters another item's tests or Decisions adds that item to the discussion.
+  - For `Branch Landing` (R135), the Checkpoint presents the landing summary at once and asks one question with two choices: `approve` or `hold`.
+- Failure:
+  - `.github/user-interaction.md`, `/work-planner`, or `/pull-work` omits `Branch Landing` from the Checkpoint list or keeps a blanket question-free Phase completion stop rule -> violates R23.
 - Examples:
   - Given a Phase Review with S01-S04 and A1, when the Developer answers "approve", then exactly one question was asked and S01-S04 are `ready`.
   - Given the same Checkpoint, when the Developer answers "S03", then S01, S02, S04, and A1 are approved and the next message is one question about S03 only.
   - Given the answer "A1 and S02", then A1 is discussed first, then S02, one question at a time.
+  - Given all modified `Product`s on `workflow/calc-p01` pass `Gate` and `Review`, when `/pull-work calc` finishes Phase P01, then it presents `Branch Landing` as one bundled Checkpoint asking `approve` or `hold` rather than stopping without a question.
+  - Given `.github/user-interaction.md` still states that Phase completion always stops with no question and omits `Branch Landing`, when `/pull-work`'s Checkpoint rules in `.github/user-interaction.md` are checked, then R23 fails (failure).
 
 ### R92 - `/work-planner` plans, `/pull-work` executes
 - Rules:
-  - `/work-planner` runs every planning mode and Checkpoint: Plan, Setup-Card Approval, setup Card builds (R96), Phase Review, Revise, Reconcile, Defect, and Carry-forward verification/closing (R119, R120). `/pull-work` runs only Dispatch, Fixture Repair, Gate, Review, and Triage, and never loads `work-planner`.
+  - `/work-planner` runs every planning mode and its Checkpoints: Plan, Setup-Card Approval, setup Card builds (R96), Phase Review, Revise, Reconcile, Defect, and Carry-forward verification/closing (R119, R120). `/pull-work` runs only Dispatch, Fixture Repair, Gate, Review, Triage, and `Branch Landing` (R23, R135), and never loads `work-planner`.
   - `Next` is executable when it is `fixture repair SNN`, or `PNN S..` naming only Cards that are not `setup` Cards.
-  - `/work-planner` runs modes back to back (for example Plan, then setup builds, then Phase Review) until `Next` is executable, `done`, `carry-forward`, `carry-forward PNN`, or a stop in pull-work's Escalate Only list. It never dispatches a `build`, `fix`, `verify`, or `test-fix` Card, and never runs Fixture Repair, Gate, Review, or Triage.
+  - `/work-planner` runs modes back to back (for example Plan, then setup builds, then Phase Review) until `Next` is executable, `done`, `carry-forward`, `carry-forward PNN`, or a stop in pull-work's Escalate Only list. It never dispatches a `build`, `fix`, `verify`, or `test-fix` Card, and never runs Fixture Repair, Gate, Review, Triage, or `Branch Landing`.
   - When `Next` becomes executable, `/work-planner` commits, gives its brief, and ends with the line `Continue: run /pull-work <slug> in a fresh Conversation.`
   - Invoked with no planning due (`Next` executable, or `running ...`, `gate PNN`, `review PNN`, `triage PNN`) and an unchanged spec, `/work-planner` changes nothing and prints `Nothing to plan for <slug>: Next: <Next line>.` followed by the `/pull-work` Continue line. With `Next: done` and an unchanged spec, it reports the plan complete and changes nothing.
   - When Review, Triage, or a Dispatch stop sets `Next` to `phase review PNN` or `blocked SNN`, `/pull-work` commits and stops with `Continue: run /work-planner <slug> in a fresh Conversation.`
-  - When `/pull-work` completes a Phase with `Next: plan PNN+1` or `Next: carry-forward` (R120), its brief ends with the same `/work-planner` Continue line; in the Home layout the skill-review line (skill-review R66) follows it and stays last. At `Next: done` it reports the plan complete and prints no Continue line.
+  - When `/pull-work` completes a Phase (after approved `Branch Landing` on `main`, or when holding on a `Working Branch` for an unfinished sibling `Product` per R135) with `Next: plan PNN+1` or `Next: carry-forward` (R120), its brief ends with the same `/work-planner` Continue line; in the Home layout the skill-review line (skill-review R66) follows it and stays last. At `Next: done` (after approved `Branch Landing`) it reports the plan complete and prints no Continue line.
 - Examples:
   - Given a `standard`-lane spec with no plan, when `/work-planner calc` runs and the Developer approves Phase Review, then HEAD is the `docs(calc): start P01` commit, `Next` is `P01 S01` (or the first ready Cards), `git status --porcelain` is empty, no `build` Card's `Files` changed, and the last line is `Continue: run /pull-work calc in a fresh Conversation.`
   - Given `Next: P02 S03`, when `/work-planner calc` runs, then nothing changes and it prints `Nothing to plan for calc: Next: P02 S03.` and `Continue: run /pull-work calc in a fresh Conversation.`
-  - Given P02 completes in the Home layout with `Next: plan P03`, when `/pull-work` stops, then its last two lines are `Continue: run /work-planner calc in a fresh Conversation.` and `Next: run /skill-review to review this Phase's Conversations.`
+  - Given P02 completes and lands in the Home layout with `Next: plan P03`, when `/pull-work` stops, then its last two lines are `Continue: run /work-planner calc in a fresh Conversation.` and `Next: run /skill-review to review this Phase's Conversations.`
   - Given Triage adds a `build` Card and sets `Next: phase review P02`, when `/pull-work` stops, then HEAD holds the Triage commit, the tree is clean, and the last line is the `/work-planner` Continue line.
 
 ### R93 - `/pull-work` redirects due planning in one turn
 - Rules:
-  - Planning is due in `/pull-work` when: the arguments contain `bug:`; the selected candidate is a spec with no plan; `reconcile-check` reports the selected plan's spec `changed`; `Next` is `plan PNN`, `phase review PNN`, `blocked SNN`, `carry-forward`, or `carry-forward PNN` (R119, R120); or `Next` names a `setup` Card that is not `completed`.
-  - Preflight order: argument parsing, Glossary check (glossary-alignment R33), `bug:` redirect, plan selection, the other planning-due checks, then the clean-tree check. A planning-due redirect therefore happens whatever the working tree holds; `/work-planner` applies its own Preflight.
+  - Planning is due in `/pull-work` when: the arguments contain `bug:`; the selected candidate is a spec with no plan; `reconcile-check` reports the selected plan's spec `changed`; `Next` is `plan PNN`, `phase review PNN`, `blocked SNN`, `carry-forward`, or `carry-forward PNN` (R119, R120); or `Next` names a `setup` Card that is not `completed` — except when `/pull-work` is on a `Working Branch` with unlanded commits (`main..HEAD` non-empty) where every modified `Product` is green (`done`, `plan PNN+1`, or `carry-forward`), in which case `/pull-work` runs `Branch Landing` (R135) instead of redirecting or reporting complete.
+  - Preflight order: argument parsing, Glossary check (glossary-alignment R33), `bug:` redirect, branch check/resume from `main` and clean `main` sync (R133, R134), plan selection, the other planning-due checks, then the clean-tree check. A planning-due redirect therefore happens whatever the working tree holds when no branch switch is required; `/work-planner` applies its own Preflight.
   - Planning due -> in the same turn, with no question, no file change, no commit, and no subagent dispatch, `/pull-work` prints exactly:
     - `Planning is due for <slug>: <reason>.`
     - `Continue: run /work-planner <slug> in a fresh Conversation.`
@@ -200,7 +206,7 @@
 - Failure: a planning-due `/pull-work` leaves HEAD, the working tree, `plan.md`, and every phase file unchanged.
 - Examples:
   - Given `Next: phase review P03` and P03's acceptance tests awaiting approval uncommitted, when `/pull-work calc` runs, then it prints `Planning is due for calc: Next: phase review P03.` and `Continue: run /work-planner calc in a fresh Conversation.`, and `git status --porcelain` lists the same files as before.
-  - Given `Next: carry-forward`, when `/pull-work calc` runs, then it prints `Planning is due for calc: Next: carry-forward.` and `Continue: run /work-planner calc in a fresh Conversation.`, and nothing changes.
+  - Given `Next: carry-forward` on `main`, when `/pull-work calc` runs, then it prints `Planning is due for calc: Next: carry-forward.` and `Continue: run /work-planner calc in a fresh Conversation.`, and nothing changes.
   - Given `/pull-work calc bug: total ignores negatives`, when run, then it prints `Planning is due: defect report.` and `Continue: run /work-planner calc bug: total ignores negatives in a fresh Conversation.`, and nothing changes.
   - Given `/pull-work bug:` with nothing after it, when run, then it prints `/work-planner [<slug>] bug: <description>` and nothing changes (failure).
   - Given a spec `report-spec.md` with no plan and no other candidate, when `/pull-work` runs, then it prints `Planning is due for report: the spec has no Plan.` and dispatches nothing.
@@ -212,9 +218,10 @@
   - Preflight runs first, in this order, before any mode:
     1. argument parsing (above)
     2. Glossary check: with `.workflow/language.md` missing, it prints `Missing required Glossary at .workflow/language.md. Run /brain-storm to establish it before continuing with /work-planner.` and changes nothing
-    3. plan selection over the R20 candidates (slug, the only candidate, or one question listing each with its `Next`); no candidate and no spec redirects to brain-storm
-    4. clean-tree check: `git status --porcelain` may list only, at `Next: phase review PNN`, the active phase's acceptance tests awaiting approval (Phase Review resumes by presenting their existing diff), or the `Files` of a `setup` Card interrupted mid-build (the build resumes, R96). Anything else stops, lists the files grouped by folder, recommends `/conventional-commit` or `git stash`, and changes nothing
-    5. `reconcile-check`; on `changed`, Reconcile (R20) runs before any other mode
+    3. branch state check: if on `main` with a matching existing `Working Branch` for `<slug>`, switch when clean or stop if dirty/ambiguous (R133); if on a clean `Working Branch`, sync moved `main` (R134)
+    4. plan selection over the R20 candidates (slug, the only candidate, or one question listing each with its `Next`); no candidate and no spec redirects to brain-storm
+    5. clean-tree check: `git status --porcelain` may list only, at `Next: phase review PNN`, the active phase's acceptance tests awaiting approval (Phase Review resumes by presenting their existing diff), or the `Files` of a `setup` Card interrupted mid-build (the build resumes, R96). Anything else stops, lists the files grouped by folder, recommends `/conventional-commit` or `git stash`, and changes nothing
+    6. `reconcile-check`; on `changed`, Reconcile (R20) runs before any other mode (cutting a `Working Branch` off `main` per R133 before committing when active Phase work starts)
   - Due mode after Preflight: `bug:` -> Defect (R21); no plan or `Next: plan PNN` -> Plan; `Next: carry-forward` or `Next: carry-forward PNN` -> Carry-forward (R119, R120); `Next` naming an unbuilt `setup` Card -> setup builds (R96); `Next: phase review PNN` -> Phase Review; `Next: blocked SNN` -> Revise; otherwise R92's nothing-to-plan output.
   - The shared argument parser prints JSON `{"slug": ..., "bug": ...}` and exits 0 on valid input; on invalid input it prints one usage line on stderr and exits 2. The usage line names the command that invoked it: `/work-planner [<slug>] bug: <description>` for `/work-planner`; for `/pull-work`, `/pull-work [<slug>]` for an invalid slug or text and `/work-planner [<slug>] bug: <description>` for an empty `bug:` description (R93).
 - Failure:
@@ -552,17 +559,135 @@
   - Given 2 confirmed equivalents and an approved diff, when the Gate finishes, then the Brief lists 2 `Equivalent:` lines and no question is asked.
   - Given 4 confirmed equivalents, when the Developer answers `decline`, then the last fix Card is `blocked`, nothing from the rounds is committed, and the tree is clean (failure).
 
+### R133 - Active `Phase` work runs on a plain Git `Working Branch`, never on `main`
+- Data:
+  - `Working Branch` name created from `main`: `workflow/<slug>-p<NN>` (lowercase `<slug>` and two-digit Phase number, for example `workflow/workflow-core-p11`).
+- Rules:
+  - Plain Git branches only; zero Git worktrees (`git worktree`, `--worktree`); identical behavior across `Claude Code` and `Copilot CLI`, in Home and copy layouts, and in both `standard` and `small` lanes.
+  - Active `Phase` work never runs on `main`.
+  - **Starting from `main` in `/work-planner`**:
+    - Before creating a branch, check for an existing `Working Branch` for `<slug>` (detection below): 1 match -> switch when clean (or stop if dirty); 2+ matches -> stop as ambiguous.
+    - With 0 matching `Working Branch`es and a due mode that starts or modifies active `Phase` work (`Plan`, `Defect`, `Reconcile` adding or revising Phase work, `Setup Build`, `Phase Review`, `Revise`): verify the working tree is clean (`git status --porcelain` empty; if dirty, stop without creating a branch, stashing, or editing files), then create and switch to `workflow/<slug>-p<NN>` off `main` before writing or committing Phase files. `main` stays untouched.
+    - Read-only stops (`Next: done` with unchanged spec, `Nothing to plan`) and metadata-only `main` operations (`Reconcile` with no new work, `Carry-forward` clearing/closing on `main` when no new Phase is added, or a `Plan` cross-plan baseline halt before `PNN` starts) stay on `main` and create no `Working Branch`.
+  - **Continuing on a `Working Branch`**: whenever `HEAD` is on any local branch other than `main`, `/work-planner` and `/pull-work` stay on that checked-out branch across `Conversation`s and coupled `Product`s; they never cut a nested branch off it or switch away from it.
+  - **Resuming from `main` in `/pull-work` (and `/work-planner` with `<slug>`)**:
+    - Candidate `Working Branch`es for `<slug>`: local branches (excluding `main`) whose name is `workflow/<slug>` or matches `workflow/<slug>-*`, OR local `workflow/*` branches whose `main..branch` diff modifies `.workflow/plans/<slug>/plan.md`. For `/pull-work` invoked on `main` with no `<slug>`: all local `workflow/*` branches.
+    - 1 candidate and clean working tree (`git status --porcelain` empty) -> switch to that `Working Branch` before reading `plan.md`, then continue (including R134 `main` sync).
+    - 1 candidate and dirty working tree -> stop without switching, auto-stashing, or modifying files; list uncommitted files grouped by folder, name the target `Working Branch`, and recommend `/conventional-commit` or `git stash`.
+    - 2+ candidates -> stop without switching or guessing; print `Ambiguous Working Branches for <slug>: <branch1>, <branch2>, ...` (or `Ambiguous Working Branches: <branch1>, <branch2>, ...` when no slug was given) and tell the Developer to switch to the intended branch or delete stale branches and rerun.
+    - 0 candidates -> stay on `main` and run normal routing (planning-due redirect or complete report). If an in-flight legacy `Plan` on `main` has an executable `Next`, `/pull-work` refuses to execute on `main` and stops naming `main` and suggesting cutting `workflow/<slug>-p<NN>` off `main`.
+  - Trust boundary: never auto-stash, never switch on a dirty tree, never force-push.
+- Failure:
+  - dirty working tree on `main` when creating or switching -> rejected as `dirty-tree`; `HEAD`, `main`, and uncommitted files unchanged; no branch created and no stash made.
+  - 2+ matching `Working Branch`es on `main` -> rejected as `ambiguous-branch`; `HEAD` stays on `main`; every matching branch listed.
+  - detached `HEAD` -> rejected as `detached-head`; prints `Detached HEAD stops /<command>: switch to main or a Working Branch and rerun.`; nothing changes.
+  - local `main` branch missing -> rejected as `missing-main`; prints `Branch 'main' not found: /<command> requires a local 'main' branch.`; nothing changes.
+  - executable `Next` on `main` with 0 matching `Working Branch`es -> rejected as `active-work-on-main`; `main` unchanged.
+- Examples:
+  - Given clean `main` and an amended `workflow-core-spec.md` (`standard` lane) or a new `small`-lane spec, when `/work-planner workflow-core` runs, then it creates `workflow/workflow-core-p11` off `main`, commits the Plan on that branch, creates 0 worktrees, and leaves `main` at its prior commit.
+  - Given `main` with an uncommitted edit in `src/app.mjs`, when `/work-planner calc` runs to start P01, then it stops listing `src/: app.mjs`, creates no branch, creates no stash, and leaves `main` and `src/app.mjs` unchanged (failure).
+  - Given `HEAD` is on `workflow/workflow-core-p11` and the Developer runs `/work-planner home-repo-workflow` for coupled work, when it runs, then it stays on `workflow/workflow-core-p11` and creates no second branch.
+  - Given `HEAD` is on clean `main` and `workflow/calc-p02` exists, when `/pull-work calc` runs, then it switches to `workflow/calc-p02` before reading `plan.md` and resumes P02.
+  - Given `HEAD` is on `main` with an uncommitted file `notes.txt` and `workflow/calc-p02` exists, when `/pull-work calc` runs, then it stops without switching or stashing and names `workflow/calc-p02` and `notes.txt` (failure).
+  - Given `HEAD` is on clean `main` and both `workflow/calc-p01` and `workflow/calc-p02` exist, when `/pull-work calc` runs, then it stays on `main` and prints `Ambiguous Working Branches for calc: workflow/calc-p01, workflow/calc-p02` (failure).
+  - Given detached `HEAD`, when `/pull-work calc` runs, then it prints `Detached HEAD stops /pull-work: switch to main or a Working Branch and rerun.` and changes nothing (failure).
+
+### R134 - Clean `main` sync on `Working Branch` entry and before `Branch Landing`, stopping on conflicts
+- Rules:
+  - `main` has moved ahead when `main` is not an ancestor of `HEAD` on the `Working Branch`. When `main` is already an ancestor of `HEAD`, sync is a no-op.
+  - Automatic `main` merge into the `Working Branch` runs at two points:
+    1. On fresh `/work-planner` or `/pull-work` entry onto a clean `Working Branch` (`git status --porcelain` empty, including right after an R133 switch from `main`). When the `Working Branch` carries expected uncommitted files allowed by Preflight (Phase Review tests awaiting approval, interrupted `setup` Card `Files`, or interrupted `running SNN` `Files`), sync is skipped on that entry so uncommitted work is untouched.
+    2. Before `Branch Landing` (R135), and once more after Developer approval if `main` moved during the Checkpoint (bounded per R135).
+  - Clean merge -> merges `main` into the `Working Branch` without asking, commits the merge, notes the merge in the brief, and continues the run.
+  - Merge conflict -> never auto-resolves conflicts; stops immediately, leaves the merge in progress with conflict markers in the working tree, lists every conflicting file path, and tells the Developer to resolve the conflicts, commit the merge, and rerun `/work-planner <slug>` or `/pull-work <slug>`.
+  - Invoked while a merge is already in progress -> stops immediately listing the unresolved conflicting files without editing, committing, or dispatching.
+  - Trust boundary: never auto-stashes, never auto-resolves merge conflicts, never discards uncommitted edits.
+- Failure:
+  - merge conflict while merging `main` -> rejected as `merge-conflict`; merge remains in progress on the `Working Branch` with conflict markers intact, `main` unchanged, every conflicting file listed, and no planning/dispatch/landing action proceeds.
+  - `/work-planner` or `/pull-work` invoked while a merge is already in progress -> rejected as `merge-in-progress`; working tree and `HEAD` unchanged.
+- Examples:
+  - Given clean `workflow/calc-p02` and a new commit on `main` that updates `README.md`, when `/pull-work calc` starts, then `main` merges cleanly into `workflow/calc-p02` and Dispatch runs.
+  - Given clean `workflow/calc-p02` and a new commit on `main` that edits the same lines of `src/parser.mjs` as the branch, when `/pull-work calc` starts, then it stops without auto-resolving, leaves the merge in progress on `workflow/calc-p02`, prints `src/parser.mjs` in the conflicting file list, and dispatches nothing (failure).
+  - Given `workflow/calc-p02` at `Next: phase review P02` with uncommitted acceptance tests awaiting approval while `main` moved ahead, when `/work-planner calc` runs, then it skips `main` merge on that entry and resumes Phase Review with the uncommitted tests intact.
+  - Given `workflow/calc-p02` with an unresolved merge in progress, when `/work-planner calc` runs, then it stops reporting the unresolved merge and changes nothing (failure).
+
+### R135 - Multi-`Product` green check and `Branch Landing` (`Checkpoint`, squash-merge, delete, ref-sync)
+- Data:
+  - Modified `Product`s on a `Working Branch`: every `<slug>` whose `.workflow/plans/<slug>/**` or `.workflow/specs/<slug>-spec.md` differs in `main..HEAD`.
+  - A modified `Product` is **green** when its `Plan` has no `in progress` or `gating` row in `Phases`, its `Next` is `done`, `plan PNN+1`, or `carry-forward`, and its spec is reconciled (`reconcile-check` reports `unchanged`); a newly authored spec with no `Plan` is not mid-`Phase`. Any other modified `Product` with a `Plan` (including `phase review PNN`, `PNN S..`, `running ...`, `fixture repair SNN`, `gate PNN`, `review PNN`, `triage PNN`, `blocked SNN`, `carry-forward PNN`, or an unreconciled spec change) is **mid-`Phase`**.
+  - Squash-merge commit subject (`M`) on `main`: `feat(<slug>): land PNN` (single `Product`, one Phase; `feat(<slug>): land PNN-PMM` for multiple Phases on one branch) or `feat: land <slug1> PNN, <slug2> PMM` (coupled `Product`s; falls back to `feat: land <branch>` when over 100 characters), obeying `conventional-commit` Message Rules.
+  - Ref-sync commit subject on `main`: `docs(<slug>): sync plan refs after landing` (single `Product`) or `docs: sync plan refs after landing` (multiple `Product`s).
+- Rules:
+  - **Phase completion commit on the `Working Branch`**: after `Gate` and `Review` pass, `/pull-work` verifies `plan-check` (R15) and commits the completed Phase state on the `Working Branch` (`Next` set to `plan PNN+1`, `carry-forward`, or `done`; `## Carry-forward` kept when non-empty, omitted at `done`).
+  - **Sibling mid-`Phase` hold**: if any modified `Product` on the `Working Branch` is still mid-`Phase`, `/pull-work` keeps the `Working Branch` open, asks no question, prints a brief naming each unfinished `Product` and its `Next` line, and stops cleanly.
+  - **`Branch Landing` `Checkpoint`**: runs when all modified `Product`s on the `Working Branch` are green — both right after Phase completion and when `/pull-work` is invoked on a clean `Working Branch` with unlanded commits (`main..HEAD` non-empty) whose modified `Product`s are all already green (such as after a prior `hold`).
+    - Before presenting the Checkpoint, if `main` moved ahead, merge `main` (R134) and re-verify green (`Gate` + `Review`); a conflict or failed re-verification stops before offering landing.
+    - Present `Branch Landing` as one bundled Checkpoint (R23) showing: the `Working Branch` name, each modified `Product` with its completed Phase(s), green status, and `Next` line, whether `main` moved ahead, and the actions on approval (merge moved `main` if needed, squash-merge onto `main`, delete the `Working Branch`, and add one ref-sync commit when any modified `Plan` needs `Tests locked` or `Reconciled` updated).
+    - Ask one question with two choices only: `approve` or `hold`.
+  - **On `hold` (or a non-interactive Harness run with no Developer to answer)**: `main` is untouched, the `Working Branch` stays open and untouched, no squash-merge or deletion happens, and the brief notes that a later `/pull-work` will re-offer `Branch Landing`.
+  - **On `approve`**:
+    1. If `main` moved ahead while the Checkpoint waited, merge `main` into the `Working Branch` (R134) and re-verify green (`Gate` + `Review`), capped at 1 re-sync + re-verification pass per approval. A merge conflict stops per R134; a Gate or Review failure routes to normal `Triage` / `Review` on the `Working Branch`; if `main` moved again during that pass, stop without touching `main`, keep the `Working Branch` open, and tell the Developer to rerun `/pull-work` to re-sync and re-offer `Branch Landing`.
+    2. Switch to `main`, squash-merge the `Working Branch` onto `main`, and create commit `M` with the squash-merge commit subject (never `--no-verify`, never force-push).
+    3. Only after `M` succeeds on `main`, delete the local `Working Branch`.
+    4. Inspect every `Plan` modified by `M`: update `Tests locked` to `M` when it holds a commit hash (never overwriting `none (small lane)`), update `Reconciled` to `M` when that `Product`'s spec changed on the `Working Branch` (or when `Reconciled` is not reachable from `main~1`), and drop any branch-only `Phase base` line if present. When at least one `plan.md` changes, commit all updated `plan.md` files in one ref-sync commit on `main`. When no modified `Plan` needs `Tests locked` or `Reconciled` updated, skip the ref-sync commit (0 extra commits on `main`).
+    5. Print the brief naming `M`, the ref-sync commit (if created), and the deleted branch, ending with R92's Continue line when `Next` is `plan PNN+1` or `carry-forward` (none at `Next: done`) and, in the Home layout, the skill-review line last.
+  - Post-landing invariants: `guard-locked-tests.mjs` and `reconcile-check.mjs` stay untouched; on `main`, locked `Oracle` edits are denied against `M` and `reconcile-check` reports `unchanged` for every landed `Product`.
+- Failure:
+  - Developer chooses `hold` or non-interactive run -> landing withheld as `landing-held`; `main` unchanged, `Working Branch` open and untouched.
+  - sibling `Product` mid-`Phase` -> landing withheld as `sibling-mid-phase`; `main` unchanged, `Working Branch` open, unfinished `Product`s named.
+  - commit hook rejects squash-merge commit `M` -> fix own commit message and retry at most once; otherwise restore `main` cleanly to pre-squash `HEAD`, keep the `Working Branch` undeleted, show hook output, and stop (`hook-rejected`).
+  - commit hook rejects ref-sync commit -> fix own commit message and retry at most once; otherwise leave updated `plan.md` files on disk with `M` landed on `main`, show hook output, and stop (`hook-rejected`).
+  - `main` moved again after the 1 post-approval re-sync pass -> rejected as `main-moved-during-landing`; `main` unchanged, `Working Branch` stays open.
+- Examples:
+  - Given `standard`-lane `workflow-core` P11 passes `Gate` and `Review` on `workflow/workflow-core-p11` with `Next: done`, when the Developer answers `approve` at `Branch Landing`, then `main` holds `feat(workflow-core): land P11` (`M`) followed by `docs(workflow-core): sync plan refs after landing` updating `Tests locked` to `M`, `workflow/workflow-core-p11` is deleted, edits to locked `Oracle` paths are denied, and `/pull-work workflow-core` on `main` reports the Plan complete (`Next: done`).
+  - Given `small`-lane `calc` P01 passes `Gate` on `workflow/calc-p01` with `Tests locked: none (small lane)` and no spec edit on the branch, when the Developer approves `Branch Landing`, then `main` holds `feat(calc): land P01` (`M`) with 0 ref-sync commit and `workflow/calc-p01` is deleted.
+  - Given `workflow/workflow-core-p11` modifies both `workflow-core` (P11 finishes green) and `home-repo-workflow` (`Next: P11 S02`), when `/pull-work workflow-core` completes P11, then it keeps the branch open, asks no question, and names `home-repo-workflow` (`Next: P11 S02`); when `/pull-work home-repo-workflow` then finishes green and the Developer approves `Branch Landing`, both `Plan`s sync to `M` in one `docs: sync plan refs after landing` commit.
+  - Given `workflow/calc-p02` completes P02 with `Next: carry-forward` and one closing hold in `## Carry-forward`, when the Developer answers `approve` at `Branch Landing`, then `main` holds `M` and the ref-sync commit with `Next: carry-forward` and `## Carry-forward` intact, `workflow/calc-p02` is deleted, and the brief ends with `Continue: run /work-planner calc in a fresh Conversation.`
+  - Given the Developer answers `hold` at `Branch Landing` on `workflow/calc-p02`, when `/pull-work calc` stops, then `main` is unchanged and `workflow/calc-p02` stays open; when `/pull-work calc` runs later on that clean branch, it re-offers `Branch Landing` (failure/hold).
+  - Given a pre-commit hook rejects the squash-merge commit on `main` for a cause outside the message, when `/pull-work calc` runs `Branch Landing` after approval, then `main` stays at its pre-squash commit, `workflow/calc-p02` is not deleted, and the hook output is shown (failure).
+
+### R136 - `/behavior-spec` commits on the checked-out branch
+- Rules:
+  - `/behavior-spec` writes and commits `.workflow/specs/<slug>-spec.md` (`docs(<slug>): specify behavior`, R19) on the currently checked-out local branch; it never creates a branch, switches branches, or merges `main`.
+  - When `HEAD` is on an active `Working Branch` (for example after a mid-`Phase` redirect from `Revise` or `Review`), the spec commit and any subsequent `/work-planner` `Reconcile` stay on that `Working Branch`, keeping `main` unchanged until approved `Branch Landing` (R135) lands spec and code together and syncs `Reconciled` to `M`.
+  - When `HEAD` is on `main` (fresh work before planning), the spec commit stays on `main`.
+- Failure:
+  - detached `HEAD` -> rejected as `detached-head`; writes and commits nothing; instructs the Developer to check out `main` or a `Working Branch`.
+  - commit hook rejection -> follows R19 failure rules; never switches branches or bypasses hooks.
+- Examples:
+  - Given `HEAD` is on `workflow/calc-p02` after a mid-`Phase` redirect, when `/behavior-spec calc` amends `calc-spec.md`, then `docs(calc): specify behavior` commits on `workflow/calc-p02`, `main`'s `calc-spec.md` is unchanged, and after `/work-planner calc` reconciles and `/pull-work calc` finishes approved `Branch Landing` (`M`), `plan.md` on `main` records `Reconciled: M` and `/work-planner calc` sees the spec as unchanged.
+  - Given `HEAD` is on `main`, when `/behavior-spec calc` amends `calc-spec.md`, then the commit lands on `main` and no new branch is created.
+  - Given detached `HEAD`, when `/behavior-spec calc` runs, then it stops without writing or committing any file (failure).
+
+### R137 - `main..HEAD` diff scoping for `Gate` mutation and `Review` on a `Working Branch`
+- Rules:
+  - On a `Working Branch`, `/pull-work` scopes both `Gate` mutation testing (R126) and `Review` (R122) against `main` (`main..HEAD`, using the synced `main` commit / `merge-base(main, HEAD)` so concurrent unmerged commits on `main` never pull untouched `main` files):
+    - `Gate` mutation: invokes the resolved add-on's `scripts/mutation-gate.mjs` with `--since <ref>` referencing the synced `main` commit instead of `Phase base`, with zero changes to any `Language Add-on`.
+    - `Review`: dispatches `code-review` with `git diff main..HEAD -- <pending cards' Files>` (equivalently `git diff main...HEAD -- <pending cards' Files>`), preserving the `Review pending` Cards' `Files` filter and the re-review current-file context.
+  - Every file modified on the `Working Branch` and every resolved merge conflict whose content differs from `main` is verified (within the add-on's mutate scope for `Gate` mutation and within `Review pending` Cards' `Files` for `Review`); untouched files merged in from `main` (R134) are excluded from both.
+  - `PLAN-FORMAT.md` marks `Phase base` optional/legacy (no longer used by `Gate` mutation or `Review` on a `Working Branch`); existing `plan.md` files that carry `Phase base` continue to run with zero manual edits.
+  - Identical diff scoping applies across `Claude Code` and `Copilot CLI`, in Home and copy layouts.
+- Failure:
+  - passing `Phase base` instead of the synced `main` ref on a `Working Branch` -> pulls untouched merged `main` files into mutation or `Review` scope (violates R137).
+  - dropping `-- <pending cards' Files>` from `Review`'s `main..HEAD` diff -> sweeps `Review: none` files into `code-review` (violates R137/Review scoping).
+- Examples:
+  - Given `workflow/calc-p02` modifies `src/total.mjs`, `main` merges an unrelated commit touching `src/format.mjs`, and R134 merges `main` cleanly into `workflow/calc-p02`, when `/pull-work calc` runs `Gate` mutation, then `--since` references synced `main`, `src/total.mjs` is mutated, `src/format.mjs` is excluded, and no `Language Add-on` file changed.
+  - Given the same branch also resolved a merge conflict in `src/tax.mjs` (listed in a `Review: required` Card's `Files`) differently from `main`, when `/pull-work calc` runs `Gate` and `Review`, then `src/tax.mjs` is included in mutation and in `code-review`'s `main..HEAD -- <pending cards' Files>` diff while untouched `src/format.mjs` is excluded.
+  - Given `workflow/calc-p02` edits `src/helper.mjs` (`Review: none`) and `src/parser.mjs` (`Review: required`), when `/pull-work calc` runs `Review`, then `code-review` receives `git diff main..HEAD -- src/parser.mjs` and does not receive `src/helper.mjs` (failure boundary: `Files` filter preserved).
+  - Given an in-flight `plan.md` carrying `- Phase base: abc1234`, when `/work-planner` or `/pull-work` runs on a `Working Branch`, then it runs with zero manual edits and diffs against `main` instead of `abc1234`.
+
 ## Quality Thresholds
-- Clean handoff -> given a clean tree at its start, `git status --porcelain` is empty when brain-storm, behavior-spec, the `planner` agent, `/work-planner`, or `/pull-work` stops, except while `/work-planner`'s Phase Review Checkpoint waits with acceptance tests awaiting approval.
-- Checkpoint cost -> a Checkpoint where the Developer names no items costs exactly 1 Developer question.
+- Clean handoff -> given a clean tree at its start, `git status --porcelain` is empty when brain-storm, behavior-spec, the `planner` agent, `/work-planner`, or `/pull-work` stops, except while `/work-planner`'s Phase Review Checkpoint waits with acceptance tests awaiting approval or while `/work-planner` or `/pull-work` stops on an unresolved `main` merge conflict (R134).
+- Checkpoint cost -> a Checkpoint where the Developer names no items (or chooses `approve` / `hold` at `Branch Landing`) costs exactly 1 Developer question.
 - Redirect cost -> a planning-due `/pull-work` with a slug, or with one candidate, ends in 1 turn with 0 questions, 0 commits, and 0 subagent dispatches.
 - No cold start on small work -> a `small`-lane Phase and a `standard`-lane one-line `main` fix are executed with 0 `junior-engineer` or `senior-engineer` dispatches.
 - Context zone (observational, not a Gate) -> on a `standard`-lane Phase of up to 9 Slices, each `/work-planner` and `/pull-work` Conversation peaks at 130K context tokens or fewer, read from the Phase's Conversation Logs.
 - Touchpoint-scoped sibling-spec read -> when sibling `.workflow/specs/*.md` files yield 0 touchpoint grep hits, `behavior-spec` opens 0 sibling spec files; when hits occur, it opens only the matching section(s) rather than full-reading all sibling specs.
-- Clean-Plan closing overhead -> when a `Plan`'s final `Phase` completes with `## Carry-forward` empty, `/pull-work` sets `Next: done` in that Phase's completion commit with 0 extra `/work-planner` runs, 0 extra commits, and 0 Developer questions.
+- Clean-Plan closing overhead -> when a `Plan`'s final `Phase` completes with `## Carry-forward` empty, `/pull-work` sets `Next: done` in that Phase's completion commit with 0 extra `/work-planner` runs and 0 `Carry-forward` closing ceremony (distinct from R135's `Branch Landing` Checkpoint and post-squash ref-sync commit).
 - Clean mutation pass -> a Gate whose first gate run exits `0` makes 0 `mutation-reviewer` dispatches, 0 Developer questions about mutation, and adds at most 2 `Mutation` lines to the Brief.
 - Native logs stay off the context -> the gate script's stdout is 1 line; the full native log exists on disk at the result's `log` path after every run that reports one.
 - Bounded mutation repair -> at most 3 fix rounds and 3 `mutation-reviewer` dispatches per Gate run.
+- Zero manual branch or ref cleanup -> across an approved `Working Branch` lifecycle (single- or multi-`Product`, multi-`Conversation`, either `Harness`), 0 Git worktrees are created, 0 manual branch deletions are required after `Branch Landing`, and 0 manual `Tests locked` or `Reconciled` edits are required on `main`.
 
 ## External Constraints
 - Session and Glossary formats - owner: brain-storm.
@@ -570,7 +695,11 @@
 - Commit Message Rules - owner: conventional-commit skill.
 - The workflow runs in a git repository; commits are the handoff between stages and between Conversations - Preflight and Commits of both commands.
 - The Workflow Core is copied into target repositories without `AGENTS.md` and must not depend on it - session constraint; `onboard-project` and `agents-md` may name it per R22 but still run without it.
-- No user steps beyond existing Checkpoints - session constraint; the `/work-planner` -> `/pull-work` hand-off is a command, not a Checkpoint. Exceptions settled by `context-2026-12-06-0922.md`: R17's Plan-time mutation question and R129's over-cap question.
+- No user steps beyond existing Checkpoints (`Setup-Card Approval`, `Phase Review`, `Revise` `ADR candidate`, and `Branch Landing`) - session constraint; the `/work-planner` -> `/pull-work` hand-off is a command, not a Checkpoint. Exceptions settled by `context-2026-12-06-0922.md`: R17's Plan-time mutation question and R129's over-cap question.
+- Plain Git branches only (zero Git worktrees), with full parity across `Claude Code` and `Copilot CLI` in Home and copy layouts - `context-2026-12-07-2004.md`.
+- `guard-locked-tests.mjs` and `reconcile-check.mjs` stay untouched; ref-sync on `main` keeps commit refs valid after squash-merge - `context-2026-12-07-2004.md`.
+- Branch trust boundary: never auto-stash, force-push, switch on a dirty tree, auto-resolve merge conflicts, or squash-merge/delete a `Working Branch` without explicit `Developer` approval at `Branch Landing` - `context-2026-12-07-2004.md`.
+- Single-`Product` `amend` on `workflow-core` only; `Language Add-ons` (`home-repo-workflow`) and `docs/walkthrough-*.md` (`calc-repl-walkthroughs`) stay untouched - `context-2026-12-07-2004.md`.
 - The `Mutation Contract` fits StrykerJS, Stryker.NET, Gremlins (Go), and `cargo-mutants` (Rust): `diff` optional, one `survived` status allowed when a tool does not split coverage - `context-2026-12-06-0922.md`.
 - The retry and waiver caps live only in Workflow Core; no per-repo override - `context-2026-12-06-0922.md`.
 - Zero runtime dependencies in Workflow Core `.mjs` files and every file copied to a Home Repo - `context-2026-12-06-0922.md`.
@@ -614,8 +743,21 @@
 - How `plan-check` detects a present `## Carry-forward` section and how Preflight routing parses `carry-forward` and `carry-forward PNN`.
 - Where Step 1 temporary review probes are placed outside the `Oracle` and how cleanup is ensured if a probe fails.
 - How `brain-storm` and `behavior-spec` execute the touchpoint-scoped sibling-spec grep and how `work-planner` extracts later-phase persisted-shape references during its forward peek.
+- Whether `Working Branch` detection, `main` sync, modified-`Product` detection, and ref-sync live in `route.mjs`, a new helper script under `.github/skills/pull-work/scripts/`, or skill instructions.
+- Exact SHA length (7-char short vs 40-char full) written to `Tests locked` and `Reconciled` during ref-sync, within `guard-locked-tests.mjs` and `reconcile-check.mjs`'s 7–40 hex pattern.
+- Exact merge commit message when `main` merges cleanly into a `Working Branch` (squashed away at `Branch Landing`), provided it passes repository commit hooks.
+- Exact wording of `Branch Landing`'s summary lines beyond the required fields and `approve` / `hold` choices.
 
 ## Assumptions
+- R133: `Working Branch`es created from `main` use the naming pattern `workflow/<slug>-p<NN>` (lowercase `<slug>` and two-digit Phase number) - gives a distinct `workflow/` namespace for branch detection, names the initiating `Product` and starting Phase, and keeps stale branches from silently colliding with a new Phase.
+- R133: when resuming from `main` with `<slug>`, branch detection matches local `workflow/<slug>` / `workflow/<slug>-*` branches and any local `workflow/*` branch whose `main..branch` diff touches `.workflow/plans/<slug>/plan.md`; without `<slug>`, it considers all local `workflow/*` branches - finds both single-`Product` and coupled multi-`Product` branches without guessing when 2+ match.
+- R133: metadata-only `main` operations (`Reconcile` with no new work, `Carry-forward` clearing/closing on `main` adding no Phase, `Plan` baseline halt before `PNN` starts) and read-only stops stay on `main` without cutting a branch, while an in-flight legacy `Plan` with executable `Next` on `main` is stopped rather than executed on `main` - keeps `main` free of active `Phase` work without creating empty branches.
+- R134: on a `Working Branch` carrying expected Preflight uncommitted files (Phase Review tests awaiting approval, interrupted `setup` Card or `running` slice `Files`), `main` sync is skipped on that entry - honors "clean `Working Branch`" in R134 and avoids disturbing uncommitted work; `main` still syncs once clean before `Branch Landing`.
+- R135: a modified `Product` at `Next: carry-forward` (final Phase passed `Gate` and `Review`, closing hold in `## Carry-forward`) counts as green/landable alongside `Next: done` and `Next: plan PNN+1` (preserving `Next: carry-forward` and `## Carry-forward` on `main`), whereas `Next: carry-forward PNN` and any unreconciled spec change count as mid-`Phase` - matches R135's rule holding landing only when a modified `Product` is mid-`Phase` and avoids trapping completed Plans on an open branch; the Developer can still choose `hold` to resolve holds on the branch.
+- R135, R93: on a clean `Working Branch` with unlanded commits (`main..HEAD` non-empty) where all modified `Product`s are green, `/pull-work` runs `Branch Landing` instead of redirecting `Next: plan PNN+1` / `carry-forward` or stopping on `Next: done` - required for post-`hold` re-entry ("a later `/pull-work` re-offers `Branch Landing`").
+- R135: post-approval `main` re-sync and re-verification is capped at 1 pass per `Branch Landing` approval, and a non-interactive run defaults to `hold` - keeps the landing loop bounded (R118) and upholds the trust boundary prohibiting landing or branch deletion without explicit Developer approval.
+- R135: squash-merge commits use `feat(<slug>): land PNN` (or `feat: land <slug1> PNN, <slug2> PMM` for coupled `Product`s) and ref-sync commits use `docs(<slug>): sync plan refs after landing` (or `docs: sync plan refs after landing`), deleting the `Working Branch` only after `M` succeeds on `main` - conforms to `conventional-commit` Message Rules, gives stable markers for R16, and prevents branch loss on a hook rejection.
+- R137: `Gate` mutation `--since` passes the synced `main` commit (`merge-base(main, HEAD)`, which equals `main` after sync) and `Review` passes `git diff main..HEAD -- <pending cards' Files>` (equivalently `main...HEAD`) while `PLAN-FORMAT.md` marks `Phase base` optional/legacy - verified against `language-addons/*/scripts/mutation-gate.mjs` (`git diff --name-only --relative --diff-filter=AMR <since> --`) and `pull-work/SKILL.md` so untouched merged or concurrent `main` files are excluded, `Review: required` file filtering is preserved, and legacy `plan.md` files need zero manual edits.
 - R128, R129: retry cap 2 (at most 3 fix rounds) and waiver cap 3 per Gate run - Developer's answer to Q1 (start with these, adjust from use).
 - R129: over the waiver cap, one Developer question approves or declines; decline and non-interactive runs end as R128 exhaustion - Developer's answer to Q2.
 - R128: a fix round passes only when every remaining survivor is claimed or confirmed equivalent; one `mutation-reviewer` dispatch per passing round, none on failed rounds - keeps a clean `exit 0` and failed rounds free of reviewer tokens.
@@ -681,7 +823,7 @@
 - R21: a `done` plan gets a new phase; fix tests go through Phase Review - keeps completed phases as current truth (R15) and uses an existing Checkpoint.
 - R21: an empty description shows a usage line rather than asking - nothing changes and the fix is one retyped command.
 - R23: naming items approves the unnamed ones - "approve it all or name items" implies it, and avoids a second bundled question.
-- R23: the Checkpoint list and phase completion as a question-free stop - taken from work-planner's existing checkpoints.
+- R23: `.github/user-interaction.md` preserves lowercase `setup-card approval` while adding `Branch Landing` and removing the blanket question-free Phase completion stop rule - preserves locked `[R23-02]` and `glossary-alignment` R32 compatibility.
 - R22: rules content is AGENTS.md's User Interaction section; subagents never ask - the rules being moved; subagents already stop and report.
 - R22: the `AGENTS.md` ban is narrowed to an allow-list of `onboard-project` and `agents-md` - their purpose is the Project Repo's `AGENTS.md`, and skill discovery locations are imposed by the Harnesses.
 - R14: a Known Failure is excluded only before its owning phase; a passing one does not fail - "owning later phase" in the Glossary; debt fixed incidentally is not a defect.
