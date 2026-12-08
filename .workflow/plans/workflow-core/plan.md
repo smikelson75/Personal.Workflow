@@ -2,7 +2,7 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: P09 S02
+- Next: P09 S03
 - Tests locked: `8739a1e`
 - Oracle: `.github/tools/workflow-core/tests`
 - Phase base: `8739a1e`
@@ -57,7 +57,7 @@
 | # | Slice | Status |
 |---|-------|--------|
 | S01 | Retire the R17 mutation-addon tests | completed |
-| S02 | mutation-check reads the Mutation Config | ready |
+| S02 | mutation-check reads the Mutation Config | completed |
 | S03 | mutation-check resolves the add-on and cross-checks the Stack statement | ready |
 | S04 | mutation-check records none | ready |
 | S05 | work-planner Plan mode runs the mutation check | ready |

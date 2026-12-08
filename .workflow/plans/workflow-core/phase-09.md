@@ -43,7 +43,7 @@
 - **Goal:** `mutation-check.mjs` reports the `none`, missing, and invalid `Mutation Config` cases with the spec's warning line, a recorded mutation line, and an exit code that says whether a question is due.
 - **Depends on:** none
 - **Tier:** senior - creates the shared contract library later cards build on
-- **Review:** required - parses untrusted input; creates a shared structure; no mutation gate
+- **Review:** required - parses untrusted input; creates a shared structure; no mutation gate; test literal in product code
 - **Scenarios:**
   - R17-11: Given `mutation.workflow.json` is `{"addon": "none"}`, when `mutation-check.mjs` runs, then stdout is exactly `warning: mutation: Mutation Config is none` then `mutation: none`, and it exits 0.
   - R17-12: Given no `mutation.workflow.json`, when it runs, then stdout is `warning: mutation: no Mutation Config at mutation.workflow.json` then `mutation: skipped - no Mutation Config at mutation.workflow.json`, and it exits 3.
