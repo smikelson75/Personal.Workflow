@@ -2,7 +2,7 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: running S08
+- Next: P09 S09
 - Tests locked: `8739a1e`
 - Oracle: `.github/tools/workflow-core/tests`
 - Phase base: `8739a1e`
@@ -63,7 +63,7 @@
 | S05 | work-planner Plan mode runs the mutation check | completed |
 | S06 | mutation-run skips a mutation line that is not enabled | completed |
 | S07 | mutation-run runs the gate script and reports exit 0 | completed |
-| S08 | mutation-run stops on exit 1 and on a contract breach | in progress |
+| S08 | mutation-run stops on exit 1 and on a contract breach | completed |
 | S09 | pull-work Gate step 4 runs mutation-run | ready |
 
 ## Carry-forward

@@ -185,7 +185,7 @@
 - **Goal:** `mutation-run.mjs` stops with a named cause on `exit 1`, on every contract breach, and on an enabled line whose `Mutation Config` is missing, invalid, or unresolved; it hands `exit 2` survivors on unchanged.
 - **Depends on:** S07
 - **Tier:** senior - validates untrusted output and reverts working-tree changes
-- **Review:** required - performs destructive work; parses untrusted input; no mutation gate
+- **Review:** required - performs destructive work; parses untrusted input; no mutation gate; test literal in product code
 - **Scenarios:**
   - R127-08: Given a gate script that exits 1 with cause `tool is not installed` and log `reports/m.log`, when it runs, then stdout is exactly `Mutation stopped: tool is not installed`, `Log: reports/m.log`, `Continue: run /fake-mut in a fresh Conversation.`, it exits 1, `git status --porcelain` is empty, and `mutation.workflow.json` is byte-identical (failure).
   - R127-09: Given an enabled line and a `Mutation Config` that is missing, or invalid, when it runs, then line 1 is `Mutation stopped: no Mutation Config at mutation.workflow.json`, or starts `Mutation stopped: Mutation Config is invalid - `, no gate script ran, and it exits 1 (failure).
