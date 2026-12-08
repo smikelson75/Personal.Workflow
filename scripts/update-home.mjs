@@ -5,8 +5,7 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const SKIPPED_DIRS = new Set(['tests', 'node_modules', '.git', 'reports', '.stryker-tmp']);
-const SKIPPED_FILE = /^(?:package\.json|package-lock\.json|mutation\.workflow\.json|stryker-config\.json|stryker\.config\.[^/]+)$/;
+const SKIPPED_DIRS = new Set(['tests', 'node_modules', '.git']);
 const USAGE = 'usage: node scripts/update-home.mjs <home-repo-path>';
 const REQUIRED_SOURCE = ['.github/skills', '.github/agents', '.github/hooks', '.github/tools', 'language-addons'];
 const PROJECT_STACK_LINE = /^\s*(?:[-*]\s+)?Stack:/m;
@@ -142,7 +141,7 @@ function walk(rel) {
     const entryRel = `${rel}/${entry.name}`;
     if (entry.isDirectory()) {
       if (!SKIPPED_DIRS.has(entry.name)) found.push(...walk(entryRel));
-    } else if (entry.isFile() && !SKIPPED_FILE.test(entry.name)) {
+    } else if (entry.isFile()) {
       found.push(entryRel);
     }
   }
@@ -270,113 +269,6 @@ function isSameOrInside(child, parent) {
   return rel.split(/[\\/]/)[0] !== '..' && !isAbsolute(rel);
 }
 
-// Sticky patterns for the units of JavaScript source. Each is tried at the scan position only.
-const HASHBANG = /#!.*/y;
-const TRIVIA = /\s+|\/\/.*|\/\*[\s\S]*?(?:\*\/|$)/y;
-const STRING = /'(?:[^'\\\n\r]|\\(?:\r\n|[\s\S]))*'|"(?:[^"\\\n\r]|\\(?:\r\n|[\s\S]))*"/y;
-const REGEX = /\/(?![*\/])(?:[^\\\/\[\n\r]|\\.|\[(?:[^\\\]\n\r]|\\.)*\])+\/[a-z]*/y;
-const WORD = /[\p{ID_Start}$_#\\][\p{ID_Continue}\p{Join_Control}$\\]*/uy;
-const NUMBER = /\.?\d(?:[\w.]|(?<=[eE])[+-])*/y;
-const TEMPLATE_CHUNK = /(?:[^`\\$]|\\[\s\S]|\$(?!\{))*(`|\$\{)?/y;
-const PUNCTUATOR = /\.\.\.|\+\+|--|[\s\S]/y;
-// A slash after one of these words, or after the closing paren of one of these heads, starts a regular expression.
-const BEFORE_EXPRESSION = new Set(['await', 'case', 'delete', 'do', 'else', 'in', 'instanceof', 'new', 'of', 'return', 'throw', 'typeof', 'void', 'yield']);
-const PAREN_HEADS = new Set(['if', 'for', 'while', 'with']);
-
-// Splits source into { type, value } tokens. Comments are dropped; strings, templates, and regular expression
-// literals are single units, and the code inside a template's substitutions is tokenized like any other code.
-function tokenize(text) {
-  const tokens = [];
-  const braces = []; // true for a template substitution, false for a plain brace
-  const parens = []; // true when the paren belongs to a control-flow head
-  let at = 0;
-  let regexAllowed = true;
-
-  const read = (pattern) => {
-    pattern.lastIndex = at;
-    const match = pattern.exec(text);
-    if (match) at = pattern.lastIndex;
-    return match;
-  };
-  const push = (type, value, allowsRegex) => {
-    tokens.push({ type, value });
-    regexAllowed = allowsRegex;
-  };
-  // Consumes template text through the closing backtick or the next substitution opener.
-  const readTemplate = () => {
-    const opens = read(TEMPLATE_CHUNK)[1] === '${';
-    if (opens) braces.push(true);
-    push('template', '', opens);
-  };
-
-  read(HASHBANG);
-  while (at < text.length) {
-    if (read(TRIVIA)) continue;
-    const char = text[at];
-    let match;
-    if (char === '`') {
-      at += 1;
-      readTemplate();
-    } else if ((match = read(STRING))) {
-      push('string', match[0].slice(1, -1), false);
-    } else if (regexAllowed && read(REGEX)) {
-      push('regex', '', false);
-    } else if ((match = read(WORD))) {
-      const isProperty = tokens.at(-1)?.value === '.';
-      push('word', match[0], !isProperty && BEFORE_EXPRESSION.has(match[0]));
-    } else if (read(NUMBER)) {
-      push('number', '', false);
-    } else if (char === '}' && braces.pop()) {
-      at += 1;
-      readTemplate();
-    } else {
-      const value = read(PUNCTUATOR)[0];
-      let allowsRegex = value !== ']';
-      if (value === '{') braces.push(false);
-      if (value === '(') {
-        const head = tokens.at(-1)?.value === 'await' ? tokens.at(-2) : tokens.at(-1);
-        parens.push(PAREN_HEADS.has(head?.value));
-      }
-      if (value === ')') allowsRegex = parens.pop() === true;
-      if (value === '++' || value === '--') allowsRegex = regexAllowed;
-      push('punctuator', value, allowsRegex);
-    }
-  }
-  return tokens;
-}
-
-// The specifier of the `from '...'` that ends the import or re-export clause starting at tokens[index], or null.
-function fromSpecifier(tokens, index) {
-  for (let i = index; i < tokens.length; i += 1) {
-    const { type, value } = tokens[i];
-    if (type === 'word' && value === 'from' && tokens[i + 1]?.type === 'string') return tokens[i + 1].value;
-    if (type !== 'word' && type !== 'string' && !['{', '}', ',', '*'].includes(value)) return null;
-  }
-  return null;
-}
-
-// The specifier named by an `import` or `export` keyword at tokens[index], or null.
-function specifierAt(tokens, index) {
-  const { type, value } = tokens[index];
-  if (type !== 'word' || (value !== 'import' && value !== 'export') || tokens[index - 1]?.value === '.') return null;
-  const next = tokens[index + 1];
-  if (value === 'export') return next?.value === '{' || next?.value === '*' ? fromSpecifier(tokens, index + 1) : null;
-  if (next?.type === 'string') return next.value;
-  if (next?.value === '(') return tokens[index + 2]?.type === 'string' ? tokens[index + 2].value : null;
-  return fromSpecifier(tokens, index + 1);
-}
-
-// Returns the first import specifier in text that is neither `node:`-prefixed nor relative, or null.
-// Covers static, re-export, side-effect, and dynamic imports. `require` and `createRequire` are not imports.
-function findPackageImport(text) {
-  const tokens = tokenize(text);
-  for (let i = 0; i < tokens.length; i += 1) {
-    const specifier = specifierAt(tokens, i);
-    if (specifier !== null && !/^(?:node:|\.\.?\/)/.test(specifier)) return specifier;
-  }
-  return null;
-}
-
 // Validation step: returns null when the Home Repo target is safe, else { category, detail }.
 // Runs before any write. Order matters: the first failing check wins.
 function checkHome(arg) {
@@ -416,12 +308,6 @@ function checkHome(arg) {
     if (validateAgent(readFileSync(join(sourceRoot, rel), 'utf8')) !== null) {
       return { category: 'invalid-agent', detail: rel };
     }
-  }
-
-  const installed = [...new Set(planInstall().values())].filter((rel) => rel.endsWith('.mjs')).sort();
-  for (const rel of installed) {
-    const specifier = findPackageImport(readFileSync(join(sourceRoot, rel), 'utf8'));
-    if (specifier !== null) return { category: 'third-party-import', detail: `${rel}: ${specifier}` };
   }
 
   const planned = new Set(planInstall().keys());

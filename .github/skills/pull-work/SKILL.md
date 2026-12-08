@@ -96,10 +96,7 @@ Run every step of the phase header's `Gate` commands on every Gate pass (includi
 1. full suite passes, excluding only the `Known failures` listed with an owning phase
 2. traceability: every scenario ID owned by this phase's cards has a tagged test that ran and passed; every failing test is a `Known failures` entry of this phase whose owner is a later phase
 3. locked oracle files are unchanged since the lock ref
-4. mutation: run `node .github/skills/pull-work/scripts/mutation-run.mjs <slug> <PNN>` and print its stdout lines in the Brief verbatim.
-   - **Mutation exit 0:** continue to the next step; a `Mutation: none` or `Mutation: skipped - <cause>` line runs no gate script.
-   - **Mutation exit 1:** stop the Gate: keep `Next: gate PNN`, commit nothing for the mutation step, never edit `mutation.workflow.json`, never classify or retry the stop, leave the tree clean, and end with the script's `Continue:` line.
-   - **Mutation exit 2:** survivors remain; set `Next: triage PNN` with the `Mutation result:` line.
+4. mutation testing, scoped to files the phase changed; a mutation line `unsupported for <stack>` is skipped and counts as passed
 
 For this repository's Gate, `node .github/tools/workflow-core/scripts/trace.mjs --phase-file <phase file> --skip-pattern` prints the pattern for the suite step's `--test-skip-pattern`, so steps 1 and 2 exclude the same tests.
 

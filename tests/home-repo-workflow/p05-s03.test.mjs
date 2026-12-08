@@ -140,7 +140,7 @@ test('[R45-02] README lists the new stack with a skill row and two not-applicabl
   });
 });
 
-test('[R45-03] three roles write three folders and a contract-shaped mutation skill', () => {
+test('[R45-03] three roles write three folders and the mutation skill is found by mutation-addon', () => {
   withSource((dir) => {
     const res = scaffold(dir, [
       '--id', 'fake-stack',
@@ -151,15 +151,19 @@ test('[R45-03] three roles write three folders and a contract-shaped mutation sk
     assert.equal(res.status, 0, res.stdout + res.stderr);
     const addon = join(dir, 'language-addons', 'fake-stack');
     assert.deepEqual(readdirSync(addon).sort(), ['lintx-fake-stack', 'mutx-fake-stack', 'testx-fake-stack']);
-    const mutationText = read(dir, 'language-addons/fake-stack/mutx-fake-stack/SKILL.md');
-    const mutation = splitLines(mutationText);
-    assert.equal(mutation.filter((l) => l === '- **Mutation stack:** fake-stack').length, 1, mutationText);
-    assert.ok(mutationText.includes('mutation.workflow.json'), 'mutation.workflow.json missing');
-    assert.ok(mutationText.includes('"addon": "mutx-fake-stack"'), '"addon" entry missing');
-    for (const banned of ['protocol.md', 'mutation-testing/', '.github/skills/', 'Mutation command']) {
-      assert.ok(!mutationText.includes(banned), `skill must not contain ${banned}`);
-    }
-    assert.ok(existsSync(join(addon, 'mutx-fake-stack', 'scripts', 'mutation-gate.mjs')), 'mutation-gate.mjs missing');
+    const mutation = splitLines(read(dir, 'language-addons/fake-stack/mutx-fake-stack/SKILL.md'));
+    assert.ok(mutation.includes('- **Mutation stack:** fake-stack'), mutation.join('\n'));
+    assert.ok(mutation.includes('- **Mutation command:** mutx run --since <phase-base>'), mutation.join('\n'));
+    assert.ok(mutation.join('\n').includes('../mutation-testing/protocol.md'), 'protocol link missing');
+
+    cpSync(addon, join(dir, '.github', 'skills'), { recursive: true });
+    const found = spawnSync(
+      process.execPath,
+      [join(dir, '.github/skills/work-planner/scripts/mutation-addon.mjs'), 'fake-stack'],
+      { cwd: dir, encoding: 'utf8' },
+    );
+    assert.equal(found.status, 0, found.stdout + found.stderr);
+    assert.equal(found.stdout.trim(), 'mutation: mutx run --since <phase-base>');
   });
 });
 

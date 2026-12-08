@@ -153,11 +153,16 @@ function buildPlugin(version, loaded) {
   );
   const addonRoot = join(home, '.workflow-core', 'language-addons');
   const addons = listAddons(home);
+  let needsProtocol = false;
   for (const id of loaded) {
     for (const skill of addons.get(id)) {
-      cpSync(join(addonRoot, id, skill), join(plugin, 'skills', skill), { recursive: true });
+      const target = join(plugin, 'skills', skill);
+      cpSync(join(addonRoot, id, skill), target, { recursive: true });
+      if (readFileSync(join(target, 'SKILL.md'), 'utf8').includes('mutation-testing/protocol.md')) needsProtocol = true;
     }
   }
+  const shared = join(addonRoot, 'mutation-testing');
+  if (needsProtocol && existsSync(shared)) cpSync(shared, join(plugin, 'skills', 'mutation-testing'), { recursive: true });
   const guard = join(home, '.workflow-core', 'hooks', 'scripts', 'guard-locked-tests.mjs').replaceAll('\\', '/');
   writeFileSync(
     join(plugin, 'hooks', 'hooks.json'),

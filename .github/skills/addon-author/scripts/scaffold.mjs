@@ -15,17 +15,19 @@ const ADDONS_DIR = 'language-addons';
 const README = join(ADDONS_DIR, 'README.md');
 const STACKS_HEADING = '## Available Stacks';
 const DEFAULT_REASON = 'not used by this stack';
+const MUTATION_PROTOCOL = '../mutation-testing/protocol.md';
 
 const ROLES = [
-  { key: 'code-style', flag: '--code-style', label: 'code style', output: 'Gate suite line' },
-  { key: 'test-harness', flag: '--test-harness', label: 'test harness', output: 'Gate suite line' },
-  { key: 'mutation', flag: '--mutation', label: 'mutation testing', output: 'Mutation Contract gate script' },
+  { key: 'code-style', flag: '--code-style', label: 'code style', gateLine: 'suite' },
+  { key: 'test-harness', flag: '--test-harness', label: 'test harness', gateLine: 'suite' },
+  { key: 'mutation', flag: '--mutation', label: 'mutation testing', gateLine: 'mutation' },
 ];
 
 const GATE_TEXT = {
   'code-style': (command) =>
     `add \`${command}\` in front of the test command in the phase Gate suite line`,
   'test-harness': (command) => `the phase Gate suite line is \`${command}\``,
+  mutation: (command) => `the phase Gate mutation line is \`${command}\``,
 };
 
 const USAGE_FLAGS = ['--id', '--na', ...ROLES.map((role) => role.flag)];
@@ -95,55 +97,21 @@ function skillText(id, role, folder, tool, command) {
   ];
   const body =
     role.key === 'mutation'
-      ? mutationBody(id, folder, tool, command)
-      : [`Command: \`${command}\``, '', `Gate: ${GATE_TEXT[role.key](command)}`, ''];
-  return [...head, ...body].join('\n');
-}
-
-function mutationBody(id, folder, tool, command) {
-  return [
-    `- **Mutation stack:** ${id}`,
-    '',
-    '## Setup',
-    '',
-    `This skill installs and configures ${tool}, writes \`mutation.workflow.json\` as \`{"addon": "${folder}"}\`, ` +
-      'git-ignores its log and temporary folders, and ends with one Conventional Commit.',
-    '',
-    '## Repair',
-    '',
-    "Repair runs after `/pull-work`'s `Mutation stopped` hand-off. Fix the named cause in the tool setup or " +
-      '`mutation.workflow.json` under the same commit rule, or stop and name the Developer action. ' +
-      'Never edit production code, unit suites, or Oracle paths.',
-    '',
-    `Command: \`${command}\``,
-    '',
-  ];
-}
-
-// Placeholder gate script: one Mutation Contract result line that names the scaffold as the cause.
-function gateScriptText(folder, tool) {
-  const cause = `${folder} gate script is a scaffold - implement the ${tool} run`;
-  return [
-    '// Scaffolded mutation gate: replace with the real tool run. Until then it ignores all',
-    '// arguments, prints one result line naming the scaffold as the cause, and exits 1.',
-    'console.log(',
-    '  JSON.stringify({',
-    '    files: [],',
-    '    unitSuites: [],',
-    '    counts: { killed: 0, survived: 0 },',
-    '    survivors: [],',
-    `    cause: ${JSON.stringify(cause)},`,
-    '    log: null,',
-    '  }),',
-    ');',
-    'process.exitCode = 1;',
-    '',
-  ].join('\n');
+      ? [
+          `This is the ${id} adapter for [mutation-testing/protocol.md](${MUTATION_PROTOCOL}).`,
+          '',
+          `- **Mutation stack:** ${id}`,
+          `- **Mutation command:** ${command}`,
+          '',
+        ]
+      : [];
+  const tail = [`Command: \`${command}\``, '', `Gate: ${GATE_TEXT[role.key](command)}`, ''];
+  return [...head, ...body, ...tail].join('\n');
 }
 
 function readmeRow(id, role, skill) {
   const { folder, tool, command } = skill;
-  return `| [${folder}](./${id}/${folder}/SKILL.md) | ${role.label} with ${tool}: \`${command}\`. | ${role.output} |`;
+  return `| [${folder}](./${id}/${folder}/SKILL.md) | ${role.label} with ${tool}: \`${command}\`. | Gate ${role.gateLine} line |`;
 }
 
 function readmeSection(id, rows) {
@@ -215,11 +183,6 @@ function main(argv) {
   for (const s of skills) {
     mkdirSync(join(addonDir, s.folder), { recursive: true });
     writeFileSync(join(addonDir, s.folder, 'SKILL.md'), skillText(id, s.role, s.folder, s.tool, s.command));
-    if (s.role.key === 'mutation') {
-      const scriptsDir = join(addonDir, s.folder, 'scripts');
-      mkdirSync(scriptsDir, { recursive: true });
-      writeFileSync(join(scriptsDir, 'mutation-gate.mjs'), gateScriptText(s.folder, s.tool));
-    }
   }
   writeFileSync(README, insertSection(readme, id, rows));
 

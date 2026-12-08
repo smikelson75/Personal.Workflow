@@ -21,7 +21,7 @@ A card is the brief. The main session sends a `junior` or `senior` card's sectio
   - suite: `<full test command>`, excluding `Known failures`
   - traceability: `<command or procedure>` listing scenario IDs with a test that ran and passed
   - lock: `git diff --exit-code <Tests locked> -- <oracle paths>`
-  - mutation: `none`, `skipped - <cause>`, or `<A> (<stack>)` (the line recorded by `mutation-check.mjs`; the Gate runs `mutation-run.mjs`)
+  - mutation: `<command scoped to files the phase changed>`, or `unsupported for <stack> - <reason>`
 
 ## Card Schema
 
@@ -97,7 +97,7 @@ Any miss fails the repair.
   - suite: `npx mocha`
   - traceability: `npx mocha --reporter json | node scripts/trace.js R3 R4 Q-latency`
   - lock: `git diff --exit-code <Tests locked> -- tests/acceptance`
-  - mutation: `none`
+  - mutation: `npx stryker run --mutate <phase-changed files>`
 
 ## S01 - <name>
 

@@ -78,11 +78,7 @@ Preflight's `mode` picks the mode. After each mode, re-read `Next` and continue 
 
 1. Validate inputs.
 2. Dispatch `repo-scout` with concrete questions: stack and build/test commands; full-suite baseline (pass, or the failing tests); whether a harness can drive the spec's product interfaces and whether it runs; existing code each requirement touches; candidate pattern pointers.
-2a. Run `node .github/skills/work-planner/scripts/mutation-check.mjs` before writing any file. Exit 0: copy its `mutation:` line into Current state and each phase Gate's mutation line and ask nothing. Exit 3: print its `warning:` line and ask one question: `continue without mutation (default)`, `exit to set up mutation`, or `record none` (`mutation-check.mjs --record-none`).
-   - continue without mutation (default): record the script's `mutation: skipped - <cause>` line.
-   - exit to set up mutation: stop Plan mode with no file written and no commit; brief the cause and the fix (run the add-on's setup skill, install the add-on, or run `/agents-md`) and end with `Continue: run /work-planner <slug> in a fresh Conversation.`
-   - record none: run `mutation-check.mjs --record-none`, record `mutation: none`, and commit `mutation.workflow.json` with the Plan-mode commit.
-   - non-interactive run: take `continue without mutation (default)` with no question and print the warning in the brief.
+2a. Run `node .github/skills/work-planner/scripts/mutation-addon.mjs <stack>` and copy its output line into Current state and each phase Gate's mutation line; ask the Developer nothing about mutation. A mutation Language Add-on is a skill under `.github/skills/` whose `SKILL.md` has the lines `- **Mutation stack:** <stack>` and `- **Mutation command:** <command>`; one installed later takes effect at the next Plan mode. If the script exits 1 (a mutation config exists at the repo root with no matching add-on), stop and report its message to the Developer instead of marking mutation unsupported.
 2b. Cross-plan baseline halt: when the baseline has a failing test outside `Known Failures`, halt `PNN` instead of planning it. On `P01` write a minimal `plan.md` (slug, Spec, Lane, Reconciled set to HEAD's spec commit, Current state). Record the hold in `## Carry-forward` (failing-suite command and failure), set `Next: carry-forward PNN`, commit `docs(<slug>): hold PNN on cross-plan failure`, then print a pasteable target prompt (`/work-planner <slug>` for the owning plan) and end with `Continue: run /work-planner <slug> in a fresh Conversation.`
 3. Write or update `plan.md`: lane (see Lanes), current state, gap, phase roadmap. Shape phases around end-to-end value. On a new plan, map every requirement and every quality threshold to a phase. Consume any `Carry-forward` items in `plan.md` that belong to this phase and drop them once planned into a card.
 3a. Forward peek: before finalizing `Decisions` for any shared persisted-shape (a file format or data shape that later phases also read or write), inspect the later-phase spec requirements that touch it and pin the shape to serve them. On an unresolved gap or conflict, redirect to `/behavior-spec <slug>` and do not finalize.
@@ -165,7 +161,7 @@ Commit the revision (Commits), then continue from `Next`.
   - crosses a trust boundary: parses untrusted input, spawns processes, makes network calls
   - creates a shared structure later cards build on
   - changes a public interface or a persisted format
-  When the recorded mutation line is `mutation: none` or `mutation: skipped - <cause>` (a legacy `unsupported for` line counts as skipped), every `senior` and `main` card is also `Review: required - no mutation gate`, because review is then the only check on the code beyond the tests. The user confirms the flags with the tiers.
+  When the plan's mutation testing is unsupported, every `senior` and `main` card is also `Review: required - no mutation gate`, because review is then the only check on the code beyond the tests. The user confirms the flags with the tiers.
 
 ## ADR Gate
 

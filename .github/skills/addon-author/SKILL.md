@@ -48,8 +48,6 @@ The helper prints one `addon-author failed:` line and exits non-zero. Relay the 
 - `invalid-id`: ask again for a kebab-case ID, then rerun.
 - `no-roles`: ask the Developer for at least one role's tool and command, then rerun.
 
-`invalid-id` and `no-roles` repeat until a valid answer or the Developer stops; stopping ends the run with nothing written.
-
 ## Exit
 
 Return a brief: the files written under `language-addons/<id>/`, the row added to the `Available Stacks` section of `language-addons/README.md`, and the next steps. Tell the Developer to run the Update Script, then run `launch` in a repo with `Stack: <id>`.
