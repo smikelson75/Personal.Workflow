@@ -96,7 +96,7 @@
 - **Goal:** `mutation-check.mjs --record-none` writes the `none` `Mutation Config`, and only when the plain check would ask the question.
 - **Depends on:** S03
 - **Tier:** junior - one pinned branch in an existing script
-- **Review:** required - overwrites a file
+- **Review:** required - overwrites a file; test literal in product code
 - **Scenarios:**
   - R17-19: Given no `mutation.workflow.json`, when `mutation-check.mjs --record-none` runs, then the file holds exactly `{"addon": "none"}` plus a newline, stdout is `mutation: none`, it exits 0, and a following plain run exits 0 with `mutation: none`.
   - R17-20: Given a config for which the plain check exits 0, when `--record-none` runs, then stderr holds `mutation-check: --record-none applies only when the check asks the question`, the file is byte-identical, and it exits 2 (failure).
