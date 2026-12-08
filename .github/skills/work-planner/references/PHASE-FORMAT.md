@@ -45,6 +45,22 @@ Write cards in plain, literal sentences. No pronouns pointing at other cards and
 - **Outcome** (optional): written once on completion, only if the slice deviated from the card
 - **Diagnosis** (optional): written when the Card is set `blocked`: what stopped, what was tried, and the cause
 
+## Mutation Fix Card
+
+`/pull-work`'s `mutation-round.mjs` writes these `fix` Cards during a Gate, and nobody else edits them. Each one is a Card Schema card that also carries these labels, one bullet each:
+
+- `Round base`: snapshot tree sha that the round's diff is measured from
+- `Targets`: survivor IDs the round must kill
+- `Critique`: the reviewer's critique of the previous round, or `none`
+- `Claims`: equivalent-mutant claims made by the implementer, each with a reason
+- `Confirmed equivalents`: claims the reviewer accepted, or `none`
+- `Rerun survivors`: survivor IDs still alive after the rerun, or `none`
+- `Rerun summary`: the `Mutation:` summary line of the rerun
+- `Rerun log`: path to the rerun's log
+- `Verdict`: the reviewer's decision; `approve` accepts the round
+
+Caps per Gate run: at most 3 fix rounds and at most 3 waived equivalents.
+
 ## Materializing Done When
 
 Just before dispatch, the main session replaces `{regression-exclude}` with the scenario IDs owned by cards that are not `completed`, other than this card's own. This snapshot is taken at dispatch time. The command then runs this card's targets plus every test of completed slices, and never runs another slice's deliberately failing tests. The sent command contains no placeholders. If there is nothing to exclude, remove the exclusion option entirely rather than passing an empty pattern.

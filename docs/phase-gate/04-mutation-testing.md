@@ -30,7 +30,7 @@ flowchart TD
     S1C -.->|"Step 4 skipped (pass)"| Rev(["Review"])
     S3 -->|"exit 0 (complete &amp; ≥ break, measure-only, or skipped)"| Rev
     S3 -->|"exit 1 (INCOMPLETE / tool failure)"| Inc["Stop: report named causes + proposed fixes<br/>to user; phase does not close"]
-    S3 -->|"exit 2 (below break) or actionable survivors"| Tri(["Gate fails → Next: triage PNN"])
+    S3 -->|"exit 2 (below break) or actionable survivors"| Fix(["Mutation Fix Rounds"])
 ```
 
 ## The Pieces (and Where They Live)
@@ -44,7 +44,7 @@ Two scripts do the mechanical work — one at **Plan time** (discovery) and one 
 | Stack adapter `SKILL.md` | [stryker-dotnet](../../language-addons/csharp/stryker-dotnet/SKILL.md), [stryker-javascript](../../language-addons/node-javascript/stryker-javascript/SKILL.md), [stryker-typescript](../../language-addons/node-typescript/stryker-typescript/SKILL.md) | One-time setup & troubleshooting | Declares `- **Mutation stack:**` and `- **Mutation command:**`, installs Stryker, writes the root config (`stryker-config.json` / `stryker.config.json`), proposes thresholds, and lists stack-specific failure signals |
 | [Mutation Testing Protocol](../../language-addons/mutation-testing/protocol.md) | Language Add-ons (shared; copy to `.github/skills/mutation-testing/protocol.md`) | Reference for every stack | Stack-independent rules: scope, cadence, measure-only → blocking policy, run completeness, and survivor handling |
 | `Gate: mutation:` & Card `Files:` | [phase-NN.md](../../.github/skills/work-planner/references/PHASE-FORMAT.md) | Written at Plan time, read at Dispatch & Gate | `Gate: mutation:` holds the verbatim Gate command (or `unsupported for <stack>`). When a mutation add-on is installed, `build` Cards that touch mutated production code also list matching unit-test files in `Files:` |
-| [work-planner](../../.github/skills/work-planner/README.md) & [pull-work](../../.github/skills/pull-work/SKILL.md) | Workflow Core skills | Plan, Gate, Triage | `work-planner` wires discovery and plans survivor remediation Slices; `pull-work` executes Step 4 and routes failures to [Triage](./06-triage.md) |
+| [work-planner](../../.github/skills/work-planner/README.md) & [pull-work](../../.github/skills/pull-work/SKILL.md) | Workflow Core skills | Plan, Gate, Fix Rounds | `work-planner` wires discovery and plans survivor remediation Slices; `pull-work` executes Step 4 and runs Mutation Fix Rounds (`mutation-round.mjs`) for surviving mutants |
 
 > **Copy layout vs. Home layout:** `mutation-addon.mjs` is part of `work-planner` (`.github/skills/work-planner/scripts/mutation-addon.mjs`, installed to `$WORKFLOW_HOME/.claude/skills/work-planner/scripts/mutation-addon.mjs` in Home layout). Currently, `mutation-addon.mjs` scans only `.github/skills/*/SKILL.md` inside the Project Repo, and the bundled Stryker adapters point their `- **Mutation command:**` at `.github/skills/stryker-<stack>/scripts/mutation-gate.mjs`. To have `work-planner` auto-wire mutation testing today, the stack's Stryker add-on and `mutation-testing/protocol.md` must be present under the Project Repo's `.github/skills/`. See [language-addons/README.md](../../language-addons/README.md) and the walkthroughs ([C#](../walkthrough-csharp.md), [Node.js](../walkthrough-node.md), [TypeScript](../walkthrough-typescript.md)) for setup steps.
 
@@ -94,8 +94,8 @@ flowchart TD
     Score --> Complete{"4. Run Completeness check<br/>(log + JSON report)"}
 
     Complete -->|"any blocking signal<br/>(exit 1)"| Block["mutation: INCOMPLETE<br/>Score NOT reported; named causes +<br/>proposed fixes to user; phase does not close"]
-    Complete -->|"complete, score &lt; break<br/>(exit 2)"| FailBreak(["Gate fails → Next: triage PNN"])
-    Complete -->|"complete, measure-only or score ≥ break<br/>(exit 0)"| SurvCheck{"Untriaged survivors<br/>in scope?"}
+    Complete -->|"complete, score &lt; break<br/>(exit 2)"| FailBreak(["Mutation Fix Rounds"])
+    Complete -->|"complete, measure-only or score ≥ break<br/>(exit 0)"| SurvCheck{"Unfixed survivors<br/>in scope?"}
     SurvCheck -->|"none (or measure-only:<br/>recorded as backlog)"| Pass(["Step passes → Review"])
     SurvCheck -->|"yes (blocking phase)"| FailBreak
 ```
@@ -106,9 +106,9 @@ Stryker's own exit code cannot distinguish an incomplete/broken run from a clean
 
 | Exit code | Meaning | What happens next |
 | --- | --- | --- |
-| `0` | `mutation: skipped` (no mutated files changed), **or** `mutation: complete` with score ≥ `break` (or measure-only where `break` is `0` / `null`) | Step passes → [Review](./05-review.md) when no untriaged survivors remain (on a measure-only run, record survivors as `work-planner` backlog; on a blocking run, untriaged actionable survivors route to [Triage](./06-triage.md)) |
+| `0` | `mutation: skipped` (no mutated files changed), **or** `mutation: complete` with score ≥ `break` (or measure-only where `break` is `0` / `null`) | Step passes → [Review](./05-review.md) when no unfixed survivors remain (on a measure-only run, record survivors as `work-planner` backlog; on a blocking run, unfixed actionable survivors route to Mutation Fix Rounds, see Stage 3) |
 | `1` | `mutation: INCOMPLETE`, missing config/tool, build failure, or unexpected Stryker crash | **Blocks immediately.** Score is not reported as a result; report causes and proposed fixes to the user; phase stays open |
-| `2` | `mutation: complete`, but score is below the blocking `break` threshold | Gate fails → `Next: triage PNN` ([Triage](./06-triage.md)) |
+| `2` | `mutation: complete`, but score is below the blocking `break` threshold | Gate fails → Mutation Fix Rounds (see Stage 3) |
 
 ### Key Rules from the Protocol
 
@@ -116,7 +116,7 @@ These rules come from [mutation-testing/protocol.md](../../language-addons/mutat
 
 - **Unit tests only, verified in the report/log.** Integration and acceptance tests overstate unit-test quality and can have side effects. `stryker-dotnet` must run from the unit-test project folder (never the solution folder, which triggers solution mode); `stryker-javascript` and `stryker-typescript` must point `vitest.configFile` at `vitest.unit.config.*` and verify every `testFiles` entry is under `tests/unit/`. If logic is only reachable through integration tests, move it to a unit-testable layer rather than widening mutation scope.
 - **Once per Phase, scoped to the Phase's changes.** Running Stryker per Slice is too slow for the inner loop; waiting until release piles up weak tests across Phases. Scoping to `--since <phase-base>` keeps the run focused on what this Phase changed.
-- **Measure-only first, blocking later.** The first run on newly enabled code uses `break: 0` (.NET) or `break: null` (JS/TS): it reports the score and surviving mutants without failing the command, and hands survivors to `work-planner` as backlog. Turn on a blocking `break` threshold only after the backlog is cleared (score ≥ the `low` band, default 60%, and every remaining unkilled mutant triaged with a recorded reason). Never raise a score by weakening a test, lowering `break`, or quietly shrinking scope.
+- **Measure-only first, blocking later.** The first run on newly enabled code uses `break: 0` (.NET) or `break: null` (JS/TS): it reports the score and surviving mutants without failing the command, and hands survivors to `work-planner` as backlog. Turn on a blocking `break` threshold only after the backlog is cleared (score ≥ the `low` band, default 60%, and every remaining unkilled mutant either killed or recorded as an equivalent with a reason). Never raise a score by weakening a test, lowering `break`, or quietly shrinking scope.
 - **Run Completeness gates the score itself.** A score is invalid — and exits `1` (`mutation: INCOMPLETE`) — if any blocking signal fires:
   - Build failed, Stryker crashed, or no JSON report was written.
   - Non-unit tests ran (Stryker.NET solution mode, or a Vitest test outside `--unit`).
@@ -137,13 +137,15 @@ These rules come from [mutation-testing/protocol.md](../../language-addons/mutat
 flowchart LR
     Surv["Surviving / no-coverage mutant"] --> Mode{"Measure-only<br/>first run?"}
     Mode -->|yes| Backlog["Record in work-planner backlog<br/>(remediation Slices);<br/>enable break once cleared"]
-    Mode -->|no — Gate triage| Q{"Does a scenario<br/>cover that code?"}
-    Q -->|"yes — a scenario should<br/>have caught it"| TF["test-fix Card:<br/>Restores that scenario ID,<br/>names the mutant"]
-    Q -->|"no scenario covers it"| REV["Revise: add the missing scenario,<br/>or remove dead code"]
-    Q -->|"cannot change behavior<br/>(equivalent mutant)"| EQ["Record reason;<br/>leave code alone"]
-    TF --> Build["Phase back to in progress;<br/>full Gate reruns afterwards"]
-    REV --> Build
+    Mode -->|no — Gate fix round| Round["Mutation Fix Round<br/>(mutation-round.mjs open)<br/>senior-engineer fix Card,<br/>unit suites only"]
+    Round --> Judge{"mutation-reviewer<br/>judges the round"}
+    Judge -->|"approve: survivors killed"| Commit["Commit<br/>test(&lt;slug&gt;): kill PNN mutation survivors"]
+    Judge -->|"survivors remain and<br/>rounds left (max 3)"| Round
+    Judge -->|"rounds exhausted"| Block["Last fix Card blocked<br/>for /work-planner"]
+    Judge -->|"equivalent claims<br/>(max 3 waived)"| EQ["Record reason;<br/>leave code alone"]
 ```
+
+Each Mutation Fix Round is a `fix` Card described in [PHASE-FORMAT.md](../../.github/skills/work-planner/references/PHASE-FORMAT.md#mutation-fix-card). Up to 3 rounds run per Gate run, each judged by `mutation-reviewer`, and the Gate reruns in full after an approved round is committed.
 
 Backlogs too large to clear in the closing pass go to [work-planner](../../.github/skills/work-planner/README.md) as remediation Slices rather than silently expanding the Phase. Hard-to-reverse enforcement choices (for example, turning on blocking across a large legacy codebase or permanently excluding a layer) go through [adr-writer](../../.github/skills/adr-writer/README.md).
 

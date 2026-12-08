@@ -187,6 +187,7 @@ test('[R92-03] pull-work with a build Card Next selects dispatch', () => {
     plans: { calc: { next: 'P02 S03', phases: { 'phase-02.md': [['S03', 'build']] } } },
   });
   try {
+    spawnSync('git', ['switch', '-c', 'workflow/calc-p02'], { cwd: repo.dir });
     const res = repo.run(ROUTE, ['pull-work', 'calc']);
     assert.equal(res.status, 0, res.stderr);
     assert.equal(JSON.parse(res.stdout).mode, 'dispatch');

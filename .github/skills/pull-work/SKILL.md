@@ -19,6 +19,7 @@ Required input: `.workflow/language.md` (product vocabulary).
 ## Preflight
 
 Run `node .github/skills/pull-work/scripts/route.mjs pull-work <arguments>` as a command, not reasoning; it checks the arguments, the Glossary, the selected plan, whether planning is due, and the working tree: exit 2 prints its stderr usage line and stops; exit 3 prints its stdout verbatim and stops with no question, change, commit, or dispatch (this covers a missing Glossary, a defect report, due planning, a complete plan, and uncommitted changes the plan does not expect); exit 4 asks one question listing each candidate line (`<slug>` and its `Next`), then reruns with the chosen slug; exit 0 prints JSON whose `mode` picks the step in Route.
+On any exit, `route.mjs` may print `Switched to Working Branch <branch>.` and `Merged main into <branch> (<sha>).` on stderr; copy those lines into the brief.
 
 ## Route
 
@@ -29,11 +30,12 @@ Run `node .github/skills/pull-work/scripts/route.mjs pull-work <arguments>` as a
 | `gate` | Gate |
 | `review` | Review |
 | `triage` | Triage |
+| `landing` | Branch Landing |
 
 After each step, re-read `Next` and route again. Stop when:
 
 - the next step needs the user (Escalate Only); ask the one question and wait
-- a step sets `Next` to `phase review PNN` or `blocked SNN`, or a phase completes with `Next: plan PNN+1` or `Next: carry-forward`: commit, give the brief, and end with the Continue line (Brief), because planning runs in `/work-planner` in a fresh Conversation, which costs less than carrying this one's context
+- a step sets `Next` to `phase review PNN` or `blocked SNN`, or a phase completes with `Next: plan PNN+1` or `Next: carry-forward`, or Branch Landing finishes or holds on a sibling: commit, give the brief, and end with the Continue line (Brief), because planning runs in `/work-planner` in a fresh Conversation, which costs less than carrying this one's context
 - `Next` is `done`: give the brief with no Continue line
 
 ## Commits
@@ -43,13 +45,17 @@ Commit at every execution transition, without asking: a passing gate or a comple
 | Transition | Paths besides `.workflow/` | Message |
 |---|---|---|
 | slice completed | the card's `Files` | `feat(<slug>): <slice name>`; `fix` for `fix` cards |
+| mutation survivors killed (Mutation Fix Rounds exit 0) | the changed unit suites | `test(<slug>): kill PNN mutation survivors` |
+| mutation fixes blocked (Mutation Fix Rounds exit 5) | none | `docs(<slug>): block SNN mutation fixes` |
 | Fixture Repair passed | the card's `Acceptance tests` (without `plan.md`) | `test(<slug>): repair fixtures for SNN` |
 | then | none; `plan.md` records that commit as `Tests locked` | `docs(<slug>): relock tests after SNN` |
 | Fixture Repair failed, gate or review routed to triage, slice blocked, phase completed | none | `docs(<slug>): <what changed>` |
+| Branch Landing approved (made by `land.mjs`) | none | `feat(<slug>): land PNN` |
+| then (made by `land.mjs`) | `plan.md` refs | `docs(<slug>): sync plan refs after landing` |
 
 Moving the lock takes two commits because a commit cannot record its own hash. Once a transition's commits are done, `git status --porcelain` may list only the `Files` of other slices still `in progress`. Anything else means a slice wrote outside its `Files`: revert those paths and set that slice `blocked`.
 
-Clean handoff: every stop leaves `git status --porcelain` empty, except the tests awaiting approval at Phase Review (Preflight).
+Clean handoff: every stop leaves `git status --porcelain` empty, except the tests awaiting approval at Phase Review (Preflight), or while a stop leaves an unresolved `main` merge conflict in progress (R134).
 
 ## Dispatch (`Next: PNN S..` or `running ...`)
 
@@ -96,18 +102,30 @@ Run every step of the phase header's `Gate` commands on every Gate pass (includi
 1. full suite passes, excluding only the `Known failures` listed with an owning phase
 2. traceability: every scenario ID owned by this phase's cards has a tagged test that ran and passed; every failing test is a `Known failures` entry of this phase whose owner is a later phase
 3. locked oracle files are unchanged since the lock ref
-4. mutation: run `node .github/skills/pull-work/scripts/mutation-run.mjs <slug> <PNN>` and act on its exit code: 0 continues and copies the printed `Mutation` lines into the Brief; 1 stops the Gate, commits nothing for this step, leaves `Next: gate PNN`, and prints the script's lines verbatim as the last lines of the Brief (`Mutation stopped:` with the reason); 2 sets `Next: triage PNN`. `/pull-work` never edits the `Mutation Config` and never classifies or retries an exit 1. A mutation line `unsupported for <stack>` is skipped and counts as passed
+4. mutation: run `node .github/skills/pull-work/scripts/mutation-run.mjs <slug> <PNN>` and act on its exit code: 0 continues and copies the printed `Mutation` lines into the Brief; 1 stops the Gate, commits nothing for this step, leaves `Next: gate PNN`, and prints the script's lines verbatim as the last lines of the Brief (`Mutation stopped:` with the reason); 2 runs Mutation Fix Rounds. `/pull-work` never edits the `Mutation Config` and never classifies or retries an exit 1. A mutation line `unsupported for <stack>` is skipped and counts as passed
 
 For this repository's Gate, `node .github/tools/workflow-core/scripts/trace.mjs --phase-file <phase file> --skip-pattern` prints the pattern for the suite step's `--test-skip-pattern`, so steps 1 and 2 exclude the same tests.
 
-Pass sets `Next: review PNN`. Any failure or survivor sets `Next: triage PNN`.
+Pass sets `Next: review PNN`. Any failure sets `Next: triage PNN`.
+
+## Mutation Fix Rounds
+
+Runs only when Gate step 4 exits 2. Run `node .github/skills/pull-work/scripts/mutation-round.mjs open <slug> <PNN>` first, then act on each command's exit code:
+
+- Exit 0: copy the printed lines into the Brief, commit the changed unit suites, `plan.md`, and the phase file as `test(<slug>): kill PNN mutation survivors`, then continue the Gate.
+- Exit 1: stop as Gate step 4's exit 1 does; the script already reverted every round change.
+- Exit 3: dispatch Card `SNN` once to `senior-engineer`. When it returns, run its `Done when` and the Oracle diff, skipping `card-check.mjs`. On a stop or failed check, run `node .github/skills/pull-work/scripts/mutation-round.mjs fail <slug> <PNN> --reason "<what failed>"`. Otherwise run `node .github/skills/pull-work/scripts/mutation-round.mjs check <slug> <PNN>` with one `--claim "<id>=<reason>"` per `Equivalent:` report line.
+- Exit 4: dispatch `mutation-reviewer` once with the Card, `git diff HEAD` plus new files under the Card's `Files`, and the spec path. Then run `node .github/skills/pull-work/scripts/mutation-round.mjs verdict <slug> <PNN> approve|reject`, passing each `Confirmed:` line as `--confirmed` and each `Critique:` or `Rejected:` line as `--critique`.
+- Exit 5: commit `plan.md` and the phase file as `docs(<slug>): block SNN mutation fixes`, and end the Brief with the printed lines.
+- Exit 6: ask the Developer one question listing the printed `Equivalent:` lines, with `approve` and `decline` (with no Developer to answer, `decline`), then run `node .github/skills/pull-work/scripts/mutation-round.mjs cap <slug> <PNN> approve|decline`.
+- Ladder: the Escalation ladder does not apply to mutation fix Cards; each is dispatched once.
 
 ## Review (`Next: review PNN`)
 
 Reviews only critical code, once per phase, after the gate passes. Critical cards carry `Review: required` (PHASE-FORMAT defines the criteria).
 
 1. Without a `Review pending` line in `plan.md`, this is the phase's first pass: write `Review pending:` with every `Review: required` card ID. If the list is empty, complete the phase (last paragraph). Collect the pending cards' `Files`.
-2. Dispatch the `code-review` agent with `git diff <Phase base>..HEAD -- <those files>`, the spec path, and each card's `Decisions`. On a re-review pass (when `Review pending` holds only review-driven `fix` cards), also pass the current file contents at `HEAD` so the reviewer verifies the fixed state rather than re-flagging resolved findings. Ask only for high-confidence defects: bugs, security and trust-boundary flaws, resource or data loss, and shared structures that later cards will misuse. Require every finding line to carry `- failing input: <concrete input>` (same prompt in Copilot CLI and Claude Code). Drop any input-less note (a finding without a concrete failing input): it is not a finding, and dropping it writes nothing to `## Carry-forward`, `plan.md`, or `phase-NN.md`.
+2. Dispatch the `code-review` agent with `git diff main...HEAD -- <those files>`, the spec path, and each card's `Decisions`. On a re-review pass (when `Review pending` holds only review-driven `fix` cards), also pass the current file contents at `HEAD` so the reviewer verifies the fixed state rather than re-flagging resolved findings. Ask only for high-confidence defects: bugs, security and trust-boundary flaws, resource or data loss, and shared structures that later cards will misuse. Require every finding line to carry `- failing input: <concrete input>` (same prompt in Copilot CLI and Claude Code). Drop any input-less note (a finding without a concrete failing input): it is not a finding, and dropping it writes nothing to `## Carry-forward`, `plan.md`, or `phase-NN.md`.
 3. Verify each finding that has a failing input with the 3-step proof ladder; stop at the first step that resolves it:
    - Step 1 (probe): run a temporary probe of the failing input strictly outside `Oracle` and outside every tracked path, in the OS temp dir (for example `os.tmpdir()`), wrapped in `try/finally`. Delete the probe files before any commit or stop. If the probe passes, print `- <path>:<line> — checked, holds (probe: <what was run>)` in the brief only (never in tracked files). If it reproduces the defect, route it per the table below (`build`, `fix`, or `/behavior-spec`). If the probe errors or fails to run, never print "checked, holds"; escalate to Step 2 or stop and report.
    - Step 2 (headroom): when no probe can settle it, measure real repository/product data against the failure limit. If headroom is strictly >100x, print `- <path>:<line> — checked, holds (measured: <real value> vs limit <failure limit>; revisit if <concrete trigger>)` in the brief only. If headroom is <=100x, or the data is unmeasurable or no real data exists, go to Step 3.
@@ -123,7 +141,7 @@ Reviews only critical code, once per phase, after the gate passes. Critical card
 | code is right but the spec is wrong or silent | redirect to `behavior-spec` |
 | style, naming, or preference | drop it |
 
-After classifying, replace `Review pending` with only the review-driven `fix` cards, so the next pass after the gate reviews just those. With no actionable finding, remove the `Review pending` line, record any non-review cross-phase reminders (never a `code-review` finding) under `## Carry-forward` in `plan.md` (not only in the brief), set the phase `completed`, and set the next `Next`. Mid-plan, set `Next: plan PNN+1`. On the final Phase, when `## Carry-forward` is non-empty, set `Next: carry-forward` (the brief then ends with the `/work-planner` Continue line, followed by the skill-review line in Home layout). When `## Carry-forward` is omitted or empty, set `Next: done` directly with no Continue line, once every requirement and quality threshold in the spec has a passing scenario. Then commit. `/pull-work` may append staging notes or closing holds to `## Carry-forward` and never deletes entries from it. Before the completion commit, run `node .github/skills/pull-work/scripts/plan-check.mjs <slug> PNN` and fix every line it prints; it checks that `plan.md` shows PNN completed, has no PNN slice table or `Review pending` line, and lists exactly the uncovered IDs in its gap (`none` when `Next: done`).
+After classifying, replace `Review pending` with only the review-driven `fix` cards, so the next pass after the gate reviews just those. With no actionable finding, remove the `Review pending` line, record any non-review cross-phase reminders (never a `code-review` finding) under `## Carry-forward` in `plan.md` (not only in the brief), set the phase `completed`, and set the next `Next`. Mid-plan, set `Next: plan PNN+1`. On the final Phase, when `## Carry-forward` is non-empty, set `Next: carry-forward` (the brief then ends with the `/work-planner` Continue line, followed by the skill-review line in Home layout). When `## Carry-forward` is omitted or empty, set `Next: done` directly with no Continue line, once every requirement and quality threshold in the spec has a passing scenario. Then commit. After the completion commit, on a Working Branch, run Branch Landing (`land.mjs status`). `/pull-work` may append staging notes or closing holds to `## Carry-forward` and never deletes entries from it. Before the completion commit, run `node .github/skills/pull-work/scripts/plan-check.mjs <slug> PNN` and fix every line it prints; it checks that `plan.md` shows PNN completed, has no PNN slice table or `Review pending` line, and lists exactly the uncovered IDs in its gap (`none` when `Next: done`).
 
 ## Triage (`Next: triage PNN`)
 
@@ -135,11 +153,23 @@ Classify each gate finding, then act:
 | any other failing test of a completed slice | `fix` card; `Restores` that scenario ID |
 | owned scenario ID with no test that ran and passed | `fix` card if the test exists but fails; Revise if the test is missing |
 | oracle file changed since the lock | report to the user; never write a card that accepts the change |
-| surviving mutant a scenario should have caught | `test-fix` card; `Restores` that scenario ID and names the mutant |
-| surviving mutant in code no scenario covers | Revise: add the missing scenario, or remove dead code |
 | wrong slice boundary, missing behavior, or spec gap | Revise, or redirect to `behavior-spec` for a spec gap |
 
 Group findings that share a root cause into one card, and continue the `S` numbering. Add each card to the slice table as `planned` and set the phase back to `in progress`. Set `Next: fixture repair SNN` when only `Scope: fixture` cards were added, otherwise `Next: phase review PNN`.
+
+## Branch Landing
+
+Runs after a Phase completes on a Working Branch whose Products are all green, or on mode `landing`. Act on each `land.mjs` exit code:
+
+1. Run `node .github/skills/pull-work/scripts/land.mjs sync <slug>`. Exit 3 or 4: print its stdout and stop. A `Merged` line triggers one re-verify: run the Gate commands of each modified Plan's latest completed Phase, then `code-review` with `git diff main...HEAD -- <Files of its Review: required Cards>`. A failure sets that Phase `gating`, `Next: triage PNN`, and commits.
+2. Run `node .github/skills/pull-work/scripts/land.mjs status`. Exit 3: print the lines, ask no question, and end the brief as the Brief rules say (R92). Exit 0: print the lines and ask one question, `approve` or `hold`; with no Developer to answer, `hold`.
+3. On `hold`, print this brief line and stop:
+
+Branch Landing held: main is unchanged and <branch> stays open; rerun /pull-work <slug> to re-offer it.
+
+4. On `approve`, run `land.mjs sync <slug>` once more (a `Merged` line re-verifies once), then `node .github/skills/pull-work/scripts/land.mjs land <slug>`. Exit 5 whose hook output faults the message: rerun once with `--subject`. Exit 6: retry once with `git add` and `git commit -m`. Exit 3: print and stop.
+
+Landing adds only `M` and the ref-sync commit after the completion commit.
 
 ## Escalate Only
 
@@ -153,6 +183,8 @@ Bring the user in only for:
 - an oracle file changed since the lock outside an approved path
 - a scenario or quality threshold no black-box test can express
 - a planning assumption that cannot be grounded
+- mutation equivalents over the waiver cap (`mutation-round.mjs` exit 6)
+- Branch Landing: approve or hold
 
 Everything else proceeds without the user and appears in the brief. Spec gaps and new requirements redirect to `behavior-spec` or `brain-storm`. When you ask, follow the rules in `.github/user-interaction.md`: say where the plan stands, why the answer matters, and the options with a recommendation.
 
@@ -162,7 +194,7 @@ Setup-Card Approval, Phase Review, and an ADR candidate from Revise are Checkpoi
 
 At every stop, report: slices completed with their commits, fixture repairs, review findings and what became of them, blocked slices with reasons, and the `Next` line. Define any workflow term the user hasn't seen in this session.
 
-At every Gate stop, include the mutation lines: `Mutation:` holds the result lines `mutation-run.mjs` printed, and `Mutation log:` holds the log path it reported. On exit 1, the `Mutation stopped:` lines come last.
+At every Gate stop, include the mutation lines: `Mutation:` holds the result lines `mutation-run.mjs` printed, and `Mutation log:` holds the log path it reported. On exit 1, the `Mutation stopped:` lines come last. Fix rounds add the `Mutation fixes:` and `Equivalent:` lines.
 
 When planning is due (`Next` is `phase review PNN`, `blocked SNN`, `plan PNN+1`, or `carry-forward`), end the brief with this line, with the plan's slug in place of `<slug>`; with `Next: done`, print no Continue line:
 Continue: run /work-planner <slug> in a fresh Conversation.

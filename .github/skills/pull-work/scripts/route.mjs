@@ -6,8 +6,12 @@
 // Usage: node route.mjs <work-planner|pull-work> [<argument text>...]   (run from the repository root)
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, posix } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BranchStop, changedPaths, checkHead, folderLines, resumeFromMain, syncMain } from './branch.mjs';
+import { landingReady, modifiedProducts } from './land.mjs';
+
+const notes = [];
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const USAGE = 'usage: node route.mjs <work-planner|pull-work> [<argument text>...]';
@@ -78,6 +82,12 @@ function candidateSlugs() {
   const res = runSibling('reconcile-check.mjs', ['candidates']);
   if (res.status !== 0) throw new Error(`reconcile-check.mjs failed: ${res.stderr.trim()}`);
   return lines(res.stdout).map((line) => line.split('\t')[0]).sort();
+}
+
+// The landing slug: the lowest modified Product with a Plan, else the lowest spec-only one.
+function landingSlug() {
+  const slugs = modifiedProducts();
+  return slugs.find((s) => existsSync(planPathOf(s))) ?? slugs[0];
 }
 
 // Step 3: the argument's slug, or the only candidate; several ask, none stop.
@@ -205,23 +215,6 @@ function pullWorkMode(plan) {
   throw new Stop(3, [`Unrecognized Next for ${plan.slug}: ${plan.next ?? 'none'}.`]);
 }
 
-// Step 5: the changed paths from git, as the paths git reports (a rename keeps its new path).
-// -z keeps names unquoted; a rename or copy is followed by its original path, which is skipped.
-function changedPaths() {
-  const res = spawnSync('git', ['status', '--porcelain', '-z', '--untracked-files=all'], { encoding: 'utf8' });
-  if (res.error) throw res.error;
-  if (res.status !== 0) throw new Error(`git status failed: ${res.stderr.trim()}`);
-  const fields = res.stdout.split('\0');
-  if (fields[fields.length - 1] === '') fields.pop();
-  const paths = [];
-  for (let i = 0; i < fields.length; i++) {
-    const field = fields[i];
-    paths.push(field.slice(3));
-    if (/[RC]/.test(field.slice(0, 2))) i++;
-  }
-  return paths;
-}
-
 // The `## SNN` cards of phase-NN.md as { id, lines }, in file order.
 function cardsIn(slug, phase) {
   const text = readIfExists(`${PLANS}/${slug}/phase-${phase}.md`);
@@ -299,18 +292,9 @@ function checkCleanTree(command, slug, next) {
   const changed = changedPaths();
   const allowed = allowedPaths(command, slug, next);
   if (changed.every((path) => isAllowed(path, allowed))) return;
-  const folders = new Map();
-  for (const path of changed) {
-    const dir = posix.dirname(path);
-    const folder = dir === '.' ? './' : `${dir}/`;
-    folders.set(folder, [...(folders.get(folder) ?? []), posix.basename(path)]);
-  }
-  const body = [...folders.keys()]
-    .sort()
-    .map((folder) => `- ${folder}: ${folders.get(folder).sort().join(', ')}`);
   throw new Stop(3, [
     `Uncommitted changes stop /${command}:`,
-    ...body,
+    ...folderLines(changed),
     `Commit finished work with /conventional-commit, or set experiments aside with git stash, then rerun /${command}.`,
   ]);
 }
@@ -321,15 +305,43 @@ function route(argv) {
   const parsed = parseArguments(command, rest);
   checkGlossary(command);
   if (command === 'pull-work' && parsed.bug !== null) defectRedirect(parsed);
-  const slug = selectPlan(parsed);
+  let branch;
+  try {
+    branch = checkHead(command, parsed.slug);
+    const resumed = resumeFromMain(command, parsed.slug);
+    if (resumed !== null) {
+      branch = resumed;
+      notes.push(`Switched to Working Branch ${resumed}.`);
+    }
+    const merged = syncMain(command, parsed.slug, branch);
+    if (merged !== null) notes.push(`Merged main into ${branch} (${merged.slice(0, 7)}).`);
+  } catch (err) {
+    if (err instanceof BranchStop) throw new Stop(3, err.lines);
+    throw err;
+  }
+  const slug =
+    command === 'pull-work' && parsed.slug === null && branch !== 'main' && landingReady()
+      ? landingSlug()
+      : selectPlan(parsed);
   if (command === 'work-planner') checkCleanTree(command, slug, nextOf(slug));
   const plan = describePlan(slug);
   if (command === 'pull-work') {
+    if (branch !== 'main' && landingReady()) {
+      checkCleanTree(command, slug, plan.next);
+      return { command, slug, bug: parsed.bug, mode: 'landing', next: plan.next };
+    }
     const reason = planningDueReason(plan);
     if (reason !== null) {
       throw new Stop(3, [
         `Planning is due for ${slug}: ${reason}.`,
         `Continue: run /work-planner ${slug} in a fresh Conversation.`,
+      ]);
+    }
+    if (branch === 'main' && pullWorkMode(plan) !== null) {
+      const phase = /P(\d+)/.exec(plan.next ?? '')?.[1] ?? latestPhase(slug) ?? '01';
+      throw new Stop(3, [
+        `Active Phase work stops /pull-work on main: ${slug} has Next: ${plan.next}.`,
+        `Cut a Working Branch with git switch -c workflow/${slug}-p${phase} off main, then rerun /pull-work ${slug}.`,
       ]);
     }
     checkCleanTree(command, slug, plan.next);
@@ -338,10 +350,16 @@ function route(argv) {
   return { command, slug, bug: parsed.bug, mode, next: plan.next };
 }
 
+const flushNotes = () => {
+  if (notes.length > 0) process.stderr.write(`${notes.join('\n')}\n`);
+};
+
 try {
   process.stdout.write(`${JSON.stringify(route(process.argv.slice(2)))}\n`);
+  flushNotes();
   process.exitCode = 0;
 } catch (err) {
+  flushNotes();
   if (!(err instanceof Stop)) throw err;
   const out = err.stream === 'stderr' ? process.stderr : process.stdout;
   if (err.lines.length > 0) out.write(`${err.lines.join('\n')}\n`);

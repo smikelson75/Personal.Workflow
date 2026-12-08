@@ -111,6 +111,7 @@ test('[R94-17] changes to the running card Files and plan.md still dispatch', ()
   try {
     repo.write('src/b.js', 'one\n');
     repo.commit('docs(calc): plan');
+    spawnSync('git', ['switch', '-c', 'workflow/calc-p02'], { cwd: repo.dir });
     repo.write('src/b.js', 'two\n');
     repo.write('.workflow/plans/calc/plan.md', `${planText('running S03', specCommit)}- note: edited\n`);
     const res = repo.run(SCRIPT, ['pull-work', 'calc']);
@@ -127,6 +128,7 @@ test('[R94-18] an unexpected untracked file stops pull-work', () => {
   });
   try {
     repo.commit('docs(calc): plan');
+    spawnSync('git', ['switch', '-c', 'workflow/calc-p02'], { cwd: repo.dir });
     repo.write('notes.txt', 'n\n');
     const res = repo.run(SCRIPT, ['pull-work', 'calc']);
     assert.equal(res.status, 3, res.stderr);

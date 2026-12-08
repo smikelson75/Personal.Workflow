@@ -72,6 +72,16 @@ function git(args) {
   return spawnSync('git', args, { cwd: process.cwd(), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }
 
+// On a Working Branch the gate diffs from merge-base(main, HEAD); on main it keeps the legacy Phase base.
+function sinceRef(slug) {
+  const branch = git(['symbolic-ref', '-q', '--short', 'HEAD']);
+  if (branch.status === 0 && branch.stdout.trim() !== 'main') {
+    const base = git(['merge-base', 'main', 'HEAD']);
+    if (base.status === 0) return base.stdout.trim();
+  }
+  return phaseBase(slug);
+}
+
 // Changed paths from git status -z: [{ path, source }] (source: a rename's original path).
 function changedEntries() {
   const fields = git(['status', '--porcelain', '-z', '--untracked-files=all']).stdout.split('\0');
@@ -118,7 +128,7 @@ function badField(result) {
 }
 
 function runGate(slug, config) {
-  const ref = phaseBase(slug);
+  const ref = sinceRef(slug);
   const found = resolveAddon(process.cwd(), config.addon);
   if (!found) throw new Stop(1, [`Mutation stopped: add-on '${config.addon}' is not installed`]);
   const before = new Set(changedEntries().flatMap((e) => [e.path, e.source].filter((p) => p !== null)));

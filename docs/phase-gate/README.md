@@ -26,7 +26,8 @@ flowchart TD
     S1 -->|failure| Triage
     S2 -->|failure| Triage
     S3 -->|oracle changed| Triage
-    S4 -->|survivor / incomplete run| Triage
+    S4 -->|survivors| Fix["Mutation Fix Rounds"]
+    S4 -->|incomplete run| MStop["Mutation stopped; Next stays gate PNN"]
 
     S4 -->|all pass| Review["Next: review PNN<br/>code-review on Review: required Cards"]
     Review -->|clean| Done(["Phase completed<br/>Next: plan PNN+1 / carry-forward / done"])

@@ -19,6 +19,11 @@ Formats: [references/PLAN-FORMAT.md](references/PLAN-FORMAT.md) and [references/
 ## Preflight
 
 Run `node .github/skills/pull-work/scripts/route.mjs work-planner <arguments>` as a command, not reasoning; it checks the arguments, the Glossary, the working tree, and the spec, and selects the plan: exit 2 prints its stderr usage line and stops; exit 3 prints its stdout verbatim and stops with no question and no change (this covers a `bug` with no plan, and nothing to plan); exit 4 asks one question listing each candidate line (`<slug>` and its `Next`), then reruns with the chosen slug; exit 0 prints JSON whose `mode` picks the mode below (`reconcile`, `defect` runs Defect for `/work-planner [<slug>] bug: <description>`, `plan`, `setup-build`, `phase-review`, `revise`), and after Reconcile you rerun `route.mjs` before routing again.
+On any exit, `route.mjs` may print `Switched to Working Branch <branch>.` and `Merged main into <branch> (<sha>).` on stderr; copy those lines into the brief.
+
+## Working Branch
+
+Before Plan, Defect, a Reconcile that adds or revises Phase work, Setup Build, Phase Review, or Revise writes or commits a file, run `node .github/skills/pull-work/scripts/branch.mjs cut <slug> <PNN>` with the Phase it starts or changes; exit 3 prints its stdout and stops with no change; a Reconcile with no new work, a Carry-forward that adds no Phase, a cross-plan baseline halt, and read-only stops stay on `main`.
 
 ## Roles
 
@@ -65,7 +70,7 @@ Stop and redirect to `behavior-spec` when the spec is missing, has a blocking `O
 - Never edit the spec, sessions, or glossary. A discovery that changes observable behavior redirects to `behavior-spec`; anything else lands in the plan.
 - Do not reopen settled product decisions. Ask the user only for what pull-work's Escalate Only lists.
 - End every mode by committing what it wrote, per the Commits table below. Approval is the permission; never ask again before committing.
-- Never runs: Dispatch, Fixture Repair, Gate, Review, or Triage, and never dispatches a build, fix, verify, or test-fix Card.
+- Never runs: Dispatch, Fixture Repair, Gate, Review, Triage, or Branch Landing, and never dispatches a build, fix, verify, or test-fix Card.
 - Never contradict an `Accepted` ADR silently: either follow it, or raise a superseding ADR candidate.
 - Write current truth only; no history, no proposals.
 - Checkpoints (setup-card approval, Phase Review, an ADR candidate from Revise with no Phase Review after it) are each one bundled question, run by the `## Checkpoint` rules in `.github/user-interaction.md`.
@@ -83,7 +88,7 @@ Preflight's `mode` picks the mode. After each mode, re-read `Next` and continue 
 3. Write or update `plan.md`: lane (see Lanes), current state, gap, phase roadmap. Shape phases around end-to-end value. On a new plan, map every requirement and every quality threshold to a phase. Consume any `Carry-forward` items in `plan.md` that belong to this phase and drop them once planned into a card.
 3a. Forward peek: before finalizing `Decisions` for any shared persisted-shape (a file format or data shape that later phases also read or write), inspect the later-phase spec requirements that touch it and pin the shape to serve them. On an unresolved gap or conflict, redirect to `/behavior-spec <slug>` and do not finalize.
 4. Write the active `phase-NN.md`: header, then every card (see Slicing).
-5. If the harness or the suite baseline needs work, the phase opens with setup cards, which run before any test authoring. Present them, their tiers, and any `ADR candidates` to the user. On approval, record approved candidates (see ADR Gate), set the setup cards `ready`, the phase `in progress`, `Phase base` to `HEAD`, and `Next: PNN S01`, then run Setup Build. Otherwise set `Next: phase review PNN`.
+5. If the harness or the suite baseline needs work, the phase opens with setup cards, which run before any test authoring. Present them, their tiers, and any `ADR candidates` to the user. On approval, record approved candidates (see ADR Gate), set the setup cards `ready`, the phase `in progress`, and `Next: PNN S01`, then run Setup Build. Otherwise set `Next: phase review PNN`.
 6. Commit `plan.md` and the phase file, then continue straight into Phase Review when `Next` says so; don't ask whether to start it.
 
 ### Carry-forward (`Next: carry-forward PNN`, or `Next: carry-forward`)
@@ -103,7 +108,7 @@ Preflight's `mode` picks the mode. After each mode, re-read `Next` and continue 
 
    Record the test paths in each card's `Acceptance tests`.
 2. Commit `plan.md` and the phase file (the tests stay uncommitted), then present to the user in one checkpoint: the cards, the tests (or the test diff for test-fix cards), proposed tiers and `Review` flags with their one-line reasons, any `ADR candidates`, and any scenario that could not be expressed as a black-box test. Define `junior`, `senior`, `main`, and `Review: required` in plain words the first time they appear in a session.
-3. On approval, record approved ADR candidates (see ADR Gate), set the phase to `in progress`, reviewed `test-fix` cards with `Scope: assertion` to `completed` (their work is the approved diff), and the other reviewed cards to `ready`. `Scope: fixture` cards stay `planned` for Fixture Repair. In the `standard` lane, commit the tests, then move the lock ref and set `Phase base` to that commit when the phase is just starting (see PLAN-FORMAT and Commits). In the `small` lane, commit the tests with `plan.md` and the phase file in one commit `test(<slug>): add PNN acceptance tests`; there is no lock. Set `Next` (a pending `Scope: fixture` card comes first) and commit; `Next` is now executable, so end the run with the Continue line.
+3. On approval, record approved ADR candidates (see ADR Gate), set the phase to `in progress`, reviewed `test-fix` cards with `Scope: assertion` to `completed` (their work is the approved diff), and the other reviewed cards to `ready`. `Scope: fixture` cards stay `planned` for Fixture Repair. In the `standard` lane, commit the tests, then move the lock ref (see PLAN-FORMAT and Commits). In the `small` lane, commit the tests with `plan.md` and the phase file in one commit `test(<slug>): add PNN acceptance tests`; there is no lock. Set `Next` (a pending `Scope: fixture` card comes first) and commit; `Next` is now executable, so end the run with the Continue line.
 
 ### Setup Build (`Next` names a setup Card)
 
@@ -192,7 +197,7 @@ Commit at every transition, without asking: an approval or a completed mode is t
 
 Moving the lock takes two commits because a commit cannot record its own hash.
 
-Clean handoff: every stop leaves `git status --porcelain` empty, except the tests awaiting approval at Phase Review.
+Clean handoff: every stop leaves `git status --porcelain` empty, except the tests awaiting approval at Phase Review, or while a stop leaves an unresolved `main` merge conflict in progress (R134).
 
 ## Exit
 

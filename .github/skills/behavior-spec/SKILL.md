@@ -122,6 +122,7 @@ Stop drafting when every remaining detail fails both the observability and diver
 
 ## Commit
 
+- Before writing the spec, run `node .github/skills/pull-work/scripts/branch.mjs head behavior-spec`; exit 3 prints its stdout and stops with nothing written; the spec commits on that branch, and `behavior-spec` never creates, switches, or merges a branch.
 - Commit: every spec file you wrote or updated, in one commit `docs(<slug>): specify behavior`, without asking.
 - Stop or redirect: write and commit nothing.
 - Stage: only the files you wrote, by path; other changes stay unstaged and unchanged.

@@ -14,6 +14,7 @@ The `.github/agents/` folder defines the custom subagents used by `work-planner`
 | `planner` | [planner.agent.md](./planner.agent.md) | Optional stand-in for `work-planner`'s Plan mode on the strongest model for large or architecture-heavy first plans. | Strongest | `high` | Yes |
 | `code-review` | [code-review.agent.md](./code-review.agent.md) | Read-only review of one Phase's critical code that returns only high-confidence defects. | Mid | `medium` | No |
 | `skill-reviewer` | [skill-reviewer.agent.md](./skill-reviewer.agent.md) | Deep Review for `/skill-review`: reads one Conversation's input folder in full and writes the blind `report.json`; writes nothing else. | Strongest | `high` | No |
+| `mutation-reviewer` | [mutation-reviewer.agent.md](./mutation-reviewer.agent.md) | Read-only judge of one mutation fix round's unit-suite diff and equivalence claims. | Mid | `medium` | No |
 
 `pull-work` invokes `code-review` once per Phase after the Gate passes, only for Cards marked `Review: required`. Copilot CLI uses its built-in `code-review` in preference to this file, and Claude Code runs this file.
 
@@ -30,6 +31,7 @@ Each agent file lists models in priority order in its YAML frontmatter; the host
 | `test-reviewer` | `Claude Sonnet 5.5` | `GPT-6.1 Terra` | `Gemini 4 Neon` | `medium` |
 | `planner` | `Claude Opus 5.5` | `GPT-6.1 Sol` | `Gemini 4 Neon` | `high` |
 | `skill-reviewer` | `Claude Opus 5.5` | `GPT-6.1 Sol` | `Gemini 4 Neon` | `high` |
+| `mutation-reviewer` | `Claude Sonnet 5.5` | `GPT-6.1 Terra` | `Gemini 4 Neon` | `medium` |
 
 ## Customizing Models
 

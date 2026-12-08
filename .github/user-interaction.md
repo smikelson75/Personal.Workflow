@@ -12,14 +12,15 @@ Every skill and agent that asks the Developer a question follows these rules.
 
 ## Checkpoint
 
-A Checkpoint is a planned stop where the Developer reviews or approves, and it counts as one question. The Checkpoints are setup-card approval in Plan mode, Phase Review, and an ADR candidate raised by Revise when no Phase Review follows. Phase completion is a planned stop with a brief and no question.
+A Checkpoint is a planned stop where the Developer reviews or approves, and it counts as one question. The Checkpoints are setup-card approval in Plan mode, Phase Review, and an ADR candidate raised by Revise when no Phase Review follows, and Branch Landing in `/pull-work`, the fourth Checkpoint. Phase completion stops with a brief and no question only while a sibling Product on the Working Branch is mid-Phase (`sibling-mid-phase`).
 
 - **Present:** show every item at once, each with a label: a card ID such as `S03`, an ADR candidate such as `A1`, or a not-expressible scenario by its scenario ID.
 - **Ask:** ask one question: approve all, or name items.
 - **Approve all:** every item is approved and the run continues with no further question.
 - **Name items:** unnamed items are approved; named items are discussed one at a time in the order named, following the question rules. Each ends approved, changed and approved, or rejected. After the last one the Checkpoint completes without asking the bundle again.
 - **Cascade:** a change agreed for a named item that alters another item's tests or Decisions adds that item to the discussion.
-- **Cost:** a Checkpoint where the Developer names no items costs exactly one question.
+- **Branch Landing:** present the landing summary at once and ask one question: `approve` or `hold`.
+- **Cost:** a Checkpoint where the Developer names no items, or chooses `approve` / `hold` at Branch Landing, costs exactly one question.
 
 ## Skill-specific formats
 

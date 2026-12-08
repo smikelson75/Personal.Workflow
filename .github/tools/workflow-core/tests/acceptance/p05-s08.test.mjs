@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { tempRepo } from '../../support/harness.mjs';
 
 const SCRIPT = '.github/skills/pull-work/scripts/route.mjs';
@@ -38,6 +39,7 @@ test('[R94-19] a running card Files path with a space still dispatches', () => {
   try {
     repo.write('src/my file.js', 'one\n');
     repo.commit('docs(calc): plan');
+    spawnSync('git', ['switch', '-c', 'workflow/calc-p02'], { cwd: repo.dir });
     repo.write('src/my file.js', 'two\n');
     const res = repo.run(SCRIPT, ['pull-work', 'calc']);
     assert.equal(res.status, 0, res.stderr);

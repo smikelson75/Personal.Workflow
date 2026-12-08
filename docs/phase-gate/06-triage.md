@@ -2,7 +2,7 @@
 
 [← Phase Gate hub](./README.md)
 
-Any Gate failure or mutation survivor sets `Next: triage PNN`. Triage is a classification step, not a fixing step: every finding becomes a Card, a Revise, a spec redirect, or a user escalation — then the Phase goes back to `in progress` and the normal Dispatch → Gate loop resumes. Nothing is patched ad hoc.
+Any Gate failure sets `Next: triage PNN`. Triage is a classification step, not a fixing step: every finding becomes a Card, a Revise, a spec redirect, or a user escalation — then the Phase goes back to `in progress` and the normal Dispatch → Gate loop resumes. Nothing is patched ad hoc.
 
 ## The Classification Table
 
@@ -14,8 +14,6 @@ From [pull-work SKILL.md](../../.github/skills/pull-work/SKILL.md), Triage:
 | Any other failing test of a completed Slice | `fix` Card; `Restores` that scenario ID |
 | Owned scenario ID with no test that ran and passed | `fix` Card if the test exists but fails; Revise if the test is missing |
 | Oracle file changed since the lock | **Report to the user; never write a Card that accepts the change** |
-| Surviving mutant a scenario should have caught | `test-fix` Card; `Restores` the scenario ID and names the mutant |
-| Surviving mutant in code no scenario covers | Revise: add the missing scenario, or remove dead code |
 | Wrong Slice boundary, missing behavior, or spec gap | Revise, or redirect to [behavior-spec](../../.github/skills/behavior-spec/README.md) |
 
 ## How Findings Flow Back Into the Loop
