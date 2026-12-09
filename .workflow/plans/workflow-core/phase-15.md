@@ -1,0 +1,83 @@
+# P15 - Tracked Doc refresh before Branch Landing
+
+- **Outcome:** Before `/pull-work` presents `Branch Landing` on a green `Working Branch`, it discovers only `Tracked Doc`s matching the modified `Product` slugs, refreshes stale sections in at most one commit (`docs(<slug>): refresh tracked docs` or `docs: refresh tracked docs`), reruns `Gate` when any non-doc path was touched, and reports the `Tracked Docs:` line in the `Branch Landing` summary.
+- **Covers:** R140, Q-tag-scoped-doc-refresh
+- **Invariants:**
+  - `C` = `.github/tools/workflow-core`; `D` = `.github/skills/pull-work/scripts/doc-refresh.mjs`. ES modules (`.mjs`), zero runtime dependencies, Node built-ins only; run from the Project Repo root.
+  - Tests read skill text only through stable markers (paths, commands, headings, exact labels, commit templates). Never assert on whole sentences.
+  - Never edit `.workflow/specs/`, `.workflow/sessions/`, `.workflow/language.md`, another `Product`'s `plan.md`, or any path under `language-addons/`.
+  - No file under `.github/skills/`, `.github/agents/`, or `.github/hooks/` spells the literal Project Repo agent-instructions file name (locked `[R22-03]`), a mutation tool name, or stale terms (`coder`, `delegate`).
+- **Harness:**
+  - run: `node --test --test-reporter=tap --test-name-pattern="<regex of IDs>" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R140-01]`, `[Q-tag-scoped-doc-refresh]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+  - git fixtures: temp repos from `C/support/harness.mjs` `tempRepo()` (`git init -b main`) with local `user.name` / `user.email`; scripts run with `repo.run(<script>, args)`.
+- **Not expressible:**
+  - R140 @ `/pull-work` "opens 0 untagged Markdown files during agent reading, judges section staleness against `main..HEAD`, rewrites only stale sections keeping every other section and the tag line exact, and reruns refresh after `hold`": agent behavior; deterministic tag-only discovery, single refresh commit, 0-commit no-op, non-doc Gate safeguard, hook-rejection handling, and skill markers are tested in `[R140-01]`–`[R140-09]` and `[Q-tag-scoped-doc-refresh]`.
+- **Gate:**
+  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"`
+  - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-15.md R140-01 R140-02 R140-03 R140-04 R140-05 R140-06 R140-07 R140-08 R140-09 Q-tag-scoped-doc-refresh`
+  - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
+  - mutation: skipped - no Mutation Config at mutation.workflow.json
+
+## S01 - doc-refresh.mjs discovers tagged docs, commits rewrites, and checks non-doc paths
+
+- **Kind:** build
+- **Goal:** `node .github/skills/pull-work/scripts/doc-refresh.mjs` lists only tagged docs for the modified (or given) `Product` slugs, commits rewrites in one conventional commit, detects non-doc changes that require a `Gate` rerun, and rolls back staging on hook rejection.
+- **Depends on:** none
+- **Tier:** senior - creates a new CLI/library script with git staging/commit, hook-rejection rollback, and non-doc Gate safeguard
+- **Review:** required - test literal in product code
+- **Scenarios:**
+  - R140-01: Given a `Working Branch` modifying `workflow-core` where `README.md` carries `<!-- tracked-doc: workflow-core, home-repo-workflow -->` and `docs/workflow-process.md` has no tag line, when `node D list` runs, then it exits 0 printing only `README.md`; given a `Working Branch` modifying `calc` with no doc tagged `calc`, when `node D list` runs, then it exits 0 printing `Tracked Docs: none tagged for calc`.
+  - R140-02: Given explicit slugs `alpha beta` where `docs/guide.md` carries `<!-- tracked-doc: beta -->` and `README.md` has no tag line, when `node D list alpha beta` runs, then it exits 0 printing only `docs/guide.md`.
+  - R140-03: Given a `Working Branch` modifying `workflow-core` with `README.md` (tagged `workflow-core`) edited on disk and `docs/guide.md` (tagged `workflow-core`) unchanged, when `node D commit` runs, then it exits 0, makes 1 commit `docs(workflow-core): refresh tracked docs` touching only `README.md`, leaves `git status --porcelain` empty, and prints `Refreshed: <short7> docs(workflow-core): refresh tracked docs` and `Tracked Docs: refreshed README.md; unchanged docs/guide.md`.
+  - R140-04: Given a `Working Branch` modifying `alpha` and `beta` with `README.md` (tagged `alpha, beta`) edited on disk and no other tagged docs, when `node D commit` runs, then it exits 0, makes 1 commit `docs: refresh tracked docs`, and prints `Tracked Docs: refreshed README.md`.
+  - R140-05: Given a `Working Branch` modifying `workflow-core` with `README.md` (tagged `workflow-core`) and 0 working-tree changes, when `node D commit` runs, then it exits 0, makes 0 commits (`HEAD` unchanged), and prints `Tracked Docs: unchanged README.md`.
+  - R140-06: Given a `Working Branch` modifying `workflow-core` where `README.md` (tagged `workflow-core`) and `.github/skills/pull-work/SKILL.md` (non-doc) are both edited on disk, when `node D commit` runs, then it exits 3, commits both paths on the branch, and prints `Non-doc paths changed (rerun Gate): .github/skills/pull-work/SKILL.md` and `Tracked Docs: refreshed README.md` (failure).
+  - R140-07: Given a `Working Branch` modifying `workflow-core` with `README.md` edited and a `commit-msg` hook rejecting `docs(workflow-core): refresh tracked docs`, when `node D commit` runs, then it exits 5, makes 0 commits, prints `Refresh commit hook rejected (hook-rejected):` with the hook output, and leaves `README.md` modified unstaged on disk; rerunning `node D commit --subject "docs(workflow-core): update tracked docs"` exits 0 and commits (failure).
+  - R140-08: Given invalid CLI arguments (`node D` or `node D bad` or `node D commit --subject`), when `doc-refresh.mjs` runs, then it exits 2 with its usage line on stderr (failure).
+  - Q-tag-scoped-doc-refresh: Given a `Working Branch` modifying `workflow-core` where `README.md` is tagged `workflow-core` and `docs/untagged.md` has no tag line, when `node D list` and `node D commit` (after editing `README.md`) run, then `list` prints only `README.md` via `git grep` and `commit` advances `HEAD` by 1 commit.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p15-s01.test.mjs`
+- **Files:** create `.github/skills/pull-work/scripts/doc-refresh.mjs`
+- **Patterns:**
+  - `.github/skills/pull-work/scripts/tracked-docs.mjs:43 - findTagged(slugs) tag discovery via git grep`
+  - `.github/skills/pull-work/scripts/land.mjs:28 - modifiedProducts() and CLI entry-point guard`
+  - `.github/skills/pull-work/scripts/branch.mjs:13 - git() and changedPaths()`
+- **Decisions:**
+  - Reuse `findTagged` from `./tracked-docs.mjs`, `modifiedProducts` from `./land.mjs`, and `changedPaths`, `git` from `./branch.mjs`; zero external dependencies; never open untagged `.md` files.
+  - CLI usage: `usage: node doc-refresh.mjs <list [<slug>...]|commit [<slug>...] [--subject <text>]>`; invalid verbs, unknown flags, or missing `--subject` value print usage on stderr and exit 2.
+  - Export `refreshSubject(slugs)`, `formatTrackedDocsLine(slugs, matched, refreshed)`, `listDocs(slugs)`, and `commitRefresh(slugs, subjectOverride)`.
+  - `slugs` defaults to `modifiedProducts()` when omitted; `refreshSubject` returns `docs(<slug>): refresh tracked docs` for 1 slug and `docs: refresh tracked docs` otherwise.
+  - `formatTrackedDocsLine`: when `matched` is empty, `Tracked Docs: none tagged for <slugs or none>`; otherwise `Tracked Docs: ` followed by `refreshed <paths>` and/or `unchanged <paths>` joined by `; ` (omitting empty halves).
+  - `commitRefresh`: when `changedPaths()` is empty, makes 0 commits and exits 0 with the `Tracked Docs:` line. Otherwise stages only `changedPaths()` with `git add -- <paths>`, runs `git commit -m <subject>` (never `--no-verify`). On hook failure, runs `git reset` (mixed, keeping edits on disk), prints `Refresh commit hook rejected (hook-rejected):` plus hook output on stdout, and exits 5. On commit success, prints `Refreshed: <short7> <subject>`, prints `Non-doc paths changed (rerun Gate): <paths>` and exits 3 when any committed path is outside `matched`, else exits 0, ending with the `Tracked Docs:` line.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`, `tracked-docs.mjs`, `land.mjs`, or `branch.mjs`; use `git add -A` or `--no-verify`; add dependencies.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0; targets R140-01 through R140-08 and Q-tag-scoped-doc-refresh; 9 target tests run.
+- **Stop and report if:** a file outside `Files` must change; a locked test looks wrong; same failure after 3 attempts.
+
+## S02 - `/pull-work` runs Tracked Doc refresh once before Branch Landing
+
+- **Kind:** build
+- **Goal:** `.github/skills/pull-work/SKILL.md` integrates `doc-refresh.mjs` into `## Branch Landing` and `## Commits` so stale `Tracked Doc` sections are refreshed once before `Branch Landing` is presented.
+- **Depends on:** S01
+- **Tier:** junior - mirrors P12's `## Branch Landing` and `## Commits` edits in `pull-work/SKILL.md`
+- **Review:** required - test literal in product code
+- **Scenarios:**
+  - R140-09: Given `.github/skills/pull-work/SKILL.md`, when `## Branch Landing` and `## Commits` are inspected, then `## Branch Landing` runs `node .github/skills/pull-work/scripts/doc-refresh.mjs list` and `node .github/skills/pull-work/scripts/doc-refresh.mjs commit` after `land.mjs status` exits 0 and before presenting `Branch Landing`, includes `Tracked Docs:` in the summary, handles exit 3 (`refresh-gate-failed` / rerun `Gate` and `Triage`) and exit 5 (`hook-rejected` / `--subject` retry once), and `## Commits` lists `docs(<slug>): refresh tracked docs` and `docs: refresh tracked docs`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p15-s02.test.mjs`
+- **Files:** edit `.github/skills/pull-work/SKILL.md`
+- **Patterns:**
+  - `.github/skills/pull-work/SKILL.md:45 - ## Commits transition table`
+  - `.github/skills/pull-work/SKILL.md:160 - ## Branch Landing numbered steps`
+- **Decisions:**
+  - In `## Commits`, add one row for the refresh commit before the `Branch Landing approved` row: transition `Tracked Doc refresh (before Branch Landing)`, paths `matched Tracked Docs`, message `` `docs(<slug>): refresh tracked docs` (or `docs: refresh tracked docs` for 2+ Products) ``.
+  - In `## Branch Landing`, insert the refresh step right after `land.mjs status` exits 0 and before presenting the Checkpoint:
+    - Run `node .github/skills/pull-work/scripts/doc-refresh.mjs list`. If it prints `Tracked Docs: none tagged for ...`, open 0 Markdown files, make 0 commits, and include that `Tracked Docs:` line in the `Branch Landing` summary.
+    - Otherwise open only the listed files, check each section (heading to next same-or-higher heading) against `git diff main...HEAD`, rewrite only stale sections keeping every other section and the tag line exact, and run `node .github/skills/pull-work/scripts/doc-refresh.mjs commit`.
+    - Exit 0: include its `Tracked Docs:` line in the `Branch Landing` summary; `Gate` and `Review` do not rerun.
+    - Exit 3 (non-doc paths changed): rerun `Gate` for every modified `Product`; on failure stop as `refresh-gate-failed` (set failing Phase `gating`, `Next: triage PNN`, commit; `main` unchanged, `Working Branch` stays open; normal `Triage` follows).
+    - Exit 5 (`hook-rejected`): fix the commit message and rerun `doc-refresh.mjs commit --subject "<msg>"` at most once; otherwise stop as `hook-rejected` with rewrites left on disk and `Branch Landing` not presented.
+  - Preserve every existing `## Branch Landing` and `## Commits` marker checked by locked P12 tests (`land.mjs sync <slug>`, `land.mjs status`, `land.mjs land <slug>`, `--subject`, `` `approve` ``, `` `hold` ``, `Gate`, `Review`, `no Developer`, `Branch Landing held:`, `completion commit` + `M`).
+- **Do not:** edit `.github/tools/workflow-core/tests/**`, `land.mjs`, `doc-refresh.mjs`, or any other skill/agent file; do not spell stale terms (`coder`, `delegate`) or the agent-instructions file name.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0; targets R140-09; 1 target test runs.
+- **Stop and report if:** a file outside `Files` must change; a locked test looks wrong; same failure after 3 attempts.

@@ -50,6 +50,7 @@ Commit at every execution transition, without asking: a passing gate or a comple
 | Fixture Repair passed | the card's `Acceptance tests` (without `plan.md`) | `test(<slug>): repair fixtures for SNN` |
 | then | none; `plan.md` records that commit as `Tests locked` | `docs(<slug>): relock tests after SNN` |
 | Fixture Repair failed, gate or review routed to triage, slice blocked, phase completed | none | `docs(<slug>): <what changed>` |
+| Tracked Doc refresh (before Branch Landing) | matched Tracked Docs | `docs(<slug>): refresh tracked docs` (or `docs: refresh tracked docs` for 2+ Products) |
 | Branch Landing approved (made by `land.mjs`) | none | `feat(<slug>): land PNN` |
 | then (made by `land.mjs`) | `plan.md` refs | `docs(<slug>): sync plan refs after landing` |
 
@@ -162,7 +163,12 @@ Group findings that share a root cause into one card, and continue the `S` numbe
 Runs after a Phase completes on a Working Branch whose Products are all green, or on mode `landing`. Act on each `land.mjs` exit code:
 
 1. Run `node .github/skills/pull-work/scripts/land.mjs sync <slug>`. Exit 3 or 4: print its stdout and stop. A `Merged` line triggers one re-verify: run the Gate commands of each modified Plan's latest completed Phase, then `code-review` with `git diff main...HEAD -- <Files of its Review: required Cards>`. A failure sets that Phase `gating`, `Next: triage PNN`, and commits.
-2. Run `node .github/skills/pull-work/scripts/land.mjs status`. Exit 3: print the lines, ask no question, and end the brief as the Brief rules say (R92). Exit 0: print the lines and ask one question, `approve` or `hold`; with no Developer to answer, `hold`.
+2. Run `node .github/skills/pull-work/scripts/land.mjs status`. Exit 3: print the lines, ask no question, and end the brief as the Brief rules say (R92). Exit 0: run step 2a before printing anything else.
+2a. Tracked Doc refresh, once per Branch Landing, before the Checkpoint is presented. Run `node .github/skills/pull-work/scripts/doc-refresh.mjs list`. If it prints `Tracked Docs: none tagged for ...`, open 0 Markdown files, make 0 commits, and include that `Tracked Docs:` line in the `Branch Landing` summary. Otherwise open only the listed files, check each section (heading to next same-or-higher heading) against `git diff main...HEAD`, rewrite only stale sections keeping every other section and the tag line exact, then run `node .github/skills/pull-work/scripts/doc-refresh.mjs commit`.
+   - Exit 0: include its `Tracked Docs:` line in the `Branch Landing` summary; `Gate` and `Review` do not rerun.
+   - Exit 3 (`refresh-gate-failed`, non-doc paths changed): rerun `Gate` for every modified `Product`; on failure stop as `refresh-gate-failed` (set failing Phase `gating`, `Next: triage PNN`, commit; `main` unchanged, `Working Branch` stays open; normal `Triage` follows).
+   - Exit 5 (`hook-rejected`): fix the commit message and rerun `doc-refresh.mjs commit --subject "<msg>"` at most once; otherwise stop as `hook-rejected` with rewrites left on disk and `Branch Landing` not presented.
+   Then print the lines and ask one question, `approve` or `hold`; with no Developer to answer, `hold`.
 3. On `hold`, print this brief line and stop:
 
 Branch Landing held: main is unchanged and <branch> stays open; rerun /pull-work <slug> to re-offer it.
