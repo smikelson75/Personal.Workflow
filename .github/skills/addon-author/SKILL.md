@@ -39,6 +39,8 @@ Run the helper from the source root:
 
 Pass one role flag for each role the Developer keeps, and one `--na "<role>=<reason>"` for each role skipped. The helper writes only under `language-addons/<id>/` and the `Available Stacks` section of `language-addons/README.md`.
 
+For the mutation role the helper writes the skill folder's `SKILL.md` with its `Mutation stack` line and a scaffold `scripts/mutation-gate.mjs`. The scaffold gate stops with exit 1 until the Developer implements the tool's run.
+
 ## Failure Outcomes
 
 The helper prints one `addon-author failed:` line and exits non-zero. Relay the category and act on it:
