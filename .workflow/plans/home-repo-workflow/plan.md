@@ -2,7 +2,7 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: P10 S03
+- Next: P10 S04 S05 S07
 - Tests locked: `860e996`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `007c02b`
@@ -54,7 +54,7 @@
 |---|-------|--------|
 | S01 | Rewrite [R45-03] for a contract-conforming mutation role | completed |
 | S02 | Rewrite [R38-16] so no shared mutation-testing folder ships | completed |
-| S03 | stryker-javascript gate script implements the Mutation Contract | ready |
+| S03 | stryker-javascript gate script implements the Mutation Contract | completed |
 | S04 | stryker-typescript gate script implements the Mutation Contract | ready |
 | S05 | stryker-dotnet gate script implements the Mutation Contract | ready |
 | S06 | Retire language-addons/mutation-testing | ready |
