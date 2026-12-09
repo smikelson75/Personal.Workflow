@@ -17,7 +17,7 @@
 - `Checkpoint` - a planned stop where the Developer reviews or approves, answered as one bundled question; distinct from the Gate, which runs without the Developer. Avoid: approval step.
 - `Known Failure` - a pre-existing failing test listed with an owning later phase; excluded from the Gate. Avoid: flaky test, legacy failure.
 - `Behavior Spec` - black-box behavioral contract derived from the Session Chain. Avoid: PRD, design doc. Code: `.workflow/specs/<slug>-spec.md`
-- `Product` - one independently specified and planned unit of delivery in a `Project Repo`, identified by its stable kebab-case `<slug>` shared by `.workflow/specs/<slug>-spec.md` and `.workflow/plans/<slug>/plan.md`.
+- `Product` - one independently specified and planned unit of delivery in a `Project Repo`, requiring both an independent live `Product Interface` and low day-to-day coupling to sibling `Product`s, identified by its stable kebab-case `<slug>` shared by `.workflow/specs/<slug>-spec.md` and `.workflow/plans/<slug>/plan.md`.
 - `Product Interface` - a live, externally drivable entry point (CLI command, API, file format, or skill invocation) in a `Product`'s `Behavior Spec` that callers and acceptance tests can invoke directly. Code: `## Product Interfaces`
 - `Plan` - routing record and current-state status for a product, holding `Lane`, `Next`, `Oracle`, and `Tests locked`. Code: `.workflow/plans/<slug>/plan.md`
 - `Carry-forward` - the section in a `Plan` holding only intra-plan staging notes (`P0N -> P0N+k`) and unresolved closing holds (cross-plan failing suites and rare late spec gaps); cleared by `work-planner` and empty before `Next: done`. Code: `## Carry-forward`
@@ -65,6 +65,9 @@
 - `Mutation Reviewer` - the read-only agent `/pull-work` runs only after a mutation `exit 2`, to reject brittle unit-test fixes and to search for a distinguishing input when survivors are claimed equivalent. Code: `mutation-reviewer`
 - `Working Branch` - plain Git branch cut off `main` that holds active `Phase` work (for one `Product` or coupled `Product`s) until every modified `Product` is green and landed. Avoid: feature branch, phase branch, worktree branch.
 - `Branch Landing` - the `Checkpoint` after `Gate` and `Review` pass across all modified `Product`s on a `Working Branch`, where the `Developer` approves squash-merging to `main`, deleting the branch, and syncing modified `Plan` refs. Avoid: merge step, closeout.
+- `Tracked Doc` - a human-facing Markdown file carrying a one-line hidden `Product`-slug tag, kept off every locked `Oracle` and refreshed before `Branch Landing`. Avoid: doc registry, locked doc.
+- `Retire Product` - the on-demand `Workflow Core` skill that folds any still-needed machine- or agent-read behaviors and acceptance suites into resting target `Product`s and cleanly drops the outgoing `Product` with zero tombstones. Avoid: fold skill, product drop. Code: `/retire-product`
+- `Dogfood` - running a newly built `Workflow Core` skill or rule live on `Personal.Workflow` itself to verify real-world behavior.
 
 ## Retired
 - `Apply Observation` -> `Fix Cause` - the fixable record is now a Cause. Retired by `context-2026-11-28-2052.md`.
