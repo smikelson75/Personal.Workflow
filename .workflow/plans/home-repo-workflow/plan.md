@@ -2,7 +2,7 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: P11 S01
+- Next: P11 S02
 - Tests locked: `e39ebed`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `007c02b`
@@ -52,5 +52,5 @@
 
 | # | Slice | Status |
 |---|-------|--------|
-| S01 | Exclude dev setup from Home Repo installs | ready |
+| S01 | Exclude dev setup from Home Repo installs | completed |
 | S02 | Reject third-party package imports in installed .mjs files | ready |

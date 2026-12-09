@@ -5,7 +5,8 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const SKIPPED_DIRS = new Set(['tests', 'node_modules', '.git']);
+const SKIPPED_DIRS = new Set(['tests', 'node_modules', '.git', 'reports', '.stryker-tmp']);
+const SKIPPED_FILES = new Set(['package.json', 'package-lock.json', 'mutation.workflow.json', 'stryker-config.json']);
 const USAGE = 'usage: node scripts/update-home.mjs <home-repo-path>';
 const REQUIRED_SOURCE = ['.github/skills', '.github/agents', '.github/hooks', '.github/tools', 'language-addons'];
 const PROJECT_STACK_LINE = /^\s*(?:[-*]\s+)?Stack:/m;
@@ -133,6 +134,11 @@ function validateAgent(text) {
   return null;
 }
 
+// Dev-setup files (package manifests, Stryker configs) never ship to the Home Repo.
+function isExcludedFile(name) {
+  return SKIPPED_FILES.has(name) || /^stryker\.config\./.test(name);
+}
+
 function walk(rel) {
   const found = [];
   const dir = join(sourceRoot, rel);
@@ -141,7 +147,7 @@ function walk(rel) {
     const entryRel = `${rel}/${entry.name}`;
     if (entry.isDirectory()) {
       if (!SKIPPED_DIRS.has(entry.name)) found.push(...walk(entryRel));
-    } else if (entry.isFile()) {
+    } else if (entry.isFile() && !isExcludedFile(entry.name)) {
       found.push(entryRel);
     }
   }

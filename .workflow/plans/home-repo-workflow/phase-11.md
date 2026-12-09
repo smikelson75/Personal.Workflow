@@ -25,7 +25,7 @@
 - **Goal:** `scripts/update-home.mjs` silently skips dev-setup files and folders at any depth during install while installing `mutation-reviewer` and `language-addons/node-esm/`.
 - **Depends on:** none
 - **Tier:** junior - small, pinned filter addition to `walk()` in `scripts/update-home.mjs`
-- **Review:** required - performs destructive work (mirror deletes files in Home Repo)
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R132-01: Given a source holding `package.json`, `package-lock.json`, `mutation.workflow.json`, `stryker.config.mjs`, `stryker-config.json`, `node_modules/@stryker-mutator/core/index.js`, `reports/mutation/stryker.log`, `.stryker-tmp/run.js`, and `tests/unit/a.test.mjs` at repo root and nested under `language-addons/` and `.github/tools/`, plus the real `.github/agents/mutation-reviewer.agent.md` and `language-addons/node-esm/stryker-node-esm/SKILL.md`, when `update-home.mjs` runs, then exit is 0, none of the excluded paths exist in the Home Repo, none are counted in `Files:`, `.claude/agents/mutation-reviewer.agent.md` has `model: sonnet` and `effort: medium` with no `Agent default:`/`Agent pin:` notice for `mutation-reviewer`, `.github/agents/mutation-reviewer.agent.md` matches the source byte-for-byte, `.workflow-core/language-addons/node-esm/stryker-node-esm/SKILL.md` exists, and `launch.mjs` lists `node-esm` in R39's `available:` warning.
   - R132-02: Given the same source run once with `node_modules/` and `reports/` populated under `language-addons/` and once without them, when `update-home.mjs` runs against two separate Home Repos, then both print the same new workflow version.
