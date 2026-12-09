@@ -2,7 +2,7 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: carry-forward P10
+- Next: plan P10
 - Tests locked: `2e50ef4`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `007c02b`
@@ -47,6 +47,3 @@
 | P11 | Update Script installs only runtime files and rejects package imports | planned | R132, R36 (`third-party-import`) | |
 | P12 | node-esm stack gates Personal.Workflow's own .mjs files | planned | R131, R39 (`available:` list) | |
 | P13 | Tracked Doc tags for READMEs and remove locked prose assertions | planned | R47 (Tracked Doc tags, remove locked prose assertions) | |
-
-## Carry-forward
-- Hold P10 (failing suite): `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/mutation-addon.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` fails 35 tests owned by workflow-core P09 (`[R17-11]`-`[R17-22]`, `[R126-01]`-`[R126-11]`, `[R127-01]`-`[R127-11]`, `[Q-native-logs-off-context]`); clears when workflow-core P09 gates.
