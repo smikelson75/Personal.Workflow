@@ -140,7 +140,7 @@ test('[R45-02] README lists the new stack with a skill row and two not-applicabl
   });
 });
 
-test('[R45-03] three roles write three folders and the mutation skill is found by mutation-addon', () => {
+test('[R45-03] three roles write three folders and the mutation skill conforms to the Mutation Contract', () => {
   withSource((dir) => {
     const res = scaffold(dir, [
       '--id', 'fake-stack',
@@ -152,18 +152,12 @@ test('[R45-03] three roles write three folders and the mutation skill is found b
     const addon = join(dir, 'language-addons', 'fake-stack');
     assert.deepEqual(readdirSync(addon).sort(), ['lintx-fake-stack', 'mutx-fake-stack', 'testx-fake-stack']);
     const mutation = splitLines(read(dir, 'language-addons/fake-stack/mutx-fake-stack/SKILL.md'));
-    assert.ok(mutation.includes('- **Mutation stack:** fake-stack'), mutation.join('\n'));
-    assert.ok(mutation.includes('- **Mutation command:** mutx run --since <phase-base>'), mutation.join('\n'));
-    assert.ok(mutation.join('\n').includes('../mutation-testing/protocol.md'), 'protocol link missing');
-
-    cpSync(addon, join(dir, '.github', 'skills'), { recursive: true });
-    const found = spawnSync(
-      process.execPath,
-      [join(dir, '.github/skills/work-planner/scripts/mutation-addon.mjs'), 'fake-stack'],
-      { cwd: dir, encoding: 'utf8' },
-    );
-    assert.equal(found.status, 0, found.stdout + found.stderr);
-    assert.equal(found.stdout.trim(), 'mutation: mutx run --since <phase-base>');
+    const text = mutation.join('\n');
+    assert.equal(mutation.filter((l) => l === '- **Mutation stack:** fake-stack').length, 1, text);
+    assert.ok(!mutation.some((l) => l.startsWith('- **Mutation command:**')), text);
+    assert.ok(!text.includes('protocol.md'), 'mutation SKILL.md mentions protocol.md');
+    assert.ok(!text.includes('.github/skills/'), 'mutation SKILL.md names a .github/skills/ path');
+    assert.ok(existsSync(join(addon, 'mutx-fake-stack', 'scripts', 'mutation-gate.mjs')), 'gate script missing');
   });
 });
 
