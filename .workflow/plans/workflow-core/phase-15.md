@@ -61,7 +61,7 @@
 - **Goal:** `.github/skills/pull-work/SKILL.md` integrates `doc-refresh.mjs` into `## Branch Landing` and `## Commits` so stale `Tracked Doc` sections are refreshed once before `Branch Landing` is presented.
 - **Depends on:** S01
 - **Tier:** junior - mirrors P12's `## Branch Landing` and `## Commits` edits in `pull-work/SKILL.md`
-- **Review:** none
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R140-09: Given `.github/skills/pull-work/SKILL.md`, when `## Branch Landing` and `## Commits` are inspected, then `## Branch Landing` runs `node .github/skills/pull-work/scripts/doc-refresh.mjs list` and `node .github/skills/pull-work/scripts/doc-refresh.mjs commit` after `land.mjs status` exits 0 and before presenting `Branch Landing`, includes `Tracked Docs:` in the summary, handles exit 3 (`refresh-gate-failed` / rerun `Gate` and `Triage`) and exit 5 (`hook-rejected` / `--subject` retry once), and `## Commits` lists `docs(<slug>): refresh tracked docs` and `docs: refresh tracked docs`.
 - **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p15-s02.test.mjs`

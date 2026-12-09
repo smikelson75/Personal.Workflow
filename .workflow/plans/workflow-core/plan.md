@@ -2,7 +2,7 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: P15 S02
+- Next: gate P15
 - Tests locked: `97941fc`
 - Oracle: `.github/tools/workflow-core/tests`
 - Reconciled: `78a79f2c6feee095a1c7e478e766f00ba99e4cbd`
@@ -64,7 +64,7 @@
 | P12 | Branch Landing, ref-sync, and main..HEAD diff scoping | completed | R134 (pre-landing sync), R23 (Branch Landing), R92 (Branch Landing), R93 (Branch Landing routing), R135, R136 (`Reconciled: M`), R137, Q-checkpoint-cost (Branch Landing), Q-clean-plan-closing-overhead (Branch Landing), Q-zero-manual-branch-or-ref-cleanup | [phase-12](phase-12.md) |
 | P13 | Tracked Docs and machine-read Oracles | completed | R139, R100 (checked files, `Tracked Doc` tags, prose assertions retired) | [phase-13](phase-13.md) |
 | P14 | `/behavior-spec` places work in existing Products | completed | R138, Q-no-routine-product-detours | [phase-14](phase-14.md) |
-| P15 | Tracked Doc refresh before Branch Landing | in progress | R140, Q-tag-scoped-doc-refresh | [phase-15](phase-15.md) |
+| P15 | Tracked Doc refresh before Branch Landing | gating | R140, Q-tag-scoped-doc-refresh | [phase-15](phase-15.md) |
 | P16 | `/retire-product` blast-radius plan | planned | R141, R143 (target-activity stop), Q-no-everyday-cost-for-retire-product, Q-read-only-blast-radius | |
 | P17 | `/retire-product` edits, verification, and landing | planned | R142, R143, R23 (`/retire-product` Branch Landing), R133 (`retire-branch` stop), Q-clean-handoff (`/retire-product`) | |
 | P18 | Workflow Core names no mutation tool | planned | R126 (zero tool names under `.github/`; waits on `home-repo-workflow` rewriting `[R45-03]`) | |
@@ -74,7 +74,7 @@
 | # | Slice | Status |
 |---|-------|--------|
 | S01 | doc-refresh.mjs discovers tagged docs, commits rewrites, and checks non-doc paths | completed |
-| S02 | `/pull-work` runs Tracked Doc refresh once before Branch Landing | ready |
+| S02 | `/pull-work` runs Tracked Doc refresh once before Branch Landing | completed |
 
 ## Carry-forward
 - P09 -> P18: delete `.github/skills/work-planner/scripts/mutation-addon.mjs` and `tests/mutation-addon.test.mjs`, remove the tool names from `.github/skills/onboard-project/SKILL.md` and `.github/skills/onboard-project/references/ONBOARDING-HANDOFF.md`, and add the R126 scenario that `.github/**` holds 0 tool names; needs `home-repo-workflow` to rewrite locked `[R45-03]` first
