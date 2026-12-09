@@ -2,7 +2,7 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: P15 S01
+- Next: P15 S02
 - Tests locked: `97941fc`
 - Oracle: `.github/tools/workflow-core/tests`
 - Reconciled: `78a79f2c6feee095a1c7e478e766f00ba99e4cbd`
@@ -73,7 +73,7 @@
 
 | # | Slice | Status |
 |---|-------|--------|
-| S01 | doc-refresh.mjs discovers tagged docs, commits rewrites, and checks non-doc paths | ready |
+| S01 | doc-refresh.mjs discovers tagged docs, commits rewrites, and checks non-doc paths | completed |
 | S02 | `/pull-work` runs Tracked Doc refresh once before Branch Landing | ready |
 
 ## Carry-forward

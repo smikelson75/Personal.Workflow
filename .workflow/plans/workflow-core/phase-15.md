@@ -27,7 +27,7 @@
 - **Goal:** `node .github/skills/pull-work/scripts/doc-refresh.mjs` lists only tagged docs for the modified (or given) `Product` slugs, commits rewrites in one conventional commit, detects non-doc changes that require a `Gate` rerun, and rolls back staging on hook rejection.
 - **Depends on:** none
 - **Tier:** senior - creates a new CLI/library script with git staging/commit, hook-rejection rollback, and non-doc Gate safeguard
-- **Review:** required - performs git commit/reset operations, creates a shared script reused by P17, and no mutation gate
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R140-01: Given a `Working Branch` modifying `workflow-core` where `README.md` carries `<!-- tracked-doc: workflow-core, home-repo-workflow -->` and `docs/workflow-process.md` has no tag line, when `node D list` runs, then it exits 0 printing only `README.md`; given a `Working Branch` modifying `calc` with no doc tagged `calc`, when `node D list` runs, then it exits 0 printing `Tracked Docs: none tagged for calc`.
   - R140-02: Given explicit slugs `alpha beta` where `docs/guide.md` carries `<!-- tracked-doc: beta -->` and `README.md` has no tag line, when `node D list alpha beta` runs, then it exits 0 printing only `docs/guide.md`.
