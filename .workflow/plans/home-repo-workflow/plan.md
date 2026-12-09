@@ -2,7 +2,7 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: gate P10
+- Next: review P10
 - Tests locked: `860e996`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `007c02b`
