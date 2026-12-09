@@ -1,0 +1,680 @@
+// Read-only blast-radius planner for /retire-product: validates preconditions, sorts R#s/suites/docs, and scans leftover references.
+import { spawnSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { posix, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { listExistingSpecs, SLUG_RE } from '../../behavior-spec/scripts/placement.mjs';
+import { BranchStop, candidates, changedPaths, checkHead, folderLines, git } from '../../pull-work/scripts/branch.mjs';
+import { findTagged, TAG_RE } from '../../pull-work/scripts/tracked-docs.mjs';
+
+export const USAGE = 'Usage: /retire-product <slug> [into <target>[, <target>...]]';
+
+export class UsageError extends Error {
+  constructor(message = USAGE) {
+    super(message);
+    this.code = 2;
+  }
+}
+
+const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+function readIfExists(path) {
+  return existsSync(path) ? readFileSync(path, 'utf8') : null;
+}
+
+function backticked(text) {
+  return [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+}
+
+function normalizeOraclePath(p) {
+  return p.replace(/\/+$/, '');
+}
+
+function coversPath(parent, child) {
+  return child === parent || child.startsWith(`${parent}/`);
+}
+
+function parseOverrideExpr(expr, targets) {
+  const m = /^\s*(.+?)\s*->\s*(drop|keep|move\s+(\S+))\s*$/i.exec(expr);
+  if (!m) throw new UsageError();
+  const item = m[1].trim();
+  if (!item) throw new UsageError();
+  const action = m[2].toLowerCase();
+  if (action === 'drop' || action === 'keep') {
+    return { item, action, target: null };
+  }
+  const target = m[3];
+  if (!SLUG_RE.test(target) || !targets.includes(target)) {
+    throw new UsageError();
+  }
+  return { item, action: 'move', target };
+}
+
+export function parseArgs(argv) {
+  if (!Array.isArray(argv) || argv.length < 2 || argv[0] !== 'plan') {
+    throw new UsageError();
+  }
+
+  let json = false;
+  const rawOverrides = [];
+  const positionals = [];
+
+  for (let i = 1; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--json') {
+      json = true;
+    } else if (arg === '--override') {
+      if (i + 1 >= argv.length) throw new UsageError();
+      rawOverrides.push(argv[++i]);
+    } else if (arg.startsWith('--override=')) {
+      rawOverrides.push(arg.slice('--override='.length));
+    } else if (arg.startsWith('-')) {
+      throw new UsageError();
+    } else {
+      positionals.push(arg);
+    }
+  }
+
+  if (positionals.length === 0) throw new UsageError();
+  const slug = positionals[0];
+  if (!SLUG_RE.test(slug)) throw new UsageError();
+
+  let targets = [];
+  if (positionals.length > 1) {
+    if (positionals[1] !== 'into' || positionals.length === 2) {
+      throw new UsageError();
+    }
+    const rawTargetStr = positionals.slice(2).join(' ');
+    const parts = rawTargetStr.split(',').map((s) => s.trim());
+    if (parts.some((p) => !SLUG_RE.test(p))) {
+      throw new UsageError();
+    }
+    targets = [...new Set(parts)];
+  }
+
+  const overrides = rawOverrides.map((expr) => parseOverrideExpr(expr, targets));
+  return { slug, targets, overrides, json };
+}
+
+function parsePlanPhases(planText) {
+  if (!planText) return [];
+  const lines = planText.split(/\r?\n/);
+  let inPhases = false;
+  const rows = [];
+  for (const line of lines) {
+    if (/^## Phases\s*$/.test(line)) {
+      inPhases = true;
+      continue;
+    }
+    if (inPhases && /^## /.test(line)) break;
+    if (!inPhases) continue;
+    if (!line.trim().startsWith('|')) continue;
+    const cells = line.split('|').map((c) => c.trim());
+    // cells: ['', '#', 'Phase', 'Status', 'Covers', 'Detail', '']
+    if (cells.length < 5) continue;
+    const id = cells[1];
+    const phase = cells[2];
+    const status = cells[3];
+    if (!id || id === '#' || /^-+$/.test(id)) continue;
+    rows.push({ id, phase, status });
+  }
+  return rows;
+}
+
+function readNextLine(planText) {
+  if (!planText) return null;
+  const line = planText.split(/\r?\n/).find((l) => /^- Next:/.test(l));
+  return line ? line.replace(/^- /, '').trim() : null;
+}
+
+function readCarryForwardCount(planText) {
+  if (!planText) return 0;
+  const lines = planText.split(/\r?\n/);
+  let inSection = false;
+  let count = 0;
+  for (const line of lines) {
+    if (/^## Carry-forward\s*$/.test(line)) {
+      inSection = true;
+      continue;
+    }
+    if (inSection && /^## /.test(line)) break;
+    if (inSection && /^- /.test(line)) count++;
+  }
+  return count;
+}
+
+export function checkPreconditions({ slug, targets }) {
+  let branch;
+  try {
+    branch = checkHead('retire-product', slug);
+  } catch (err) {
+    if (err instanceof BranchStop) {
+      const first = err.lines[0] ?? '';
+      let code = 'branch-stop';
+      if (first.startsWith('Detached HEAD')) code = 'detached-head';
+      else if (first.startsWith("Branch 'main' not found")) code = 'missing-main';
+      else if (first.startsWith('Merge in progress')) code = 'merge-in-progress';
+      throw new BranchStop([`${code}: ${first}`, ...err.lines.slice(1)]);
+    }
+    throw err;
+  }
+
+  if (branch !== 'main' && branch !== `workflow/retire-${slug}`) {
+    throw new BranchStop([
+      `not-on-main: On branch '${branch}'; /retire-product requires 'main' (or 'workflow/retire-${slug}').`,
+    ]);
+  }
+
+  const changed = changedPaths();
+  if (changed.length > 0) {
+    throw new BranchStop([
+      'dirty-tree: Uncommitted changes stop /retire-product:',
+      ...folderLines(changed),
+      'Commit or stash changes, then rerun /retire-product.',
+    ]);
+  }
+
+  if (targets.includes(slug)) {
+    throw new BranchStop([`self-target: Outgoing Product '${slug}' cannot also be a resting target.`]);
+  }
+
+  const existing = listExistingSpecs();
+  const existingLabel = existing.length > 0 ? existing.join(', ') : '(none)';
+  for (const s of [slug, ...targets]) {
+    if (!existing.includes(s)) {
+      throw new BranchStop([`unknown-product: Unknown Product '${s}'. Existing Products: ${existingLabel}.`]);
+    }
+  }
+
+  const reconcileScript = fileURLToPath(new URL('../../pull-work/scripts/reconcile-check.mjs', import.meta.url));
+  for (const target of targets) {
+    const planText = readIfExists(`.workflow/plans/${target}/plan.md`);
+    const active = parsePlanPhases(planText).find((r) => /^(?:in progress|gating)$/i.test(r.status));
+    if (active) {
+      const nextLine = readNextLine(planText) ?? 'Next: (none)';
+      throw new BranchStop([
+        `target-mid-phase: Target '${target}' has Phase ${active.id} (${active.status}) — ${nextLine}.`,
+      ]);
+    }
+
+    const rec = spawnSync(process.execPath, [reconcileScript, 'status', target], { encoding: 'utf8' });
+    if (rec.status !== 0 || rec.stdout.trim() !== 'unchanged') {
+      throw new BranchStop([
+        `target-unreconciled: Target '${target}' has spec changes since Reconciled. Run /work-planner ${target} first.`,
+      ]);
+    }
+  }
+
+  return { branch, existing };
+}
+
+function parseRequirements(specText) {
+  if (!specText) return [];
+  const lines = specText.split(/\r?\n/);
+  const reqs = [];
+  let current = null;
+  for (const line of lines) {
+    const m = /^### (R\d+)\s*-\s*(.+?)\s*$/.exec(line);
+    if (m) {
+      if (current) reqs.push(current);
+      current = { id: m[1], title: m[2], bodyLines: [] };
+      continue;
+    }
+    if (/^## /.test(line)) {
+      if (current) {
+        reqs.push(current);
+        current = null;
+      }
+      continue;
+    }
+    if (current) current.bodyLines.push(line);
+  }
+  if (current) reqs.push(current);
+  return reqs.map((r) => {
+    const body = r.bodyLines.join('\n');
+    const tokens = [...new Set(backticked(body))];
+    return { id: r.id, title: r.title, body, tokens };
+  });
+}
+
+function isHumanFacingProse(token) {
+  if (!token.endsWith('.md')) return false;
+  if (token.startsWith('.github/skills/') || token.startsWith('.workflow/')) return false;
+  return token.startsWith('docs/') || posix.basename(token) === 'README.md';
+}
+
+function isMachineOrCommand(token) {
+  if (token.startsWith('.github/') || token.startsWith('.workflow/') || token.startsWith('language-addons/')) {
+    return true;
+  }
+  if (/\.(?:mjs|js|ts|json|ps1|sh)$/i.test(token)) return true;
+  if (/^\/[a-z][a-z0-9-]*$/i.test(token)) return true;
+  return false;
+}
+
+function classifyRequirements(slug, targets) {
+  const outgoingText = readIfExists(`.workflow/specs/${slug}-spec.md`) ?? '';
+  const reqs = parseRequirements(outgoingText);
+  const targetTokens = new Map(
+    targets.map((t) => [t, new Set(backticked(readIfExists(`.workflow/specs/${t}-spec.md`) ?? ''))]),
+  );
+
+  return reqs.map((req) => {
+    const hasHumanProse = req.tokens.some(isHumanFacingProse);
+    const hasMachine = req.tokens.some(isMachineOrCommand) || /(?:^|\s)\/[a-z][a-z0-9-]*/i.test(req.body);
+    if (hasHumanProse && !hasMachine) {
+      return { id: req.id, title: req.title, action: 'drop', target: null };
+    }
+    if (targets.length === 0) {
+      return { id: req.id, title: req.title, action: 'drop', target: null };
+    }
+    let bestTarget = targets[0];
+    let bestScore = -1;
+    for (const t of targets) {
+      const tSet = targetTokens.get(t);
+      let score = 0;
+      for (const tok of req.tokens) {
+        if (tSet.has(tok)) score++;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestTarget = t;
+      }
+    }
+    return { id: req.id, title: req.title, action: 'move', target: bestTarget };
+  });
+}
+
+function readAllOracles() {
+  const map = new Map();
+  if (!existsSync('.workflow/plans')) return map;
+  for (const entry of readdirSync('.workflow/plans', { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const planText = readIfExists(`.workflow/plans/${entry.name}/plan.md`);
+    if (!planText) continue;
+    const paths = [];
+    for (const line of planText.split(/\r?\n/)) {
+      if (!/^- Oracle:/.test(line)) continue;
+      for (const p of backticked(line)) {
+        const norm = normalizeOraclePath(p);
+        if (norm) paths.push(norm);
+      }
+    }
+    map.set(entry.name, [...new Set(paths)]);
+  }
+  return map;
+}
+
+function listTrackedFiles() {
+  const res = git(['ls-files', '-z']);
+  if (res.status !== 0) throw new Error(`git ls-files failed: ${res.stderr.trim()}`);
+  return res.stdout.split('\0').filter((s) => s !== '');
+}
+
+function computeTargetTestDir(target, targetOracles, trackedFiles) {
+  const base = targetOracles[0] ?? `tests/${target}`;
+  const acceptanceDir = `${base}/acceptance`;
+  const hasAcceptance = trackedFiles.some((f) => f.startsWith(`${acceptanceDir}/`));
+  return hasAcceptance ? acceptanceDir : base;
+}
+
+function computeSuiteDest(target, slug, suitePath, targetTestDirs) {
+  const dir = targetTestDirs.get(target) ?? `tests/${target}`;
+  return `${dir}/${slug}-${posix.basename(suitePath)}`;
+}
+
+function classifyOraclesAndSuites(slug, targets, requirements, allOracles, trackedFiles, targetTestDirs) {
+  const outgoingOracles = allOracles.get(slug) ?? [];
+  const otherOracles = [...allOracles.entries()]
+    .filter(([p]) => p !== slug)
+    .sort((a, b) => byText(a[0], b[0]));
+
+  const reqActionById = new Map(requirements.map((r) => [r.id, r]));
+  const locked = [];
+  const lockedSet = new Set();
+  const suites = [];
+
+  const findLocker = (path) => {
+    for (const [otherSlug, paths] of otherOracles) {
+      if (paths.some((op) => coversPath(op, path))) return otherSlug;
+    }
+    return null;
+  };
+
+  for (const oraclePath of outgoingOracles) {
+    const trackedUnder = trackedFiles.filter((f) => coversPath(oraclePath, f));
+    const wholeLocker = findLocker(oraclePath);
+    if (wholeLocker) {
+      if (!lockedSet.has(oraclePath)) {
+        lockedSet.add(oraclePath);
+        locked.push({ path: oraclePath, lockedBy: wholeLocker });
+      }
+      continue;
+    }
+
+    for (const file of trackedUnder) {
+      const fileLocker = findLocker(file);
+      if (fileLocker) {
+        if (!lockedSet.has(file)) {
+          lockedSet.add(file);
+          locked.push({ path: file, lockedBy: fileLocker });
+        }
+        continue;
+      }
+
+      const content = readIfExists(file) ?? '';
+      const matchedReqIds = [...new Set([...content.matchAll(/\bR(\d+)-\d+\b/g)].map((m) => `R${m[1]}`))];
+      const moveCounts = new Map();
+      for (const reqId of matchedReqIds) {
+        const req = reqActionById.get(reqId);
+        if (req && req.action === 'move' && req.target) {
+          moveCounts.set(req.target, (moveCounts.get(req.target) ?? 0) + 1);
+        }
+      }
+
+      if (moveCounts.size > 0 && targets.length > 0) {
+        let bestTarget = null;
+        let bestCount = -1;
+        for (const t of targets) {
+          const count = moveCounts.get(t) ?? 0;
+          if (count > bestCount && count > 0) {
+            bestCount = count;
+            bestTarget = t;
+          }
+        }
+        suites.push({
+          path: file,
+          oraclePath,
+          action: 'move',
+          target: bestTarget,
+          destPath: computeSuiteDest(bestTarget, slug, file, targetTestDirs),
+        });
+      } else {
+        suites.push({
+          path: file,
+          oraclePath,
+          action: 'drop',
+          target: null,
+          destPath: null,
+        });
+      }
+    }
+  }
+
+  return { outgoingOracles, locked, suites };
+}
+
+function classifyTrackedDocs(slug, targets) {
+  const docs = findTagged([slug]);
+  return docs.map((d) => {
+    const oldSlugs = d.slugs.split(', ');
+    const replaced = [];
+    for (const s of oldSlugs) {
+      if (s === slug) {
+        for (const t of targets) {
+          if (!replaced.includes(t)) replaced.push(t);
+        }
+      } else if (!replaced.includes(s)) {
+        replaced.push(s);
+      }
+    }
+    return { path: d.path, oldSlugs, newSlugs: replaced };
+  });
+}
+
+function collectUnfinishedWork(slug) {
+  const items = [];
+  const planText = readIfExists(`.workflow/plans/${slug}/plan.md`);
+  if (planText) {
+    const nextLine = readNextLine(planText);
+    if (nextLine && nextLine !== 'Next: done') {
+      items.push(nextLine);
+    }
+    for (const row of parsePlanPhases(planText)) {
+      if (/^(?:in progress|gating)$/i.test(row.status)) {
+        items.push(`Active phase: ${row.id} (${row.status})`);
+      }
+    }
+    const carryCount = readCarryForwardCount(planText);
+    if (carryCount > 0) {
+      items.push(`Carry-forward: ${carryCount} hold${carryCount === 1 ? '' : 's'}`);
+    }
+  }
+  const branches = candidates(slug).filter((b) => b !== `workflow/retire-${slug}`);
+  if (branches.length > 0) {
+    items.push(`Unlanded branches: ${branches.join(', ')}`);
+  }
+  return items;
+}
+
+function scanLeftoverReferences({ slug, outgoingOracles, suites, keepDocs, allOracles }) {
+  const needles = [...new Set([slug, `${slug}-spec.md`, `.workflow/plans/${slug}`, ...outgoingOracles])].filter(Boolean);
+  if (needles.length === 0) return [];
+
+  const grepArgs = ['grep', '-n', '-I', '-F'];
+  for (const n of needles) grepArgs.push('-e', n);
+  const res = git(grepArgs);
+  if (res.status === 1) return [];
+  if (res.status !== 0) throw new Error(`git grep failed: ${res.stderr.trim()}`);
+
+  const keepDocPaths = new Set(keepDocs.map((d) => d.path));
+  const excludedExact = new Set([
+    `.workflow/specs/${slug}-spec.md`,
+    ...suites.map((s) => s.path),
+  ]);
+  const otherOraclePaths = [...allOracles.entries()]
+    .filter(([p]) => p !== slug)
+    .flatMap(([, paths]) => paths);
+
+  const byFile = new Map();
+  for (const raw of res.stdout.split('\n')) {
+    const row = raw.replace(/\r$/, '');
+    if (!row) continue;
+    const m = /^(.*?):(\d+):(.*)$/.exec(row);
+    if (!m) continue;
+    const [, filePath, lineStr, lineText] = m;
+    const lineNum = Number(lineStr);
+
+    if (filePath.startsWith('.workflow/sessions/')) continue;
+    if (filePath.startsWith(`.workflow/plans/${slug}/`)) continue;
+    if (excludedExact.has(filePath)) continue;
+    if (keepDocPaths.has(filePath) && TAG_RE.test(lineText.trim())) continue;
+
+    if (!byFile.has(filePath)) byFile.set(filePath, new Set());
+    byFile.get(filePath).add(lineNum);
+  }
+
+  const isReport = (filePath) =>
+    filePath.startsWith('.workflow/adr/') ||
+    filePath.startsWith('.workflow/incubations/') ||
+    filePath.startsWith('docs/research/') ||
+    otherOraclePaths.some((op) => coversPath(op, filePath));
+
+  return [...byFile.keys()].sort(byText).map((filePath) => ({
+    path: filePath,
+    lines: [...byFile.get(filePath)].sort((a, b) => a - b),
+    kind: isReport(filePath) ? 'report' : 'sweep',
+  }));
+}
+
+export function buildPlan({ slug, targets = [] }) {
+  const allOracles = readAllOracles();
+  const trackedFiles = listTrackedFiles();
+  const targetTestDirs = new Map(
+    targets.map((t) => [t, computeTargetTestDir(t, allOracles.get(t) ?? [], trackedFiles)]),
+  );
+
+  const requirements = classifyRequirements(slug, targets);
+  const { outgoingOracles, locked, suites } = classifyOraclesAndSuites(
+    slug,
+    targets,
+    requirements,
+    allOracles,
+    trackedFiles,
+    targetTestDirs,
+  );
+  const keepDocs = classifyTrackedDocs(slug, targets);
+  const unfinishedWork = collectUnfinishedWork(slug);
+  const planFileCount = trackedFiles.filter((f) => f.startsWith(`.workflow/plans/${slug}/`)).length;
+  const leftoverReferences = scanLeftoverReferences({
+    slug,
+    outgoingOracles,
+    suites,
+    keepDocs,
+    allOracles,
+  });
+
+  return {
+    slug,
+    targets,
+    branch: `workflow/retire-${slug}`,
+    planFileCount,
+    outgoingOracles,
+    requirements,
+    suites,
+    keepDocs,
+    lockedOracles: locked,
+    unfinishedWork,
+    leftoverReferences,
+    _targetTestDirs: Object.fromEntries(targetTestDirs),
+  };
+}
+
+export function applyOverrides(plan, overrides) {
+  if (!overrides || overrides.length === 0) return plan;
+  const targetTestDirs = new Map(Object.entries(plan._targetTestDirs ?? {}));
+
+  for (const ov of overrides) {
+    if (/^R\d+$/.test(ov.item)) {
+      const req = plan.requirements.find((r) => r.id === ov.item);
+      if (!req) throw new UsageError();
+      req.action = ov.action;
+      req.target = ov.action === 'move' ? ov.target : null;
+    } else {
+      const doc = plan.keepDocs.find((d) => d.path === ov.item);
+      if (doc && ov.action === 'keep') {
+        continue;
+      }
+      const suite = plan.suites.find((s) => s.path === ov.item);
+      if (!suite) throw new UsageError();
+      suite.action = ov.action;
+      suite.target = ov.action === 'move' ? ov.target : null;
+      suite.destPath =
+        ov.action === 'move' ? computeSuiteDest(ov.target, plan.slug, suite.path, targetTestDirs) : null;
+    }
+  }
+  return plan;
+}
+
+function droppedOracleEntries(plan) {
+  const out = [];
+  const lockedPaths = new Set(plan.lockedOracles.map((l) => l.path));
+  for (const oraclePath of plan.outgoingOracles) {
+    if (lockedPaths.has(oraclePath)) continue;
+    const under = plan.suites.filter((s) => s.oraclePath === oraclePath);
+    if (under.length === 0) continue;
+    const hasLockedChild = plan.lockedOracles.some((l) => coversPath(oraclePath, l.path));
+    const allDropped = under.every((s) => s.action === 'drop');
+    if (allDropped && !hasLockedChild) {
+      out.push(oraclePath);
+    } else {
+      for (const s of under) {
+        if (s.action === 'drop') out.push(s.path);
+      }
+    }
+  }
+  return out;
+}
+
+export function formatPlan(plan) {
+  const lines = [];
+  if (plan.targets.length > 0) {
+    lines.push(`Retire ${plan.slug} into ${plan.targets.join(', ')}`);
+  } else {
+    lines.push(`Retire ${plan.slug} (no resting target)`);
+  }
+  lines.push(`Working Branch: ${plan.branch}`);
+  lines.push('');
+
+  lines.push('Move:');
+  const moveRows = [];
+  for (const r of plan.requirements) {
+    if (r.action === 'move') moveRows.push(`- ${r.id} - ${r.title} -> ${r.target}`);
+  }
+  for (const s of plan.suites) {
+    if (s.action === 'move') moveRows.push(`- ${s.path} -> ${s.target} ${s.destPath}`);
+  }
+  lines.push(...(moveRows.length > 0 ? moveRows : ['- none']));
+  lines.push('');
+
+  lines.push('Keep:');
+  const keepRows = [];
+  for (const r of plan.requirements) {
+    if (r.action === 'keep') keepRows.push(`- ${r.id} - ${r.title}`);
+  }
+  for (const s of plan.suites) {
+    if (s.action === 'keep') keepRows.push(`- ${s.path}`);
+  }
+  for (const d of plan.keepDocs) {
+    if (d.newSlugs.length === 0) {
+      keepRows.push(`- ${d.path}: tag removed`);
+    } else {
+      keepRows.push(`- ${d.path}: tag ${d.oldSlugs.join(', ')} -> ${d.newSlugs.join(', ')}`);
+    }
+  }
+  for (const l of plan.lockedOracles) {
+    keepRows.push(`- ${l.path}: locked by ${l.lockedBy}`);
+  }
+  lines.push(...(keepRows.length > 0 ? keepRows : ['- none']));
+  lines.push('');
+
+  lines.push('Drop:');
+  lines.push(`- .workflow/specs/${plan.slug}-spec.md`);
+  lines.push(`- .workflow/plans/${plan.slug}/ (${plan.planFileCount} ${plan.planFileCount === 1 ? 'file' : 'files'})`);
+  for (const r of plan.requirements) {
+    if (r.action === 'drop') lines.push(`- ${r.id} - ${r.title}`);
+  }
+  for (const p of droppedOracleEntries(plan)) {
+    lines.push(`- ${p}`);
+  }
+  lines.push('');
+
+  lines.push('Unfinished work:');
+  lines.push(...(plan.unfinishedWork.length > 0 ? plan.unfinishedWork.map((u) => `- ${u}`) : ['- none']));
+  lines.push('');
+
+  lines.push('Leftover references:');
+  if (plan.leftoverReferences.length === 0) {
+    lines.push('- none');
+  } else {
+    for (const ref of plan.leftoverReferences) {
+      lines.push(`- ${ref.path} (${ref.lines.length}): lines ${ref.lines.join(', ')} - ${ref.kind}`);
+    }
+  }
+
+  return `${lines.join('\n')}\n`;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    const parsed = parseArgs(process.argv.slice(2));
+    checkPreconditions(parsed);
+    const plan = applyOverrides(buildPlan(parsed), parsed.overrides);
+    if (parsed.json) {
+      process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
+    } else {
+      process.stdout.write(formatPlan(plan));
+    }
+  } catch (err) {
+    if (err instanceof UsageError) {
+      process.stderr.write(`${err.message}\n`);
+      process.exitCode = err.code;
+    } else if (err instanceof BranchStop) {
+      process.stdout.write(`${err.lines.join('\n')}\n`);
+      process.exitCode = err.code;
+    } else {
+      process.stderr.write(`${err.message}\n`);
+      process.exitCode = 1;
+    }
+  }
+}
