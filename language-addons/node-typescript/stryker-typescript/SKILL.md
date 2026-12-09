@@ -111,7 +111,7 @@ Stryker bands: `high` and above is high, `low` to below `high` is medium, below 
 Run the gate script from the repository root. Do not report a score the script did not print as `complete`.
 
 ```text
-node .github/skills/stryker-typescript/scripts/mutation-gate.mjs --since <phase-start-ref> [--unit tests/unit] [--config stryker.config.json]
+node <this skill folder>/scripts/mutation-gate.mjs --config stryker.config.json --unit tests/unit --since <phase-start-ref>
 ```
 
 The script deletes the old JSON report, runs Stryker, saves the full log to `reports/mutation/stryker.log`, and applies the protocol's Run Completeness rules to `reports/mutation/mutation.json`:
