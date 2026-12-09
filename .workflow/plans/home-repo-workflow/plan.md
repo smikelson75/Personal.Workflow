@@ -2,8 +2,8 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: phase review P11
-- Tests locked: `860e996`
+- Next: P11 S01
+- Tests locked: `e39ebed`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `007c02b`
 - Reconciled: `ea322d2f1cc746968d014c9d3f8dcc228e13f070`
@@ -44,7 +44,7 @@
 | P08 | R43 roster names junior-engineer and senior-engineer | completed | R43 (roster change; restores R43-03) | [phase-08](phase-08.md) |
 | P09 | Restore [R42-05] fixture and [R47-03] wf short command | completed | R42, R47 (restores R42-05, R47-03) | [phase-09](phase-09.md) |
 | P10 | Stryker add-ons and /addon-author implement the Mutation Contract; protocol.md retired | completed | R130, R45 (mutation role), R38 (self-contained add-ons) | [phase-10](phase-10.md) |
-| P11 | Update Script installs only runtime files and rejects package imports | planned | R132, R36 (`third-party-import`) | [phase-11](phase-11.md) |
+| P11 | Update Script installs only runtime files and rejects package imports | in progress | R132, R36 (`third-party-import`) | [phase-11](phase-11.md) |
 | P12 | node-esm stack gates Personal.Workflow's own .mjs files | planned | R131, R39 (`available:` list) | |
 | P13 | Tracked Doc tags for READMEs and remove locked prose assertions | planned | R47 (Tracked Doc tags, remove locked prose assertions) | |
 
@@ -52,5 +52,5 @@
 
 | # | Slice | Status |
 |---|-------|--------|
-| S01 | Exclude dev setup from Home Repo installs | planned |
-| S02 | Reject third-party package imports in installed .mjs files | planned |
+| S01 | Exclude dev setup from Home Repo installs | ready |
+| S02 | Reject third-party package imports in installed .mjs files | ready |
