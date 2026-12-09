@@ -2,7 +2,7 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: gate P10
+- Next: review P10
 - Review pending: S08, S09
 - Tests locked: `860e996`
 - Oracle: `tests/home-repo-workflow`
