@@ -2,8 +2,8 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: phase review P10
-- Tests locked: `2e50ef4`
+- Next: P10 S03
+- Tests locked: `860e996`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `007c02b`
 - Reconciled: `ea322d2f1cc746968d014c9d3f8dcc228e13f070`
@@ -43,7 +43,19 @@
 | P07 | Count skill-reviewer among the installed agents | completed | R43 (restores R43-03) | [phase-07](phase-07.md) |
 | P08 | R43 roster names junior-engineer and senior-engineer | completed | R43 (roster change; restores R43-03) | [phase-08](phase-08.md) |
 | P09 | Restore [R42-05] fixture and [R47-03] wf short command | completed | R42, R47 (restores R42-05, R47-03) | [phase-09](phase-09.md) |
-| P10 | Stryker add-ons and /addon-author implement the Mutation Contract; protocol.md retired | planned | R130, R45 (mutation role), R38 (self-contained add-ons) | [phase-10](phase-10.md) |
+| P10 | Stryker add-ons and /addon-author implement the Mutation Contract; protocol.md retired | in progress | R130, R45 (mutation role), R38 (self-contained add-ons) | [phase-10](phase-10.md) |
 | P11 | Update Script installs only runtime files and rejects package imports | planned | R132, R36 (`third-party-import`) | |
 | P12 | node-esm stack gates Personal.Workflow's own .mjs files | planned | R131, R39 (`available:` list) | |
 | P13 | Tracked Doc tags for READMEs and remove locked prose assertions | planned | R47 (Tracked Doc tags, remove locked prose assertions) | |
+
+## P10 slices
+
+| # | Slice | Status |
+|---|-------|--------|
+| S01 | Rewrite [R45-03] for a contract-conforming mutation role | completed |
+| S02 | Rewrite [R38-16] so no shared mutation-testing folder ships | completed |
+| S03 | stryker-javascript gate script implements the Mutation Contract | ready |
+| S04 | stryker-typescript gate script implements the Mutation Contract | ready |
+| S05 | stryker-dotnet gate script implements the Mutation Contract | ready |
+| S06 | Retire language-addons/mutation-testing | ready |
+| S07 | /addon-author scaffolds a contract-conforming mutation add-on | ready |
