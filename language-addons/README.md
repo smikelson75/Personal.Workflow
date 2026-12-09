@@ -33,16 +33,6 @@ For end-to-end setup and a complete worked example in each language, see the wal
 | [vitest-typescript](./node-typescript/vitest-typescript/SKILL.md) | Sets up Vitest for TypeScript with `tsc` type-checking wired into Harness/Gate lines and black-box tests against `dist/`. | `vitest.config.ts`, `vitest.unit.config.ts`, `tests/` layout |
 | [stryker-typescript](./node-typescript/stryker-typescript/SKILL.md) | Configures and runs StrykerJS with the Vitest runner and TypeScript checker against unit tests only. | `stryker.config.json`, Phase Gate mutation step |
 
-## Shared Mutation Testing Protocol
-
-All three Stryker add-ons follow [mutation-testing/protocol.md](./mutation-testing/protocol.md). When copying a Stryker add-on into a target repository, copy `mutation-testing/protocol.md` alongside it (to `.github/skills/mutation-testing/protocol.md`) so the relative protocol link resolves.
-
-Core rules shared across stacks:
-
-- Run mutation testing once per Phase at the Gate, scoped to changes since Phase start.
-- Use **unit tests only** to kill mutants; never widen scope to integration or acceptance tests.
-- First run is measure-only; enable a blocking `break` threshold only after the initial survivor backlog is triaged and cleared.
-
 ## Recommended Models
 
 Code-style and test-harness add-ons mostly apply deterministic baselines and verify commands, so a mid-tier model at `low` effort is fast and reliable. Mutation-testing add-ons require reading survivor reports and distinguishing real test gaps from equivalent mutants, so they benefit from `medium` effort.

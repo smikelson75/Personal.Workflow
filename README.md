@@ -201,7 +201,7 @@ Every skill below lists recommended models from **Anthropic**, **OpenAI**, and *
 
 ### Language Add-on Skills
 
-See [`language-addons/README.md`](./language-addons/README.md) for stack details, outputs, and the shared mutation-testing protocol.
+See [`language-addons/README.md`](./language-addons/README.md) for stack details and outputs.
 
 | Skill | Stack | Anthropic | OpenAI | Google | Default Effort | Raise Effort When |
 | --- | --- | --- | --- | --- | --- | --- |
