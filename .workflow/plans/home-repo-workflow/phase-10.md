@@ -183,3 +183,35 @@
 - **Do not:** edit `tests/home-repo-workflow/**`; change the code-style or test-harness role output or any failure category.
 - **Done when:** `node --test --test-reporter=tap --test-name-pattern="R45-(0[1-9]|1[0-3])\]" --test-skip-pattern="{regression-exclude}" "tests/home-repo-workflow/*.test.mjs"` exits 0; 13 target tests run (Windows)
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts.
+
+## S08 - Normalize --unit path in stryker-javascript and stryker-typescript gate scripts
+
+- **Kind:** fix
+- **Goal:** `--unit ./tests/unit` (or any relative form) normalizes to repo-relative POSIX without leading `./` or trailing `/` so valid unit tests are not misclassified as non-unit tests.
+- **Depends on:** none
+- **Tier:** junior - one-line normalization in two identical places
+- **Review:** required - review-driven fix card
+- **Restores:** `review - unitSuite() in stryker-javascript and stryker-typescript leaves leading ./ intact while rel() strips it, causing --unit ./tests/unit to fail with non-unit tests ran against mutants`
+- **Files:** edit `language-addons/node-javascript/stryker-javascript/scripts/mutation-gate.mjs`; edit `language-addons/node-typescript/stryker-typescript/scripts/mutation-gate.mjs`
+- **Patterns:** `language-addons/node-javascript/stryker-javascript/scripts/mutation-gate.mjs:15 - unitSuite() helper`; `language-addons/node-javascript/stryker-javascript/scripts/mutation-gate.mjs:52 - rel(p) using posix(relative(cwd, resolve(cwd, p)))`
+- **Decisions:**
+  - In both files, normalize `opts.unit` with `rel(opts.unit)` (or `posix(relative(cwd, resolve(cwd, opts.unit))).replace(/\/+$/, '')`) inside `unitSuite()`.
+- **Do not:** edit `tests/home-repo-workflow/**`; import any package.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="comma-separated Mutation stack aliases match any listed stack|all three Stryker language add-ons are discovered by mutation-addon\.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/mutation-addon.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts.
+
+## S09 - Handle root-level .csproj in stryker-dotnet --since scope
+
+- **Kind:** fix
+- **Goal:** When `config.project` resolves to the repository root (`projectDir === cwd`), `--since` matches changed `.cs` files without requiring a leading `/`.
+- **Depends on:** none
+- **Tier:** junior - small conditional fix in one file
+- **Review:** required - review-driven fix card
+- **Restores:** `review - when projectDir === cwd in stryker-dotnet, projPrefix is "/" so f.startsWith(projPrefix) is false for every changed .cs file and --since silently exits 0 with files: []`
+- **Files:** edit `language-addons/csharp/stryker-dotnet/scripts/mutation-gate.mjs`
+- **Patterns:** `language-addons/csharp/stryker-dotnet/scripts/mutation-gate.mjs:94 - projPrefix and uniqueChanged filter`
+- **Decisions:**
+  - Compute `const relProj = posix(relative(cwd, projectDir)).replace(/\/+$/, '');` and only apply the `projPrefix` (`${relProj}/`) when `relProj !== ''`; when `relProj === ''`, filter `uniqueChanged` directly with `inScope(f)` just like the `else` branch.
+- **Do not:** edit `tests/home-repo-workflow/**`; import any package.
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="comma-separated Mutation stack aliases match any listed stack|all three Stryker language add-ons are discovered by mutation-addon\.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/mutation-addon.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts.

@@ -2,7 +2,8 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: review P10
+- Next: gate P10
+- Review pending: S08, S09
 - Tests locked: `860e996`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `007c02b`
@@ -59,3 +60,5 @@
 | S05 | stryker-dotnet gate script implements the Mutation Contract | completed |
 | S06 | Retire language-addons/mutation-testing | completed |
 | S07 | /addon-author scaffolds a contract-conforming mutation add-on | completed |
+| S08 | Normalize --unit path in stryker-javascript and stryker-typescript gate scripts | completed |
+| S09 | Handle root-level .csproj in stryker-dotnet --since scope | completed |

@@ -95,10 +95,18 @@ if (opts.since) {
     (f) => existsSync(join(cwd, f)) && f.endsWith('.cs'),
   );
   if (projectDir) {
-    const projPrefix = `${posix(relative(cwd, projectDir)).replace(/\/+$/, '')}/`;
-    const matched = uniqueChanged.filter((f) => f.startsWith(projPrefix) && inScope(f.slice(projPrefix.length))).sort();
-    requestedRepoRel = matched;
-    requested = matched.map((f) => f.slice(projPrefix.length));
+    const relProj = posix(relative(cwd, projectDir)).replace(/\/+$/, '');
+    if (relProj !== '') {
+      const projPrefix = `${relProj}/`;
+      const matched = uniqueChanged
+        .filter((f) => f.startsWith(projPrefix) && inScope(f.slice(projPrefix.length)))
+        .sort();
+      requestedRepoRel = matched;
+      requested = matched.map((f) => f.slice(projPrefix.length));
+    } else {
+      requestedRepoRel = uniqueChanged.filter((f) => inScope(f)).sort();
+      requested = requestedRepoRel;
+    }
   } else {
     requestedRepoRel = uniqueChanged.filter((f) => inScope(f)).sort();
     requested = requestedRepoRel;
