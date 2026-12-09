@@ -1,12 +1,12 @@
 # Behavior Spec - Workflow Core
 
 ## Sources
-- Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`), `context-2026-12-06-0922.md` (R17 amend, R126-R129; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-07-2004.md` (R23 amend, R133-R137; builds on `context-2026-12-06-0922.md`)
+- Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`), `context-2026-12-06-0922.md` (R17 amend, R126-R129; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-07-2004.md` (R23 amend, R133-R137; builds on `context-2026-12-06-0922.md`), `context-2026-12-08-1611.md` (R100 amend, R138-R143; builds on `context-2026-12-07-2004.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`)
 - Language: `.workflow/language.md`
 - Companion specs: [workflow-check-spec.md](workflow-check-spec.md) holds R2, R11, and R18 from the same Session; [home-repo-workflow-spec.md](home-repo-workflow-spec.md) holds the Update Script, agent pins, the `Stack:` statement (R38), and the mutation `Language Add-ons` that implement the `Mutation Contract` (R45, R130-R132); [glossary-alignment-spec.md](glossary-alignment-spec.md) holds Glossary input contracts.
 
 ## Target Outcome
-- once v1 is done, brain-storm -> behavior-spec -> `/work-planner` -> `/pull-work` reaches `done` with every stage starting from a clean working tree, keeps active `Phase` work off `main` on a plain Git `Working Branch` across both `Harness`es and coupled `Product`s (landing on `main` only after all modified `Product`s are green and the Developer approves `Branch Landing`), stops only at Checkpoints, takes in spec changes and defect reports without hand edits, stops preventable upstream leaks before they reach `## Carry-forward`, verifies every `code-review` finding via a concrete failing input and 3-step proof ladder, and reaches `done` only when every spec rule has a passing acceptance test in each capability it governs and `## Carry-forward` is empty (with `work-planner` as its sole clearer). Mutation gating is tool-blind, diffs against `main` (`main..HEAD`) on a `Working Branch`, and runs the same in Home and copy layouts; surviving mutants are fixed inside `/pull-work` by unit-suite-only `fix` Cards. Planning and execution run in separate Conversations, and Cards are coded by the cheapest Tier that can do them.
+- once v1 is done, brain-storm -> behavior-spec -> `/work-planner` -> `/pull-work` reaches `done` with every stage starting from a clean working tree, keeps active `Phase` work off `main` on a plain Git `Working Branch` across both `Harness`es and coupled `Product`s (landing on `main` only after all modified `Product`s are green and the Developer approves `Branch Landing`), stops only at Checkpoints, takes in spec changes and defect reports without hand edits, stops preventable upstream leaks before they reach `## Carry-forward`, verifies every `code-review` finding via a concrete failing input and 3-step proof ladder, and reaches `done` only when every spec rule has a passing acceptance test in each capability it governs and `## Carry-forward` is empty (with `work-planner` as its sole clearer). Mutation gating is tool-blind, diffs against `main` (`main..HEAD`) on a `Working Branch`, and runs the same in Home and copy layouts; surviving mutants are fixed inside `/pull-work` by unit-suite-only `fix` Cards. Planning and execution run in separate Conversations, and Cards are coded by the cheapest Tier that can do them. Routine spec work routes into existing `Product`s and only a second-or-later new `Product` stops for the Developer; locked `Oracle`s hold only machine- and agent-read files while human-facing `Tracked Doc`s refresh once before `Branch Landing`; and `/retire-product` folds or drops a `Product` on a `Working Branch` with no tombstones.
 
 ## Requirements
 
@@ -162,7 +162,7 @@
 
 ### R23 - A Checkpoint is one bundled question
 - Rules:
-  - Checkpoints are: `Setup-Card Approval` in Plan mode, `Phase Review`, and an `ADR candidate` raised by `Revise` when no `Phase Review` follows (all three in `/work-planner`, or `Setup-Card Approval` in the `planner` agent), plus `Branch Landing` in `/pull-work` when all modified `Product`s on the `Working Branch` are green (R135). Each runs as one bundled question under `.github/user-interaction.md`.
+  - Checkpoints are: `Setup-Card Approval` in Plan mode, `Phase Review`, and an `ADR candidate` raised by `Revise` when no `Phase Review` follows (all three in `/work-planner`, or `Setup-Card Approval` in the `planner` agent), plus `Branch Landing` in `/pull-work` when all modified `Product`s on the `Working Branch` are green (R135) or in `/retire-product` when its pre-landing checks pass (R143). Each runs as one bundled question under `.github/user-interaction.md`.
   - `.github/user-interaction.md` and the workflow skills carry no conflicting rule stating that Phase completion is always a question-free stop; Phase completion stops without a question only when a sibling `Product` modified on the `Working Branch` is still mid-`Phase` (R135).
   - For planning Checkpoints (`Setup-Card Approval`, `Phase Review`, `Revise` `ADR candidate`), a Checkpoint presents every item at once, each with a label (card ID such as `S03`, ADR candidate such as `A1`, not-expressible scenario by its scenario ID), then asks one question: approve all, or name items.
   - Approve all -> every item is approved and the run continues with no further question.
@@ -170,7 +170,7 @@
   - A change agreed for a named item that alters another item's tests or Decisions adds that item to the discussion.
   - For `Branch Landing` (R135), the Checkpoint presents the landing summary at once and asks one question with two choices: `approve` or `hold`.
 - Failure:
-  - `.github/user-interaction.md`, `/work-planner`, or `/pull-work` omits `Branch Landing` from the Checkpoint list or keeps a blanket question-free Phase completion stop rule -> violates R23.
+  - `.github/user-interaction.md`, `/work-planner`, `/pull-work`, or `/retire-product` omits `Branch Landing` from the Checkpoint list or keeps a blanket question-free Phase completion stop rule -> violates R23.
 - Examples:
   - Given a Phase Review with S01-S04 and A1, when the Developer answers "approve", then exactly one question was asked and S01-S04 are `ready`.
   - Given the same Checkpoint, when the Developer answers "S03", then S01, S02, S04, and A1 are approved and the next message is one question about S03 only.
@@ -295,18 +295,23 @@
   - Given `senior-engineer` also stops on S03, when `/pull-work` stops, then S03 is `blocked` with a diagnosis, `Next: blocked S03`, `src/` equals its content before S03's Dispatch, the tree is clean, and the last line is `Continue: run /work-planner calc in a fresh Conversation.` (failure).
   - Given `senior-engineer` stops on S05 because `npm` cannot reach the registry, when `/pull-work` stops, then the brief names the network failure and S05 is `blocked` (failure).
 
-### R100 - Live docs and suites match the split
+### R100 - Workflow Core stays free of stale terms; human-facing docs are `Tracked Doc`s
 - Rules:
-  - Live docs are `.github/**`, `language-addons/**`, root `README.md`, `docs/walkthrough-*.md`, and `.workflow/language.md`. Sessions, completed phase files, `docs/research/`, and acceptance suites are not live docs.
-  - In live docs, the whole word `coder` occurs 0 times, and `delegate` occurs as a Tier value (backticked, or after `Tier:`) only on a line that also names `junior` (R97's former-value statement).
-  - `.github/agents/` has `junior-engineer.agent.md` and `senior-engineer.agent.md` and no `coder.agent.md`; `.github/agents/README.md` lists both with their Tier and job.
+  - Checked files are `.github/skills/**`, `.github/agents/*.agent.md`, and `.github/skills/work-planner/references/PHASE-FORMAT.md`. In them, the whole word `coder` occurs 0 times, and `delegate` occurs as a Tier value (backticked, or after `Tier:`) only on a line that also names `junior` (R97's former-value statement).
+  - `.github/agents/` has `junior-engineer.agent.md` and `senior-engineer.agent.md` and no `coder.agent.md`.
   - The phase format's Tier line lists `junior`, `senior`, and `main`.
   - `pull-work` names `/work-planner` as the next command for planning and never instructs loading `work-planner`; `work-planner` names `/pull-work` as the next command once `Next` is executable.
-  - Locked scenarios whose expectation names `coder`, `delegate`, `/pull-work [<slug>] bug: <description>`, or `pull-work` loading `work-planner` are rewritten through `test-fix` Cards with `Scope: assertion` approved at Phase Review; scenario IDs stay.
-  - The full acceptance suite passes.
+  - `README.md`, `docs/walkthrough-node.md`, `docs/walkthrough-typescript.md`, `docs/walkthrough-csharp.md`, `.github/agents/README.md`, and every `docs/phase-gate/*.md` are `Tracked Doc`s whose tag line (R139) names `workflow-core`.
+  - `workflow-core`'s locked suites contain 0 assertions that read any of those `Tracked Doc`s. A locked scenario that only asserted on them is removed, and a mixed scenario keeps its other assertions under the same scenario ID. Both changes go through `test-fix` Cards with `Scope: assertion`, approved at Phase Review.
+  - The full `workflow-core` acceptance suite passes.
+- Failure:
+  - a checked file still names `coder`, or uses `delegate` as a Tier value without naming `junior` -> R100 fails; the locked suite reports the file.
+  - a listed doc has no tag line naming `workflow-core`, or a `workflow-core` locked suite still reads it -> R100 fails.
 - Examples:
-  - Given `docs/walkthrough-node.md` still says `the coder agent`, when live docs are searched, then R100 fails (failure).
-  - Given `.github/skills/work-planner/SKILL.md` says "it delegates bulk reading", when searched, then it passes (`delegate` is not a Tier value there).
+  - Given `.github/skills/pull-work/SKILL.md` says `the coder agent`, when the `workflow-core` suite runs, then R100 fails naming that file (failure).
+  - Given `.github/skills/work-planner/SKILL.md` says "it delegates bulk reading", when the suite runs, then it passes (`delegate` is not a Tier value there).
+  - Given `docs/walkthrough-node.md` still says `the coder agent` and carries `<!-- tracked-doc: workflow-core -->`, when the `workflow-core` suite runs, then it passes, and the next `Branch Landing` that modifies `workflow-core` checks that doc for staleness (R140).
+  - Given `docs/phase-gate/05-review.md` has no tag line, when the `workflow-core` suite runs, then R100 fails naming that file (failure).
 
 ### R101 - Seamless transition
 - Rules:
@@ -676,8 +681,181 @@
   - Given `workflow/calc-p02` edits `src/helper.mjs` (`Review: none`) and `src/parser.mjs` (`Review: required`), when `/pull-work calc` runs `Review`, then `code-review` receives `git diff main..HEAD -- src/parser.mjs` and does not receive `src/helper.mjs` (failure boundary: `Files` filter preserved).
   - Given an in-flight `plan.md` carrying `- Phase base: abc1234`, when `/work-planner` or `/pull-work` runs on a `Working Branch`, then it runs with zero manual edits and diffs against `main` instead of `abc1234`.
 
+### R138 - `/behavior-spec` routes routine work into existing `Product`s and stops only for a second-or-later new `Product`
+- Rules:
+  - Target `Product` of a run: the `<slug>` argument; else the existing spec whose `## Sources` lists a Session in the newest Session's `Builds on:` ancestry; else the existing artifact-naming rule (product name in `.workflow/language.md`, then the Session Chain).
+  - **Existing `Product`** (`.workflow/specs/<slug>-spec.md` exists): no `Product` question. The exit brief's first line is `Placement: <slug> (existing Product) - <R# list>`.
+  - **First `Product`** (`.workflow/specs/` is absent or holds 0 `*-spec.md` files): no stop. The first brief line is `Placement: <slug> (first Product) - <R# list>`.
+  - **New `Product`** (the target spec is absent and at least 1 other `*-spec.md` exists): this applies when the skill derives the slug, when the Developer names it (`/behavior-spec <new-slug>`), or when a multi-product `amend` tags it. After input validation and the sibling touchpoint grep (R117), and before drafting or writing, `/behavior-spec` stops and asks one question that shows:
+    - `New Product proposed: <slug> (<R# list>)`
+    - `- Interface: <the independent live Product Interface the R#s introduce, or none found>`
+    - `- Coupling: <existing-slug>: <n> shared touchpoints (<touchpoint>, ...)` on one line per existing `Product` with at least 1 hit, or `- Coupling: none`
+    - `- Fold-into alternative: <existing-slug> - <one-line reason>` (the existing `Product` with the most shared touchpoints)
+    - `- Recommendation: create <slug>` or `fold into <existing-slug>`, with a one-line reason. The recommendation is `fold into` whenever `Interface` is `none found`.
+    - choices: `create <slug>`, `fold into <existing-slug>` (any existing `Product`), or `stop`.
+  - The Developer's final call is never overruled:
+    - `create` -> the new spec is written, and the placement line reads `(new Product)`.
+    - `fold into <x>` -> the R#s are specified into `<x>-spec.md`, and the placement line reads `<x> (existing Product)`.
+    - `stop` -> nothing is written.
+  - Discussion before the final call follows `.github/user-interaction.md`.
+- Failure:
+  - `stop`, or a non-interactive run -> ends as `new-product-declined`; nothing is written or committed; the working tree is unchanged.
+  - `fold into` names a `Product` with no spec -> the answer is rejected with `Unknown Product <x>: choose create <slug>, fold into <existing-slug>, or stop.`, and the question is asked again; nothing is written.
+- Examples:
+  - Given 6 existing specs and a Session whose R100 and R138-R143 are tagged `workflow-core`, when `/behavior-spec workflow-core` runs, then it asks 0 `Product` questions and the brief starts with `Placement: workflow-core (existing Product) - R100, R138-R143`.
+  - Given a repository with no `.workflow/specs/`, when `/behavior-spec calc` runs, then it asks no `Product` question and writes `.workflow/specs/calc-spec.md`.
+  - Given `workflow-core-spec.md` exists and `doc-refresh-spec.md` does not, when the Developer runs `/behavior-spec doc-refresh`, then it stops before drafting, prints the `New Product proposed: doc-refresh` block, and asks for `create doc-refresh`, `fold into <existing-slug>`, or `stop`.
+  - Given that stop, when the Developer answers `stop`, then no file is written and `git status --porcelain` is unchanged (failure).
+  - Given that stop recommends `fold into workflow-core`, when the Developer answers `create doc-refresh`, then `doc-refresh-spec.md` is written and the brief starts with `Placement: doc-refresh (new Product)`.
+
+### R139 - Locked `Oracle`s hold only machine- and agent-read files; `Tracked Doc`s carry one hidden tag line
+- Data:
+  - Tag line: `<!-- tracked-doc: <slug>[, <slug>...] -->` alone on its own line. It is a CommonMark HTML comment, so it does not show when rendered. Slugs are existing `Product` slugs, separated by `, `, and each slug appears once. A file has at most 1 tag line; a doc owned by several `Product`s lists every slug on that one line.
+  - Human-facing prose doc: a Markdown file written for the Developer that no program and no agent reads as instructions. Examples: `README.md` files, `docs/**/*.md`, and `.github/agents/README.md`.
+  - Machine- and agent-read files: `SKILL.md`, `*.agent.md`, skill `references/**`, `.github/user-interaction.md`, `.workflow/**`, scripts, configuration, and test files.
+- Rules:
+  - `/work-planner` writes no Card whose `Acceptance tests` read the prose of a human-facing doc, and no `Oracle:` line names a human-facing doc. `test-author` writes no assertion that reads that prose.
+  - When a requirement's Accept names a human-facing doc, the Card makes the doc a `Tracked Doc`: it adds the tag line, or adds its slug to the existing tag line. An acceptance test may read only that tag line, never the doc's prose.
+  - Adding a slug keeps the other slugs on the same line and never adds a second tag line.
+  - No file under `.workflow/` lists `Tracked Doc` paths. `Tracked Doc`s are found only by the tag grep (R140).
+- Failure:
+  - a drafted Card or test reads human-facing prose -> it is not presented at Phase Review; `/work-planner` redrafts it as a tag-line check before the Checkpoint.
+  - a file with 2 or more tag lines -> R139 fails for that file.
+- Examples:
+  - Given R47's Accept names `README.md`, when `/work-planner home-repo-workflow` plans it, then the Card's acceptance test checks only that `README.md`'s tag line names `home-repo-workflow`, and no assertion reads `README.md` prose.
+  - Given `README.md` carries `<!-- tracked-doc: workflow-core -->`, when a `skill-review` Card tags it, then `README.md` has exactly one tag line, `<!-- tracked-doc: workflow-core, skill-review -->`.
+  - Given a drafted Card asserting that `docs/walkthrough-node.md` contains `/pull-work`, when `/work-planner` prepares Phase Review, then that assertion is not presented (failure).
+
+### R140 - `/pull-work` refreshes stale `Tracked Doc` sections once before `Branch Landing`
+- Rules:
+  - When every modified `Product` on the `Working Branch` is green and `Branch Landing` is about to be presented (after R135's pre-Checkpoint `main` sync and re-verification), `/pull-work` runs the refresh once for that presentation.
+  - Discovery: it greps tracked `*.md` files for tag lines that name at least 1 modified `Product` slug. Only those matched docs are opened; a file with no matching tag line is never read.
+  - A section is the text from one heading to the next heading of the same or higher level. A section is stale when it states a command, argument, file path, Glossary term, step, or behavior that the modified `Product`s' `main..HEAD` diff added, changed, or removed. Only stale sections are rewritten. Every other section and the tag line keep their exact content.
+  - All rewrites go into one commit on the `Working Branch`: `docs(<slug>): refresh tracked docs` (1 modified `Product`) or `docs: refresh tracked docs` (2 or more). With 0 stale sections, no commit is made.
+  - Safeguard: when the refresh commit changes only matched docs, `Gate` and `Review` do not rerun. When it changes any other path, `Gate` reruns for every modified `Product` before `Branch Landing` is presented.
+  - The `Branch Landing` summary has one `Tracked Docs:` line:
+    - `Tracked Docs: refreshed <path>, ...; unchanged <path>, ...` when matched docs exist.
+    - `Tracked Docs: none tagged for <slug>, ...` when none match.
+  - Re-offering `Branch Landing` after `hold` runs the refresh again. With no new branch changes, it finds 0 stale sections and makes 0 commits.
+  - `/retire-product`'s `Branch Landing` (R143) runs the same refresh, using its resting target `Product`s as the modified `Product`s.
+- Failure:
+  - the refresh commit changed a non-doc path, and the `Gate` rerun fails -> landing is withheld as `refresh-gate-failed`; `main` is unchanged; the `Working Branch` stays open; normal `Triage` follows.
+  - a commit hook rejects the refresh commit -> the skill fixes its own message and retries at most once. Otherwise it stops as `hook-rejected`, with the rewrites left on disk and `Branch Landing` not presented.
+- Examples:
+  - Given `workflow/workflow-core-p13` removes `/pull-work bug:`, and `README.md` (tag `workflow-core, home-repo-workflow`) still documents it under `## Commands` while `## Setup` is accurate, when `/pull-work workflow-core` prepares `Branch Landing`, then only `## Commands` is rewritten in one `docs(workflow-core): refresh tracked docs` commit, `Gate` does not rerun, and the summary shows `Tracked Docs: refreshed README.md`.
+  - Given `docs/workflow-process.md` has no tag line, when the refresh runs, then that file is not read or changed.
+  - Given the refresh commit also changed `.github/skills/pull-work/SKILL.md`, when `/pull-work` prepares `Branch Landing`, then `Gate` reruns first, and a failing `Gate` withholds landing (failure).
+  - Given `Branch Landing` was held after a refresh, when `/pull-work` re-offers it with no new branch commits, then it makes 0 refresh commits.
+
+### R141 - `/retire-product` shows a blast-radius plan and changes nothing before approval
+- Data:
+  - Arguments: `/retire-product <slug>` (retire, with 0 resting targets) or `/retire-product <slug> into <target>[, <target>...]` (fold, with 1 or more resting targets). Every slug names an existing `Product` (its spec exists).
+  - `Working Branch` name: `workflow/retire-<slug>`.
+  - Blast-radius plan, printed in this order, with an empty group printed as `- none`:
+    - `Retire <slug> into <t1>, <t2>`, or `Retire <slug> (no resting target)`
+    - `Working Branch: workflow/retire-<slug>`
+    - `Move:` one row per item: `- R<n> - <title> -> <target>` or `- <suite path> -> <target> <new path>`
+    - `Keep:` one row per item: `- <doc path>: tag <old slugs> -> <new slugs>`, `- <doc path>: tag removed`, or `- <path>: locked by <slug>`
+    - `Drop:` the outgoing spec, `.workflow/plans/<slug>/ (<n> files)`, and every dropped `R<n> - <title>` and suite path
+    - `Unfinished work:` the outgoing `Next` line, each `in progress` or `gating` Phase, the number of `## Carry-forward` holds, and each unlanded `workflow/<slug>-*` branch
+    - `Leftover references:` one row per file: `- <path> (<n>): lines <a>, <b>, ... - sweep` or `- report`
+- Rules:
+  - On demand: it loads only when `/retire-product` is invoked. No other skill, agent, or `.github/user-interaction.md` instructs loading or running it. It runs the same in `Claude Code` and `Copilot CLI`, in Home and copy layouts.
+  - Preconditions are checked before the plan is built (failures below), including R143's target-activity stop.
+  - Default sort:
+    - An `R#` section governing machine- or agent-read files (R139) -> Move to the listed target whose spec shares the most touchpoints. Ties go to the first target listed. With 0 targets, it goes to Drop.
+    - An `R#` governing only human-facing prose docs -> Drop.
+    - A suite follows the `R#` whose scenarios it holds. A suite holding scenarios of both a Move `R#` and a Drop `R#` is moved.
+    - The outgoing spec and `Plan` folder are always Drop.
+    - A `Tracked Doc` whose tag names the outgoing slug -> Keep. The outgoing slug is replaced by the resting targets (no duplicates). When no slug remains, the tag line is removed.
+    - An outgoing `Oracle` path that also sits inside another `Product`'s `Oracle` -> `Keep: <path>: locked by <slug>`. It is never deleted or moved.
+  - Leftover references: tracked files outside `.workflow/sessions/` and outside Drop rows are grepped for the outgoing slug, `<slug>-spec.md`, `.workflow/plans/<slug>`, and each outgoing `Oracle` path.
+    - `report` rows: files under `.workflow/adr/`, `.workflow/incubations/`, `docs/research/`, and files locked by another `Product`.
+    - `sweep` rows: all other files.
+  - Approval is one question: `approve`, `cancel`, or name rows to change (`<row> -> move <target>`, `-> keep`, or `-> drop`). Each change reprints the plan and asks again. The loop ends on `approve` or `cancel`.
+  - Before `approve`: 0 files change, no branch is created, and `HEAD` does not move.
+- Failure:
+  - no argument or a malformed one -> prints `Usage: /retire-product <slug> [into <target>[, <target>...]]` (`usage`); nothing changes.
+  - an outgoing or target slug with no spec -> `unknown-product`, naming the slug and listing the existing `Product`s; nothing changes.
+  - the outgoing slug also listed as a target -> `self-target`; nothing changes.
+  - dirty working tree -> `dirty-tree`, listing uncommitted files grouped by folder; nothing changes.
+  - `HEAD` on a branch other than `main` or `workflow/retire-<slug>` -> `not-on-main`; nothing changes.
+  - detached `HEAD`, missing `main`, or a merge in progress -> `detached-head`, `missing-main`, or `merge-in-progress` (R133, R134); nothing changes.
+  - a target whose `reconcile-check` is not `unchanged` -> `target-unreconciled`; prints `/work-planner <target>` to run first; nothing changes.
+  - `cancel`, or a non-interactive run -> `retire-cancelled`; nothing changes.
+- Examples:
+  - Given clean `main`, when `/retire-product glossary-alignment into workflow-core` runs, then it prints the plan. The plan has Move rows to `workflow-core` for `glossary-alignment`'s machine- and agent-read `R#`s, Drop rows for `.workflow/specs/glossary-alignment-spec.md` and `.workflow/plans/glossary-alignment/`, and a `sweep` row for `.workflow/specs/workflow-core-spec.md` (its companion-spec line). It then asks one question, and `git status --porcelain`, `HEAD`, and the branch list are unchanged.
+  - Given `docs/walkthrough-node.md` is tagged `calc-repl-walkthroughs, workflow-core`, when `/retire-product calc-repl-walkthroughs` runs, then the plan shows `Retire calc-repl-walkthroughs (no resting target)`, `Move: - none`, `Keep: - docs/walkthrough-node.md: tag calc-repl-walkthroughs, workflow-core -> workflow-core`, and Drop rows for its spec, `Plan` folder, and `tests/acceptance`.
+  - Given `/retire-product calc-repl-walkthroughs into calc-repl-walkthroughs`, when it runs, then it stops as `self-target` and nothing changes (failure).
+  - Given `main` with an uncommitted `notes.txt`, when `/retire-product calc-repl-walkthroughs` runs, then it stops listing `notes.txt` before printing any plan (failure).
+  - Given the printed plan, when the Developer answers `cancel`, then no branch exists and the working tree is unchanged (failure).
+
+### R142 - Approved `/retire-product` works on a `Working Branch` with no tombstones
+- Rules:
+  - After `approve`, in one pass:
+    1. Cut `workflow/retire-<slug>` off clean `main`.
+    2. Move rules: each moved `R#` section goes into its target spec in ascending `R#` order among the existing sections, with the same ID and title. Quality Threshold, External Constraint, `Left To Planning`, and `Assumptions` lines that cite only moved `R#`s move with it. The target's `## Sources` gains the outgoing `Product`'s Session files. No line names the outgoing `Product` as an origin ("from", "inherited", "formerly", or similar).
+    3. Move suites: each moved suite file moves to its new path inside a target `Oracle`. The target `Plan`'s `Oracle:` line gains that path unless an existing path already covers it. Files already in a target `Oracle` are never edited.
+    4. Each target `Plan`'s `Reconciled:` line is set so that `reconcile-check status <target>` reports `unchanged` on the `Working Branch`. `Tests locked:` lines are not changed before `Branch Landing`.
+    5. Drop: the outgoing spec, `.workflow/plans/<slug>/`, and Drop suites are deleted. No tombstone is added anywhere in `.workflow/`: no stub file, no retired-`Product` line, and no Glossary entry. `.workflow/sessions/` is unchanged.
+    6. Keep: tag lines are rewritten as planned.
+    7. Sweep: each `sweep` reference is rewritten to its target equivalent or removed. `report` references stay unchanged and are repeated in the brief.
+    8. One commit on the `Working Branch`: `refactor: retire <slug>` (0 targets) or `refactor: fold <slug> into <t1>, <t2>`.
+  - Lock scope: for every `Product` other than the outgoing one, edits to files tracked at its `Tests locked` ref inside its `Oracle` stay denied by the locked-test guard throughout. No such `Oracle:` line loses a path, and the guard hook stays enabled.
+  - `main` is unchanged until `Branch Landing` (R143).
+  - `workflow/retire-*` branches are never `Working Branch` candidates for `/work-planner` or `/pull-work` (R133). When `HEAD` is on `workflow/retire-<slug>`, both commands stop as `retire-branch`, print `Continue: run /retire-product <slug>.`, and change nothing.
+  - Resume: `/retire-product <slug>` with `HEAD` on `workflow/retire-<slug>`, or on clean `main` while that branch exists (it switches, as in R133), finds the retire commit present. It skips the plan and the edits and goes straight to R143 verification.
+- Failure:
+  - a step cannot complete (guard denial, a move onto an existing path, or a denied sweep edit) -> `retire-step-failed`: uncommitted changes are reverted, the `Working Branch` (still with 0 commits) is deleted, `HEAD` returns to `main`, and `main` is unchanged. The brief names the failed step and path.
+  - a commit hook rejects the retire commit -> the skill fixes its own message and retries at most once. Otherwise it reverts as above and stops as `hook-rejected`, showing the hook output.
+- Examples:
+  - Given an approved fold of `glossary-alignment` into `workflow-core`, when the edits finish, then `workflow/retire-glossary-alignment` holds one commit, `refactor: fold glossary-alignment into workflow-core`. `.workflow/specs/glossary-alignment-spec.md` and `.workflow/plans/glossary-alignment/` are absent, the moved `R#` sections are in `workflow-core-spec.md` with no origin note, `reconcile-check status workflow-core` prints `unchanged`, and `main` is at its prior commit.
+  - Given that fold in progress, when any edit to an existing file under `tests/home-repo-workflow/` is attempted, then the guard denies it.
+  - Given a moved suite's new path already exists in the target `Oracle`, when the move runs, then the run stops as `retire-step-failed`, `workflow/retire-glossary-alignment` does not exist, and `HEAD` is on unchanged `main` (failure).
+
+### R143 - `/retire-product` stops on active targets and lands only with green targets and no new sibling failures
+- Rules:
+  - Target-activity stop: when any target `Plan`'s `## Phases` table has a row `in progress` or `gating`, `/retire-product` stops before building the plan. The outgoing `Product` may be in any state; its unfinished work is listed under `Unfinished work:` (R141).
+  - Pre-landing verification on `workflow/retire-<slug>`, after the R142 commit and on every resume:
+    1. If `main` moved ahead, merge `main` (R134). A conflict stops as in R134.
+    2. `workflow-check` reports 0 `error` Findings (`warning` Findings are allowed).
+    3. Every target is green: its full acceptance suite (including moved suites) passes, `reconcile-check` reports `unchanged`, and no Phase is `in progress` or `gating`.
+    4. Untouched siblings are every `Product` other than the outgoing one and the targets. Each sibling's acceptance suite runs at `HEAD` and at the synced `main` commit. A failure is identified by test file path plus test name:
+       - fails at `HEAD` but not at `main` -> new failure
+       - fails at both -> pre-existing hold
+    5. Run the `Tracked Doc` refresh (R140) for the targets.
+  - No mutation run and no `code-review` run as part of this verification.
+  - When every step passes (pre-existing holds allowed), `/retire-product` presents `Branch Landing` (R23) as one bundled Checkpoint. The summary shows:
+    - the branch
+    - the outgoing slug and its targets
+    - Move, Keep, and Drop counts
+    - the `workflow-check` result
+    - each target's green status
+    - `Pre-existing holds: <file> > <test>, ...` or `Pre-existing holds: none`
+    - the `Tracked Docs:` line
+    - the approval actions
+    It asks `approve` or `hold`.
+  - On `approve`, it follows R135's approval steps:
+    - at most 1 post-approval `main` re-sync and re-verification pass
+    - squash-merge `M`, with the R142 commit subject
+    - delete the branch only after `M` succeeds
+    - one ref-sync commit for the target `Plan`s (`docs(<target>): sync plan refs after landing` or `docs: sync plan refs after landing`), skipped when no target `Plan` needs it (always skipped with 0 targets)
+  - On `hold`, or in a non-interactive run: the result is `landing-held`. `main` is unchanged and the branch stays open. A later `/retire-product <slug>` re-verifies and re-offers `Branch Landing`.
+- Failure:
+  - a target with a Phase `in progress` or `gating` -> `target-mid-phase`, naming the target, the Phase, and its `Next` line; nothing changes.
+  - `workflow-check` reports an `error` -> `workflow-check-failed`, showing the error Findings; the branch stays open; `main` is unchanged.
+  - a target suite fails or its spec is unreconciled -> `target-not-green`, listing the failing tests; the branch stays open; `main` is unchanged.
+  - an untouched sibling has a new failure -> `new-sibling-failure`, listing each new failure; `Branch Landing` is not presented; the branch stays open; `main` is unchanged.
+  - `main` moved again after the post-approval pass -> `main-moved-during-landing` (R135).
+- Examples:
+  - Given `workflow-core` has P13 `in progress`, when `/retire-product glossary-alignment into workflow-core` runs, then it stops naming `workflow-core`, P13, and its `Next` line before printing a plan, and nothing changes (failure).
+  - Given `calc-repl-walkthroughs` has `Next: plan P06`, when `/retire-product calc-repl-walkthroughs` prints its plan, then `Unfinished work:` lists `Next: plan P06`, and `approve` still proceeds.
+  - Given a `skill-review` test fails at both synced `main` and `HEAD`, when verification runs, then `Branch Landing` is presented with that test under `Pre-existing holds:`.
+  - Given a `home-repo-workflow` test passes at `main` but fails at `HEAD` after a sweep edit, when verification runs, then `Branch Landing` is not presented, the stop lists that test as `new-sibling-failure`, and the branch stays open (failure).
+  - Given `/retire-product calc-repl-walkthroughs` passes verification, when the Developer answers `approve`, then `main` holds `refactor: retire calc-repl-walkthroughs` with 0 ref-sync commits, `workflow/retire-calc-repl-walkthroughs` is deleted, and `.workflow/specs/` has no `calc-repl-walkthroughs-spec.md`.
+
 ## Quality Thresholds
-- Clean handoff -> given a clean tree at its start, `git status --porcelain` is empty when brain-storm, behavior-spec, the `planner` agent, `/work-planner`, or `/pull-work` stops, except while `/work-planner`'s Phase Review Checkpoint waits with acceptance tests awaiting approval or while `/work-planner` or `/pull-work` stops on an unresolved `main` merge conflict (R134).
+- Clean handoff -> given a clean tree at its start, `git status --porcelain` is empty when brain-storm, behavior-spec, the `planner` agent, `/work-planner`, `/pull-work`, or `/retire-product` stops, except while `/work-planner`'s Phase Review Checkpoint waits with acceptance tests awaiting approval or while `/work-planner`, `/pull-work`, or `/retire-product` stops on an unresolved `main` merge conflict (R134).
 - Checkpoint cost -> a Checkpoint where the Developer names no items (or chooses `approve` / `hold` at `Branch Landing`) costs exactly 1 Developer question.
 - Redirect cost -> a planning-due `/pull-work` with a slug, or with one candidate, ends in 1 turn with 0 questions, 0 commits, and 0 subagent dispatches.
 - No cold start on small work -> a `small`-lane Phase and a `standard`-lane one-line `main` fix are executed with 0 `junior-engineer` or `senior-engineer` dispatches.
@@ -688,6 +866,10 @@
 - Native logs stay off the context -> the gate script's stdout is 1 line; the full native log exists on disk at the result's `log` path after every run that reports one.
 - Bounded mutation repair -> at most 3 fix rounds and 3 `mutation-reviewer` dispatches per Gate run.
 - Zero manual branch or ref cleanup -> across an approved `Working Branch` lifecycle (single- or multi-`Product`, multi-`Conversation`, either `Harness`), 0 Git worktrees are created, 0 manual branch deletions are required after `Branch Landing`, and 0 manual `Tests locked` or `Reconciled` edits are required on `main`.
+- No routine `Product` detours -> a `/behavior-spec` run into an existing `Product` asks 0 `Product` questions and prints exactly 1 `Placement:` line.
+- Tag-scoped doc refresh -> each `Branch Landing` presentation opens 0 Markdown files without a matching tag line and makes at most 1 refresh commit.
+- No everyday cost for `/retire-product` -> 0 other Workflow Core skill, agent, or `.github/user-interaction.md` files instruct loading or running it.
+- Read-only blast radius -> until `approve`, `/retire-product` leaves `git status --porcelain`, `HEAD`, and the local branch list unchanged.
 
 ## External Constraints
 - Session and Glossary formats - owner: brain-storm.
@@ -695,11 +877,15 @@
 - Commit Message Rules - owner: conventional-commit skill.
 - The workflow runs in a git repository; commits are the handoff between stages and between Conversations - Preflight and Commits of both commands.
 - The Workflow Core is copied into target repositories without `AGENTS.md` and must not depend on it - session constraint; `onboard-project` and `agents-md` may name it per R22 but still run without it.
-- No user steps beyond existing Checkpoints (`Setup-Card Approval`, `Phase Review`, `Revise` `ADR candidate`, and `Branch Landing`) - session constraint; the `/work-planner` -> `/pull-work` hand-off is a command, not a Checkpoint. Exceptions settled by `context-2026-12-06-0922.md`: R17's Plan-time mutation question and R129's over-cap question.
+- No user steps beyond existing Checkpoints (`Setup-Card Approval`, `Phase Review`, `Revise` `ADR candidate`, and `Branch Landing`) - session constraint; the `/work-planner` -> `/pull-work` hand-off is a command, not a Checkpoint. Exceptions settled by `context-2026-12-06-0922.md`: R17's Plan-time mutation question and R129's over-cap question. Exceptions settled by `context-2026-12-08-1611.md`: R138's new-`Product` stop and R141's blast-radius approval; `/retire-product` also presents `Branch Landing` (R143).
 - Plain Git branches only (zero Git worktrees), with full parity across `Claude Code` and `Copilot CLI` in Home and copy layouts - `context-2026-12-07-2004.md`.
 - `guard-locked-tests.mjs` and `reconcile-check.mjs` stay untouched; ref-sync on `main` keeps commit refs valid after squash-merge - `context-2026-12-07-2004.md`.
 - Branch trust boundary: never auto-stash, force-push, switch on a dirty tree, auto-resolve merge conflicts, or squash-merge/delete a `Working Branch` without explicit `Developer` approval at `Branch Landing` - `context-2026-12-07-2004.md`.
-- Single-`Product` `amend` on `workflow-core` only; `Language Add-ons` (`home-repo-workflow`) and `docs/walkthrough-*.md` (`calc-repl-walkthroughs`) stay untouched - `context-2026-12-07-2004.md`.
+- `Working Branch` changes (R133-R137) leave `Language Add-ons` (`home-repo-workflow`) untouched - `context-2026-12-07-2004.md`.
+- `Tracked Doc`s are found only by grepping their tag line; `.workflow/` holds no doc lists - `context-2026-12-08-1611.md`.
+- `.workflow/sessions/` is never edited; retirement leaves no tombstones or provenance notes - `context-2026-12-08-1611.md`.
+- Trust boundary: `/behavior-spec` never overrules the Developer's final call on a new `Product`; `/retire-product` edits nothing before approval and never unlocks untouched sibling `Oracle`s; a doc refresh that touches any non-doc file reruns `Gate` - `context-2026-12-08-1611.md`.
+- `Tracked Doc` tag syntax is a CommonMark HTML comment - CommonMark.
 - The `Mutation Contract` fits StrykerJS, Stryker.NET, Gremlins (Go), and `cargo-mutants` (Rust): `diff` optional, one `survived` status allowed when a tool does not split coverage - `context-2026-12-06-0922.md`.
 - The retry and waiver caps live only in Workflow Core; no per-repo override - `context-2026-12-06-0922.md`.
 - Zero runtime dependencies in Workflow Core `.mjs` files and every file copied to a Home Repo - `context-2026-12-06-0922.md`.
@@ -722,6 +908,8 @@
 - The `planner`, `junior-engineer`, `senior-engineer`, `code-review`, and `mutation-reviewer` agents: dispatchable by name in both Harnesses and layouts (with Copilot CLI using its built-in `code-review` per `home-repo-workflow-spec.md` R43).
 - `Mutation Config` (`mutation.workflow.json`): the file format in R126, written by mutation add-ons and by `/work-planner` (`none` only).
 - `Mutation Contract`: the add-on folder shape, gate-script invocation, exit codes, and gate result in R126, implemented by every mutation Language Add-on.
+- `/retire-product <slug> [into <target>[, <target>...]]`: the on-demand command in R141-R143.
+- `Tracked Doc` tag line (`<!-- tracked-doc: <slug>[, <slug>...] -->`): the format in R139, written by every `Product`'s Cards and read by R140's refresh and R141's Keep rows.
 
 ## Left To Planning
 - Location and name of the user-interaction rules file, and how skills refer to it.
@@ -747,8 +935,32 @@
 - Exact SHA length (7-char short vs 40-char full) written to `Tests locked` and `Reconciled` during ref-sync, within `guard-locked-tests.mjs` and `reconcile-check.mjs`'s 7–40 hex pattern.
 - Exact merge commit message when `main` merges cleanly into a `Working Branch` (squashed away at `Branch Landing`), provided it passes repository commit hooks.
 - Exact wording of `Branch Landing`'s summary lines beyond the required fields and `approve` / `hold` choices.
+- How `/pull-work` judges a section stale and rewrites it (agent instruction or script), within R140's rules.
+- How `/retire-product` computes its default Move / Drop sort and touchpoint counts, and where its scripts live in both layouts.
+- Whether `guard-locked-tests.mjs` changes, provided R142's lock scope holds.
+- How the untouched-sibling result at the synced `main` commit is obtained without worktrees or stashing, leaving the working tree clean.
+- How each `Product`'s acceptance suite command is found for R143 (`Language Add-on` harness or `Plan`).
+- Exact wording of the new-`Product` stop and the blast-radius plan beyond the required lines.
 
 ## Assumptions
+- R142: `/work-planner` and `/pull-work` ignore and stop on `workflow/retire-*` branches - otherwise R133's detection (a branch that modifies the target's `plan.md`) would let `/pull-work` offer `Branch Landing` without R143's sibling and `workflow-check` checks, contradicting R143, where `/retire-product` presents its own `Branch Landing`.
+- R142: `/retire-product` edits target `Plan`s' `Oracle:` and `Reconciled:` lines on the `Working Branch`, and sets `Reconciled` so the target stays green - the session's "moves chosen suites into target `Oracle`s" needs the `Oracle:` line, and without a `Reconciled` move `reconcile-check` reports `changed` and R135 holds landing; R135's ref-sync later moves both to `M`.
+- R142: moved suites become new files in the target `Oracle`, files already locked there are never edited, and a step that cannot complete reverts to `main` with no branch left - the guard (`guard-locked-tests.mjs`) denies only edits to files tracked at a lock ref, so this keeps sibling and target locks denied with no guard change and leaves a clean tree.
+- R141, R143: `/retire-product` starts only on clean `main` (or resumes on `workflow/retire-<slug>`), and stops on a target whose spec is unreconciled - starting on another `Working Branch` would mix unrelated work into the squash, and moving `Reconciled` over unreconciled changes would hide them from `/work-planner`.
+- R143: a new sibling failure means a test (file path plus test name) that fails at `HEAD` but not at the synced `main` commit - compares like with like after R134's sync, so failures caused by `main` alone count as pre-existing holds.
+- R143: retirement verification runs no mutation and no `code-review` - retirement moves suites and specs, not product code; sibling and target suites plus `workflow-check` cover the fallout the session names.
+- R141: default sort sends machine- and agent-read `R#`s to Move (by most shared touchpoints) and prose-only `R#`s to Drop; a suite with mixed scenarios moves; a path also locked by another `Product` is kept - follows R139's split and the session's "never unlocks untouched sibling `Oracle`s".
+- R141: approval accepts `approve`, `cancel`, or named row changes, and reprints the plan after each change - mirrors R23's "approve all or name items" so the Developer fixes one row without rerunning.
+- R141: `report`-only references are in `.workflow/adr/`, `.workflow/incubations/`, `docs/research/`, and files locked by other `Product`s - ADRs and incubations are point-in-time records and research notes are not live docs (R100's former live-doc rule), and locked files cannot be edited.
+- R141: a Keep doc whose tag would have no slug left loses its tag line - with 0 resting targets there is no owner to refresh it, and an empty tag line has no meaning.
+- R142: moved `R#` sections keep their IDs, go in ascending `R#` order, and the target's `## Sources` gains the outgoing Session files - "never renumber", and `/behavior-spec` needs the Sessions to amend those `R#`s later; a Sources entry is not a provenance note.
+- R142, R143: commit and squash subjects `refactor: retire <slug>` and `refactor: fold <slug> into <t1>, <t2>` - conventional-commit Message Rules; R135's `feat(<slug>): land PNN` assumes a Phase, and a retirement has none.
+- R138: a new `Product` is detected by an absent target spec while at least 1 other spec exists, and the recommendation is `fold into` whenever no independent live `Product Interface` is found - the amended `Product` Glossary term requires an independent interface.
+- R138: the `Placement:` line is the first line of the exit brief - "one-line placement summary" with no extra question.
+- R139: the tag line is `<!-- tracked-doc: <slugs> -->`, at most 1 per file, and acceptance tests may read only that line - CommonMark comments are hidden when rendered, and one line keeps the grep exact and gives R47, R100, and R144 a shared format.
+- R140: staleness is per section (heading to next same-or-higher heading), measured against the modified `Product`s' `main..HEAD` diff - "refreshes only stale sections" needs a unit, and the branch diff is what changed.
+- R140: refresh commit subjects are `docs(<slug>): refresh tracked docs` / `docs: refresh tracked docs`, and the refresh reruns on each re-offer - conventional-commit rules; a re-offer with no new commits finds nothing stale, so it costs no commit.
+- R100: the stale-term check covers `.github/skills/**`, `.github/agents/*.agent.md`, and `PHASE-FORMAT.md`, and no longer covers `language-addons/**` or `.workflow/language.md` - the session names "skills, agents, and `PHASE-FORMAT.md`"; add-ons belong to `home-repo-workflow`.
 - R133: `Working Branch`es created from `main` use the naming pattern `workflow/<slug>-p<NN>` (lowercase `<slug>` and two-digit Phase number) - gives a distinct `workflow/` namespace for branch detection, names the initiating `Product` and starting Phase, and keeps stale branches from silently colliding with a new Phase.
 - R133: when resuming from `main` with `<slug>`, branch detection matches local `workflow/<slug>` / `workflow/<slug>-*` branches and any local `workflow/*` branch whose `main..branch` diff touches `.workflow/plans/<slug>/plan.md`; without `<slug>`, it considers all local `workflow/*` branches - finds both single-`Product` and coupled multi-`Product` branches without guessing when 2+ match.
 - R133: metadata-only `main` operations (`Reconcile` with no new work, `Carry-forward` clearing/closing on `main` adding no Phase, `Plan` baseline halt before `PNN` starts) and read-only stops stay on `main` without cutting a branch, while an in-flight legacy `Plan` with executable `Next` on `main` is stopped rather than executed on `main` - keeps `main` free of active `Phase` work without creating empty branches.
