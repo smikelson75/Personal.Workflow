@@ -41,7 +41,7 @@ test('[R22-05] both engineer agents have the never-asks line', () => {
 test('[R22-06] engineer agents have the pinned name and first model', () => {
   const expected = [
     [JUNIOR, 'junior-engineer', 'Claude Haiku 5.5 (copilot)'],
-    [SENIOR, 'senior-engineer', 'Claude Sonnet 5.5 (copilot)'],
+    [SENIOR, 'senior-engineer', 'Gemini 4 Hydrogen (copilot)'],
   ];
   for (const [rel, name, model] of expected) {
     const fm = frontMatter(rel);

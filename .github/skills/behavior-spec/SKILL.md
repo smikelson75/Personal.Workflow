@@ -48,6 +48,27 @@ Run after validating inputs and before drafting:
    - If an `R#` change is needed, redirect to `/brain-storm` with a drafted prompt. Write and commit nothing.
    - If the collision sits within settled `R#` boundaries, escalate with a drafted `/behavior-spec <sibling-slug>` prompt for the user to run. Repeat it in the exit brief.
 
+## Product Placement
+
+Run after validating inputs and the sibling touchpoint grep, and before drafting or writing:
+
+1. Run `node .github/skills/behavior-spec/scripts/placement.mjs check [<slug>]`. If `kind` is `unresolved`, derive `<slug>` per `## Artifact Naming` and rerun `check <slug>`.
+2. Act on `kind`:
+   - **Existing Product** (`kind: "existing"`): ask 0 `Product` questions. Draft into `.workflow/specs/<slug>-spec.md` and start the exit brief with `Placement: <slug> (existing Product) - <R# list>`.
+   - **First Product** (`kind: "first"`): no stop and 0 `Product` questions. Write `.workflow/specs/<slug>-spec.md` and start the exit brief with `Placement: <slug> (first Product) - <R# list>`.
+   - **New Product** (`kind: "new"`): applies whether the slug was derived, named on the command line, or tagged in a multi-product `amend`. Before drafting or writing, stop and ask one question (discuss per `.github/user-interaction.md` if needed) showing:
+     - `New Product proposed: <slug> (<R# list>)`
+     - `- Interface: <the independent live Product Interface the R#s introduce, or none found>`
+     - `- Coupling: <existing-slug>: <n> shared touchpoints (<touchpoint>, ...)` (one line per existing `Product` with at least 1 hit, or `- Coupling: none`)
+     - `- Fold-into alternative: <existing-slug> - <one-line reason>` (the existing `Product` with the most shared touchpoints)
+     - `- Recommendation: create <slug>` or `fold into <existing-slug>`, with a one-line reason (`fold into` whenever `Interface` is `none found`)
+     - Choices: `create <slug>`, `fold into <existing-slug>` (any existing `Product`), or `stop`.
+3. Validate the Developer's final call with `node .github/skills/behavior-spec/scripts/placement.mjs resolve <slug> "<answer>"`. Never overrule it:
+   - exit 0 `create`: write `.workflow/specs/<slug>-spec.md` with `Placement: <slug> (new Product) - <R# list>`.
+   - exit 0 `fold`: specify into `<x>-spec.md` with `Placement: <x> (existing Product) - <R# list>`.
+   - exit 1: print `Unknown Product <x>: choose create <slug>, fold into <existing-slug>, or stop.` and ask again, with nothing written.
+   - exit 3 (`stop` or non-interactive): end as `new-product-declined` with nothing written or committed.
+
 ## Contract
 
 - The spec owns observable behavior only. Apply the three boundary tests (observability, divergence, reversibility) to every detail before it enters the spec.
@@ -78,7 +99,7 @@ When one option fits the settled sources and the others would reopen `brain-stor
 
 ## Workflow
 
-1. Validate inputs. Determine new spec or amendment; for an amendment, touch only requirements, thresholds, or constraints whose observable behavior changed.
+1. Validate inputs, run the sibling touchpoint grep, then run `## Product Placement` before drafting. Determine new spec or amendment; for an amendment, touch only requirements, thresholds, or constraints whose observable behavior changed.
 2. Draft every requirement (start with `deferred-to-spec` items): rules, data, states, and failure outcomes. Classify each detail as above. Before writing rules or examples about an external format, inspect at least one real sample or the existing renderer or parser; if none is available, escalate or set a blocking `Open Decision`.
 3. Failure pass. For each capability, check the externally observable adverse outcomes:
    - which invalid requests are rejected, and with what category
@@ -136,6 +157,7 @@ Write only when every active requirement meets the Quality Bar, or its gap is a 
 
 Return a brief:
 
+- First line: `Placement: <slug> (existing Product|first Product|new Product) - <R# list>`
 - requirements specified, and escalations asked with their answers
 - sibling-spec collisions: the `Run order:` line (or `Run order: any order`), and any drafted `/behavior-spec <sibling-slug>` escalation prompt repeated from the collision check
 - `Assumptions`, grouped by requirement, highest impact first; say the user can amend any of them and that an amendment only rewrites the affected requirements

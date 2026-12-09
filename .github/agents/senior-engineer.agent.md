@@ -4,9 +4,9 @@ description: "Implement one senior-tier, setup, or escalated Card within its Fil
 argument-hint: "Paste one Card, and a junior-engineer stop report when the Card was escalated."
 tools: ['read', 'search', 'edit', 'execute', 'Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash']
 model:
-  - Claude Sonnet 5.5 (copilot)
+  - Gemini 4 Hydrogen (copilot)
   - GPT-6.1 Terra (copilot)
-  - Gemini 4 Neon (copilot)
+  - Claude Sonnet 5.5 (copilot)
 reasoning-effort: medium
 ---
 
