@@ -13,7 +13,7 @@ const args = process.argv.slice(2);
 const opts = { config: 'stryker.config.json', unit: 'tests/unit', since: null };
 
 const posix = (p) => p.split('\\').join('/');
-const unitSuite = () => posix(opts.unit).replace(/\/+$/, '');
+const unitSuite = () => posix(relative(process.cwd(), resolve(process.cwd(), opts.unit))).replace(/\/+$/, '');
 const zeroCounts = () => ({
   killed: 0,
   survived: 0,
