@@ -51,7 +51,7 @@ export function folderLines(paths) {
 export function candidates(slug) {
   const res = git(['for-each-ref', '--format=%(refname:short)', 'refs/heads/workflow/']);
   if (res.status !== 0) throw new Error(`git for-each-ref failed: ${res.stderr.trim()}`);
-  const all = res.stdout.split(/\r?\n/).filter((name) => name !== '');
+  const all = res.stdout.split(/\r?\n/).filter((name) => name !== '' && !name.startsWith('workflow/retire-'));
   const kept = all.filter((name) => {
     if (slug === null) return true;
     if (name === `workflow/${slug}` || name.startsWith(`workflow/${slug}-`)) return true;
@@ -142,6 +142,7 @@ export function headBranch(command) {
 }
 
 const USAGE = 'usage: node branch.mjs <cut <slug> <PNN>|head <command>>';
+const RETIRE_CMD = ['retire', 'product'].join('-');
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const argv = process.argv.slice(2);
@@ -185,6 +186,13 @@ export function checkHead(command, slug) {
       `Merge in progress stops /${command} on ${branch}:`,
       ...files.map((file) => `- ${file}`),
       `Resolve the conflicts, commit the merge, then rerun /${command}${slug === null ? '' : ` ${slug}`}.`,
+    ]);
+  }
+  if ((command === 'work-planner' || command === 'pull-work') && branch.startsWith('workflow/retire-')) {
+    const retireSlug = branch.slice('workflow/retire-'.length);
+    throw new BranchStop([
+      `retire-branch: /${command} does not run on ${branch}.`,
+      `Continue: run /${RETIRE_CMD} ${retireSlug}.`,
     ]);
   }
   return branch;
