@@ -1,13 +1,13 @@
 # Behavior Spec - Home Repo Workflow
 
 ## Sources
-- Sessions: `context-2026-11-25-1955.md` (builds on `context-2026-11-21-1859.md`), `context-2026-11-26-1201.md` (R48-R51), `context-2026-11-29-1756.md` (agent roster, workflow-core R97 and R101), `context-2026-12-06-0922.md` (R45 amend, R130-R132; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`)
+- Sessions: `context-2026-11-25-1955.md` (builds on `context-2026-11-21-1859.md`), `context-2026-11-26-1201.md` (R48-R51), `context-2026-11-29-1756.md` (agent roster, workflow-core R97 and R101), `context-2026-12-06-0922.md` (R45 amend, R130-R132; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-08-1611.md` (R47 amend)
 - Background: `.workflow/incubations/home-repo-workflow.md` (probe results), `.workflow/incubations/esm-mutation-testing.md` (`node-esm` runner choice)
 - Language: `.workflow/language.md`
 - Companion specs: [workflow-core-spec.md](workflow-core-spec.md), [workflow-check-spec.md](workflow-check-spec.md), [glossary-alignment-spec.md](glossary-alignment-spec.md), [calc-repl-walkthroughs-spec.md](calc-repl-walkthroughs-spec.md)
 
 ## Target Outcome
-- once v1 is done, each machine has one Home Repo filled by one Update Script run from a `Personal.Workflow` clone or zip. The Launch Script starts Claude Code or Copilot CLI in any Project Repo with Workflow Core, the locked-tests guard, and only that repository's Language Add-on, and prints one visible workflow version. Both Harnesses deny edits to locked Oracle paths in both layouts. New `AGENTS.md` and add-on authoring skills, the Coordination Playbook, and `README.md` cover setup, stacks, and cross-repo ordering. In the Home layout, each Workflow Core agent runs in Claude Code on the Claude family and effort pinned in its one agent file, while Copilot CLI keeps reading the same pins as written. Every mutation Language Add-on (`csharp`, `node-javascript`, `node-typescript`, `node-esm`, and any `/addon-author` scaffolds) implements workflow-core's `Mutation Contract` on its own, with no shared protocol file, and `Personal.Workflow` gates its own unit-covered `.mjs` files with `node-esm` while every file installed in a Home Repo stays free of third-party imports.
+- once v1 is done, each machine has one Home Repo filled by one Update Script run from a `Personal.Workflow` clone or zip. The Launch Script starts Claude Code or Copilot CLI in any Project Repo with Workflow Core, the locked-tests guard, and only that repository's Language Add-on, and prints one visible workflow version. Both Harnesses deny edits to locked Oracle paths in both layouts. New `AGENTS.md` and add-on authoring skills, the Coordination Playbook, and `README.md` (maintained as a `Tracked Doc` off the locked `Oracle` alongside `language-addons/README.md`) cover setup, stacks, and cross-repo ordering. In the Home layout, each Workflow Core agent runs in Claude Code on the Claude family and effort pinned in its one agent file, while Copilot CLI keeps reading the same pins as written. Every mutation Language Add-on (`csharp`, `node-javascript`, `node-typescript`, `node-esm`, and any `/addon-author` scaffolds) implements workflow-core's `Mutation Contract` on its own, with no shared protocol file, and `Personal.Workflow` gates its own unit-covered `.mjs` files with `node-esm` while every file installed in a Home Repo stays free of third-party imports.
 
 ## Terms Used Here
 - **Home layout**: Workflow Core attached from a Home Repo while the Harness runs in a Project Repo.
@@ -183,15 +183,25 @@
   3. `work-planner` and `pull-work` run separately in each Project Repo, each launched there with the Launch Script. The database Phase delivering the needed schema completes before the API Phase that consumes it starts.
   - It names the Project Pointer roles (`co-changed`, `read-only reference`, `peer-impact`) and what each means for steps 2 and 3. It uses only existing skills.
 
-### R47 - `README.md` documents both layouts
-- Rules: `README.md` contains each of:
-  - Home Repo setup: create a git repo, commit `AGENTS.md` with Project Pointers and a one-line `CLAUDE.md` (`@AGENTS.md`), then run the Update Script.
-  - The Update Script from a clone and from a downloaded zip.
-  - The Launch Script by path, `version`, and the `wf` short command.
-  - Equivalent direct Harness commands for both Harnesses, including a warning that Claude Code started without the Home Repo settings option is unguarded, and that Copilot CLI needs a trusted folder.
-  - The copy-into-repository path, with steps that make R35 hold in both Harnesses.
+### R47 - `README.md` documents both layouts as a `Tracked Doc`
+- Rules:
+  - `README.md` keeps documenting each of:
+    - Home Repo setup: create a git repo, commit `AGENTS.md` with Project Pointers and a one-line `CLAUDE.md` (`@AGENTS.md`), then run the Update Script.
+    - The Update Script from a clone and from a downloaded zip.
+    - The Launch Script by path, `version`, and the `wf` short command.
+    - Equivalent direct Harness commands for both Harnesses, including a warning that Claude Code started without the Home Repo settings option is unguarded, and that Copilot CLI needs a trusted folder.
+    - The copy-into-repository path, with steps that make R35 hold in both Harnesses.
+  - `README.md` and `language-addons/README.md` are `Tracked Doc`s off `home-repo-workflow`'s locked `Oracle`: each carries at most 1 hidden tag line (`<!-- tracked-doc: <slug>[, <slug>...] -->`, per workflow-core R139) naming `home-repo-workflow` while preserving any sibling slugs on that line, and neither path appears in `home-repo-workflow`'s `Oracle:`.
+  - `home-repo-workflow`'s locked acceptance suites contain 0 assertions that read the prose of `README.md`, `language-addons/README.md`, or any other human-facing prose doc; an acceptance test may read only the `Tracked Doc` tag line. A locked scenario that only asserted on human-facing prose is removed, and a mixed scenario keeps its non-prose assertions under the same scenario ID; both go through `test-fix` Cards with `Scope: assertion`, approved at Phase Review.
+  - Stale sections of `README.md` and `language-addons/README.md` are refreshed once before `Branch Landing` by `/pull-work` (workflow-core R140), not enforced by locked prose assertions.
+- Failure:
+  - `README.md` or `language-addons/README.md` has no `<!-- tracked-doc: ... -->` tag line naming `home-repo-workflow`, or has 2 or more tag lines -> R47 fails; the locked suite reports the file.
+  - a `home-repo-workflow` locked acceptance suite asserts on the prose of `README.md`, `language-addons/README.md`, or any other human-facing prose doc, or `Oracle:` lists a human-facing prose doc -> R47 fails.
 - Examples:
-  - Given only the README, when the Developer follows the direct Claude Code command, then the session matches `launch claude`, minus the printed lines and warnings.
+  - Given `README.md` carries `<!-- tracked-doc: workflow-core, home-repo-workflow -->` and `language-addons/README.md` carries `<!-- tracked-doc: home-repo-workflow -->`, when the `home-repo-workflow` locked suite checks the `Tracked Doc` tag lines, then it passes without reading prose from either file.
+  - Given `README.md` still names a stale option while carrying `<!-- tracked-doc: workflow-core, home-repo-workflow -->`, when the `home-repo-workflow` locked suite runs, then it passes, and the next `Branch Landing` modifying `home-repo-workflow` refreshes the stale section (workflow-core R140).
+  - Given `README.md` has no tag line naming `home-repo-workflow`, when the `home-repo-workflow` locked suite checks the `Tracked Doc` tag line, then R47 fails reporting `README.md`. (failure)
+  - Given `language-addons/README.md` carries 2 `<!-- tracked-doc: ... -->` lines, when the `home-repo-workflow` locked suite checks the `Tracked Doc` tag line, then R47 fails reporting `language-addons/README.md`. (failure)
 
 ### R48 - Claude Code runs each agent at its pinned family and effort
 - Rules:
@@ -330,6 +340,7 @@
 - `node-esm` uses StrykerJS with its TAP runner until StrykerJS ships a native `node:test` runner (StrykerJS PR `#6020`, parked) - `context-2026-12-06-0922.md`.
 - Zero runtime dependencies in `Personal.Workflow` `.mjs` modules and in every file copied to a Home Repo; `Personal.Workflow` stays usable as a normal Project Repo - `context-2026-12-06-0922.md`.
 - `Stack:` line format - owner: `agents-md` (R44) and R38.
+- `Tracked Doc` tag line (`<!-- tracked-doc: <slug>[, <slug>...] -->`), no-prose-assertion rule, and pre-landing refresh - owner: workflow-core R139-R140; CommonMark HTML comment syntax.
 
 ## Product Interfaces
 - Update Script CLI: argument, output lines, and failure categories in R36, and agent pin notices in R48 and R50.
@@ -338,6 +349,7 @@
 - `/addon-author`: the questions, files written, and failure categories in R45.
 - Mutation add-on skills `/stryker-dotnet`, `/stryker-javascript`, `/stryker-typescript`, and `/stryker-node-esm`: setup and repair in R130 and R131.
 - Mutation add-on gate scripts: run by the `/pull-work` Gate through workflow-core's `Mutation Contract` (R126-R127); their scope, exit mapping, and causes are in R130 and R131.
+- `Tracked Doc` tag line in `README.md` and `language-addons/README.md` (`<!-- tracked-doc: <slug>[, <slug>...] -->`): conforms to workflow-core R139 and is read by `/pull-work`'s R140 refresh.
 
 ## Left To Planning
 - Script runtime and file names for the Update Script and Launch Script, within R41's no-setup constraint.
@@ -391,4 +403,5 @@
 - R48/R50: notice wording as written above. Reason: deferred to spec; each line names the agent, the value used, and the cause to fix.
 - R48: Workflow Core skills never request a per-dispatch model or effort, and Developer-set Claude Code environment overrides win without a warning. Reason: a dispatch-time model silently defeats the pin; environment overrides are a deliberate Developer choice.
 - R48: `README.md` states the effort limitation for models without effort support. Reason: the Session's accepted risk says it is reported as a limitation, and `README.md` already documents Harness caveats (R47).
+- R47: `language-addons/README.md` also carries the `home-repo-workflow` `Tracked Doc` tag line alongside `README.md`, and locked prose assertions leave via `test-fix` Cards (`Scope: assertion`). Reason: `context-2026-12-08-1611.md` lists `language-addons/README.md` among the locked prose docs, tagging it keeps it refreshed by R140, and `test-fix` Cards match `workflow-core` R100.
 - R51: changes reach sessions started after the run, not running ones. Reason: Claude Code loads `--add-dir` agents only at session start.
