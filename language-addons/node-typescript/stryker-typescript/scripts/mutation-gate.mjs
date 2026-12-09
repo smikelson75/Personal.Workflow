@@ -1,202 +1,196 @@
-// Runs StrykerJS, applies the mutation-testing protocol's Run Completeness rules
-// to the JSON report, and prints a short summary. The full Stryker log is saved,
-// not printed. Exit codes: 0 complete and at or above `break` (or nothing to
-// mutate), 1 incomplete run or tool failure, 2 complete run below `break`.
+// Runs StrykerJS, applies the R130 Mutation Contract rules to the JSON report,
+// and prints one contract-valid JSON line to stdout. The full Stryker log is
+// saved to reports/mutation/stryker.log, not printed. A CompileError whose reason
+// is a TypeScript diagnostic is counted as typeRejected, not compileError.
+// Exit codes: 0 complete with no survivors (or nothing in scope to mutate),
+// 1 incomplete run or tool failure, 2 complete run with survivors.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, matchesGlob, relative, resolve } from 'node:path';
 
-const USAGE = `usage: node mutation-gate.mjs [--config stryker.config.json] [--unit tests/unit]
-                         [--since <git-ref> | --mutate <file>...]
-  --since   mutate only files changed since <git-ref> that match the config's mutate globs
-  --mutate  mutate only these files (config "!" exclusions still apply)
-  neither   mutate the config's whole mutate scope (one-time baseline)`;
-
 const args = process.argv.slice(2);
-const opts = { config: 'stryker.config.json', unit: 'tests/unit', since: null, mutate: [] };
+const opts = { config: 'stryker.config.json', unit: 'tests/unit', since: null };
+
+const posix = (p) => p.split('\\').join('/');
+const unitSuite = () => posix(opts.unit).replace(/\/+$/, '');
+const zeroCounts = () => ({
+  killed: 0,
+  survived: 0,
+  noCoverage: 0,
+  timeout: 0,
+  compileError: 0,
+  typeRejected: 0,
+  runtimeError: 0,
+  untested: 0,
+});
+
+function emit(code, { files = [], counts = zeroCounts(), survivors = [], cause = null, log = null } = {}) {
+  const result = {
+    files,
+    unitSuites: [unitSuite()],
+    counts,
+    survivors,
+    cause,
+    log,
+  };
+  process.stdout.write(`${JSON.stringify(result)}\n`);
+  process.exit(code);
+}
+
 for (let i = 0; i < args.length; i++) {
   const arg = args[i];
-  if (arg === '--help') {
-    console.log(USAGE);
-    process.exit(0);
-  } else if (arg === '--config') opts.config = args[++i];
-  else if (arg === '--unit') opts.unit = args[++i];
-  else if (arg === '--since') opts.since = args[++i];
-  else if (arg === '--mutate') {
-    while (args[i + 1] && !args[i + 1].startsWith('--')) opts.mutate.push(args[++i]);
+  if (arg === '--config') {
+    if (i + 1 >= args.length) emit(1, { cause: 'missing value for --config' });
+    opts.config = args[++i];
+  } else if (arg === '--unit') {
+    if (i + 1 >= args.length) emit(1, { cause: 'missing value for --unit' });
+    opts.unit = args[++i];
+  } else if (arg === '--since') {
+    if (i + 1 >= args.length) emit(1, { cause: 'missing value for --since' });
+    opts.since = args[++i];
   } else {
-    fail(`unknown option: ${arg}\n${USAGE}`);
+    emit(1, { cause: `unknown argument: ${arg}` });
   }
 }
 
 const cwd = process.cwd();
-const posix = (p) => p.split('\\').join('/');
 const rel = (p) => posix(relative(cwd, resolve(cwd, p)));
 const configPath = resolve(cwd, opts.config);
-if (!existsSync(configPath)) fail(`config not found: ${opts.config}`);
+if (!existsSync(configPath)) emit(1, { cause: `config not found: ${opts.config}` });
 const config = JSON.parse(readFileSync(configPath, 'utf8'));
 const patterns = config.mutate ?? [];
 const include = patterns.filter((p) => !p.startsWith('!'));
 const exclude = patterns.filter((p) => p.startsWith('!')).map((p) => p.slice(1));
 const inScope = (file) => include.some((g) => matchesGlob(file, g)) && !exclude.some((g) => matchesGlob(file, g));
 
-let requested = opts.mutate.map(posix);
+let requested = [];
 if (opts.since) {
   const git = (...a) => {
     const r = spawnSync('git', a, { cwd, encoding: 'utf8' });
-    if (r.status !== 0) fail(`git ${a.join(' ')} failed: ${(r.stderr ?? '').trim()}`);
+    if (r.status !== 0) emit(1, { cause: `git ${a.join(' ')} failed: ${(r.stderr ?? '').trim()}` });
     return r.stdout.split(/\r?\n/).filter(Boolean);
   };
   const changed = [
     ...git('diff', '--name-only', '--relative', '--diff-filter=AMR', opts.since, '--'),
     ...git('ls-files', '--others', '--exclude-standard'),
   ];
-  requested = [...new Set(changed.map(posix))].filter((f) => existsSync(join(cwd, f)) && inScope(f));
+  requested = [...new Set(changed.map(posix))].filter((f) => existsSync(join(cwd, f)) && inScope(f)).sort();
   if (requested.length === 0) {
-    console.log(`mutation: skipped - no file changed since ${opts.since} matches mutate ${JSON.stringify(patterns)}`);
-    process.exit(0);
+    emit(0, { files: [] });
   }
 }
 
 const reportPath = resolve(cwd, config.jsonReporter?.fileName ?? 'reports/mutation/mutation.json');
-const htmlPath = resolve(cwd, config.htmlReporter?.fileName ?? 'reports/mutation/mutation.html');
-const logPath = join(dirname(reportPath), 'stryker.log');
+const logPath = resolve(cwd, 'reports/mutation/stryker.log');
 rmSync(reportPath, { force: true });
 mkdirSync(dirname(reportPath), { recursive: true });
+mkdirSync(dirname(logPath), { recursive: true });
 
 let strykerBin;
 try {
   const pkgPath = createRequire(join(cwd, 'package.json')).resolve('@stryker-mutator/core/package.json');
   strykerBin = join(dirname(pkgPath), JSON.parse(readFileSync(pkgPath, 'utf8')).bin.stryker);
 } catch {
-  fail('@stryker-mutator/core is not installed in this project');
+  emit(1, { files: requested, cause: '@stryker-mutator/core is not installed - run npm install', log: null });
 }
-const reporters = [...new Set([...(config.reporters ?? []), 'json', 'html'])].filter(
-  (r) => r !== 'progress' && r !== 'clear-text',
-);
-const strykerArgs = [strykerBin, 'run', opts.config, '--reporters', reporters.join(',')];
-if (requested.length) strykerArgs.push('--mutate', [...requested, ...exclude.map((g) => `!${g}`)].join(','));
 
-const run = spawnSync(process.execPath, strykerArgs, { cwd, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
-const log = `${run.stdout ?? ''}${run.stderr ?? ''}`;
-writeFileSync(logPath, log);
+const strykerArgs = [strykerBin, 'run', opts.config, '--reporters', 'json,html'];
+if (requested.length > 0) strykerArgs.push('--mutate', requested.join(','));
 
-const blocking = [];
-const notes = [];
-for (const m of log.matchAll(/Glob pattern "([^"]+)" did not result in any files/g)) {
-  blocking.push(`requested file matched nothing: ${m[1]} - check the path and the config's mutate globs`);
-}
+const run = spawnSync(process.execPath, strykerArgs, {
+  cwd,
+  env: process.env,
+  encoding: 'utf8',
+  maxBuffer: 256 * 1024 * 1024,
+});
+const logText = `${run.stdout ?? ''}${run.stderr ?? ''}`;
+writeFileSync(logPath, logText);
+const logRel = rel(logPath);
+
 if (!existsSync(reportPath)) {
-  const error = log.split(/\r?\n/).find((l) => /\bERROR\b/.test(l)) ?? `stryker exited ${run.status}`;
-  blocking.push(`no report was written: ${error.trim()}`);
-  report(null);
+  const errorLine = logText.split(/\r?\n/).find((l) => l.includes('ERROR'));
+  const detail = errorLine ? errorLine.trim() : `exited ${run.status}`;
+  emit(1, { files: requested, cause: `stryker did not finish: ${detail}`, log: logRel });
 }
 
 const data = JSON.parse(readFileSync(reportPath, 'utf8'));
-const unitDir = `${posix(opts.unit).replace(/\/+$/, '')}/`;
+const unitDir = `${unitSuite()}/`;
 const testFiles = Object.keys(data.testFiles ?? {}).map(rel);
-if (testFiles.length === 0) blocking.push('no test files ran against the mutants');
-const nonUnit = testFiles.filter((f) => !f.startsWith(unitDir));
-if (nonUnit.length) {
-  blocking.push(`non-unit tests ran against the mutants: ${nonUnit.join(', ')} - point vitest.configFile at the unit-only config`);
-}
+const nonUnit = testFiles.filter((f) => !f.startsWith(unitDir)).sort();
+
+const counts = zeroCounts();
+const survivors = [];
+const reportFiles = [];
+let totalMutants = 0;
+let ignored = 0;
 
 // A CompileError whose reason is a TypeScript diagnostic was rejected by the type
-// checker: the type system already rules that change out, so it is report-only.
+// checker: the type system already rules that change out, so it is not counted.
 const TYPE_ERROR = /error TS\d+:/;
-const KEYS = ['Killed', 'Timeout', 'Survived', 'NoCoverage', 'CompileError', 'TypeRejected', 'RuntimeError', 'Ignored', 'Pending'];
-const zero = () => Object.fromEntries([...KEYS, 'Static'].map((k) => [k, 0]));
-const total = zero();
-const perFile = {};
-const compileByMutator = {};
-const typeByMutator = {};
+
 for (const [file, entry] of Object.entries(data.files ?? {})) {
-  const counts = (perFile[rel(file)] = zero());
+  const fileRel = rel(file);
+  reportFiles.push(fileRel);
   for (const m of entry.mutants ?? []) {
-    let status = m.status;
-    if (status === 'CompileError') {
-      const typed = TYPE_ERROR.test(m.statusReason ?? '');
-      if (typed) status = 'TypeRejected';
-      const bucket = typed ? typeByMutator : compileByMutator;
-      bucket[m.mutatorName] = (bucket[m.mutatorName] ?? 0) + 1;
-    }
-    counts[status] = (counts[status] ?? 0) + 1;
-    total[status] = (total[status] ?? 0) + 1;
-    if (m.static) {
-      counts.Static++;
-      total.Static++;
-    }
+    totalMutants += 1;
+    const status = m.status;
+    if (status === 'Killed') counts.killed += 1;
+    else if (status === 'Timeout') counts.timeout += 1;
+    else if (status === 'Survived') {
+      counts.survived += 1;
+      const line = m.location?.start?.line ?? 0;
+      survivors.push({
+        id: `${fileRel}:${line}:${m.mutatorName}`,
+        file: fileRel,
+        line,
+        mutator: m.mutatorName,
+        status: 'survived',
+      });
+    } else if (status === 'NoCoverage') {
+      counts.noCoverage += 1;
+      const line = m.location?.start?.line ?? 0;
+      survivors.push({
+        id: `${fileRel}:${line}:${m.mutatorName}`,
+        file: fileRel,
+        line,
+        mutator: m.mutatorName,
+        status: 'no-coverage',
+      });
+    } else if (status === 'CompileError') {
+      if (TYPE_ERROR.test(m.statusReason ?? '')) counts.typeRejected += 1;
+      else counts.compileError += 1;
+    } else if (status === 'RuntimeError') counts.runtimeError += 1;
+    else if (status === 'Pending') counts.untested += 1;
+    else if (status === 'Ignored') ignored += 1;
   }
 }
 
-const sum = (c, keys) => keys.reduce((n, k) => n + (c[k] ?? 0), 0);
-const MEASURED = ['Killed', 'Timeout', 'Survived', 'NoCoverage'];
-const attempted = sum(total, KEYS) - total.Ignored - total.TypeRejected;
-const measured = sum(total, MEASURED);
-const pct = (n, d) => (d ? (100 * n) / d : 0);
+const files = opts.since ? requested : reportFiles.sort();
+const attempted = totalMutants - ignored - counts.typeRejected;
+const pct = (n, d) => (d > 0 ? (100 * n) / d : 0);
+const fmtPct = (p) => `${Number(p.toFixed(1))}%`;
+const compilePct = pct(counts.compileError, attempted);
+const timeoutPct = pct(counts.timeout, attempted);
+const measured = counts.killed + counts.timeout + counts.survived + counts.noCoverage;
 
-if (Object.keys(perFile).length === 0) blocking.push('no file in the report has mutants');
-if (measured === 0) blocking.push('zero mutants were Killed, Survived, NoCoverage, or Timeout - nothing was measured');
-if (total.RuntimeError) blocking.push(`${total.RuntimeError} RuntimeError mutant(s) - the run did not finish properly`);
-if (total.Pending) blocking.push(`${total.Pending} Pending mutant(s) - the run did not finish`);
-const compilePct = pct(total.CompileError, attempted);
-if (compilePct > 10) {
-  blocking.push(`CompileError ${total.CompileError}/${attempted} (${compilePct.toFixed(1)}%) exceeds 10%: ${fmt(compileByMutator)} - read statusReason in the report`);
-}
-const timeoutPct = pct(total.Timeout, attempted);
-if (timeoutPct > 10) blocking.push(`Timeout ${total.Timeout}/${attempted} (${timeoutPct.toFixed(1)}%) exceeds 10% - look for slow or hanging unit tests`);
-
-const unmatched = new Set([...log.matchAll(/Glob pattern "([^"]+)"/g)].map((m) => posix(m[1])));
-const empty = requested.filter((f) => !/[*?{[]/.test(f) && !perFile[f] && !unmatched.has(f));
-if (empty.length) notes.push(`no mutants generated (type-only or trivial file): ${empty.join(', ')}`);
-if (total.CompileError && compilePct <= 10) notes.push(`CompileError ${total.CompileError} (${compilePct.toFixed(1)}%), excluded from score: ${fmt(compileByMutator)}`);
-if (total.TypeRejected) notes.push(`TypeRejected ${total.TypeRejected}, rejected by the TypeScript checker, excluded from score and from the 10% check: ${fmt(typeByMutator)}`);
-if (total.Timeout && timeoutPct <= 10) notes.push(`Timeout ${total.Timeout} (${timeoutPct.toFixed(1)}%), counted as detected`);
-if (total.Ignored) notes.push(`Ignored ${total.Ignored}, excluded from score`);
-if (total.Static) notes.push(`Static ${total.Static}: module-level code that runs once at import`);
-
-report(data);
-
-function report(result) {
-  if (!result || blocking.length) {
-    console.log('mutation: INCOMPLETE');
-    for (const b of blocking) console.log(`  blocking: ${b}`);
-    console.log(`log: ${rel(logPath)}`);
-    process.exit(1);
-  }
-  const detected = total.Killed + total.Timeout;
-  const score = pct(detected, measured);
-  const covered = pct(detected, detected + total.Survived);
-  const { high = 80, low = 60, break: brk = null } = result.thresholds ?? {};
-  const band = score >= high ? 'high' : score >= low ? 'medium' : 'low';
-  console.log('mutation: complete');
-  console.log(`score: ${score.toFixed(2)}% (${band}); covered code ${covered.toFixed(2)}%; thresholds high ${high}, low ${low}, break ${brk ?? 'none'}`);
-  console.log('file | score | killed | survived | no-cov | timeout | compile | type-rejected');
-  for (const [file, c] of Object.entries(perFile)) {
-    const s = pct(c.Killed + c.Timeout, sum(c, MEASURED));
-    console.log(`${file} | ${s.toFixed(2)} | ${c.Killed} | ${c.Survived} | ${c.NoCoverage} | ${c.Timeout} | ${c.CompileError} | ${c.TypeRejected}`);
-  }
-  for (const n of notes) console.log(`  report-only: ${n}`);
-  console.log(`unkilled: ${total.Survived + total.NoCoverage} (survived ${total.Survived}, no coverage ${total.NoCoverage}); details: ${rel(htmlPath)}`);
-  console.log(`log: ${rel(logPath)}`);
-  if (brk !== null && score < brk) {
-    console.log(`result: FAIL - score ${score.toFixed(2)}% is below break ${brk}`);
-    process.exit(2);
-  }
-  if (run.status !== 0) {
-    console.log(`result: FAIL - stryker exited ${run.status} without a threshold breach; read the log`);
-    process.exit(1);
-  }
-  console.log('result: pass');
-  process.exit(0);
+let cause = null;
+if (nonUnit.length > 0) {
+  cause = `non-unit tests ran against mutants: ${nonUnit.join(', ')}`;
+} else if (compilePct > 10) {
+  cause = `compile errors ${counts.compileError} of ${attempted} attempted mutants (${fmtPct(compilePct)}) exceed the 10% limit`;
+} else if (timeoutPct > 10) {
+  cause = `timeouts ${counts.timeout} of ${attempted} attempted mutants (${fmtPct(timeoutPct)}) exceed the 10% limit`;
+} else if (counts.runtimeError > 0 || counts.untested > 0) {
+  cause = `runtime-error or untested mutants remain: ${counts.runtimeError} runtime-error, ${counts.untested} untested`;
+} else if (testFiles.length === 0) {
+  cause = 'zero tests were discovered';
+} else if (measured === 0) {
+  cause = `zero testable mutants in ${files.join(', ')}`;
 }
 
-function fmt(byMutator) {
-  return Object.entries(byMutator).map(([k, v]) => `${k} ${v}`).join(', ') || 'none';
+if (cause !== null) {
+  emit(1, { files, counts, survivors, cause, log: logRel });
 }
 
-function fail(message) {
-  console.error(`mutation: ${message}`);
-  process.exit(1);
-}
+emit(survivors.length > 0 ? 2 : 0, { files, counts, survivors, cause: null, log: logRel });
