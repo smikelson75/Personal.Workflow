@@ -240,3 +240,5 @@ See [`language-addons/README.md`](./language-addons/README.md) for stack details
 - **[AGENTS.md](./AGENTS.md)** — repository Purpose, Development Contract, and Mission.
 - **[.workflow/language.md](./.workflow/language.md)** — canonical Glossary of workflow terms.
 - **[.github/user-interaction.md](./.github/user-interaction.md)** — user-interaction rules: question formatting, turn discipline, and Checkpoint bundling.
+
+<!-- tracked-doc: workflow-core -->

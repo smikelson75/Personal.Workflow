@@ -79,3 +79,5 @@ The Harness `assert` regex (e.g. `^\s*(assert|expect)|\btest\(`) is what makes "
 ## Non-negotiable at Triage
 
 If this step fails — an oracle file changed since the lock outside an approved path — [Triage](./06-triage.md) reports it to the user and **never writes a Card that accepts the change**. It is one of the few hard escalations in the workflow.
+
+<!-- tracked-doc: workflow-core -->

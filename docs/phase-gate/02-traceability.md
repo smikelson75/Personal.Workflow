@@ -39,3 +39,5 @@ Key mechanics:
 ## Why It Exists
 
 Traceability is the anti-drift check between spec and code: the Behavior Spec's requirements flow into `Covers`, `Covers` flows into Card scenarios, scenarios flow into tagged tests, and this step closes the loop by confirming the tests ran and passed. Without it, a Phase could go green while silently dropping a requirement. At plan completion, `Next: done` is only legal once every requirement and quality threshold in the spec has a passing scenario — checked by [plan-check.mjs](../../.github/skills/pull-work/scripts/plan-check.mjs) before the completion commit.
+
+<!-- tracked-doc: workflow-core -->

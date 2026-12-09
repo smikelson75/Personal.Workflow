@@ -153,3 +153,5 @@ Backlogs too large to clear in the closing pass go to [work-planner](../../.gith
 
 Mutation testing is the quality check *on the oracle itself*: the [Full Suite](./01-full-suite.md) proves the tests pass, [Traceability](./02-traceability.md) proves the right scenarios ran, [Locked Tests](./03-locked-tests.md) proves nobody edited them — and this step proves they actually constrain behavior. That is also why `Review: required - no mutation gate` widens to every `senior` and `main` Card when mutation testing is unsupported for the stack: human-directed review is then the remaining backstop on oracle strength.
 
+
+<!-- tracked-doc: workflow-core -->

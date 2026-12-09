@@ -2,18 +2,18 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: plan P13
-- Tests locked: `59eb96b`
+- Next: plan P14
+- Tests locked: `6339ec4`
 - Oracle: `.github/tools/workflow-core/tests`
-- Reconciled: `3148afef673c3c1d8afca4704a892f24acbc0eca`
+- Reconciled: `78a79f2c6feee095a1c7e478e766f00ba99e4cbd`
 
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies); the product is markdown skills and agents under `.github/` plus small Node scripts. `C` = `.github/tools/workflow-core`.
 - harness: `node --test --test-reporter=tap ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` - drives skill text and scripts through `C/support/harness.mjs`; runs
-- suite baseline: green (691/691 on the five-glob Gate suite)
+- suite baseline: green (1429/1429 on the six-glob Gate suite, which adds `tests/skill-review`)
 - mutation: skipped - no Mutation Config at mutation.workflow.json
 - in place: six skills (adr-writer, behavior-spec, brain-storm, conventional-commit, pull-work, work-planner), agents `junior-engineer`, `senior-engineer`, `planner`, `repo-scout`, `test-author`, `test-reviewer`, `code-review`, `skill-reviewer` (`coder.agent.md` deleted), locked-tests hook, `.github/user-interaction.md`, `workflow-check`; `pull-work/scripts/` holds `route.mjs` (the one Preflight for `/work-planner` and `/pull-work`: arguments, Glossary, plan selection, planning-due redirect, clean-tree check via `git status --porcelain -z`, mode), `parse-args.mjs --command <work-planner|pull-work>`, `glossary-check.mjs`, `reconcile-check.mjs`, `plan-check.mjs`, `fixture-leak.mjs`, `card-check.mjs <slug> <SNN> [--revert]` (reports a Card's changes outside its `Files` or on the Oracle, counting both paths of a rename, and reverts them without touching other running Cards); `mutation-round.mjs` (P10 Mutation Fix Rounds: open/check/fail/verdict/cap), agent `mutation-reviewer`; `branch.mjs` (P11: `checkHead`, `resumeFromMain`, `syncMain`, `candidates`, `changedPaths`, `folderLines`, `BranchStop`; CLI `cut <slug> <PNN>` and `head <command>`), run by `route.mjs` after the Glossary check and before plan selection, with switch and merge notes on stderr; `behavior-spec` runs `branch.mjs head behavior-spec`; `work-planner/scripts/mutation-addon.mjs`; `C/scripts/trace.mjs` honors Known Failures and takes scenario IDs, not requirement IDs; `work-planner` runs every planning mode (Plan, Phase Review, Revise, Reconcile, Defect, Setup Build), owns the planning commit rows, builds setup Cards through `senior-engineer` with one retry, and ends with `Continue: run /pull-work <slug> in a fresh Conversation.`; `planner` hands back with `Continue: run /work-planner <slug> in the main session.`; `pull-work` runs only Dispatch, Fixture Repair, Gate, Review, and Triage, dispatches `junior` Cards to `junior-engineer` and `senior` Cards to `senior-engineer`, implements `main` Cards inline, checks every return with `Done when`, the Oracle diff, and `card-check.mjs`, climbs a stop `junior` -> `senior` -> `blocked` (`## Escalation`), and hands planning back with `Continue: run /work-planner <slug> in a fresh Conversation.`; Tier values are `junior`, `senior`, and `main`; the former value `delegate` runs as `junior`; live docs updated to `junior-engineer`/`senior-engineer` and `junior`/`senior`/`main`
-- gap to spec: R126 partial, R127 partial, R134 partial, Q-native-logs-stay-off-the-context
+- gap to spec: R126 partial, R127 partial, R134 partial, R138, R140, R141, R142, R143, Q-native-logs-stay-off-the-context, Q-no-routine-product-detours, Q-tag-scoped-doc-refresh, Q-no-everyday-cost-for-retire-product, Q-read-only-blast-radius
 
 ## Decisions pinned by the plan
 - tests read skill and agent text only through stable markers: paths, commands, commit templates, `- **Label:**` or `Label:` line starts, headings, and the exact `Continue:`, `Planning is due`, and `Nothing to plan` lines the spec pins. Never whole sentences.
@@ -37,7 +37,8 @@
 - Working Branch logic lives in `.github/skills/pull-work/scripts/branch.mjs`: a library `route.mjs` imports (`checkHead`, `resumeFromMain`, `syncMain`, `candidates`, `changedPaths`, `folderLines`, `BranchStop`) plus the CLI `branch.mjs <cut <slug> <PNN>|head <command>>`; `route.mjs` runs the branch step after the Glossary check (and `/pull-work`'s `bug:` redirect) and before plan selection, keeps its exit-0 stdout one JSON line, and prints switch and merge notes on stderr.
 - `/pull-work` on `main` with an executable `Next` and no matching `Working Branch` stops (`active-work-on-main`); P11 S01 moves the locked `/pull-work` execution fixtures (`[R92-03]`, `[R94-17]`, `[R94-18]`, `[R94-19]`) onto `workflow/calc-p02` by Fixture Repair.
 - P11 and P12 run on the checked-out branch `feat/workflow-core/branching-strategy` (R133 continuing rule); P12's `Branch Landing` lands them.
-- `mutation-addon.mjs` deletion and R126's zero-tool-name scenario wait on `home-repo-workflow` P10, which is held until workflow-core P09's gate (now passed) clears its carry-forward; they move to P13 because `home-repo-workflow` is still at `Next: carry-forward P10` and has not rewritten `[R45-03]`.
+- `mutation-addon.mjs` deletion and R126's zero-tool-name scenario wait on `home-repo-workflow` P10, which is held until workflow-core P09's gate (now passed) clears its carry-forward; they move to P18 because `home-repo-workflow` is still at `Next: carry-forward P10` and has not rewritten `[R45-03]`; the `Tracked Doc` and `/retire-product` work (P13-P17) runs first because it waits on nothing.
+- `Tracked Doc` tag lines are read and written only through `.github/skills/pull-work/scripts/tracked-docs.mjs` (P13; CLI `find <slug>...`, `check`, `tag <path> <slug>`); P15's refresh and P16-P17's Keep rows reuse it. A new tag line goes at the end of the file, after one blank line; tests reach a `Tracked Doc` only through that script's output, never by reading the doc.
 - Branch Landing lives in `.github/skills/pull-work/scripts/land.mjs` (library + CLI `status`, `sync <slug>`, `land <slug> [--subject <text>]`; exit 0 ok, 2 usage, 3 stop, 4 nothing to land, 5 `M` hook-rejected, 6 ref-sync hook-rejected); `route.mjs` imports its `landingReady()` and returns `/pull-work` mode `landing`; retries after a hook rejection are skill text, one each.
 - modified `Product`s come from `git diff --name-only main...HEAD`; the landing summary, squash subject, and ref-sync rules are pinned on P12 S01 and S03; ref-sync writes `git rev-parse --short=7` refs; a rejected `M` is undone with `git reset --hard HEAD` on `main` (tree clean before the squash) and the run switches back to the `Working Branch`.
 - on a `Working Branch`, `mutation-run.mjs` passes `git merge-base main HEAD` as `--since` and falls back to `Phase base` only on `main`; Review diffs `git diff main...HEAD -- <Files>`; `/work-planner` stops writing `Phase base`.
@@ -58,7 +59,12 @@
 | P10 | Mutation fix rounds and Mutation Reviewer | completed | R127 (round summary, exit 1 revert), R128, R129, R100 (fix-round docs), Q-clean-mutation-pass, Q-bounded-mutation-repair | [phase-10](phase-10.md) |
 | P11 | Working Branch lifecycle, main sync, and /behavior-spec branch discipline | completed | R133, R134 (entry sync, conflict and merge-in-progress stops), R136, R93 (branch resume, active-work-on-main), R94 (branch check, main sync), Q-clean-handoff (merge-conflict stop) | [phase-11](phase-11.md) |
 | P12 | Branch Landing, ref-sync, and main..HEAD diff scoping | completed | R134 (pre-landing sync), R23 (Branch Landing), R92 (Branch Landing), R93 (Branch Landing routing), R135, R136 (`Reconciled: M`), R137, Q-checkpoint-cost (Branch Landing), Q-clean-plan-closing-overhead (Branch Landing), Q-zero-manual-branch-or-ref-cleanup | [phase-12](phase-12.md) |
-| P13 | Workflow Core names no mutation tool | planned | R126 (zero tool names under `.github/`; waits on `home-repo-workflow` rewriting `[R45-03]`) | |
+| P13 | Tracked Docs and machine-read Oracles | completed | R139, R100 (checked files, `Tracked Doc` tags, prose assertions retired) | [phase-13](phase-13.md) |
+| P14 | `/behavior-spec` places work in existing Products | planned | R138, Q-no-routine-product-detours | |
+| P15 | Tracked Doc refresh before Branch Landing | planned | R140, Q-tag-scoped-doc-refresh | |
+| P16 | `/retire-product` blast-radius plan | planned | R141, R143 (target-activity stop), Q-no-everyday-cost-for-retire-product, Q-read-only-blast-radius | |
+| P17 | `/retire-product` edits, verification, and landing | planned | R142, R143, R23 (`/retire-product` Branch Landing), R133 (`retire-branch` stop), Q-clean-handoff (`/retire-product`) | |
+| P18 | Workflow Core names no mutation tool | planned | R126 (zero tool names under `.github/`; waits on `home-repo-workflow` rewriting `[R45-03]`) | |
 
 ## Carry-forward
-- P09 -> P13: delete `.github/skills/work-planner/scripts/mutation-addon.mjs` and `tests/mutation-addon.test.mjs`, remove the tool names from `.github/skills/onboard-project/SKILL.md` and `.github/skills/onboard-project/references/ONBOARDING-HANDOFF.md`, and add the R126 scenario that `.github/**` holds 0 tool names; needs `home-repo-workflow` to rewrite locked `[R45-03]` first
+- P09 -> P18: delete `.github/skills/work-planner/scripts/mutation-addon.mjs` and `tests/mutation-addon.test.mjs`, remove the tool names from `.github/skills/onboard-project/SKILL.md` and `.github/skills/onboard-project/references/ONBOARDING-HANDOFF.md`, and add the R126 scenario that `.github/**` holds 0 tool names; needs `home-repo-workflow` to rewrite locked `[R45-03]` first

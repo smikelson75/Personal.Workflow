@@ -88,3 +88,5 @@ The formats are defined in [PHASE-FORMAT.md](../../.github/skills/work-planner/r
 6. [Triage](./06-triage.md) — what happens after a failing Gate
 
 For the Gate in the context of the whole workflow, see [workflow-process.md](../workflow-process.md), section 8.
+
+<!-- tracked-doc: workflow-core -->

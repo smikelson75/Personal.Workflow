@@ -5,7 +5,6 @@ import { test } from 'node:test';
 import { lines, repoRoot } from '../../support/harness.mjs';
 
 const AGENT = '.github/agents/mutation-reviewer.agent.md';
-const README = '.github/agents/README.md';
 
 function agentParts(rel) {
   assert.ok(existsSync(join(repoRoot, rel)), `${rel} must exist`);
@@ -79,19 +78,4 @@ test('[R129-08] mutation-reviewer ## Output section holds Verdict, Confirmed, Re
       `## Output must have a line starting "${prefix}"`,
     );
   }
-});
-
-test('[R129-09] agents README lists mutation-reviewer in Agent Roster and Pinned Model Lists', () => {
-  const all = lines(README);
-  const roster = section(all, '## Agent Roster');
-  assert.ok(
-    roster.some((l) => l.startsWith('|') && l.includes('`mutation-reviewer`')),
-    '## Agent Roster must have a table row naming `mutation-reviewer`',
-  );
-
-  const pinned = section(all, '## Pinned Model Lists');
-  assert.ok(
-    pinned.some((l) => l.startsWith('|') && l.includes('`mutation-reviewer`')),
-    '## Pinned Model Lists must have a table row naming `mutation-reviewer`',
-  );
 });

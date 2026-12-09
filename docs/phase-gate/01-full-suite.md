@@ -38,3 +38,5 @@ Key mechanics:
 The suite proves "everything passes"; it cannot prove "the right things were tested" (that is [Traceability](./02-traceability.md)), that the tests are the ones that were approved (that is [Locked Tests](./03-locked-tests.md)), or that the tests would notice a behavior change (that is [Mutation Testing](./04-mutation-testing.md)). The four steps are complementary, which is why a review-driven `fix` Card still reruns all four.
 
 Any failure here routes to [Triage](./06-triage.md), where a failing test of a completed Slice becomes a `fix` Card (or a `test-fix` fixture Card when the fixture itself breaks a further spec rule).
+
+<!-- tracked-doc: workflow-core -->

@@ -49,3 +49,5 @@ Triage touches three of pull-work's `Escalate Only` items:
 - A scenario or quality threshold no black-box test can express
 
 Everything else proceeds without the user and appears in the brief. That asymmetry is the design: the user owns the oracle's meaning; the workflow owns everything mechanical around it.
+
+<!-- tracked-doc: workflow-core -->

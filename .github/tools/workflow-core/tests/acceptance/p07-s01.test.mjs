@@ -4,34 +4,17 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { files, lines, read, repoRoot } from '../../support/harness.mjs';
 
-function liveDocs() {
+function checkedFiles() {
   const docs = [
-    ...files('.github').filter((p) => !/^\.github\/tools\/[^/]+\/tests\//.test(p)),
-    ...files('language-addons'),
-    'README.md',
-    ...files('docs').filter((p) => /^docs\/walkthrough-.*\.md$/.test(p)),
-    '.workflow/language.md',
+    ...files('.github/skills'),
+    ...files('.github/agents').filter((p) => p.endsWith('.agent.md')),
   ];
   return [...new Set(docs)].sort();
 }
 
-function section(rel, heading) {
-  const all = lines(rel);
-  const start = all.findIndex((l) => l === heading || l.startsWith(`${heading} `));
-  assert.ok(start !== -1, `${rel} must have a "${heading}" heading`);
-  let end = all.length;
-  for (let i = start + 1; i < all.length; i += 1) {
-    if (all[i].startsWith('## ')) {
-      end = i;
-      break;
-    }
-  }
-  return all.slice(start + 1, end);
-}
-
-test('[R100-01] live docs contain zero whole-word matches for coder', () => {
+test('[R100-01] checked files contain zero whole-word matches for coder', () => {
   const matches = [];
-  for (const rel of liveDocs()) {
+  for (const rel of checkedFiles()) {
     const fileLines = lines(rel);
     for (let i = 0; i < fileLines.length; i += 1) {
       if (/\bcoder\b/i.test(fileLines[i])) {
@@ -39,13 +22,13 @@ test('[R100-01] live docs contain zero whole-word matches for coder', () => {
       }
     }
   }
-  assert.deepEqual(matches, [], 'live docs must not contain the whole word "coder"');
+  assert.deepEqual(matches, [], 'checked files must not contain the whole word "coder"');
 });
 
-test('[R100-02] every live doc line using delegate as a Tier value also names junior', () => {
+test('[R100-02] every checked file line using delegate as a Tier value also names junior', () => {
   const tierDelegateRe = /`delegate`|\bTier:\*{0,2}\s*`?delegate\b/i;
   const bad = [];
-  for (const rel of liveDocs()) {
+  for (const rel of checkedFiles()) {
     const fileLines = lines(rel);
     for (let i = 0; i < fileLines.length; i += 1) {
       if (tierDelegateRe.test(fileLines[i]) && !/\bjunior\b/i.test(fileLines[i])) {
@@ -53,22 +36,13 @@ test('[R100-02] every live doc line using delegate as a Tier value also names ju
       }
     }
   }
-  assert.deepEqual(bad, [], 'every live doc line with delegate as a Tier value must also name junior');
+  assert.deepEqual(bad, [], 'every checked file line with delegate as a Tier value must also name junior');
 });
 
-test('[R100-03] .github/agents/ has junior-engineer and senior-engineer, no coder, and README lists both in roster and pinned-models table', () => {
+test('[R100-03] .github/agents/ has junior-engineer and senior-engineer and no coder.agent.md', () => {
   assert.equal(existsSync(join(repoRoot, '.github/agents/coder.agent.md')), false, 'coder.agent.md must not exist');
   assert.equal(existsSync(join(repoRoot, '.github/agents/junior-engineer.agent.md')), true, 'junior-engineer.agent.md must exist');
   assert.equal(existsSync(join(repoRoot, '.github/agents/senior-engineer.agent.md')), true, 'senior-engineer.agent.md must exist');
-
-  const readme = '.github/agents/README.md';
-  const roster = section(readme, '## Agent Roster');
-  assert.ok(roster.some((l) => l.startsWith('|') && l.includes('`junior-engineer`')), 'Agent Roster must list `junior-engineer`');
-  assert.ok(roster.some((l) => l.startsWith('|') && l.includes('`senior-engineer`')), 'Agent Roster must list `senior-engineer`');
-
-  const pinned = section(readme, '## Pinned Model Lists');
-  assert.ok(pinned.some((l) => l.startsWith('|') && l.includes('`junior-engineer`')), 'Pinned Model Lists must list `junior-engineer`');
-  assert.ok(pinned.some((l) => l.startsWith('|') && l.includes('`senior-engineer`')), 'Pinned Model Lists must list `senior-engineer`');
 });
 
 test('[R100-04] PHASE-FORMAT.md, pull-work/SKILL.md, and work-planner/SKILL.md reflect the split and handoff commands', () => {

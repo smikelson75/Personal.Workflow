@@ -353,3 +353,5 @@ Running `dotnet run --project src\CalcRepl.Cli -c Release` without piped input s
 | Plan + Checkpoints | Harness *(fresh Conversation)* | `/work-planner calc-repl` (reply `approve all` at Setup-Card Approval and Phase Review) |
 | Build + Gate | Harness *(fresh Conversation)* | `/pull-work calc-repl` (repeat with `/work-planner calc-repl` until `Next: done`) |
 | Report a bug | Harness *(fresh Conversation)* | `/work-planner calc-repl bug: <description>` |
+
+<!-- tracked-doc: workflow-core -->

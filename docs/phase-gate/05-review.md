@@ -58,3 +58,5 @@ flowchart TD
 ## Completing the Phase
 
 With no actionable finding: remove `Review pending`, record non-review cross-phase reminders under `## Carry-forward` in `plan.md`, set the Phase `completed`, run [plan-check.mjs](../../.github/skills/pull-work/scripts/plan-check.mjs) and fix every line it prints, then commit. `Next` becomes `plan PNN+1` mid-plan, `carry-forward` on the final Phase with open reminders, or `done` once every requirement and quality threshold has a passing scenario. Review-driven `fix` Cards instead replace `Review pending`, the full [Gate](./README.md) reruns after they land, and the next Review pass checks only them against the fixed state at `HEAD`.
+
+<!-- tracked-doc: workflow-core -->
