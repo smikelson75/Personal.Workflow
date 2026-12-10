@@ -2,8 +2,8 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: phase review P19
-- Tests locked: `1fbadfe`
+- Next: P19 S01
+- Tests locked: `cc7bee7`
 - Oracle: `.github/tools/workflow-core/tests`
 - Reconciled: `84925154f0b77e5349bef9ce0162aca24838e9c7`
 
@@ -78,7 +78,7 @@
 | ID | Slice | Status |
 |----|-------|--------|
 | S01 | Rewrite relative references in moved suites | ready |
-| S02 | Drop the helper by override and name the line in move-suite-paths stops | planned |
+| S02 | Drop the helper by override and name the line in move-suite-paths stops | completed |
 
 ## Carry-forward
 - P19 -> P20: R141 support-file sort and multi-target Move rows, target-rule check (`R139`, `R126`, `scenario`, `via`), `Untested after fold:`, `approve` and `-> move` refusals; R142 per-target support-file writes; R143 `Untested after fold:` brief line (spec `84925154f0b77e5349bef9ce0162aca24838e9c7`).
