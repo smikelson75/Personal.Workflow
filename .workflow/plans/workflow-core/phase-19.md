@@ -66,3 +66,165 @@
   - R142-10 and R142-11 are unchanged.
 - **Do not:** change any fixture text, exit code, or other assertion.
 - **Done when:** the diff is approved at Phase Review.
+
+## S03 - Kill P19 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `13353081dfe3f51b9bd3364c35fb4c940d8060a0`
+- **Targets:**
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:24:BooleanLiteral#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:24` BooleanLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression#5` - `.github/skills/retire-product/scripts/suite-paths.mjs:26` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:EqualityOperator#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:26` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:OptionalChaining` - `.github/skills/retire-product/scripts/suite-paths.mjs:26` OptionalChaining (no-coverage)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:StringLiteral#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:26` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:32:StringLiteral#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:32` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:105:ArithmeticOperator#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:105` ArithmeticOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:105:StringLiteral#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:105` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:105:StringLiteral#3` - `.github/skills/retire-product/scripts/suite-paths.mjs:105` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:7:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:7` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25` - `.github/skills/retire-product/scripts/suite-paths.mjs:16` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#5` - `.github/skills/retire-product/scripts/suite-paths.mjs:16` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#21` - `.github/skills/retire-product/scripts/suite-paths.mjs:16` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#6` - `.github/skills/retire-product/scripts/suite-paths.mjs:16` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#20` - `.github/skills/retire-product/scripts/suite-paths.mjs:16` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#19` - `.github/skills/retire-product/scripts/suite-paths.mjs:16` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#9` - `.github/skills/retire-product/scripts/suite-paths.mjs:16` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#18` - `.github/skills/retire-product/scripts/suite-paths.mjs:16` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:17:Regex#5` - `.github/skills/retire-product/scripts/suite-paths.mjs:17` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14` - `.github/skills/retire-product/scripts/suite-paths.mjs:16` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:17:Regex#6` - `.github/skills/retire-product/scripts/suite-paths.mjs:17` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:17:Regex#4` - `.github/skills/retire-product/scripts/suite-paths.mjs:17` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:17:Regex` - `.github/skills/retire-product/scripts/suite-paths.mjs:17` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:17:Regex#3` - `.github/skills/retire-product/scripts/suite-paths.mjs:17` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:18:Regex#6` - `.github/skills/retire-product/scripts/suite-paths.mjs:18` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:18:Regex#7` - `.github/skills/retire-product/scripts/suite-paths.mjs:18` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:18:Regex` - `.github/skills/retire-product/scripts/suite-paths.mjs:18` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:18:Regex#3` - `.github/skills/retire-product/scripts/suite-paths.mjs:18` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:20:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:20` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:20:StringLiteral#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:20` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:24:ConditionalExpression` - `.github/skills/retire-product/scripts/suite-paths.mjs:24` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:25:ArrayDeclaration` - `.github/skills/retire-product/scripts/suite-paths.mjs:25` ArrayDeclaration (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:25:StringLiteral#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:25` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:25:StringLiteral#3` - `.github/skills/retire-product/scripts/suite-paths.mjs:25` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:25:StringLiteral#4` - `.github/skills/retire-product/scripts/suite-paths.mjs:25` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:25:StringLiteral#5` - `.github/skills/retire-product/scripts/suite-paths.mjs:25` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression#3` - `.github/skills/retire-product/scripts/suite-paths.mjs:26` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression` - `.github/skills/retire-product/scripts/suite-paths.mjs:26` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:EqualityOperator` - `.github/skills/retire-product/scripts/suite-paths.mjs:26` EqualityOperator (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:26` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:31:ArrayDeclaration` - `.github/skills/retire-product/scripts/suite-paths.mjs:31` ArrayDeclaration (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:30:ArrayDeclaration` - `.github/skills/retire-product/scripts/suite-paths.mjs:30` ArrayDeclaration (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:32:MethodExpression` - `.github/skills/retire-product/scripts/suite-paths.mjs:32` MethodExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:45` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#4` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` LogicalOperator (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` LogicalOperator (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ArithmeticOperator` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` ArithmeticOperator (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#3` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ArithmeticOperator#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` ArithmeticOperator (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#6` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:50:UnaryOperator#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:50` UnaryOperator (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:52` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:62:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:62` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:64` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:67` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:86:MethodExpression` - `.github/skills/retire-product/scripts/suite-paths.mjs:86` MethodExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:86:OptionalChaining` - `.github/skills/retire-product/scripts/suite-paths.mjs:86` OptionalChaining (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:87:OptionalChaining` - `.github/skills/retire-product/scripts/suite-paths.mjs:87` OptionalChaining (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:88:ArithmeticOperator` - `.github/skills/retire-product/scripts/suite-paths.mjs:88` ArithmeticOperator (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:88:ConditionalExpression#3` - `.github/skills/retire-product/scripts/suite-paths.mjs:88` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:91:ConditionalExpression#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:91` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:91:Regex` - `.github/skills/retire-product/scripts/suite-paths.mjs:91` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:96:ConditionalExpression` - `.github/skills/retire-product/scripts/suite-paths.mjs:96` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:96:ArithmeticOperator` - `.github/skills/retire-product/scripts/suite-paths.mjs:96` ArithmeticOperator (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:96:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:96` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:102:LogicalOperator#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:102` LogicalOperator (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:102:ConditionalExpression` - `.github/skills/retire-product/scripts/suite-paths.mjs:102` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:102:LogicalOperator` - `.github/skills/retire-product/scripts/suite-paths.mjs:102` LogicalOperator (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:105:ConditionalExpression` - `.github/skills/retire-product/scripts/suite-paths.mjs:105` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:108:ConditionalExpression#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:108` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:108:ConditionalExpression#4` - `.github/skills/retire-product/scripts/suite-paths.mjs:108` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:108:LogicalOperator` - `.github/skills/retire-product/scripts/suite-paths.mjs:108` LogicalOperator (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:115:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:115` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:122:Regex` - `.github/skills/retire-product/scripts/suite-paths.mjs:122` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:125:ArrayDeclaration` - `.github/skills/retire-product/scripts/suite-paths.mjs:125` ArrayDeclaration (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:125:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:125` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:138:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:138` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:143:MethodExpression` - `.github/skills/retire-product/scripts/suite-paths.mjs:143` MethodExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:151:StringLiteral#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:151` StringLiteral (survived)
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14` - whitespace is always taken by the earlier \s+ alternative, so [\S\S] in the last alternative never changes a token
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25` - \s only splits one whitespace run into several trivia matches, all discarded
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression` - no non-punct, non-word token can be a bare keyword where a slash follows
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral` - the template token type is only compared with punct, word and string, so the empty string behaves the same
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression` - sticky REGEX_RE starts with /, so it cannot match at any other character
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2` - REGEX_RE cannot match away from / or at //, and the * guard still applies
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5` - REGEX_RE cannot match //
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator` - the || form differs only where REGEX_RE cannot match
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2` - the next character is never the empty string, so only the redundant // guard is disabled
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral` - the regex token type is only compared with punct, word and string
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral` - the template token is pushed at once after the backtick, so the backtick type is never read
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral` - the template token is pushed at once after the closing brace, so the brace type is never read
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:115:StringLiteral` - form is only tested against specifier
+- **Verdict:** reject
+- **Claims:**
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14` - the trivia alternative consumes all whitespace first, so [\S\S] in the last alternative sees the same characters as [\s\S]
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25` - \s instead of \s+ splits whitespace into several trivia matches, all of which are discarded
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression` - no non-word, non-punct token value can equal a keyword, because strings, templates and regexes keep their delimiters
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral` - the template token type is never compared
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression` - REGEX_RE is sticky and starts with /, so it cannot match where text[pos] is not /
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2` - same as the sticky-regex case, and REGEX_RE cannot match // because its body cannot start with /
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5` - REGEX_RE cannot match //, so the next-is-not-slash guard changes nothing
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator` - (slash or next is not slash) and next is not star differs only where REGEX_RE cannot match anyway
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2` - comparing the next character with the empty string only disables the // guard, which REGEX_RE already enforces
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral` - the regex token type is never compared
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral` - the backtick token is always followed at once by a template token, so its type is never read
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral` - the closing substitution brace is always followed at once by a template token, so its type is never read
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:115:StringLiteral` - form is only tested against specifier, so any other value takes the segments branch
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:122:Regex` - posix.normalize leaves at most one trailing slash, assuming Oracle paths in the plan never end in //
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25`, `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14`, `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:115:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:122:Regex`
+- **Rerun summary:** Mutation: stryker-node-esm - 1 files, 371 killed, 14 survived, 0 no coverage, score 96.4%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 1 failed - reviewer rejected: Rejected .github/skills/retire-product/scripts/suite-paths.mjs:122:Regex - input rewriteSuitePaths("join(__dirname, 'data');", { ...OPTIONS, oracles: ['old/suite//'] }): the original throws SuitePathError (target old/suite/data), the mutant rewrites the path; assert the throw with oracles ['old/suite//']; tests/unit/suite-paths.test.mjs:237 - the regex matching reference, line 1 and target in one pattern pins the order of the error message parts, which the spec does not require; check each part independently
+
+## S04 - Kill P19 mutation survivors, round 2
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 2 of 3
+- **Round base:** `726ba78de0f42c768d2d9d8226049cea87269153`
+- **Targets:**
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:122:Regex` - `.github/skills/retire-product/scripts/suite-paths.mjs:122` Regex (survived)
+- **Critique:**
+  - Rejected .github/skills/retire-product/scripts/suite-paths.mjs:122:Regex - input rewriteSuitePaths("join(__dirname, 'data');", { ...OPTIONS, oracles: ['old/suite//'] }): the original throws SuitePathError (target old/suite/data), the mutant rewrites the path; assert the throw with oracles ['old/suite//']
+  - tests/unit/suite-paths.test.mjs:237 - the regex matching reference, line 1 and target in one pattern pins the order of the error message parts, which the spec does not require; check each part independently
+- **Confirmed equivalents:** none
+- **Verdict:** approve
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25`, `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14`, `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:115:StringLiteral`
+- **Rerun summary:** Mutation: stryker-node-esm - 1 files, 372 killed, 13 survived, 0 no coverage, score 96.7%
+- **Rerun log:** `reports/mutation/stryker.log`

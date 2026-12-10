@@ -127,3 +127,125 @@ test('a reference to a folder at or inside an oracle path throws with the line o
     (e) => e instanceof SuitePathError && e.target === 'old/suite',
   );
 });
+
+// Asserts the import that follows `prefix` is still seen as code, and `prefix` itself is untouched.
+const rewritesAfter = (prefix) =>
+  assert.equal(rewrite(`${prefix}import('./help.mjs');`), `${prefix}import('./old-help.mjs');`);
+
+test('escapes in quoted strings and template text do not end them early', () => {
+  for (const quote of ["'", '"', '`']) {
+    const inner = quote === "'" ? '"./help.mjs"' : "'./help.mjs'";
+    for (const escaped of ['n', ' ']) {
+      unchanged(`const s = ${quote}\\${escaped} import(${inner})${quote};`);
+    }
+  }
+});
+
+test('unterminated comments and templates are left alone', () => {
+  unchanged("/* import x from './help.mjs';");
+  unchanged('const s = `abc');
+});
+
+test('quotes inside regex literals do not hide the code that follows', () => {
+  rewritesAfter("/'/.test(s); ");
+  rewritesAfter("s.replace(/['\"]/g, ''); ");
+  rewritesAfter("s.replace(/a'b/g, ''); ");
+  rewritesAfter("/* c *//'/.test(s); ");
+  unchanged("const r = [/,/, \"from './help.mjs'\"];");
+});
+
+test('a regex literal may follow each expression keyword, including as the first token', () => {
+  const keywords = 'await case delete do else in instanceof new of return throw typeof void yield';
+  for (const keyword of keywords.split(' ')) {
+    rewritesAfter(`${keyword} /'/; `);
+    rewritesAfter(`x; ${keyword} /'/; `);
+  }
+});
+
+test('a slash after a closing bracket, an update operator, or a keyword-named member divides', () => {
+  rewritesAfter('x = (a) / 2; ');
+  rewritesAfter('x = a[0] / 2; ');
+  rewritesAfter('x = a++ / 2; ');
+  rewritesAfter('x = a-- / 2; ');
+  rewritesAfter('x = o.in / 2; ');
+});
+
+test('a slash opening a block comment is not read as a regex literal', () => {
+  unchanged("/* a/ import('./help.mjs') */");
+});
+
+test('a brace that is only part of a regex literal does not start template text', () => {
+  rewritesAfter('if (a) /}/.test(b);\n');
+});
+
+test('a shebang line is left alone', () => {
+  unchanged("#!/usr/bin/env -S node --import './help.mjs'");
+  assert.equal(
+    rewrite("#!/usr/bin/env node\nimport './help.mjs';"),
+    "#!/usr/bin/env node\nimport './old-help.mjs';",
+  );
+});
+
+test('only a whole string argument of a rewritten form is a reference', () => {
+  unchanged("import('./help.mjs' + query);");
+  unchanged("new URL('./help.mjs', import.meta.url + query);");
+  unchanged("new Worker('./help.mjs', import.meta.url);");
+  unchanged("loader.import('./help.mjs');");
+  unchanged("load(__dirname, 'help.mjs');");
+  unchanged("import x from 'help.mjs';");
+  unchanged("import x from 'data/./x.json';");
+});
+
+test('trailing arguments and commas do not hide a reference', () => {
+  assert.equal(
+    rewrite("import('./help.mjs', { with: {} });"),
+    "import('./old-help.mjs', { with: {} });",
+  );
+  assert.equal(
+    rewrite("new URL('./help.mjs', import.meta.url,);"),
+    "new URL('./old-help.mjs', import.meta.url,);",
+  );
+});
+
+test('form words used as the last identifier of a file are not references', () => {
+  unchanged('export default resolve');
+  unchanged('export default from');
+});
+
+test('the repo root is a target even when no file is tracked', () => {
+  assert.equal(
+    rewrite("new URL('../../', import.meta.url)", { tracked: new Set() }),
+    "new URL('../../../', import.meta.url)",
+  );
+});
+
+test('a quote in the new path is escaped', () => {
+  const moves = new Map([['old/suite/help.mjs', "new/deep/er/it's.mjs"]]);
+  assert.equal(rewrite("import './help.mjs';", { moves }), "import './it\\'s.mjs';");
+});
+
+test('the error names the whole multi-segment reference and any covering oracle stops it', () => {
+  assert.throws(
+    () => rewrite("join(__dirname, '.', 'data');", { oracles: ['other', 'old/suite'] }),
+    (e) => e instanceof SuitePathError && e.literal === './data' && e.target === 'old/suite/data',
+  );
+});
+
+test('the error message names the reference, the line, and the target', () => {
+  assert.throws(
+    () => rewrite("import './gone.mjs';"),
+    (e) => {
+      assert.match(e.message, /\.\/gone\.mjs/);
+      assert.match(e.message, /\bline 1\b/);
+      assert.match(e.message, /old\/suite\/gone\.mjs/);
+      return true;
+    },
+  );
+});
+
+test('an oracle path with repeated trailing slashes still covers its folder', () => {
+  assert.throws(
+    () => rewrite("join(__dirname, 'data');", { oracles: ['old/suite//'] }),
+    (e) => e instanceof SuitePathError && e.target === 'old/suite/data',
+  );
+});
