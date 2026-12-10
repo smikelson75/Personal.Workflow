@@ -2,7 +2,7 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: review P19
+- Next: phase review P19
 - Tests locked: `cc7bee7`
 - Oracle: `.github/tools/workflow-core/tests`
 - Reconciled: `84925154f0b77e5349bef9ce0162aca24838e9c7`
@@ -70,7 +70,7 @@
 | P16 | `/retire-product` blast-radius plan | completed | R141, R143 (target-activity stop), Q-no-everyday-cost-for-retire-product, Q-read-only-blast-radius | [phase-16](phase-16.md) |
 | P17 | `/retire-product` edits, verification, and landing | completed | R142, R143, R23 (`/retire-product` Branch Landing), R133 (`retire-branch` stop), Q-clean-handoff (`/retire-product`) | [phase-17](phase-17.md) |
 | P18 | Workflow Core names no mutation tool | completed | R126 | [phase-18](phase-18.md) |
-| P19 | Moved suites keep their relative paths | gating | R142 (Move suites, `retire-step-failed`), R143 (moved suites green) | [phase-19](phase-19.md) |
+| P19 | Moved suites keep their relative paths | in progress | R142 (Move suites, `retire-step-failed`), R143 (moved suites green) | [phase-19](phase-19.md) |
 | P20 | `/retire-product` support files and target-rule check | planned | R141 (support files, target-rule check, `Untested after fold:`, approval and move refusals), R142 (support files per target), R143 (`Untested after fold:` brief line) | |
 
 ## P19 slices
@@ -81,6 +81,7 @@
 | S02 | Drop the helper by override and name the line in move-suite-paths stops | completed |
 | S03 | Kill P19 mutation survivors, round 1 | completed |
 | S04 | Kill P19 mutation survivors, round 2 | completed |
+| S05 | Rewrite bare `.`/`..` and `require` references in moved suites | planned |
 
 ## Carry-forward
 - P19 -> P20: R141 support-file sort and multi-target Move rows, target-rule check (`R139`, `R126`, `scenario`, `via`), `Untested after fold:`, `approve` and `-> move` refusals; R142 per-target support-file writes; R143 `Untested after fold:` brief line (spec `84925154f0b77e5349bef9ce0162aca24838e9c7`).

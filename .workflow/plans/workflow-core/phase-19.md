@@ -14,7 +14,7 @@
   - git fixtures: temp repos from `C/support/harness.mjs` `tempRepo()` (`git init -b main`) with local `user.name` / `user.email`; scripts run with `repo.run(<script>, args)`.
 - **Gate:**
   - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"`
-  - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-19.md R142-10 R142-11 R142-12 R142-13`
+  - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-19.md R142-10 R142-11 R142-12 R142-13 R142-14 R142-15 R142-16`
   - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
   - mutation: stryker-node-esm (node-esm)
 
@@ -228,3 +228,25 @@
 - **Rerun survivors:** `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25`, `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14`, `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:115:StringLiteral`
 - **Rerun summary:** Mutation: stryker-node-esm - 1 files, 372 killed, 13 survived, 0 no coverage, score 96.7%
 - **Rerun log:** `reports/mutation/stryker.log`
+
+## S05 - Rewrite bare `.`/`..` and `require` references in moved suites
+
+- **Kind:** build
+- **Goal:** A moved suite's `'.'`, `'..'`, and `require` references still reach the same place from the new path, or the run stops as `retire-step-failed (move-suite-paths)` (R142).
+- **Depends on:** S01
+- **Tier:** junior - widens one matcher in `suite-paths.mjs` with every form pinned below
+- **Review:** required - changes which text a retirement overwrites
+- **Scenarios:**
+  - R142-14: Given that fold where `tests/ga/s01.test.mjs` sets `new URL('..', import.meta.url)`, when apply runs, then it exits 0, the moved suite holds `new URL('../../../../../tests/', import.meta.url)`, and `node --test` on it passes.
+  - R142-15: Given that fold where `tests/ga/s01.test.mjs` sets `new URL('.', import.meta.url)` on line 2, when apply runs, then it exits 3 printing `retire-step-failed (move-suite-paths)` naming `tests/ga/s01.test.mjs`, `line 2`, and `tests/ga is a moved folder`, and rolls back as in R142-12 (failure).
+  - R142-16: Given that fold where `tests/ga/s01.test.cjs` holds `require('../../tools/lib.cjs')` (unmoved), when apply runs, then it exits 0, the moved suite holds `require('../../../../../tools/lib.cjs')`, and `node --test` on it passes.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p19-s05.test.mjs`
+- **Files:** edit `.github/skills/retire-product/scripts/suite-paths.mjs`; edit `tests/unit/suite-paths.test.mjs`
+- **Patterns:** `.github/skills/retire-product/scripts/suite-paths.mjs:90 - the specifier() test for a relative literal`; `.github/skills/retire-product/scripts/suite-paths.mjs:152 - how a specifier replacement is written`
+- **Decisions:**
+  - A specifier literal is relative when it is `.`, `..`, or starts with `./` or `../`.
+  - `require('<lit>')` and `require.resolve('<lit>')` are specifier forms, matched only when `require` is not a member name.
+  - A rewritten specifier ends in `/` when the original is `.` or `..` or ends in `/`.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit `retire-apply.mjs` or `blast-radius.mjs`; add any P20 behavior; add dependencies
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R142-14, R142-15, R142-16; 3 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; an existing `[R142-*]` or `[R143-*]` test fails; the same failure after 3 attempts
