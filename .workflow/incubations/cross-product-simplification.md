@@ -2,7 +2,7 @@
 
 Status: incubating
 Started: 2026-12-07
-Updated: 2026-12-08
+Updated: 2026-12-09
 
 ## Spark
 - While delivering `home-repo-workflow` P10 (Mutation Testing) on 2026-12-07, Claude Code sessions bounced repeatedly across multiple `Product`s inside `Personal.Workflow` (`home-repo-workflow`, `glossary-alignment`, `calc-repl-walkthroughs`, plus unbuilt `workflow-core` P10 tests).
@@ -29,26 +29,35 @@ Updated: 2026-12-08
          |
          v
   Increment 2: Product boundaries + human docs off Oracle + clean Fold/Retire
-               [GRADUATED -> product-boundaries-and-doc-ownership.md]
+               [BUILT on main -> workflow-core P13–P17; 6 -> 4 cleanup pending]
     - Permanent Product = independent live interface + low day-to-day coupling
     - Exception-only /behavior-spec guardrail (route existing silently;
       standalone pre-write stop only when proposing a new Product)
-    - Human-facing docs off the Oracle; stay unified, tracked to affected
-      Product(s), refreshed at the end of each deployable slice
-    - Independent on-demand Fold / Retire skill (0 everyday tokens, clean
+    - Tracked Docs off the Oracle; refreshed before Branch Landing
+    - Independent on-demand /retire-product skill (0 everyday tokens, clean
       drop, no tombstones, residual-reference sweep + green check)
-    - Clean up Personal.Workflow (6 -> 4 Products: fold glossary-alignment
-      into workflow-core, retire calc-repl-walkthroughs, strip human-doc locks)
+    - Next live step (after home-repo-workflow P12/P13 + workflow-core P18):
+      dogfood /retire-product to clean up Personal.Workflow (6 -> 4 Products)
          |
          v
-  Increment 3: Coherent multi-spec alignment + optional vertical specing
+  [Sequenced ahead of Increment 3: Track A (Execution Engine,
+   autonomous-execution-and-feature-slicing.md) -> Track B (workflow-core-source.md)]
+         |
+         v
+  Increment 3 (Track C): Coherent multi-spec alignment + AI-era vertical feature slicing
+    - Absorbed Feature Slicing from autonomous-execution-and-feature-slicing.md
+      so /brain-storm -> /behavior-spec -> /work-planner are reshaped once, not twice
     - Update touched domain specs together up front (loading only touched specs)
-    - Optionally absorb a brain-storm Session one vertical slice at a time
-      (agent proposes steel-thread -> hardening -> migration cuts)
+    - Slice work by the 3-part vertical-slice test (user-visible, user-valuable,
+      full-stack) and walking-skeleton mindset: widen implementation completeness
+      (skip toy slices), keep unproven bets narrow (dogfood one real workflow
+      before duplicating across stacks or features)
+    - Optionally absorb a brain-storm Session one dogfoodable vertical slice
+      at a time (agent proposes steel-thread -> hardening -> migration cuts)
          |
          v
   Increment 4: Repo-level / Workstream vertical Phases across domain specs
-    - Only as heavy as post-Increment-2 dogfooding data proves necessary
+    - Only as heavy as post-Increment-2/3 dogfooding data proves necessary
     - Lets one Phase combine thin slivers of multiple domain specs under
       one Oracle lock and one Gate
 ```
@@ -86,11 +95,13 @@ Updated: 2026-12-08
   - `.github/skills/brain-storm/SKILL.md`, `.github/skills/behavior-spec/SKILL.md`, `.github/skills/work-planner/SKILL.md`, `.github/skills/pull-work/SKILL.md`, `.github/skills/work-planner/references/PLAN-FORMAT.md`, `.github/tools/workflow-check/`
   - Completed Increment 1 note: [phase-branch-until-green.md](phase-branch-until-green.md)
   - Graduated Increment 2 note: [product-boundaries-and-doc-ownership.md](product-boundaries-and-doc-ownership.md)
+  - [Feature slicing — Tech Lead Handbook](https://techleadhandbook.org/ways-of-working/feature-slicing/) — vertical-slice test (user-visible, user-valuable, full-stack), walking skeletons, narrowing questions, and learning-value curves; absorbed here from `autonomous-execution-and-feature-slicing.md` for Increment 3.
 
 ## Open Threads
-- **Coarse requirements in future vertical specing (Increment 3)** (how to handle a requirement spanning two vertical slices, and coherent multi-spec alignment across `workflow-core` and `home-repo-workflow`).
-- **Whether Increment 4 is still needed** after dogfooding Increments 1 and 2.
+- **Where the "Increment 1 (dogfoodable unproven bet)" boundary belongs** across `/brain-storm`, `/behavior-spec`, and `/work-planner` so `Phase`s stop fragmenting into invisible plumbing (like P11) or specifying full multi-stack breadth upfront before dogfooding one real route.
+- **Coarse requirements in vertical specing (Increment 3)** (how to handle an `R#` spanning two vertical slices, and coherent multi-spec alignment across `workflow-core` and `home-repo-workflow`).
+- **Whether Increment 4 is still needed** after dogfooding Increment 2 (`/retire-product`), Track A (Execution Engine), and Track B (`workflow-core-source`).
 - **Future multi-repo validation:** Picking one small real two-repo change to test `R46 - Coordination Playbook`.
 
 ## Pick Up Here
-- After **Increment 2** (`.workflow/incubations/product-boundaries-and-doc-ownership.md`) has been built and dogfooded in real runs, resume here to walk through **Increment 3** (coherent multi-spec alignment + optional vertical specing), grounded in what cross-`Product` friction still remains across the 4 permanent `Product`s.
+- Resume here as **Track C** after: (1) closing `home-repo-workflow` P12/P13 + `workflow-core` P18 and dogfooding `/retire-product` (6 → 4 `Product`s), (2) delivering **Track A** (`autonomous-execution-and-feature-slicing.md` — Execution Engine), and (3) delivering **Track B** (`workflow-core-source.md`). Walk through **Increment 3** (coherent multi-spec alignment + AI-era vertical feature slicing) grounded in how Track A and Track B felt live across the 4 permanent `Product`s.
