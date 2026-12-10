@@ -75,3 +75,4 @@
 
 ## Carry-forward
 - P19 -> P20: R141 support-file sort and multi-target Move rows, target-rule check (`R139`, `R126`, `scenario`, `via`), `Untested after fold:`, `approve` and `-> move` refusals; R142 per-target support-file writes; R143 `Untested after fold:` brief line (spec `84925154f0b77e5349bef9ce0162aca24838e9c7`).
+- Landing hold (P19 -> P20): the Developer held Branch Landing at P19; offer it again when P20 completes, so P19 and P20 land together.
