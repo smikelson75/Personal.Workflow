@@ -322,3 +322,8 @@ test('a join literal ending in a slash keeps the slash on its last segment, whil
   assert.equal(rewrite("join(__dirname, '../../');"), "join(__dirname, '..', '..', '../');");
   assert.equal(rewrite("resolve(__dirname, '../../');"), "resolve(__dirname, '..', '..', '..');");
 });
+
+test('require of a tracked file name does not add an extension to it', () => {
+  const tracked = new Set([...OPTIONS.tracked, 'old/suite/help.mjs.js']);
+  assert.equal(rewrite("require('./help.mjs');", { tracked }), "require('./old-help.mjs');");
+});

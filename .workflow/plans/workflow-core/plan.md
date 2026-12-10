@@ -85,6 +85,7 @@
 | S06 | Kill P19 mutation survivors, round 1 | completed |
 | S07 | Stop on a moved suite's reference to the dropped spec or plan | completed |
 | S08 | Keep extensionless `require` and `join` trailing slashes working in moved suites | completed |
+| S09 | Kill P19 mutation survivors, round 1 | completed |
 
 ## Carry-forward
 - P19 -> P20: R141 support-file sort and multi-target Move rows, target-rule check (`R139`, `R126`, `scenario`, `via`), `Untested after fold:`, `approve` and `-> move` refusals; R142 per-target support-file writes; R143 `Untested after fold:` brief line (spec `84925154f0b77e5349bef9ce0162aca24838e9c7`).

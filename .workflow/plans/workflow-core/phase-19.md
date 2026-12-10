@@ -360,3 +360,64 @@
 - **Do not:** edit `.github/tools/workflow-core/tests/**`; edit `retire-apply.mjs` or `blast-radius.mjs`; add any P20 behavior; add dependencies
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R142-19, R142-20, R142-21; 3 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; an existing `[R142-*]` or `[R143-*]` test fails; the same failure after 3 attempts
+
+## S09 - Kill P19 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `e3f949786a15331a93c99bcbb8a7765b59a23386`
+- **Targets:**
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25` - `.github/skills/retire-product/scripts/suite-paths.mjs:16` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14` - `.github/skills/retire-product/scripts/suite-paths.mjs:16` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression` - `.github/skills/retire-product/scripts/suite-paths.mjs:26` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:45` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` LogicalOperator (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:52` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:64` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:67` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:152:ConditionalExpression` - `.github/skills/retire-product/scripts/suite-paths.mjs:152` ConditionalExpression (survived)
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25` - \s+ to \s only skips whitespace one character at a time, and skipped trivia produces no token
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14` - [\s\S] to [\S\S] in the last alternative changes nothing, because the earlier \s+ alternative already takes all whitespace
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression` - a string, template or regex token that has anything after it keeps a quote, backtick, ${ or slash in its value, so it never matches a keyword
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral` - the token type template is never compared; only punct, word and string are
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression` - the sticky REGEX_RE requires / at the current position, so trying it elsewhere returns null
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2` - the !== '*' check remains, and REGEX_RE cannot match at a non-slash or at //
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator` - the only extra positions that reach REGEX_RE are non-slashes and //, and it matches neither
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5` - dropping the !== '/' check only lets REGEX_RE try //, which it cannot match
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2` - !== "" is always true here, with the same effect as dropping the // check
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral` - the token type regex is never compared; only punct, word and string are
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral` - the opening backtick token is always followed at once by the template token, so its type is never read
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral` - the } that closes a substitution is always followed at once by the template token, so its type is never read
+- **Verdict:** approve
+- **Claims:**
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25` - \s+ to \s only skips whitespace one character at a time, and skipped trivia produces no token
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14` - [\s\S] to [\S\S] in the last alternative changes nothing, because the earlier \s+ alternative already takes all whitespace
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression` - a string, template or regex token that has anything after it keeps a quote, backtick, ${ or slash in its value, so it never matches a keyword
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral` - the token type template is never compared; only punct, word and string are
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression` - the sticky REGEX_RE requires / at the current position, so trying it elsewhere returns null
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2` - the !== '*' check remains, and REGEX_RE cannot match at a non-slash or at //
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator` - the only extra positions that reach REGEX_RE are non-slashes and //, and it matches neither
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5` - dropping the !== '/' check only lets REGEX_RE try //, which it cannot match
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2` - !== "" is always true here, with the same effect as dropping the // check
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral` - the token type regex is never compared; only punct, word and string are
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral` - the opening backtick token is always followed at once by the template token, so its type is never read
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral` - the } that closes a substitution is always followed at once by the template token, so its type is never read
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25`, `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14`, `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral`
+- **Rerun summary:** Mutation: stryker-node-esm - 1 files, 459 killed, 12 survived, 0 no coverage, score 97.5%
+- **Rerun log:** `reports/mutation/stryker.log`
