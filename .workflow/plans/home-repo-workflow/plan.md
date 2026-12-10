@@ -2,8 +2,8 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: phase review P11
-- Tests locked: `e39ebed`
+- Next: P11 S03
+- Tests locked: `fd04c50`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `007c02b`
 - Reconciled: `ea322d2f1cc746968d014c9d3f8dcc228e13f070`
@@ -55,4 +55,4 @@
 |---|-------|--------|
 | S01 | Exclude dev setup from Home Repo installs | completed |
 | S02 | Reject third-party package imports in installed .mjs files | completed |
-| S03 | Find a package import after a division that follows a parenthesis | planned |
+| S03 | Find a package import after a division that follows a parenthesis | ready |
