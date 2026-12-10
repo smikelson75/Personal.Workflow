@@ -24,7 +24,7 @@
 - **Goal:** Defect: retire-apply.mjs moves test suites without fixing their relative paths, and it doesn't check them against the rules the target Product enforces on its own tests.
 - **Depends on:** S02
 - **Tier:** senior - new source-rewriting module with path resolution and failure categories inside the retirement rollback
-- **Review:** required - parses untrusted input and overwrites files during a git-branch retirement
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R142-10: Given an approved fold of `glossary-alignment` (`Oracle` `tests/ga`) into `workflow-core` (`Oracle` `.github/tools/workflow-core/tests` with an `acceptance/` folder) whose suite `tests/ga/s01.test.mjs` sets `const REPO = resolve(import.meta.dirname, '..', '..');`, when `retire-apply.mjs apply glossary-alignment into workflow-core` runs, then it exits 0, the moved `.github/tools/workflow-core/tests/acceptance/glossary-alignment-s01.test.mjs` holds `resolve(import.meta.dirname, '..', '..', '..', '..', '..')`, and `node --test` on it passes.
   - R142-11: Given that fold where `tests/ga/s01.test.mjs` imports `'../../tools/lib.mjs'` (unmoved) statically and dynamically, imports the moved `'./helper.mjs'`, sets `new URL('../../', import.meta.url)`, and holds the plain string `'../not-a-path'`, when apply runs, then the moved suite holds `'../../../../../tools/lib.mjs'` twice, `'./glossary-alignment-helper.mjs'`, and `new URL('../../../../../', import.meta.url)`, keeps `'../not-a-path'`, and `node --test` on it passes.
