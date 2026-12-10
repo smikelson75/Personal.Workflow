@@ -81,16 +81,18 @@ const DIRNAME_BASES = [
   ['dirname', '(', 'fileURLToPath', '(', 'import', '.', 'meta', '.', 'url', ')', ')'],
 ];
 
-// Returns the string tokens of every reference, as { form: 'specifier' | 'segments', literals }.
+// Returns the string tokens of every reference, as { form, literals, cjs }.
+// form is 'specifier', 'join', or 'resolve'. cjs marks require and require.resolve specifiers,
+// which may name a file without its extension.
 function findReferences(tokens) {
   const is = (i, ...values) => values.every((v, k) => tokens[i + k]?.value === v);
   const isString = (i) => tokens[i]?.type === 'string';
   const isArgument = (i) => isString(i) && (is(i + 1, ',') || is(i + 1, ')'));
   const refs = [];
-  const specifier = (token) => {
+  const specifier = (token, cjs = false) => {
     const value = token.value.slice(1, -1);
     if (value === '.' || value === '..' || /^\.\.?\//.test(value)) {
-      refs.push({ form: 'specifier', literals: [token] });
+      refs.push({ form: 'specifier', literals: [token], cjs });
     }
   };
 
@@ -102,7 +104,7 @@ function findReferences(tokens) {
     } else if (value === 'import' && !member && is(i + 1, '(') && isArgument(i + 2)) {
       specifier(tokens[i + 2]);
     } else if (value === 'require' && !member && is(i + 1, '(') && isArgument(i + 2)) {
-      specifier(tokens[i + 2]);
+      specifier(tokens[i + 2], true);
     } else if (
       value === 'resolve' &&
       is(i - 2, 'require', '.') &&
@@ -110,7 +112,7 @@ function findReferences(tokens) {
       is(i + 1, '(') &&
       isArgument(i + 2)
     ) {
-      specifier(tokens[i + 2]);
+      specifier(tokens[i + 2], true);
     } else if (
       is(i, 'new', 'URL', '(') &&
       isString(i + 3) &&
@@ -125,7 +127,7 @@ function findReferences(tokens) {
       for (let j = i + 2 + base.length; is(j, ',') && isArgument(j + 1); j += 2) {
         literals.push(tokens[j + 1]);
       }
-      if (literals.length > 0) refs.push({ form: 'segments', literals });
+      if (literals.length > 0) refs.push({ form: value, literals });
     }
   }
   return refs;
@@ -142,24 +144,36 @@ function trackedFolders(tracked) {
   return folders;
 }
 
+// The extensions a require or require.resolve literal may leave off, in lookup order.
+const CJS_EXTENSIONS = ['.js', '.json', '.node'];
+
+// A tracked file wins over a folder of the same name, so a literal with no extension resolves to its file.
+function resolveCjsFile(target, tracked) {
+  if (tracked.has(target)) return target;
+  return CJS_EXTENSIONS.map((ext) => `${target}${ext}`).find((file) => tracked.has(file)) ?? target;
+}
+
 export function rewriteSuitePaths(text, { fromPath, toPath, moves, dropped, tracked, oracles }) {
   const folders = trackedFolders(tracked);
   const edits = [];
 
-  for (const { form, literals } of findReferences(tokenize(text))) {
+  for (const { form, literals, cjs } of findReferences(tokenize(text))) {
     const values = literals.map((t) => t.value.slice(1, -1));
     const literal = values.join('/');
     const target = trimSlash(posix.normalize(posix.join(posix.dirname(fromPath), ...values)));
-    const isFile = tracked.has(target);
+    const file = cjs ? resolveCjsFile(target, tracked) : target;
+    const isFile = tracked.has(file);
     if (!isFile && !folders.has(target)) continue;
 
     const movedFolder = !isFile && oracles.some((o) => coversPath(trimSlash(o), target));
-    if (dropped.has(target) || movedFolder) {
+    if (dropped.has(file) || movedFolder) {
       const line = text.slice(0, literals[0].start).split('\n').length;
-      throw new SuitePathError({ literal, target, line });
+      throw new SuitePathError({ literal, target: file, line });
     }
 
-    const rel = posix.relative(posix.dirname(toPath), moves.get(target) ?? target);
+    // A moved file keeps its extension. An unmoved file leaves the literal at the extensionless target.
+    const destination = moves.get(file) ?? target;
+    const rel = posix.relative(posix.dirname(toPath), destination);
     const quote = literals[0].value[0];
     const quoted = (value) => `${quote}${value.replaceAll(quote, `\\${quote}`)}${quote}`;
     let replacement;
@@ -169,7 +183,9 @@ export function rewriteSuitePaths(text, { fromPath, toPath, moves, dropped, trac
       if (keepsSlash && !path.endsWith('/')) path += '/';
       replacement = quoted(path);
     } else {
-      replacement = (rel === '' ? ['.'] : rel.split('/')).map(quoted).join(', ');
+      const segments = rel === '' ? ['.'] : rel.split('/');
+      if (form === 'join' && values.at(-1).endsWith('/')) segments[segments.length - 1] += '/';
+      replacement = segments.map(quoted).join(', ');
     }
     edits.push({ start: literals[0].start, end: literals.at(-1).end, replacement });
   }

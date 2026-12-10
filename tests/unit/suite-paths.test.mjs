@@ -289,3 +289,36 @@ test('an oracle path with repeated trailing slashes still covers its folder', ()
     (e) => e instanceof SuitePathError && e.target === 'old/suite/data',
   );
 });
+
+test('require and require.resolve find an extensionless literal among .js, .json, and .node files', () => {
+  const tracked = new Set([...OPTIONS.tracked, 'old/suite/tool.js', 'lib/util.json', 'old/suite/cfg.node']);
+  assert.equal(rewrite("require('./tool');", { tracked }), "require('../../../old/suite/tool');");
+  assert.equal(rewrite("require('../../lib/util');", { tracked }), "require('../../../lib/util');");
+  assert.equal(rewrite("require.resolve('./cfg');", { tracked }), "require.resolve('../../../old/suite/cfg');");
+});
+
+test('a moved extensionless require reaches its moved path with the extension', () => {
+  const moves = new Map([...OPTIONS.moves, ['old/suite/tool.js', 'new/deep/er/old-tool.js']]);
+  const tracked = new Set([...OPTIONS.tracked, 'old/suite/tool.js']);
+  assert.equal(rewrite("require('./tool');", { moves, tracked }), "require('./old-tool.js');");
+});
+
+test('a tracked file wins over a folder of the same name and is checked for drops', () => {
+  const tracked = new Set([...OPTIONS.tracked, 'old/suite/data.json']);
+  assert.equal(rewrite("require('./data');", { tracked }), "require('../../../old/suite/data');");
+  assert.throws(
+    () => rewrite("require('./data');", { tracked, dropped: new Set(['old/suite/data.json']) }),
+    (e) => e instanceof SuitePathError && e.target === 'old/suite/data.json' && e.line === 1,
+  );
+});
+
+test('import and new URL forms do not resolve extensions', () => {
+  const tracked = new Set([...OPTIONS.tracked, 'old/suite/tool.js']);
+  assert.equal(rewrite("import t from './tool';", { tracked }), "import t from './tool';");
+  assert.equal(rewrite("new URL('./tool', import.meta.url);", { tracked }), "new URL('./tool', import.meta.url);");
+});
+
+test('a join literal ending in a slash keeps the slash on its last segment, while resolve does not', () => {
+  assert.equal(rewrite("join(__dirname, '../../');"), "join(__dirname, '..', '..', '../');");
+  assert.equal(rewrite("resolve(__dirname, '../../');"), "resolve(__dirname, '..', '..', '..');");
+});

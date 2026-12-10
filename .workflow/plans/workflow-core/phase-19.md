@@ -344,7 +344,7 @@
 - **Goal:** A moved suite's extensionless `require` and its `join` reference with a trailing slash still reach the same place from the new path (R142).
 - **Depends on:** S05
 - **Tier:** junior - two rewrite rules in `suite-paths.mjs` with resolution order and output pinned below
-- **Review:** required - changes which text a retirement overwrites
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R142-19: Given that fold where `tests/ga/s01.test.cjs` holds `require('../../tools/lib')` with `tools/lib.js` tracked and unmoved, when apply runs, then it exits 0, the moved suite holds `require('../../../../../tools/lib')`, and `node --test` on it passes.
   - R142-20: Given that fold where `tests/ga/s01.test.cjs` holds `require('./helper')` and `tests/ga/helper.js` moves, when apply runs, then it exits 0, the moved suite holds `require('./glossary-alignment-helper.js')`, and `node --test` on it passes.
