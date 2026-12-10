@@ -2,8 +2,8 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: phase review P19
-- Tests locked: `cc7bee7`
+- Next: P19 S05
+- Tests locked: `06c0d4f`
 - Oracle: `.github/tools/workflow-core/tests`
 - Reconciled: `84925154f0b77e5349bef9ce0162aca24838e9c7`
 
@@ -81,7 +81,7 @@
 | S02 | Drop the helper by override and name the line in move-suite-paths stops | completed |
 | S03 | Kill P19 mutation survivors, round 1 | completed |
 | S04 | Kill P19 mutation survivors, round 2 | completed |
-| S05 | Rewrite bare `.`/`..` and `require` references in moved suites | planned |
+| S05 | Rewrite bare `.`/`..` and `require` references in moved suites | ready |
 
 ## Carry-forward
 - P19 -> P20: R141 support-file sort and multi-target Move rows, target-rule check (`R139`, `R126`, `scenario`, `via`), `Untested after fold:`, `approve` and `-> move` refusals; R142 per-target support-file writes; R143 `Untested after fold:` brief line (spec `84925154f0b77e5349bef9ce0162aca24838e9c7`).
