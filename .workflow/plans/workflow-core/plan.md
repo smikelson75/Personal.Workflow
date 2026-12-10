@@ -2,8 +2,8 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: phase review P19
-- Tests locked: `184778d`
+- Next: P19 S01
+- Tests locked: `1fbadfe`
 - Oracle: `.github/tools/workflow-core/tests`
 - Reconciled: `78a79f2c6feee095a1c7e478e766f00ba99e4cbd`
 
@@ -70,7 +70,13 @@
 | P16 | `/retire-product` blast-radius plan | completed | R141, R143 (target-activity stop), Q-no-everyday-cost-for-retire-product, Q-read-only-blast-radius | [phase-16](phase-16.md) |
 | P17 | `/retire-product` edits, verification, and landing | completed | R142, R143, R23 (`/retire-product` Branch Landing), R133 (`retire-branch` stop), Q-clean-handoff (`/retire-product`) | [phase-17](phase-17.md) |
 | P18 | Workflow Core names no mutation tool | completed | R126 | [phase-18](phase-18.md) |
-| P19 | Moved suites keep their relative paths | planned | R142 (Move suites, `retire-step-failed`), R143 (moved suites green) | [phase-19](phase-19.md) |
+| P19 | Moved suites keep their relative paths | in progress | R142 (Move suites, `retire-step-failed`), R143 (moved suites green) | [phase-19](phase-19.md) |
+
+## P19 slices
+
+| ID | Slice | Status |
+|----|-------|--------|
+| S01 | Rewrite relative references in moved suites | ready |
 
 ## Carry-forward
 - Spec-gap hold: `/retire-product` does not check moved suites against the rules the target `Product` enforces on its own tests (which rules count, when they are checked, and the stop when one is broken); the spec is silent at `78a79f2c6feee095a1c7e478e766f00ba99e4cbd` and `/behavior-spec workflow-core` must settle it.
