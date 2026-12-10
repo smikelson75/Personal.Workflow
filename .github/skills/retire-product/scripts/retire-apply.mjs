@@ -467,10 +467,17 @@ export function applyRetirement({ slug, targets = [], overrides = [], subject = 
     if (lsFiles.status !== 0) {
       throw new RetireStepError('move-suite-paths', lsFiles.stderr.trim());
     }
+    const trackedPaths = lsFiles.stdout.split('\0').filter(Boolean);
+    const outgoingPlanPrefix = `.workflow/plans/${slug}/`;
     const suitePaths = {
       moves: new Map(plan.suites.filter((s) => s.action === 'move').map((s) => [s.path, s.destPath])),
-      dropped: new Set(plan.suites.filter((s) => s.action === 'drop').map((s) => s.path)),
-      tracked: new Set(lsFiles.stdout.split('\0').filter(Boolean)),
+      dropped: new Set([
+        ...plan.suites.filter((s) => s.action === 'drop').map((s) => s.path),
+        `.workflow/specs/${slug}-spec.md`,
+        `.workflow/plans/${slug}`,
+        ...trackedPaths.filter((p) => p.startsWith(outgoingPlanPrefix)),
+      ]),
+      tracked: new Set(trackedPaths),
       oracles: plan.outgoingOracles,
     };
     for (const suite of plan.suites) {
