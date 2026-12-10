@@ -2,11 +2,12 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: gate P11
+- Next: review P11
 - Tests locked: `e39ebed`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `007c02b`
 - Reconciled: `ea322d2f1cc746968d014c9d3f8dcc228e13f070`
+- Review pending: S01, S02
 
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies, ADR 0001); the product is Workflow Core under `.github/`, `language-addons/`, `README.md`, and small Node scripts.
