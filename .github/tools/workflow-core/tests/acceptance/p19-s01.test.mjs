@@ -207,10 +207,18 @@ test('[R142-12] a moved suite that references a file the plan drops stops as ret
   });
   try {
     const mainSha = git(repo, 'rev-parse', 'HEAD');
-    const res = repo.run(RETIRE_APPLY, ['apply', 'glossary-alignment', 'into', 'workflow-core']);
+    const res = repo.run(RETIRE_APPLY, [
+      'apply',
+      'glossary-alignment',
+      'into',
+      'workflow-core',
+      '--override',
+      'tests/ga/helper.mjs -> drop',
+    ]);
     assert.equal(res.status, 3, `stdout: ${res.stdout}\nstderr: ${res.stderr}`);
     assert.ok(res.stdout.includes('retire-step-failed (move-suite-paths)'), res.stdout);
     assert.ok(res.stdout.includes('tests/ga/s01.test.mjs'), res.stdout);
+    assert.ok(res.stdout.includes('line 2'), res.stdout);
     assert.ok(res.stdout.includes('tests/ga/helper.mjs is dropped'), res.stdout);
     assertRolledBack(repo, mainSha);
     assert.ok(existsSync(join(repo.dir, 'tests/ga/s01.test.mjs')));
@@ -238,6 +246,7 @@ test('[R142-13] a moved suite that references a folder inside the outgoing Oracl
     assert.equal(res.status, 3, `stdout: ${res.stdout}\nstderr: ${res.stderr}`);
     assert.ok(res.stdout.includes('retire-step-failed (move-suite-paths)'), res.stdout);
     assert.ok(res.stdout.includes('tests/ga/s01.test.mjs'), res.stdout);
+    assert.ok(res.stdout.includes('line 4'), res.stdout);
     assert.ok(res.stdout.includes('tests/ga/fixtures is a moved folder'), res.stdout);
     assertRolledBack(repo, mainSha);
   } finally {
