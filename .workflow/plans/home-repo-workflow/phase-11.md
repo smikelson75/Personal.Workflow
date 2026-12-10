@@ -8,14 +8,14 @@
   - Mirroring and version identity: excluded paths are never added to `planInstall()`, never counted in `Files:`, never hashed into `fingerprint(plan)`, and any older manifest entry at an excluded path is removed by the mirror.
 - **Harness:**
   - run: `node --test --test-reporter=tap --test-name-pattern="<regex of IDs>" "tests/home-repo-workflow/*.test.mjs"`; exclude with `--test-skip-pattern="<regex>"`
-  - tag: test title starts with `[R132-01]`..`[R132-06]`
+  - tag: test title starts with `[R132-01]`..`[R132-09]`
   - count: the `# pass N` line of the tap output
   - assert: `^\s*assert|\btest\(`
 - **Not expressible:**
   - R132 rule "dispatchable as `mutation-reviewer` in both Harnesses in the Home layout": live Harness dispatch cannot be asserted in offline `node:test`; `[R132-01]` verifies the installed `.claude/agents/mutation-reviewer.agent.md` and `.github/agents/mutation-reviewer.agent.md` files and pins.
 - **Gate:**
   - suite: `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/acceptance/*.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`
-  - traceability: every `[R132-01]`..`[R132-06]` title ran and passed in the suite's tap output
+  - traceability: every `[R132-01]`..`[R132-09]` title ran and passed in the suite's tap output
   - lock: `git diff --exit-code <Tests locked> -- tests/home-repo-workflow`
   - mutation: skipped - no Mutation Config at mutation.workflow.json
 
@@ -64,4 +64,25 @@
   - No Home Repo file or `manifest.json` is written when `third-party-import` fails.
 - **Do not:** edit `tests/home-repo-workflow/**`; add dependencies; reject `node:` or `./` or `../` specifiers
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/home-repo-workflow/*.test.mjs"` exits 0; targets R132-04, R132-05, R132-06; 3 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S03 - Find a package import after a division that follows a parenthesis
+
+- **Kind:** build
+- **Goal:** `scripts/update-home.mjs` rejects a package import that sits on a line between two `/` divisions, when the first division follows `await (...)` or a call to a method named `if`, `while`, `for`, or `with`.
+- **Depends on:** S02
+- **Tier:** junior - one pinned condition on the line that sets `closesHead`
+- **Review:** required - closes a bypass of the import check, which crosses a trust boundary
+- **Scenarios:**
+  - R132-07: Given an installed `.mjs` file containing `const n = await (a) / 2; const m = await import('lodash'); const k = n / 2;`, when `update-home.mjs` runs, then exit is non-zero, stdout is `update failed: third-party-import: <source path>: lodash`, and the Home Repo is unchanged. (failure)
+  - R132-08: Given an installed `.mjs` file containing `const n = a.with(0, 1) / 2; const m = await import('lodash'); const k = n / 2;`, when `update-home.mjs` runs, then exit is non-zero, stdout is `update failed: third-party-import: <source path>: lodash`, and the Home Repo is unchanged. (failure)
+  - R132-09: Given an installed `.mjs` file containing `for await (const x of xs) /import 'fake-pkg'/.test(x);` and no package import, when `update-home.mjs` runs, then exit is 0.
+- **Acceptance tests:** `tests/home-repo-workflow/p11-s03.test.mjs`
+- **Files:** edit `scripts/update-home.mjs`
+- **Patterns:** `scripts/update-home.mjs:347 - the parens.push that decides whether a ( opens a control head`; `scripts/update-home.mjs:300 - the isMemberName(tokens, index) check for a word after a dot`
+- **Decisions:**
+  - A `(` opens a control head only when the word before it is `if`, `while`, `for`, or `with` and is not a member name, or is `await` directly preceded by the word `for`.
+  - The `)` of any other parenthesis is followed by division, not a regex literal.
+- **Do not:** edit `tests/home-repo-workflow/**`; add dependencies; change the allowed specifier prefixes or the `third-party-import` message
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/home-repo-workflow/*.test.mjs"` exits 0; targets R132-07, R132-08, R132-09; 3 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
