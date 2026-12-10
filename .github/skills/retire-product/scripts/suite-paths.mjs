@@ -88,7 +88,10 @@ function findReferences(tokens) {
   const isArgument = (i) => isString(i) && (is(i + 1, ',') || is(i + 1, ')'));
   const refs = [];
   const specifier = (token) => {
-    if (/^\.\.?\//.test(token.value.slice(1, -1))) refs.push({ form: 'specifier', literals: [token] });
+    const value = token.value.slice(1, -1);
+    if (value === '.' || value === '..' || /^\.\.?\//.test(value)) {
+      refs.push({ form: 'specifier', literals: [token] });
+    }
   };
 
   for (let i = 0; i < tokens.length; i++) {
@@ -97,6 +100,16 @@ function findReferences(tokens) {
     if ((value === 'from' || value === 'import') && !member && isString(i + 1)) {
       specifier(tokens[i + 1]);
     } else if (value === 'import' && !member && is(i + 1, '(') && isArgument(i + 2)) {
+      specifier(tokens[i + 2]);
+    } else if (value === 'require' && !member && is(i + 1, '(') && isArgument(i + 2)) {
+      specifier(tokens[i + 2]);
+    } else if (
+      value === 'resolve' &&
+      is(i - 2, 'require', '.') &&
+      tokens[i - 3]?.value !== '.' &&
+      is(i + 1, '(') &&
+      isArgument(i + 2)
+    ) {
       specifier(tokens[i + 2]);
     } else if (
       is(i, 'new', 'URL', '(') &&
@@ -152,7 +165,8 @@ export function rewriteSuitePaths(text, { fromPath, toPath, moves, dropped, trac
     let replacement;
     if (form === 'specifier') {
       let path = rel.startsWith('../') ? rel : `./${rel}`;
-      if (literal.endsWith('/') && !path.endsWith('/')) path += '/';
+      const keepsSlash = literal === '.' || literal === '..' || literal.endsWith('/');
+      if (keepsSlash && !path.endsWith('/')) path += '/';
       replacement = quoted(path);
     } else {
       replacement = (rel === '' ? ['.'] : rel.split('/')).map(quoted).join(', ');

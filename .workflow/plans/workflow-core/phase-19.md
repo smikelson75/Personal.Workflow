@@ -235,7 +235,7 @@
 - **Goal:** A moved suite's `'.'`, `'..'`, and `require` references still reach the same place from the new path, or the run stops as `retire-step-failed (move-suite-paths)` (R142).
 - **Depends on:** S01
 - **Tier:** junior - widens one matcher in `suite-paths.mjs` with every form pinned below
-- **Review:** required - changes which text a retirement overwrites
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R142-14: Given that fold where `tests/ga/s01.test.mjs` sets `new URL('..', import.meta.url)`, when apply runs, then it exits 0, the moved suite holds `new URL('../../../../../tests/', import.meta.url)`, and `node --test` on it passes.
   - R142-15: Given that fold where `tests/ga/s01.test.mjs` sets `new URL('.', import.meta.url)` on line 2, when apply runs, then it exits 3 printing `retire-step-failed (move-suite-paths)` naming `tests/ga/s01.test.mjs`, `line 2`, and `tests/ga is a moved folder`, and rolls back as in R142-12 (failure).

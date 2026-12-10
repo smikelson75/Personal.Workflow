@@ -243,6 +243,33 @@ test('the error message names the reference, the line, and the target', () => {
   );
 });
 
+test('a bare dot or dot-dot specifier is rewritten and keeps a trailing slash', () => {
+  assert.equal(
+    rewrite("new URL('..', import.meta.url)"),
+    "new URL('../../../old/', import.meta.url)",
+  );
+  assert.throws(
+    () => rewrite("new URL('.', import.meta.url)"),
+    (e) => e instanceof SuitePathError && e.target === 'old/suite',
+  );
+});
+
+test('require and require.resolve with a relative literal are rewritten', () => {
+  assert.equal(rewrite("require('./help.mjs');"), "require('./old-help.mjs');");
+  assert.equal(
+    rewrite("require('../../lib/util.mjs');"),
+    "require('../../../lib/util.mjs');",
+  );
+  assert.equal(rewrite("require.resolve('./help.mjs');"), "require.resolve('./old-help.mjs');");
+});
+
+test('require as a member name or with a non-literal argument is unchanged', () => {
+  unchanged("x.require('./help.mjs');");
+  unchanged("x.require.resolve('./help.mjs');");
+  unchanged("require('./help.mjs' + query);");
+  unchanged("require('lodash');");
+});
+
 test('an oracle path with repeated trailing slashes still covers its folder', () => {
   assert.throws(
     () => rewrite("join(__dirname, 'data');", { oracles: ['old/suite//'] }),
