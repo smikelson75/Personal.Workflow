@@ -48,7 +48,7 @@
 - **Goal:** `scripts/update-home.mjs` validates every `.mjs` file in `planInstall()` before any write and fails with `third-party-import` on any static or dynamic import of a non-`node:`, non-relative specifier.
 - **Depends on:** S01
 - **Tier:** senior - lexical scanning of JS comments, strings, templates, and regexes without false positives requires careful judgment
-- **Review:** required - crosses a trust boundary (parses source files) and no mutation gate
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R132-04: Given a source where `language-addons/node-esm/stryker-node-esm/scripts/mutation-gate.mjs` contains `import { Stryker } from '@stryker-mutator/core'`, when `update-home.mjs` runs, then exit is non-zero, stdout is `update failed: third-party-import: language-addons/node-esm/stryker-node-esm/scripts/mutation-gate.mjs: @stryker-mutator/core`, and the Home Repo is unchanged. (failure)
   - R132-05: Given a source where an installed `.mjs` file uses dynamic `await import('lodash')`, side-effect `import 'chalk'`, or re-export `export { x } from 'pkg'`, when `update-home.mjs` runs, then each fails with non-zero exit, prints `update failed: third-party-import: <source path>: <specifier>`, and leaves the Home Repo unchanged. (failure)
