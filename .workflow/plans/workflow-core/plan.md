@@ -2,7 +2,7 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: done
+- Next: phase review P19
 - Tests locked: `184778d`
 - Oracle: `.github/tools/workflow-core/tests`
 - Reconciled: `78a79f2c6feee095a1c7e478e766f00ba99e4cbd`
@@ -13,7 +13,7 @@
 - suite baseline: green (1540/1540 on the six-glob Gate suite, which adds `tests/skill-review`)
 - mutation: stryker-node-esm (node-esm)
 - in place: six skills (adr-writer, behavior-spec, brain-storm, conventional-commit, pull-work, work-planner), agents `junior-engineer`, `senior-engineer`, `planner`, `repo-scout`, `test-author`, `test-reviewer`, `code-review`, `skill-reviewer` (`coder.agent.md` deleted), locked-tests hook, `.github/user-interaction.md`, `workflow-check`; `pull-work/scripts/` holds `route.mjs` (the one Preflight for `/work-planner` and `/pull-work`: arguments, Glossary, plan selection, planning-due redirect, clean-tree check via `git status --porcelain -z`, mode), `parse-args.mjs --command <work-planner|pull-work>`, `glossary-check.mjs`, `reconcile-check.mjs`, `plan-check.mjs`, `fixture-leak.mjs`, `card-check.mjs <slug> <SNN> [--revert]` (reports a Card's changes outside its `Files` or on the Oracle, counting both paths of a rename, and reverts them without touching other running Cards); `mutation-round.mjs` (P10 Mutation Fix Rounds: open/check/fail/verdict/cap), agent `mutation-reviewer`; `branch.mjs` (P11: `checkHead`, `resumeFromMain`, `syncMain`, `candidates`, `changedPaths`, `folderLines`, `BranchStop`; CLI `cut <slug> <PNN>` and `head <command>`), run by `route.mjs` after the Glossary check and before plan selection, with switch and merge notes on stderr; `behavior-spec` runs `branch.mjs head behavior-spec`; `C/scripts/trace.mjs` honors Known Failures and takes scenario IDs, not requirement IDs; `work-planner` runs every planning mode (Plan, Phase Review, Revise, Reconcile, Defect, Setup Build), owns the planning commit rows, builds setup Cards through `senior-engineer` with one retry, and ends with `Continue: run /pull-work <slug> in a fresh Conversation.`; `planner` hands back with `Continue: run /work-planner <slug> in the main session.`; `pull-work` runs only Dispatch, Fixture Repair, Gate, Review, and Triage, dispatches `junior` Cards to `junior-engineer` and `senior` Cards to `senior-engineer`, implements `main` Cards inline, checks every return with `Done when`, the Oracle diff, and `card-check.mjs`, climbs a stop `junior` -> `senior` -> `blocked` (`## Escalation`), and hands planning back with `Continue: run /work-planner <slug> in a fresh Conversation.`; Tier values are `junior`, `senior`, and `main`; the former value `delegate` runs as `junior`; live docs updated to `junior-engineer`/`senior-engineer` and `junior`/`senior`/`main`
-- gap to spec: none
+- gap to spec: `retire-apply.mjs` moves suites byte-for-byte, so a moved suite's relative references break and fail R143's target-green check (P19)
 
 ## Decisions pinned by the plan
 - tests read skill and agent text only through stable markers: paths, commands, commit templates, `- **Label:**` or `Label:` line starts, headings, and the exact `Continue:`, `Planning is due`, and `Nothing to plan` lines the spec pins. Never whole sentences.
@@ -70,3 +70,7 @@
 | P16 | `/retire-product` blast-radius plan | completed | R141, R143 (target-activity stop), Q-no-everyday-cost-for-retire-product, Q-read-only-blast-radius | [phase-16](phase-16.md) |
 | P17 | `/retire-product` edits, verification, and landing | completed | R142, R143, R23 (`/retire-product` Branch Landing), R133 (`retire-branch` stop), Q-clean-handoff (`/retire-product`) | [phase-17](phase-17.md) |
 | P18 | Workflow Core names no mutation tool | completed | R126 | [phase-18](phase-18.md) |
+| P19 | Moved suites keep their relative paths | planned | R142 (Move suites, `retire-step-failed`), R143 (moved suites green) | [phase-19](phase-19.md) |
+
+## Carry-forward
+- Spec-gap hold: `/retire-product` does not check moved suites against the rules the target `Product` enforces on its own tests (which rules count, when they are checked, and the stop when one is broken); the spec is silent at `78a79f2c6feee095a1c7e478e766f00ba99e4cbd` and `/behavior-spec workflow-core` must settle it.
