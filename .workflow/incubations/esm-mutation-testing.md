@@ -1,8 +1,8 @@
 # Incubation - ESM Mutation Testing & Extensibility
 
-Status: incubating
+Status: dropped
 Started: 2026-12-05
-Updated: 2026-12-05
+Updated: 2026-12-09
 
 ## Spark
 - Explore adding mutation testing for `Personal.Workflow`'s own ES Modules (zero-dependency `.mjs` files tested with Node's built-in `node:test`), while addressing the concern that the workflow's current mutation integration is not appropriately extendable to other stacks and non-Stryker tools (such as Gremlins for Go or `cargo-mutants` for Rust).
@@ -56,11 +56,10 @@ Updated: 2026-12-05
 - none
 
 ## Open Threads
-- Which rules from `language-addons/mutation-testing/protocol.md` should Workflow Core enforce at the Gate for every stack, versus leaving to each repo's own mutation command?
-- What should mutation testing for `Personal.Workflow`'s own ES Modules (`.mjs` + `node:test`) look like—tool/runner choice, dependency isolation (`package.json` vs out-of-tree), and unit-vs-CLI test scope?
-- Should a repo-level workflow config stay focused on mutation or cover other stack roles (code style, test harness), and how should its stack entries stay clean alongside `AGENTS.md`'s `Stack:` line?
-- How should Home layout vs. copy layout resolve add-on discovery and scripts cleanly once the `mutation-addon.mjs` bug is fixed?
+- none
 
-## Pick Up Here
-- Start by answering the open question on `language-addons/mutation-testing/protocol.md`: which Gate rules belong in Workflow Core for every stack versus inside each repo's own mutation command.
-- Next, ground the ES Modules half: verify StrykerJS's current `node:test` runner support (and alternatives) and check how `Personal.Workflow`'s `.mjs` tests split between unit and CLI acceptance tests.
+## Why Dropped
+- **Superseded by delivered and in-flight work (observed in `.workflow/language.md`, `.workflow/plans/workflow-core/plan.md`, and `workflow/home-repo-workflow-p13:.workflow/plans/home-repo-workflow/plan.md`):**
+  - Tool-blind `Mutation Contract`, declarative `Mutation Config` (`mutation.workflow.json`), Home-layout add-on discovery, `mutation-run.mjs`, `mutation-round.mjs`, and `Mutation Reviewer` landed in `workflow-core` P09–P10 (with final deletion of legacy `mutation-addon.mjs` and tool names under `.github/` queued in `workflow-core` P18).
+  - Self-contained Stryker add-ons (`stryker-javascript`, `stryker-typescript`, `stryker-dotnet`), retirement of `language-addons/mutation-testing/protocol.md`, and the `node-esm` / `stryker-node-esm` adoption for `Personal.Workflow`'s own `.mjs` files were built in `home-repo-workflow` P10–P12 on `workflow/home-repo-workflow-p13`.
+- **What would need to change to revisit:** Start a fresh, focused incubation only when adopting a non-Stryker mutation tool (such as Gremlins for Go or `cargo-mutants` for Rust) exposes a gap in the `Mutation Contract`, or when a concrete multi-role need justifies broadening `Mutation Config` into a general repo workflow config.
