@@ -270,6 +270,19 @@ test('require as a member name or with a non-literal argument is unchanged', () 
   unchanged("require('lodash');");
 });
 
+test('only require.resolve takes a specifier, not another require member or another resolve', () => {
+  unchanged("require.cache('./help.mjs');");
+  unchanged("path.resolve('./help.mjs');");
+  unchanged("resolve('./help.mjs');");
+});
+
+test('a bare dot naming an unmoved folder keeps a trailing slash', () => {
+  assert.equal(
+    rewrite("new URL('.', import.meta.url)", { oracles: [] }),
+    "new URL('../../../old/suite/', import.meta.url)",
+  );
+});
+
 test('an oracle path with repeated trailing slashes still covers its folder', () => {
   assert.throws(
     () => rewrite("join(__dirname, 'data');", { oracles: ['old/suite//'] }),
