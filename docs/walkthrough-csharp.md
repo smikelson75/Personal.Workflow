@@ -90,10 +90,10 @@ Copy-Item -Recurse "$workflowSrc\language-addons\csharp\stryker-dotnet"      ".g
 
 ### 1.4 Ignore Stryker output and make the initial commit
 
-`/pull-work` enforces a clean Git working tree before every run, so add `StrykerOutput/` to `.gitignore` and commit the scaffold first:
+`/pull-work` enforces a clean Git working tree before every run, so add `reports/` to `.gitignore` and commit the scaffold first:
 
 ```powershell
-Add-Content -Path .gitignore -Value "`nStrykerOutput/"
+Add-Content -Path .gitignore -Value "`nreports/"
 
 git add .
 git commit -m "chore(calc-repl): initialize CalcRepl .NET solution with personal workflow"

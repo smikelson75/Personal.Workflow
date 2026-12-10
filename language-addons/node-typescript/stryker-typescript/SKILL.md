@@ -8,27 +8,32 @@ disable-model-invocation: false
 
 # StrykerJS Adapter for TypeScript
 
-This is the TypeScript adapter for [`mutation-testing/protocol.md`](../mutation-testing/protocol.md).
+This is the TypeScript adapter for StrykerJS with Vitest and the TypeScript checker (unit tests only), implementing the R130 Mutation Contract.
 
-**Read the protocol first.** It owns the rules: when to run, which tests, blocking policy, what counts as a complete run, how to read the score, and how to handle survivors. This file only adds what is specific to StrykerJS with Vitest and the TypeScript checker.
-
-This adapter owns three things in the target repository:
+This adapter owns four things in the target repository:
 
 1. `stryker.config.json` at the repository root.
-2. The phase Gate's `mutation` line, which runs [`scripts/mutation-gate.mjs`](scripts/mutation-gate.mjs).
-3. The `reports/` and `.stryker-tmp/` entries in `.gitignore`.
+2. `mutation.workflow.json` at the repository root.
+3. The gate script [`scripts/mutation-gate.mjs`](scripts/mutation-gate.mjs).
+4. The `reports/` and `.stryker-tmp/` entries in `.gitignore`.
 
-- **Mutation stack:** typescript, node-typescript
-- **Mutation command:** node .github/skills/stryker-typescript/scripts/mutation-gate.mjs --since <phase-base>
+- **Mutation stack:** node-typescript
 
-## 1. Before You Start
+## 1. Setup
 
-- `vitest-typescript` is set up. `vitest.unit.config.ts` exists and `npm run test:unit` passes. If there are no unit tests, stop. Follow the protocol's "Mature code, no tests" path.
+- `vitest-typescript` is set up. `vitest.unit.config.ts` exists and `npm run test:unit` passes. If there are no unit tests, stop and add unit tests first.
 - `npm run typecheck` passes. The checker cannot judge mutants in a project that already has type errors.
 - TypeScript is on the 6.0 line (`"typescript": "~6.0.3"`). TypeScript 7 no longer ships the compiler API that the checker loads. Do not upgrade until `@stryker-mutator/typescript-checker` states TypeScript 7 support.
 - Node.js 22 or later (StrykerJS engines).
 - Install: `npm install --save-dev @stryker-mutator/core @stryker-mutator/vitest-runner @stryker-mutator/typescript-checker`.
+- Write `mutation.workflow.json` at the repository root:
+
+```json
+{"addon": "stryker-typescript", "args": ["--config", "stryker.config.json", "--unit", "tests/unit"]}
+```
+
 - Add `reports/` and `.stryker-tmp/` to `.gitignore`.
+- Commit the setup in one Conventional Commit (for example, `chore: configure stryker-typescript mutation gate`).
 
 ## 2. Unit Tests Only (Most Important Rule)
 
@@ -57,7 +62,7 @@ How to tell which tests ran:
 | `reporters` | `["progress", "clear-text", "html", "json"]` | The JSON report is what the gate script reads. The HTML report shows each survivor. |
 | `thresholds` | See section 5 | First run: `"break": null` (measure-only). |
 | `disableTypeChecks` | **Leave it out** | Stryker adds `// @ts-nocheck` to instrumented copies so the runner does not trip over its own instrumentation. Your source files are not changed. |
-| `ignoreStatic`, `mutator.excludedMutations` | **Leave them out** | Only with an explicit, recorded user decision (protocol non-negotiable 4). |
+| `ignoreStatic`, `mutator.excludedMutations` | **Leave them out** | Only with an explicit, recorded user decision. |
 
 Choose what to mutate: modules with real logic. Thin entry points (`src/cli.ts`, `src/server.ts`, `src/main.ts` that only wire modules together) are covered by acceptance tests, not unit tests. Their mutants always show `NoCoverage`. Exclude them with `!` patterns, keep logic out of them, and record each exclusion and its reason in the repository's development docs. Type-only files (interfaces, type aliases) produce no mutants and need no exclusion.
 
@@ -78,9 +83,8 @@ Example (measure-only first run):
 
 ## 4. Scope Each Run to the Phase
 
-- **Per phase:** `node .github/skills/stryker-typescript/scripts/mutation-gate.mjs --since <phase-start-ref>`. The script lists the files changed since that Git reference (plus untracked files) and keeps only those that match `mutate` and are not excluded by a `!` pattern. If none remain, it prints `mutation: skipped` and exits 0.
-- **Explicit files:** `--mutate src/a.ts src/b.ts`. The config's `!` exclusions still apply.
-- **One-time baseline** (protocol opt-in path only): run the script with no scope option. It mutates the whole `mutate` scope. Warn the user first that it can take much longer.
+- **Per phase:** `node <this skill folder>/scripts/mutation-gate.mjs --config stryker.config.json --unit tests/unit --since <phase-start-ref>`. The script lists the files changed since that Git reference (plus untracked files) and keeps only those that match `mutate` and are not excluded by a `!` pattern. If none remain, it prints one JSON line with `"files": []` and exits 0 without starting Stryker.
+- **One-time baseline:** run the script without `--since`. It mutates the whole `mutate` scope. Warn the user first that it can take much longer.
 
 Do not call `npx stryker run --mutate` directly for the gate. Without the script, a `--mutate` list on the command line replaces the config's `mutate`, including its `!` exclusions.
 
@@ -97,7 +101,7 @@ Then propose values and **confirm before writing the file**. Do not pick silentl
 | Situation | `high` | `low` | `break` |
 | --- | --- | --- | --- |
 | First measured phase | 80 | 60 | `null` (measure-only) |
-| Backlog cleared (protocol Blocking Policy: score at or above `low`, every unkilled mutant recorded as equivalent or deferred) | 80 | 60 | The score reached after the backlog, rounded down to a multiple of 5, never above `low` |
+| Backlog cleared (score at or above `low`, every unkilled mutant recorded as equivalent or deferred) | 80 | 60 | The score reached after the backlog, rounded down to a multiple of 5, never above `low` |
 | Later phases | 80 | 60 | Raise `break` step by step (for example +5 per phase) until it equals `low` |
 
 Stryker bands: `high` and above is high, `low` to below `high` is medium, below `low` is low. The thresholds cannot be overridden from the command line; `stryker.config.json` is the only source.
@@ -107,7 +111,7 @@ Stryker bands: `high` and above is high, `low` to below `high` is medium, below 
 Run the gate script from the repository root. Do not report a score the script did not print as `complete`.
 
 ```text
-node .github/skills/stryker-typescript/scripts/mutation-gate.mjs --since <phase-start-ref> [--unit tests/unit] [--config stryker.config.json]
+node <this skill folder>/scripts/mutation-gate.mjs --config stryker.config.json --unit tests/unit --since <phase-start-ref>
 ```
 
 The script deletes the old JSON report, runs Stryker, saves the full log to `reports/mutation/stryker.log`, and applies the protocol's Run Completeness rules to `reports/mutation/mutation.json`:

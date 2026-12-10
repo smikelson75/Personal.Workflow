@@ -205,14 +205,20 @@ test('[R38-15] launch copilot gets the same flags and the same plugin files', OP
   }
 });
 
-test('[R38-16] csharp carries the mutation-testing protocol; an unknown stack carries no skill folder', OPTS, () => {
+test('[R38-16] csharp carries only its own skill folders; an unknown stack carries no skill folder', OPTS, () => {
   const env = setup('csharp');
   const env2 = setup('powershell');
   try {
     const { record } = launch(env, 'claude');
     assert.ok(record, 'the harness stub did not run');
     assert.ok(record.plugin, 'plugin folder was missing during the run');
-    assert.equal(record.plugin['skills/mutation-testing/protocol.md'], '# mutation protocol\n');
+    const skills = Object.keys(record.plugin).filter((k) => k.startsWith('skills/'));
+    assert.ok(skills.length > 0, 'csharp plugin carries no skill file');
+    assert.deepEqual(
+      skills.filter((k) => !k.startsWith('skills/dotnet-editorconfig/') && !k.startsWith('skills/stryker-dotnet/')),
+      [],
+    );
+    assert.ok(!skills.some((k) => k.startsWith('skills/mutation-testing/')), skills.join('\n'));
 
     const none = launch(env2, 'claude');
     assert.ok(none.record, 'the harness stub did not run');

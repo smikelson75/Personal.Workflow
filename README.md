@@ -76,7 +76,7 @@ cd C:\Projects\MyApp
 <home>\launch version     # prints the workflow version and Home Repo path; starts nothing
 ```
 
-Harness arguments pass through (`<home>\launch claude --resume`). The Launch Script reads the `Stack:` line of the Project Repo's `AGENTS.md`: a `Stack:` line in `AGENTS.md` selects the Language Add-on (`csharp`, `node-javascript`, `node-typescript`, or one you add). Run `/agents-md` to write it, and `/addon-author` in a `Personal.Workflow` clone to add a stack.
+Harness arguments pass through (`<home>\launch claude --resume`). The Launch Script reads the `Stack:` line of the Project Repo's `AGENTS.md`: a `Stack:` line in `AGENTS.md` selects the Language Add-on (`csharp`, `node-javascript`, `node-typescript`, `node-esm`, or one you add). Run `/agents-md` to write it, and `/addon-author` in a `Personal.Workflow` clone to add a stack.
 
 Optional per-machine short command `wf` (add to your PowerShell profile):
 
@@ -201,7 +201,7 @@ Every skill below lists recommended models from **Anthropic**, **OpenAI**, and *
 
 ### Language Add-on Skills
 
-See [`language-addons/README.md`](./language-addons/README.md) for stack details, outputs, and the shared mutation-testing protocol.
+See [`language-addons/README.md`](./language-addons/README.md) for stack details and outputs.
 
 | Skill | Stack | Anthropic | OpenAI | Google | Default Effort | Raise Effort When |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -213,6 +213,7 @@ See [`language-addons/README.md`](./language-addons/README.md) for stack details
 | [`eslint-typescript`](./language-addons/node-typescript/eslint-typescript/SKILL.md) | Node.js TS | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `low` | Amending `tsconfig.json` strictness flags or legacy ESLint migrations (`medium`) |
 | [`vitest-typescript`](./language-addons/node-typescript/vitest-typescript/SKILL.md) | Node.js TS | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `low` | Custom build-output or server test harnesses (`medium`) |
 | [`stryker-typescript`](./language-addons/node-typescript/stryker-typescript/SKILL.md) | Node.js TS | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `medium` | Survivor backlogs or type-rejected mutants (`high`) |
+| [`stryker-node-esm`](./language-addons/node-esm/stryker-node-esm/SKILL.md) | Node.js ESM | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `medium` | Large survivor backlogs or debugging incomplete runs (`high`) |
 
 ## Deep-Dive Documentation
 
@@ -241,4 +242,4 @@ See [`language-addons/README.md`](./language-addons/README.md) for stack details
 - **[.workflow/language.md](./.workflow/language.md)** — canonical Glossary of workflow terms.
 - **[.github/user-interaction.md](./.github/user-interaction.md)** — user-interaction rules: question formatting, turn discipline, and Checkpoint bundling.
 
-<!-- tracked-doc: workflow-core -->
+<!-- tracked-doc: workflow-core, home-repo-workflow -->

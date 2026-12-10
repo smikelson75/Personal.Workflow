@@ -1,0 +1,8 @@
+{
+  "testRunner": "tap",
+  "tap": { "testFiles": ["tests/unit/**/*.test.mjs"] },
+  "tempDirName": ".stryker-tmp",
+  "reporters": ["json", "html"],
+  "jsonReporter": { "fileName": "reports/mutation/mutation.json" },
+  "htmlReporter": { "fileName": "reports/mutation/mutation.html" }
+}

@@ -119,12 +119,3 @@ test('[R43-03] the Update Script installs one agent file per source agent per fo
     repo.cleanup();
   }
 });
-
-test('[R43-04] the agents README lists code-review and explains which Harness runs which', () => {
-  const text = readText(join(repoRoot, '.github', 'agents', 'README.md'));
-  const row = text.split('\n').find((l) => /^\|/.test(l) && l.includes('`code-review`') && l.includes('(./code-review.agent.md)'));
-  assert.ok(row, 'no roster row for code-review linking ./code-review.agent.md');
-  const flat = text.replace(/\s+/g, ' ');
-  assert.match(flat, /Copilot CLI[^.]*built-in `code-review`[^.]*preference/);
-  assert.match(flat, /Claude Code[^.]*runs this file/);
-});

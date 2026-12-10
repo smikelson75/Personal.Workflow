@@ -2,6 +2,10 @@
 
 To Step by Step rework the Agents, Skills, Instructions, hooks, into a single, unified workflow for developing software.
 
+# Stack
+
+Stack: node-esm
+
 # Development Contract
 
 Transparently communicate the workflow's state, decisions, and reasoning to the user, ensuring clarity and trust in the automated processes.

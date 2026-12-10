@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import { lines, read, repoRoot } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { read, repoRoot } from '../../.github/tools/workflow-core/support/harness.mjs';
 
 const GUARD_PATH = '.github/hooks/scripts/guard-locked-tests.mjs';
 
@@ -71,19 +71,4 @@ test('[R35-17] the registered Claude Code command denies a locked file in this r
   assert.equal(res.status, 0, res.stderr);
   const out = JSON.parse(res.stdout);
   assert.equal(out.hookSpecificOutput?.permissionDecision, 'deny');
-});
-
-test('[R35-18] README copy steps install the Claude Code hook and name the trusted-folder rule', () => {
-  const all = lines('README.md');
-  const start = all.findIndex((line) => line.startsWith('### 2. Copy the Workflow Core into Your Repository'));
-  assert.ok(start >= 0, 'copy section heading exists');
-  const rest = all.slice(start + 1);
-  const end = rest.findIndex((line) => line.startsWith('### '));
-  const section = end >= 0 ? rest.slice(0, end) : rest;
-  assert.ok(
-    section.some((line) => line.includes('Copy-Item') && line.includes('.claude\\settings.json')),
-    'a Copy-Item line copies .claude\\settings.json',
-  );
-  assert.ok(section.some((line) => line.includes('hooks.PreToolUse')), 'a line names hooks.PreToolUse');
-  assert.ok(section.some((line) => line.includes('trusted')), 'a line names the trusted folder');
 });

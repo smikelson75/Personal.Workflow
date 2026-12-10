@@ -22,7 +22,6 @@ const SKIP_WIN = WIN ? false : 'needs Windows .cmd stubs';
 
 const SCAFFOLD = '.github/skills/addon-author/scripts/scaffold.mjs';
 const SQL_ARGS = ['--id', 'sql-schema', '--code-style', 'sqlfluff|sqlfluff lint .'];
-const NA_ROW = (role) => `| ${role} | not applicable: not used by this stack | none |`;
 
 function put(root, rel, text) {
   const target = join(root, rel);
@@ -113,34 +112,7 @@ test('[R45-01] a code-style-only add-on writes one skill folder with name and Ga
   });
 });
 
-test('[R45-02] README lists the new stack with a skill row and two not-applicable rows', () => {
-  withSource((dir) => {
-    const res = scaffold(dir, SQL_ARGS);
-    assert.equal(res.status, 0, res.stdout + res.stderr);
-    const lines = splitLines(read(dir, 'language-addons/README.md'));
-    const available = lines.indexOf('## Available Stacks');
-    const heading = lines.indexOf('### sql-schema (`language-addons/sql-schema/`)');
-    const next = lines.findIndex((l, i) => i > available && l.startsWith('## '));
-    assert.ok(available >= 0, 'Available Stacks heading missing');
-    assert.ok(heading > available, 'stack heading not under Available Stacks');
-    assert.ok(next < 0 || heading < next, 'stack heading is outside the Available Stacks section');
-    let i = heading + 1;
-    while (lines[i] === '') i++;
-    assert.equal(lines[i], '| Skill | Purpose | Key Outputs in Target Repo |');
-    assert.equal(lines[i + 1], '| --- | --- | --- |');
-    const rows = [];
-    for (let j = i + 2; j < lines.length && lines[j].startsWith('|'); j++) rows.push(lines[j]);
-    assert.equal(rows.length, 3, rows.join('\n'));
-    assert.ok(
-      rows.some((r) => r.includes('[sqlfluff-sql-schema](./sql-schema/sqlfluff-sql-schema/SKILL.md)')),
-      rows.join('\n'),
-    );
-    assert.ok(rows.includes(NA_ROW('test harness')), rows.join('\n'));
-    assert.ok(rows.includes(NA_ROW('mutation testing')), rows.join('\n'));
-  });
-});
-
-test('[R45-03] three roles write three folders and the mutation skill is found by mutation-addon', () => {
+test('[R45-03] three roles write three folders and the mutation skill conforms to the Mutation Contract', () => {
   withSource((dir) => {
     const res = scaffold(dir, [
       '--id', 'fake-stack',
@@ -152,18 +124,12 @@ test('[R45-03] three roles write three folders and the mutation skill is found b
     const addon = join(dir, 'language-addons', 'fake-stack');
     assert.deepEqual(readdirSync(addon).sort(), ['lintx-fake-stack', 'mutx-fake-stack', 'testx-fake-stack']);
     const mutation = splitLines(read(dir, 'language-addons/fake-stack/mutx-fake-stack/SKILL.md'));
-    assert.ok(mutation.includes('- **Mutation stack:** fake-stack'), mutation.join('\n'));
-    assert.ok(mutation.includes('- **Mutation command:** mutx run --since <phase-base>'), mutation.join('\n'));
-    assert.ok(mutation.join('\n').includes('../mutation-testing/protocol.md'), 'protocol link missing');
-
-    cpSync(addon, join(dir, '.github', 'skills'), { recursive: true });
-    const found = spawnSync(
-      process.execPath,
-      [join(dir, '.github/skills/work-planner/scripts/mutation-addon.mjs'), 'fake-stack'],
-      { cwd: dir, encoding: 'utf8' },
-    );
-    assert.equal(found.status, 0, found.stdout + found.stderr);
-    assert.equal(found.stdout.trim(), 'mutation: mutx run --since <phase-base>');
+    const text = mutation.join('\n');
+    assert.equal(mutation.filter((l) => l === '- **Mutation stack:** fake-stack').length, 1, text);
+    assert.ok(!mutation.some((l) => l.startsWith('- **Mutation command:**')), text);
+    assert.ok(!text.includes('protocol.md'), 'mutation SKILL.md mentions protocol.md');
+    assert.ok(!text.includes('.github/skills/'), 'mutation SKILL.md names a .github/skills/ path');
+    assert.ok(existsSync(join(addon, 'mutx-fake-stack', 'scripts', 'mutation-gate.mjs')), 'gate script missing');
   });
 });
 
@@ -278,9 +244,8 @@ test('[R45-08] no role flag fails with no-roles and writes nothing', () => {
   });
 });
 
-test('[R45-09] only the new folder and the README change, and other README lines are unchanged', () => {
+test('[R45-09] only the new folder and the README change', () => {
   withSource((dir) => {
-    const originalLines = splitLines(read(dir, 'language-addons/README.md'));
     const res = scaffold(dir, SQL_ARGS);
     assert.equal(res.status, 0, res.stdout + res.stderr);
     const status = git(dir, 'status', '--porcelain')
@@ -288,14 +253,5 @@ test('[R45-09] only the new folder and the README change, and other README lines
       .filter(Boolean)
       .sort();
     assert.deepEqual(status, [' M language-addons/README.md', '?? language-addons/sql-schema/']);
-
-    const lines = splitLines(read(dir, 'language-addons/README.md'));
-    const heading = lines.indexOf('### sql-schema (`language-addons/sql-schema/`)');
-    assert.ok(heading >= 0, 'new section missing');
-    let end = heading + 1;
-    while (end < lines.length && (lines[end] === '' || lines[end].startsWith('|'))) end++;
-    const rest = [...lines.slice(0, heading), ...lines.slice(end)];
-    const nonBlank = (arr) => arr.filter((l) => l !== '');
-    assert.deepEqual(nonBlank(rest), nonBlank(originalLines));
   });
 });

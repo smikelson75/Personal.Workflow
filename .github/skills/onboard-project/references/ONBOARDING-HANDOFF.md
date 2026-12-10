@@ -28,7 +28,7 @@ The onboarding envelope is:
 
 The onboarding envelope must never contain:
 - Style configuration rules, severity levels, or violation counts (owned by code-style adapters).
-- Mutation thresholds, test framework runner details, or Stryker configs (owned by mutation-testing adapters).
+- Mutation thresholds, test framework runner details, or mutation tool configs (owned by mutation Language Add-ons).
 - E2E coverage percentages, test harness maturity ratings, or test execution results (owned by `work-planner`).
 - Requirement-based acceptance scenarios or Gherkin features (owned by `qa-design` / `QA`).
 - Implementation tasks, slice definitions, or phase plans (owned by `work-planner`).

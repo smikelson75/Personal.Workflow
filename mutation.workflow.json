@@ -1,0 +1,1 @@
+{"addon": "stryker-node-esm", "args": ["--config", "stryker.config.json"]}

@@ -100,12 +100,10 @@ The code-style adapter self-assesses configuration presence, executes setup, ver
 
 ## Rule 5: Route Mutation Testing Setup
 
-Delegate mutation testing setup to the mutation-testing protocol and matching adapter per [`mutation-testing/protocol.md`](../mutation-testing/protocol.md):
-- .NET (`*.sln`, `*.csproj`) -> `stryker-dotnet`
-- TypeScript / JavaScript (`package.json`) -> `stryker-js`
-- Other stacks -> report missing adapter plainly; continue routing other steps.
+Delegate mutation testing setup to the stack's mutation Language Add-on: the add-on whose `SKILL.md` holds the line `- **Mutation stack:** <stack-id>` for the repository's stack.
+- Other stacks -> report missing add-on plainly; continue routing other steps.
 
-The mutation-testing adapter self-assesses test framework readiness, guides root configuration walkthrough, and reports its status.
+The mutation Language Add-on self-assesses test framework readiness, guides root configuration walkthrough, and reports its status.
 
 ## Rule 6: `agent-instructions` Runs After Conventions And Plans Exist
 

@@ -15,7 +15,7 @@ For end-to-end setup and a complete worked example in each language, see the wal
 | Skill | Purpose | Key Outputs in Target Repo |
 | --- | --- | --- |
 | [dotnet-editorconfig](./csharp/dotnet-editorconfig/SKILL.md) | Sets up a root, build-enforced `.editorconfig` and analyzer baseline (`baseline` or `walkthrough` mode). | `.editorconfig`, `Directory.Build.props` |
-| [stryker-dotnet](./csharp/stryker-dotnet/SKILL.md) | Configures and runs Stryker.NET mutation testing scoped strictly to unit-test projects. | `stryker-config.json`, Phase Gate mutation step |
+| [stryker-dotnet](./csharp/stryker-dotnet/SKILL.md) | Configures and runs Stryker.NET mutation testing scoped strictly to unit-test projects. | `stryker-config.json`, `mutation.workflow.json`, Phase Gate mutation step |
 
 ### Node.js JavaScript (`language-addons/node-javascript/`)
 
@@ -23,7 +23,7 @@ For end-to-end setup and a complete worked example in each language, see the wal
 | --- | --- | --- |
 | [eslint-javascript](./node-javascript/eslint-javascript/SKILL.md) | Sets up ESLint (flat config) and Prettier with non-overlapping rules. | `eslint.config.js`, `.prettierrc.json`, `.editorconfig`, `package.json` scripts |
 | [vitest-javascript](./node-javascript/vitest-javascript/SKILL.md) | Sets up Vitest with separate unit and locked acceptance test configs, plus `work-planner` Harness/Gate lines. | `vitest.config.js`, `vitest.unit.config.js`, `tests/` layout |
-| [stryker-javascript](./node-javascript/stryker-javascript/SKILL.md) | Configures and runs StrykerJS mutation testing with the Vitest runner against unit tests only. | `stryker.config.json`, Phase Gate mutation step |
+| [stryker-javascript](./node-javascript/stryker-javascript/SKILL.md) | Configures and runs StrykerJS mutation testing with the Vitest runner against unit tests only. | `stryker.config.json`, `mutation.workflow.json`, Phase Gate mutation step |
 
 ### Node.js TypeScript (`language-addons/node-typescript/`)
 
@@ -31,17 +31,15 @@ For end-to-end setup and a complete worked example in each language, see the wal
 | --- | --- | --- |
 | [eslint-typescript](./node-typescript/eslint-typescript/SKILL.md) | Sets up strict `tsc` (`~6.0.3`), typed `typescript-eslint` (flat config), and Prettier. | `tsconfig.json`, `tsconfig.build.json`, `eslint.config.js`, Prettier config, scripts |
 | [vitest-typescript](./node-typescript/vitest-typescript/SKILL.md) | Sets up Vitest for TypeScript with `tsc` type-checking wired into Harness/Gate lines and black-box tests against `dist/`. | `vitest.config.ts`, `vitest.unit.config.ts`, `tests/` layout |
-| [stryker-typescript](./node-typescript/stryker-typescript/SKILL.md) | Configures and runs StrykerJS with the Vitest runner and TypeScript checker against unit tests only. | `stryker.config.json`, Phase Gate mutation step |
+| [stryker-typescript](./node-typescript/stryker-typescript/SKILL.md) | Configures and runs StrykerJS with the Vitest runner and TypeScript checker against unit tests only. | `stryker.config.json`, `mutation.workflow.json`, Phase Gate mutation step |
 
-## Shared Mutation Testing Protocol
+### Node ESM (`language-addons/node-esm/`)
 
-All three Stryker add-ons follow [mutation-testing/protocol.md](./mutation-testing/protocol.md). When copying a Stryker add-on into a target repository, copy `mutation-testing/protocol.md` alongside it (to `.github/skills/mutation-testing/protocol.md`) so the relative protocol link resolves.
-
-Core rules shared across stacks:
-
-- Run mutation testing once per Phase at the Gate, scoped to changes since Phase start.
-- Use **unit tests only** to kill mutants; never widen scope to integration or acceptance tests.
-- First run is measure-only; enable a blocking `break` threshold only after the initial survivor backlog is triaged and cleared.
+| Skill | Purpose | Key Outputs in Target Repo |
+| --- | --- | --- |
+| [stryker-node-esm](./node-esm/stryker-node-esm/SKILL.md) | Configures and runs StrykerJS with the TAP runner against `node:test` unit tests only. | `stryker.config.json`, `mutation.workflow.json`, Phase Gate mutation step |
+| code style | not applicable: node:test ESM repos here add only mutation | none |
+| test harness | not applicable: node:test needs no setup | none |
 
 ## Recommended Models
 
@@ -57,3 +55,6 @@ Code-style and test-harness add-ons mostly apply deterministic baselines and ver
 | `eslint-typescript` | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `low` | Amending existing `tsconfig.json` strictness flags or legacy ESLint migrations (`medium`) |
 | `vitest-typescript` | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `low` | Custom build-output or server test harnesses (`medium`) |
 | `stryker-typescript` | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `medium` | Triaging survivor backlogs or type-rejected mutants (`high`) |
+| `stryker-node-esm` | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `medium` | Triaging large survivor backlogs or debugging incomplete runs (`high`) |
+
+<!-- tracked-doc: home-repo-workflow -->

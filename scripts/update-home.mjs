@@ -5,7 +5,8 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const SKIPPED_DIRS = new Set(['tests', 'node_modules', '.git']);
+const SKIPPED_DIRS = new Set(['tests', 'node_modules', '.git', 'reports', '.stryker-tmp']);
+const SKIPPED_FILES = new Set(['package.json', 'package-lock.json', 'mutation.workflow.json', 'stryker-config.json']);
 const USAGE = 'usage: node scripts/update-home.mjs <home-repo-path>';
 const REQUIRED_SOURCE = ['.github/skills', '.github/agents', '.github/hooks', '.github/tools', 'language-addons'];
 const PROJECT_STACK_LINE = /^\s*(?:[-*]\s+)?Stack:/m;
@@ -133,6 +134,11 @@ function validateAgent(text) {
   return null;
 }
 
+// Dev-setup files (package manifests, Stryker configs) never ship to the Home Repo.
+function isExcludedFile(name) {
+  return SKIPPED_FILES.has(name) || /^stryker\.config\./.test(name);
+}
+
 function walk(rel) {
   const found = [];
   const dir = join(sourceRoot, rel);
@@ -141,7 +147,7 @@ function walk(rel) {
     const entryRel = `${rel}/${entry.name}`;
     if (entry.isDirectory()) {
       if (!SKIPPED_DIRS.has(entry.name)) found.push(...walk(entryRel));
-    } else if (entry.isFile()) {
+    } else if (entry.isFile() && !isExcludedFile(entry.name)) {
       found.push(entryRel);
     }
   }
@@ -269,6 +275,145 @@ function isSameOrInside(child, parent) {
   return rel.split(/[\\/]/)[0] !== '..' && !isAbsolute(rel);
 }
 
+// Installed scripts run without node_modules, so they may only import built-ins and their own files.
+// The patterns below are sticky: each one matches only at the scanner's current position.
+const SPACE = /\s+/y;
+const COMMENT = /\/\/[^\r\n\u2028\u2029]*|\/\*[\s\S]*?(?:\*\/|$)/y;
+const STRING = /'(?:\\(?:\r\n|[\s\S])|[^'\\\r\n])*'|"(?:\\(?:\r\n|[\s\S])|[^"\\\r\n])*"/y;
+const TEMPLATE_CHUNK = /(?:\\[\s\S]|\$(?!\{)|[^`\\$])*(`|\$\{)?/y;
+const REGEX_LITERAL = /\/(?:\\.|\[(?:\\.|[^\]\\\r\n])*\]|[^/\\[\r\n])+\//y;
+const WORD = /[\p{ID_Continue}$#\u200C\u200D]+/uy;
+const PUNCTUATOR = /\.\.\.|\?\.(?!\d)|\+\+|--|[\s\S]/y;
+// After one of these words a `/` starts a regex literal; after any other word it divides.
+const BEFORE_EXPRESSION = new Set(
+  ['await', 'case', 'default', 'delete', 'do', 'else', 'extends', 'in', 'instanceof', 'new', 'of', 'return', 'throw', 'typeof', 'void', 'yield'],
+);
+const CONTROL_HEADS = new Set(['if', 'while', 'for', 'with']);
+
+const isPunct = (token, text) => token?.type === 'punct' && token.text === text;
+const isWord = (token, text) => token?.type === 'word' && token.text === text;
+const isMemberName = (tokens, i) => isPunct(tokens[i - 1], '.') || isPunct(tokens[i - 1], '?.');
+
+// True when a `(` that follows the tokens so far opens an if/while/for/with head, or the `(` of `for await`.
+function opensControlHead(tokens) {
+  const last = tokens.length - 1;
+  if (tokens[last]?.type !== 'word' || isMemberName(tokens, last)) return false;
+  if (CONTROL_HEADS.has(tokens[last].text)) return true;
+  return isWord(tokens[last], 'await') && isWord(tokens[last - 1], 'for');
+}
+
+function regexMayFollow(tokens) {
+  const last = tokens.at(-1);
+  if (!last) return true;
+  if (last.type === 'word') return BEFORE_EXPRESSION.has(last.text) && !isMemberName(tokens, tokens.length - 1);
+  if (last.type !== 'punct') return false;
+  if (last.text === ')') return last.closesHead;
+  return !['mark', ']', '++', '--'].includes(last.text);
+}
+
+// Splits JS source into word, punct, str and other tokens. Comments are dropped; regex literals and templates with
+// interpolations become `other`, while the code inside `${...}` is tokenized like any other code.
+function tokenize(source) {
+  const tokens = [];
+  const braces = []; // true for a `${`, false for a plain `{`
+  const parens = []; // true for the `(` of an if/while/for/with head
+  let pos = 0;
+
+  const take = (pattern) => {
+    pattern.lastIndex = pos;
+    const match = pattern.exec(source);
+    if (match) pos = pattern.lastIndex;
+    return match;
+  };
+  const readTemplate = (interpolated) => {
+    const [chunk, end] = take(TEMPLATE_CHUNK);
+    if (end === '${') {
+      braces.push(true);
+      tokens.push({ type: 'punct', text: '${' });
+    } else {
+      tokens.push(interpolated ? { type: 'other' } : { type: 'str', value: chunk.slice(0, -1) });
+    }
+  };
+
+  take(/\uFEFF?(?:#![^\r\n]*)?/y);
+  while (pos < source.length) {
+    if (take(SPACE) || take(COMMENT)) continue;
+    let match;
+    if ((match = take(STRING))) {
+      tokens.push({ type: 'str', value: match[0].slice(1, -1) });
+    } else if (source[pos] === '`') {
+      pos += 1;
+      readTemplate(false);
+    } else if (source[pos] === '/' && regexMayFollow(tokens) && take(REGEX_LITERAL)) {
+      tokens.push({ type: 'other' });
+    } else if ((match = take(WORD))) {
+      tokens.push({ type: 'word', text: match[0] });
+    } else {
+      const [text] = take(PUNCTUATOR);
+      const token = { type: 'punct', text };
+      if (text === '(') {
+        parens.push(opensControlHead(tokens));
+      } else if (text === ')') {
+        token.closesHead = parens.pop() === true;
+      } else if (text === '{') {
+        braces.push(false);
+      } else if (text === '}' && braces.pop() === true) {
+        readTemplate(true);
+        continue;
+      }
+      tokens.push(token);
+    }
+  }
+  return tokens;
+}
+
+// The string token after `from` at index i, if that is what is there.
+function fromClause(tokens, i) {
+  return isWord(tokens[i], 'from') && tokens[i + 1]?.type === 'str' ? tokens[i + 1] : null;
+}
+
+// Index just past the `{ ... }` list opening at index i.
+function skipBraces(tokens, i) {
+  while (i < tokens.length && !isPunct(tokens[i], '}')) i += 1;
+  return i + 1;
+}
+
+// The specifier token of the import that starts with the `import` word at index i, or null.
+function importSpecifier(tokens, i) {
+  let j = i + 1;
+  if (tokens[j]?.type === 'str') return tokens[j];
+  if (isPunct(tokens[j], '(')) return tokens[j + 1]?.type === 'str' ? tokens[j + 1] : null;
+  while (j < tokens.length) {
+    const found = fromClause(tokens, j);
+    if (found) return found;
+    if (isPunct(tokens[j], '{')) j = skipBraces(tokens, j);
+    else if (tokens[j].type === 'word' || isPunct(tokens[j], '*') || isPunct(tokens[j], ',')) j += 1;
+    else return null;
+  }
+  return null;
+}
+
+// The specifier token of the re-export that starts with the `export` word at index i, or null.
+function reexportSpecifier(tokens, i) {
+  const j = i + 1;
+  if (isPunct(tokens[j], '{')) return fromClause(tokens, skipBraces(tokens, j));
+  if (!isPunct(tokens[j], '*')) return null;
+  return fromClause(tokens, isWord(tokens[j + 1], 'as') ? j + 3 : j + 1);
+}
+
+// First specifier in the source that is neither `node:` nor relative, or null when all are allowed.
+function findThirdPartyImport(sourceText) {
+  const tokens = tokenize(sourceText);
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (isMemberName(tokens, i)) continue;
+    let found = null;
+    if (isWord(tokens[i], 'import')) found = importSpecifier(tokens, i);
+    else if (isWord(tokens[i], 'export')) found = reexportSpecifier(tokens, i);
+    if (found && !['node:', './', '../'].some((prefix) => found.value.startsWith(prefix))) return found.value;
+  }
+  return null;
+}
+
 // Validation step: returns null when the Home Repo target is safe, else { category, detail }.
 // Runs before any write. Order matters: the first failing check wins.
 function checkHome(arg) {
@@ -310,7 +455,13 @@ function checkHome(arg) {
     }
   }
 
-  const planned = new Set(planInstall().keys());
+  const plan = planInstall();
+  for (const sourcePath of [...new Set(plan.values())].filter((rel) => rel.endsWith('.mjs')).sort()) {
+    const specifier = findThirdPartyImport(readFileSync(join(sourceRoot, sourcePath), 'utf8'));
+    if (specifier !== null) return { category: 'third-party-import', detail: `${sourcePath}: ${specifier}` };
+  }
+
+  const planned = new Set(plan.keys());
   for (const rel of readManifest(manifestPathFor(homeReal))?.files ?? []) planned.add(rel);
   const tracked = execFileSync('git', ['-C', homeReal, 'ls-files', '-z'], { encoding: 'utf8' })
     .split('\0')
