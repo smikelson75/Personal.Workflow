@@ -1,12 +1,12 @@
 # Behavior Spec - Workflow Core
 
 ## Sources
-- Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`), `context-2026-12-06-0922.md` (R17 amend, R126-R129; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-07-2004.md` (R23 amend, R133-R137; builds on `context-2026-12-06-0922.md`), `context-2026-12-08-1611.md` (R100 amend, R138-R143; builds on `context-2026-12-07-2004.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`)
+- Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`), `context-2026-12-06-0922.md` (R17 amend, R126-R129; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-07-2004.md` (R23 amend, R133-R137; builds on `context-2026-12-06-0922.md`), `context-2026-12-08-1611.md` (R100 amend, R138-R143; builds on `context-2026-12-07-2004.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`), `context-2026-12-11-0735.md` (R99, R122, R137 amend; R145-R149; builds on `context-2026-12-08-1611.md`, `context-2026-12-07-2004.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`)
 - Language: `.workflow/language.md`
 - Companion specs: [workflow-check-spec.md](workflow-check-spec.md) holds R2, R11, and R18 from the same Session; [home-repo-workflow-spec.md](home-repo-workflow-spec.md) holds the Update Script, agent pins, the `Stack:` statement (R38), and the mutation `Language Add-ons` that implement the `Mutation Contract` (R45, R130-R132); [workflow-core-spec.md](workflow-core-spec.md) holds Glossary input contracts.
 
 ## Target Outcome
-- once v1 is done, brain-storm -> behavior-spec -> `/work-planner` -> `/pull-work` reaches `done` with every stage starting from a clean working tree, keeps active `Phase` work off `main` on a plain Git `Working Branch` across both `Harness`es and coupled `Product`s (landing on `main` only after all modified `Product`s are green and the Developer approves `Branch Landing`), stops only at Checkpoints, takes in spec changes and defect reports without hand edits, stops preventable upstream leaks before they reach `## Carry-forward`, verifies every `code-review` finding via a concrete failing input and 3-step proof ladder, and reaches `done` only when every spec rule has a passing acceptance test in each capability it governs and `## Carry-forward` is empty (with `work-planner` as its sole clearer). Mutation gating is tool-blind, diffs against `main` (`main..HEAD`) on a `Working Branch`, and runs the same in Home and copy layouts; surviving mutants are fixed inside `/pull-work` by unit-suite-only `fix` Cards. Planning and execution run in separate Conversations, and Cards are coded by the cheapest Tier that can do them. Routine spec work routes into existing `Product`s and only a second-or-later new `Product` stops for the Developer; locked `Oracle`s hold only machine- and agent-read files while human-facing `Tracked Doc`s refresh once before `Branch Landing`; and `/retire-product` folds or drops a `Product` on a `Working Branch` with no tombstones.
+- once v1 is done, brain-storm -> behavior-spec -> `/work-planner` -> `/pull-work` reaches `done` with every stage starting from a clean working tree, keeps active `Phase` work off `main` on a plain Git `Working Branch` across both `Harness`es and coupled `Product`s (landing on `main` only after all modified `Product`s are green and the Developer approves `Branch Landing`), stops only at Checkpoints, takes in spec changes and defect reports without hand edits, stops preventable upstream leaks before they reach `## Carry-forward`, runs three fixed parallel read-only `Review Lens`es after `Gate` passes on every code `Phase` (`main..HEAD` initially, `<pre-fix>..HEAD` on post-fix re-reviews capped at 5 rounds), resolves contract-preserving `senior` snags and post-build `Review` defects autonomously through a read-only strong-model `Phase Lead` and four-way `Oracle` separation (with zero weakened assertions and engineers denied on locked `Oracle` paths), prints an ephemeral scannable `Landing Audit` at `Branch Landing` without writing to `.workflow/`, and reaches `done` only when every spec rule has a passing acceptance test in each capability it governs and `## Carry-forward` is empty (with `work-planner` as its sole clearer). Mutation gating is tool-blind, diffs against `main` (`main..HEAD`) on a `Working Branch`, and runs the same in Home and copy layouts; surviving mutants are fixed inside `/pull-work` by unit-suite-only `fix` Cards. Planning and execution run in separate Conversations, Cards are coded by the cheapest Tier that can do them, `Phase Review` drops redundant `Review` flag approval, and `fixture-leak.mjs` flags only non-contract synthetic literals as a `Review` clue. Routine spec work routes into existing `Product`s and only a second-or-later new `Product` stops for the Developer; locked `Oracle`s hold only machine- and agent-read files while human-facing `Tracked Doc`s refresh once before `Branch Landing`; and `/retire-product` folds or drops a `Product` on a `Working Branch` with no tombstones.
 
 ## Requirements
 
@@ -86,13 +86,13 @@
   - When no Developer can answer (a non-interactive Harness run), the default applies with no question and the warning appears in the brief.
   - The recorded mutation line goes into Current state and each phase Gate's mutation line. A later change to the `Mutation Config`, the add-on, or the `Stack:` statement takes effect at the next Plan mode.
   - `/work-planner` writes the `Mutation Config` only on the `record none` choice, and only with the content `{"addon": "none"}`.
-  - With `mutation: none` or `mutation: skipped - ...`, every `senior` and `main` Card carries `Review: required - no mutation gate`.
+  - With `mutation: none` or `mutation: skipped - ...`, Cards still carry no `Review` flag: post-build `Review` runs all three `Review Lens`es on every code `Phase` (R122, R148).
   - Legacy mutation lines in in-flight phase files run with no edit: `unsupported for <stack> ...` counts as `skipped`; a line naming a command counts as enabled, and the Gate resolves the add-on from the `Mutation Config` (R126), never from the line.
 - Failure:
   - `exit to set up mutation` -> `plan.md`, phase files, and the `Mutation Config` unchanged; no commit; `git status --porcelain` unchanged.
 - Examples:
   - Given `mutation.workflow.json` is `{"addon": "none"}`, when Plan mode runs, then it prints `warning: mutation: Mutation Config is none`, asks nothing about mutation, and P01's Gate line is `mutation: none`.
-  - Given no `mutation.workflow.json` in the Home layout, when Plan mode runs and the Developer picks `continue without mutation (default)`, then P01's Gate line is `mutation: skipped - no Mutation Config at mutation.workflow.json` and a `senior` Card S02 carries `Review: required - no mutation gate`.
+  - Given no `mutation.workflow.json` in the Home layout, when Plan mode runs and the Developer picks `continue without mutation (default)`, then P01's Gate line is `mutation: skipped - no Mutation Config at mutation.workflow.json` and no `Review:` flag is added to S02.
   - Given `{"addon": "stryker-typescript"}`, an installed `stryker-typescript` add-on for stack `node-typescript`, and `AGENTS.md` with `Stack: node-javascript`, when Plan mode runs, then it prints `warning: mutation: add-on 'stryker-typescript' is for stack 'node-typescript' but Stack: is 'node-javascript'` and asks the question (failure).
   - Given the same mismatch, when the Developer picks `exit to set up mutation`, then no file changes, no commit is made, and the last line is `Continue: run /work-planner <slug> in a fresh Conversation.` (failure).
   - Given no `mutation.workflow.json`, when the Developer picks `record none`, then the Plan-mode commit contains `mutation.workflow.json` with `{"addon": "none"}` and the next Plan mode asks nothing.
@@ -352,26 +352,37 @@
 - Rules:
   - `senior-engineer` may choose internal structure inside the Card's `Files` that the Decisions leave unpinned, and obeys every Decision.
   - It never edits a path outside `Files`, a locked acceptance test or other Oracle path, a public interface or persisted format, or anything a `Do not` line forbids, and never asks the Developer. When the Card cannot be done within these limits it stops and reports to its caller.
-  - After every `junior` and `senior` Card returns, `/pull-work` runs the materialized `Done when` command (exit 0 with the expected test count), `git diff --exit-code <Tests locked> -- <Oracle>`, and `fixture-leak`; a `fixture-leak` exit 1 sets the Card's `Review` to `required - test literal in product code` and the slice still completes. A `main` Card gets the `Done when` and Oracle checks.
+  - After every `junior` and `senior` Card returns, `/pull-work` runs the materialized `Done when` command (exit 0 with the expected test count), `git diff --exit-code <Tests locked> -- <Oracle>`, and `fixture-leak` (R148); a `fixture-leak` exit 1 passes its hits as clues to the next `Review` (R148), sets no `Review` line, and the slice still completes. A `main` Card gets the `Done when` and Oracle checks.
   - Any failed check is a stop handled by R99.
   - `junior-engineer` and `senior-engineer` are closed-world: they read the Card, not the Glossary (workflow-core R34).
 - Examples:
   - Given `senior-engineer` edits `src/registry.js` outside S05's `Files`, when it returns, then the edit is reverted and S05 follows R99's stop path (failure).
-  - Given a `senior` Card whose product code contains a fixture literal, when `fixture-leak` exits 1, then the Card's `Review` is `required - test literal in product code` and it completes.
+  - Given a `senior` Card whose product code contains a non-contract synthetic test literal, when `fixture-leak` exits 1, then the hit is passed as a `Review` clue into the Phase's initial `Review` sweep, no `Review:` flag is written, and the slice completes.
 
 ### R99 - Escalation ladder in `/pull-work`
 - Rules:
-  - A stop on a `junior` Card (agent stop, failed check, or out-of-scope edit): every uncommitted change of that Card is reverted to HEAD, and the Card is dispatched once to `senior-engineer` with `junior-engineer`'s stop report. Its `Tier` line is unchanged; the brief names the escalation. A pass completes the slice normally.
-  - A stop on a `senior` Card, or on an escalated Card's `senior-engineer` dispatch, starts a read-only once-over in the `/pull-work` session: it reads the Card, stop reports, and diff, and edits no product file. It reverts every uncommitted change of that Card to HEAD, records a diagnosis on the Card, sets the Card `blocked` and `Next: blocked SNN`, commits `plan.md` and the phase file, and stops with `Continue: run /work-planner <slug> in a fresh Conversation.`
-  - A stop on a `main` Card reverts that Card's uncommitted changes and follows the same blocked path, with no agent dispatch.
-  - When the cause is outside the repository (a missing tool, network, credential, or permission) or is an Escalate Only item, the stop's brief names the cause and what the Developer must do; an Escalate Only item asks its one question. The Card still ends `blocked` with the tree clean.
-  - No Card is dispatched more than twice in one `/pull-work` run, and the `/pull-work` session never implements a `junior` or `senior` Card's code.
-  - A stop on one Card never reverts another Card's `Files`.
-- Failure: after a blocking stop, the Card's `Files` and every Oracle path equal HEAD before its Dispatch, and `git status --porcelain` is empty.
+  - **Junior stop** (agent stop, failed post-Dispatch check, out-of-`Files` edit, or `Oracle` change on a `junior` Card): every uncommitted change of that Card is reverted to HEAD, and the Card is dispatched once to `senior-engineer` with `junior-engineer`'s stop report. Its `Tier` line is unchanged; the brief names the escalation. A pass completes the slice normally.
+  - **Senior stop** (a stop on a `senior` Card, or on an escalated Card's `senior-engineer` dispatch): `/pull-work` keeps the stop report, check output, and the Card's diff, then reverts every uncommitted change of that Card to HEAD, including out-of-`Files` and `Oracle` edits. It never implements the Card's code inline. Then:
+    - **Outside cause** (missing tool, network, credential, or permission): no `Phase Lead` dispatch and no retry; the Card takes the blocked path, and the brief names the cause and what the Developer must do.
+    - **Any other cause**: `/pull-work` dispatches `phase-lead` (R145) once for that stop, with the Card, every stop report so far, the check output, the kept diff, the spec path, and `.workflow/language.md`. `Phase Lead` returns exactly one outcome:
+      - `retry`: contract-preserving guidance. It may add non-`Oracle`, non-`.workflow/` paths to the Card's `Files` and add facts to its `Decisions` that the spec and Glossary already fix; every such change is written to the Card in the phase file. A fresh `senior-engineer` (new context, never the failed one) then gets the Card and the guidance.
+      - `fixture repair`: the stop comes from a locked acceptance test or harness fault that needs zero assertion change; R147 repairs it, and after approval and re-lock a fresh `senior-engineer` gets the Card.
+      - `stop` with one trigger, `spec-gap`, `weakened-assertion`, or `adr-candidate` (R145): no retry; the Card takes the blocked path, and the brief names the trigger (`spec-gap` also prints a black-box `/behavior-spec <slug>` prompt naming the observable gap).
+  - **Retry cap**: at most 2 fresh `senior-engineer` retries per Card per `/pull-work` run. A `senior` Card gets at most 3 `senior-engineer` dispatches and 2 `phase-lead` dispatches; an escalated `junior` Card gets at most 1 `junior-engineer` and 3 `senior-engineer` dispatches.
+  - **Exhaustion (`Stall`)**: a stop on the last allowed `senior-engineer` dispatch reverts as above, dispatches no `phase-lead`, takes the blocked path, and prints `Stall: SNN stopped after 2 senior retries - <cause>`.
+  - **Blocked path**: `/pull-work` writes `- **Diagnosis:**` on the Card (what stopped, each attempt with its `Phase Lead` outcome, and the cause), sets the Card `blocked` and `Next: blocked SNN`, commits `plan.md` and the phase file, and stops with `Continue: run /work-planner <slug> in a fresh Conversation.` An Escalate Only item asks its one question first.
+  - **`main` Card stop**: reverts that Card's uncommitted changes and takes the blocked path with no agent dispatch.
+  - **Isolation**: a stop on one Card never reverts another Card's `Files`.
+- Failure:
+  - after a blocked path or `Stall`, the Card's `Files` and every `Oracle` path equal HEAD before its first Dispatch in the run, and `git status --porcelain` is empty.
+  - a retry of an outside cause, a third fresh `senior-engineer` retry, a resumed failed agent context, or inline implementation of a `junior` or `senior` Card -> violates R99.
 - Examples:
   - Given `junior-engineer` stops on S03, when `senior-engineer` then passes S03, then HEAD is `feat(calc): <S03 slice name>` and S03 is `completed`.
-  - Given `senior-engineer` also stops on S03, when `/pull-work` stops, then S03 is `blocked` with a diagnosis, `Next: blocked S03`, `src/` equals its content before S03's Dispatch, the tree is clean, and the last line is `Continue: run /work-planner calc in a fresh Conversation.` (failure).
-  - Given `senior-engineer` stops on S05 because `npm` cannot reach the registry, when `/pull-work` stops, then the brief names the network failure and S05 is `blocked` (failure).
+  - Given `senior-engineer` stops on S03 because the locked test's child process inherits `NODE_TEST_CONTEXT`, when `phase-lead` returns `fixture repair`, then R147 repairs and re-locks the test with no assertion change, a fresh `senior-engineer` completes S03, and the Developer is asked nothing.
+  - Given `senior-engineer` stops on S04 because `src/total.mjs` also needs `src/round.mjs`, when `phase-lead` returns `retry` adding `edit src/round.mjs` to S04's `Files`, then the phase file's S04 lists `src/round.mjs` and a fresh `senior-engineer` gets S04.
+  - Given `phase-lead` returns `stop` with `spec-gap` for S04, when `/pull-work calc` acts, then no retry runs, S04 is `blocked` with a Diagnosis naming `spec-gap`, `Next` is `blocked S04`, and the brief prints a `/behavior-spec calc` prompt and the `/work-planner` Continue line (failure).
+  - Given S05's first `senior-engineer` dispatch and 2 fresh retries all stop, and the last one also edited `README.md` outside `Files`, when `/pull-work calc` handles the third stop, then `README.md` and S05's `Files` equal HEAD, no `phase-lead` runs for that stop, S05 is `blocked` with a Diagnosis listing 3 attempts, the tree is clean, and the brief prints `Stall: S05 stopped after 2 senior retries - ...` (failure).
+  - Given `senior-engineer` stops on S06 because `npm` cannot reach the registry, when `/pull-work calc` stops, then no `phase-lead` dispatch or retry happens, the brief names the network failure, and S06 is `blocked` (failure).
 
 ### R100 - Workflow Core stays free of stale terms; human-facing docs are `Tracked Doc`s
 - Rules:
@@ -495,7 +506,7 @@
     2. **Closing hold**: either a cross-plan failing-suite hold (target `Product` or `external`, verification command, failing test summary) or a rare late spec-gap hold (target `Product` slug, spec commit hash when recorded, black-box behavioral gap summary).
   - Waiting `Next:` value for closing holds after the final Phase: `carry-forward`.
 - Rules:
-  - **Strict scope**: unverified `code-review` notes (R122), casual manual smoke probes (R121), and freeform prose never enter `## Carry-forward`.
+  - **Strict scope**: `Review Lens` findings and notes (R122, R145), casual manual smoke probes (R121), and freeform prose never enter `## Carry-forward`.
   - **Single clearing owner**: `/pull-work` may append an intra-plan staging note or a closing hold to `## Carry-forward`, and never deletes or clears any entry from it. `brain-storm`, `behavior-spec`, and other `Products`' `Plans` never edit this `Product`'s `plan.md`. Only this `Product`'s `/work-planner` removes entries from `## Carry-forward`.
   - **Final Phase completion in `/pull-work`**:
     - When `gap to spec: none` and `## Carry-forward` is empty (section omitted) -> `/pull-work` sets `Next: done`, verifies R15, commits, and reports the Plan complete with no Continue line and zero extra closing ceremony.
@@ -530,32 +541,28 @@
   - Given a completed final Phase with empty `## Carry-forward` and one suggested manual smoke check in Copilot CLI, when `/pull-work workflow-core` finishes, then the brief prints `Manual smoke probes (optional):` with the probe and `/work-planner workflow-core bug: <description>`, `plan.md` has no `## Carry-forward` section, and `Next` is `done`.
   - Given the Developer runs that smoke probe and sees a defect, when the Developer runs `/work-planner workflow-core bug: smoke probe shows wrong prompt`, then Defect mode (R21) plans fix work as usual.
 
-### R122 - `code-review` requires a concrete failing input and `/pull-work` resolves findings via the 3-step proof ladder
+### R122 - Post-build `Review` runs three fixed read-only `Review Lens`es in parallel
 - Data:
-  - Every `code-review` finding line includes a concrete failing input: `path:line - class - what is wrong and why - failing input: <concrete input>`.
-  - Brief lines for disproved or out-of-reach findings (printed in the `/pull-work` brief only):
-    - Step 1 pass: `- <path>:<line> — checked, holds (probe: <input tested and passing result>)`
-    - Step 2 out of reach: `- <path>:<line> — checked, holds (measured: <real value> vs limit <failure limit>; revisit if <concrete trigger>)`
+  - The three `Review Lens`es and their focus:
+    1. `Contract & Edge Cases`: behavior that breaks the spec or a Card's `Decisions`, boundary and invalid inputs, and wrong output, exit code, or failure category.
+    2. `Trust, OS & Resource Safety`: input crossing a trust boundary, shell, quoting, injection, and path handling, Windows and POSIX differences, leaked handles or processes, unbounded growth, and data loss.
+    3. `Cross-File & Sibling Consistency`: sibling copies that handle the same case differently, a fix applied to one copy only, and broken contracts between files; it also receives the `fixture-leak` clues (R148).
+  - A finding line is `<path>:<line> - <lens> - <what is wrong and why> - failing input: <concrete input>` or `... - proof: <concrete mismatch>` (for example `<pathA>:<line> vs <pathB>:<line>`, or a spec rule against a code line). A lens with no finding returns `none`.
+  - A code `Phase` is a `Phase` with at least one completed `build`, `fix`, or `setup` Card whose `Files` names a path outside the `Oracle` and `.workflow/`.
 - Rules:
-  - **No input, no finding**: both `.github/agents/code-review.agent.md` (Claude Code) and `/pull-work`'s `Review` dispatch prompt (both Harnesses, including Copilot CLI's built-in `code-review`) require a concrete failing input for every finding; speculative concerns without a concrete failing input are omitted. If `code-review` still returns a note lacking a concrete failing input, `/pull-work` drops it and never writes it to `## Carry-forward`, `plan.md`, or `phase-NN.md`.
-  - **No parking**: `/pull-work` never parks any `code-review` finding or note in `## Carry-forward`. Every finding with a concrete failing input is resolved before the Phase completes via the 3-step proof ladder:
-    1. **Step 1 — Cheap to reproduce**: `/pull-work` runs a temporary probe for the reported concrete input strictly outside every `Oracle` path, then deletes every temporary probe file before any commit or stop so `Tests locked` and `git status --porcelain` stay intact.
-       - Defect does not reproduce (code holds) -> print the Step 1 `"checked, holds"` line in the brief only; write nothing to `plan.md`, `phase-NN.md`, or `## Carry-forward`.
-       - Defect reproduces (code fails) -> route to the existing `Review` defect protocol (`build` Card with a new scenario and `Next: phase review PNN` when expressible as a black-box test; `fix` Card with `Restores: review - <finding>` and full suite as `Done when` when not; redirect to `/behavior-spec` if code is right and spec is wrong/silent).
-    2. **Step 2 — Too costly to reproduce directly** (for example extreme scale, memory cap, or large corpus): measure the current value on real repository/product data and compare against the failure limit.
-       - **Far out of reach** (measured real value has strictly more than `100x` headroom below the failure limit) -> print the Step 2 `"checked, holds"` line (with measured value, failure limit, and concrete revisit trigger) in the brief only; write nothing to `plan.md`, `phase-NN.md`, or `## Carry-forward`.
-       - **Within reach** (`100x` headroom or less, or no real data exists to measure) -> proceed to Step 3.
-    3. **Step 3 — Fix cheaper than proof** (or within reach from Step 2): create a `fix` Card with `Restores: review - <finding>` and the full suite as `Done when`, and run it through normal Dispatch, Gate, and Re-review before the Phase completes.
+  - **Every code `Phase`, once**: after `Gate` passes, `Review` runs the initial sweep on every code `Phase`, in both lanes, whatever `Review` lines its Cards carry (R148). A `Phase` that is not a code `Phase` dispatches no lens and completes `Review` clean.
+  - **Parallel and read-only**: the initial sweep dispatches all three lenses in one parallel batch through `code-review` (Copilot CLI's built-in agent, Claude Code's `.github/agents/code-review.agent.md`; home-repo-workflow R43), each with its lens name and focus, the diff (R137), the spec path, `.workflow/language.md`, and the `Phase`'s Card `Decisions`. No lens changes a file.
+  - **No input or proof, no finding**: `code-review.agent.md` and `/pull-work`'s lens prompt (same text in both Harnesses) require a `failing input:` or `proof:` on every finding and omit style, naming, and preference. A returned note without one is dropped with the reason `no failing input or proof`; it is never written to `## Carry-forward`, `plan.md`, or `phase-NN.md`.
+  - **Routing**: when all three lenses return `none` or only dropped notes, no `phase-lead` runs and `Review` completes. Otherwise every finding goes to `phase-lead` (R145); no finding goes to `## Carry-forward` (R120).
 - Failure:
-  - finding returned without a concrete failing input -> dropped by `/pull-work`; nothing written to `## Carry-forward`, `plan.md`, or `phase-NN.md`.
-  - Step 1 probe fails to run (execution/environment error) -> never reported as `"checked, holds"`; escalates to Step 2/Step 3 or stops without closing the Phase.
-  - Step 1 probe modifies any `Oracle` path or leaves temporary files behind -> prohibited; fails the Oracle lock check / clean-tree handoff.
+  - a note without `failing input:` or `proof:` -> dropped; nothing written to `## Carry-forward`, `plan.md`, or `phase-NN.md`; listed as dropped in the `Landing Audit` (R149).
+  - a code `Phase` that completes with no lens dispatched, or a lens that changes a file -> violates R122.
 - Examples:
-  - Given `code-review` returns `src/parser.mjs:42 - bug - might overflow on large files` with no concrete failing input, when `/pull-work` processes Review findings, then the note is dropped, `## Carry-forward` stays untouched, and no Card is created (failure: input-less note dropped).
-  - Given `code-review` returns a finding with `- failing input: empty string ""` and the temporary probe outside `Oracle` passes (no defect), when `/pull-work` finishes Review, then the temporary probe is deleted, `Tests locked` is unchanged, `plan.md` and `phase-NN.md` contain no `"checked, holds"` text, and the brief prints `- src/parser.mjs:42 — checked, holds (probe: ...)`.
-  - Given `code-review` returns a finding with `- failing input: slug "a--b"` and the temporary probe reproduces the defect, when `/pull-work` finishes Review, then the temporary probe is deleted and `/pull-work` routes the defect to a `build` or `fix` Card under the Review defect protocol (failure).
-  - Given `code-review` flags a 1 MB buffer overflow requiring ~40,000 commits while real data has 6 commits (`>100x` headroom), when `/pull-work` runs Step 2 of the proof ladder, then the brief prints `- src/handoffs.mjs:153 — checked, holds (measured: 6 commits vs limit ~40,000; revisit if a Handoff file exceeds 4,000 commits)` and nothing is written to `plan.md` or `phase-NN.md`.
-  - Given `code-review` flags a 1 MB cap where the largest real spec is 108 KB (~10x headroom, `<=100x`), when `/pull-work` runs Step 2 of the proof ladder, then `/pull-work` proceeds to Step 3 and creates a `fix` Card with the full suite as `Done when`.
+  - Given code `Phase` P04 on `workflow/calc-p04`, whose Cards carry no `Review:` line, when `Gate` passes, then `/pull-work calc` dispatches the three lenses in one parallel batch, each naming its lens.
+  - Given the three lenses all return `none`, when `Review` finishes, then 0 `phase-lead` dispatches happen and P04 completes.
+  - Given a `verify`-only P05 whose Cards all have `Files: none`, when `Gate` passes, then no lens runs and P05 completes.
+  - Given lens 1 returns `src/parser.mjs:42 - Contract & Edge Cases - might overflow on large files` with no `failing input:` or `proof:`, when `/pull-work` processes it, then it is dropped, `## Carry-forward` is untouched, and no Card is created (failure).
+  - Given lens 3 returns `scripts/a.mjs:18 - Cross-File & Sibling Consistency - unquoted path - proof: scripts/a.mjs:18 passes the path unquoted vs scripts/b.mjs:21 quotes it`, when `/pull-work` processes it, then it goes to `phase-lead`.
 
 ### R126 - `Workflow Core` owns the tool-blind `Mutation Contract`
 - Data:
@@ -615,7 +622,7 @@
   - Unit-suite changes commit only after `Mutation Reviewer` approves: one commit `test(<slug>): kill PNN mutation survivors` holding the changed unit suites, `plan.md`, and the phase file; then the Gate continues to `Review` with R127's summary.
   - Exhaustion: every uncommitted change of every round is reverted; the last fix Card is `blocked` with a diagnosis listing the remaining survivor `id`s, the rounds run, and the reviewer's last critique; `Next: blocked SNN`; a `docs(<slug>)` commit holds `plan.md` and the phase file; the Brief repeats the survivors, attempts, and critique and ends with `Continue: run /work-planner <slug> in a fresh Conversation.`
   - A rerun that exits `1` follows R127's `exit 1` stop.
-  - R99's escalation ladder does not apply to mutation fix Cards: a stop is a failed round, and each fix Card is dispatched once (within R99's two-dispatch limit).
+  - R99's escalation ladder does not apply to mutation fix Cards: a stop is a failed round, and each fix Card is dispatched once.
 - Failure:
   - exhaustion -> no unit-suite change committed; production code, Oracle paths, tool configs, and the `Mutation Config` equal HEAD before the Gate; `git status --porcelain` empty.
 - Examples:
@@ -742,22 +749,23 @@
   - Given `HEAD` is on `main`, when `/behavior-spec calc` amends `calc-spec.md`, then the commit lands on `main` and no new branch is created.
   - Given detached `HEAD`, when `/behavior-spec calc` runs, then it stops without writing or committing any file (failure).
 
-### R137 - `main..HEAD` diff scoping for `Gate` mutation and `Review` on a `Working Branch`
+### R137 - Diff scoping for `Gate` mutation and `Review` on a `Working Branch`
 - Rules:
-  - On a `Working Branch`, `/pull-work` scopes both `Gate` mutation testing (R126) and `Review` (R122) against `main` (`main..HEAD`, using the synced `main` commit / `merge-base(main, HEAD)` so concurrent unmerged commits on `main` never pull untouched `main` files):
-    - `Gate` mutation: invokes the resolved add-on's `scripts/mutation-gate.mjs` with `--since <ref>` referencing the synced `main` commit instead of `Phase base`, with zero changes to any `Language Add-on`.
-    - `Review`: dispatches `code-review` with `git diff main..HEAD -- <pending cards' Files>` (equivalently `git diff main...HEAD -- <pending cards' Files>`), preserving the `Review pending` Cards' `Files` filter and the re-review current-file context.
-  - Every file modified on the `Working Branch` and every resolved merge conflict whose content differs from `main` is verified (within the add-on's mutate scope for `Gate` mutation and within `Review pending` Cards' `Files` for `Review`); untouched files merged in from `main` (R134) are excluded from both.
-  - `PLAN-FORMAT.md` marks `Phase base` optional/legacy (no longer used by `Gate` mutation or `Review` on a `Working Branch`); existing `plan.md` files that carry `Phase base` continue to run with zero manual edits.
-  - Identical diff scoping applies across `Claude Code` and `Copilot CLI`, in Home and copy layouts.
+  - **`Gate` mutation**: on a `Working Branch`, `/pull-work` invokes the resolved add-on's `scripts/mutation-gate.mjs` with `--since <ref>` naming the synced `main` commit (`merge-base(main, HEAD)`) instead of `Phase base`, with zero changes to any `Language Add-on`.
+  - **Initial `Review` sweep** (R122): every lens gets `git diff main...HEAD` limited to paths outside `.workflow/` and the plan's `Oracle`. This holds every file modified on the `Working Branch`, including earlier `Phase`s on the same branch and every resolved merge conflict whose content differs from `main`. Files that only `main` changed (merged in by R134) are not in it.
+  - **Post-fix re-review** (R146): every lens gets `git diff <pre-fix>..HEAD` limited to the files the round's own commits changed, outside `.workflow/` and the `Oracle`. Earlier branch code the round did not touch, and files a `main` merge brought in during the round, are not in it. Each lens also gets those files' content at HEAD.
+  - **Re-verify after a `main` merge** (R134, R135): `Review` covers `git diff main..HEAD` limited to the files the merge commit changed, outside `.workflow/` and the `Oracle`; with no such file, no lens runs. Its findings follow R145 and R146 like any other round.
+  - `PLAN-FORMAT.md` marks `Phase base` optional and legacy; a `plan.md` that still carries it runs with zero manual edits.
+  - The same scoping applies in Claude Code and Copilot CLI, in the Home and copy layouts.
 - Failure:
-  - passing `Phase base` instead of the synced `main` ref on a `Working Branch` -> pulls untouched merged `main` files into mutation or `Review` scope (violates R137).
-  - dropping `-- <pending cards' Files>` from `Review`'s `main..HEAD` diff -> sweeps `Review: none` files into `code-review` (violates R137/Review scoping).
+  - `Phase base` passed instead of the synced `main` ref -> untouched merged `main` files enter mutation or `Review` (violates R137).
+  - a post-fix re-review that receives `main..HEAD` or files the round did not change -> violates R137.
 - Examples:
-  - Given `workflow/calc-p02` modifies `src/total.mjs`, `main` merges an unrelated commit touching `src/format.mjs`, and R134 merges `main` cleanly into `workflow/calc-p02`, when `/pull-work calc` runs `Gate` mutation, then `--since` references synced `main`, `src/total.mjs` is mutated, `src/format.mjs` is excluded, and no `Language Add-on` file changed.
-  - Given the same branch also resolved a merge conflict in `src/tax.mjs` (listed in a `Review: required` Card's `Files`) differently from `main`, when `/pull-work calc` runs `Gate` and `Review`, then `src/tax.mjs` is included in mutation and in `code-review`'s `main..HEAD -- <pending cards' Files>` diff while untouched `src/format.mjs` is excluded.
-  - Given `workflow/calc-p02` edits `src/helper.mjs` (`Review: none`) and `src/parser.mjs` (`Review: required`), when `/pull-work calc` runs `Review`, then `code-review` receives `git diff main..HEAD -- src/parser.mjs` and does not receive `src/helper.mjs` (failure boundary: `Files` filter preserved).
-  - Given an in-flight `plan.md` carrying `- Phase base: abc1234`, when `/work-planner` or `/pull-work` runs on a `Working Branch`, then it runs with zero manual edits and diffs against `main` instead of `abc1234`.
+  - Given `workflow/calc-p02` modifies `src/total.mjs`, and R134 merges a `main` commit touching only `src/format.mjs`, when `/pull-work calc` runs `Gate` mutation, then `--since` names synced `main`, `src/total.mjs` is mutated, `src/format.mjs` is excluded, and no `Language Add-on` file changed.
+  - Given the same branch resolved a conflict in `src/tax.mjs` differently from `main`, when the initial sweep runs, then the lenses' diff includes `src/tax.mjs` and `src/total.mjs` and excludes `src/format.mjs`.
+  - Given P11 changed `src/a.mjs` and P12 changed `src/b.mjs` on `workflow/calc-p11`, when P12's initial sweep runs, then the diff holds both files; when fix round 1 changes only `src/b.mjs`, then the re-review diff is `<pre-fix>..HEAD` for `src/b.mjs` only.
+  - Given a re-review receives `git diff main..HEAD` (failure), then R137 fails.
+  - Given an in-flight `plan.md` with `- Phase base: abc1234`, when `/pull-work` runs on a `Working Branch`, then it runs with zero manual edits and diffs against `main`, not `abc1234`.
 
 ### R138 - `/behavior-spec` routes routine work into existing `Product`s and stops only for a second-or-later new `Product`
 - Rules:
@@ -953,6 +961,122 @@
   - Given a `skill-review` test fails at both synced `main` and `HEAD`, when verification runs, then `Branch Landing` is presented with that test under `Pre-existing holds:`.
   - Given a `home-repo-workflow` test passes at `main` but fails at `HEAD` after a sweep edit, when verification runs, then `Branch Landing` is not presented, the stop lists that test as `new-sibling-failure`, and the branch stays open (failure).
 
+### R145 - `Phase Lead` merges findings into sibling-sweeping fix `Card`s and enforces the stop boundary
+- Data:
+  - `phase-lead` (`Phase Lead`): a read-only agent on the Strongest tier, dispatchable by that name in both Harnesses and layouts. It changes no repository file, asks the Developer nothing, and runs probes only in the OS temp folder, deleting each one before it returns.
+  - Stop triggers, the only three:
+    - `spec-gap`: the spec is wrong, silent, or contradictory about the correct behavior.
+    - `weakened-assertion`: the fix needs an existing locked assertion, test title, or expected value changed, removed, or loosened.
+    - `adr-candidate`: the fix changes a public interface, a persisted format, or another hard-to-reverse decision.
+- Rules:
+  - `/pull-work` dispatches `phase-lead` once per `Review` round that has at least 1 finding (R122, R146), with every lens output, the diff range, the spec path, `.workflow/language.md`, the active `Phase`'s Cards, and the `fixture-leak` clues; and once per `senior` stop (R99).
+  - **Merge**: findings with the same cause, from any lens or line, become one merged finding citing each source finding.
+  - **Verify** each merged finding with the proof ladder, stopping at the first step that settles it:
+    1. Probe: run the failing input in the OS temp folder. A pass drops it with `checked, holds (probe: <what was run>)`; a reproduction confirms it; a probe that cannot run never counts as a pass.
+    2. Headroom, when no probe can settle it: measure real repository or product data against the failure limit. Strictly more than 100x headroom drops it with `checked, holds (measured: <real value> vs limit <failure limit>; revisit if <concrete trigger>)`; 100x or less, or no real data, confirms it.
+    3. Otherwise it is confirmed: a fix is cheaper than more proof.
+  - **Drop** every other note (duplicate, style, out of scope) with a one-line reason. Each dropped item is one line, `<path>:<line> - <reason>`, in the brief and the `Landing Audit` (R149), and never in a tracked file.
+  - **Sibling sweep**: for each confirmed defect, search the repository outside the `Oracle` and `.workflow/` for sibling copies of the same defect class, including files outside the diff. Every copy joins the same fix Card.
+  - **Group**: one fix Card per defect class: `Kind: fix`, `Restores: review - <merged finding>`, `Files` naming every copy, the full suite as `Done when`, and the `Oracle` paths under `Do not`. `Tier` is `junior` or `senior` (fresh engineer context) in the `standard` lane, and `main` in the `small` lane (R97). When the spec or the Card's `Decisions` pin the correct behavior and a black-box test can show the defect, the fix Card has an additive regression case (R147) that runs before the engineer is dispatched.
+  - **Run autonomously**: `/pull-work` writes the fix Cards to the phase file (continuing the `S` numbering), sets the `Phase` back to `in progress` and `Next` to those Cards, commits, and dispatches them (R97, R99). It asks no question and does not redirect to `/work-planner`.
+  - **Stop immediately** on any trigger in the round: `/pull-work` dispatches no fix Card from that round. It adds one `blocked` Card whose Diagnosis names the trigger, its finding, and every other merged finding of the round, sets `Next: blocked SNN`, commits, prints the trigger, and ends with the `/work-planner` Continue line; `spec-gap` also prints a black-box `/behavior-spec <slug>` prompt. Fixes committed in earlier rounds stay.
+  - `phase-lead` never writes `## Carry-forward`, plans a `build` Card, or chooses an outcome outside R99's three (`retry`, `fixture repair`, `stop`) for a `senior` stop.
+- Failure:
+  - a trigger in the round -> stopped as `<trigger>`; 0 fix Cards from that round dispatched; tree clean; `Next: blocked SNN`.
+  - a dropped finding later printed as `checked, holds` from a probe that did not run, or a `phase-lead` file change -> violates R145.
+- Examples:
+  - Given lens 1 reports `scripts/gate-esm.mjs:40 - ... - failing input: path "a b/x.mjs"`, lens 2 reports the same quoting defect at `scripts/gate-esm.mjs:41`, and `scripts/gate-ts.mjs`, `scripts/gate-js.mjs`, and `scripts/gate-net.mjs` spawn the same way, when `phase-lead` runs, then one merged finding cites both, and one fix Card S07 lists all 4 scripts in `Files`.
+  - Given a finding with `failing input: empty string ""` whose probe passes, when `phase-lead` runs, then the brief and `Landing Audit` show `src/parser.mjs:42 - checked, holds (probe: ...)`, and no Card is added.
+  - Given a 1 MB cap finding where real data has 6 commits against a limit of ~40,000, when `phase-lead` runs, then it is dropped with `checked, holds (measured: 6 commits vs limit ~40,000; revisit if a Handoff file exceeds 4,000 commits)`.
+  - Given a 1 MB cap where the largest real spec is 108 KB (~10x headroom), when `phase-lead` runs, then it is confirmed and becomes a fix Card.
+  - Given 3 confirmed findings and a fourth whose fix needs `[R3-02]`'s expected count changed, when `/pull-work calc` acts, then 0 fix Cards from the round are dispatched, S08 is `blocked` with a Diagnosis naming `weakened-assertion` and all 4 findings, and `Next` is `blocked S08` (failure).
+
+### R146 - Post-fix re-review converges within 5 rounds or stops as a `Stall`
+- Rules:
+  - A fix round is: `phase-lead`'s fix Cards for one sweep or re-review, with their regression cases (R147), dispatched and passing `Gate`. `<pre-fix>` is HEAD when `Review` handed those findings to `phase-lead`.
+  - After the round's fix Cards pass `Gate`, `/pull-work` re-reviews: all three lenses in one parallel batch on the R137 re-review diff. Findings go to `phase-lead` (R145). A confirmed defect starts the next round; no confirmed defect completes `Review` and the `Phase`.
+  - A `Gate` failure during a round goes to Triage as usual.
+  - **Cap**: at most 5 fix rounds per `Phase`. The count holds across `/pull-work` runs and Conversations for the same `Phase`, and restarts only after `/work-planner` Revise acts on a `blocked` Card of that `Phase`.
+  - **`Stall`**: a confirmed defect in round 5's re-review dispatches no sixth round. `/pull-work` adds one `blocked` Card whose Diagnosis lists the remaining findings, sets `Next: blocked SNN`, commits, prints `Stall: review did not converge after 5 fix rounds - <n> findings remain` and one line per finding, and ends with the `/work-planner` Continue line.
+  - `fixture-leak` hits on a round's fix Cards become clues for that round's re-review only; they never add a round (R148).
+- Failure:
+  - a sixth fix round, or a re-review on a diff wider than R137's -> violates R146.
+  - after a `Stall`, fixes from rounds 1-5 stay committed, the tree is clean, and `main` is unchanged.
+- Examples:
+  - Given round 1's fix S07 passes `Gate` and its re-review confirms a new defect in S07's diff, when `/pull-work calc` continues, then round 2 adds fix S08; when round 2's re-review returns only `none`, then P04 completes.
+  - Given round 5's re-review confirms 2 defects, when `/pull-work calc` acts, then no sixth round runs, S15 is `blocked` with both findings, `Next` is `blocked S15`, and the brief prints `Stall: review did not converge after 5 fix rounds - 2 findings remain` (failure).
+  - Given round 3 ends when a Conversation closes, when `/pull-work calc` resumes P04, then the next round is round 4.
+
+### R147 - Autonomous `Oracle` edits keep every locked assertion
+- Data: two kinds of autonomous `Oracle` edit are allowed:
+  - **Fixture or harness repair**: changes only fixture setup or the test harness environment (environment variables, spawn options, temp folders, the working folder of the process under test) in the Card's acceptance test files or a shared support file. It adds or removes 0 lines matching the `Harness` `assert` regex, keeps every test title and expected value at the lock, removes or skips no test, and changes no test-runner option.
+  - **Additive regression case**: adds new test cases, each tagged with a scenario ID that `Traceability` checks. Every existing case, test title, assertion, and helper stays byte-identical to the lock. A new case fails on the code before its fix with the finding's failing input, as an assertion failure and not a harness error.
+- Rules:
+  - **Four-way separation**:
+    1. `phase-lead` specifies the edit: kind, test paths, and what changes and why (R99, R145).
+    2. `/pull-work` writes it as a Card and opens the existing `Oracle`-only window, `Next: fixture repair SNN`. While the window is open, the locked-tests guard allows edits only to that Card's `Acceptance tests` paths and denies every other locked `Oracle` path. No `junior-engineer` or `senior-engineer` is dispatched.
+    3. `test-author` makes the edit inside the window and changes nothing outside the Card's `Acceptance tests` paths.
+    4. The Fixture Repair Check runs, then read-only `test-reviewer` returns `approve` or `reject` with a per-check `pass` or `fail - <path:line> <what changed>`. For a regression case it also checks that existing content is unchanged, that the change only adds, that each new case is tagged, and that each new case fails on the current code for the finding's reason.
+  - **Approve**: `/pull-work` commits the tests, then moves `Tests locked` to that commit in a second commit (the existing Fixture Repair commit pair), and only then dispatches a fresh engineer for the fix or retried Card.
+  - **Reject**, or any Fixture Repair Check miss: every `Oracle` path returns to `Tests locked`, and `/pull-work` stops on the existing Fixture Repair failure path: the Card becomes `Scope: assertion` with the reviewer's report, `Next: phase review PNN`, a commit, and the `/work-planner` Continue line. No engineer is dispatched.
+  - Outside an open window, every locked `Oracle` edit is denied for every agent. An engineer's `Oracle` change is always an R99 stop.
+  - The `small` lane follows the same four roles, with no lock to move; `test-reviewer` diffs against HEAD.
+- Failure:
+  - a reviewed edit that changes an existing assertion, test title, expected value, or helper -> `reject`; `Oracle` restored; `Next: phase review PNN`; no engineer dispatched.
+  - an engineer edit to a locked `Oracle` path -> denied by the guard, and the Card's `Oracle` check fails (R99).
+- Examples:
+  - Given S03's locked test spawns the CLI with an inherited `NODE_TEST_CONTEXT`, when `phase-lead` specifies a repair that clears that variable in the shared helper's spawn options, then `test-author` changes only that helper, `test-reviewer` approves, HEAD gains `test(calc): repair fixtures for S03` and then `docs(calc): relock tests after S03`, and a fresh `senior-engineer` gets S03.
+  - Given a confirmed defect for input `"a--b"` and fix Card S09, when `test-author` adds `[R3-05] slug "a--b" is rejected` in a new file, then `test-reviewer` approves after it fails on the current code, the lock moves, and S09 is then dispatched.
+  - Given a repair that changes `assert.equal(count, 3)` to `assert.equal(count, 4)`, when `test-reviewer` runs, then it returns `reject`, the test file equals `Tests locked`, `Next` is `phase review P04`, and no engineer is dispatched (failure).
+  - Given `Next: P04 S09`, when `senior-engineer` edits the locked `tests/acceptance/p04-s02.test.mjs`, then the edit is denied (failure).
+
+### R148 - `fixture-leak` ignores contract strings, and `Phase Review` drops `Review` flags
+- Rules:
+  - A `fixture-leak` hit is a string literal of at least 8 characters from the Card's acceptance tests that appears verbatim in the Card's product code: its `Files` excluding test files (`*.test.*`, `*.spec.*`, and anything under `test/`, `tests/`, or `__tests__/`).
+  - A literal is never a hit when it:
+    - appears in the `Behavior Spec` or in the Card's section of the phase file
+    - holds a whitespace-separated token starting with `-` and a letter (CLI flags and command strings such as `--since` or `git diff --name-only`)
+    - contains `/` or `\`, or is a file name with an extension (`config.json`)
+    - is one token of letters, digits, `_`, `.`, or `-` that starts with a letter or `_` (config keys and identifiers such as `NODE_TEST_CONTEXT`)
+    - starts with words and `: ` (error and diagnostic strings such as `update failed: invalid-agent`)
+  - The output lines (`<path>:<line>: test literal "<literal>"`, then `fixture-leak: <n> hits`) and exit codes (1 with hits, 0 without) stay the same.
+  - Hits never block a slice, set a `Review` line, or add a `Review` round. A `build` Card's hits become clues for the `Phase`'s initial sweep; a fix Card's hits become clues for its round's re-review (R146).
+  - `Phase Review` presents Cards, tests, Tiers, ADR candidates, and not-expressible items, with no `Review` flag. `PHASE-FORMAT.md` and `/work-planner` write no `Review:` line on new Cards. A legacy `Review:` line or `Review pending` line changes nothing and needs no manual edit; no `Review pending` line remains after the `Phase` completes (R15).
+- Failure:
+  - a contract literal reported as a hit, or a hit that sets a `Review` line or adds a round -> violates R148.
+- Examples:
+  - Given S02's tests and `src/gate.mjs` both contain `--diff-filter=AMR`, `NODE_TEST_CONTEXT`, `reports/mutation.log`, and `update failed: invalid-agent`, none of them in the spec or Card, when `/pull-work` runs S02's post-Dispatch checks, then `fixture-leak` prints `fixture-leak: 0 hits` and exits 0.
+  - Given S02's test and `src/total.mjs` both contain `"Alice Example total"`, not in the spec or Card, when `/pull-work` runs S02's post-Dispatch checks, then `fixture-leak` prints one hit and exits 1, S02 still completes, no `Review` line is written, and the hit reaches the initial sweep's lens 3.
+  - Given a Phase Review Checkpoint for P05, when it is presented, then no Card shows a `Review` flag and no question asks about one.
+
+### R149 - `Branch Landing` prints a terse, ephemeral `Landing Audit`
+- Data: the `Landing Audit` covers every `Phase` completed on the `Working Branch` for every modified `Product`, printed before R135's landing lines:
+
+  ```text
+  Landing Audit:
+  Review: <phases>: <n> findings (<c> contract, <t> trust, <s> sibling) -> <m> fix Cards, <d> dropped, <r> re-review rounds
+  - dropped <path>:<line> - <reason>
+  Fixes: <k> fix Cards (<SNN list>), <w> sibling sweeps, <q> senior retries
+  - <SNN>: <defect class> (<n> files)
+  - <SNN>: senior retry <i> - <Phase Lead diagnosis>
+  Oracle: unchanged since <Tests locked> | <e> autonomous edits, test-reviewer approve <a>/<e>
+  - <SNN>: <fixture repair|regression case> - <verdict>
+  ```
+
+  - Clean parts collapse to one line each: `Review: <phases>: clean (3 lenses, 0 findings)`, `Fixes: none`, `Oracle: unchanged since <Tests locked>`.
+  - With 2 or more modified `Product`s, each item line starts with `<slug>`.
+  - A `Phase` completed before this change, with no audit facts, shows `Review: <phase>: not recorded`.
+- Rules:
+  - The `Landing Audit` appears at every `Branch Landing` presentation by `/pull-work`, including re-offers after `hold` in a later Conversation. Then come R135's existing landing lines and R140's `Tracked Docs:` line, and the `approve` / `hold` question.
+  - It writes no file under `.workflow/`, leaves no untracked file, and adds no question.
+  - `/retire-product`'s `Branch Landing` (R143) prints no `Landing Audit`.
+- Failure:
+  - a `Landing Audit` that writes or leaves any file -> violates R149; `git status --porcelain` stays as it was before `Branch Landing`.
+- Examples:
+  - Given P04 landed clean with no snag, when `Branch Landing` is presented, then `Landing Audit:` is followed by exactly 3 lines, `Review: P04: clean (3 lenses, 0 findings)`, `Fixes: none`, and `Oracle: unchanged since <ref>`, then the existing landing lines.
+  - Given P04 had 7 findings, 2 dropped, one 4-file sibling-sweep fix Card S07, one `senior` retry on S05, and one approved fixture repair S03, when `Branch Landing` is presented, then the `Review` line counts 7 findings and 2 dropped with 2 `- dropped` lines, `Fixes` lists S07 (4 files) and S05's retry, and `Oracle` shows `1 autonomous edits, test-reviewer approve 1/1`.
+  - Given the Developer answers `hold` and reruns `/pull-work calc` in a new Conversation, when `Branch Landing` is re-offered, then the same `Landing Audit` prints and `git status --porcelain` is empty.
+
 ## Quality Thresholds
 - Clean handoff -> given a clean tree at its start, `git status --porcelain` is empty when brain-storm, behavior-spec, the `planner` agent, `/work-planner`, `/pull-work`, or `/retire-product` stops, except while `/work-planner`'s Phase Review Checkpoint waits with acceptance tests awaiting approval or while `/work-planner`, `/pull-work`, or `/retire-product` stops on an unresolved `main` merge conflict (R134).
 - Checkpoint cost -> a Checkpoint where the Developer names no items (or chooses `approve` / `hold` at `Branch Landing`) costs exactly 1 Developer question.
@@ -969,6 +1093,12 @@
 - Tag-scoped doc refresh -> each `Branch Landing` presentation opens 0 Markdown files without a matching tag line and makes at most 1 refresh commit.
 - No everyday cost for `/retire-product` -> 0 other Workflow Core skill, agent, or `.github/user-interaction.md` files instruct loading or running it.
 - Read-only blast radius -> until `approve`, `/retire-product` leaves `git status --porcelain`, `HEAD`, and the local branch list unchanged.
+- One parallel sweep -> each code `Phase`'s initial `Review` makes exactly 3 lens dispatches in one parallel batch, and 0 `phase-lead` dispatches when every lens returns `none`.
+- Bounded autonomy -> at most 5 fix rounds per `Phase`, at most 2 fresh `senior-engineer` retries per Card per run, and at most 1 `phase-lead` dispatch per `Review` round or `senior` stop.
+- No courier bounce -> a contract-preserving `senior` snag or confirmed `Review` defect is resolved with 0 Developer questions and 0 `/work-planner` redirects; only R145's three triggers, a rejected `Oracle` edit, or a `Stall` stop.
+- Zero weakened assertions -> every autonomous `Oracle` commit leaves every test title, assertion, and expected value at the previous `Tests locked` unchanged.
+- Terse audit -> in a clean `Landing Audit`, the `Review`, `Fixes`, and `Oracle` parts are exactly 1 line each; every item is 1 line; 0 files are written.
+- Contract-string precision -> `fixture-leak` reports 0 hits for literals in R148's exclusion classes.
 
 ## External Constraints
 - Session and Glossary formats - owner: brain-storm.
@@ -1001,10 +1131,14 @@
 - Step 1 review probes run outside the locked `Oracle` and are deleted before any commit so `Tests locked` stays intact - `context-2026-12-02-2019.md`.
 - The Update Script mirrors installed files, deleting ones the source no longer ships - home-repo-workflow R36.
 - Language Add-on internals (tool setup, Run Completeness rules, `Mutation Config` writes, `exit 1` repairs, trace scripts) are out of scope here; only the `Mutation Contract` they implement is specified - session scope; the add-ons belong to home-repo-workflow R45, R130-R132.
+- Track A changes (R99, R122, R137, R145-R149) leave `home-repo-workflow` and every `Language Add-on` untouched, keep upfront `Phase Review`, and add no Checkpoint - `context-2026-12-11-0735.md`.
+- Trust boundary: `junior-engineer` and `senior-engineer` never edit locked `Oracle` paths; autonomous `Oracle` edits run only through `test-author` in an `Oracle`-only window and pass read-only `test-reviewer` before the lock moves - `context-2026-12-11-0735.md`.
+- The `Landing Audit` writes no `.workflow/` file; prior Sessions and completed `phase-NN.md` files are never edited - `context-2026-12-11-0735.md`.
+- Diff ranges `main..HEAD`, `main...HEAD`, and `<pre-fix>..HEAD` follow Git's revision-range semantics - Git.
 
 ## Product Interfaces
 - `/brain-storm <idea>`, `/behavior-spec [<slug>]`, `/work-planner [<slug>] [bug: <description>]`, and `/pull-work [<slug>]` (a `bug:` argument is redirected, R93): the commands the Developer runs; behavior as specified above.
-- The `planner`, `junior-engineer`, `senior-engineer`, `code-review`, and `mutation-reviewer` agents: dispatchable by name in both Harnesses and layouts (with Copilot CLI using its built-in `code-review` per `home-repo-workflow-spec.md` R43).
+- The `planner`, `junior-engineer`, `senior-engineer`, `code-review`, `mutation-reviewer`, and `phase-lead` agents: dispatchable by name in both Harnesses and layouts (with Copilot CLI using its built-in `code-review` per `home-repo-workflow-spec.md` R43).
 - `Mutation Config` (`mutation.workflow.json`): the file format in R126, written by mutation add-ons and by `/work-planner` (`none` only).
 - `Mutation Contract`: the add-on folder shape, gate-script invocation, exit codes, and gate result in R126, implemented by every mutation Language Add-on.
 - `/retire-product <slug> [into <target>[, <target>...]]`: the on-demand command in R141-R143.
@@ -1042,6 +1176,12 @@
 - How each `Product`'s acceptance suite command is found for R143 (`Language Add-on` harness or `Plan`).
 - Exact wording of the new-`Product` stop and the blast-radius plan beyond the required lines.
 - How R29–R34 are sliced and sequenced across phases and Cards.
+- `Review Lens` prompt text within R122's focus lists and line format, and `phase-lead` instruction text and model pins within the Strongest tier.
+- Exact `phase-lead` output syntax for merged findings, drops, fix Cards, outcomes, and triggers, as long as it gives R16 stable markers.
+- How the fix-round count and `<pre-fix>` ref persist across Conversations (R146), and how `Landing Audit` facts reach a later Conversation's `Branch Landing` (R149), without a new `.workflow/` file for the audit.
+- Card `Kind`/`Scope` and scenario numbering for additive regression cases, as long as `Traceability` checks each one (R147).
+- Whether `fixture-leak`'s exclusions are regular expressions or a tokenizer, within R148's classes.
+- How `test-reviewer`'s regression checks are worded and how it runs the new case against the code before the fix.
 
 ## Assumptions
 - R142: `/work-planner` and `/pull-work` ignore and stop on `workflow/retire-*` branches - otherwise R133's detection (a branch that modifies the target's `plan.md`) would let `/pull-work` offer `Branch Landing` without R143's sibling and `workflow-check` checks, contradicting R143, where `/retire-product` presents its own `Branch Landing`.
@@ -1072,18 +1212,36 @@
 - R133: `Working Branch`es created from `main` use the naming pattern `workflow/<slug>-p<NN>` (lowercase `<slug>` and two-digit Phase number) - gives a distinct `workflow/` namespace for branch detection, names the initiating `Product` and starting Phase, and keeps stale branches from silently colliding with a new Phase.
 - R133: when resuming from `main` with `<slug>`, branch detection matches local `workflow/<slug>` / `workflow/<slug>-*` branches and any local `workflow/*` branch whose `main..branch` diff touches `.workflow/plans/<slug>/plan.md`; without `<slug>`, it considers all local `workflow/*` branches - finds both single-`Product` and coupled multi-`Product` branches without guessing when 2+ match.
 - R133: metadata-only `main` operations (`Reconcile` with no new work, `Carry-forward` clearing/closing on `main` adding no Phase, `Plan` baseline halt before `PNN` starts) and read-only stops stay on `main` without cutting a branch, while an in-flight legacy `Plan` with executable `Next` on `main` is stopped rather than executed on `main` - keeps `main` free of active `Phase` work without creating empty branches.
-- R134: on a `Working Branch` carrying expected Preflight uncommitted files (Phase Review tests awaiting approval, interrupted `setup` Card or `running` slice `Files`), `main` sync is skipped on that entry - honors "clean `Working Branch`" in R134 and avoids disturbing uncommitted work; `main` still syncs once clean before `Branch Landing`.
+- R99: at most 2 fresh `senior-engineer` retries per Card per run - calibrated against R128's Developer-chosen retry cap of 2 and R96's one setup retry; a third failure is a `Stall`.
+- R99: an outside cause (tool, network, credential, permission) gets no `phase-lead` dispatch or retry - a fresh engineer cannot fix it (same reason as R96).
+- R99: `Phase Lead`'s `retry` may add non-`Oracle` paths to `Files` and spec-implied facts to `Decisions`, written to the Card - "contract-preserving snag" covers a missing file or unpinned fact; the change stays visible in the phase file.
+- R99, R145, R146: every autonomous stop (trigger or `Stall`) ends as a `blocked` Card with `Next: blocked SNN` - reuses the existing blocked path, so `/work-planner` Revise (and its `ADR candidate` Checkpoint, R23) picks it up with no new `Next` value.
+- R145: `phase-lead` runs on the Strongest tier, and lenses stay on `code-review`'s Mid tier - the session says "strong-model" for `Phase Lead`; only existing tiers are allowed.
+- R145: a trigger anywhere in a round stops the whole round before any fix Card is dispatched, and the Diagnosis lists every merged finding - "stops immediately"; listing them keeps the other findings for Revise.
+- R145: sibling copies are searched across the repository outside the `Oracle` and `.workflow/`, not only in the diff - the P12 copy-paste lag sat in files the diff did not touch.
+- R145: `standard`-lane fix Cards are `junior` or `senior`; `small`-lane ones stay `main` - "fresh-context fix Cards" in the session; R97 keeps the `small` lane inline.
+- R145: a defect that a black-box test can show, with behavior already pinned, gets an additive regression case before its fix - replaces the earlier `build` Card plus `Phase Review` route with R147's autonomous path; an unpinned behavior is a `spec-gap`.
+- R146: all three lenses run again on each re-review - fix diffs are small, and a fix can bring a defect of any lens class.
+- R146: the round count holds across runs and restarts only after Revise acts on a `blocked` Card - otherwise a rerun would reset the cap and loop without bound.
+- R147: the existing `fixture repair SNN` window is the `Oracle`-only window - the guard already allows only that Card's `Acceptance tests` paths there, so the guard needs no change and no new `Next` value is added.
+- R147: a rejected autonomous edit takes the existing Fixture Repair failure path (`Scope: assertion`, `Next: phase review PNN`) - "rejection reverts and stops"; `Phase Review` is where the Developer judges assertion changes.
+- R147: the `small` lane uses the same four roles, diffing against HEAD - the session's separation names no lane exception.
+- R148: exclusion classes are flags/command strings, paths and file names, single-token identifiers, and `<words>: ` diagnostic strings, plus spec and Card text - the session's list (CLI flags, paths, config keys, error/command strings, spec or Card strings) made testable; this trades some recall for precision, and the session parks a later value review.
+- R148: unit-test files in `Files` are not product code for `fixture-leak` - the session says "in product code".
+- R149: the `Landing Audit` covers every `Phase` on the branch, shows `not recorded` for legacy `Phase`s, and is not printed by `/retire-product` - landing can follow a `hold` in a later Conversation, and retirement has no code `Phase`.- R134: on a `Working Branch` carrying expected Preflight uncommitted files (Phase Review tests awaiting approval, interrupted `setup` Card or `running` slice `Files`), `main` sync is skipped on that entry - honors "clean `Working Branch`" in R134 and avoids disturbing uncommitted work; `main` still syncs once clean before `Branch Landing`.
 - R135: a modified `Product` at `Next: carry-forward` (final Phase passed `Gate` and `Review`, closing hold in `## Carry-forward`) counts as green/landable alongside `Next: done` and `Next: plan PNN+1` (preserving `Next: carry-forward` and `## Carry-forward` on `main`), whereas `Next: carry-forward PNN` and any unreconciled spec change count as mid-`Phase` - matches R135's rule holding landing only when a modified `Product` is mid-`Phase` and avoids trapping completed Plans on an open branch; the Developer can still choose `hold` to resolve holds on the branch.
 - R135, R93: on a clean `Working Branch` with unlanded commits (`main..HEAD` non-empty) where all modified `Product`s are green, `/pull-work` runs `Branch Landing` instead of redirecting `Next: plan PNN+1` / `carry-forward` or stopping on `Next: done` - required for post-`hold` re-entry ("a later `/pull-work` re-offers `Branch Landing`").
 - R135: post-approval `main` re-sync and re-verification is capped at 1 pass per `Branch Landing` approval, and a non-interactive run defaults to `hold` - keeps the landing loop bounded (R118) and upholds the trust boundary prohibiting landing or branch deletion without explicit Developer approval.
 - R135: squash-merge commits use `feat(<slug>): land PNN` (or `feat: land <slug1> PNN, <slug2> PMM` for coupled `Product`s) and ref-sync commits use `docs(<slug>): sync plan refs after landing` (or `docs: sync plan refs after landing`), deleting the `Working Branch` only after `M` succeeds on `main` - conforms to `conventional-commit` Message Rules, gives stable markers for R16, and prevents branch loss on a hook rejection.
-- R137: `Gate` mutation `--since` passes the synced `main` commit (`merge-base(main, HEAD)`, which equals `main` after sync) and `Review` passes `git diff main..HEAD -- <pending cards' Files>` (equivalently `main...HEAD`) while `PLAN-FORMAT.md` marks `Phase base` optional/legacy - verified against `language-addons/*/scripts/mutation-gate.mjs` (`git diff --name-only --relative --diff-filter=AMR <since> --`) and `pull-work/SKILL.md` so untouched merged or concurrent `main` files are excluded, `Review: required` file filtering is preserved, and legacy `plan.md` files need zero manual edits.
+- R137: `Gate` mutation `--since` passes the synced `main` commit (`merge-base(main, HEAD)`, which equals `main` after sync) while `PLAN-FORMAT.md` marks `Phase base` optional/legacy - verified against `language-addons/*/scripts/mutation-gate.mjs` (`git diff --name-only --relative --diff-filter=AMR <since> --`), so untouched merged or concurrent `main` files are excluded and legacy `plan.md` files need zero manual edits.
+- R137, R146: every `Review` diff excludes `.workflow/` and the plan's `Oracle` - locked tests were approved at `Phase Review`, and any finding on them would be a `weakened-assertion` or `spec-gap` stop anyway; lenses may still read those files for context.
+- R137, R146: the post-fix re-review is limited to the files the round's own commits changed, and the post-merge re-verify to the files the merge commit changed - `<pre-fix>..HEAD` alone would pull in a `main` merge made during the round, which the session excludes.
 - R128, R129: retry cap 2 (at most 3 fix rounds) and waiver cap 3 per Gate run - Developer's answer to Q1 (start with these, adjust from use).
 - R129: over the waiver cap, one Developer question approves or declines; decline and non-interactive runs end as R128 exhaustion - Developer's answer to Q2.
 - R128: a fix round passes only when every remaining survivor is claimed or confirmed equivalent; one `mutation-reviewer` dispatch per passing round, none on failed rounds - keeps a clean `exit 0` and failed rounds free of reviewer tokens.
 - R128: diffs accumulate uncommitted across rounds and commit once after approval; exhaustion and `exit 1` revert them all - "unapproved diffs never commit" and the clean-tree handoff.
 - R128: exhaustion ends as a `blocked` fix Card handed to `/work-planner` (Revise) - reuses R99's blocked path, so a rerun of `/pull-work` never loops on the same survivors.
-- R128: mutation fix Cards are `senior`, one Card per round, dispatched once, outside R99's ladder - killing a mutant without brittle assertions and claiming equivalence need judgment; one dispatch per Card keeps R99's two-dispatch limit.
+- R128: mutation fix Cards are `senior`, one Card per round, dispatched once, outside R99's ladder - killing a mutant without brittle assertions and claiming equivalence need judgment; one dispatch per Card, outside R99's retry cap.
 - R128: fix Card `Files` are limited to the gate result's `unitSuites` - Workflow Core is tool-blind and learns the unit-suite paths only from the add-on.
 - R128: approved fixes commit as `test(<slug>): kill PNN mutation survivors` - a stable marker for R16 under conventional-commit's `test` type.
 - R126: `Mutation Config` file is `mutation.workflow.json` at the repo root - the Glossary places it at the root; the `.workflow.json` suffix marks it as workflow-owned and avoids colliding with tool configs such as `stryker.config.json`.
@@ -1100,16 +1258,16 @@
 - R17: an invalid `Mutation Config` is handled like a missing one, and a missing `AGENTS.md` or `Stack:` statement like a mismatch - each still asks and defaults to continue, so Workflow Core runs without `AGENTS.md`.
 - R17: non-interactive runs take the default (`continue without mutation`) - the Session's default.
 - R17: legacy `unsupported for` lines count as `skipped`, and legacy command lines count as enabled but are never run - zero manual edits on in-flight Plans without running Project Repo commands.
-- R17: `senior` and `main` Cards keep `Review: required - no mutation gate` when mutation is `none` or `skipped` - carried over from the earlier R17; review is then the only check beyond the tests.
-- R122: Step 2 "far out of reach" requires strictly more than `100x` headroom between the measured real-data value and the failure limit; `100x` or less (or no measurable real data) is "within reach" and goes to Step 3 - calibrated from the P15 worked example in `.workflow/incubations/carry-forward-routing.md` (~6,600x headroom judged out of reach; ~10x headroom judged within reach).
+- R17: `mutation: none` or `skipped` adds no `Review` flag - R122 now reviews every code `Phase`, so the flag would have no effect (R148).
+- R145: proof-ladder Step 2 "far out of reach" requires strictly more than `100x` headroom between the measured real-data value and the failure limit; `100x` or less (or no measurable real data) is "within reach" and goes to Step 3 - calibrated from the P15 worked example in `.workflow/incubations/carry-forward-routing.md` (~6,600x headroom judged out of reach; ~10x headroom judged within reach).
 - R119, R120, R92-R94: waiting `Next:` values are `carry-forward` (closing holds after the final Phase) and `carry-forward PNN` (Plan-mode cross-plan baseline halt before `PNN`), routed as planning-due by `/pull-work` and to Carry-forward mode by `/work-planner` - matches `PLAN-FORMAT.md`'s existing `Next:` grammar and Glossary's `Carry-forward` term without colliding with `done` or `plan PNN`.
 - R115: multi-product `amend` `Sessions` prefix each active requirement as `` - R<n> - `<slug>`: <behavior>. Accept: <signal>. `` while single-product `Sessions` omit the prefix and retirements stay unprefixed - verified compatible with `workflow-check` R2/R3 (`structure/requirement-format` and `chain/duplicate-id`), and backticking `<slug>` exempts it from `vocabulary` and `excess` scanning.
 - R15, R120: at `Next: done`, a `## Carry-forward` heading must be omitted entirely (any present `## Carry-forward` section fails completion checks) - matches `PLAN-FORMAT.md`'s "omit the section when empty" rule and mirrors how `plan-check` rejects lingering `## PNN slices` and `Review pending`.
 - R120: a spec-gap closing hold records the target spec's commit hash when written; on return, an unchanged commit never clears the hold, and a changed commit clears it only after confirming the diff addresses the gap (via `Reconcile` for this `Product` or direct diff inspection for a sibling `Product`) - gives deterministic verification without editing sibling `Plans` or silently dropping unchanged gaps.
 - R120: an unconsumed intra-plan staging note (`P0N -> P0N+k`) remaining at closing is cleared only when `work-planner` cites covering completed work or a retired/removed spec rule in the brief, otherwise planned into a follow-up Card; legacy `PNN: <note>` entries on in-flight Plans stay valid - preserves zero manual edits while ensuring every entry has a verified exit.
 - R119: when `Plan` mode halts on a cross-plan baseline failure before `P01` has a `plan.md`, it writes a minimal `plan.md` with `Next: carry-forward P01`, `Reconciled` set to HEAD's spec commit, and the hold under `## Carry-forward` - avoids a spurious `Reconcile` loop on return while keeping the halt durable across fresh Conversations.
-- R122: `"checked, holds"` brief lines use `- <path>:<line> — checked, holds (probe: ...)` for Step 1 and `- <path>:<line> — checked, holds (measured: <real value> vs limit <failure limit>; revisit if <concrete trigger>)` for Step 2, printed in the brief only; an unexecutable Step 1 probe never reports `"checked, holds"` - ensures auditable brief output without waving away broken probes.
-- R122: `/pull-work`'s `Review` dispatch prompt also enforces the concrete-failing-input requirement and drops input-less findings alongside `.github/agents/code-review.agent.md` - preserves full parity on Copilot CLI where the built-in `code-review` agent runs (`home-repo-workflow-spec.md` R43).
+- R145: the proof ladder (from the earlier R122) stays as `Phase Lead`'s check of each merged finding, and its `checked, holds` lines become dropped-item reasons - the session keeps "failing input" and "drops noise with one-line reasons" without retiring the ladder; `Phase Lead` can run probes read-only in the OS temp folder, as `mutation-reviewer` does.
+- R122: `/pull-work`'s lens dispatch prompt also enforces the failing-input-or-proof requirement and drops input-less findings alongside `.github/agents/code-review.agent.md` - preserves full parity on Copilot CLI where the built-in `code-review` agent runs (`home-repo-workflow-spec.md` R43).
 - R115, R117, R120: ordered prompts use a numbered `Next actions (in order):` list (or `Run order: any order` when independent) with pasteable `/work-planner ...` or `/behavior-spec <slug>` commands followed by `Continue: run /work-planner <slug> in a fresh Conversation.` - provides stable markers for R16 and matches R92/R96's existing `Continue:` convention.
 - R96, R99: on a `senior-engineer` stop, every uncommitted change the Card made, inside its `Files` too, is reverted to HEAD; the diagnosis records what was tried - Developer's answer to Q1 (keeps HEAD green and the tree clean; Preflight guarantees no Developer work is present).
 - R99: a `junior-engineer` stop also reverts the Card's changes before `senior-engineer` starts - same reasoning as Q1; the senior starts from a known state with the junior's stop report.
