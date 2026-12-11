@@ -139,6 +139,13 @@ export function untestedAfterFold({ requirements, suites, readText }) {
     .map(({ id, title, target }) => ({ id, title, target }));
 }
 
+// Null when every Move entry is clean; otherwise the one-line refusal `approve` and `apply` print.
+export function approvalRefusal(plan) {
+  const broken = plan.suites.filter((s) => s.action === 'move' && s.findings?.length > 0).length;
+  if (broken === 0) return null;
+  return `Approval refused: ${broken} Move rows break target rules; change each to -> drop, or cancel.`;
+}
+
 // `supportPaths` is a Map of support file path -> the Oracle path it sits under.
 export function sortSupportFiles({ suites, supportPaths, targets, refsOf, pinned }) {
   const wanted = new Map([...supportPaths.keys()].map((path) => [path, new Set()]));

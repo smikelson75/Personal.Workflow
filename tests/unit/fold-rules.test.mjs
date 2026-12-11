@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addFindings,
+  approvalRefusal,
   checkTargetRules,
   fileKind,
   sortSuite,
@@ -206,4 +207,32 @@ test('listReferences returns tracked targets with 1-based lines', () => {
     { target: 'old/suite/cjs.js', line: 4 },
     { target: 'old/data/x.json', line: 5 },
   ]);
+});
+
+test('approvalRefusal is null when no Move entry has findings and counts each Move entry with findings', () => {
+  const clean = { suites: [{ path: 'a', action: 'move', findings: [] }, { path: 'b', action: 'drop', findings: [] }] };
+  assert.equal(approvalRefusal(clean), null);
+
+  const one = {
+    suites: [
+      { path: 'a', action: 'move', findings: ['R139 docs/x.md line 3'] },
+      { path: 'b', action: 'drop', findings: [] },
+      { path: 'c', action: 'move', findings: [] },
+    ],
+  };
+  assert.equal(
+    approvalRefusal(one),
+    'Approval refused: 1 Move rows break target rules; change each to -> drop, or cancel.',
+  );
+
+  const two = {
+    suites: [
+      { path: 'a', action: 'move', findings: ['via x'] },
+      { path: 'b', action: 'move', findings: ['R126 word line 2'] },
+    ],
+  };
+  assert.equal(
+    approvalRefusal(two),
+    'Approval refused: 2 Move rows break target rules; change each to -> drop, or cancel.',
+  );
 });

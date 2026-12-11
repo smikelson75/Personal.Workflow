@@ -7,6 +7,7 @@ import { SLUG_RE } from '../../behavior-spec/scripts/placement.mjs';
 import { BranchStop, changedPaths, checkHead, folderLines, git } from '../../pull-work/scripts/branch.mjs';
 import { TAG_RE } from '../../pull-work/scripts/tracked-docs.mjs';
 import { applyOverrides, buildPlan, checkPreconditions, UsageError } from './blast-radius.mjs';
+import { approvalRefusal } from './fold-rules.mjs';
 import { rewriteSuitePaths, SuitePathError } from './suite-paths.mjs';
 
 const USAGE =
@@ -435,6 +436,8 @@ export function applyRetirement({ slug, targets = [], overrides = [], subject = 
   }
 
   const plan = applyOverrides(buildPlan({ slug, targets }), overrides);
+  const refusal = approvalRefusal(plan);
+  if (refusal) throw new BranchStop([refusal]);
   const commitSubject =
     subject ?? (targets.length === 0 ? `refactor: retire ${slug}` : `refactor: fold ${slug} into ${targets.join(', ')}`);
 

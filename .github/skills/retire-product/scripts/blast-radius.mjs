@@ -6,7 +6,14 @@ import { fileURLToPath } from 'node:url';
 import { listExistingSpecs, SLUG_RE } from '../../behavior-spec/scripts/placement.mjs';
 import { BranchStop, candidates, changedPaths, checkHead, folderLines, git } from '../../pull-work/scripts/branch.mjs';
 import { findTagged, TAG_RE } from '../../pull-work/scripts/tracked-docs.mjs';
-import { addFindings, fileKind, sortSuite, sortSupportFiles, untestedAfterFold } from './fold-rules.mjs';
+import {
+  addFindings,
+  approvalRefusal,
+  fileKind,
+  sortSuite,
+  sortSupportFiles,
+  untestedAfterFold,
+} from './fold-rules.mjs';
 import { listReferences } from './suite-paths.mjs';
 
 export const USAGE = 'Usage: /retire-product <slug> [into <target>[, <target>...]]';
@@ -61,6 +68,7 @@ export function parseArgs(argv) {
   }
 
   let json = false;
+  let approve = false;
   const rawOverrides = [];
   const positionals = [];
 
@@ -68,6 +76,8 @@ export function parseArgs(argv) {
     const arg = argv[i];
     if (arg === '--json') {
       json = true;
+    } else if (arg === '--approve') {
+      approve = true;
     } else if (arg === '--override') {
       if (i + 1 >= argv.length) throw new UsageError();
       rawOverrides.push(argv[++i]);
@@ -98,7 +108,7 @@ export function parseArgs(argv) {
   }
 
   const overrides = rawOverrides.map((expr) => parseOverrideExpr(expr, targets));
-  return { slug, targets, overrides, json };
+  return { slug, targets, overrides, json, approve };
 }
 
 function parsePlanPhases(planText) {
@@ -581,6 +591,29 @@ export function applyOverrides(plan, overrides = []) {
   return finalizePlan(plan, (path) => readIfExists(path) ?? '');
 }
 
+// A `-> move <t>` override on a file path is refused when that file's Move entry to <t> breaks <t>'s rules.
+// Each override is checked against the kept overrides before it; a refused one is left out of the returned list.
+export function resolveOverrides(parsed) {
+  const kept = [];
+  const refused = [];
+  for (const ov of parsed.overrides) {
+    const isFileMove = ov.action === 'move' && !/^R\d+$/.test(ov.item);
+    if (!isFileMove) {
+      kept.push(ov);
+      continue;
+    }
+    const plan = applyOverrides(buildPlan(parsed), [...kept, ov]);
+    const entry = plan.suites.find((s) => s.path === ov.item && s.action === 'move' && s.target === ov.target);
+    const findings = (entry?.findings ?? []).filter((f) => !f.startsWith('via '));
+    if (findings.length > 0) {
+      refused.push(`${ov.item} breaks ${ov.target} rules: ${findings.join('; ')}`);
+    } else {
+      kept.push(ov);
+    }
+  }
+  return { overrides: kept, refused };
+}
+
 function droppedOracleEntries(plan) {
   // A fold names each dropped file, so a lost test is never hidden behind its folder.
   if (plan.targets.length > 0) {
@@ -685,7 +718,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     const parsed = parseArgs(process.argv.slice(2));
     checkPreconditions(parsed);
-    const plan = applyOverrides(buildPlan(parsed), parsed.overrides);
+    const { overrides, refused } = resolveOverrides(parsed);
+    const plan = applyOverrides(buildPlan(parsed), overrides);
+    const refusal = parsed.approve ? approvalRefusal(plan) : null;
+    const lines = [...(refusal ? [refusal] : []), ...refused];
+    if (lines.length > 0) {
+      process.stdout.write(`${lines.join('\n')}\n`);
+      process.exitCode = 3;
+    }
     if (parsed.json) {
       process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
     } else {

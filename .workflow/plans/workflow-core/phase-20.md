@@ -94,7 +94,7 @@
 - **Goal:** `blast-radius.mjs plan ... --approve` and `retire-apply.mjs apply` refuse while any Move row has a `breaks:` finding, a `-> move <target>` override onto a target whose rules that file breaks is refused and left out of the plan, and `/retire-product`'s `## Approval` runs both checks.
 - **Depends on:** S02, S07, S08
 - **Tier:** junior - fixed messages and exit codes over S02's findings, following the existing CLI shape
-- **Review:** required - changes a public interface (new `--approve` flag and exit codes)
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R141-21: Given the R141-14 fixture, when `plan glossary-alignment into workflow-core --approve` runs, then it exits 3, stdout's first line is `Approval refused: 1 Move rows break target rules; change each to -> drop, or cancel.`, the plan follows, and `git status --porcelain`, `HEAD`, and `git branch --list` are unchanged (failure).
   - R141-22: Given that fixture, when the plan runs with `--override "tests/ga/p01-s01.test.mjs -> drop" --approve`, then it exits 0 and prints the plan with no `Approval refused` line.
