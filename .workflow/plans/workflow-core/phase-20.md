@@ -144,7 +144,7 @@
 - **Goal:** `retire-land.mjs verify` prints `- Untested after fold: R<n>, ...` or `- Untested after fold: none` in the landing summary.
 - **Depends on:** S04
 - **Tier:** junior - one summary line from a pinned pure helper
-- **Review:** none
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R143-10: Given a committed fold of `glossary-alignment` into `workflow-core` applied with `--override "tests/ga/p01-s01.test.mjs -> drop"`, where that suite held the only `R29` and `R30` scenarios, when `retire-land.mjs verify glossary-alignment into workflow-core` passes, then stdout holds `- Untested after fold: R29, R30`.
   - R143-11: Given a committed `/retire-product calc-repl-walkthroughs` with no target, when `verify calc-repl-walkthroughs` passes, then stdout holds `- Untested after fold: none`.

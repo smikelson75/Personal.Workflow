@@ -9,6 +9,7 @@ import {
   sortSuite,
   sortSupportFiles,
   untestedAfterFold,
+  untestedFromFold,
 } from '../../.github/skills/retire-product/scripts/fold-rules.mjs';
 import { listReferences } from '../../.github/skills/retire-product/scripts/suite-paths.mjs';
 
@@ -255,4 +256,15 @@ test('movesForTarget prefers the copy in the target and falls back to the first 
     ['only-one', 'one/only-one'],
   ]);
   assert.equal(movesForTarget(suites, 'three').get('shared'), 'one/shared');
+});
+
+test('untestedFromFold lists R#s the fold added with no added scenario ID, ascending', () => {
+  const baseSpec = '### R1 - old\n';
+  const headSpec = '### R1 - old\n### R30 - b\n### R2 - a\n### R29 - c\n### R3 - d\n';
+  assert.deepEqual(
+    untestedFromFold({ baseSpec, headSpec, addedTexts: ["test('[R2-01] ok', () => {});", 'R3-02 and XR29-01'] }),
+    ['R29', 'R30'],
+  );
+  assert.deepEqual(untestedFromFold({ baseSpec: null, headSpec: '### R5 - x\n', addedTexts: [] }), ['R5']);
+  assert.deepEqual(untestedFromFold({ baseSpec, headSpec: null, addedTexts: [] }), []);
 });

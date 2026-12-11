@@ -150,6 +150,20 @@ export function untestedAfterFold({ requirements, suites, readText }) {
     .map(({ id, title, target }) => ({ id, title, target }));
 }
 
+const headingIds = (text) => new Set([...(text ?? '').matchAll(/^### (R\d+)\b/gm)].map((m) => m[1]));
+
+// R#s that a fold added to a target spec but that no scenario ID in the added test texts still covers, ascending.
+export function untestedFromFold({ baseSpec, headSpec, addedTexts }) {
+  const before = headingIds(baseSpec);
+  return [...headingIds(headSpec)]
+    .filter((id) => !before.has(id))
+    .filter((id) => {
+      const scenario = new RegExp(`\\b${id}-\\d+\\b`);
+      return !addedTexts.some((text) => scenario.test(text));
+    })
+    .sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+}
+
 // Null when every Move entry is clean; otherwise the one-line refusal `approve` and `apply` print.
 export function approvalRefusal(plan) {
   const broken = plan.suites.filter((s) => s.action === 'move' && s.findings?.length > 0).length;

@@ -9,6 +9,7 @@ import { SLUG_RE } from '../../behavior-spec/scripts/placement.mjs';
 import { BranchStop, changedPaths, checkHead, folderLines, git, syncMain } from '../../pull-work/scripts/branch.mjs';
 import { formatTrackedDocsLine } from '../../pull-work/scripts/doc-refresh.mjs';
 import { findTagged } from '../../pull-work/scripts/tracked-docs.mjs';
+import { untestedFromFold } from './fold-rules.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const USAGE =
@@ -284,6 +285,31 @@ function countDisposition(slug, targets) {
   return { move, keep: 0, drop };
 }
 
+function gitShow(ref) {
+  const res = git(['show', ref]);
+  return res.status === 0 ? res.stdout : null;
+}
+
+// R#s each target gained from this branch's fold that no added test under the target's Oracle paths covers.
+function untestedAfterFoldAt(targets) {
+  if (targets.length === 0) return [];
+  const base = mustGit(['merge-base', 'main', 'HEAD']).stdout.trim();
+  const added = nonEmpty(mustGit(['diff', '--name-only', '--diff-filter=A', base, 'HEAD']).stdout);
+  return targets.flatMap((t) => {
+    const planText = gitShow(`HEAD:${planPathOf(t)}`) ?? '';
+    const oracleLine = planText.split(/\r?\n/).find((l) => /^- Oracle:/.test(l)) ?? '';
+    const oracles = backticked(oracleLine).map((o) => o.replace(/\/+$/, ''));
+    const addedTexts = added
+      .filter((p) => oracles.some((o) => p === o || p.startsWith(`${o}/`)))
+      .map((p) => gitShow(`HEAD:${p}`) ?? '');
+    return untestedFromFold({
+      baseSpec: gitShow(`${base}:.workflow/specs/${t}-spec.md`),
+      headSpec: gitShow(`HEAD:.workflow/specs/${t}-spec.md`),
+      addedTexts,
+    });
+  });
+}
+
 function verifyLines(slug, targets) {
   const branch = ensureBranchReady(slug);
   if (mainMoved()) {
@@ -360,6 +386,7 @@ function verifyLines(slug, targets) {
   const branchDiff = new Set(nonEmpty(mustGit(['diff', '--name-only', 'main...HEAD']).stdout));
   const refreshedDocs = matchedDocs.filter((p) => branchDiff.has(p));
   const counts = countDisposition(slug, targets);
+  const untested = untestedAfterFoldAt(targets);
 
   return {
     code: 0,
@@ -368,6 +395,7 @@ function verifyLines(slug, targets) {
       `- Outgoing: ${slug}`,
       `- Targets: ${targets.length === 0 ? 'none' : targets.map((t) => `${t} (green)`).join(', ')}`,
       `- Counts: Move ${counts.move}, Keep ${counts.keep}, Drop ${counts.drop}`,
+      `- Untested after fold: ${untested.length === 0 ? 'none' : untested.join(', ')}`,
       `- workflow-check: passed`,
       `- Pre-existing holds: ${preExistingHolds.length === 0 ? 'none' : preExistingHolds.join(', ')}`,
       `- ${formatTrackedDocsLine(allSlugs, matchedDocs, refreshedDocs)}`,
