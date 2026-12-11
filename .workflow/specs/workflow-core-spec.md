@@ -194,22 +194,24 @@
   - Given `.workflow/language.md` missing `Oracle` or merging `Slice` and `Card` into `Slice Card`, when checked against R29, then it fails acceptance (failure).
 
 ### R30 - Rename `language-skills/` to `language-addons/` and update active references
+- Data:
+  - Exempt locations: `.workflow/sessions/` (every Session file) and `.workflow/specs/` (every Behavior Spec). These are the only places that may still name `language-skills`.
+  - Active file: any tracked file outside the exempt locations.
 - Rules:
   - `language-addons/` exists at the repository root and holds every stack Language Add-on folder (`language-addons/<stack-id>/<skill>/`); `language-skills/` does not exist.
   - R30 requires no shared folder under `language-addons/`; home-repo-workflow R130 owns the removal of `language-addons/mutation-testing/`.
-  - All active references to `language-skills/` point to `language-addons/`:
-    - `.workflow/language.md` (`Code: language-addons/` on `Language Add-on`)
-    - `docs/walkthrough-node.md`, `docs/walkthrough-typescript.md`, and `docs/walkthrough-csharp.md` (all Markdown links `../language-addons/...` and PowerShell `Copy-Item` paths `$workflowSrc\language-addons\...`)
-    - `tests/acceptance/p01-s03.test.mjs` (the PowerShell forward-slash path guard checks `language-addons/` instead of `language-skills/`)
-  - Zero files inside `language-addons/` reference `language-skills/`; add-on-internal relative links (such as `references/BASELINE.md`, `references/ENFORCEMENT.md`, and `scripts/mutation-gate.mjs`) stay relative to the add-on's own skill folder.
+  - No active file contains the string `language-skills`. This one repository-wide rule covers `.workflow/language.md` (`Code: language-addons/` on `Language Add-on`), every file inside `language-addons/`, every skill, agent, tool, and test, and every human-facing prose doc such as `docs/walkthrough-node.md`, `docs/walkthrough-typescript.md`, and `docs/walkthrough-csharp.md`.
+  - R30 places no rule on the wording, links, or command paths of any human-facing prose doc (R139). It names no doc as a `Tracked Doc` and adds no tag line.
+  - Add-on-internal relative links (such as `references/BASELINE.md`, `references/ENFORCEMENT.md`, and `scripts/mutation-gate.mjs`) stay relative to the add-on's own skill folder.
   - Prior Session files are never modified or deleted; historical `language-skills/` references in them remain untouched. Prior Session files are `context-2026-11-20-1124.md`, `context-2026-11-21-1442.md`, `context-2026-11-21-1750.md`, and `context-2026-11-21-1859.md` in `.workflow/sessions/`. Adding new Session files to `.workflow/sessions/` does not violate this rule.
-  - Existing acceptance suites (`tests/acceptance/*.test.mjs`, `.github/tools/workflow-check/tests/acceptance/*.test.mjs`, and `.github/tools/workflow-core/tests/acceptance/*.test.mjs`) pass.
+  - The acceptance suites under `.github/tools/workflow-check/tests/acceptance/` and `.github/tools/workflow-core/tests/acceptance/` pass.
 - Failure:
-  - `language-skills/` still exists, `language-addons/` is missing any stack add-on folder, any active documentation, Glossary entry, add-on file, or acceptance suite file still references `language-skills/`, any prior Session file is modified, or an acceptance suite fails -> rejected as `rename-incomplete`.
+  - `language-skills/` still exists, `language-addons/` is missing any stack add-on folder, any active file contains `language-skills`, any prior Session file is modified, or an acceptance suite fails -> rejected as `rename-incomplete`.
 - Examples:
-  - Given the renamed repository, when checked, then `language-addons/csharp/`, `language-addons/node-javascript/`, and `language-addons/node-typescript/` exist, `language-skills/` does not exist, zero occurrences of `language-skills` appear outside `.workflow/sessions/`, and all acceptance suites pass.
+  - Given the renamed repository, when checked, then `language-addons/csharp/`, `language-addons/node-javascript/`, and `language-addons/node-typescript/` exist, `language-skills/` does not exist, zero files outside `.workflow/sessions/` and `.workflow/specs/` contain `language-skills`, and both acceptance suites pass.
+  - Given this spec's own R30 text and a new Session file both containing `language-skills`, and no other file containing it, when checked against R30, then R30 passes because both files sit in exempt locations.
   - Given the repository after home-repo-workflow R130, with no `language-addons/mutation-testing/` folder, when checked against R30, then R30 passes.
-  - Given `docs/walkthrough-typescript.md` or `tests/acceptance/p01-s03.test.mjs` still containing `language-skills`, when checked against R30, then it fails acceptance (failure).
+  - Given `docs/walkthrough-typescript.md` or `.workflow/language.md` still containing `language-skills`, when checked against R30, then it fails acceptance as `rename-incomplete` (failure).
   - Given `.workflow/sessions/context-2026-11-21-1442.md` edited to replace `language-skills/` with `language-addons/`, when checked against R30, then it fails acceptance because prior Sessions are immutable (failure).
   - Given a new Session file `.workflow/sessions/context-2026-11-25-1955.md` added and the four prior Session files unchanged, when checked against R30, then it passes acceptance.
 
@@ -1150,4 +1152,7 @@
 - R29: the Glossary has no exact term count; R29 requires only the 13 added terms, `Slice`/`Card` separation, and zero error Findings on `.workflow/language.md` - the Session's "total 28" described the Glossary when that Session was settled, and the later final Session `context-2026-11-25-1955.md` grew it to 35 terms. Pinning any exact count would make R29 fail every time a later Session adds a term.
 - R30: "prior Session" means the four Session files in this spec's Session Chain; Session files added later are allowed - `brain-storm` adds a new Session file for each Session, and `context-2026-11-25-1955.md` was added rather than edited.
 - R30: zero internal relative links inside `language-addons/` needed updating during the rename - verified across all 17 files in `language-skills/` at rename time: none referenced `language-skills/`.
+- R30: the exempt locations are all of `.workflow/sessions/` and `.workflow/specs/` - Sessions are immutable history and later Sessions may quote it, and a spec must name the old folder to forbid it; this matches the locked P22 test R30-02.
+- R30: the walkthrough docs are covered only by the repository-wide string rule, not by per-doc link or `Copy-Item` checks - R139 forbids acceptance tests that read human-facing prose, and an absence check across every active file does not depend on any doc's wording.
+- R30: the passing-suite rule names only the two `.github/tools/*/tests/acceptance/` folders - `tests/acceptance/` and `tests/acceptance/p01-s03.test.mjs` were deleted when calc-repl-walkthroughs was retired (commit 583022e); suites under `tests/<slug>/` belong to other Products.
 - R33: `.workflow/language.md` is passed by path (not inline) to `test-author` and `test-reviewer` by both `work-planner` (Phase Review) and `pull-work` (Fixture Repair) - matches how both callers already pass the spec path, avoids duplicating Glossary content in prompts, and both agents have `read` access.
