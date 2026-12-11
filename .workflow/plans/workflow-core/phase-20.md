@@ -92,7 +92,7 @@
 
 - **Kind:** build
 - **Goal:** `blast-radius.mjs plan ... --approve` and `retire-apply.mjs apply` refuse while any Move row has a `breaks:` finding, a `-> move <target>` override onto a target whose rules that file breaks is refused and left out of the plan, and `/retire-product`'s `## Approval` runs both checks.
-- **Depends on:** S02, S07
+- **Depends on:** S02, S07, S08
 - **Tier:** junior - fixed messages and exit codes over S02's findings, following the existing CLI shape
 - **Review:** required - changes a public interface (new `--approve` flag and exit codes)
 - **Scenarios:**
@@ -114,7 +114,6 @@
 - **Do not:** edit `.github/tools/workflow-core/tests/**`; edit `L`; add a stop code other than exit 3; add dependencies.
 - **Done when:** `node --test --test-reporter=tap {regression-exclude} ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R141-21, R141-22, R141-23, R141-24, R141-25; 5 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; an existing `[R141-*]`, `[R142-*]`, or `[R143-*]` test fails; the same failure after 3 attempts
-- **Diagnosis:** Locked `[R141-04]` (`C/tests/acceptance/p16-s01.test.mjs:316`) contradicts spec R141. The test runs `--override "R32 -> drop" --override "tests/ga/s01.test.mjs -> move other-prod"` and expects exit 0 with the suite under `Move:`. The suite holds only `R32-01` and `R33-01`, both Drop after the first override, so R141's `scenario` rule makes `-> move other-prod` a refused move (exit 3, suite under `Drop:`), as `[R141-23]` requires. It passes today only because nothing refuses a move yet. `junior-engineer` built S03 with R141-21 to R141-25 passing and `[R141-04]` the only failure (1634/1635), and its changes were reverted; `senior-engineer` confirmed the conflict and changed nothing. Proposed fix, not yet run: a `test-fix` card with `Scope: assertion` that, inside `[R141-04]` only, rewrites `tests/ga/s01.test.mjs` to hold a scenario `other-prod` already owns (`R50-01`), keeping the exit 0, `Move:`, and `Drop:` assertions.
 
 ## S04 - Write each support file once per target
 
@@ -192,5 +191,22 @@
 - **Decisions:**
   - `[R141-16]`'s `workflow-check` run adds `'--override', 'R29 -> move workflow-check'` before the existing suite override; the expected row and the no-`breaks:` check are unchanged.
   - `dropSection` in `p20-s03.test.mjs` matches `/^Drop:\n([\s\S]*?)(?:\n\n|(?![\s\S]))/m`, so it ends at the first blank line or the end of stdout.
+- **Do not:** change any other line, fixture, exit code, or assertion.
+- **Done when:** the diff is approved at Phase Review.
+
+## S08 - Give the R141-04 suite a scenario its move target owns
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** Locked `[R141-04]` moves a suite that breaks no target rule, so S03's refused-move check leaves its `-> move other-prod` override in place and the test's exit 0, `Move:`, and `Drop:` assertions hold as spec R141 says.
+- **Depends on:** none
+- **Tier:** main - test diff only, approved at Phase Review
+- **Review:** none
+- **Restores:** R141-04 (P16 S01) - its suite `tests/ga/s01.test.mjs` holds only `R32-01` and `R33-01`, both Drop after `R32 -> drop`, so R141's `scenario` rule makes `-> move other-prod` a refused move (exit 3, suite under `Drop:`), as `[R141-23]` requires; it passed only because nothing refused a move before S03
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p16-s01.test.mjs`
+- **Files:** edit `.github/tools/workflow-core/tests/acceptance/p16-s01.test.mjs`
+- **Decisions:**
+  - Inside `[R141-04]` only, right after `setupFoldRepo()`, the test rewrites `tests/ga/s01.test.mjs` to `test('[R50-01] a', () => {});` and commits it, so the suite holds only a scenario of `other-prod`'s spec.
+  - `setupFoldRepo`, every other test, and every `[R141-04]` argument, exit code, and assertion stay the same.
 - **Do not:** change any other line, fixture, exit code, or assertion.
 - **Done when:** the diff is approved at Phase Review.
