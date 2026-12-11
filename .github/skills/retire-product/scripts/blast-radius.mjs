@@ -47,6 +47,33 @@ function coversPath(parent, child) {
   return child === parent || child.startsWith(`${parent}/`);
 }
 
+// Matches an Oracle path only as a whole repo-root path: for Oracle `tests/x`, `tests/x/a.mjs` matches,
+// `.github/tools/y/tests/x` and `tests/x-old` do not.
+export function oracleRefPattern(oraclePath) {
+  const escaped = normalizeOraclePath(oraclePath).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?<![\\w.\\-/\\\\])${escaped}(?![\\w\\-]|\\.\\w)`, 'g');
+}
+
+// True when a line names the outgoing Product itself: its slug, spec, or plan folder.
+// Only such lines are swept; a line that matches only an Oracle path may be a generic
+// convention (PLAN-FORMAT's default Oracle path) and is reported instead.
+export function namesProduct(line, slug) {
+  return [slug, `${slug}-spec.md`, `.workflow/plans/${slug}`].filter(Boolean).some((n) => line.includes(n));
+}
+
+function mentionsOracle(line, outgoingOracles) {
+  return outgoingOracles.filter(Boolean).some((op) => oracleRefPattern(op).test(line));
+}
+
+// An override item names an R#, a Tracked Doc, one outgoing file, or a whole outgoing Oracle folder row.
+function suitesForItem(plan, item) {
+  const exact = plan.suites.filter((s) => s.path === item);
+  if (exact.length > 0) return exact;
+  const folder = normalizeOraclePath(item);
+  if (!plan.outgoingOracles.some((op) => normalizeOraclePath(op) === folder)) return [];
+  return plan.suites.filter((s) => coversPath(folder, s.path));
+}
+
 function parseOverrideExpr(expr, targets) {
   const m = /^\s*(.+?)\s*->\s*(drop|keep|move\s+(\S+))\s*$/i.exec(expr);
   if (!m) throw new UsageError();
@@ -467,9 +494,11 @@ function scanLeftoverReferences({ slug, outgoingOracles, suites, keepDocs, allOr
     if (filePath.startsWith(`.workflow/plans/${slug}/`)) continue;
     if (excludedExact.has(filePath)) continue;
     if (keepDocPaths.has(filePath) && TAG_RE.test(lineText.trim())) continue;
+    const named = namesProduct(lineText, slug);
+    if (!named && !mentionsOracle(lineText, outgoingOracles)) continue;
 
-    if (!byFile.has(filePath)) byFile.set(filePath, new Set());
-    byFile.get(filePath).add(lineNum);
+    if (!byFile.has(filePath)) byFile.set(filePath, { sweep: new Set(), report: new Set() });
+    byFile.get(filePath)[named ? 'sweep' : 'report'].add(lineNum);
   }
 
   const isReport = (filePath) =>
@@ -478,11 +507,15 @@ function scanLeftoverReferences({ slug, outgoingOracles, suites, keepDocs, allOr
     filePath.startsWith('docs/research/') ||
     otherOraclePaths.some((op) => coversPath(op, filePath));
 
-  return [...byFile.keys()].sort(byText).map((filePath) => ({
-    path: filePath,
-    lines: [...byFile.get(filePath)].sort((a, b) => a - b),
-    kind: isReport(filePath) ? 'report' : 'sweep',
-  }));
+  const sorted = (set) => [...set].sort((a, b) => a - b);
+  return [...byFile.keys()].sort(byText).flatMap((filePath) => {
+    const { sweep, report } = byFile.get(filePath);
+    if (isReport(filePath)) return [{ path: filePath, lines: sorted(new Set([...sweep, ...report])), kind: 'report' }];
+    const rows = [];
+    if (sweep.size > 0) rows.push({ path: filePath, lines: sorted(sweep), kind: 'sweep' });
+    if (report.size > 0) rows.push({ path: filePath, lines: sorted(report), kind: 'report' });
+    return rows;
+  });
 }
 
 export function buildPlan({ slug, targets = [] }) {
@@ -570,23 +603,30 @@ export function applyOverrides(plan, overrides = []) {
       if (doc && ov.action === 'keep') {
         continue;
       }
-      const suite = plan.suites.find((s) => s.path === ov.item);
-      if (!suite) throw new UsageError();
-      if (suite.kind === 'support') {
-        if (ov.action === 'keep') throw new UsageError();
-        if (ov.action === 'drop') {
-          pinned.set(suite.path, 'drop');
-        } else {
-          const extra = pinned.get(suite.path);
-          pinned.set(suite.path, new Set([...(extra instanceof Set ? extra : []), ov.target]));
+      const matched = suitesForItem(plan, ov.item);
+      if (matched.length === 0) throw new UsageError();
+      const isFolder = matched.length > 1 || matched[0].path !== ov.item;
+      for (const suite of matched) {
+        if (suite.kind === 'support') {
+          if (ov.action === 'keep') {
+            // A kept folder leaves its support files to follow the suites that use them.
+            if (isFolder) continue;
+            throw new UsageError();
+          }
+          if (ov.action === 'drop') {
+            pinned.set(suite.path, 'drop');
+          } else {
+            const extra = pinned.get(suite.path);
+            pinned.set(suite.path, new Set([...(extra instanceof Set ? extra : []), ov.target]));
+          }
+          continue;
         }
-        continue;
+        overridden.add(suite.path);
+        suite.action = ov.action;
+        suite.target = ov.action === 'move' ? ov.target : null;
+        suite.destPath =
+          ov.action === 'move' ? computeSuiteDest(ov.target, plan.slug, suite.path, targetTestDirs) : null;
       }
-      overridden.add(suite.path);
-      suite.action = ov.action;
-      suite.target = ov.action === 'move' ? ov.target : null;
-      suite.destPath =
-        ov.action === 'move' ? computeSuiteDest(ov.target, plan.slug, suite.path, targetTestDirs) : null;
     }
   }
   return finalizePlan(plan, (path) => readIfExists(path) ?? '');
@@ -604,8 +644,8 @@ export function resolveOverrides(parsed) {
       continue;
     }
     const plan = applyOverrides(buildPlan(parsed), [...kept, ov]);
-    const entry = plan.suites.find((s) => s.path === ov.item && s.action === 'move' && s.target === ov.target);
-    const findings = (entry?.findings ?? []).filter((f) => !f.startsWith('via '));
+    const entries = suitesForItem(plan, ov.item).filter((s) => s.action === 'move' && s.target === ov.target);
+    const findings = entries.flatMap((e) => e.findings ?? []).filter((f) => !f.startsWith('via '));
     if (findings.length > 0) {
       refused.push(`${ov.item} breaks ${ov.target} rules: ${findings.join('; ')}`);
     } else {

@@ -850,16 +850,16 @@
     - The outgoing spec and `Plan` folder are always Drop.
     - A `Tracked Doc` whose tag names the outgoing slug -> Keep. The outgoing slug is replaced by the resting targets (no duplicates). When no slug remains, the tag line is removed.
     - An outgoing `Oracle` path that also sits inside another `Product`'s `Oracle` -> `Keep: <path>: locked by <slug>`. It is never deleted or moved.
-  - Leftover references: tracked files outside `.workflow/sessions/` and outside Drop rows are grepped for the outgoing slug, `<slug>-spec.md`, `.workflow/plans/<slug>`, and each outgoing `Oracle` path.
-    - `report` rows: files under `.workflow/adr/`, `.workflow/incubations/`, `docs/research/`, and files locked by another `Product`.
-    - `sweep` rows: all other files.
+  - Leftover references: tracked files outside `.workflow/sessions/` and outside Drop rows are grepped for the outgoing slug, `<slug>-spec.md`, `.workflow/plans/<slug>`, and each outgoing `Oracle` path. An `Oracle` path matches only as a whole repository-root path: an outgoing `tests/acceptance` matches `tests/acceptance/a.test.mjs` but not `.github/tools/x/tests/acceptance` or `tests/acceptance-old`.
+    - `report` rows: files under `.workflow/adr/`, `.workflow/incubations/`, `docs/research/`, and files locked by another `Product`; in every other file, lines that match only an `Oracle` path and do not name the slug, spec, or `Plan` folder.
+    - `sweep` rows: in all other files, the lines that name the slug, spec, or `Plan` folder. Only these lines are rewritten or removed.
   - Target-rule check: each time the plan is printed or reprinted, every suite and support file in a Move row is checked against its current target. Each broken rule adds one finding to the row:
     - `R139`: the file holds a quoted string whose value is `docs`, starts with `docs/`, or is or ends with `README.md`. The evidence is that string.
     - `R126`: the new path is under `.github/`, and the file contains `stryker`, `gremlins`, or `cargo-mutants`, ignoring case. The evidence is the word as written.
     - `scenario` (suites only): a scenario ID `R<n>-<nn>` whose `R<n>` will not be in that target's spec after the fold, because it is neither already there nor a Move `R#` to that target. The evidence is `R<n>-<nn> (drop)`, `R<n>-<nn> (moves to <other target>)`, or `R<n>-<nn> (unknown)`.
     - A support file with a finding also flags every Move suite that references it, as `via <support path>`.
   - `Untested after fold:` is recomputed on every reprint. It is information only and never blocks approval.
-  - Approval is one question: `approve`, `cancel`, or name rows to change (`<row> -> move <target>`, `-> keep`, or `-> drop`). Each change reprints the plan and asks again. The loop ends on `approve` or `cancel`.
+  - Approval is one question: `approve`, `cancel`, or name rows to change (`<row> -> move <target>`, `-> keep`, or `-> drop`). `<row>` is any printed row: an `R#`, a file, or a folder row, which applies the change to every file under it. Each change reprints the plan and asks again. The loop ends on `approve` or `cancel`.
   - `approve` while any Move row has a `breaks:` finding is refused: it prints `Approval refused: <n> Move rows break target rules; change each to -> drop, or cancel.`, reprints the plan, and asks again. Nothing changes.
   - `<row> -> move <target>` onto a target whose rules that file breaks is refused: it prints `<path> breaks <target> rules: <findings>` and reprints the unchanged plan.
   - With 0 `breaks:` findings, approval still costs exactly 1 question.

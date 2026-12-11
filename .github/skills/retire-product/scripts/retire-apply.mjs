@@ -6,7 +6,14 @@ import { fileURLToPath } from 'node:url';
 import { SLUG_RE } from '../../behavior-spec/scripts/placement.mjs';
 import { BranchStop, changedPaths, checkHead, folderLines, git } from '../../pull-work/scripts/branch.mjs';
 import { TAG_RE } from '../../pull-work/scripts/tracked-docs.mjs';
-import { applyOverrides, buildPlan, checkPreconditions, UsageError } from './blast-radius.mjs';
+import {
+  applyOverrides,
+  buildPlan,
+  checkPreconditions,
+  namesProduct,
+  oracleRefPattern,
+  UsageError,
+} from './blast-radius.mjs';
 import { approvalRefusal, movesForTarget } from './fold-rules.mjs';
 import { rewriteSuitePaths, SuitePathError } from './suite-paths.mjs';
 
@@ -364,22 +371,25 @@ function sweepFile(filePath, { slug, targets, outgoingOracles }) {
   const eol = /\r\n/.test(text) ? '\r\n' : '\n';
 
   if (targets.length === 0) {
-    const needles = [slug, `${slug}-spec.md`, `.workflow/plans/${slug}`, ...outgoingOracles].filter(Boolean);
     const lines = text.split(/\r?\n/);
-    const kept = lines.filter((line) => !needles.some((n) => line.includes(n)));
+    const kept = lines.filter((line) => !namesProduct(line, slug));
     writeFileSync(filePath, kept.join(eol));
     return;
   }
 
+  // Only lines that name the Product are rewritten; an Oracle-only line is a report row.
   const primary = targets[0];
-  let updated = text;
-  updated = updated.replaceAll(`${slug}-spec.md`, `${primary}-spec.md`);
-  updated = updated.replaceAll(`.workflow/plans/${slug}`, `.workflow/plans/${primary}`);
-  for (const op of outgoingOracles) {
-    if (op) updated = updated.replace(new RegExp(escapeRegExp(op), 'g'), `tests/${primary}`);
-  }
-  updated = updated.replace(new RegExp(`\\b${escapeRegExp(slug)}\\b`, 'g'), primary);
-  writeFileSync(filePath, updated);
+  const rewrite = (line) => {
+    if (!namesProduct(line, slug)) return line;
+    let updated = line;
+    updated = updated.replaceAll(`${slug}-spec.md`, `${primary}-spec.md`);
+    updated = updated.replaceAll(`.workflow/plans/${slug}`, `.workflow/plans/${primary}`);
+    for (const op of outgoingOracles) {
+      if (op) updated = updated.replace(oracleRefPattern(op), `tests/${primary}`);
+    }
+    return updated.replace(new RegExp(`\\b${escapeRegExp(slug)}\\b`, 'g'), primary);
+  };
+  writeFileSync(filePath, text.split(/\r?\n/).map(rewrite).join(eol));
 }
 
 function updateReconciledTree(target, treeSha) {
