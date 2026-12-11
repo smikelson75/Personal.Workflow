@@ -18,7 +18,7 @@
   - R141 "With 0 `breaks:` findings, approval still costs exactly 1 question": a count of questions the skill asks; covered only by `R141-25`'s marker that `## Approval` runs `--approve` once per answer.
 - **Gate:**
   - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"`
-  - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-20.md R141-09 R141-10 R141-11 R141-12 R141-13 R141-14 R141-15 R141-16 R141-17 R141-18 R141-19 R141-20 R141-21 R141-22 R141-23 R141-24 R141-25 R142-22 R142-23 R143-10 R143-11`
+  - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-20.md R141-09 R141-10 R141-11 R141-12 R141-13 R141-14 R141-15 R141-16 R141-17 R141-18 R141-19 R141-20 R141-21 R141-22 R141-23 R141-24 R141-25 R142-22 R142-23 R143-10 R143-11 R142-24 R143-12`
   - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
   - mutation: stryker-node-esm (node-esm)
 
@@ -374,3 +374,43 @@
 - **Rerun survivors:** `.github/skills/retire-product/scripts/fold-rules.mjs:63:ArrayDeclaration`, `.github/skills/retire-product/scripts/fold-rules.mjs:63:StringLiteral`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArrowFunction`, `.github/skills/retire-product/scripts/fold-rules.mjs:100:MethodExpression`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ConditionalExpression#2`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ConditionalExpression`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArithmeticOperator`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArithmeticOperator#2`, `.github/skills/retire-product/scripts/fold-rules.mjs:111:OptionalChaining`, `.github/skills/retire-product/scripts/fold-rules.mjs:153:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25`, `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14`, `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral`
 - **Rerun summary:** Mutation: stryker-node-esm - 2 files, 786 killed, 22 survived, 0 no coverage, score 97.3%
 - **Rerun log:** `reports/mutation/stryker.log`
+
+## S11 - Give each moved file its own new path
+
+- **Kind:** build
+- **Goal:** Two moved files with the same basename get 2 different new paths in the same target, so an approved fold applies. Review finding: `blast-radius.mjs:338` planned both onto one path, `--approve` exited 0, and `apply` failed as `retire-step-failed`.
+- **Depends on:** none
+- **Tier:** junior - one de-duplication pass over destination paths with a pinned naming rule
+- **Review:** required - changes where a destructive move writes files
+- **Scenarios:**
+  - R142-24: Given a Move suite `tests/ga/p01-s01.test.mjs` that imports `./helper.mjs` and `./support/helper.mjs` (neither holds a scenario ID), when `plan glossary-alignment into workflow-core` and then `apply` run, then the plan's 2 support rows have different new paths, `apply` exits 0, both new files exist with their own content, and `node --test` passes on the moved suite.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p20-s11.test.mjs`
+- **Files:** edit `.github/skills/retire-product/scripts/blast-radius.mjs`; edit `.github/skills/retire-product/scripts/fold-rules.mjs`; edit `tests/unit/fold-rules.test.mjs`
+- **Patterns:**
+  - `.github/skills/retire-product/scripts/blast-radius.mjs:336 - computeSuiteDest, the <slug>-<basename> rule`
+- **Decisions:**
+  - `fold-rules.mjs` exports a pure `uniqueDests(suites, slug)`: walks Move entries in `suites` order; when an entry's `destPath` is already used by an earlier Move entry, its file name becomes `<slug>-<n>-<basename>` with the smallest `n` from 2 whose path is unused. The first entry keeps `<slug>-<basename>`.
+  - `blast-radius.mjs` applies it after every destination is computed, in both `buildPlan` and `applyOverrides`, before target-rule findings read `destPath`.
+  - A destination that already exists in the target `Oracle` still stops `apply` as `retire-step-failed`; do not rename around existing files.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit `retire-land.mjs` or `suite-paths.mjs`; add dependencies.
+- **Done when:** `node --test --test-reporter=tap {regression-exclude} ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R142-24; 1 target test runs
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; an existing `[R141-*]`, `[R142-*]`, or `[R143-*]` test fails; the same failure after 3 attempts
+
+## S12 - Count a renamed suite as moved in `Untested after fold:`
+
+- **Kind:** build
+- **Goal:** `verify` reads the files a fold moved even when git reports them as renames. Review finding: `retire-land.mjs:297` ran `git diff --diff-filter=A` with rename detection, so a moved suite was skipped and its `R#` was listed as untested.
+- **Depends on:** none
+- **Tier:** junior - one git flag in one command
+- **Review:** required - changes what the Developer reads before approving a landing
+- **Scenarios:**
+  - R143-12: Given a committed fold of `glossary-alignment` into `workflow-core` whose only suite `tests/ga/p01-s01.test.mjs` holds `R31-01`, has no imports, and moved to `workflow-core`, when `retire-land.mjs verify glossary-alignment into workflow-core` passes, then stdout holds `- Untested after fold: none`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p20-s12.test.mjs`
+- **Files:** edit `.github/skills/retire-product/scripts/retire-land.mjs`
+- **Patterns:**
+  - `.github/skills/retire-product/scripts/retire-land.mjs:297 - the added-files diff`
+- **Decisions:**
+  - The command is `git diff --name-only --no-renames --diff-filter=A <base> HEAD`. This replaces the command pinned on S05.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit any other script; add dependencies.
+- **Done when:** `node --test --test-reporter=tap {regression-exclude} ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R143-12; 1 target test runs
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; an existing `[R143-*]` test fails; the same failure after 3 attempts
