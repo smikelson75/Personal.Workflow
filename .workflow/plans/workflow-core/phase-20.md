@@ -210,3 +210,167 @@
   - `setupFoldRepo`, every other test, and every `[R141-04]` argument, exit code, and assertion stay the same.
 - **Do not:** change any other line, fixture, exit code, or assertion.
 - **Done when:** the diff is approved at Phase Review.
+
+## S09 - Kill P20 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `b79a9e6b2e5adee2aac84a7915fabd602f66d763`
+- **Targets:**
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:111:ConditionalExpression#2` - `.github/skills/retire-product/scripts/fold-rules.mjs:111` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:111:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:111` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:111:EqualityOperator` - `.github/skills/retire-product/scripts/fold-rules.mjs:111` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:111:OptionalChaining` - `.github/skills/retire-product/scripts/fold-rules.mjs:111` OptionalChaining (no-coverage)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:111:StringLiteral` - `.github/skills/retire-product/scripts/fold-rules.mjs:111` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:3:Regex#2` - `.github/skills/retire-product/scripts/fold-rules.mjs:3` Regex (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:49:EqualityOperator` - `.github/skills/retire-product/scripts/fold-rules.mjs:49` EqualityOperator (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:61:StringLiteral#2` - `.github/skills/retire-product/scripts/fold-rules.mjs:61` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:61:StringLiteral` - `.github/skills/retire-product/scripts/fold-rules.mjs:61` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:62:Regex` - `.github/skills/retire-product/scripts/fold-rules.mjs:62` Regex (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:62:Regex#3` - `.github/skills/retire-product/scripts/fold-rules.mjs:62` Regex (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:62:Regex#2` - `.github/skills/retire-product/scripts/fold-rules.mjs:62` Regex (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:63:ArrayDeclaration` - `.github/skills/retire-product/scripts/fold-rules.mjs:63` ArrayDeclaration (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:63:StringLiteral` - `.github/skills/retire-product/scripts/fold-rules.mjs:63` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:101` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArrowFunction` - `.github/skills/retire-product/scripts/fold-rules.mjs:101` ArrowFunction (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:100:MethodExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:100` MethodExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ConditionalExpression#2` - `.github/skills/retire-product/scripts/fold-rules.mjs:101` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArithmeticOperator` - `.github/skills/retire-product/scripts/fold-rules.mjs:101` ArithmeticOperator (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArithmeticOperator#2` - `.github/skills/retire-product/scripts/fold-rules.mjs:101` ArithmeticOperator (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:105:StringLiteral#2` - `.github/skills/retire-product/scripts/fold-rules.mjs:105` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:109:ArrayDeclaration` - `.github/skills/retire-product/scripts/fold-rules.mjs:109` ArrayDeclaration (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:111:ArrowFunction` - `.github/skills/retire-product/scripts/fold-rules.mjs:111` ArrowFunction (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:114:ArrayDeclaration` - `.github/skills/retire-product/scripts/fold-rules.mjs:114` ArrayDeclaration (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:114:ArrowFunction` - `.github/skills/retire-product/scripts/fold-rules.mjs:114` ArrowFunction (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:115:MethodExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:115` MethodExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:115:LogicalOperator` - `.github/skills/retire-product/scripts/fold-rules.mjs:115` LogicalOperator (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:115:ConditionalExpression#3` - `.github/skills/retire-product/scripts/fold-rules.mjs:115` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:115:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:115` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:115:ConditionalExpression#4` - `.github/skills/retire-product/scripts/fold-rules.mjs:115` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:130:MethodExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:130` MethodExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:130:ConditionalExpression#2` - `.github/skills/retire-product/scripts/fold-rules.mjs:130` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:132:OptionalChaining` - `.github/skills/retire-product/scripts/fold-rules.mjs:132` OptionalChaining (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:136:MethodExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:136` MethodExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:136:ConditionalExpression#3` - `.github/skills/retire-product/scripts/fold-rules.mjs:136` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:136:LogicalOperator` - `.github/skills/retire-product/scripts/fold-rules.mjs:136` LogicalOperator (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:136:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:136` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:137:MethodExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:137` MethodExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:146:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:146` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:153:Regex` - `.github/skills/retire-product/scripts/fold-rules.mjs:153` Regex (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:153:StringLiteral` - `.github/skills/retire-product/scripts/fold-rules.mjs:153` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:169:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:169` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:169:OptionalChaining` - `.github/skills/retire-product/scripts/fold-rules.mjs:169` OptionalChaining (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:178:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:178` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:184:StringLiteral` - `.github/skills/retire-product/scripts/fold-rules.mjs:184` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25` - `.github/skills/retire-product/scripts/suite-paths.mjs:16` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14` - `.github/skills/retire-product/scripts/suite-paths.mjs:16` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression` - `.github/skills/retire-product/scripts/suite-paths.mjs:26` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:45` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:52` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` LogicalOperator (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:64` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:67` StringLiteral (survived)
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:63:ArrayDeclaration` - new Map keys are inserted by first line and then R139, R126, scenario, so a stable sort on lines[0] alone gives the same order.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:63:StringLiteral` - indexOf('R139') becomes -1, which still ranks before 1 and 2.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:100:MethodExpression` - Map insertion order already equals the sorted order.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArrowFunction` - an undefined result counts as 0, so the already sorted list is unchanged.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ConditionalExpression` - a constant comparator keeps the already sorted order under Node's stable sort.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ConditionalExpression#2` - a constant comparator keeps the already sorted order under Node's stable sort.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArithmeticOperator` - the line sum is always positive, which keeps the already sorted order in V8.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArithmeticOperator#2` - on equal lines the index sum is 0 or positive, which keeps the order.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:111:OptionalChaining` - moveTargetOf is a closure called only for rids in byId.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:153:StringLiteral` - neither fallback string has a level-three heading.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14` - whitespace is always taken by the first alternative, so `[\S\S]` never meets it.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25` - one-at-a-time whitespace pushes no token and leaves the same state at the next non-space position.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression` - no string, regex or terminated template value equals a keyword, and no slash can follow an unterminated template.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral` - the type is only compared with 'punct', 'word' and 'string'.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression` - REGEX_RE matches neither a non-slash position nor `//`.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2` - REGEX_RE matches neither a non-slash position nor `//`.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5` - REGEX_RE cannot match `//`.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator` - `/*` stays excluded and REGEX_RE rejects every newly admitted position.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2` - REGEX_RE cannot match `//`.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral` - no code reads the 'regex' type as distinct from any other non-punct, non-word, non-string type.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral` - a template token is always pushed next (TEMPLATE_RE can match empty), so this type is never read.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral` - a template token is always pushed next, so this type is never read.
+- **Verdict:** reject
+- **Claims:**
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:111:ConditionalExpression#2` - non-move requirements have target null, so returning `.target` still reads as "drop".
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:111:OptionalChaining` - moveTargetOf is called only for R#s in outgoingRids, which are the keys of byId.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:63:ArrayDeclaration` - findings are already inserted in (first line, R139, R126, scenario) order, so the sort never reorders them.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:63:StringLiteral` - indexOf gives R139 -1, which still ranks it first.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:100:MethodExpression` - Map insertion order already equals the sorted order.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ConditionalExpression` - a comparator that returns 0 leaves the already sorted list unchanged.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ConditionalExpression#2` - a comparator that always says "later goes after" leaves the already sorted list unchanged.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArrowFunction` - an undefined comparator result counts as 0, so the sorted list is unchanged.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArithmeticOperator` - the sum of line numbers is positive, which keeps the already sorted input order.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArithmeticOperator#2` - the sum of rule indexes is 0 or positive, which keeps the already sorted input order.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:115:ConditionalExpression` - only Move requirements have a non-null target, so the target comparison alone selects the same set.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:146:ConditionalExpression` - only Move entries have a target string, so the target comparison alone selects the same entries.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:153:StringLiteral` - the substitute fallback text has no `###` heading, so it yields the same empty set.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:169:ConditionalExpression` - addFindings strips findings from every non-Move entry, so they are never counted.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:178:ConditionalExpression` - a dropped suite only adds a null target to `wanted`, and only listed targets are read from it.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14` - whitespace is always consumed by the first alternative, so `[\S\S]` sees the same characters.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25` - matching whitespace one character at a time skips the same trivia.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression` - only a word token's value can equal a keyword where a slash can follow it.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral` - no code tests for the 'template' type.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression` - REGEX_RE cannot match at a position that is not `/`.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2` - REGEX_RE matches neither a non-slash position nor `//`.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5` - REGEX_RE cannot match `//`.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator` - `/*` is still excluded, and REGEX_RE rejects every other newly admitted position.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2` - REGEX_RE cannot match `//`.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral` - no code tests for the 'regex' type.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral` - a template token is always pushed right after this one, so its type is never the previous token's type.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral` - a template token is always pushed right after this one, so its type is never the previous token's type.
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/retire-product/scripts/fold-rules.mjs:63:ArrayDeclaration`, `.github/skills/retire-product/scripts/fold-rules.mjs:63:StringLiteral`, `.github/skills/retire-product/scripts/fold-rules.mjs:100:MethodExpression`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArrowFunction`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ConditionalExpression#2`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ConditionalExpression`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArithmeticOperator`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArithmeticOperator#2`, `.github/skills/retire-product/scripts/fold-rules.mjs:111:ConditionalExpression#2`, `.github/skills/retire-product/scripts/fold-rules.mjs:111:OptionalChaining`, `.github/skills/retire-product/scripts/fold-rules.mjs:115:ConditionalExpression`, `.github/skills/retire-product/scripts/fold-rules.mjs:146:ConditionalExpression`, `.github/skills/retire-product/scripts/fold-rules.mjs:153:StringLiteral`, `.github/skills/retire-product/scripts/fold-rules.mjs:169:ConditionalExpression`, `.github/skills/retire-product/scripts/fold-rules.mjs:178:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25`, `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14`, `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral`
+- **Rerun summary:** Mutation: stryker-node-esm - 2 files, 781 killed, 27 survived, 0 no coverage, score 96.7%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 1 failed - reviewer rejected: .github/skills/retire-product/scripts/fold-rules.mjs:169:ConditionalExpression - input approvalRefusal({suites:[{path:'a',action:'drop',findings:['R139 docs line 1']}]}): original returns null, mutant returns "Approval refused: 1 Move rows ..."; .github/skills/retire-product/scripts/fold-rules.mjs:111:ConditionalExpression#2 - input addFindings with requirements [{id:'R2',action:'drop',target:'two'}], one Move suite to 'one' reading 'R2-01', specTextOf '': original "scenario R2-01 (drop) line 1", mutant "(moves to two)"; .github/skills/retire-product/scripts/fold-rules.mjs:115:ConditionalExpression - input addFindings with requirements [{id:'R2',action:'keep',target:'one'}], same suite: original "scenario R2-01 (drop) line 1", mutant no findings; .github/skills/retire-product/scripts/fold-rules.mjs:146:ConditionalExpression - input untestedAfterFold with requirement {id:'R2',action:'move',target:'one'}, suites [{path:'a',action:'drop',target:'one'}], readText 'R2-01': original lists R2, mutant returns []; .github/skills/retire-product/scripts/fold-rules.mjs:178:ConditionalExpression - input sortSupportFiles with suites [{path:'c',action:'drop',target:'one'}], supportPaths {h}, targets ['one'], refsOf c -> ['h']: original drops h, mutant moves h to 'one'
+
+## S10 - Kill P20 mutation survivors, round 2
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 2 of 3
+- **Round base:** `35ef615a2a20908e95182cc37295c41a6eedaa87`
+- **Targets:**
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:111:ConditionalExpression#2` - `.github/skills/retire-product/scripts/fold-rules.mjs:111` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:115:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:115` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:146:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:146` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:169:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:169` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:178:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:178` ConditionalExpression (survived)
+- **Critique:**
+  - .github/skills/retire-product/scripts/fold-rules.mjs:169:ConditionalExpression - input approvalRefusal({suites:[{path:'a',action:'drop',findings:['R139 docs line 1']}]}): original returns null, mutant returns "Approval refused: 1 Move rows ..."
+  - .github/skills/retire-product/scripts/fold-rules.mjs:111:ConditionalExpression#2 - input addFindings with requirements [{id:'R2',action:'drop',target:'two'}], one Move suite to 'one' reading 'R2-01', specTextOf '': original "scenario R2-01 (drop) line 1", mutant "(moves to two)"
+  - .github/skills/retire-product/scripts/fold-rules.mjs:115:ConditionalExpression - input addFindings with requirements [{id:'R2',action:'keep',target:'one'}], same suite: original "scenario R2-01 (drop) line 1", mutant no findings
+  - .github/skills/retire-product/scripts/fold-rules.mjs:146:ConditionalExpression - input untestedAfterFold with requirement {id:'R2',action:'move',target:'one'}, suites [{path:'a',action:'drop',target:'one'}], readText 'R2-01': original lists R2, mutant returns []
+  - .github/skills/retire-product/scripts/fold-rules.mjs:178:ConditionalExpression - input sortSupportFiles with suites [{path:'c',action:'drop',target:'one'}], supportPaths {h}, targets ['one'], refsOf c -> ['h']: original drops h, mutant moves h to 'one'
+- **Confirmed equivalents:** none
+- **Verdict:** approve
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/retire-product/scripts/fold-rules.mjs:63:ArrayDeclaration`, `.github/skills/retire-product/scripts/fold-rules.mjs:63:StringLiteral`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArrowFunction`, `.github/skills/retire-product/scripts/fold-rules.mjs:100:MethodExpression`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ConditionalExpression#2`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ConditionalExpression`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArithmeticOperator`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArithmeticOperator#2`, `.github/skills/retire-product/scripts/fold-rules.mjs:111:OptionalChaining`, `.github/skills/retire-product/scripts/fold-rules.mjs:153:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25`, `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14`, `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral`
+- **Rerun summary:** Mutation: stryker-node-esm - 2 files, 786 killed, 22 survived, 0 no coverage, score 97.3%
+- **Rerun log:** `reports/mutation/stryker.log`

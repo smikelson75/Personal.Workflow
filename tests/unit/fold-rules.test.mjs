@@ -268,3 +268,155 @@ test('untestedFromFold lists R#s the fold added with no added scenario ID, ascen
   assert.deepEqual(untestedFromFold({ baseSpec: null, headSpec: '### R5 - x\n', addedTexts: [] }), ['R5']);
   assert.deepEqual(untestedFromFold({ baseSpec, headSpec: null, addedTexts: [] }), []);
 });
+
+test('a scenario ID is read whole when its R# has several digits', () => {
+  assert.equal(fileKind('R12-01'), 'suite');
+});
+
+test('R126 evidence is the whole tool name', () => {
+  const words = ['Stry' + 'ker', 'GREM' + 'LINS', 'cargo-' + 'mutants'];
+  assert.deepEqual(
+    check(words.join(' '), { kind: 'support', destPath: '.github/x' }).map(([, evidence]) => evidence),
+    words,
+  );
+});
+
+test('support reach asks for the references of the suite and the reached support files only', () => {
+  const refs = new Map([
+    ['a.test', ['helper']],
+    ['helper', []],
+  ]);
+  const refsOf = (path) => {
+    assert.ok(refs.has(path), `unexpected path ${path}`);
+    return refs.get(path);
+  };
+  const entries = sortSupportFiles({
+    suites: [moveSuite('a.test', 'one')],
+    supportPaths: new Map([['helper', 'old']]),
+    targets: TARGETS,
+    refsOf,
+    pinned: new Map(),
+  });
+  assert.deepEqual(entries, [{ path: 'helper', oraclePath: 'old', kind: 'support', action: 'move', target: 'one' }]);
+});
+
+const planEntry = (path, kind, target) => ({
+  path,
+  kind,
+  action: target ? 'move' : 'drop',
+  target,
+  destPath: target ? `tests/${target}/${path}` : null,
+});
+
+function findingsOf({ entries, requirements, texts, specs = {}, refs = {} }) {
+  const result = addFindings({
+    entries,
+    requirements,
+    specTextOf: (target) => specs[target] ?? '',
+    readText: (path) => texts[path],
+    refsOf: (path) => refs[path] ?? [],
+  });
+  return Object.fromEntries(result.map((e) => [e.path, e.findings]));
+}
+
+test('addFindings names the fate of each R# that will not be in the target', () => {
+  const found = findingsOf({
+    entries: [planEntry('a.test', 'suite', 'one')],
+    requirements: [move('R1', 'one'), drop('R2'), move('R3', 'two')],
+    texts: { 'a.test': 'R1-01 R2-01 R3-01 R9-01\nR2-01' },
+  });
+  assert.deepEqual(found['a.test'], [
+    'scenario R2-01 (drop) line 1, 2',
+    'scenario R3-01 (moves to two) line 1',
+    'scenario R9-01 (unknown) line 1',
+  ]);
+});
+
+test('addFindings counts the R# headings already in the target spec', () => {
+  const found = findingsOf({
+    entries: [planEntry('a.test', 'suite', 'one')],
+    requirements: [],
+    specs: { one: '# Spec\n### R12 - kept\n#### R5 - sub-heading\nsee ### R6 here\n' },
+    texts: { 'a.test': 'R12-01 R5-01 R6-01' },
+  });
+  assert.deepEqual(found['a.test'], ['scenario R5-01 (unknown) line 1', 'scenario R6-01 (unknown) line 1']);
+});
+
+test('addFindings flags a suite only for broken support files it reaches with its own target, by path', () => {
+  const found = findingsOf({
+    entries: [
+      planEntry('a.test', 'suite', 'one'),
+      planEntry('b.test', 'suite', 'one'),
+      planEntry('z', 'support', 'one'),
+      planEntry('m', 'support', 'one'),
+      planEntry('elsewhere', 'support', 'two'),
+      planEntry('unreached', 'support', 'one'),
+      planEntry('unused', 'support', null),
+    ],
+    requirements: [move('R1', 'one')],
+    texts: {
+      'a.test': 'R1-01',
+      'b.test': "R1-02 'docs'",
+      z: "'docs'",
+      m: "'docs'",
+      elsewhere: "'docs'",
+      unreached: "'docs'",
+    },
+    refs: { 'a.test': ['z', 'b.test', 'm', 'elsewhere'] },
+  });
+  assert.deepEqual(found['a.test'], ['via m', 'via z']);
+});
+
+test('only a level-three heading adds an R# to a target spec during the fold', () => {
+  const headSpec = '#### R7 - sub-heading\nsee ### R8 here\n';
+  assert.deepEqual(untestedFromFold({ baseSpec: '', headSpec, addedTexts: [] }), []);
+});
+
+test('approvalRefusal is null for a Move entry that carries no findings list', () => {
+  assert.equal(approvalRefusal({ suites: [{ path: 'a', action: 'move' }] }), null);
+});
+
+test('a dropped requirement that still names a target is reported as drop', () => {
+  const found = findingsOf({
+    entries: [planEntry('a.test', 'suite', 'one')],
+    requirements: [{ id: 'R2', action: 'drop', target: 'two' }],
+    texts: { 'a.test': 'R2-01' },
+  });
+  assert.deepEqual(found['a.test'], ['scenario R2-01 (drop) line 1']);
+});
+
+test('only a moving requirement adds its R# to the target it names', () => {
+  const found = findingsOf({
+    entries: [planEntry('a.test', 'suite', 'one')],
+    requirements: [{ id: 'R2', action: 'keep', target: 'one' }],
+    texts: { 'a.test': 'R2-01' },
+  });
+  assert.deepEqual(found['a.test'], ['scenario R2-01 (drop) line 1']);
+});
+
+test('a dropped suite does not test a moving requirement, even when it names the target', () => {
+  const requirement = { id: 'R2', title: 'x', action: 'move', target: 'one' };
+  assert.deepEqual(
+    untestedAfterFold({
+      requirements: [requirement],
+      suites: [{ path: 'a', action: 'drop', target: 'one' }],
+      readText: () => 'R2-01',
+    }),
+    [{ id: 'R2', title: 'x', target: 'one' }],
+  );
+});
+
+test('approvalRefusal ignores findings on an entry that is not a Move', () => {
+  assert.equal(approvalRefusal({ suites: [{ path: 'a', action: 'drop', findings: ['R139 docs line 1'] }] }), null);
+});
+
+test('a dropped suite does not carry its support files to the target it names', () => {
+  const entries = sortSupportFiles({
+    suites: [{ path: 'c', action: 'drop', target: 'one' }],
+    supportPaths: new Map([['h', 'old']]),
+    targets: ['one'],
+    refsOf: (path) => (path === 'c' ? ['h'] : []),
+    pinned: new Map(),
+  });
+  assert.deepEqual(entries, [{ path: 'h', oraclePath: 'old', kind: 'support', action: 'drop', target: null }]);
+});
