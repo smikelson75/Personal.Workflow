@@ -2,9 +2,9 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: phase review P20
+- Next: P20 S11, S12
 - Review pending: S11, S12
-- Tests locked: `c3d8fb2`
+- Tests locked: `c240c39`
 - Oracle: `.github/tools/workflow-core/tests`
 - Reconciled: `84925154f0b77e5349bef9ce0162aca24838e9c7`
 
@@ -89,8 +89,8 @@
 | S08 | Give the R141-04 suite a scenario its move target owns | completed |
 | S09 | Kill P20 mutation survivors, round 1 | completed |
 | S10 | Kill P20 mutation survivors, round 2 | completed |
-| S11 | Give each moved file its own new path | planned |
-| S12 | Count a renamed suite as moved in `Untested after fold:` | planned |
+| S11 | Give each moved file its own new path | ready |
+| S12 | Count a renamed suite as moved in `Untested after fold:` | ready |
 
 ## Carry-forward
 - Landing hold (P19 -> P20): the Developer held Branch Landing at P19; offer it again when P20 completes, so P19 and P20 land together.
