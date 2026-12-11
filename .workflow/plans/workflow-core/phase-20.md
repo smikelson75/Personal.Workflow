@@ -147,7 +147,6 @@
 - **Review:** required - test literal in product code
 - **Scenarios:**
   - R143-10: Given a committed fold of `workflow-core` into `workflow-core` applied with `--override "tests/ga/p01-s01.test.mjs -> drop"`, where that suite held the only `R29` and `R30` scenarios, when `retire-land.mjs verify workflow-core into workflow-core` passes, then stdout holds `- Untested after fold: R29, R30`.
-  - R143-11: Given a committed `/retire-product calc-repl-walkthroughs` with no target, when `verify calc-repl-walkthroughs` passes, then stdout holds `- Untested after fold: none`.
 - **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p20-s05.test.mjs`
 - **Files:** edit `.github/skills/retire-product/scripts/retire-land.mjs`; edit `.github/skills/retire-product/scripts/fold-rules.mjs`; edit `tests/unit/fold-rules.test.mjs`
 - **Patterns:**

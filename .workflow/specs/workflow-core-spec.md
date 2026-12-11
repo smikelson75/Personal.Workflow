@@ -875,9 +875,6 @@
   - `cancel`, or a non-interactive run -> `retire-cancelled`; nothing changes.
 - Examples:
   - Given clean `main`, when `/retire-product workflow-core into workflow-core` runs, then it prints the plan. The plan has Move rows to `workflow-core` for `workflow-core`'s machine- and agent-read `R#`s, Drop rows for `.workflow/specs/workflow-core-spec.md` and `.workflow/plans/workflow-core/`, and a `sweep` row for `.workflow/specs/workflow-core-spec.md` (its companion-spec line). It then asks one question, and `git status --porcelain`, `HEAD`, and the branch list are unchanged.
-  - Given `docs/walkthrough-node.md` is tagged `calc-repl-walkthroughs, workflow-core`, when `/retire-product calc-repl-walkthroughs` runs, then the plan shows `Retire calc-repl-walkthroughs (no resting target)`, `Move: - none`, `Keep: - docs/walkthrough-node.md: tag calc-repl-walkthroughs, workflow-core -> workflow-core`, and Drop rows for its spec, `Plan` folder, and `tests/acceptance`.
-  - Given `/retire-product calc-repl-walkthroughs into calc-repl-walkthroughs`, when it runs, then it stops as `self-target` and nothing changes (failure).
-  - Given `main` with an uncommitted `notes.txt`, when `/retire-product calc-repl-walkthroughs` runs, then it stops listing `notes.txt` before printing any plan (failure).
   - Given the printed plan, when the Developer answers `cancel`, then no branch exists and the working tree is unchanged (failure).
   - Given `tests/workflow-core/p01-s01.test.mjs` holds the only R29 and R30 scenarios and has `'docs/walkthrough-node.md'` on line 153, when `/retire-product workflow-core into workflow-core` prints its plan, then that suite's Move row includes `breaks: R139 docs/walkthrough-node.md line 153`, and `Untested after fold:` is `- none`.
   - Given that plan, when the Developer answers `approve`, then it prints `Approval refused: 1 Move rows break target rules; change each to -> drop, or cancel.`, reprints the plan, and no branch exists (failure).
@@ -951,10 +948,8 @@
   - `main` moved again after the post-approval pass -> `main-moved-during-landing` (R135).
 - Examples:
   - Given `workflow-core` has P13 `in progress`, when `/retire-product workflow-core into workflow-core` runs, then it stops naming `workflow-core`, P13, and its `Next` line before printing a plan, and nothing changes (failure).
-  - Given `calc-repl-walkthroughs` has `Next: plan P06`, when `/retire-product calc-repl-walkthroughs` prints its plan, then `Unfinished work:` lists `Next: plan P06`, and `approve` still proceeds.
   - Given a `skill-review` test fails at both synced `main` and `HEAD`, when verification runs, then `Branch Landing` is presented with that test under `Pre-existing holds:`.
   - Given a `home-repo-workflow` test passes at `main` but fails at `HEAD` after a sweep edit, when verification runs, then `Branch Landing` is not presented, the stop lists that test as `new-sibling-failure`, and the branch stays open (failure).
-  - Given `/retire-product calc-repl-walkthroughs` passes verification, when the Developer answers `approve`, then `main` holds `refactor: retire calc-repl-walkthroughs` with 0 ref-sync commits, `workflow/retire-calc-repl-walkthroughs` is deleted, and `.workflow/specs/` has no `calc-repl-walkthroughs-spec.md`.
 
 ## Quality Thresholds
 - Clean handoff -> given a clean tree at its start, `git status --porcelain` is empty when brain-storm, behavior-spec, the `planner` agent, `/work-planner`, `/pull-work`, or `/retire-product` stops, except while `/work-planner`'s Phase Review Checkpoint waits with acceptance tests awaiting approval or while `/work-planner`, `/pull-work`, or `/retire-product` stops on an unresolved `main` merge conflict (R134).
