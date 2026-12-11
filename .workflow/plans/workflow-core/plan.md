@@ -2,8 +2,8 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: phase review P20
-- Tests locked: `7f1c09e`
+- Next: P20 S01
+- Tests locked: `cf75e22`
 - Oracle: `.github/tools/workflow-core/tests`
 - Reconciled: `84925154f0b77e5349bef9ce0162aca24838e9c7`
 
@@ -72,7 +72,17 @@
 | P17 | `/retire-product` edits, verification, and landing | completed | R142, R143, R23 (`/retire-product` Branch Landing), R133 (`retire-branch` stop), Q-clean-handoff (`/retire-product`) | [phase-17](phase-17.md) |
 | P18 | Workflow Core names no mutation tool | completed | R126 | [phase-18](phase-18.md) |
 | P19 | Moved suites keep their relative paths | completed | R142 (Move suites, `retire-step-failed`), R143 (moved suites green) | [phase-19](phase-19.md) |
-| P20 | `/retire-product` support files and target-rule check | planned | R141 (support files, target-rule check, `Untested after fold:`, approval and move refusals), R142 (support files per target), R143 (`Untested after fold:` brief line) | [phase-20](phase-20.md) |
+| P20 | `/retire-product` support files and target-rule check | in progress | R141 (support files, target-rule check, `Untested after fold:`, approval and move refusals), R142 (support files per target), R143 (`Untested after fold:` brief line) | [phase-20](phase-20.md) |
+
+## P20 slices
+
+| # | Slice | Status |
+|---|-------|--------|
+| S01 | Support files follow the Move suites that reference them | ready |
+| S02 | Target-rule findings and `Untested after fold:` | ready |
+| S03 | Refuse `approve` and `-> move` onto broken target rules | ready |
+| S04 | Write each support file once per target | ready |
+| S05 | `Untested after fold:` in the `Branch Landing` summary | ready |
 
 ## Carry-forward
 - Landing hold (P19 -> P20): the Developer held Branch Landing at P19; offer it again when P20 completes, so P19 and P20 land together.
