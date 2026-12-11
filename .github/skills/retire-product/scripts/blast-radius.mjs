@@ -6,6 +6,16 @@ import { fileURLToPath } from 'node:url';
 import { listExistingSpecs, SLUG_RE } from '../../behavior-spec/scripts/placement.mjs';
 import { BranchStop, candidates, changedPaths, checkHead, folderLines, git } from '../../pull-work/scripts/branch.mjs';
 import { findTagged, TAG_RE } from '../../pull-work/scripts/tracked-docs.mjs';
+import {
+  addFindings,
+  approvalRefusal,
+  fileKind,
+  sortSuite,
+  sortSupportFiles,
+  uniqueDests,
+  untestedAfterFold,
+} from './fold-rules.mjs';
+import { listReferences } from './suite-paths.mjs';
 
 export const USAGE = 'Usage: /retire-product <slug> [into <target>[, <target>...]]';
 
@@ -17,6 +27,9 @@ export class UsageError extends Error {
 }
 
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+// What finalizePlan needs beyond the plan itself, kept off the plan so it stays out of --json.
+const planState = new WeakMap();
 
 function readIfExists(path) {
   return existsSync(path) ? readFileSync(path, 'utf8') : null;
@@ -56,6 +69,7 @@ export function parseArgs(argv) {
   }
 
   let json = false;
+  let approve = false;
   const rawOverrides = [];
   const positionals = [];
 
@@ -63,6 +77,8 @@ export function parseArgs(argv) {
     const arg = argv[i];
     if (arg === '--json') {
       json = true;
+    } else if (arg === '--approve') {
+      approve = true;
     } else if (arg === '--override') {
       if (i + 1 >= argv.length) throw new UsageError();
       rawOverrides.push(argv[++i]);
@@ -93,7 +109,7 @@ export function parseArgs(argv) {
   }
 
   const overrides = rawOverrides.map((expr) => parseOverrideExpr(expr, targets));
-  return { slug, targets, overrides, json };
+  return { slug, targets, overrides, json, approve };
 }
 
 function parsePlanPhases(planText) {
@@ -323,13 +339,13 @@ function computeSuiteDest(target, slug, suitePath, targetTestDirs) {
   return `${dir}/${slug}-${posix.basename(suitePath)}`;
 }
 
-function classifyOraclesAndSuites(slug, targets, requirements, allOracles, trackedFiles, targetTestDirs) {
+// Lists the outgoing Oracle files; finalizePlan decides where each one goes.
+function classifyOraclesAndSuites(slug, allOracles, trackedFiles) {
   const outgoingOracles = allOracles.get(slug) ?? [];
   const otherOracles = [...allOracles.entries()]
     .filter(([p]) => p !== slug)
     .sort((a, b) => byText(a[0], b[0]));
 
-  const reqActionById = new Map(requirements.map((r) => [r.id, r]));
   const locked = [];
   const lockedSet = new Set();
   const suites = [];
@@ -362,42 +378,14 @@ function classifyOraclesAndSuites(slug, targets, requirements, allOracles, track
         continue;
       }
 
-      const content = readIfExists(file) ?? '';
-      const matchedReqIds = [...new Set([...content.matchAll(/\bR(\d+)-\d+\b/g)].map((m) => `R${m[1]}`))];
-      const moveCounts = new Map();
-      for (const reqId of matchedReqIds) {
-        const req = reqActionById.get(reqId);
-        if (req && req.action === 'move' && req.target) {
-          moveCounts.set(req.target, (moveCounts.get(req.target) ?? 0) + 1);
-        }
-      }
-
-      if (moveCounts.size > 0 && targets.length > 0) {
-        let bestTarget = null;
-        let bestCount = -1;
-        for (const t of targets) {
-          const count = moveCounts.get(t) ?? 0;
-          if (count > bestCount && count > 0) {
-            bestCount = count;
-            bestTarget = t;
-          }
-        }
-        suites.push({
-          path: file,
-          oraclePath,
-          action: 'move',
-          target: bestTarget,
-          destPath: computeSuiteDest(bestTarget, slug, file, targetTestDirs),
-        });
-      } else {
-        suites.push({
-          path: file,
-          oraclePath,
-          action: 'drop',
-          target: null,
-          destPath: null,
-        });
-      }
+      suites.push({
+        path: file,
+        oraclePath,
+        kind: fileKind(readIfExists(file) ?? ''),
+        action: 'drop',
+        target: null,
+        destPath: null,
+      });
     }
   }
 
@@ -505,14 +493,7 @@ export function buildPlan({ slug, targets = [] }) {
   );
 
   const requirements = classifyRequirements(slug, targets);
-  const { outgoingOracles, locked, suites } = classifyOraclesAndSuites(
-    slug,
-    targets,
-    requirements,
-    allOracles,
-    trackedFiles,
-    targetTestDirs,
-  );
+  const { outgoingOracles, locked, suites } = classifyOraclesAndSuites(slug, allOracles, trackedFiles);
   const keepDocs = classifyTrackedDocs(slug, targets);
   const unfinishedWork = collectUnfinishedWork(slug);
   const planFileCount = trackedFiles.filter((f) => f.startsWith(`.workflow/plans/${slug}/`)).length;
@@ -524,7 +505,7 @@ export function buildPlan({ slug, targets = [] }) {
     allOracles,
   });
 
-  return {
+  const plan = {
     slug,
     targets,
     branch: `workflow/retire-${slug}`,
@@ -538,11 +519,45 @@ export function buildPlan({ slug, targets = [] }) {
     leftoverReferences,
     _targetTestDirs: Object.fromEntries(targetTestDirs),
   };
+  planState.set(plan, { tracked: new Set(trackedFiles), overridden: new Set(), pinned: new Map() });
+  return finalizePlan(plan, (path) => readIfExists(path) ?? '');
 }
 
-export function applyOverrides(plan, overrides) {
-  if (!overrides || overrides.length === 0) return plan;
-  const targetTestDirs = new Map(Object.entries(plan._targetTestDirs ?? {}));
+// Re-sorts every file from the current requirement actions and path overrides.
+function finalizePlan(plan, readText) {
+  const { tracked, overridden, pinned } = planState.get(plan);
+  const targetTestDirs = new Map(Object.entries(plan._targetTestDirs));
+  const withDest = (entry) => ({
+    ...entry,
+    destPath: entry.action === 'move' ? computeSuiteDest(entry.target, plan.slug, entry.path, targetTestDirs) : null,
+  });
+
+  const suites = plan.suites
+    .filter((s) => s.kind === 'suite')
+    .map((s) => (overridden.has(s.path) ? s : withDest({ ...s, ...sortSuite(readText(s.path), plan) })));
+  const refsOf = (path) =>
+    /\.[cm]?js$/.test(path) ? listReferences(readText(path), { fromPath: path, tracked }).map((r) => r.target) : [];
+  const support = sortSupportFiles({
+    suites,
+    supportPaths: new Map(plan.suites.filter((s) => s.kind === 'support').map((s) => [s.path, s.oraclePath])),
+    targets: plan.targets,
+    refsOf,
+    pinned,
+  });
+  plan.suites = addFindings({
+    entries: uniqueDests([...suites, ...support.map(withDest)], plan.slug),
+    requirements: plan.requirements,
+    specTextOf: (target) => readText(`.workflow/specs/${target}-spec.md`),
+    readText,
+    refsOf,
+  });
+  plan.untested = untestedAfterFold({ requirements: plan.requirements, suites: plan.suites, readText });
+  return plan;
+}
+
+export function applyOverrides(plan, overrides = []) {
+  const targetTestDirs = new Map(Object.entries(plan._targetTestDirs));
+  const { overridden, pinned } = planState.get(plan);
 
   for (const ov of overrides) {
     if (/^R\d+$/.test(ov.item)) {
@@ -557,16 +572,54 @@ export function applyOverrides(plan, overrides) {
       }
       const suite = plan.suites.find((s) => s.path === ov.item);
       if (!suite) throw new UsageError();
+      if (suite.kind === 'support') {
+        if (ov.action === 'keep') throw new UsageError();
+        if (ov.action === 'drop') {
+          pinned.set(suite.path, 'drop');
+        } else {
+          const extra = pinned.get(suite.path);
+          pinned.set(suite.path, new Set([...(extra instanceof Set ? extra : []), ov.target]));
+        }
+        continue;
+      }
+      overridden.add(suite.path);
       suite.action = ov.action;
       suite.target = ov.action === 'move' ? ov.target : null;
       suite.destPath =
         ov.action === 'move' ? computeSuiteDest(ov.target, plan.slug, suite.path, targetTestDirs) : null;
     }
   }
-  return plan;
+  return finalizePlan(plan, (path) => readIfExists(path) ?? '');
+}
+
+// A `-> move <t>` override on a file path is refused when that file's Move entry to <t> breaks <t>'s rules.
+// Each override is checked against the kept overrides before it; a refused one is left out of the returned list.
+export function resolveOverrides(parsed) {
+  const kept = [];
+  const refused = [];
+  for (const ov of parsed.overrides) {
+    const isFileMove = ov.action === 'move' && !/^R\d+$/.test(ov.item);
+    if (!isFileMove) {
+      kept.push(ov);
+      continue;
+    }
+    const plan = applyOverrides(buildPlan(parsed), [...kept, ov]);
+    const entry = plan.suites.find((s) => s.path === ov.item && s.action === 'move' && s.target === ov.target);
+    const findings = (entry?.findings ?? []).filter((f) => !f.startsWith('via '));
+    if (findings.length > 0) {
+      refused.push(`${ov.item} breaks ${ov.target} rules: ${findings.join('; ')}`);
+    } else {
+      kept.push(ov);
+    }
+  }
+  return { overrides: kept, refused };
 }
 
 function droppedOracleEntries(plan) {
+  // A fold names each dropped file, so a lost test is never hidden behind its folder.
+  if (plan.targets.length > 0) {
+    return [...new Set(plan.suites.filter((s) => s.action === 'drop').map((s) => s.path))];
+  }
   const out = [];
   const lockedPaths = new Set(plan.lockedOracles.map((l) => l.path));
   for (const oraclePath of plan.outgoingOracles) {
@@ -602,7 +655,9 @@ export function formatPlan(plan) {
     if (r.action === 'move') moveRows.push(`- ${r.id} - ${r.title} -> ${r.target}`);
   }
   for (const s of plan.suites) {
-    if (s.action === 'move') moveRows.push(`- ${s.path} -> ${s.target} ${s.destPath}`);
+    if (s.action !== 'move') continue;
+    const breaks = s.findings.length > 0 ? ` - breaks: ${s.findings.join('; ')}` : '';
+    moveRows.push(`- ${s.path} -> ${s.target} ${s.destPath}${breaks}`);
   }
   lines.push(...(moveRows.length > 0 ? moveRows : ['- none']));
   lines.push('');
@@ -639,6 +694,11 @@ export function formatPlan(plan) {
   }
   lines.push('');
 
+  lines.push('Untested after fold:');
+  const untestedRows = plan.untested.map((r) => `- ${r.id} - ${r.title} -> ${r.target}`);
+  lines.push(...(untestedRows.length > 0 ? untestedRows : ['- none']));
+  lines.push('');
+
   lines.push('Unfinished work:');
   lines.push(...(plan.unfinishedWork.length > 0 ? plan.unfinishedWork.map((u) => `- ${u}`) : ['- none']));
   lines.push('');
@@ -659,7 +719,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     const parsed = parseArgs(process.argv.slice(2));
     checkPreconditions(parsed);
-    const plan = applyOverrides(buildPlan(parsed), parsed.overrides);
+    const { overrides, refused } = resolveOverrides(parsed);
+    const plan = applyOverrides(buildPlan(parsed), overrides);
+    const refusal = parsed.approve ? approvalRefusal(plan) : null;
+    const lines = [...(refusal ? [refusal] : []), ...refused];
+    if (lines.length > 0) {
+      process.stdout.write(`${lines.join('\n')}\n`);
+      process.exitCode = 3;
+    }
     if (parsed.json) {
       process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
     } else {

@@ -7,6 +7,8 @@ import { SLUG_RE } from '../../behavior-spec/scripts/placement.mjs';
 import { BranchStop, changedPaths, checkHead, folderLines, git } from '../../pull-work/scripts/branch.mjs';
 import { TAG_RE } from '../../pull-work/scripts/tracked-docs.mjs';
 import { applyOverrides, buildPlan, checkPreconditions, UsageError } from './blast-radius.mjs';
+import { approvalRefusal, movesForTarget } from './fold-rules.mjs';
+import { rewriteSuitePaths, SuitePathError } from './suite-paths.mjs';
 
 const USAGE =
   'Usage: node retire-apply.mjs <apply <slug> [into <t1>[, <t2>...]] [--override "<expr>" ...] [--subject "<text>"] | resume <slug>>';
@@ -396,6 +398,25 @@ function updateReconciledTree(target, treeSha) {
   }
 }
 
+function writeMovedSuite(suite, { moves, dropped, tracked, oracles }) {
+  if (!/\.[cm]?js$/.test(suite.path)) {
+    writeFileSync(suite.destPath, readFileSync(suite.path));
+    return;
+  }
+  try {
+    const text = readFileSync(suite.path, 'utf8');
+    const paths = { fromPath: suite.path, toPath: suite.destPath, moves, dropped, tracked, oracles };
+    writeFileSync(suite.destPath, rewriteSuitePaths(text, paths));
+  } catch (e) {
+    if (!(e instanceof SuitePathError)) throw e;
+    const reason = dropped.has(e.target) ? 'is dropped' : 'is a moved folder';
+    throw new RetireStepError(
+      'move-suite-paths',
+      `cannot rewrite ${e.literal} in ${suite.path} line ${e.line}: ${e.target} ${reason}`,
+    );
+  }
+}
+
 function rollback(branchName) {
   git(['reset', '--hard', 'HEAD']);
   git(['clean', '-fd']);
@@ -415,6 +436,8 @@ export function applyRetirement({ slug, targets = [], overrides = [], subject = 
   }
 
   const plan = applyOverrides(buildPlan({ slug, targets }), overrides);
+  const refusal = approvalRefusal(plan);
+  if (refusal) throw new BranchStop([refusal]);
   const commitSubject =
     subject ?? (targets.length === 0 ? `refactor: retire ${slug}` : `refactor: fold ${slug} into ${targets.join(', ')}`);
 
@@ -443,6 +466,24 @@ export function applyRetirement({ slug, targets = [], overrides = [], subject = 
 
     // 2. Move or drop suites (with lock + existence checks)
     const movedByTarget = new Map(targets.map((t) => [t, []]));
+    const lsFiles = git(['ls-files', '-z']);
+    if (lsFiles.status !== 0) {
+      throw new RetireStepError('move-suite-paths', lsFiles.stderr.trim());
+    }
+    const trackedPaths = lsFiles.stdout.split('\0').filter(Boolean);
+    const outgoingPlanPrefix = `.workflow/plans/${slug}/`;
+    const movedSources = new Set(plan.suites.filter((s) => s.action === 'move').map((s) => s.path));
+    const droppedPaths = [
+      ...plan.suites.filter((s) => s.action === 'drop').map((s) => s.path),
+      `.workflow/specs/${slug}-spec.md`,
+      `.workflow/plans/${slug}`,
+      ...trackedPaths.filter((p) => p.startsWith(outgoingPlanPrefix)),
+    ];
+    const suitePaths = {
+      dropped: new Set(droppedPaths.filter((p) => !movedSources.has(p))),
+      tracked: new Set(trackedPaths),
+      oracles: plan.outgoingOracles,
+    };
     for (const suite of plan.suites) {
       if (suite.action === 'move') {
         if (existsSync(suite.destPath)) {
@@ -456,13 +497,14 @@ export function applyRetirement({ slug, targets = [], overrides = [], subject = 
           );
         }
         mkdirSync(dirname(suite.destPath), { recursive: true });
-        writeFileSync(suite.destPath, readFileSync(suite.path));
-        rmSync(suite.path);
+        writeMovedSuite(suite, { ...suitePaths, moves: movesForTarget(plan.suites, suite.target) });
         movedByTarget.get(suite.target)?.push(suite.destPath);
       } else if (suite.action === 'drop') {
         if (existsSync(suite.path)) rmSync(suite.path);
       }
     }
+    // A source goes only after every copy of it, one per target, has been written.
+    for (const path of movedSources) rmSync(path);
 
     // 3. Update target plan Oracle lines for moved suites
     for (const target of targets) {

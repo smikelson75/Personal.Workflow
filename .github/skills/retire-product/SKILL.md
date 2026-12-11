@@ -31,6 +31,12 @@ Ask one question. Offer these choices:
 - A row change, written as `<row> -> move <target>`, `<row> -> keep`, or `<row> -> drop`.
 
 For each row change, rerun `node .github/skills/retire-product/scripts/blast-radius.mjs plan <arguments> --override "<expr>"` with that change as `<expr>`, then reprint the full plan. Ask again after each reprint.
+- Exit 3 on a row change means a `-> move <target>` override was refused because that file breaks the target's rules. Keep the earlier overrides, print its output, and ask again.
+
+On `approve`, run `node .github/skills/retire-product/scripts/blast-radius.mjs plan <arguments> --approve` with the approved overrides as `--override "<expr>"` for each row change.
+
+- Exit 0: continue to `## Apply`.
+- Exit 3: print its output and ask again. An `Approval refused:` line means Move rows break target rules; the other lines name each refused `-> move` override. Keep the earlier overrides.
 
 Rules:
 

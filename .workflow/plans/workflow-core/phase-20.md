@@ -1,0 +1,619 @@
+# P20 - `/retire-product` support files and target-rule check
+
+- **Outcome:** `/retire-product`'s blast-radius plan moves each support file with the Move suites that reference it (one row per target), flags every moved file that breaks its target's script-checkable rules, lists moved `R#`s left with no scenarios under `Untested after fold:`, refuses `approve` and `-> move` onto broken rules, writes a multi-target support file once per target, and shows `Untested after fold:` in the `Branch Landing` summary.
+- **Covers:** R141 (support files, target-rule check, `Untested after fold:`, approval and move refusals), R142 (support files per target), R143 (`Untested after fold:` brief line)
+- **Invariants:**
+  - `C` = `.github/tools/workflow-core`; `B` = `.github/skills/retire-product/scripts/blast-radius.mjs`; `A` = `.github/skills/retire-product/scripts/retire-apply.mjs`; `L` = `.github/skills/retire-product/scripts/retire-land.mjs`; `P` = `.github/skills/retire-product/scripts/suite-paths.mjs`; `F` = `.github/skills/retire-product/scripts/fold-rules.mjs`. ES modules (`.mjs`), zero runtime dependencies, Node built-ins only; run from the Project Repo root.
+  - Scripts import sibling helpers via relative paths so they resolve identically in copy and Home layouts.
+  - `F` is pure: no `node:fs`, `node:child_process`, or git; callers pass file text through a `readText(path)` callback. All new decision logic lives in `F` so `tests/unit/fold-rules.test.mjs` covers it.
+  - No file under `.github/skills/` (outside `.github/skills/retire-product/`), `.github/agents/*.agent.md`, or `.github/user-interaction.md` contains the literal substrings `retire-product` or `Retire Product`. No file under `.github/` spells a mutation tool name or the literal Project Repo agent-instructions file name: `F`'s R126 word list and every test build those words from parts (for example `'stry' + 'ker'`).
+  - Every plan run stays read-only: before `apply`, 0 files change, no branch is created, and `HEAD` does not move.
+- **Harness:**
+  - run: `node --test --test-reporter=tap --test-name-pattern="<regex of IDs>" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R141-09]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+  - git fixtures: temp repos from `C/support/harness.mjs` `tempRepo()` (`git init -b main`) with local `user.name` / `user.email`; scripts run with `repo.run(<script>, args)`; fold fixtures copy the `setupFoldRepo` shape of `C/tests/acceptance/p19-s07.test.mjs:20` (`glossary-alignment`, `Oracle` `tests/ga`, into `workflow-core`, `Oracle` `.github/tools/workflow-core/tests` with an `acceptance/` folder; a second target `workflow-check` has `Oracle` `tests/wc` when a scenario needs two targets).
+- **Not expressible:**
+  - R141 "With 0 `breaks:` findings, approval still costs exactly 1 question": a count of questions the skill asks; covered only by `R141-25`'s marker that `## Approval` runs `--approve` once per answer.
+- **Gate:**
+  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"`
+  - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-20.md R141-09 R141-10 R141-11 R141-12 R141-13 R141-14 R141-15 R141-16 R141-17 R141-18 R141-19 R141-20 R141-21 R141-22 R141-23 R141-24 R141-25 R142-22 R142-23 R143-10 R143-11 R142-24 R143-12 R143-13`
+  - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - Support files follow the Move suites that reference them
+
+- **Kind:** build
+- **Goal:** The plan splits outgoing `Oracle` files into suites (1 or more scenario IDs) and support files (0), and moves each support file to every target its referencing Move suites go to, one Move row per target, or drops it when no Move suite reaches it.
+- **Depends on:** none
+- **Tier:** senior - new pure module and a plan data shape that S02-S05 build on
+- **Review:** required - test literal in product code
+- **Scenarios:**
+  - R141-09: Given `tests/ga/support/helper.mjs` (no scenario ID) imported by `tests/ga/p01-s01.test.mjs` (holds `R31-01`, Move to `workflow-core`) and by `tests/ga/p02-s01.test.mjs` (holds `R35-01`; run with `--override "R35 -> drop"`), when `blast-radius.mjs plan glossary-alignment into workflow-core` runs, then `Move:` has `- tests/ga/support/helper.mjs -> workflow-core .github/tools/workflow-core/tests/acceptance/glossary-alignment-helper.mjs` and `Drop:` lists `tests/ga/p02-s01.test.mjs`.
+  - R141-10: Given that fixture plus `tests/ga/p03-s01.test.mjs` (holds `R31-02`, imports nothing), when the plan runs with `--override "R35 -> drop" --override "tests/ga/p01-s01.test.mjs -> drop"`, then `Move:` has no `helper.mjs` row and `Drop:` lists `tests/ga/support/helper.mjs`.
+  - R141-11: Given `tests/ga/a.test.mjs` (holds `R31-01`) and `tests/ga/b.test.mjs` (holds `R32-01`) both import `./helper.mjs`, when `plan glossary-alignment into workflow-core, workflow-check --override "R32 -> move workflow-check"` runs, then `Move:` has exactly 2 `tests/ga/helper.mjs` rows, `-> workflow-core .github/tools/workflow-core/tests/acceptance/glossary-alignment-helper.mjs` and `-> workflow-check tests/wc/glossary-alignment-helper.mjs`.
+  - R141-12: Given a Move suite imports `./a.mjs`, which imports `./b.mjs`, and neither holds a scenario ID, when the plan runs, then both `tests/ga/a.mjs` and `tests/ga/b.mjs` have Move rows to `workflow-core`.
+  - R141-13: Given `tests/ga/unused.mjs` (no scenario ID) referenced by no suite, beside a Move suite, when the plan runs, then `Drop:` lists `tests/ga/unused.mjs` and `Move:` has no row for it.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p20-s01.test.mjs`
+- **Files:** create `.github/skills/retire-product/scripts/fold-rules.mjs`; edit `.github/skills/retire-product/scripts/blast-radius.mjs`; edit `.github/skills/retire-product/scripts/suite-paths.mjs`; create `tests/unit/fold-rules.test.mjs`
+- **Patterns:**
+  - `.github/skills/retire-product/scripts/blast-radius.mjs:326 - classifyOraclesAndSuites, where files are sorted today`
+  - `.github/skills/retire-product/scripts/blast-radius.mjs:543 - applyOverrides`
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:87 - findReferences and the resolve logic in rewriteSuitePaths`
+  - `tests/unit/suite-paths.test.mjs:1 - unit-test layout under node:test`
+- **Decisions:**
+  - `P` adds `export function listReferences(text, { fromPath, tracked })` returning `[{ target, line }]`: every reference `findReferences(tokenize(text))` finds whose resolved file (same resolution as `rewriteSuitePaths`, including `resolveCjsFile`) is in `tracked`; `line` is 1-based. `rewriteSuitePaths` is unchanged in behavior.
+  - Every `plan.suites` entry gains `kind: 'suite' | 'support'`. A file is a suite when its text matches `/\bR\d+-\d+\b/`; otherwise support. Suite sorting is unchanged.
+  - A support file has one entry per target it moves to: `{ path, oraclePath, kind: 'support', action: 'move', target, destPath }` with `destPath` from the existing `computeSuiteDest`; or one entry `{ ..., action: 'drop', target: null, destPath: null }`. Entries keep `plan.suites` order: suites first in their current order, then support files by path, then by target in `plan.targets` order.
+  - `F` exports `sortSupportFiles({ suites, supportPaths, targets, refsOf, pinned })`: `refsOf(path)` returns referenced repo paths (only `.mjs`, `.js`, `.cjs` files have references; others return `[]`); `pinned` is a `Map` path -> `'drop'` or a `Set` of extra targets. A support file's targets are the targets of every Move suite that reaches it directly or through other support files (breadth-first, each file once), plus its pinned extra targets, in `targets` order; `pinned` `'drop'` or no targets -> one drop entry. Returns the support entries without `destPath` (`B` adds it).
+  - `B`'s `buildPlan` and `applyOverrides` both end by calling one internal `finalizePlan(plan, readText)` that recomputes support entries; `applyOverrides` applies `R#` and suite overrides first.
+  - Suites follow their `R#`s after overrides: `finalizePlan` re-sorts every suite with no path override by the existing rule (Move to the target with the most Move `R#`s among its scenarios, ties to the first listed target; otherwise drop) using the requirements' current actions, so `R35 -> drop` drops an R35-only suite and `R32 -> move workflow-check` moves an R32-only suite to `workflow-check`. A path override on a suite always wins. An override on a support path sets `pinned`: `-> drop` pins drop, `-> move <t>` adds `t`, `-> keep` throws `UsageError`.
+  - `B` keeps the private `_targetTestDirs` and adds no other field to `--json` output besides `kind`.
+- **Do not:** edit `.github/tools/workflow-core/tests/**` or any test file outside `Files`; edit `A` or `L`; add target-rule findings or `Untested after fold:` (S02); add dependencies.
+- **Done when:** `node --test --test-reporter=tap {regression-exclude} ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R141-09, R141-10, R141-11, R141-12, R141-13; 5 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; an existing `[R141-*]`, `[R142-*]`, or `[R143-*]` test fails; the same failure after 3 attempts
+
+## S02 - Target-rule findings and `Untested after fold:`
+
+- **Kind:** build
+- **Goal:** Every printed or reprinted plan checks each Move suite and support file against its target's `R139`, `R126`, and `scenario` rules, appends ` - breaks: <finding>; ...` to broken rows (with `via <support path>` on suites that reference a broken support file), and prints `Untested after fold:`.
+- **Depends on:** S01, S07
+- **Tier:** senior - rule evaluation across files with exact output formats
+- **Review:** required - test literal in product code
+- **Scenarios:**
+  - R141-14: Given Move suite `tests/ga/p01-s01.test.mjs` holds the only `R29` and `R30` scenarios and `'docs/walkthrough-node.md'` on line 153, when `plan glossary-alignment into workflow-core` runs, then its Move row ends ` - breaks: R139 docs/walkthrough-node.md line 153` and `Untested after fold:` is followed by `- none`.
+  - R141-15: Given a Move suite holding `"docs"` on line 3, `'packages/x/README.md'` on line 5, and `'docs'` again on line 9, when the plan runs, then its row ends ` - breaks: R139 docs line 3, 9; R139 packages/x/README.md line 5`.
+  - R141-16: Given a Move suite whose new path is under `.github/tools/workflow-core/tests/acceptance/` and whose line 40 contains the R126 word for StrykerJS written capitalized, when the plan runs, then its row ends ` - breaks: R126 <that word as written> line 40`; given the same suite moving to `workflow-check` (`Oracle` `tests/wc`), then its row has no `breaks:`.
+  - R141-17: Given a Move suite holding `R31-01` (Move to `workflow-core`) and `R35-02` on line 60, run with `--override "R35 -> drop"`, when the plan runs, then the suite stays a Move row ending ` - breaks: scenario R35-02 (drop) line 60`.
+  - R141-18: Given a suite moving to `workflow-core` holding `R31-01`, `R32-01` on line 7 (`R32 -> move workflow-check`), `R99-01` on line 8 (no `R99` in the outgoing or target spec), and `R13-01` (`R13` already in `workflow-core-spec.md`), when `plan ... into workflow-core, workflow-check --override "R32 -> move workflow-check"` runs, then the row ends ` - breaks: scenario R32-01 (moves to workflow-check) line 7; scenario R99-01 (unknown) line 8` and names no `R13-01`.
+  - R141-19: Given Move support file `tests/ga/support/helper.mjs` holds `'README.md'` on line 2 and Move suite `tests/ga/p01-s01.test.mjs` imports it, when the plan runs, then the helper row ends ` - breaks: R139 README.md line 2` and the suite row ends ` - breaks: via tests/ga/support/helper.mjs`.
+  - R141-20: Given the R141-14 fixture, when the plan runs with `--override "tests/ga/p01-s01.test.mjs -> drop"`, then the suite is under `Drop:`, no row has `breaks:`, and `Untested after fold:` lists `- R29 - <R29 title> -> workflow-core` and `- R30 - <R30 title> -> workflow-core`, after `Drop:` and before `Unfinished work:`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p20-s02.test.mjs`
+- **Files:** edit `.github/skills/retire-product/scripts/fold-rules.mjs`; edit `.github/skills/retire-product/scripts/blast-radius.mjs`; edit `tests/unit/fold-rules.test.mjs`
+- **Patterns:**
+  - `.github/skills/retire-product/scripts/blast-radius.mjs:589 - formatPlan group order and row format`
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:15 - TOKEN_RE string alternative, reused for quoted strings`
+  - `.github/skills/retire-product/scripts/blast-radius.mjs:578 - droppedOracleEntries, the folder collapse`
+- **Decisions:**
+  - `F` exports `checkTargetRules({ entry, text, targetRids, outgoingRids, moveTargetOf })` returning findings `[{ rule, evidence, lines }]`: `targetRids` is the `Set` of `R<n>` headings (`/^### (R\d+)\b/gm`) in the target spec plus every Move `R#` to that entry's target; `outgoingRids` the outgoing spec's `R#`s; `moveTargetOf(rid)` the Move target or `null`.
+  - Quoted strings: every `'...'` or `"..."` match of `/'(?:\\.|[^'\\\r\n])*'|"(?:\\.|[^"\\\r\n])*"/g` per line, in every file kind. `R139` when the unquoted value is `docs`, starts with `docs/`, is `README.md`, or ends with `/README.md`; evidence is the value.
+  - `R126`: only when `entry.destPath` starts with `.github/`; matches `/stryker|gremlins|cargo-mutants/gi` (built from parts in source), evidence is the word as written.
+  - `scenario` (suites only): each `R<n>-<nn>` whose `R<n>` is not in `targetRids`: `(drop)` when `R<n>` is an outgoing `R#` that drops, `(moves to <t>)` when it moves to another target, else `(unknown)`.
+  - One finding per `(rule, evidence)`, lines ascending and unique, joined `, `; findings ordered by first line, then rule (`R139`, `R126`, `scenario`); text `<rule> <evidence> line <a>[, <b>...]`. Then one `via <support path>` per broken Move support file the suite reaches (direct or transitive, same target), by path, after line findings.
+  - `F` exports `untestedAfterFold({ requirements, suites, readText })`: each Move `R#` with 0 matches of `\bR<n>-\d+\b` in Move entries to its target; requirement order.
+  - `finalizePlan` stores `entry.findings` on every Move entry and `plan.untested`; `formatPlan` appends ` - breaks: ` + findings joined `; ` and prints `Untested after fold:` (`- R<n> - <title> -> <target>` rows or `- none`) after `Drop:`, then a blank line.
+  - `Drop:` rows for outgoing `Oracle` files: with 1 or more targets, `droppedOracleEntries` lists every dropped suite and support file path (in `plan.suites` order, each path once) and never the `Oracle` folder; with 0 targets it keeps today's behavior (a fully dropped `Oracle` with no locked child prints as its folder, as locked `[R141-02]` reads `- tests/calc`).
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit `A`, `L`, or `P`; check at apply time; add dependencies.
+- **Done when:** `node --test --test-reporter=tap {regression-exclude} ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R141-14, R141-15, R141-16, R141-17, R141-18, R141-19, R141-20; 7 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; an existing `[R141-*]`, `[R142-*]`, or `[R143-*]` test fails; the same failure after 3 attempts
+
+## S03 - Refuse `approve` and `-> move` onto broken target rules
+
+- **Kind:** build
+- **Goal:** `blast-radius.mjs plan ... --approve` and `retire-apply.mjs apply` refuse while any Move row has a `breaks:` finding, a `-> move <target>` override onto a target whose rules that file breaks is refused and left out of the plan, and `/retire-product`'s `## Approval` runs both checks.
+- **Depends on:** S02, S07, S08
+- **Tier:** junior - fixed messages and exit codes over S02's findings, following the existing CLI shape
+- **Review:** required - test literal in product code
+- **Scenarios:**
+  - R141-21: Given the R141-14 fixture, when `plan glossary-alignment into workflow-core --approve` runs, then it exits 3, stdout's first line is `Approval refused: 1 Move rows break target rules; change each to -> drop, or cancel.`, the plan follows, and `git status --porcelain`, `HEAD`, and `git branch --list` are unchanged (failure).
+  - R141-22: Given that fixture, when the plan runs with `--override "tests/ga/p01-s01.test.mjs -> drop" --approve`, then it exits 0 and prints the plan with no `Approval refused` line.
+  - R141-23: Given that fixture, when the plan runs with `--override "tests/ga/p01-s01.test.mjs -> drop" --override "tests/ga/p01-s01.test.mjs -> move workflow-core"`, then it exits 3, prints `tests/ga/p01-s01.test.mjs breaks workflow-core rules: R139 docs/walkthrough-node.md line 153`, and the plan that follows lists the suite under `Drop:` (failure).
+  - R141-24: Given that fixture, when `retire-apply.mjs apply glossary-alignment into workflow-core` runs, then it exits 3 printing `Approval refused: 1 Move rows break target rules; change each to -> drop, or cancel.`, no `workflow/retire-glossary-alignment` branch exists, and `HEAD` is on unchanged clean `main` (failure).
+  - R141-25: Given `.github/skills/retire-product/SKILL.md`, when its `## Approval` section is read, then it holds the command `node .github/skills/retire-product/scripts/blast-radius.mjs plan <arguments> --approve` and the line `Approval refused:`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p20-s03.test.mjs`
+- **Files:** edit `.github/skills/retire-product/scripts/fold-rules.mjs`; edit `.github/skills/retire-product/scripts/blast-radius.mjs`; edit `.github/skills/retire-product/scripts/retire-apply.mjs`; edit `.github/skills/retire-product/SKILL.md`; edit `tests/unit/fold-rules.test.mjs`
+- **Patterns:**
+  - `.github/skills/retire-product/scripts/blast-radius.mjs:650 - CLI main block and exit codes`
+  - `.github/skills/retire-product/scripts/retire-apply.mjs:437 - apply builds the plan before cutting the branch`
+- **Decisions:**
+  - `F` exports `approvalRefusal(plan)`: `null`, or `Approval refused: <n> Move rows break target rules; change each to -> drop, or cancel.` where `<n>` counts Move entries with 1 or more findings.
+  - `B`'s `parseArgs` accepts `--approve` (boolean, `parsed.approve`). Refused moves: for each `-> move <t>` override on a file path in order, `B` applies the overrides up to it; when that file's Move entry to `t` then has findings, the override is removed and the line `<path> breaks <t> rules: <findings joined "; ">` is printed (findings without `via`). The plan prints from the remaining overrides. Any refused move, or `--approve` with a refusal, exits 3; the refusal and refused-move lines print before the plan; otherwise exit 0.
+  - `A`'s `apply` calls `approvalRefusal` on the plan before `git switch -c` and on a refusal prints it and exits 3 with no change.
+  - `SKILL.md` `## Approval`: on `approve`, run `node .github/skills/retire-product/scripts/blast-radius.mjs plan <arguments> --approve` with the approved overrides; exit 3 prints its output and asks again; exit 0 continues to `## Apply`. On a row change exit 3, keep the earlier overrides, print its output, and ask again.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit `L`; add a stop code other than exit 3; add dependencies.
+- **Done when:** `node --test --test-reporter=tap {regression-exclude} ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R141-21, R141-22, R141-23, R141-24, R141-25; 5 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; an existing `[R141-*]`, `[R142-*]`, or `[R143-*]` test fails; the same failure after 3 attempts
+
+## S04 - Write each support file once per target
+
+- **Kind:** build
+- **Goal:** `apply` writes a support file with 2 or more Move rows into every target, and each moved file's references reach the copy in its own target.
+- **Depends on:** S03
+- **Tier:** senior - destructive file moves inside the retirement rollback
+- **Review:** required - test literal in product code
+- **Scenarios:**
+  - R142-22: Given an approved fold of `glossary-alignment` into `workflow-core, workflow-check` (`--override "R32 -> move workflow-check"`) where `tests/ga/a.test.mjs` (`R31-01`) and `tests/ga/b.test.mjs` (`R32-01`) import `./helper.mjs`, when `apply` runs, then it exits 0; `.github/tools/workflow-core/tests/acceptance/glossary-alignment-helper.mjs` and `tests/wc/glossary-alignment-helper.mjs` both exist; `tests/ga/helper.mjs` is gone; the moved `a` imports `'./glossary-alignment-helper.mjs'` and `node --test` passes on each moved suite.
+  - R142-23: Given an approved fold where Move suite `tests/ga/s01.test.mjs` imports `./a.mjs` and `tests/ga/a.mjs` imports `./b.mjs` (neither holds a scenario ID), when `apply` runs, then the moved `glossary-alignment-a.mjs` imports `'./glossary-alignment-b.mjs'` and `node --test` on the moved suite passes.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p20-s04.test.mjs`
+- **Files:** edit `.github/skills/retire-product/scripts/retire-apply.mjs`; edit `.github/skills/retire-product/scripts/fold-rules.mjs`; edit `tests/unit/fold-rules.test.mjs`
+- **Patterns:**
+  - `.github/skills/retire-product/scripts/retire-apply.mjs:466 - step 2 suite loop and suitePaths`
+  - `.github/skills/retire-product/scripts/retire-apply.mjs:400 - writeMovedSuite`
+- **Decisions:**
+  - `F` exports `movesForTarget(suites, target)`: a `Map` path -> `destPath` of Move entries to `target`, plus, for a path with no Move entry to `target`, its first Move entry's `destPath` in `suites` order.
+  - `A` passes `moves: movesForTarget(plan.suites, suite.target)` to `writeMovedSuite` per entry, keeps the existing destination-exists and lock checks per entry, and deletes each moved source path once, after every Move entry is written.
+  - `dropped` holds only paths with a drop entry; a path with any Move entry is never in `dropped`.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit `B`, `L`, or `P`; change commit subjects or rollback; add dependencies.
+- **Done when:** `node --test --test-reporter=tap {regression-exclude} ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R142-22, R142-23; 2 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; an existing `[R142-*]` or `[R143-*]` test fails; the same failure after 3 attempts
+
+## S05 - `Untested after fold:` in the `Branch Landing` summary
+
+- **Kind:** build
+- **Goal:** `retire-land.mjs verify` prints `- Untested after fold: R<n>, ...` or `- Untested after fold: none` in the landing summary.
+- **Depends on:** S04
+- **Tier:** junior - one summary line from a pinned pure helper
+- **Review:** required - test literal in product code
+- **Scenarios:**
+  - R143-10: Given a committed fold of `glossary-alignment` into `workflow-core` applied with `--override "tests/ga/p01-s01.test.mjs -> drop"`, where that suite held the only `R29` and `R30` scenarios, when `retire-land.mjs verify glossary-alignment into workflow-core` passes, then stdout holds `- Untested after fold: R29, R30`.
+  - R143-11: Given a committed `/retire-product calc-repl-walkthroughs` with no target, when `verify calc-repl-walkthroughs` passes, then stdout holds `- Untested after fold: none`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p20-s05.test.mjs`
+- **Files:** edit `.github/skills/retire-product/scripts/retire-land.mjs`; edit `.github/skills/retire-product/scripts/fold-rules.mjs`; edit `tests/unit/fold-rules.test.mjs`
+- **Patterns:**
+  - `.github/skills/retire-product/scripts/retire-land.mjs:362 - verify summary lines`
+- **Decisions:**
+  - `F` exports `untestedFromFold({ baseSpec, headSpec, addedTexts })`: `R#`s with a `### R<n>` heading in `headSpec` and not in `baseSpec`, with 0 matches of `\bR<n>-\d+\b` across `addedTexts`; ascending numeric order.
+  - `L` computes, per target in argument order: `baseSpec` = `git show <base>:.workflow/specs/<t>-spec.md` with `base` = `git merge-base main HEAD`; `headSpec` from `HEAD`; `addedTexts` = texts at `HEAD` of `git diff --name-only --diff-filter=A <base> HEAD` paths under the target `Plan`'s `Oracle:` paths at `HEAD`. Results concatenate across targets; 0 targets -> `none`.
+  - The line `- Untested after fold: <R#s joined ", " | none>` goes directly after the `- Counts:` line.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit `A`, `B`, or `P`; block landing on untested `R#`s; add dependencies.
+- **Done when:** `node --test --test-reporter=tap {regression-exclude} ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R143-10, R143-11; 2 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; an existing `[R143-*]` test fails; the same failure after 3 attempts
+
+## S06 - Build the walkthrough path from parts in the P20 suites
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** `p20-s02.test.mjs` and `p20-s03.test.mjs` no longer spell the literal `docs/walkthrough-` on any line, so locked `[R100-10]` passes, while every fixture text and expected output stays the same at runtime.
+- **Depends on:** none
+- **Tier:** main - test diff only, approved at Phase Review
+- **Review:** none
+- **Restores:** R100-10 (P13 S03) - gate finding: the locked P20 suites spell `docs/walkthrough-` on `p20-s02.test.mjs` lines 107, 119 and `p20-s03.test.mjs` lines 21, 30, 143, 176
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p20-s02.test.mjs`, `.github/tools/workflow-core/tests/acceptance/p20-s03.test.mjs`
+- **Files:** edit `.github/tools/workflow-core/tests/acceptance/p20-s02.test.mjs`; edit `.github/tools/workflow-core/tests/acceptance/p20-s03.test.mjs`
+- **Decisions:**
+  - Each file declares `const WALK_DOC = 'docs/' + 'walkthrough-node.md';` once, and every line that spelled `docs/walkthrough-node.md` uses `${WALK_DOC}` in a template literal instead; the comment at `p20-s03.test.mjs:21` names `WALK_DOC`.
+  - The fixture line 153 text, every expected string, exit code, and scenario stay the same at runtime.
+- **Do not:** change any other line, fixture, exit code, or assertion.
+- **Done when:** the diff is approved at Phase Review.
+
+## S07 - Fix the R141-16 fixture and the R141-23 Drop reader
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** Locked `[R141-16]` and `[R141-23]` assert what spec R141 says: a suite moved to `workflow-check` with its `R29` also moved there has no `breaks:`, and the Drop reader returns every `Drop:` row.
+- **Depends on:** none
+- **Tier:** main - test diff only, approved at Phase Review
+- **Review:** none
+- **Restores:** R141-16 (P20 S02) - its second half moved only the suite to `workflow-check` while `R29` sorts to `workflow-core`, so the spec's `scenario` rule rightly flags `R29-01 (moves to workflow-core)`; R141-23 (P20 S03) - `dropSection` used `$` under the `m` flag, so it returned only the first `Drop:` row
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p20-s02.test.mjs`, `.github/tools/workflow-core/tests/acceptance/p20-s03.test.mjs`
+- **Files:** edit `.github/tools/workflow-core/tests/acceptance/p20-s02.test.mjs`; edit `.github/tools/workflow-core/tests/acceptance/p20-s03.test.mjs`
+- **Decisions:**
+  - `[R141-16]`'s `workflow-check` run adds `'--override', 'R29 -> move workflow-check'` before the existing suite override; the expected row and the no-`breaks:` check are unchanged.
+  - `dropSection` in `p20-s03.test.mjs` matches `/^Drop:\n([\s\S]*?)(?:\n\n|(?![\s\S]))/m`, so it ends at the first blank line or the end of stdout.
+- **Do not:** change any other line, fixture, exit code, or assertion.
+- **Done when:** the diff is approved at Phase Review.
+
+## S08 - Give the R141-04 suite a scenario its move target owns
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** Locked `[R141-04]` moves a suite that breaks no target rule, so S03's refused-move check leaves its `-> move other-prod` override in place and the test's exit 0, `Move:`, and `Drop:` assertions hold as spec R141 says.
+- **Depends on:** none
+- **Tier:** main - test diff only, approved at Phase Review
+- **Review:** none
+- **Restores:** R141-04 (P16 S01) - its suite `tests/ga/s01.test.mjs` holds only `R32-01` and `R33-01`, both Drop after `R32 -> drop`, so R141's `scenario` rule makes `-> move other-prod` a refused move (exit 3, suite under `Drop:`), as `[R141-23]` requires; it passed only because nothing refused a move before S03
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p16-s01.test.mjs`
+- **Files:** edit `.github/tools/workflow-core/tests/acceptance/p16-s01.test.mjs`
+- **Decisions:**
+  - Inside `[R141-04]` only, right after `setupFoldRepo()`, the test rewrites `tests/ga/s01.test.mjs` to `test('[R50-01] a', () => {});` and commits it, so the suite holds only a scenario of `other-prod`'s spec.
+  - `setupFoldRepo`, every other test, and every `[R141-04]` argument, exit code, and assertion stay the same.
+- **Do not:** change any other line, fixture, exit code, or assertion.
+- **Done when:** the diff is approved at Phase Review.
+
+## S09 - Kill P20 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `b79a9e6b2e5adee2aac84a7915fabd602f66d763`
+- **Targets:**
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:111:ConditionalExpression#2` - `.github/skills/retire-product/scripts/fold-rules.mjs:111` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:111:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:111` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:111:EqualityOperator` - `.github/skills/retire-product/scripts/fold-rules.mjs:111` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:111:OptionalChaining` - `.github/skills/retire-product/scripts/fold-rules.mjs:111` OptionalChaining (no-coverage)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:111:StringLiteral` - `.github/skills/retire-product/scripts/fold-rules.mjs:111` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:3:Regex#2` - `.github/skills/retire-product/scripts/fold-rules.mjs:3` Regex (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:49:EqualityOperator` - `.github/skills/retire-product/scripts/fold-rules.mjs:49` EqualityOperator (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:61:StringLiteral#2` - `.github/skills/retire-product/scripts/fold-rules.mjs:61` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:61:StringLiteral` - `.github/skills/retire-product/scripts/fold-rules.mjs:61` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:62:Regex` - `.github/skills/retire-product/scripts/fold-rules.mjs:62` Regex (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:62:Regex#3` - `.github/skills/retire-product/scripts/fold-rules.mjs:62` Regex (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:62:Regex#2` - `.github/skills/retire-product/scripts/fold-rules.mjs:62` Regex (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:63:ArrayDeclaration` - `.github/skills/retire-product/scripts/fold-rules.mjs:63` ArrayDeclaration (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:63:StringLiteral` - `.github/skills/retire-product/scripts/fold-rules.mjs:63` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:101` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArrowFunction` - `.github/skills/retire-product/scripts/fold-rules.mjs:101` ArrowFunction (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:100:MethodExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:100` MethodExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ConditionalExpression#2` - `.github/skills/retire-product/scripts/fold-rules.mjs:101` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArithmeticOperator` - `.github/skills/retire-product/scripts/fold-rules.mjs:101` ArithmeticOperator (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArithmeticOperator#2` - `.github/skills/retire-product/scripts/fold-rules.mjs:101` ArithmeticOperator (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:105:StringLiteral#2` - `.github/skills/retire-product/scripts/fold-rules.mjs:105` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:109:ArrayDeclaration` - `.github/skills/retire-product/scripts/fold-rules.mjs:109` ArrayDeclaration (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:111:ArrowFunction` - `.github/skills/retire-product/scripts/fold-rules.mjs:111` ArrowFunction (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:114:ArrayDeclaration` - `.github/skills/retire-product/scripts/fold-rules.mjs:114` ArrayDeclaration (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:114:ArrowFunction` - `.github/skills/retire-product/scripts/fold-rules.mjs:114` ArrowFunction (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:115:MethodExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:115` MethodExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:115:LogicalOperator` - `.github/skills/retire-product/scripts/fold-rules.mjs:115` LogicalOperator (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:115:ConditionalExpression#3` - `.github/skills/retire-product/scripts/fold-rules.mjs:115` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:115:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:115` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:115:ConditionalExpression#4` - `.github/skills/retire-product/scripts/fold-rules.mjs:115` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:130:MethodExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:130` MethodExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:130:ConditionalExpression#2` - `.github/skills/retire-product/scripts/fold-rules.mjs:130` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:132:OptionalChaining` - `.github/skills/retire-product/scripts/fold-rules.mjs:132` OptionalChaining (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:136:MethodExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:136` MethodExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:136:ConditionalExpression#3` - `.github/skills/retire-product/scripts/fold-rules.mjs:136` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:136:LogicalOperator` - `.github/skills/retire-product/scripts/fold-rules.mjs:136` LogicalOperator (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:136:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:136` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:137:MethodExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:137` MethodExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:146:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:146` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:153:Regex` - `.github/skills/retire-product/scripts/fold-rules.mjs:153` Regex (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:153:StringLiteral` - `.github/skills/retire-product/scripts/fold-rules.mjs:153` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:169:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:169` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:169:OptionalChaining` - `.github/skills/retire-product/scripts/fold-rules.mjs:169` OptionalChaining (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:178:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:178` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:184:StringLiteral` - `.github/skills/retire-product/scripts/fold-rules.mjs:184` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25` - `.github/skills/retire-product/scripts/suite-paths.mjs:16` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14` - `.github/skills/retire-product/scripts/suite-paths.mjs:16` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression` - `.github/skills/retire-product/scripts/suite-paths.mjs:26` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:45` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:52` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` LogicalOperator (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:64` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:67` StringLiteral (survived)
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:63:ArrayDeclaration` - new Map keys are inserted by first line and then R139, R126, scenario, so a stable sort on lines[0] alone gives the same order.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:63:StringLiteral` - indexOf('R139') becomes -1, which still ranks before 1 and 2.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:100:MethodExpression` - Map insertion order already equals the sorted order.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArrowFunction` - an undefined result counts as 0, so the already sorted list is unchanged.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ConditionalExpression` - a constant comparator keeps the already sorted order under Node's stable sort.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ConditionalExpression#2` - a constant comparator keeps the already sorted order under Node's stable sort.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArithmeticOperator` - the line sum is always positive, which keeps the already sorted order in V8.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArithmeticOperator#2` - on equal lines the index sum is 0 or positive, which keeps the order.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:111:OptionalChaining` - moveTargetOf is a closure called only for rids in byId.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:153:StringLiteral` - neither fallback string has a level-three heading.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14` - whitespace is always taken by the first alternative, so `[\S\S]` never meets it.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25` - one-at-a-time whitespace pushes no token and leaves the same state at the next non-space position.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression` - no string, regex or terminated template value equals a keyword, and no slash can follow an unterminated template.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral` - the type is only compared with 'punct', 'word' and 'string'.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression` - REGEX_RE matches neither a non-slash position nor `//`.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2` - REGEX_RE matches neither a non-slash position nor `//`.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5` - REGEX_RE cannot match `//`.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator` - `/*` stays excluded and REGEX_RE rejects every newly admitted position.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2` - REGEX_RE cannot match `//`.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral` - no code reads the 'regex' type as distinct from any other non-punct, non-word, non-string type.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral` - a template token is always pushed next (TEMPLATE_RE can match empty), so this type is never read.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral` - a template token is always pushed next, so this type is never read.
+- **Verdict:** reject
+- **Claims:**
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:111:ConditionalExpression#2` - non-move requirements have target null, so returning `.target` still reads as "drop".
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:111:OptionalChaining` - moveTargetOf is called only for R#s in outgoingRids, which are the keys of byId.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:63:ArrayDeclaration` - findings are already inserted in (first line, R139, R126, scenario) order, so the sort never reorders them.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:63:StringLiteral` - indexOf gives R139 -1, which still ranks it first.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:100:MethodExpression` - Map insertion order already equals the sorted order.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ConditionalExpression` - a comparator that returns 0 leaves the already sorted list unchanged.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ConditionalExpression#2` - a comparator that always says "later goes after" leaves the already sorted list unchanged.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArrowFunction` - an undefined comparator result counts as 0, so the sorted list is unchanged.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArithmeticOperator` - the sum of line numbers is positive, which keeps the already sorted input order.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArithmeticOperator#2` - the sum of rule indexes is 0 or positive, which keeps the already sorted input order.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:115:ConditionalExpression` - only Move requirements have a non-null target, so the target comparison alone selects the same set.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:146:ConditionalExpression` - only Move entries have a target string, so the target comparison alone selects the same entries.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:153:StringLiteral` - the substitute fallback text has no `###` heading, so it yields the same empty set.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:169:ConditionalExpression` - addFindings strips findings from every non-Move entry, so they are never counted.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:178:ConditionalExpression` - a dropped suite only adds a null target to `wanted`, and only listed targets are read from it.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14` - whitespace is always consumed by the first alternative, so `[\S\S]` sees the same characters.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25` - matching whitespace one character at a time skips the same trivia.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression` - only a word token's value can equal a keyword where a slash can follow it.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral` - no code tests for the 'template' type.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression` - REGEX_RE cannot match at a position that is not `/`.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2` - REGEX_RE matches neither a non-slash position nor `//`.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5` - REGEX_RE cannot match `//`.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator` - `/*` is still excluded, and REGEX_RE rejects every other newly admitted position.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2` - REGEX_RE cannot match `//`.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral` - no code tests for the 'regex' type.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral` - a template token is always pushed right after this one, so its type is never the previous token's type.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral` - a template token is always pushed right after this one, so its type is never the previous token's type.
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/retire-product/scripts/fold-rules.mjs:63:ArrayDeclaration`, `.github/skills/retire-product/scripts/fold-rules.mjs:63:StringLiteral`, `.github/skills/retire-product/scripts/fold-rules.mjs:100:MethodExpression`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArrowFunction`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ConditionalExpression#2`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ConditionalExpression`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArithmeticOperator`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArithmeticOperator#2`, `.github/skills/retire-product/scripts/fold-rules.mjs:111:ConditionalExpression#2`, `.github/skills/retire-product/scripts/fold-rules.mjs:111:OptionalChaining`, `.github/skills/retire-product/scripts/fold-rules.mjs:115:ConditionalExpression`, `.github/skills/retire-product/scripts/fold-rules.mjs:146:ConditionalExpression`, `.github/skills/retire-product/scripts/fold-rules.mjs:153:StringLiteral`, `.github/skills/retire-product/scripts/fold-rules.mjs:169:ConditionalExpression`, `.github/skills/retire-product/scripts/fold-rules.mjs:178:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25`, `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14`, `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral`
+- **Rerun summary:** Mutation: stryker-node-esm - 2 files, 781 killed, 27 survived, 0 no coverage, score 96.7%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 1 failed - reviewer rejected: .github/skills/retire-product/scripts/fold-rules.mjs:169:ConditionalExpression - input approvalRefusal({suites:[{path:'a',action:'drop',findings:['R139 docs line 1']}]}): original returns null, mutant returns "Approval refused: 1 Move rows ..."; .github/skills/retire-product/scripts/fold-rules.mjs:111:ConditionalExpression#2 - input addFindings with requirements [{id:'R2',action:'drop',target:'two'}], one Move suite to 'one' reading 'R2-01', specTextOf '': original "scenario R2-01 (drop) line 1", mutant "(moves to two)"; .github/skills/retire-product/scripts/fold-rules.mjs:115:ConditionalExpression - input addFindings with requirements [{id:'R2',action:'keep',target:'one'}], same suite: original "scenario R2-01 (drop) line 1", mutant no findings; .github/skills/retire-product/scripts/fold-rules.mjs:146:ConditionalExpression - input untestedAfterFold with requirement {id:'R2',action:'move',target:'one'}, suites [{path:'a',action:'drop',target:'one'}], readText 'R2-01': original lists R2, mutant returns []; .github/skills/retire-product/scripts/fold-rules.mjs:178:ConditionalExpression - input sortSupportFiles with suites [{path:'c',action:'drop',target:'one'}], supportPaths {h}, targets ['one'], refsOf c -> ['h']: original drops h, mutant moves h to 'one'
+
+## S10 - Kill P20 mutation survivors, round 2
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 2 of 3
+- **Round base:** `35ef615a2a20908e95182cc37295c41a6eedaa87`
+- **Targets:**
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:111:ConditionalExpression#2` - `.github/skills/retire-product/scripts/fold-rules.mjs:111` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:115:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:115` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:146:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:146` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:169:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:169` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:178:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:178` ConditionalExpression (survived)
+- **Critique:**
+  - .github/skills/retire-product/scripts/fold-rules.mjs:169:ConditionalExpression - input approvalRefusal({suites:[{path:'a',action:'drop',findings:['R139 docs line 1']}]}): original returns null, mutant returns "Approval refused: 1 Move rows ..."
+  - .github/skills/retire-product/scripts/fold-rules.mjs:111:ConditionalExpression#2 - input addFindings with requirements [{id:'R2',action:'drop',target:'two'}], one Move suite to 'one' reading 'R2-01', specTextOf '': original "scenario R2-01 (drop) line 1", mutant "(moves to two)"
+  - .github/skills/retire-product/scripts/fold-rules.mjs:115:ConditionalExpression - input addFindings with requirements [{id:'R2',action:'keep',target:'one'}], same suite: original "scenario R2-01 (drop) line 1", mutant no findings
+  - .github/skills/retire-product/scripts/fold-rules.mjs:146:ConditionalExpression - input untestedAfterFold with requirement {id:'R2',action:'move',target:'one'}, suites [{path:'a',action:'drop',target:'one'}], readText 'R2-01': original lists R2, mutant returns []
+  - .github/skills/retire-product/scripts/fold-rules.mjs:178:ConditionalExpression - input sortSupportFiles with suites [{path:'c',action:'drop',target:'one'}], supportPaths {h}, targets ['one'], refsOf c -> ['h']: original drops h, mutant moves h to 'one'
+- **Confirmed equivalents:** none
+- **Verdict:** approve
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/retire-product/scripts/fold-rules.mjs:63:ArrayDeclaration`, `.github/skills/retire-product/scripts/fold-rules.mjs:63:StringLiteral`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArrowFunction`, `.github/skills/retire-product/scripts/fold-rules.mjs:100:MethodExpression`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ConditionalExpression#2`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ConditionalExpression`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArithmeticOperator`, `.github/skills/retire-product/scripts/fold-rules.mjs:101:ArithmeticOperator#2`, `.github/skills/retire-product/scripts/fold-rules.mjs:111:OptionalChaining`, `.github/skills/retire-product/scripts/fold-rules.mjs:153:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25`, `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14`, `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral`
+- **Rerun summary:** Mutation: stryker-node-esm - 2 files, 786 killed, 22 survived, 0 no coverage, score 97.3%
+- **Rerun log:** `reports/mutation/stryker.log`
+
+## S11 - Give each moved file its own new path
+
+- **Kind:** build
+- **Goal:** Two moved files with the same basename get 2 different new paths in the same target, so an approved fold applies. Review finding: `blast-radius.mjs:338` planned both onto one path, `--approve` exited 0, and `apply` failed as `retire-step-failed`.
+- **Depends on:** none
+- **Tier:** junior - one de-duplication pass over destination paths with a pinned naming rule
+- **Review:** required - test literal in product code
+- **Scenarios:**
+  - R142-24: Given a Move suite `tests/ga/p01-s01.test.mjs` that imports `./helper.mjs` and `./support/helper.mjs` (neither holds a scenario ID), when `plan glossary-alignment into workflow-core` and then `apply` run, then the plan's 2 support rows have different new paths, `apply` exits 0, both new files exist with their own content, and `node --test` passes on the moved suite.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p20-s11.test.mjs`
+- **Files:** edit `.github/skills/retire-product/scripts/blast-radius.mjs`; edit `.github/skills/retire-product/scripts/fold-rules.mjs`; edit `tests/unit/fold-rules.test.mjs`
+- **Patterns:**
+  - `.github/skills/retire-product/scripts/blast-radius.mjs:336 - computeSuiteDest, the <slug>-<basename> rule`
+- **Decisions:**
+  - `fold-rules.mjs` exports a pure `uniqueDests(suites, slug)`: walks Move entries in `suites` order; when an entry's `destPath` is already used by an earlier Move entry, its file name becomes `<slug>-<n>-<basename>` with the smallest `n` from 2 whose path is unused. The first entry keeps `<slug>-<basename>`.
+  - `blast-radius.mjs` applies it after every destination is computed, in both `buildPlan` and `applyOverrides`, before target-rule findings read `destPath`.
+  - A destination that already exists in the target `Oracle` still stops `apply` as `retire-step-failed`; do not rename around existing files.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit `retire-land.mjs` or `suite-paths.mjs`; add dependencies.
+- **Done when:** `node --test --test-reporter=tap {regression-exclude} ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R142-24; 1 target test runs
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; an existing `[R141-*]`, `[R142-*]`, or `[R143-*]` test fails; the same failure after 3 attempts
+- **Outcome:** `uniqueDests` is applied once in `finalizePlan`, which both `buildPlan` and `applyOverrides` call. The `fixture-leak` hits that set `Review` are the unit test's `node:test` and `node:assert` import lines.
+
+## S12 - Count a renamed suite as moved in `Untested after fold:`
+
+- **Kind:** build
+- **Goal:** `verify` reads the files a fold moved even when git reports them as renames. Review finding: `retire-land.mjs:297` ran `git diff --diff-filter=A` with rename detection, so a moved suite was skipped and its `R#` was listed as untested.
+- **Depends on:** none
+- **Tier:** junior - one git flag in one command
+- **Review:** required - changes what the Developer reads before approving a landing
+- **Scenarios:**
+  - R143-12: Given a committed fold of `glossary-alignment` into `workflow-core` whose only suite `tests/ga/p01-s01.test.mjs` holds `R31-01`, has no imports, and moved to `workflow-core`, when `retire-land.mjs verify glossary-alignment into workflow-core` passes, then stdout holds `- Untested after fold: none`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p20-s12.test.mjs`
+- **Files:** edit `.github/skills/retire-product/scripts/retire-land.mjs`
+- **Patterns:**
+  - `.github/skills/retire-product/scripts/retire-land.mjs:297 - the added-files diff`
+- **Decisions:**
+  - The command is `git diff --name-only --no-renames --diff-filter=A <base> HEAD`. This replaces the command pinned on S05.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit any other script; add dependencies.
+- **Done when:** `node --test --test-reporter=tap {regression-exclude} ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R143-12; 1 target test runs
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; an existing `[R143-*]` test fails; the same failure after 3 attempts
+
+## S13 - Kill P20 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `fdd6db9a25707d52448de1271f809abb85dec269`
+- **Targets:**
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:49:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:49` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:57:StringLiteral` - `.github/skills/retire-product/scripts/fold-rules.mjs:57` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:84:ArrayDeclaration` - `.github/skills/retire-product/scripts/fold-rules.mjs:84` ArrayDeclaration (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:84:StringLiteral` - `.github/skills/retire-product/scripts/fold-rules.mjs:84` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:121:MethodExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:121` MethodExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ArrowFunction` - `.github/skills/retire-product/scripts/fold-rules.mjs:122` ArrowFunction (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:122` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ConditionalExpression#2` - `.github/skills/retire-product/scripts/fold-rules.mjs:122` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ArithmeticOperator` - `.github/skills/retire-product/scripts/fold-rules.mjs:122` ArithmeticOperator (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ArithmeticOperator#2` - `.github/skills/retire-product/scripts/fold-rules.mjs:122` ArithmeticOperator (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:132:OptionalChaining` - `.github/skills/retire-product/scripts/fold-rules.mjs:132` OptionalChaining (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:174:StringLiteral` - `.github/skills/retire-product/scripts/fold-rules.mjs:174` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25` - `.github/skills/retire-product/scripts/suite-paths.mjs:16` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14` - `.github/skills/retire-product/scripts/suite-paths.mjs:16` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression` - `.github/skills/retire-product/scripts/suite-paths.mjs:26` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:45` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` LogicalOperator (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:52` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:64` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:67` StringLiteral (survived)
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:84:ArrayDeclaration` - findings enter the Map in first-line order, then R139, R126, scenario, so an all-tie rule comparator under a stable sort keeps that order
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:84:StringLiteral` - indexOf returns -1 for R139, which still ranks it first
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:121:MethodExpression` - the sort input is already in sorted order
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ArrowFunction` - an undefined result counts as 0, so insertion order stays
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ConditionalExpression` - the constant false keeps insertion order
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ConditionalExpression#2` - the constant true is never negative, so V8's sort moves nothing
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ArithmeticOperator` - a sum of line numbers is always positive, so V8 keeps the order
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ArithmeticOperator#2` - a sum of rule indexes on equal lines is never negative
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:132:OptionalChaining` - moveTargetOf is called only for rids that are keys of byId
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:174:StringLiteral` - the fallback text holds no `### R<n>` heading
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25` - both line-16 survivors are equivalent (`\s+` to `\s` only splits skipped trivia; last-alternative `[\S\S]` loses only whitespace, which the first alternative takes)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14` - same pair of reasons as the other line-16 survivor
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression` - no string, regex or template token value can equal a keyword where a slash can still follow
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral` - the 'template' type is never compared
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression` - the extra positions lack a '/' or are `//`, and sticky REGEX_RE matches neither
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2` - same guard reason; the `/*` check remains
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator` - `(A || B) && C` admits only positions REGEX_RE cannot match
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5` - same guard reason
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2` - comparing with "" only admits `//`, which REGEX_RE cannot match
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral` - the 'regex' type is never compared
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral` - the backtick token's type is never read; only its value is, as beforePrev
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral` - the closing `}` is always followed by a template token, so its type is never read
+- **Verdict:** approve
+- **Claims:**
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:84:ArrayDeclaration` - findings are inserted into the Map already ordered by first line, then R139, R126, scenario, so a comparator that ties on rule keeps that order under the stable sort
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:84:StringLiteral` - with 'R139' replaced by "", indexOf returns -1 for R139, which still ranks it before R126 (1) and scenario (2)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:121:MethodExpression` - the sort receives input that is already in sorted order, so removing it changes nothing
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ArrowFunction` - an undefined comparator result counts as 0, so the stable sort keeps the already-sorted insertion order
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ConditionalExpression` - one of the true/false pair: false counts as 0, so the already-sorted order is kept
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ConditionalExpression#2` - the other of the pair: an always-positive result never reorders a later element before an earlier one in V8's sort, so the order is kept
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ArithmeticOperator` - a sum of two line numbers is always positive, which keeps the already-sorted order in V8
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ArithmeticOperator#2` - this runs only on equal first lines, and a sum of rule indexes is never negative, so the already-sorted order is kept in V8
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:132:OptionalChaining` - moveTargetOf is reached only through fate, after outgoingRids (the keys of byId) has the rid, so byId.get(rid) is always defined
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:174:StringLiteral` - the fallback text for a missing spec holds no `### R<n>` heading in either version, so the ID set is empty
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25` - one of the pair: `\s` instead of `\s+` splits a whitespace run into several trivia matches that are all skipped; `[\S\S]` in the last alternative loses only whitespace, which the first alternative always takes first
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14` - the other of the pair, with the same two reasons (`\s` run splitting, or `[\S\S]` after the whitespace alternative)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression` - the only other token types here are string, regex and template, and none of their values can equal a keyword where a slash can still follow
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral` - the 'template' type is never compared; only 'punct', 'word' and 'string' are
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2` - the guard only saves work: the sticky REGEX_RE needs a '/' at pos and cannot match `//`, and the `/*` check remains
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator` - the extra positions this admits either lack a '/' at pos or are `//`, and REGEX_RE matches neither
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression` - same guard: REGEX_RE returns null wherever the removed condition would have been false
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5` - same guard: REGEX_RE returns null wherever the removed condition would have been false
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2` - comparing against "" only admits `//`, which REGEX_RE cannot match
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral` - the 'regex' type is never compared; only 'punct', 'word' and 'string' are
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral` - the backtick token is always followed at once by a template token, so its type is never read
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral` - the closing `}` of a substitution is always followed at once by a template token, so its type is never read
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/retire-product/scripts/fold-rules.mjs:84:StringLiteral`, `.github/skills/retire-product/scripts/fold-rules.mjs:84:ArrayDeclaration`, `.github/skills/retire-product/scripts/fold-rules.mjs:122:ArrowFunction`, `.github/skills/retire-product/scripts/fold-rules.mjs:122:ArithmeticOperator`, `.github/skills/retire-product/scripts/fold-rules.mjs:122:ConditionalExpression`, `.github/skills/retire-product/scripts/fold-rules.mjs:121:MethodExpression`, `.github/skills/retire-product/scripts/fold-rules.mjs:122:ArithmeticOperator#2`, `.github/skills/retire-product/scripts/fold-rules.mjs:122:ConditionalExpression#2`, `.github/skills/retire-product/scripts/fold-rules.mjs:132:OptionalChaining`, `.github/skills/retire-product/scripts/fold-rules.mjs:174:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25`, `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14`, `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5`, `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral`
+- **Rerun summary:** Mutation: stryker-node-esm - 2 files, 811 killed, 22 survived, 0 no coverage, score 97.4%
+- **Rerun log:** `reports/mutation/stryker.log`
+
+## S14 - Count a moved suite with a non-ASCII name in `Untested after fold:`
+
+- **Kind:** build
+- **Goal:** `verify` reads a moved suite whose path holds non-ASCII characters. Review finding: `retire-land.mjs:297` ran `git diff --name-only` without `-z`, so git quoted the path, the suite was skipped, and its `R#` was listed as untested.
+- **Depends on:** none
+- **Tier:** junior - one git flag and a NUL split in one function
+- **Review:** required - changes what the Developer reads before approving a landing
+- **Scenarios:**
+  - R143-13: Given `core.quotePath` is `true` and a committed fold of `glossary-alignment` into `workflow-core` whose only suite `tests/ga/p01-café.test.mjs` holds `R31-01` and moved to `workflow-core`, when `retire-land.mjs verify glossary-alignment into workflow-core` passes, then stdout holds `- Untested after fold: none`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p20-s14.test.mjs`
+- **Files:** edit `.github/skills/retire-product/scripts/retire-land.mjs`
+- **Patterns:**
+  - `.github/skills/retire-product/scripts/retire-land.mjs:297 - the added-files diff`
+  - `.github/skills/retire-product/scripts/blast-radius.mjs:325 - git output read with -z`
+- **Decisions:**
+  - The command is `git diff --name-only -z --no-renames --diff-filter=A <base> HEAD`, and the output is split on NUL with empty entries dropped. This replaces the command pinned on S12.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit any other script; add dependencies.
+- **Done when:** `node --test --test-reporter=tap {regression-exclude} ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R143-13; 1 target test runs
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; an existing `[R143-*]` test fails; the same failure after 3 attempts
+
+## S15 - Kill P20 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `04b73ebe593743d6e1b96c5b0a2e2525cfc822b1`
+- **Targets:**
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:84:ArrayDeclaration` - `.github/skills/retire-product/scripts/fold-rules.mjs:84` ArrayDeclaration (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:84:StringLiteral` - `.github/skills/retire-product/scripts/fold-rules.mjs:84` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:121:MethodExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:121` MethodExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ArithmeticOperator` - `.github/skills/retire-product/scripts/fold-rules.mjs:122` ArithmeticOperator (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ConditionalExpression#2` - `.github/skills/retire-product/scripts/fold-rules.mjs:122` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ConditionalExpression` - `.github/skills/retire-product/scripts/fold-rules.mjs:122` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ArrowFunction` - `.github/skills/retire-product/scripts/fold-rules.mjs:122` ArrowFunction (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ArithmeticOperator#2` - `.github/skills/retire-product/scripts/fold-rules.mjs:122` ArithmeticOperator (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:132:OptionalChaining` - `.github/skills/retire-product/scripts/fold-rules.mjs:132` OptionalChaining (survived)
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:174:StringLiteral` - `.github/skills/retire-product/scripts/fold-rules.mjs:174` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25` - `.github/skills/retire-product/scripts/suite-paths.mjs:16` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14` - `.github/skills/retire-product/scripts/suite-paths.mjs:16` Regex (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression` - `.github/skills/retire-product/scripts/suite-paths.mjs:26` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:45` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:52` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` LogicalOperator (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2` - `.github/skills/retire-product/scripts/suite-paths.mjs:49` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:64` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral` - `.github/skills/retire-product/scripts/suite-paths.mjs:67` StringLiteral (survived)
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:84:ArrayDeclaration` - findings are inserted by first line, then rule order, so a zero rule tiebreak under the stable sort gives the same order.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:84:StringLiteral` - the surviving mutant is `'R139'` to `""`, and index -1 still ranks R139 before R126 and scenario.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:121:MethodExpression` - the Map's insertion order is already the sorted order.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ArithmeticOperator` - the line sum is always positive, and V8 leaves the already sorted array unchanged, including with more than 22 findings.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ConditionalExpression#2` - a constant non-negative comparator keeps the insertion order.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ConditionalExpression` - same as above, for the other constant.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ArrowFunction` - an `undefined` result counts as 0, so the order is unchanged.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ArithmeticOperator#2` - the index sum is non-negative and only applies to ties, which are already in rule order.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:132:OptionalChaining` - `moveTargetOf` is only called for ids that are keys of `byId`.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:174:StringLiteral` - the fallback text has no `###` heading, so the set is still empty.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25` - trivia is discarded however it is split, and the first alternative takes all whitespace.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14` - same reasoning for the other of the two regex mutants.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression` - no string, regex or template token followed by `/` can equal a keyword.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral` - the type `'template'` is never compared.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral` - the type `'regex'` is never compared.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator` - with the AST grouping `(A || B) && C`, every extra position fails the sticky `REGEX_RE`, and `/*` is still blocked.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression` - every extra position this lets through fails `REGEX_RE`.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2` - every extra position this lets through fails `REGEX_RE`.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5` - this only lets `//` through, which `REGEX_RE` rejects.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2` - this also only lets `//` through, which `REGEX_RE` rejects.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral` - a template token always follows the backtick, so the backtick's type is never read.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral` - a template token always follows the closing `}`, so that brace's type is never read.
+- **Verdict:** approve
+- **Claims:**
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:84:ArrayDeclaration` - with `[]` the rule tiebreak is always 0, and the stable sort keeps the insertion order, which is already the rule order.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:84:StringLiteral` - `'R139'` becoming `""` gives R139 index -1, which still ranks it before R126 and scenario.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:121:MethodExpression` - removing `sort` returns the same order, because the entries are inserted already sorted.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ArithmeticOperator` - `a.lines[0] + b.lines[0]` is always positive, and an always non-negative comparator leaves the already sorted array as it is.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ConditionalExpression#2` - a constant comparator (`true` or `false`) is non-negative, so the already sorted order is kept.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ConditionalExpression` - a constant comparator (`true` or `false`) is non-negative, so the already sorted order is kept.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ArrowFunction` - a comparator returning `undefined` counts as 0, so the already sorted order is kept.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:122:ArithmeticOperator#2` - the sum of two rule indexes is never negative and is only reached on equal first lines, so nothing is reordered.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:132:OptionalChaining` - `moveTargetOf` is only called for ids in `outgoingRids`, which are the keys of `byId`, so `get` never returns undefined.
+  - `.github/skills/retire-product/scripts/fold-rules.mjs:174:StringLiteral` - the replacement text for a null spec contains no `###` heading, so the result is still an empty set.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25` - the mutants are `\s+` to `\s` and `[\s\S]` to `[\S\S]`; trivia is discarded however it is split, and whitespace is always taken by the first alternative before the last one.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14` - same two mutants and reason as Regex#25; neither changes the tokens produced.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression` - a string, regex or template token before a `/` never has a value equal to a keyword (quotes, slashes or a closing delimiter are part of the value), so the type check changes nothing.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral` - the type `'template'` is never compared; `""` fails the `'punct'`, `'word'` and `'string'` checks the same way.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2` - `REGEX_RE` is sticky, needs a leading `/` and cannot match `//`, so forcing this part of the guard to true gives the same result (the `/*` check stays).
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral` - the type `'regex'` is never compared; `""` behaves the same.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator` - the extra positions the `||` lets through either fail `REGEX_RE` (no leading `/`, or `//`) or are still blocked by the `/*` check.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression` - same reason as ConditionalExpression#2: `REGEX_RE` already rejects every extra position this lets through.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5` - same reason as ConditionalExpression#2: `REGEX_RE` already rejects every extra position this lets through.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2` - comparing with `""` instead of `'/'` only lets `//` through, and `REGEX_RE` rejects it.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral` - a template token is always pushed right after the backtick, so the backtick's type is never read.
+  - `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral` - a template token is always pushed right after the closing `}`, so that brace's type is never read.
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/retire-product/scripts/fold-rules.mjs:84:ArrayDeclaration`, `.github/skills/retire-product/scripts/fold-rules.mjs:84:StringLiteral`, `.github/skills/retire-product/scripts/fold-rules.mjs:121:MethodExpression`, `.github/skills/retire-product/scripts/fold-rules.mjs:122:ArrowFunction`, `.github/skills/retire-product/scripts/fold-rules.mjs:122:ConditionalExpression#2`, `.github/skills/retire-product/scripts/fold-rules.mjs:122:ConditionalExpression`, `.github/skills/retire-product/scripts/fold-rules.mjs:122:ArithmeticOperator`, `.github/skills/retire-product/scripts/fold-rules.mjs:122:ArithmeticOperator#2`, `.github/skills/retire-product/scripts/fold-rules.mjs:132:OptionalChaining`, `.github/skills/retire-product/scripts/fold-rules.mjs:174:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25`, `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14`, `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral`
+- **Rerun summary:** Mutation: stryker-node-esm - 2 files, 811 killed, 22 survived, 0 no coverage, score 97.4%
+- **Rerun log:** `reports/mutation/stryker.log`

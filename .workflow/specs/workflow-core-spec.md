@@ -754,25 +754,39 @@
   - Blast-radius plan, printed in this order, with an empty group printed as `- none`:
     - `Retire <slug> into <t1>, <t2>`, or `Retire <slug> (no resting target)`
     - `Working Branch: workflow/retire-<slug>`
-    - `Move:` one row per item: `- R<n> - <title> -> <target>` or `- <suite path> -> <target> <new path>`
+    - `Move:` one row per item: `- R<n> - <title> -> <target>`, or `- <file path> -> <target> <new path>` for a suite or support file, with ` - breaks: <finding>; <finding>...` appended when the file breaks a target rule
     - `Keep:` one row per item: `- <doc path>: tag <old slugs> -> <new slugs>`, `- <doc path>: tag removed`, or `- <path>: locked by <slug>`
-    - `Drop:` the outgoing spec, `.workflow/plans/<slug>/ (<n> files)`, and every dropped `R<n> - <title>` and suite path
+    - `Drop:` the outgoing spec, `.workflow/plans/<slug>/ (<n> files)`, and every dropped `R<n> - <title>`, suite path, and support file path
+    - `Untested after fold:` one row per moved `R#` with 0 scenario IDs in the files moving to its target: `- R<n> - <title> -> <target>`
     - `Unfinished work:` the outgoing `Next` line, each `in progress` or `gating` Phase, the number of `## Carry-forward` holds, and each unlanded `workflow/<slug>-*` branch
     - `Leftover references:` one row per file: `- <path> (<n>): lines <a>, <b>, ... - sweep` or `- report`
+  - Suite: a tracked file inside an outgoing `Oracle` path that holds at least 1 scenario ID (`R<n>-<nn>`). Support file: a tracked file there with 0 scenario IDs, such as a shared `helper.mjs`.
+  - Reference: a relative path in a file that resolves to another file (a static import, a dynamic import, or a path built from the file's own location).
+  - Target-rule finding: `<rule> <evidence> line <a>[, <b>...]`, where `<rule>` is `R139`, `R126`, or `scenario`, and the lines are 1-based lines in the file.
 - Rules:
   - On demand: it loads only when `/retire-product` is invoked. No other skill, agent, or `.github/user-interaction.md` instructs loading or running it. It runs the same in `Claude Code` and `Copilot CLI`, in Home and copy layouts.
   - Preconditions are checked before the plan is built (failures below), including R143's target-activity stop.
   - Default sort:
     - An `R#` section governing machine- or agent-read files (R139) -> Move to the listed target whose spec shares the most touchpoints. Ties go to the first target listed. With 0 targets, it goes to Drop.
     - An `R#` governing only human-facing prose docs -> Drop.
-    - A suite follows the `R#` whose scenarios it holds. A suite holding scenarios of both a Move `R#` and a Drop `R#` is moved.
+    - A suite follows the `R#` whose scenarios it holds. A suite holding scenarios of both a Move `R#` and a Drop `R#` is moved, and the target-rule check flags it.
+    - A support file follows the Move suites that reference it, directly or through other support files. It moves to every target those suites move to, one Move row per target. A support file that no Move suite references goes to Drop.
     - The outgoing spec and `Plan` folder are always Drop.
     - A `Tracked Doc` whose tag names the outgoing slug -> Keep. The outgoing slug is replaced by the resting targets (no duplicates). When no slug remains, the tag line is removed.
     - An outgoing `Oracle` path that also sits inside another `Product`'s `Oracle` -> `Keep: <path>: locked by <slug>`. It is never deleted or moved.
   - Leftover references: tracked files outside `.workflow/sessions/` and outside Drop rows are grepped for the outgoing slug, `<slug>-spec.md`, `.workflow/plans/<slug>`, and each outgoing `Oracle` path.
     - `report` rows: files under `.workflow/adr/`, `.workflow/incubations/`, `docs/research/`, and files locked by another `Product`.
     - `sweep` rows: all other files.
+  - Target-rule check: each time the plan is printed or reprinted, every suite and support file in a Move row is checked against its current target. Each broken rule adds one finding to the row:
+    - `R139`: the file holds a quoted string whose value is `docs`, starts with `docs/`, or is or ends with `README.md`. The evidence is that string.
+    - `R126`: the new path is under `.github/`, and the file contains `stryker`, `gremlins`, or `cargo-mutants`, ignoring case. The evidence is the word as written.
+    - `scenario` (suites only): a scenario ID `R<n>-<nn>` whose `R<n>` will not be in that target's spec after the fold, because it is neither already there nor a Move `R#` to that target. The evidence is `R<n>-<nn> (drop)`, `R<n>-<nn> (moves to <other target>)`, or `R<n>-<nn> (unknown)`.
+    - A support file with a finding also flags every Move suite that references it, as `via <support path>`.
+  - `Untested after fold:` is recomputed on every reprint. It is information only and never blocks approval.
   - Approval is one question: `approve`, `cancel`, or name rows to change (`<row> -> move <target>`, `-> keep`, or `-> drop`). Each change reprints the plan and asks again. The loop ends on `approve` or `cancel`.
+  - `approve` while any Move row has a `breaks:` finding is refused: it prints `Approval refused: <n> Move rows break target rules; change each to -> drop, or cancel.`, reprints the plan, and asks again. Nothing changes.
+  - `<row> -> move <target>` onto a target whose rules that file breaks is refused: it prints `<path> breaks <target> rules: <findings>` and reprints the unchanged plan.
+  - With 0 `breaks:` findings, approval still costs exactly 1 question.
   - Before `approve`: 0 files change, no branch is created, and `HEAD` does not move.
 - Failure:
   - no argument or a malformed one -> prints `Usage: /retire-product <slug> [into <target>[, <target>...]]` (`usage`); nothing changes.
@@ -789,15 +803,23 @@
   - Given `/retire-product calc-repl-walkthroughs into calc-repl-walkthroughs`, when it runs, then it stops as `self-target` and nothing changes (failure).
   - Given `main` with an uncommitted `notes.txt`, when `/retire-product calc-repl-walkthroughs` runs, then it stops listing `notes.txt` before printing any plan (failure).
   - Given the printed plan, when the Developer answers `cancel`, then no branch exists and the working tree is unchanged (failure).
+  - Given `tests/glossary-alignment/p01-s01.test.mjs` holds the only R29 and R30 scenarios and has `'docs/walkthrough-node.md'` on line 153, when `/retire-product glossary-alignment into workflow-core` prints its plan, then that suite's Move row includes `breaks: R139 docs/walkthrough-node.md line 153`, and `Untested after fold:` is `- none`.
+  - Given that plan, when the Developer answers `approve`, then it prints `Approval refused: 1 Move rows break target rules; change each to -> drop, or cancel.`, reprints the plan, and no branch exists (failure).
+  - Given that plan, when the Developer answers `tests/glossary-alignment/p01-s01.test.mjs -> drop`, then the suite is listed under `Drop:`, `Untested after fold:` lists `R29` and `R30` `-> workflow-core`, and a following `approve` proceeds.
+  - Given that plan, when the Developer answers `tests/glossary-alignment/p01-s01.test.mjs -> move workflow-core`, then it prints `tests/glossary-alignment/p01-s01.test.mjs breaks workflow-core rules: R139 docs/walkthrough-node.md line 153` and the plan is unchanged (failure).
+  - Given a Move suite whose new path is under `.github/tools/workflow-core/tests/acceptance/` and whose line 40 contains `Stryker`, when the plan prints, then its row includes `breaks: R126 Stryker line 40`.
+  - Given a suite holding `R31-01` (Move to `workflow-core`) and `R35-02` on line 60, where R35 is a Drop `R#`, when the plan prints, then the suite is a Move row that includes `breaks: scenario R35-02 (drop) line 60`.
+  - Given `tests/<slug>/support/helper.mjs` has no scenario ID and is imported by `tests/<slug>/p01-s01.test.mjs` (Move to `workflow-core`) and by `tests/<slug>/p02-s01.test.mjs` (Drop), when the plan prints, then `helper.mjs` has a Move row to `workflow-core`. When `p01-s01.test.mjs` is then changed to `-> drop`, the reprinted plan lists `helper.mjs` under `Drop:`.
+  - Given a support file imported by Move suites going to `workflow-core` and to `workflow-check`, when the plan prints, then it has 2 Move rows, one per target.
 
 ### R142 - Approved `/retire-product` works on a `Working Branch` with no tombstones
 - Rules:
   - After `approve`, in one pass:
     1. Cut `workflow/retire-<slug>` off clean `main`.
     2. Move rules: each moved `R#` section goes into its target spec in ascending `R#` order among the existing sections, with the same ID and title. Quality Threshold, External Constraint, `Left To Planning`, and `Assumptions` lines that cite only moved `R#`s move with it. The target's `## Sources` gains the outgoing `Product`'s Session files. No line names the outgoing `Product` as an origin ("from", "inherited", "formerly", or similar).
-    3. Move suites: each moved suite file moves to its new path inside a target `Oracle`. The target `Plan`'s `Oracle:` line gains that path unless an existing path already covers it. Files already in a target `Oracle` are never edited.
+    3. Move suites and support files: each moved file goes to its new path inside a target `Oracle`. A support file with 2 or more target rows is written once per target. Inside each moved file, every reference to another file or to the repository root is rewritten so that it reaches the same place from the new path: the moved copy in the same target when that file moved there, otherwise its unchanged path. All other strings stay unchanged, and every moved suite passes as it did before the move. The target `Plan`'s `Oracle:` line gains each new path unless an existing path already covers it. Files already in a target `Oracle` are never edited.
     4. Each target `Plan`'s `Reconciled:` line is set so that `reconcile-check status <target>` reports `unchanged` on the `Working Branch`. `Tests locked:` lines are not changed before `Branch Landing`.
-    5. Drop: the outgoing spec, `.workflow/plans/<slug>/`, and Drop suites are deleted. No tombstone is added anywhere in `.workflow/`: no stub file, no retired-`Product` line, and no Glossary entry. `.workflow/sessions/` is unchanged.
+    5. Drop: the outgoing spec, `.workflow/plans/<slug>/`, and Drop suites and support files are deleted. No tombstone is added anywhere in `.workflow/`: no stub file, no retired-`Product` line, and no Glossary entry. `.workflow/sessions/` is unchanged.
     6. Keep: tag lines are rewritten as planned.
     7. Sweep: each `sweep` reference is rewritten to its target equivalent or removed. `report` references stay unchanged and are repeated in the brief.
     8. One commit on the `Working Branch`: `refactor: retire <slug>` (0 targets) or `refactor: fold <slug> into <t1>, <t2>`.
@@ -807,11 +829,14 @@
   - Resume: `/retire-product <slug>` with `HEAD` on `workflow/retire-<slug>`, or on clean `main` while that branch exists (it switches, as in R133), finds the retire commit present. It skips the plan and the edits and goes straight to R143 verification.
 - Failure:
   - a step cannot complete (guard denial, a move onto an existing path, or a denied sweep edit) -> `retire-step-failed`: uncommitted changes are reverted, the `Working Branch` (still with 0 commits) is deleted, `HEAD` returns to `main`, and `main` is unchanged. The brief names the failed step and path.
+  - a moved file references a file the plan drops, or a folder inside an outgoing `Oracle` path -> `retire-step-failed (move-suite-paths)`, reverted as above. The brief names the moved file, the line, and the referenced path.
   - a commit hook rejects the retire commit -> the skill fixes its own message and retries at most once. Otherwise it reverts as above and stops as `hook-rejected`, showing the hook output.
 - Examples:
   - Given an approved fold of `glossary-alignment` into `workflow-core`, when the edits finish, then `workflow/retire-glossary-alignment` holds one commit, `refactor: fold glossary-alignment into workflow-core`. `.workflow/specs/glossary-alignment-spec.md` and `.workflow/plans/glossary-alignment/` are absent, the moved `R#` sections are in `workflow-core-spec.md` with no origin note, `reconcile-check status workflow-core` prints `unchanged`, and `main` is at its prior commit.
   - Given that fold in progress, when any edit to an existing file under `tests/home-repo-workflow/` is attempted, then the guard denies it.
   - Given a moved suite's new path already exists in the target `Oracle`, when the move runs, then the run stops as `retire-step-failed`, `workflow/retire-glossary-alignment` does not exist, and `HEAD` is on unchanged `main` (failure).
+  - Given an approved plan where moved suite `tests/<slug>/p01-s01.test.mjs` imports `./support/helper.mjs` (Move to the same target), when the edits finish, then the moved suite's import resolves to the moved `helper.mjs` in the target `Oracle`, and the target's full suite passes.
+  - Given an approved plan where the Developer changed `tests/<slug>/support/helper.mjs` to `-> drop` while a moved suite imports it, when the move runs, then it stops as `retire-step-failed (move-suite-paths)`, naming the suite, the import line, and `tests/<slug>/support/helper.mjs`, and `main` is unchanged (failure).
 
 ### R143 - `/retire-product` stops on active targets and lands only with green targets and no new sibling failures
 - Rules:
@@ -829,6 +854,7 @@
     - the branch
     - the outgoing slug and its targets
     - Move, Keep, and Drop counts
+    - `Untested after fold: R<n>, ...` or `Untested after fold: none`
     - the `workflow-check` result
     - each target's green status
     - `Pre-existing holds: <file> > <test>, ...` or `Pre-existing holds: none`
@@ -935,6 +961,7 @@
 - Exact SHA length (7-char short vs 40-char full) written to `Tests locked` and `Reconciled` during ref-sync, within `guard-locked-tests.mjs` and `reconcile-check.mjs`'s 7–40 hex pattern.
 - Exact merge commit message when `main` merges cleanly into a `Working Branch` (squashed away at `Branch Landing`), provided it passes repository commit hooks.
 - Exact wording of `Branch Landing`'s summary lines beyond the required fields and `approve` / `hold` choices.
+- How quoted strings, scenario IDs, and references are found in a non-JavaScript suite or support file for R141's target-rule check and R142's reference rewrite, and where a moved support file's new path sits relative to the suites that reference it.
 - How `/pull-work` judges a section stale and rewrites it (agent instruction or script), within R140's rules.
 - How `/retire-product` computes its default Move / Drop sort and touchpoint counts, and where its scripts live in both layouts.
 - Whether `guard-locked-tests.mjs` changes, provided R142's lock scope holds.
@@ -949,7 +976,14 @@
 - R141, R143: `/retire-product` starts only on clean `main` (or resumes on `workflow/retire-<slug>`), and stops on a target whose spec is unreconciled - starting on another `Working Branch` would mix unrelated work into the squash, and moving `Reconciled` over unreconciled changes would hide them from `/work-planner`.
 - R143: a new sibling failure means a test (file path plus test name) that fails at `HEAD` but not at the synced `main` commit - compares like with like after R134's sync, so failures caused by `main` alone count as pre-existing holds.
 - R143: retirement verification runs no mutation and no `code-review` - retirement moves suites and specs, not product code; sibling and target suites plus `workflow-check` cover the fallout the session names.
-- R141: default sort sends machine- and agent-read `R#`s to Move (by most shared touchpoints) and prose-only `R#`s to Drop; a suite with mixed scenarios moves; a path also locked by another `Product` is kept - follows R139's split and the session's "never unlocks untouched sibling `Oracle`s".
+- R141: default sort sends machine- and agent-read `R#`s to Move (by most shared touchpoints) and prose-only `R#`s to Drop; a suite with mixed scenarios moves but is flagged by the `scenario` rule; a path also locked by another `Product` is kept - follows R139's split and the session's "never unlocks untouched sibling `Oracle`s".
+- R141: the target-rule check runs at plan time and on every reprint, not at apply time or in R143 - nothing changes between approval and the move, so a plan-time finding needs no rollback and no new stop code.
+- R141: only script-checkable rules count (R139 doc strings, R126 tool names under `.github/`, and scenario IDs owned by the target); a target `Plan`'s pinned Decisions and Invariants and its file-naming conventions do not - Plan prose cannot be checked by a script, and `/retire-product` chooses new paths itself.
+- R141: any quoted `docs`, `docs/...`, or `README.md` string counts as R139, even in a suite that reads only a tag line - the fold rewrites the outgoing slug out of every tag line, so a moved tag-line test would fail anyway; a false positive costs one `-> drop`.
+- R141: R126 applies to any new path under `.github/`, in any repository - the rule is cheap, and a flagged row is visible before approval.
+- R141: scenario IDs are matched only as `R<n>-<nn>`; quality-threshold tags such as `[Q-...]` are not checked - they cite no `R#`, and the R139 check catches the prose-reading ones (for example `[Q-zero-vocabulary-drift]`'s `docs` string).
+- R141: a support file referenced by Move suites going to 2 or more targets is copied into each - each target `Oracle` stays self-contained, with no cross-`Product` import.
+- R141, R143: `Untested after fold:` is information only - the Developer has already acknowledged the loss with `-> drop`, and filling the gap is ordinary `/work-planner <target>` work.
 - R141: approval accepts `approve`, `cancel`, or named row changes, and reprints the plan after each change - mirrors R23's "approve all or name items" so the Developer fixes one row without rerunning.
 - R141: `report`-only references are in `.workflow/adr/`, `.workflow/incubations/`, `docs/research/`, and files locked by other `Product`s - ADRs and incubations are point-in-time records and research notes are not live docs (R100's former live-doc rule), and locked files cannot be edited.
 - R141: a Keep doc whose tag would have no slug left loses its tag line - with 0 resting targets there is no owner to refresh it, and an empty tag line has no meaning.
