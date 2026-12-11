@@ -2,8 +2,8 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: phase review P20
-- Tests locked: `bd961b3`
+- Next: P20 S02
+- Tests locked: `512c5ab`
 - Oracle: `.github/tools/workflow-core/tests`
 - Reconciled: `84925154f0b77e5349bef9ce0162aca24838e9c7`
 
@@ -84,7 +84,7 @@
 | S04 | Write each support file once per target | ready |
 | S05 | `Untested after fold:` in the `Branch Landing` summary | ready |
 | S06 | Build the walkthrough path from parts in the P20 suites | completed |
-| S07 | Fix the R141-16 fixture and the R141-23 Drop reader | planned |
+| S07 | Fix the R141-16 fixture and the R141-23 Drop reader | completed |
 
 ## Carry-forward
 - Landing hold (P19 -> P20): the Developer held Branch Landing at P19; offer it again when P20 completes, so P19 and P20 land together.
