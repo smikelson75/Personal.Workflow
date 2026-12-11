@@ -7,7 +7,7 @@ import { SLUG_RE } from '../../behavior-spec/scripts/placement.mjs';
 import { BranchStop, changedPaths, checkHead, folderLines, git } from '../../pull-work/scripts/branch.mjs';
 import { TAG_RE } from '../../pull-work/scripts/tracked-docs.mjs';
 import { applyOverrides, buildPlan, checkPreconditions, UsageError } from './blast-radius.mjs';
-import { approvalRefusal } from './fold-rules.mjs';
+import { approvalRefusal, movesForTarget } from './fold-rules.mjs';
 import { rewriteSuitePaths, SuitePathError } from './suite-paths.mjs';
 
 const USAGE =
@@ -472,14 +472,15 @@ export function applyRetirement({ slug, targets = [], overrides = [], subject = 
     }
     const trackedPaths = lsFiles.stdout.split('\0').filter(Boolean);
     const outgoingPlanPrefix = `.workflow/plans/${slug}/`;
+    const movedSources = new Set(plan.suites.filter((s) => s.action === 'move').map((s) => s.path));
+    const droppedPaths = [
+      ...plan.suites.filter((s) => s.action === 'drop').map((s) => s.path),
+      `.workflow/specs/${slug}-spec.md`,
+      `.workflow/plans/${slug}`,
+      ...trackedPaths.filter((p) => p.startsWith(outgoingPlanPrefix)),
+    ];
     const suitePaths = {
-      moves: new Map(plan.suites.filter((s) => s.action === 'move').map((s) => [s.path, s.destPath])),
-      dropped: new Set([
-        ...plan.suites.filter((s) => s.action === 'drop').map((s) => s.path),
-        `.workflow/specs/${slug}-spec.md`,
-        `.workflow/plans/${slug}`,
-        ...trackedPaths.filter((p) => p.startsWith(outgoingPlanPrefix)),
-      ]),
+      dropped: new Set(droppedPaths.filter((p) => !movedSources.has(p))),
       tracked: new Set(trackedPaths),
       oracles: plan.outgoingOracles,
     };
@@ -496,13 +497,14 @@ export function applyRetirement({ slug, targets = [], overrides = [], subject = 
           );
         }
         mkdirSync(dirname(suite.destPath), { recursive: true });
-        writeMovedSuite(suite, suitePaths);
-        rmSync(suite.path);
+        writeMovedSuite(suite, { ...suitePaths, moves: movesForTarget(plan.suites, suite.target) });
         movedByTarget.get(suite.target)?.push(suite.destPath);
       } else if (suite.action === 'drop') {
         if (existsSync(suite.path)) rmSync(suite.path);
       }
     }
+    // A source goes only after every copy of it, one per target, has been written.
+    for (const path of movedSources) rmSync(path);
 
     // 3. Update target plan Oracle lines for moved suites
     for (const target of targets) {

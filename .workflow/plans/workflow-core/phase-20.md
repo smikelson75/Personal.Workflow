@@ -121,7 +121,7 @@
 - **Goal:** `apply` writes a support file with 2 or more Move rows into every target, and each moved file's references reach the copy in its own target.
 - **Depends on:** S03
 - **Tier:** senior - destructive file moves inside the retirement rollback
-- **Review:** required - performs destructive work (moves and deletes files)
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R142-22: Given an approved fold of `glossary-alignment` into `workflow-core, workflow-check` (`--override "R32 -> move workflow-check"`) where `tests/ga/a.test.mjs` (`R31-01`) and `tests/ga/b.test.mjs` (`R32-01`) import `./helper.mjs`, when `apply` runs, then it exits 0; `.github/tools/workflow-core/tests/acceptance/glossary-alignment-helper.mjs` and `tests/wc/glossary-alignment-helper.mjs` both exist; `tests/ga/helper.mjs` is gone; the moved `a` imports `'./glossary-alignment-helper.mjs'` and `node --test` passes on each moved suite.
   - R142-23: Given an approved fold where Move suite `tests/ga/s01.test.mjs` imports `./a.mjs` and `tests/ga/a.mjs` imports `./b.mjs` (neither holds a scenario ID), when `apply` runs, then the moved `glossary-alignment-a.mjs` imports `'./glossary-alignment-b.mjs'` and `node --test` on the moved suite passes.

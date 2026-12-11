@@ -31,6 +31,17 @@ export function sortSuite(text, { requirements, targets }) {
   return best ? { action: 'move', target: best } : { action: 'drop', target: null };
 }
 
+// Where each moved path is after the move, as a file in `target` sees it: that target's copy when it has one,
+// otherwise the first copy in `suites` order.
+export function movesForTarget(suites, target) {
+  const moves = new Map();
+  for (const entry of suites) {
+    if (entry.action !== 'move') continue;
+    if (entry.target === target || !moves.has(entry.path)) moves.set(entry.path, entry.destPath);
+  }
+  return moves;
+}
+
 // The support files a suite imports, directly or through other support files, breadth-first.
 function reachedSupport(suitePath, supportPaths, refsOf) {
   const reached = new Set();

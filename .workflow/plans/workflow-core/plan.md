@@ -2,7 +2,7 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: P20 S04
+- Next: P20 S05
 - Tests locked: `c3d8fb2`
 - Oracle: `.github/tools/workflow-core/tests`
 - Reconciled: `84925154f0b77e5349bef9ce0162aca24838e9c7`
@@ -81,7 +81,7 @@
 | S01 | Support files follow the Move suites that reference them | completed |
 | S02 | Target-rule findings and `Untested after fold:` | completed |
 | S03 | Refuse `approve` and `-> move` onto broken target rules | completed |
-| S04 | Write each support file once per target | ready |
+| S04 | Write each support file once per target | completed |
 | S05 | `Untested after fold:` in the `Branch Landing` summary | ready |
 | S06 | Build the walkthrough path from parts in the P20 suites | completed |
 | S07 | Fix the R141-16 fixture and the R141-23 Drop reader | completed |

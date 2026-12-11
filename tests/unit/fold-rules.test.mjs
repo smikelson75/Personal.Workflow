@@ -5,6 +5,7 @@ import {
   approvalRefusal,
   checkTargetRules,
   fileKind,
+  movesForTarget,
   sortSuite,
   sortSupportFiles,
   untestedAfterFold,
@@ -235,4 +236,23 @@ test('approvalRefusal is null when no Move entry has findings and counts each Mo
     approvalRefusal(two),
     'Approval refused: 2 Move rows break target rules; change each to -> drop, or cancel.',
   );
+});
+
+test('movesForTarget prefers the copy in the target and falls back to the first Move entry', () => {
+  const entry = (path, target) => ({ path, action: 'move', target, destPath: `${target}/${path}` });
+  const suites = [
+    entry('shared', 'one'),
+    entry('shared', 'two'),
+    entry('only-one', 'one'),
+    { path: 'gone', action: 'drop', target: null, destPath: null },
+  ];
+  assert.deepEqual([...movesForTarget(suites, 'two')], [
+    ['shared', 'two/shared'],
+    ['only-one', 'one/only-one'],
+  ]);
+  assert.deepEqual([...movesForTarget(suites, 'one')], [
+    ['shared', 'one/shared'],
+    ['only-one', 'one/only-one'],
+  ]);
+  assert.equal(movesForTarget(suites, 'three').get('shared'), 'one/shared');
 });
