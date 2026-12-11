@@ -2,7 +2,7 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: P20 S01
+- Next: blocked S01
 - Tests locked: `cf75e22`
 - Oracle: `.github/tools/workflow-core/tests`
 - Reconciled: `84925154f0b77e5349bef9ce0162aca24838e9c7`
@@ -78,7 +78,7 @@
 
 | # | Slice | Status |
 |---|-------|--------|
-| S01 | Support files follow the Move suites that reference them | ready |
+| S01 | Support files follow the Move suites that reference them | blocked |
 | S02 | Target-rule findings and `Untested after fold:` | ready |
 | S03 | Refuse `approve` and `-> move` onto broken target rules | ready |
 | S04 | Write each support file once per target | ready |
