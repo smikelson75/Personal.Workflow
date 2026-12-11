@@ -316,6 +316,8 @@ test('[R141-03] Unfinished work lists Next, active Phases, Carry-forward holds, 
 test('[R141-04] --override updates Move/Drop rows and rejects invalid overrides with exit 2', () => {
   const repo = setupFoldRepo();
   try {
+    repo.write('tests/ga/s01.test.mjs', "test('[R50-01] a', () => {});\n");
+    repo.commit('test: s01 holds an other-prod scenario');
     const res = repo.run(BLAST_RADIUS, [
       'plan',
       'glossary-alignment',
