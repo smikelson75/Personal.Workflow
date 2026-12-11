@@ -55,6 +55,7 @@ test('[R97-05] work-planner Phase Review line with Define names the three Tiers'
   assert.ok(found !== undefined, 'Phase Review section must have a line with Define, `junior`, `senior`, and `main`');
 });
 
-test('[R17-10] work-planner has one line flagging senior and main cards as Review required without a mutation gate', () => {
-  lineContainingAll(SKILL, ['`senior`', '`main`', 'Review: required - no mutation gate']);
+test('[R17-10] work-planner has no line containing no mutation gate', () => {
+  const found = lines(SKILL).find((l) => l.includes('no mutation gate'));
+  assert.equal(found, undefined, `${SKILL} must have no line containing "no mutation gate"`);
 });

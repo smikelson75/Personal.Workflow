@@ -26,26 +26,14 @@ test('[R122-01] code-review.agent.md and pull-work/SKILL.md require concrete fai
   assert.equal(existsSync(join(repoRoot, PULL_WORK_SKILL)), true, `${PULL_WORK_SKILL} must exist`);
 
   const agentText = read(CODE_REVIEW_AGENT);
-  assert.ok(
-    agentText.includes('- failing input: <concrete input>'),
-    `${CODE_REVIEW_AGENT} must require "- failing input: <concrete input>" on every finding line`,
-  );
-  assert.match(
-    agentText,
-    /(?:omit|leave\s+out|skip|drop).*(?:speculative|without\s+a?\s*concrete\s+failing\s+input|lacking\s+a?\s*concrete\s+failing\s+input)|(?:speculative|without\s+a?\s*concrete\s+failing\s+input|lacking\s+a?\s*concrete\s+failing\s+input).*(?:omit|leave\s+out|skip|drop)/is,
-    `${CODE_REVIEW_AGENT} must instruct omitting speculative concerns without a concrete failing input`,
-  );
+  for (const marker of ['failing input:', 'proof:']) {
+    assert.ok(agentText.includes(marker), `${CODE_REVIEW_AGENT} must contain "${marker}"`);
+  }
 
   const reviewSection = section(PULL_WORK_SKILL, '## Review');
-  assert.ok(
-    reviewSection.includes('- failing input: <concrete input>'),
-    `${PULL_WORK_SKILL} ## Review must require "- failing input: <concrete input>"`,
-  );
-  assert.match(
-    reviewSection,
-    /drop.*(?:input-less|without\s+a?\s*(?:concrete\s+)?failing\s+input|lacking\s+a?\s*(?:concrete\s+)?failing\s+input)/is,
-    `${PULL_WORK_SKILL} ## Review must drop any input-less note`,
-  );
+  for (const marker of ['failing input:', 'proof:', 'no failing input or proof']) {
+    assert.ok(reviewSection.includes(marker), `${PULL_WORK_SKILL} ## Review must contain "${marker}"`);
+  }
   assert.ok(
     reviewSection.includes('## Carry-forward'),
     `${PULL_WORK_SKILL} ## Review must name "## Carry-forward" as untouched by input-less notes`,

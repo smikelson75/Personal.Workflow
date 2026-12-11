@@ -13,7 +13,7 @@ Phase files sit beside it as `phase-NN.md` ([format](PHASE-FORMAT.md)).
 - `Oracle` line: the repo-relative paths, in backticks, whose union holds every card's `Acceptance tests`, fixtures, and test configuration. The gate's lock command and the locked-test guard hook (`.github/hooks/locked-tests.json`) read it.
 - `Phase base` ref (legacy, optional): older plans carry it; `/pull-work` reads it only on `main`; on a Working Branch Gate mutation and Review diff against `main`, and Branch Landing drops a branch-only one
 - `Reconciled` line: the commit that last changed the spec when the plan was last reconciled with it; `/pull-work` compares the spec at `HEAD` with that commit
-- `Review pending` line, only while the active phase is in Review: the card IDs still to review
+- `Review pending` line, only while the active phase is in Review: the IDs of review-driven `fix` Cards still pending
 - current state and gap
 - phase table
 - slice table for the active phase
@@ -43,7 +43,7 @@ One line stating what happens next. During execution it can join the parts below
 - `phase review PNN` means `planned` cards need tests and user approval.
 - `fixture repair S06` means a `Scope: fixture` card runs Fixture Repair without the user.
 - `gate PNN` means every slice is `completed`.
-- `review PNN` means the gate passed and `Review: required` cards await code review.
+- `review PNN` means the gate passed and the `Review Lenses` run.
 - `triage PNN` means the gate or review failed.
 - `plan PNN` means the previous phase completed.
 - `carry-forward PNN` means phase `PNN` is held on a cross-plan failure; `work-planner` re-verifies the hold.

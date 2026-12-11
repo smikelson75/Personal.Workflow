@@ -249,7 +249,7 @@ Start a fresh Conversation in your Harness and type:
 
 3. **Phase Review:**
    - Authors failing acceptance tests (`tests/acceptance/p01-s02.test.ts`, etc.) with `[R1-01]` scenario tags that spawn `node dist/cli.js` (never importing `src/`).
-   - Presents cards, tests, `junior`/`senior`/`main` tiers, `Review: required` flags, and any ADR candidates in one checkpoint.
+   - Presents cards, tests, `junior`/`senior`/`main` tiers, and any ADR candidates in one checkpoint.
    - Reply in your **Harness**:
 
      ```text
@@ -272,13 +272,13 @@ Start a fresh Conversation and type:
    - `main` cards build core structure/types in the main session; `junior` cards run in parallel on the `junior-engineer` subagent.
    - Each slice runs `npm run typecheck && npm run build && npx vitest run -t "\[(...)\]"`, runs [fixture-leak.mjs](../.github/skills/pull-work/scripts/fixture-leak.mjs) on `junior` and `senior` cards, and commits (`feat(calc-repl): <slice name>`).
 
-2. **Phase Gate & Critical-Code Review (automatic):**
+2. **Phase Gate & Review (automatic):**
    - Runs all 4 gate checks:
      1. **Suite:** `npm run typecheck && npm run lint && npm run format:check && npm run build && npx vitest run`
      2. **Traceability:** `npm run build && node .github/skills/vitest-typescript/scripts/trace.mjs <scenario-IDs>`
      3. **Lock check:** `git diff --exit-code <Tests locked> -- tests/acceptance`
      4. **Mutation:** runs the add-on named in `mutation.workflow.json` (skipped until `/stryker-typescript` has written it) *(note: `TypeRejected` mutants are reported as a sign of strong types, not failures)*
-   - Runs `code-review` once on `Review: required` cards and completes the phase.
+   - Runs three `code-review` agents in one parallel batch, one per Review Lens, on the Phase's code and completes the phase.
 
 It stops with a Phase completion brief.
 

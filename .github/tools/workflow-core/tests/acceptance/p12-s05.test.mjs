@@ -149,8 +149,12 @@ test('[R137-03] pull-work SKILL.md Review diffs main...HEAD over pending Files a
   const reviewSection = skillLines.slice(reviewStart, nextHeading === -1 ? skillLines.length : nextHeading);
 
   assert.ok(
-    reviewSection.some((l) => l.includes('git diff main...HEAD -- <those files>')),
-    'expected ## Review to contain `git diff main...HEAD -- <those files>`',
+    reviewSection.some((l) => l.includes('review-scope.mjs')),
+    'expected ## Review to contain `review-scope.mjs`',
+  );
+  assert.ok(
+    !reviewSection.some((l) => l.includes('git diff main...HEAD -- <those files>')),
+    'expected ## Review to have no line containing `git diff main...HEAD -- <those files>`',
   );
   assert.ok(
     !skillLines.some((l) => l.includes('<Phase base>')),

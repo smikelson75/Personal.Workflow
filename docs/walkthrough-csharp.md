@@ -12,7 +12,7 @@ Each of these cleanly separates a pure-logic class library (`*.Core`, targeted b
 2. **`env-check`** — Validates a `.env` file against a `.env.example` template (missing keys, empty values, extra keys, `--strict`, `--json`, distinct exit codes).
 3. **`csv-stats`** — Reads a CSV file and computes row count plus `min`, `max`, and `avg` for a chosen numeric column (`--column`, `--delimiter`, `--json`).
 4. **`todo-cli`** — Local JSON-backed task manager (`add`, `list`, `done`, `remove`, `--file`, `--status`). Great for practicing clean Core/CLI separation, file persistence, corrupted-file error handling, and multi-phase growth.
-5. **`slug-rename`** — Batch-renames files in a folder to lowercase kebab-case (`--dry-run` default, `--apply` to rename, refuses on collisions). Great for practicing destructive-action escalations in [behavior-spec](../.github/skills/behavior-spec/SKILL.md) and `Review: required` cards in [work-planner](../.github/skills/work-planner/SKILL.md).
+5. **`slug-rename`** — Batch-renames files in a folder to lowercase kebab-case (`--dry-run` default, `--apply` to rename, refuses on collisions). Great for practicing destructive-action escalations in [behavior-spec](../.github/skills/behavior-spec/SKILL.md) and the `Trust, OS & Resource Safety` Review Lens that `/pull-work` runs on every code Phase.
 
 ---
 
@@ -252,7 +252,7 @@ Start a fresh Conversation in your Harness and type:
 
 3. **Phase Review:**
    - Authors failing black-box acceptance tests in `tests/CalcRepl.AcceptanceTests/` tagged with `[R1-01]`, `[R1-02]`, … that pipe expressions into the built `CalcRepl.Cli` executable (spawned with redirected stdin/stdout/stderr) and assert on its output and exit code (never referencing `CalcRepl.Core` internals).
-   - Presents all cards, tests, `junior`/`senior`/`main` tiers, `Review: required` flags, and any ADR candidates in one checkpoint.
+   - Presents all cards, tests, `junior`/`senior`/`main` tiers, and any ADR candidates in one checkpoint.
    - Reply in your **Harness**:
 
      ```text
@@ -275,13 +275,13 @@ Start a fresh Conversation and type:
    - `main` cards establish core domain types (tokens, parser, evaluator) in `CalcRepl.Core`; `junior` cards implement individual behaviors (in parallel when files don't overlap).
    - Each completed slice is verified and committed (`feat(calc-repl): <slice name>`).
 
-2. **Phase Gate & Critical-Code Review (automatic):**
+2. **Phase Gate & Review (automatic):**
    - Runs the phase Gate:
      1. **Suite & Style:** `dotnet build -c Release && dotnet format --verify-no-changes && dotnet test -c Release`
      2. **Traceability:** verifies every owned scenario ID has a passing tagged test
      3. **Lock check:** `git diff --exit-code <Tests locked> -- tests/CalcRepl.AcceptanceTests`
      4. **Mutation:** runs the add-on named in `mutation.workflow.json` (skipped until `/stryker-dotnet` has written it)
-   - Runs `code-review` once on `Review: required` cards and completes the phase.
+   - Runs three `code-review` agents in one parallel batch, one per Review Lens, on the Phase's code and completes the phase.
 
 It stops with a Phase completion brief.
 

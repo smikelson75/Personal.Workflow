@@ -32,7 +32,6 @@ Write cards in plain, literal sentences. No pronouns pointing at other cards and
 - **Goal:** one sentence describing the observable result
 - **Depends on:** card IDs, or `none`
 - **Tier:** `junior` (`junior-engineer` agent; the default) | `senior` (`senior-engineer` agent) | `main` (the `/pull-work` session, inline) - one-line reason; the former value `delegate` runs as `junior`
-- **Review:** `required - <criterion>` | `none` (work-planner SKILL.md Slicing lists the criteria)
 - **Scenarios** (`build`, `verify` only): `R3-01: Given <concrete>, when <concrete>, then <concrete>`, one per line. This card owns them. The Given names only the fault; the rest of the fixture is implicitly valid under the whole spec.
 - **Restores** (`fix` and `test-fix` only): scenario IDs owned by other cards, plus the gate finding being addressed; or `review - <finding>` for a defect from Review that no black-box test can express
 - **Acceptance tests** (`build`, `verify`, `test-fix`): repo-relative paths in backticks, with no aliases, written during phase review, including fixtures (a folder ends in `/`). Each card's tests live in files no other card uses. They are locked; implementers never edit them. The locked-test guard hook reads this line during Fixture Repair.
@@ -95,6 +94,7 @@ Any miss fails the repair.
 - keep each card under ~60 lines
 - no status anywhere in this file
 - for a Driver `Slice Run` repository, `slices.json` is generated from the cards (ID, title, `Depends on`, scenario IDs, tier) and never hand-edited
+- a legacy `Review:` line on a Card changes nothing and needs no edit
 
 ## Skeleton
 
@@ -121,7 +121,6 @@ Any miss fails the repair.
 - **Goal:** ...
 - **Depends on:** none
 - **Tier:** junior - mirrors an existing command handler
-- **Review:** none
 - **Scenarios:**
   - R3-01: Given ..., when ..., then ...
   - R3-02: Given ..., when ..., then ... (failure)

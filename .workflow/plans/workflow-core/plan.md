@@ -2,18 +2,18 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: done
-- Tests locked: `631ec33`
+- Next: plan P24
+- Tests locked: `63ffed4`
 - Oracle: `.github/tools/workflow-core/tests`
-- Reconciled: `631ec33`
+- Reconciled: `db3adec`
 
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies); the product is markdown skills and agents under `.github/` plus small Node scripts. `C` = `.github/tools/workflow-core`.
 - harness: `node --test --test-reporter=tap ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` - drives skill text and scripts through `C/support/harness.mjs`; runs
-- suite baseline: green (1606/1606 on the five-glob Gate suite at P22)
+- suite baseline: green (1697/1697 on the five-glob Gate suite at P23)
 - mutation: stryker-node-esm (node-esm)
 - in place: six skills (adr-writer, behavior-spec, brain-storm, conventional-commit, pull-work, work-planner), agents `junior-engineer`, `senior-engineer`, `planner`, `repo-scout`, `test-author`, `test-reviewer`, `code-review`, `skill-reviewer` (`coder.agent.md` deleted), locked-tests hook, `.github/user-interaction.md`, `workflow-check`; `pull-work/scripts/` holds `route.mjs` (the one Preflight for `/work-planner` and `/pull-work`: arguments, Glossary, plan selection, planning-due redirect, clean-tree check via `git status --porcelain -z`, mode), `parse-args.mjs --command <work-planner|pull-work>`, `glossary-check.mjs`, `reconcile-check.mjs`, `plan-check.mjs`, `fixture-leak.mjs`, `card-check.mjs <slug> <SNN> [--revert]` (reports a Card's changes outside its `Files` or on the Oracle, counting both paths of a rename, and reverts them without touching other running Cards); `mutation-round.mjs` (P10 Mutation Fix Rounds: open/check/fail/verdict/cap), agent `mutation-reviewer`; `branch.mjs` (P11: `checkHead`, `resumeFromMain`, `syncMain`, `candidates`, `changedPaths`, `folderLines`, `BranchStop`; CLI `cut <slug> <PNN>` and `head <command>`), run by `route.mjs` after the Glossary check and before plan selection, with switch and merge notes on stderr; `behavior-spec` runs `branch.mjs head behavior-spec`; `C/scripts/trace.mjs` honors Known Failures and takes scenario IDs, not requirement IDs; `retire-product/scripts/suite-paths.mjs` (P19: rewrites a moved suite's relative module, `require`, URL, and path references, and `retire-apply.mjs` stops `move-suite-paths` on one that points at something the run drops); `work-planner` runs every planning mode (Plan, Phase Review, Revise, Reconcile, Defect, Setup Build), owns the planning commit rows, builds setup Cards through `senior-engineer` with one retry, and ends with `Continue: run /pull-work <slug> in a fresh Conversation.`; `planner` hands back with `Continue: run /work-planner <slug> in the main session.`; `pull-work` runs only Dispatch, Fixture Repair, Gate, Review, and Triage, dispatches `junior` Cards to `junior-engineer` and `senior` Cards to `senior-engineer`, implements `main` Cards inline, checks every return with `Done when`, the Oracle diff, and `card-check.mjs`, climbs a stop `junior` -> `senior` -> `blocked` (`## Escalation`), and hands planning back with `Continue: run /work-planner <slug> in a fresh Conversation.`; Tier values are `junior`, `senior`, and `main`; the former value `delegate` runs as `junior`; live docs updated to `junior-engineer`/`senior-engineer` and `junior`/`senior`/`main`
-- gap to spec: none
+- gap to spec: R145, R146, R147, R149, Q-bounded-autonomy, Q-no-courier-bounce, Q-zero-weakened-assertions, Q-terse-audit
 
 ## Decisions pinned by the plan
 - tests read skill and agent text only through stable markers: paths, commands, commit templates, `- **Label:**` or `Label:` line starts, headings, and the exact `Continue:`, `Planning is due`, and `Nothing to plan` lines the spec pins. Never whole sentences.
@@ -41,7 +41,7 @@
 - `Tracked Doc` tag lines are read and written only through `.github/skills/pull-work/scripts/tracked-docs.mjs` (P13; CLI `find <slug>...`, `check`, `tag <path> <slug>`); P15's refresh and P16-P17's Keep rows reuse it. A new tag line goes at the end of the file, after one blank line; tests reach a `Tracked Doc` only through that script's output, never by reading the doc.
 - Branch Landing lives in `.github/skills/pull-work/scripts/land.mjs` (library + CLI `status`, `sync <slug>`, `land <slug> [--subject <text>]`; exit 0 ok, 2 usage, 3 stop, 4 nothing to land, 5 `M` hook-rejected, 6 ref-sync hook-rejected); `route.mjs` imports its `landingReady()` and returns `/pull-work` mode `landing`; retries after a hook rejection are skill text, one each.
 - modified `Product`s come from `git diff --name-only main...HEAD`; the landing summary, squash subject, and ref-sync rules are pinned on P12 S01 and S03; ref-sync writes `git rev-parse --short=7` refs; a rejected `M` is undone with `git reset --hard HEAD` on `main` (tree clean before the squash) and the run switches back to the `Working Branch`.
-- on a `Working Branch`, `mutation-run.mjs` passes `git merge-base main HEAD` as `--since` and falls back to `Phase base` only on `main`; Review diffs `git diff main...HEAD -- <Files>`; `/work-planner` stops writing `Phase base`.
+- on a `Working Branch`, `mutation-run.mjs` passes `git merge-base main HEAD` as `--since` and falls back to `Phase base` only on `main`; Review diffs `git diff main...HEAD -- <Files>` until P23 moves Review scoping into `review-scope.mjs` (R137); `/work-planner` stops writing `Phase base`.
 
 - `behavior-spec` placement routing lives in `.github/skills/behavior-spec/scripts/placement.mjs` (read-only CLI: `check [<slug>]`, `resolve <slug> <answer>`; exit 0 ok, 1 invalid/unknown Product, 2 usage, 3 `new-product-declined`); `/behavior-spec` runs `check` after input validation and sibling touchpoint grep, and `resolve` on the Developer's New Product answer.
 - `Tracked Doc` refresh before `Branch Landing` (R140) splits deterministic discovery, single-commit creation, non-doc Gate safeguard, and `Tracked Docs:` summary formatting into `.github/skills/pull-work/scripts/doc-refresh.mjs` (`list [<slug>...]` and `commit [<slug>...] [--subject <text>]`; exit 0 ok, 2 usage, 3 non-doc paths changed -> rerun Gate, 5 `hook-rejected`), while `/pull-work` `## Branch Landing` handles section staleness judgment and rewriting against `main...HEAD`; optional `<slug>...` args let P17's `/retire-product` reuse the same script for its resting targets.
@@ -75,3 +75,7 @@
 | P20 | `/retire-product` support files and target-rule check | completed | R141 (support files, target-rule check, `Untested after fold:`, approval and move refusals), R142 (support files per target), R143 (`Untested after fold:` brief line) | [phase-20](phase-20.md) |
 | P21 | `/retire-product` sweeps only lines that name the Product | completed | R141 (whole-path `Oracle` matching, Oracle-only lines are `report`, folder-row overrides) | [phase-21](phase-21.md) |
 | P22 | Folded glossary-alignment requirements are traced | completed | R29, R30, R32, R33, R34 | [phase-22](phase-22.md) |
+| P23 | Three Review Lenses on every code Phase, contract-aware fixture-leak | completed | R122 (all but routing to Phase Lead), R137 (Review scope script), R148, R17 (no Review flag), R98 (fixture-leak clue), Q-one-parallel-sweep, Q-contract-string-precision | [phase-23](phase-23.md) |
+| P24 | Phase Lead resolves Review findings in bounded fix rounds | planned | R145, R146, R122 (routing), R137 (re-review and post-merge wiring), R120 (strict scope), Q-bounded-autonomy (rounds) | |
+| P25 | Phase Lead handles senior snags with autonomous Oracle edits | planned | R99, R147, R128 (dispatch wording), Q-bounded-autonomy (retries), Q-no-courier-bounce, Q-zero-weakened-assertions | |
+| P26 | Landing Audit at Branch Landing | planned | R149, Q-terse-audit | |

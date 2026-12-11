@@ -10,7 +10,7 @@ This is the hub document. Each step and post-gate stage has its own page:
 | 2 | Traceability | [02-traceability.md](./02-traceability.md) | Every scenario ID owned by this Phase's Cards has a tagged test that ran and passed |
 | 3 | Locked Tests | [03-locked-tests.md](./03-locked-tests.md) | Oracle files are byte-identical to the `Tests locked` commit |
 | 4 | Mutation Testing | [04-mutation-testing.md](./04-mutation-testing.md) | Unit tests kill mutants in the files this Phase changed |
-| — | Review (after pass) | [05-review.md](./05-review.md) | `code-review` agent checks `Review: required` Cards only |
+| — | Review (after pass) | [05-review.md](./05-review.md) | three `code-review` agents run the Review Lenses on every code Phase |
 | — | Triage (after fail) | [06-triage.md](./06-triage.md) | Every finding becomes a `fix` / `test-fix` Card, a Revise, or a spec redirect |
 
 ## Where the Gate Sits in a Phase
@@ -29,7 +29,7 @@ flowchart TD
     S4 -->|survivors| Fix["Mutation Fix Rounds"]
     S4 -->|incomplete run| MStop["Mutation stopped; Next stays gate PNN"]
 
-    S4 -->|all pass| Review["Next: review PNN<br/>code-review on Review: required Cards"]
+    S4 -->|all pass| Review["Next: review PNN<br/>three Review Lenses on every code Phase"]
     Review -->|clean| Done(["Phase completed<br/>Next: plan PNN+1 / carry-forward / done"])
     Review -->|actionable findings| Triage["Next: triage PNN<br/>classify → fix / test-fix / Revise"]
     Triage -->|"fix and test-fix Cards added,<br/>phase back to in progress"| Build
@@ -72,9 +72,9 @@ The formats are defined in [PHASE-FORMAT.md](../../.github/skills/work-planner/r
 | [plan.md](../../.github/skills/work-planner/references/PLAN-FORMAT.md) | Artifact | Holds `Tests locked`, `Oracle`, `Phase base`, `Review pending`, `Next` |
 | [trace.mjs](../../.github/tools/workflow-core/scripts/trace.mjs) | Deterministic script | Traceability verdict and the shared `--skip-pattern` for the suite step |
 | [guard-locked-tests.mjs](../../.github/hooks/scripts/guard-locked-tests.mjs) + [locked-tests.json](../../.github/hooks/locked-tests.json) | Pre-tool hook | Real-time denial of locked-test edits; the Gate's lock step is its backstop |
-| [fixture-leak.mjs](../../.github/skills/pull-work/scripts/fixture-leak.mjs) | Deterministic script | Flags test literals copied into product code; forces `Review: required` on that Card |
+| [fixture-leak.mjs](../../.github/skills/pull-work/scripts/fixture-leak.mjs) | Deterministic script | Flags test literals copied into product code; a hit is a clue for the `Cross-File & Sibling Consistency` lens only |
 | [mutation-run.mjs](../../.github/skills/pull-work/scripts/mutation-run.mjs) + mutation Language Add-on (e.g. [stryker-dotnet](../../language-addons/csharp/stryker-dotnet/SKILL.md)) | Deterministic script + add-on skill | Mutation step: the script runs the add-on named in `mutation.workflow.json` and acts on its exit code; the add-on holds the tool-specific gate script and setup |
-| `code-review` agent ([agents README](../../.github/agents/README.md)) | Subagent | Post-gate review of `Review: required` Cards; returns only high-confidence defects with a failing input |
+| `code-review` agent ([agents README](../../.github/agents/README.md)) | Subagent | Post-gate review of every code Phase, run three times in one parallel batch (one per Review Lens); returns only high-confidence defects with a failing input or proof |
 | `test-author` / `test-reviewer` agents | Subagents | Fixture Repair pipeline when Triage files a `Scope: fixture` Card |
 | [plan-check.mjs](../../.github/skills/pull-work/scripts/plan-check.mjs) | Deterministic script | Pre-completion check that `plan.md` reflects the finished Phase correctly |
 

@@ -1,6 +1,6 @@
 ---
 name: pull-work
-description: "Pull the next work item from the plan and run the workflow until it is done or the user is needed: clean-tree check, dispatch, commits, gate, critical-code review."
+description: "Pull the next work item from the plan and run the workflow until it is done or the user is needed: clean-tree check, dispatch, commits, gate, three-lens review."
 argument-hint: "Optional: the artifact slug when more than one plan is open. Plan with /work-planner."
 user-invocable: true
 ---
@@ -70,7 +70,7 @@ One card at a time per implementer; never fold several cards into one pass. For 
    - `senior`: send the card verbatim to `senior-engineer`, adding only the materialized command. `junior` and `senior` cards whose `Files` don't overlap run in parallel.
    - `main`: implement it inline in this session, with no engineer agent, under the rules in `.github/agents/junior-engineer.agent.md`. Never implement a `junior` or `senior` card inline.
 5. Verify with commands after every card: rerun the materialized `Done when` command (exit 0 with the expected test count), run `git diff --exit-code <Tests locked> -- <Oracle>` (`HEAD` in the `small` lane), and run `node .github/skills/pull-work/scripts/card-check.mjs <slug> <SNN>`. Any failure is a stop (Escalation).
-6. For a passing `junior` or `senior` card, run `node .github/skills/pull-work/scripts/fixture-leak.mjs --spec <spec> --tests <card's Acceptance tests> --src <card's Files>`. Exit 1 sets the card's `Review` to `required - test literal in product code`; the slice still completes.
+6. For a passing `junior` or `senior` card, run `node .github/skills/pull-work/scripts/fixture-leak.mjs --spec <spec> --phase <phase file> --card <SNN> --tests <card's Acceptance tests> --src <card's Files>`. Exit 1 prints its hits in the Brief and sets no `Review` line; the slice still completes.
 7. Set the slice `completed`, recompute `Next`, and commit.
 
 When a `Scope: fixture` card is `planned`, set `Next: fixture repair SNN` for the lowest such card before dispatching slices that wait on it. When nothing is `ready` or `in progress` and other `planned` cards remain, set `Next: phase review PNN`. When every slice is `completed`, set the phase `gating` and `Next: gate PNN`.
@@ -123,17 +123,28 @@ Runs only when Gate step 4 exits 2. Run `node .github/skills/pull-work/scripts/m
 
 ## Review (`Next: review PNN`)
 
-Reviews only critical code, once per phase, after the gate passes. Critical cards carry `Review: required` (PHASE-FORMAT defines the criteria).
+Reviews every code `Phase` after the gate passes, with three `Review Lens`es. A card's `Review` line changes nothing.
 
-1. Without a `Review pending` line in `plan.md`, this is the phase's first pass: write `Review pending:` with every `Review: required` card ID. If the list is empty, complete the phase (last paragraph). Collect the pending cards' `Files`.
-2. Dispatch the `code-review` agent with `git diff main...HEAD -- <those files>`, the spec path, and each card's `Decisions`. On a re-review pass (when `Review pending` holds only review-driven `fix` cards), also pass the current file contents at `HEAD` so the reviewer verifies the fixed state rather than re-flagging resolved findings. Ask only for high-confidence defects: bugs, security and trust-boundary flaws, resource or data loss, and shared structures that later cards will misuse. Require every finding line to carry `- failing input: <concrete input>` (same prompt in Copilot CLI and Claude Code). Drop any input-less note (a finding without a concrete failing input): it is not a finding, and dropping it writes nothing to `## Carry-forward`, `plan.md`, or `phase-NN.md`.
-3. Verify each finding that has a failing input with the 3-step proof ladder; stop at the first step that resolves it:
+1. Scope: run `node .github/skills/pull-work/scripts/review-scope.mjs sweep <slug> <PNN>`. On exit 0 it prints the `file:` lines and the `Review scope: <range>` line. On `review-scope.mjs` exit 4 no lens runs and the phase completes `Review` clean (last paragraph). Exit 3 stops with its line in the Brief and `Next` unchanged.
+2. Clues: for each `build` card of the phase, rerun `node .github/skills/pull-work/scripts/fixture-leak.mjs --spec <spec> --phase <phase file> --card <SNN> --tests <Acceptance tests> --src <Files paths>`. Every hit line is a clue for the `Cross-File & Sibling Consistency` lens only, never a finding by itself.
+3. Dispatch the lenses:
+
+- Lenses: dispatch three `code-review` agents in one parallel batch, one each for `Contract & Edge Cases`, `Trust, OS & Resource Safety`, and `Cross-File & Sibling Consistency`, each given its lens name and focus list:
+  - `Contract & Edge Cases`: behavior that breaks the spec or a card's `Decisions`, boundary and invalid inputs, and wrong output, exit code, or failure category.
+  - `Trust, OS & Resource Safety`: input crossing a trust boundary, shell, quoting, injection, and path handling, Windows and POSIX differences, leaked handles or processes, unbounded growth, and data loss.
+  - `Cross-File & Sibling Consistency`: sibling copies that handle the same case differently, a fix applied to one copy only, and broken contracts between files; only this lens also gets the step 2 clues.
+
+   Give each lens the `review-scope.mjs` file list and range (`git diff <range> -- <files>`), the spec path, `.workflow/language.md`, and every card's `Decisions`. A `Review pending` line marks a re-review: also pass each lens the current contents at `HEAD` of the pending cards' `Files`, so it verifies the fixed state rather than re-flagging resolved findings.
+
+   Every lens prompt (same text in Copilot CLI and Claude Code) says: change no file; report only high-confidence defects, never style, naming, or preference; one line per finding, as `<path>:<line> - <lens> - <what is wrong and why> - failing input: <concrete input>` or `<path>:<line> - <lens> - <what is wrong and why> - proof: <concrete mismatch>`; return `none` with no finding.
+4. Drop every note with neither `failing input:` nor `proof:`, with the reason `no failing input or proof`. It is not a finding and is written nowhere: nothing goes to `## Carry-forward`, `plan.md`, or `phase-NN.md`.
+5. Verify each surviving finding with the 3-step proof ladder (where a finding carries `proof:` instead of a failing input, check that mismatch); stop at the first step that resolves it:
    - Step 1 (probe): run a temporary probe of the failing input strictly outside `Oracle` and outside every tracked path, in the OS temp dir (for example `os.tmpdir()`), wrapped in `try/finally`. Delete the probe files before any commit or stop. If the probe passes, print `- <path>:<line> — checked, holds (probe: <what was run>)` in the brief only (never in tracked files). If it reproduces the defect, route it per the table below (`build`, `fix`, or `/behavior-spec`). If the probe errors or fails to run, never print "checked, holds"; escalate to Step 2 or stop and report.
    - Step 2 (headroom): when no probe can settle it, measure real repository/product data against the failure limit. If headroom is strictly >100x, print `- <path>:<line> — checked, holds (measured: <real value> vs limit <failure limit>; revisit if <concrete trigger>)` in the brief only. If headroom is <=100x, or the data is unmeasurable or no real data exists, go to Step 3.
    - Step 3 (fix): create a `fix` Card with `Restores: review - <finding>` and the full suite as `Done when`; Dispatch it.
 
    `/pull-work` never parks any `code-review` finding in `## Carry-forward`.
-4. Classify each finding:
+6. Classify each finding that survives the ladder:
 
 | Finding | Action |
 |---|---|
@@ -142,7 +153,7 @@ Reviews only critical code, once per phase, after the gate passes. Critical card
 | code is right but the spec is wrong or silent | redirect to `behavior-spec` |
 | style, naming, or preference | drop it |
 
-After classifying, replace `Review pending` with only the review-driven `fix` cards, so the next pass after the gate reviews just those. With no actionable finding, remove the `Review pending` line, record any non-review cross-phase reminders (never a `code-review` finding) under `## Carry-forward` in `plan.md` (not only in the brief), set the phase `completed`, and set the next `Next`. Mid-plan, set `Next: plan PNN+1`. On the final Phase, when `## Carry-forward` is non-empty, set `Next: carry-forward` (the brief then ends with the `/work-planner` Continue line, followed by the skill-review line in Home layout). When `## Carry-forward` is omitted or empty, set `Next: done` directly with no Continue line, once every requirement and quality threshold in the spec has a passing scenario. Then commit. After the completion commit, on a Working Branch, run Branch Landing (`land.mjs status`). `/pull-work` may append staging notes or closing holds to `## Carry-forward` and never deletes entries from it. Before the completion commit, run `node .github/skills/pull-work/scripts/plan-check.mjs <slug> PNN` and fix every line it prints; it checks that `plan.md` shows PNN completed, has no PNN slice table or `Review pending` line, and lists exactly the uncovered IDs in its gap (`none` when `Next: done`).
+`Review pending` lists only review-driven `fix` cards: write the `Review pending:` line in `plan.md` when the first one is added. After a re-review, it holds only the `fix` cards that pass added. With no actionable finding, remove any `Review pending` line, record any non-review cross-phase reminders (never a `code-review` finding) under `## Carry-forward` in `plan.md` (not only in the brief), set the phase `completed`, and set the next `Next`. Mid-plan, set `Next: plan PNN+1`. On the final Phase, when `## Carry-forward` is non-empty, set `Next: carry-forward` (the brief then ends with the `/work-planner` Continue line, followed by the skill-review line in Home layout). When `## Carry-forward` is omitted or empty, set `Next: done` directly with no Continue line, once every requirement and quality threshold in the spec has a passing scenario. Then commit. After the completion commit, on a Working Branch, run Branch Landing (`land.mjs status`). `/pull-work` may append staging notes or closing holds to `## Carry-forward` and never deletes entries from it. Before the completion commit, run `node .github/skills/pull-work/scripts/plan-check.mjs <slug> PNN` and fix every line it prints; it checks that `plan.md` shows PNN completed, has no PNN slice table or `Review pending` line, and lists exactly the uncovered IDs in its gap (`none` when `Next: done`).
 
 ## Triage (`Next: triage PNN`)
 
@@ -183,7 +194,7 @@ Bring the user in only for:
 
 - a dirty working tree at Preflight
 - which plan to pull, when more than one is open and no slug was given
-- Setup-Card Approval and Phase Review: cards, tests, tiers, and `Review` flags
+- Setup-Card Approval and Phase Review: cards, tests, and tiers
 - ADR candidates
 - `test-fix` cards with `Scope: assertion`, meaning any change to what a locked test expects
 - an oracle file changed since the lock outside an approved path

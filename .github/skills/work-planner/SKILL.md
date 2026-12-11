@@ -37,7 +37,7 @@ Run this skill in the main session. The main session holds the conversation and 
 | `test-reviewer` | agent, mid | approves or rejects one fixture repair | nothing |
 | `junior-engineer` | agent, cheap | makes one `junior` card's tests pass | product code |
 | `senior-engineer` | agent, mid | makes one `senior`, setup, or escalated card's tests pass | product code |
-| `code-review` | built-in agent | reviews `Review: required` cards once per phase | nothing |
+| `code-review` | built-in agent | runs the three Review Lenses on every code Phase | nothing |
 | `planner` | agent, strongest; optional | Plan mode for a large or architecture-heavy first plan | `plan.md`, `phase-NN.md` |
 
 The main session never reads the repo broadly. It asks `repo-scout` specific questions and plans from the fact sheet, opening a file only to pin a decision the fact sheet leaves ambiguous or to implement a `main` card.
@@ -108,7 +108,7 @@ Preflight's `mode` picks the mode. After each mode, re-read `Next` and continue 
 
    Record the test paths in each card's `Acceptance tests`.
 1a. Run `node .github/skills/pull-work/scripts/tracked-docs.mjs check`. Before the Checkpoint, redraft any card or test it names, and any test that reads human-facing prose, as a tag-line check; never present them.
-2. Commit `plan.md` and the phase file (the tests stay uncommitted), then present to the user in one checkpoint: the cards, the tests (or the test diff for test-fix cards), proposed tiers and `Review` flags with their one-line reasons, any `ADR candidates`, and any scenario that could not be expressed as a black-box test. Define `junior`, `senior`, `main`, and `Review: required` in plain words the first time they appear in a session.
+2. Commit `plan.md` and the phase file (the tests stay uncommitted), then present to the user in one checkpoint: the cards, the tests (or the test diff for test-fix cards), proposed tiers with their one-line reasons, any `ADR candidates`, and any scenario that could not be expressed as a black-box test. Define `junior`, `senior`, and `main` in plain words the first time they appear in a session.
 3. On approval, record approved ADR candidates (see ADR Gate), set the phase to `in progress`, reviewed `test-fix` cards with `Scope: assertion` to `completed` (their work is the approved diff), and the other reviewed cards to `ready`. `Scope: fixture` cards stay `planned` for Fixture Repair. In the `standard` lane, commit the tests, then move the lock ref (see PLAN-FORMAT and Commits). In the `small` lane, commit the tests with `plan.md` and the phase file in one commit `test(<slug>): add PNN acceptance tests`; there is no lock. Set `Next` (a pending `Scope: fixture` card comes first) and commit; `Next` is now executable, so end the run with the Continue line.
 
 ### Setup Build (`Next` names a setup Card)
@@ -162,14 +162,6 @@ Commit the revision (Commits), then continue from `Next`.
 - Keep a card under ~60 lines. If it needs more, the planning isn't finished; split or pin more.
 - Propose a Tier per card with a one-line reason. `junior` (the default) goes to `junior-engineer`: the card follows an existing pattern and its Decisions pin everything. `senior` goes to `senior-engineer`: cards that create structure later cards build on or need judgment the card can't pin. Setup cards are `senior`. The user confirms Tiers at phase review.
 - `main` is implemented inline by `/pull-work`: propose it only for every non-setup card of a `small`-lane plan and, in the `standard` lane, a `fix` card whose planned change is one line in one product file.
-- Mark each card `Review: required - <criterion>` or `Review: none`. A card is critical, and gets code review once the phase's gate passes, when it:
-  - touches security, secrets, authentication, or permissions
-  - performs destructive work: overwrites or deletes files, runs git operations, migrates data
-  - crosses a trust boundary: parses untrusted input, spawns processes, makes network calls
-  - creates a shared structure later cards build on
-  - changes a public interface or a persisted format
-  When the recorded line is `mutation: none`, `mutation: skipped - ...`, or a legacy `unsupported for` line, every `senior` and `main` card is also `Review: required - no mutation gate`, because review is then the only check on the code beyond the tests. The user confirms the flags with the tiers.
-
 ## ADR Gate
 
 Before finishing Plan or Revise, test each newly settled sequencing or architecture decision: hard to reverse, surprising without context, and a real trade-off among genuine alternatives. If all three hold, add it to `plan.md`'s `ADR candidates` (PLAN-FORMAT). Otherwise skip silently. A plan choice that reverses an `Accepted` ADR is always a candidate and names the ADR it supersedes.
@@ -205,6 +197,6 @@ Clean handoff: every stop leaves `git status --porcelain` empty, except the test
 
 Write only when every card you touched is dispatch-ready or its gap is a question you are asking. Otherwise ask the next blocking question and do not write.
 
-Return a brief: status changes, cards added or revised, tests written, tiers and `Review` flags awaiting confirmation, ADR candidates awaiting approval, ADRs written, commits made, and the `Next` line. The artifacts are durable; the brief is disposable. When `Next` is executable, end the brief with this line, with the plan's slug in place of `<slug>`:
+Return a brief: status changes, cards added or revised, tests written, tiers awaiting confirmation, ADR candidates awaiting approval, ADRs written, commits made, and the `Next` line. The artifacts are durable; the brief is disposable. When `Next` is executable, end the brief with this line, with the plan's slug in place of `<slug>`:
 
 Continue: run /pull-work <slug> in a fresh Conversation.

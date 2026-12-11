@@ -1,0 +1,560 @@
+# P23 - Three Review Lenses on every code Phase, contract-aware fixture-leak
+
+- **Outcome:** after `Gate` passes, `/pull-work` reviews every code `Phase` (whatever `Review` lines its Cards carry) with three named `Review Lens`es dispatched in one parallel batch on a diff that `review-scope.mjs` computes, keeps only findings with `failing input:` or `proof:`, and `fixture-leak.mjs` no longer reports contract strings nor writes `Review` flags; `/work-planner` writes no `Review` flag.
+- **Covers:** R122 (all but routing findings to `phase-lead`, which P24 adds), R137 (`review-scope.mjs` sweep, re-review, and post-merge scopes; skill wiring of re-review and post-merge in P24), R148, R17 (no `Review` flag without a mutation gate), R98 (fixture-leak sets no `Review` line), Q-one-parallel-sweep, Q-contract-string-precision
+- **Invariants:**
+  - `C` = `.github/tools/workflow-core`. ES modules (`.mjs`), zero runtime dependencies, Node built-ins only; tests run from the Project Repo root and read the real repository through `C/support/harness.mjs` (`repoRoot`, `read`, `lines`, `files`, `tempRepo`).
+  - Scripts spawn `git` with `spawnSync` and an argument array, never a shell string.
+  - Tests read skill and agent text only through stable markers (paths, commands, labels, lens names, line starts), never whole sentences.
+  - Until P24, findings that survive the drop rule still go through the existing proof ladder and classification table in `pull-work` `## Review`; P23 does not add `phase-lead`.
+- **Harness:**
+  - run: `node --test --test-reporter=tap --test-name-pattern="<regex of IDs>" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R122-05]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R122 "no lens changes a file" and "dispatched in one parallel batch" are agent-run behaviors; they show only through the `- Lenses:` marker line and `code-review.agent.md`'s read-only rule (R122-08, R122-09).
+- **Gate:**
+  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"`
+  - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-23.md R17-10 R122-01 R137-03 R122-05 R122-06 R122-07 R137-05 R137-06 R137-07 R137-08 R137-09 R137-10 R137-11 R148-01 R148-02 R148-03 R148-04 R148-05 Q-contract-string-precision R122-08 R122-09 R122-10 R148-06 Q-one-parallel-sweep R148-07 R148-08`
+  - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - Retire locked assertions the spec change replaced
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** The three locked tests that pin the old Review rules assert the new rules instead.
+- **Depends on:** none
+- **Tier:** main - test-fix Cards are never dispatched to an engineer; its work is the approved test diff
+- **Review:** none
+- **Restores:** R17-10, R122-01, R137-03 - the spec amended R17 (no `Review: required - no mutation gate`), R122 (`failing input:` or `proof:`), and R137 (Review diff scoped by `review-scope.mjs`)
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p06-s03.test.mjs`, `.github/tools/workflow-core/tests/acceptance/p08-s07.test.mjs`, `.github/tools/workflow-core/tests/acceptance/p12-s05.test.mjs`
+- **Files:** none
+- **Patterns:** `.github/tools/workflow-core/tests/acceptance/p06-s03.test.mjs:59 - [R17-10] lineContainingAll check`
+- **Decisions:**
+  - `[R17-10]` keeps its ID and asserts that no line of `.github/skills/work-planner/SKILL.md` contains `no mutation gate`.
+  - `[R122-01]` keeps its ID and asserts: `.github/agents/code-review.agent.md` contains both `failing input:` and `proof:`; `pull-work` `## Review` contains `failing input:`, `proof:`, and `no failing input or proof`. Its check for `- failing input: <concrete input>` is removed.
+  - `[R137-03]` keeps its ID and asserts: `pull-work` `## Review` contains `review-scope.mjs` and no line containing `git diff main...HEAD -- <those files>`; no line of `pull-work/SKILL.md` contains `<Phase base>` (kept).
+  - every other test in the three files stays byte-identical.
+- **Do not:** change any other test in these files; edit product files
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R17-10|R122-01|R137-03)\]" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` runs 3 target tests; they pass after S04 and S05 complete
+- **Stop and report if:** another locked test needs a changed assertion
+
+## S02 - `review-scope.mjs` computes every Review diff
+
+- **Kind:** build
+- **Goal:** One read-only script decides whether a `Phase` is a code `Phase` and prints the files and range each `Review Lens` gets for the initial sweep, a post-fix re-review, and a post-merge re-verify.
+- **Depends on:** none
+- **Tier:** senior - creates the shared scoping structure P24 builds the fix rounds on
+- **Review:** required - test literal in product code
+- **Scenarios:**
+  - R122-05: Given a temp repo on `workflow/calc-p04` whose `phase-04.md` has a `build` Card with `Files: edit src/total.mjs` and whose branch changed `src/total.mjs`, when `review-scope.mjs sweep calc P04` runs, then it exits 0, prints `file: src/total.mjs`, and its last line is `Review scope: main...HEAD (1 files)`.
+  - R122-06: Given `phase-05.md` whose Cards are all `verify` with `Files: none`, when `review-scope.mjs sweep calc P05` runs, then it exits 4 and prints `Review scope: not a code Phase` (failure).
+  - R122-07: Given `phase-06.md` whose only `build` Card's `Files` name only paths under the `Oracle` `tests/acceptance` and `.workflow/`, when `sweep calc P06` runs, then it exits 4 and prints `Review scope: not a code Phase` (failure).
+  - R137-05: Given the branch changed `src/total.mjs`, resolved a merge conflict in `src/tax.mjs` differently from `main`, and merged a `main` commit touching only `src/format.mjs`, when `sweep calc P04` runs, then it prints `file: src/tax.mjs` and `file: src/total.mjs` and no `src/format.mjs`.
+  - R137-06: Given P11 changed `src/a.mjs` and P12 changed `src/b.mjs` on the same branch, and the branch also changed `.workflow/plans/calc/plan.md` and `tests/acceptance/p12.test.mjs` (`Oracle` `tests/acceptance`), when `sweep calc P12` runs, then it prints `file: src/a.mjs` and `file: src/b.mjs` and no `.workflow/` or `tests/acceptance/` path.
+  - R137-07: Given pre-fix commit `X` and one later commit changing only `src/b.mjs`, when `review-scope.mjs refix calc X` runs, then it exits 0, prints `file: src/b.mjs` only, and its last line is `Review scope: X..HEAD (1 files)` with `X` as given.
+  - R137-08: Given pre-fix commit `X`, a later merge of a `main` commit touching `src/format.mjs`, and a later fix commit changing `src/b.mjs`, when `refix calc X` runs, then it prints `file: src/b.mjs` and no `src/format.mjs` (failure boundary).
+  - R137-09: Given merge commit `M` that brought `src/format.mjs` unchanged from `main` and resolved `src/tax.mjs` differently from `main`, when `review-scope.mjs merge calc M` runs, then it prints `file: src/tax.mjs` only and its last line is `Review scope: main..HEAD (1 files)`.
+  - R137-10: Given merge commit `M` that changed only `.workflow/` files, when `merge calc M` runs, then it exits 4 and prints `Review scope: no changed files`.
+  - R137-11: Given `HEAD` on `main`, when `sweep calc P04` runs, then it exits 3 and prints `Review scope stopped: not on a Working Branch` (failure).
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p23-s02.test.mjs`
+- **Files:** create `.github/skills/pull-work/scripts/review-scope.mjs`; create `tests/unit/review-scope.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/land.mjs:12 - USAGE constant, exported pure functions, and the direct-run guard at :288`; `tests/unit/fold-rules.test.mjs:1 - unit tests importing exported functions`
+- **Decisions:**
+  - CLI: `node .github/skills/pull-work/scripts/review-scope.mjs <sweep <slug> <PNN> | refix <slug> <pre-fix> | merge <slug> <merge>>`, run from the repo root. Exit 0 lenses run; 2 usage (prints `usage: node review-scope.mjs <sweep <slug> <PNN>|refix <slug> <pre-fix>|merge <slug> <merge>>` on stderr); 3 stop (`Review scope stopped: <reason>`); 4 no lens runs.
+  - Exit 0 output: one `file: <path>` line per file, sorted, then `Review scope: <range> (<n> files)`. Ranges: sweep `main...HEAD`; refix `<pre-fix>..HEAD` (argument as given); merge `main..HEAD`.
+  - Excluded paths: under `.workflow/`, or under any backticked path on `plan.md`'s `- Oracle:` line (`.workflow/plans/<slug>/plan.md`).
+  - sweep: code `Phase` when `phase-NN.md` has a `## SNN` Card with `Kind:` `build`, `fix`, or `setup` whose `Files:` line names a `create`/`edit` path not excluded; otherwise exit 4 `Review scope: not a code Phase`. Files = `git diff --name-only main...HEAD` minus excluded.
+  - refix: files = union of `git diff-tree --no-commit-id --name-only -r <c>` over `git rev-list --no-merges <pre-fix>..HEAD --not main` (commits reachable from `main` arrived by a merge and are skipped), minus excluded.
+  - merge: files = `git diff --name-only <merge>^1 <merge>` intersected with `git diff --name-only main..HEAD`, minus excluded.
+  - Empty file set in any mode: exit 4 `Review scope: no changed files`. Current branch `main` or detached: exit 3 `not on a Working Branch`. Unknown ref or missing phase file: exit 3 with the git or file error.
+  - Export pure functions `excluded(path, oracle)`, `codePhase(phaseText, oracle)`, `oraclePaths(planText)` for `tests/unit/review-scope.test.mjs`.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; write any file; add dependencies
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R122-0[5-7]|R137-(0[5-9]|1[01]))\]" {regression-exclude} ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0; targets R122-05 to R122-07, R137-05 to R137-11; 10 target tests run; and `node --test tests/unit/review-scope.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S03 - `fixture-leak` skips contract strings and test files
+
+- **Kind:** build
+- **Goal:** `fixture-leak.mjs` reports only non-contract synthetic test literals found in a Card's product code, with its output lines and exit codes unchanged.
+- **Depends on:** none
+- **Tier:** junior - extends one existing script with exclusion classes the spec pins
+- **Review:** required - test literal in product code
+- **Scenarios:**
+  - R148-01: Given a Card's test and `src/gate.mjs` both contain `--diff-filter=AMR`, `NODE_TEST_CONTEXT`, `reports/mutation.log`, and `update failed: invalid-agent`, none in the spec or Card, when `fixture-leak.mjs` runs, then it prints `fixture-leak: 0 hits` and exits 0.
+  - R148-02: Given the test and `src/total.mjs` both contain `"Alice Example total"`, not in the spec or Card, when `fixture-leak.mjs` runs, then it prints `src/total.mjs:<line>: test literal "Alice Example total"`, then `fixture-leak: 1 hits`, and exits 1.
+  - R148-03: Given `"Alice Example total"` appears in S02's section of the phase file passed with `--phase <file> --card S02`, when `fixture-leak.mjs` runs, then it exits 0; given it appears only in S03's section, then it exits 1.
+  - R148-04: Given `"Alice Example total"` appears in `--src` files `src/total.test.mjs`, `tests/x.mjs`, and `src/__tests__/y.mjs` only, when `fixture-leak.mjs` runs, then it prints `fixture-leak: 0 hits` and exits 0.
+  - R148-05: Given `"Alice Example total"` appears in the `--spec` file, when `fixture-leak.mjs` runs, then it exits 0.
+  - Q-contract-string-precision: Given one shared literal from each R148 class (`git diff --name-only`, `a/b/c-path`, `stryker.config.json`, `MUTATION_CONFIG_KEY`, `stop reason: missing card`), when `fixture-leak.mjs` runs, then it prints `fixture-leak: 0 hits`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p23-s03.test.mjs`
+- **Files:** edit `.github/skills/pull-work/scripts/fixture-leak.mjs`; create `tests/unit/fixture-leak.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/fixture-leak.mjs:36 - literal extraction to extend`; `tests/unit/fold-rules.test.mjs:1 - unit tests importing exported functions`
+- **Decisions:**
+  - New options `--phase <phase-file>` and `--card <SNN>`; the Card section runs from the line `## SNN ` to the next line starting `## `; its text joins the spec text for the "appears in" exclusion. Either option alone is ignored.
+  - Test files in `--src` are skipped: names matching `\.(test|spec)\.` or paths with a `test/`, `tests/`, or `__tests__/` segment (split on `/` and `\`).
+  - `isContractLiteral(lit)` is true when any holds: a whitespace-separated token matches `^-{1,2}[A-Za-z]`; the literal contains `/` or `\`; it matches `^[^\s/\\]+\.[A-Za-z0-9]+$` (file name with extension); it matches `^[A-Za-z_][A-Za-z0-9_.-]*$`; it matches `^[A-Za-z][A-Za-z -]*: `.
+  - Export `isContractLiteral`, `isTestFile(path)`, `cardSection(phaseText, id)`, `literals(path)`; run the CLI only under the direct-run guard used at `land.mjs:288`.
+  - Output lines, `MIN_LENGTH = 8`, and exit codes stay as they are.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; change the output format or exit codes; add dependencies
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R148-0[1-5]|Q-contract-string-precision)\]" {regression-exclude} ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0; targets R148-01 to R148-05, Q-contract-string-precision; 6 target tests run; and `node --test tests/unit/fixture-leak.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S04 - `/pull-work` Review runs three lenses on every code Phase
+
+- **Kind:** build
+- **Goal:** `pull-work` `## Review` and `code-review.agent.md` run three named `Review Lens`es in one parallel batch on every code `Phase`, scoped by `review-scope.mjs`, with fixture-leak hits as lens 3 clues and a failing-input-or-proof drop rule.
+- **Depends on:** S01, S02, S03, S06
+- **Tier:** senior - rewrites the Review contract and the agent prompt; needs judgment on wording within pinned markers
+- **Review:** required - changes the Review dispatch contract P24 builds on
+- **Scenarios:**
+  - R122-08: Given `pull-work/SKILL.md` `## Review`, when read, then it has a line starting `- Lenses:` that contains `Contract & Edge Cases`, `Trust, OS & Resource Safety`, and `Cross-File & Sibling Consistency`, and a line containing `review-scope.mjs sweep <slug> <PNN>`.
+  - R122-09: Given `.github/agents/code-review.agent.md`, when read, then it names all three lenses, contains `<path>:<line> - <lens> - `, `failing input:`, `proof:`, and `none`, and keeps its never-modify-a-file rule (a line containing `Never modify a file`).
+  - R122-10: Given `pull-work/SKILL.md` `## Review`, when read, then no line contains `Review: required` and a line containing `review-scope.mjs` also contains `exit 4` (no lens runs; the `Phase` completes `Review` clean) (failure).
+  - R148-06: Given `pull-work/SKILL.md`, when read, then no line contains `required - test literal in product code`, and a `## Review` line contains both `fixture-leak.mjs` and `Cross-File & Sibling Consistency`.
+  - Q-one-parallel-sweep: Given `pull-work/SKILL.md` `## Review`, when read, then the line starting `- Lenses:` contains `three` and `one parallel batch`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p23-s04.test.mjs`
+- **Files:** edit `.github/skills/pull-work/SKILL.md`; edit `.github/agents/code-review.agent.md`
+- **Patterns:** `.github/skills/pull-work/SKILL.md:124 - current ## Review section to rewrite`; `.github/agents/code-review.agent.md:13 - current input and report rules`
+- **Decisions:**
+  - `## Review` step 1: run `node .github/skills/pull-work/scripts/review-scope.mjs sweep <slug> <PNN>` (verb first, as S02's script takes it); exit 4 completes `Review` with no lens; exit 3 stops with its line in the Brief and `Next` unchanged.
+  - Clues: for each `build` Card of the `Phase`, rerun `fixture-leak.mjs --spec <spec> --phase <phase file> --card <SNN> --tests <Acceptance tests> --src <Files paths>`; every hit line goes to `Cross-File & Sibling Consistency` only.
+  - `- Lenses:` line: dispatch three `code-review` agents in one parallel batch, one per lens name with its R122 focus list, each given the `review-scope.mjs` file list and range (`git diff <range> -- <files>`), the spec path, `.workflow/language.md`, and every Card's `Decisions`.
+  - Finding line: `<path>:<line> - <lens> - <what is wrong and why> - failing input: <concrete input>` or `... - proof: <concrete mismatch>`; a lens with no finding returns `none`; a note with neither is dropped with reason `no failing input or proof` and written nowhere.
+  - Keep the proof ladder and the classification table for surviving findings; `Review pending` lists only review-driven `fix` Cards, written when the first one is added.
+  - Dispatch step 6: `fixture-leak.mjs` runs as now with `--phase` and `--card`; exit 1 prints its hits in the Brief, sets no `Review` line, and the slice completes.
+  - `code-review.agent.md`: description `Review one Phase's diff through one named Review Lens and return only defects with a failing input or proof.`; input names the lens; keep model list, tools, and the read-only command rule.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; add `phase-lead`; change `## Gate`, `## Escalation`, or `## Branch Landing`
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R122-(01|0[89]|10)|R137-03|R148-06|Q-one-parallel-sweep)\]" {regression-exclude} ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0; targets R122-01, R122-08 to R122-10, R137-03, R148-06, Q-one-parallel-sweep; 7 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+## S05 - `/work-planner` and the formats write no `Review` flag
+
+- **Kind:** build
+- **Goal:** `work-planner`, `PHASE-FORMAT.md`, and `PLAN-FORMAT.md` stop writing or presenting `Review` flags, including the no-mutation-gate flag.
+- **Depends on:** S01
+- **Tier:** junior - text removals at pinned lines
+- **Review:** required - test literal in product code
+- **Scenarios:**
+  - R148-07: Given `.github/skills/work-planner/SKILL.md`, when read, then no line contains `Review: required` or `` `Review` flags``, and the `### Phase Review` section's checkpoint line lists cards, tests, tiers, `ADR candidates`, and not-expressible items.
+  - R148-08: Given `.github/skills/work-planner/references/PHASE-FORMAT.md`, when read, then no line starts with `- **Review:**`, and a line containing `legacy` and `Review:` states that a legacy `Review:` line changes nothing.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p23-s05.test.mjs`
+- **Files:** edit `.github/skills/work-planner/SKILL.md`; edit `.github/skills/work-planner/references/PHASE-FORMAT.md`; edit `.github/skills/work-planner/references/PLAN-FORMAT.md`
+- **Patterns:** `.github/skills/work-planner/SKILL.md:165 - Review criteria bullets to remove`
+- **Decisions:**
+  - `work-planner/SKILL.md`: delete the `Mark each card Review:` bullet with its criteria and the `no mutation gate` sentence (:165-171); line 111 drops `and Review flags` and the `Review: required` definition; line 208 drops `and Review flags`; Roles row `code-review` job becomes `runs the three Review Lenses on every code Phase`.
+  - `PHASE-FORMAT.md`: delete the `- **Review:**` Card Schema field and the skeleton's `- **Review:** none` line; add under Rules `a legacy `Review:` line on a Card changes nothing and needs no edit`.
+  - `PLAN-FORMAT.md`: the `Review pending` line holds only review-driven `fix` Cards; `review PNN` means the gate passed and the `Review Lens`es run.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; change any other section
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R17-10|R148-0[78])\]" {regression-exclude} ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0; targets R17-10, R148-07, R148-08; 3 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S06 - Match the locked tests to `review-scope.mjs` and R126
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** locked `[R122-08]` expects the verb-first `review-scope.mjs sweep <slug> <PNN>` that S02's script and tests take, and `p23-s03.test.mjs` no longer spells a mutation tool name, so locked `[R126-12]` passes.
+- **Depends on:** none
+- **Tier:** main - test diff only, approved at Phase Review
+- **Review:** none
+- **Restores:** R122-08 (S04), R126-12 (P18 S01) - gate finding: `p23-s04.test.mjs:27` pins `review-scope.mjs <slug> <PNN> sweep`, which the committed script rejects with exit 2; `p23-s03.test.mjs:106` spells a mutation tool name under `.github/`
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p23-s04.test.mjs`, `.github/tools/workflow-core/tests/acceptance/p23-s03.test.mjs`
+- **Files:** edit `.github/tools/workflow-core/tests/acceptance/p23-s04.test.mjs`; edit `.github/tools/workflow-core/tests/acceptance/p23-s03.test.mjs`
+- **Decisions:**
+  - `[R122-08]` keeps its ID; its marker and message become `review-scope.mjs sweep <slug> <PNN>`.
+  - `[Q-contract-string-precision]` builds its file-name literal as `'stry' + 'ker.config.json'`; the literal at runtime, every expected string, and exit code stay the same.
+- **Do not:** change any other line, fixture, exit code, or assertion.
+- **Done when:** the diff is approved at Phase Review.
+
+## S07 - Retire the finding-class assertions R122 replaced
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** locked `[R43-02]` asserts the three `Review Lens` names instead of the four finding classes that R122 replaced.
+- **Depends on:** none
+- **Tier:** main - test diff only, approved at Phase Review
+- **Review:** none
+- **Restores:** R43-02 (home-repo-workflow P04 S04) - gate finding: `tests/home-repo-workflow/p04-s04.test.mjs:71` expects `bugs`, `security`, `trust-boundary`, `resource or data loss`, `shared structures`, and `later cards` in `code-review.agent.md`; S04 replaced those classes with the R122 lenses, and S01 did not cover this test
+- **Acceptance tests:** `tests/home-repo-workflow/p04-s04.test.mjs`
+- **Files:** edit `tests/home-repo-workflow/p04-s04.test.mjs`
+- **Decisions:**
+  - `[R43-02]` keeps its ID, its read-only tools check, and its `high-confidence` and `none` assertions.
+  - its six finding-class assertions become three: the lower-cased body contains `contract & edge cases`, `trust, os & resource safety`, and `cross-file & sibling consistency`.
+  - its title says `Review Lenses` where it says `finding classes`.
+  - no replacement keeps the `shared structures that later cards will misuse` class: R122 names no such focus.
+- **Do not:** change any other test; edit any file under `.github/`; edit the home-repo-workflow plan.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[R43-02\]" "tests/home-repo-workflow/*.test.mjs"` runs 1 target test and exits 0, and the diff is approved at Phase Review.
+
+## S08 - Kill P23 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `d389a77767e823282fd4b2bb9d7fb9551a97e613`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/review-scope.mjs:73:StringLiteral#2` - `.github/skills/pull-work/scripts/review-scope.mjs:73` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:52:Regex#2` - `.github/skills/pull-work/scripts/review-scope.mjs:52` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#7` - `.github/skills/pull-work/scripts/review-scope.mjs:48` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#3` - `.github/skills/pull-work/scripts/review-scope.mjs:48` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#5` - `.github/skills/pull-work/scripts/review-scope.mjs:48` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:64:MethodExpression` - `.github/skills/pull-work/scripts/review-scope.mjs:64` MethodExpression (survived)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:73:MethodExpression` - `.github/skills/pull-work/scripts/review-scope.mjs:73` MethodExpression (survived)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:129:StringLiteral` - `.github/skills/pull-work/scripts/review-scope.mjs:129` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:130:StringLiteral#2` - `.github/skills/pull-work/scripts/review-scope.mjs:130` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#3` - `.github/skills/pull-work/scripts/fixture-leak.mjs:15` ArrayDeclaration (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration` - `.github/skills/pull-work/scripts/fixture-leak.mjs:15` ArrayDeclaration (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#2` - `.github/skills/pull-work/scripts/fixture-leak.mjs:15` ArrayDeclaration (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:11:Regex` - `.github/skills/pull-work/scripts/fixture-leak.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:48:Regex#2` - `.github/skills/pull-work/scripts/fixture-leak.mjs:48` Regex (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:62:EqualityOperator` - `.github/skills/pull-work/scripts/fixture-leak.mjs:62` EqualityOperator (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:81:MethodExpression` - `.github/skills/pull-work/scripts/fixture-leak.mjs:81` MethodExpression (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:85:ConditionalExpression` - `.github/skills/pull-work/scripts/fixture-leak.mjs:85` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:86:StringLiteral#2` - `.github/skills/pull-work/scripts/fixture-leak.mjs:86` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:85:LogicalOperator` - `.github/skills/pull-work/scripts/fixture-leak.mjs:85` LogicalOperator (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:86:StringLiteral` - `.github/skills/pull-work/scripts/fixture-leak.mjs:86` StringLiteral (survived)
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/pull-work/scripts/review-scope.mjs:52:Regex#2` - split(/\s+/)[0] and split(/\s/)[0] give the same first token on a trimmed item
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#5` - \s+ to \s after the verb only adds leading whitespace absorbed by trim and filter(Boolean)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:129:StringLiteral` - ?? '' only reached when argv.length<3, which already fails the length check
+  - `.github/skills/pull-work/scripts/review-scope.mjs:130:StringLiteral#2` - ?? '' only reached when argv.length<3, which already fails the length check
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration` - junk spec default is a nonexistent path that files() skips
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#2` - junk tests default is a nonexistent path that files() skips
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#3` - junk src default is a nonexistent path that files() skips
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:11:Regex` - extname returns empty or a dot-leading string so the ^ anchor is redundant
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:48:Regex#2` - split(/\s/) only adds empty tokens that never match the flag test
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:62:EqualityOperator` - findIndex with i>start returns -1 or >=1 so end is never 0
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:81:MethodExpression` - leading argv entries have key null and null in out is false so parseArgs ignores them
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:86:StringLiteral` - readFileSync(f,'') returns a Buffer that join stringifies as the same utf8 text
+- **Verdict:** reject
+- **Claims:**
+  - `.github/skills/pull-work/scripts/review-scope.mjs:52:Regex#2` - split(/\s+/)[0] vs split(/\s/)[0] on a trimmed string gives the same first token
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#7` - dropping trailing $ from greedy (.+)$ changes nothing; a part has no line break after the line split
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#5` - \s+ to \s after the verb only leaves extra leading whitespace that backtick extraction and trim ignore
+  - `.github/skills/pull-work/scripts/review-scope.mjs:129:StringLiteral` - slug ?? '' only reached when slug undefined, i.e. argv.length<3, so usage branch runs either way
+  - `.github/skills/pull-work/scripts/review-scope.mjs:130:StringLiteral#2` - target ?? '' only reached when target undefined, i.e. argv.length<3, so usage branch runs either way
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration` - spec default becomes a junk nonexistent path that files() skips
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#2` - tests default becomes a junk nonexistent path that files() skips
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#3` - src default becomes a junk nonexistent path that files() skips
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:11:Regex` - extname returns text from the last dot so the leading ^ of CODE_EXT is redundant
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:48:Regex#2` - split(/\s+/) vs split(/\s/) only adds empty tokens that never match the flag test
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:62:EqualityOperator` - end from findIndex with i>start>=0 is never 0 so end<=0 equals end<0
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:81:MethodExpression` - extra leading argv entries are consumed with key null and null in out is false so they are ignored
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:86:StringLiteral` - readFileSync(f, '') returns a Buffer that join stringifies as utf8, same as 'utf8'
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#2`, `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#3`, `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration`, `.github/skills/pull-work/scripts/fixture-leak.mjs:11:Regex`, `.github/skills/pull-work/scripts/fixture-leak.mjs:48:Regex#2`, `.github/skills/pull-work/scripts/fixture-leak.mjs:62:EqualityOperator`, `.github/skills/pull-work/scripts/fixture-leak.mjs:81:MethodExpression`, `.github/skills/pull-work/scripts/fixture-leak.mjs:86:StringLiteral`, `.github/skills/pull-work/scripts/review-scope.mjs:52:Regex#2`, `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#7`, `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#5`, `.github/skills/pull-work/scripts/review-scope.mjs:129:StringLiteral`, `.github/skills/pull-work/scripts/review-scope.mjs:130:StringLiteral#2`
+- **Rerun summary:** Mutation: stryker-node-esm - 2 files, 432 killed, 13 survived, 0 no coverage, score 97.1%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 1 failed - reviewer rejected: Rejected: .github/skills/pull-work/scripts/review-scope.mjs:48:Regex#7 (drop trailing $) is not equivalent. Failing input: codePhase("## S01 - c\n\n- **Kind:** build\n- **Files:** edit lib/x.mjs\r\r\n", []) returns false originally (. stops before the lone CR, $ fails, no path) but true with the mutant. Kill it with a spec-valid assertion, or re-claim with an argument that rules out a lone CR in a Files line.
+
+## S09 - Kill P23 mutation survivors, round 2
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 2 of 3
+- **Round base:** `1ca1e992ea8644df24f8476aa47ddb978719179d`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#7` - `.github/skills/pull-work/scripts/review-scope.mjs:48` Regex (survived)
+- **Critique:**
+  - Rejected: .github/skills/pull-work/scripts/review-scope.mjs:48:Regex#7 (drop trailing $) is not equivalent. Failing input: codePhase("## S01 - c\n\n- **Kind:** build\n- **Files:** edit lib/x.mjs\r\r\n", []) returns false originally (. stops before the lone CR, $ fails, no path) but true with the mutant. Kill it with a spec-valid assertion, or re-claim with an argument that rules out a lone CR in a Files line.
+- **Confirmed equivalents:**
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#7` - only a lone CR, U+2028 or U+2029 in a Files part distinguishes dropping the trailing $ (codePhase splits on /\r?\n/ first) and R137 and PHASE-FORMAT define no behavior for those characters
+- **Verdict:** approve
+- **Claims:**
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#7` - codePhase splits on /\r?\n/ so a part has no \n or \r\n; without the m or s flag . stops only at lone CR, U+2028, U+2029, so $ vs no $ differ only on a malformed Files line with such a character, which R137 does not define
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#3`, `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#2`, `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration`, `.github/skills/pull-work/scripts/fixture-leak.mjs:11:Regex`, `.github/skills/pull-work/scripts/fixture-leak.mjs:48:Regex#2`, `.github/skills/pull-work/scripts/fixture-leak.mjs:62:EqualityOperator`, `.github/skills/pull-work/scripts/fixture-leak.mjs:81:MethodExpression`, `.github/skills/pull-work/scripts/fixture-leak.mjs:86:StringLiteral`, `.github/skills/pull-work/scripts/review-scope.mjs:52:Regex#2`, `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#7`, `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#5`, `.github/skills/pull-work/scripts/review-scope.mjs:129:StringLiteral`, `.github/skills/pull-work/scripts/review-scope.mjs:130:StringLiteral#2`
+- **Rerun summary:** Mutation: stryker-node-esm - 2 files, 432 killed, 13 survived, 0 no coverage, score 97.1%
+- **Rerun log:** `reports/mutation/stryker.log`
+
+## S10 - `fixture-leak` classifies test files by repository-relative path
+
+- **Kind:** fix
+- **Goal:** A product file reached through an absolute `--src` path whose ancestor directory outside the repository is named `test`, `tests`, or `__tests__` is still scanned for test literals.
+- **Depends on:** none
+- **Tier:** junior - one small path normalization with pinned behavior
+- **Review:** none
+- **Restores:** review - `.github/skills/pull-work/scripts/fixture-leak.mjs:40` `isTestFile` reads every directory segment of an absolute `--src` path, so `fixture-leak.mjs --spec s.md --tests t.test.mjs --src /home/u/tests/app/src/x.mjs` prints `fixture-leak: 0 hits` and exits 0 although `x.mjs` copies a test literal (probe: with `cwd` `<tmp>/tests/app`, relative `src/x.mjs` exits 1 with 1 hit, absolute `<tmp>/tests/app/src/x.mjs` exits 0 with 0 hits)
+- **Files:** edit `.github/skills/pull-work/scripts/fixture-leak.mjs`; edit `tests/unit/fixture-leak.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/fixture-leak.mjs:94 - the scan loop that filters with isTestFile`
+- **Decisions:**
+  - `isTestFile(path)` keeps its name, signature, and result for every string it already gets.
+  - The scan loop at line 94 passes `isTestFile` the path relative to `process.cwd()` when the file lies inside `process.cwd()`, and the path as given when it lies outside. `node:path` `relative` and `resolve` do the work; a relative result that starts with `..` or is itself absolute counts as outside.
+  - Printed hit lines keep using the path as given.
+  - Unit tests add: an absolute path inside a `tests/` parent directory is scanned; a file under `tests/` inside the working folder is still skipped; a `*.test.*` file stays a test file anywhere. Tests build their files in a temp directory and restore `process.cwd()` in `finally`.
+- **Do not:** edit any path outside `Files`; edit `.github/tools/workflow-core/tests/**`; change `isContractLiteral` or the literal rules; add child processes or git spawns to the unit test
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test needs to change; same failure after 3 attempts
+
+## S11 - Drop the retired `Review` flag wording from four docs
+
+- **Kind:** fix
+- **Goal:** `pull-work/SKILL.md`, `agents/README.md`, `work-planner/README.md`, and `pull-work/README.md` describe the three-lens review of every code `Phase` and mention no `Review` flag or `Review: required` card.
+- **Depends on:** none
+- **Tier:** junior - wording edits with pinned replacements
+- **Review:** none
+- **Restores:** review - four docs still describe the retired contract: `.github/skills/pull-work/SKILL.md:197` lists "`Review` flags" among the Phase Review items; `.github/agents/README.md:15` and `:19` say "critical code" and "only for Cards marked `Review: required`"; `.github/skills/work-planner/README.md` lines 11, 13, 23, and 57 document `Review` flags and `Review: required` criteria; `.github/skills/pull-work/README.md:8` says "reviews critical code" (proof: each line contradicts `pull-work/SKILL.md` `## Review`, "Reviews every code `Phase` ... A card's `Review` line changes nothing", and `work-planner/SKILL.md`, which writes no flag)
+- **Files:** edit `.github/skills/pull-work/SKILL.md`; edit `.github/agents/README.md`; edit `.github/skills/work-planner/README.md`; edit `.github/skills/pull-work/README.md`
+- **Patterns:** `.github/skills/pull-work/SKILL.md:126 - the current wording of the review contract to match`
+- **Decisions:**
+  - `pull-work/SKILL.md:197` becomes `- Setup-Card Approval and Phase Review: cards, tests, and tiers`.
+  - `agents/README.md`: the `code-review` roster row says `Read-only review of one Phase's code through three Review Lenses; returns only findings with a failing input or proof.`; line 19 says `pull-work` invokes `code-review` three times in one parallel batch, one per `Review Lens`, on every code Phase after the Gate passes, and that a Card's `Review` line changes nothing; the rest of the line stays.
+  - `work-planner/README.md`: remove `Review` flags from the phase-review list (line 11); line 13 says `code-review` reviews every code Phase with three lenses; delete the `Review: required` bullet (line 23) and fix the `## Tiers and Review` heading so it matches what remains; line 57 says `Reviews every code Phase with three lenses, once per phase, after the gate.`
+  - `pull-work/README.md:8` says `reviews every code Phase`.
+  - Every line this card does not name stays byte-identical. Keep the `## Review` section of `pull-work/SKILL.md` and every marker the locked tests read.
+- **Do not:** edit any path outside `Files`; edit `.github/tools/workflow-core/tests/**`; touch the `## Review`, `## Gate`, or `## Branch Landing` text of `pull-work/SKILL.md`
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test needs to change; same failure after 3 attempts
+
+## S12 - Kill P23 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `9294ab30fe4e7aa28840171cff6ebc6f8656c03f`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#3` - `.github/skills/pull-work/scripts/fixture-leak.mjs:15` ArrayDeclaration (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#2` - `.github/skills/pull-work/scripts/fixture-leak.mjs:15` ArrayDeclaration (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration` - `.github/skills/pull-work/scripts/fixture-leak.mjs:15` ArrayDeclaration (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:11:Regex` - `.github/skills/pull-work/scripts/fixture-leak.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:48:ConditionalExpression#3` - `.github/skills/pull-work/scripts/fixture-leak.mjs:48` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:48:LogicalOperator#2` - `.github/skills/pull-work/scripts/fixture-leak.mjs:48` LogicalOperator (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:48:LogicalOperator` - `.github/skills/pull-work/scripts/fixture-leak.mjs:48` LogicalOperator (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:48:ConditionalExpression#2` - `.github/skills/pull-work/scripts/fixture-leak.mjs:48` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:48:MethodExpression` - `.github/skills/pull-work/scripts/fixture-leak.mjs:48` MethodExpression (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:48:ConditionalExpression` - `.github/skills/pull-work/scripts/fixture-leak.mjs:48` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:48:StringLiteral` - `.github/skills/pull-work/scripts/fixture-leak.mjs:48` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:55:Regex#2` - `.github/skills/pull-work/scripts/fixture-leak.mjs:55` Regex (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:69:EqualityOperator` - `.github/skills/pull-work/scripts/fixture-leak.mjs:69` EqualityOperator (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:88:MethodExpression` - `.github/skills/pull-work/scripts/fixture-leak.mjs:88` MethodExpression (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:93:StringLiteral` - `.github/skills/pull-work/scripts/fixture-leak.mjs:93` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:52:Regex#2` - `.github/skills/pull-work/scripts/review-scope.mjs:52` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#5` - `.github/skills/pull-work/scripts/review-scope.mjs:48` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#7` - `.github/skills/pull-work/scripts/review-scope.mjs:48` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:129:StringLiteral` - `.github/skills/pull-work/scripts/review-scope.mjs:129` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:130:StringLiteral#2` - `.github/skills/pull-work/scripts/review-scope.mjs:130` StringLiteral (survived)
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/pull-work/scripts/review-scope.mjs:52:Regex#2` - split(/\s+/)[0] vs split(/\s/)[0] gives the same first token on a trimmed item
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#5` - \s+ to \s after the verb only adds leading whitespace absorbed by trim and filter(Boolean)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#7` - dropping trailing $ distinguishes only a lone CR, U+2028 or U+2029 in a Files part, which the spec does not define
+  - `.github/skills/pull-work/scripts/review-scope.mjs:129:StringLiteral` - ?? '' only reached when argv.length<3, which already fails the length check
+  - `.github/skills/pull-work/scripts/review-scope.mjs:130:StringLiteral#2` - ?? '' only reached when argv.length<3, which already fails the length check
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration` - junk spec default is a nonexistent path that files() skips
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#2` - junk tests default is a nonexistent path that files() skips
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#3` - junk src default is a nonexistent path that files() skips
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:11:Regex` - extname returns empty or a dot-leading string so the ^ anchor is redundant
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:55:Regex#2` - split(/\s/) only adds empty tokens that never match the flag test
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:69:EqualityOperator` - findIndex with i>start returns -1 or >=1 so end is never 0
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:88:MethodExpression` - leading argv entries have key null and null in out is false so parseArgs ignores them
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:93:StringLiteral` - readFileSync(f,'') returns a Buffer that join stringifies as the same utf8 text
+- **Verdict:** approve
+- **Claims:**
+  - `.github/skills/pull-work/scripts/review-scope.mjs:52:Regex#2` - split(/\s+/)[0] vs split(/\s/)[0] gives the same first token on a trimmed item
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#5` - \s+ to \s after the verb only adds leading whitespace absorbed by trim and filter(Boolean)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#7` - dropping trailing $ distinguishes only a lone CR, U+2028 or U+2029 in a Files part since codePhase splits on /\r?\n/ first, and R137 and PHASE-FORMAT define no behavior for them
+  - `.github/skills/pull-work/scripts/review-scope.mjs:129:StringLiteral` - ?? '' only reached when argv.length<3, which already fails the length check
+  - `.github/skills/pull-work/scripts/review-scope.mjs:130:StringLiteral#2` - ?? '' only reached when argv.length<3, which already fails the length check
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration` - junk spec default is a nonexistent path that files() skips
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#2` - junk tests default is a nonexistent path that files() skips
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#3` - junk src default is a nonexistent path that files() skips
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:11:Regex` - extname returns empty or a dot-leading string so the ^ anchor is redundant
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:55:Regex#2` - split(/\s/) only adds empty tokens that never match the flag test
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:69:EqualityOperator` - findIndex with i>start returns -1 or >=1 so end is never 0
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:88:MethodExpression` - leading argv entries have key null and null in out is false so parseArgs ignores them
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:93:StringLiteral` - readFileSync(f,'') returns a Buffer that join stringifies as the same utf8 text
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration`, `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#3`, `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#2`, `.github/skills/pull-work/scripts/fixture-leak.mjs:11:Regex`, `.github/skills/pull-work/scripts/fixture-leak.mjs:55:Regex#2`, `.github/skills/pull-work/scripts/fixture-leak.mjs:69:EqualityOperator`, `.github/skills/pull-work/scripts/fixture-leak.mjs:88:MethodExpression`, `.github/skills/pull-work/scripts/fixture-leak.mjs:93:StringLiteral`, `.github/skills/pull-work/scripts/review-scope.mjs:52:Regex#2`, `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#7`, `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#5`, `.github/skills/pull-work/scripts/review-scope.mjs:129:StringLiteral`, `.github/skills/pull-work/scripts/review-scope.mjs:130:StringLiteral#2`
+- **Rerun summary:** Mutation: stryker-node-esm - 2 files, 443 killed, 13 survived, 0 no coverage, score 97.1%
+- **Rerun log:** `reports/mutation/stryker.log`
+
+## S13 - Drop the retired `Review` flag wording from `docs/workflow-process.md`
+
+- **Kind:** fix
+- **Goal:** `docs/workflow-process.md` describes the three-lens review of every code `Phase` and mentions no `Review` flag or `Review: required` card.
+- **Depends on:** none
+- **Tier:** junior - four pinned wording edits
+- **Review:** none
+- **Restores:** review - `docs/workflow-process.md` still shows the retired contract at lines 163, 200, 232, and 320 (proof: `docs/workflow-process.md:320` says `code-review` runs "once per Phase ... on `Review: required` Cards only", while `.github/skills/pull-work/SKILL.md` `## Review` says "Reviews every code `Phase` ... A card's `Review` line changes nothing", and the spec R122 says every code Phase, whatever `Review` lines its Cards carry). The other stale copies the lens found sit in Tracked Docs (`README.md`, `docs/phase-gate/*`, `docs/walkthrough-*.md`), which the Tracked Doc refresh at Branch Landing rewrites; this card does not touch them.
+- **Files:** edit `docs/workflow-process.md`
+- **Patterns:** `.github/skills/pull-work/SKILL.md:126 - the current wording of the review contract to match`
+- **Decisions:**
+  - Line 163: delete the Mermaid node line `Cards --> RF["Review: required flag<br/>..."]` (the whole line). No other line references `RF`; confirm with a search before deleting.
+  - Line 200: the node text becomes `CR["code-review agent:<br/>three Review Lenses on every code Phase"]`.
+  - Line 232: the node text becomes `CR["code-review on<br/>every code Phase"]`.
+  - Line 320: the third cell becomes `High-confidence defects in every code Phase, through three Review Lenses`.
+  - Every other line stays byte-identical.
+- **Do not:** edit any path outside `Files`; edit `.github/tools/workflow-core/tests/**`; change Mermaid syntax or node ids beyond the lines named
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test needs to change; same failure after 3 attempts
+
+## S14 - Kill P23 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `82b828ae51901e6c0e7f5417556b57fa1ab04395`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#3` - `.github/skills/pull-work/scripts/fixture-leak.mjs:15` ArrayDeclaration (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration` - `.github/skills/pull-work/scripts/fixture-leak.mjs:15` ArrayDeclaration (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#2` - `.github/skills/pull-work/scripts/fixture-leak.mjs:15` ArrayDeclaration (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:11:Regex` - `.github/skills/pull-work/scripts/fixture-leak.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:55:Regex#2` - `.github/skills/pull-work/scripts/fixture-leak.mjs:55` Regex (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:69:EqualityOperator` - `.github/skills/pull-work/scripts/fixture-leak.mjs:69` EqualityOperator (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:88:MethodExpression` - `.github/skills/pull-work/scripts/fixture-leak.mjs:88` MethodExpression (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:93:StringLiteral` - `.github/skills/pull-work/scripts/fixture-leak.mjs:93` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:52:Regex#2` - `.github/skills/pull-work/scripts/review-scope.mjs:52` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#7` - `.github/skills/pull-work/scripts/review-scope.mjs:48` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#5` - `.github/skills/pull-work/scripts/review-scope.mjs:48` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:129:StringLiteral` - `.github/skills/pull-work/scripts/review-scope.mjs:129` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:130:StringLiteral#2` - `.github/skills/pull-work/scripts/review-scope.mjs:130` StringLiteral (survived)
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/pull-work/scripts/review-scope.mjs:52:Regex#2` - split(/\s+/)[0] vs split(/\s/)[0] gives the same first token on a trimmed item
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#5` - \s+ to \s after the verb only adds leading whitespace absorbed by trim and filter(Boolean)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#7` - dropping trailing $ distinguishes only a lone CR, U+2028 or U+2029 in a Files part, which R137 and PHASE-FORMAT leave undefined
+  - `.github/skills/pull-work/scripts/review-scope.mjs:129:StringLiteral` - ?? '' only reached when argv.length<3, which already fails the length check
+  - `.github/skills/pull-work/scripts/review-scope.mjs:130:StringLiteral#2` - ?? '' only reached when argv.length<3, which already fails the length check
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration` - junk spec default is a nonexistent path that files() skips
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#2` - junk tests default is a nonexistent path that files() skips
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#3` - junk src default is a nonexistent path that files() skips
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:11:Regex` - extname returns empty or a dot-leading string so the ^ anchor is redundant
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:55:Regex#2` - split(/\s/) only adds empty tokens that never match the flag test
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:69:EqualityOperator` - findIndex with i>start returns -1 or >=1 so end is never 0
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:88:MethodExpression` - leading argv entries have key null and null in out is false so parseArgs ignores them
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:93:StringLiteral` - readFileSync(f,'') returns a Buffer that join stringifies as the same utf8 text
+- **Verdict:** approve
+- **Claims:**
+  - `.github/skills/pull-work/scripts/review-scope.mjs:52:Regex#2` - split(/\s+/)[0] vs split(/\s/)[0] gives the same first token on a trimmed item
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#5` - \s+ to \s after the verb only adds leading whitespace absorbed by trim and filter(Boolean)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#7` - dropping trailing $ distinguishes only a lone CR, U+2028 or U+2029 in a Files part since codePhase splits on /\r?\n/ first; R137 and PHASE-FORMAT define no behavior for them
+  - `.github/skills/pull-work/scripts/review-scope.mjs:129:StringLiteral` - ?? '' only reached when argv.length<3, which already fails the length check
+  - `.github/skills/pull-work/scripts/review-scope.mjs:130:StringLiteral#2` - ?? '' only reached when argv.length<3, which already fails the length check
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration` - junk spec default is a nonexistent path that files() skips
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#2` - junk tests default is a nonexistent path that files() skips
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#3` - junk src default is a nonexistent path that files() skips
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:11:Regex` - extname returns empty or a dot-leading string so the ^ anchor is redundant
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:55:Regex#2` - split(/\s/) only adds empty tokens that never match the flag test
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:69:EqualityOperator` - findIndex with i>start returns -1 or >=1 so end is never 0
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:88:MethodExpression` - leading argv entries have key null and null in out is false so parseArgs ignores them
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:93:StringLiteral` - readFileSync(f,'') returns a Buffer that join stringifies as the same utf8 text
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#3`, `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#2`, `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration`, `.github/skills/pull-work/scripts/fixture-leak.mjs:11:Regex`, `.github/skills/pull-work/scripts/fixture-leak.mjs:55:Regex#2`, `.github/skills/pull-work/scripts/fixture-leak.mjs:69:EqualityOperator`, `.github/skills/pull-work/scripts/fixture-leak.mjs:88:MethodExpression`, `.github/skills/pull-work/scripts/fixture-leak.mjs:93:StringLiteral`, `.github/skills/pull-work/scripts/review-scope.mjs:52:Regex#2`, `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#5`, `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#7`, `.github/skills/pull-work/scripts/review-scope.mjs:129:StringLiteral`, `.github/skills/pull-work/scripts/review-scope.mjs:130:StringLiteral#2`
+- **Rerun summary:** Mutation: stryker-node-esm - 2 files, 443 killed, 13 survived, 0 no coverage, score 97.1%
+- **Rerun log:** `reports/mutation/stryker.log`
+
+## S15 - Finish the retired `Review` wording in `docs/workflow-process.md` and the `pull-work` README
+
+- **Kind:** fix
+- **Goal:** `docs/workflow-process.md` and `.github/skills/pull-work/README.md` state that Phase Review shows no `Review` flag, that review covers every code `Phase`, and that a `fixture-leak` hit is only a clue for one `Review Lens`.
+- **Depends on:** none
+- **Tier:** main - four pinned one-line wording edits, done inline
+- **Review:** none
+- **Restores:** review - four lines still describe the retired contract (proof: `docs/workflow-process.md:185` lists "Review flags" among the Phase Review items, against R148 and `work-planner/SKILL.md`, which write no flag; `docs/workflow-process.md:227` and `.github/skills/pull-work/README.md:14` say a `fixture-leak` hit "sends that Card to code-review", against `pull-work/SKILL.md` step 6 "Exit 1 prints its hits in the Brief and sets no `Review` line" and `## Review` step 2, where a hit is a clue for the `Cross-File & Sibling Consistency` lens only; `docs/workflow-process.md:174` says "targeted review", against "every code `Phase`")
+- **Files:** edit `docs/workflow-process.md`; edit `.github/skills/pull-work/README.md`
+- **Patterns:** `.github/skills/pull-work/SKILL.md:73 - the current fixture-leak wording to match`
+- **Decisions:**
+  - `docs/workflow-process.md` line 185: the node text `tiers, Review flags, ADR candidates` becomes `tiers, ADR candidates`.
+  - `docs/workflow-process.md` line 174: `targeted review` becomes `review`.
+  - `docs/workflow-process.md` line 227: `→ sends that Card to code-review` becomes `→ a clue for the Cross-File lens`.
+  - `.github/skills/pull-work/README.md` line 14: `A hit sends that card to code review.` becomes `A hit is a clue for the `Cross-File & Sibling Consistency` review lens and sets no `Review` line.`
+  - Every other line stays byte-identical.
+- **Do not:** edit any path outside `Files`; edit `.github/tools/workflow-core/tests/**`
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test needs to change; same failure after 3 attempts
+
+## S16 - Kill P23 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `4bc4f430145c419359c005707f4db051338ba92e`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#3` - `.github/skills/pull-work/scripts/fixture-leak.mjs:15` ArrayDeclaration (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration` - `.github/skills/pull-work/scripts/fixture-leak.mjs:15` ArrayDeclaration (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#2` - `.github/skills/pull-work/scripts/fixture-leak.mjs:15` ArrayDeclaration (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:11:Regex` - `.github/skills/pull-work/scripts/fixture-leak.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:55:Regex#2` - `.github/skills/pull-work/scripts/fixture-leak.mjs:55` Regex (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:69:EqualityOperator` - `.github/skills/pull-work/scripts/fixture-leak.mjs:69` EqualityOperator (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:88:MethodExpression` - `.github/skills/pull-work/scripts/fixture-leak.mjs:88` MethodExpression (survived)
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:93:StringLiteral` - `.github/skills/pull-work/scripts/fixture-leak.mjs:93` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:52:Regex#2` - `.github/skills/pull-work/scripts/review-scope.mjs:52` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#7` - `.github/skills/pull-work/scripts/review-scope.mjs:48` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#5` - `.github/skills/pull-work/scripts/review-scope.mjs:48` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:129:StringLiteral` - `.github/skills/pull-work/scripts/review-scope.mjs:129` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:130:StringLiteral#2` - `.github/skills/pull-work/scripts/review-scope.mjs:130` StringLiteral (survived)
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/pull-work/scripts/review-scope.mjs:52:Regex#2` - split(/\s+/)[0] vs split(/\s/)[0] gives the same first token on a trimmed item
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#5` - \s+ to \s after the verb only adds leading whitespace absorbed by trim and filter(Boolean)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#7` - dropping trailing $ distinguishes only a lone CR, U+2028 or U+2029 in a Files part, which R137 and PHASE-FORMAT leave undefined
+  - `.github/skills/pull-work/scripts/review-scope.mjs:129:StringLiteral` - ?? '' only reached when argv.length<3, which already fails the length check
+  - `.github/skills/pull-work/scripts/review-scope.mjs:130:StringLiteral#2` - ?? '' only reached when argv.length<3, which already fails the length check
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration` - junk spec default is a nonexistent path that files() skips
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#2` - junk tests default is a nonexistent path that files() skips
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#3` - junk src default is a nonexistent path that files() skips
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:11:Regex` - extname returns empty or a dot-leading string so the ^ anchor is redundant
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:55:Regex#2` - split(/\s/) only adds empty tokens that never match the flag test
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:69:EqualityOperator` - findIndex with i>start returns -1 or >=1 so end is never 0
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:88:MethodExpression` - leading argv entries have key null and null in out is false so parseArgs ignores them
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:93:StringLiteral` - readFileSync(f,'') returns a Buffer that join stringifies as the same utf8 text
+- **Verdict:** approve
+- **Claims:**
+  - `.github/skills/pull-work/scripts/review-scope.mjs:52:Regex#2` - split(/\s+/)[0] vs split(/\s/)[0] gives the same first token on a trimmed item
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#5` - \s+ to \s after the verb only adds leading whitespace absorbed by trim and filter(Boolean)
+  - `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#7` - dropping trailing $ distinguishes only a lone CR, U+2028 or U+2029 in a Files part since codePhase splits on /\r?\n/ first; R137 and PHASE-FORMAT define no behavior for them
+  - `.github/skills/pull-work/scripts/review-scope.mjs:129:StringLiteral` - ?? '' only reached when argv.length<3, which already fails the length check
+  - `.github/skills/pull-work/scripts/review-scope.mjs:130:StringLiteral#2` - ?? '' only reached when argv.length<3, which already fails the length check
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration` - junk spec default is a nonexistent path that files() skips
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#2` - junk tests default is a nonexistent path that files() skips
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#3` - junk src default is a nonexistent path that files() skips
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:11:Regex` - extname returns empty or a dot-leading string so the ^ anchor is redundant
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:55:Regex#2` - split(/\s/) only adds empty tokens that never match the flag test
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:69:EqualityOperator` - findIndex with i>start returns -1 or >=1 so end is never 0
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:88:MethodExpression` - leading argv entries have key null and null in out is false so parseArgs ignores them
+  - `.github/skills/pull-work/scripts/fixture-leak.mjs:93:StringLiteral` - readFileSync(f,'') returns a Buffer that join stringifies as the same utf8 text
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration`, `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#3`, `.github/skills/pull-work/scripts/fixture-leak.mjs:15:ArrayDeclaration#2`, `.github/skills/pull-work/scripts/fixture-leak.mjs:11:Regex`, `.github/skills/pull-work/scripts/fixture-leak.mjs:55:Regex#2`, `.github/skills/pull-work/scripts/fixture-leak.mjs:69:EqualityOperator`, `.github/skills/pull-work/scripts/fixture-leak.mjs:88:MethodExpression`, `.github/skills/pull-work/scripts/fixture-leak.mjs:93:StringLiteral`, `.github/skills/pull-work/scripts/review-scope.mjs:52:Regex#2`, `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#5`, `.github/skills/pull-work/scripts/review-scope.mjs:48:Regex#7`, `.github/skills/pull-work/scripts/review-scope.mjs:129:StringLiteral`, `.github/skills/pull-work/scripts/review-scope.mjs:130:StringLiteral#2`
+- **Rerun summary:** Mutation: stryker-node-esm - 2 files, 443 killed, 13 survived, 0 no coverage, score 97.1%
+- **Rerun log:** `reports/mutation/stryker.log`

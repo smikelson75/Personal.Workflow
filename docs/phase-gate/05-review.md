@@ -2,41 +2,39 @@
 
 [← Phase Gate hub](./README.md)
 
-A fully passing Gate sets `Next: review PNN`. Review is the one `code-review` pass per Phase, and it is deliberately narrow: only Cards marked `Review: required`, only high-confidence defects, and every finding must carry a concrete failing input or it is dropped.
+A fully passing Gate sets `Next: review PNN`. Review runs on every code Phase through three `Review Lens`es, dispatched as three `code-review` agents in one parallel batch, and it is deliberately narrow: only high-confidence defects, and every finding must carry a `failing input:` or `proof:` or it is dropped. A Card's `Review` line changes nothing, and there is no `Review: required` flag.
 
 ## The Pieces
 
 | Piece | Where | What it contributes |
 | --- | --- | --- |
-| `Review:` flag | Each Card in [phase-NN.md](../../.github/skills/work-planner/references/PHASE-FORMAT.md) | `required - <criterion>` set at planning: security, destructive operations, trust boundaries, shared structures, public interfaces or stored formats — plus every `main` Card when mutation testing is unavailable |
-| [fixture-leak.mjs](../../.github/skills/pull-work/scripts/fixture-leak.mjs) | pull-work script | Runs after every passing `junior`/`senior` Card: flags test string literals (≥ 8 chars, absent from the spec) that reappear verbatim in product code — the signature of code special-cased to pass a test. A hit sets `Review: required - test literal in product code` |
-| `Review pending:` line | [plan.md](../../.github/skills/work-planner/references/PLAN-FORMAT.md) | The Card IDs still to review; after classification it holds only review-driven `fix` Cards so the next pass re-reviews just those |
-| `Phase base` ref | plan.md | The commit the Phase's changes start from; Review diffs `Phase base..HEAD` restricted to the pending Cards' `Files` |
-| `code-review` agent | [agents README](../../.github/agents/README.md) | Read-only reviewer returning only high-confidence defects; Copilot CLI substitutes its built-in code review, Claude Code runs the agent file |
+| Review Lenses | [pull-work SKILL.md](../../.github/skills/pull-work/SKILL.md), Review section | `Contract & Edge Cases`, `Trust, OS & Resource Safety`, `Cross-File & Sibling Consistency`: one `code-review` agent each, run on every code Phase |
+| [review-scope.mjs](../../.github/skills/pull-work/scripts/review-scope.mjs) | pull-work script | `sweep <slug> <PNN>` computes the Phase scope as `main...HEAD` over the Phase's files, `refix <slug> <pre-fix>` the re-review scope, `merge <slug> <merge>` the post-merge scope. Exit 0 prints `file:` lines and a `Review scope:` line; exit 3 stops; exit 4 means the Phase has no code, so no lens runs |
+| [fixture-leak.mjs](../../.github/skills/pull-work/scripts/fixture-leak.mjs) | pull-work script | Runs after every passing `junior`/`senior` Card: flags test string literals (≥ 8 chars, absent from the spec) that reappear verbatim in product code — the signature of code special-cased to pass a test. It skips contract strings (names the spec or tooling defines) and test files, and writes no `Review` line: a hit is printed in the Brief and is only a clue for the `Cross-File & Sibling Consistency` lens; the slice still completes |
+| `Review pending:` line | [plan.md](../../.github/skills/work-planner/references/PLAN-FORMAT.md) | Only the review-driven `fix` Cards; written when the first one is added, so the next pass is a re-review of the fixed state |
+| `code-review` agent | [agents README](../../.github/agents/README.md) | Read-only reviewer, invoked once per Review Lens, returning only high-confidence defects; Copilot CLI substitutes its built-in code review, Claude Code runs the agent file |
 | [plan-check.mjs](../../.github/skills/pull-work/scripts/plan-check.mjs) | pull-work script | Pre-completion check: Phase marked completed, no leftover slice table or `Review pending` line, gap line correct |
 
 ## How a Pass Works
 
 ```mermaid
 flowchart TD
-    Gate(["Gate passed → Next: review PNN"]) --> First{"Review pending<br/>line exists?"}
-    First -->|no| Write["First pass: write Review pending<br/>with every Review: required card ID"]
-    Write --> Empty{List empty?}
-    Empty -->|yes| Done["Complete the phase"]
-    Empty -->|no| Dispatch
-    First -->|"yes (re-review pass:<br/>only review-driven fix cards)"| Dispatch["Dispatch code-review agent:<br/>git diff Phase base..HEAD -- &lt;pending Files&gt;<br/>+ spec + each card's Decisions<br/>(re-review also gets HEAD contents)"]
-    Dispatch --> Findings["Findings — each must carry<br/>'failing input: &lt;concrete input&gt;'"]
-    Findings -->|no failing input| Drop["Dropped: not a finding;<br/>written nowhere"]
-    Findings -->|has failing input| Ladder["3-step proof ladder"]
+    Gate(["Gate passed → Next: review PNN"]) --> Scope["review-scope.mjs sweep &lt;slug&gt; &lt;PNN&gt;"]
+    Scope -->|"exit 4: no code"| Done["Complete the phase"]
+    Scope -->|"exit 3"| Stop["Stop; Next unchanged"]
+    Scope -->|"exit 0: file: lines + Review scope:"| Dispatch["Three code-review agents, one parallel batch:<br/>Contract &amp; Edge Cases, Trust, OS &amp; Resource Safety,<br/>Cross-File &amp; Sibling Consistency<br/>git diff &lt;range&gt; -- &lt;files&gt; + spec + each card's Decisions<br/>(re-review also gets HEAD contents)"]
+    Dispatch --> Findings["Findings — each must carry<br/>'failing input: &lt;concrete input&gt;' or 'proof: &lt;concrete mismatch&gt;'"]
+    Findings -->|neither| Drop["Dropped as no failing input or proof:<br/>not a finding; written nowhere"]
+    Findings -->|has one| Ladder["3-step proof ladder"]
 ```
 
 ### The 3-step proof ladder
 
-Each finding with a failing input is verified, stopping at the first step that settles it:
+Each finding with a failing input or proof is verified, stopping at the first step that settles it:
 
 ```mermaid
 flowchart TD
-    F["Finding + failing input"] --> P1["Step 1 — Probe:<br/>temporary repro in the OS temp dir,<br/>outside Oracle and all tracked paths,<br/>try/finally, deleted before any commit"]
+    F["Finding + failing input or proof"] --> P1["Step 1 — Probe:<br/>temporary repro in the OS temp dir,<br/>outside Oracle and all tracked paths,<br/>try/finally, deleted before any commit"]
     P1 -->|probe passes| H1["Brief only: 'checked, holds (probe: ...)'"]
     P1 -->|reproduces the defect| Route["Classify (table below)"]
     P1 -->|probe cannot settle it| P2["Step 2 — Headroom:<br/>measure real data vs the failure limit"]

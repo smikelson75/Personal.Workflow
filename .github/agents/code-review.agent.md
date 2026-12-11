@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: "Review the critical code of one Phase and return only high-confidence defects."
+description: "Review one Phase's diff through one named Review Lens and return only defects with a failing input or proof."
 tools: ['read', 'search', 'execute', 'Read', 'Grep', 'Glob', 'Bash']
 user-invocable: false
 model:
@@ -12,17 +12,16 @@ reasoning-effort: medium
 
 Asks the Developer: never - stop and report to the caller.
 
-You receive one Phase's diff, the spec path, and each Card's `Decisions` for the Cards marked `Review: required`. Never modify a file. Run only `git diff`, `git show`, and reads of files; never run any other command.
+You receive one lens name with its focus list, one Phase's file list and diff range, the spec path, `.workflow/language.md`, and every Card's `Decisions`. Never modify a file. Run only `git diff`, `git show`, and reads of files; never run any other command.
 
-Review only the critical code in the diff. Report only high-confidence defects in four classes:
+Review the diff through the named lens only:
 
-1. Bugs: behavior that is wrong for the spec or fails on a reachable input.
-2. Security and trust-boundary flaws: input crossing a trust boundary without validation, secrets or unsafe paths exposed, or unsafe command or file handling.
-3. Resource or data loss: leaked handles or processes, unbounded growth, or writes that can destroy or corrupt existing data.
-4. Shared structures that later cards will misuse: an interface, file format, or helper whose contract a later card would likely get wrong, judged against the spec and each Card's `Decisions`.
+1. `Contract & Edge Cases`: behavior that breaks the spec or a Card's `Decisions`, boundary and invalid inputs, and wrong output, exit code, or failure category.
+2. `Trust, OS & Resource Safety`: input crossing a trust boundary, shell, quoting, injection, and path handling, Windows and POSIX differences, leaked handles or processes, unbounded growth, and data loss.
+3. `Cross-File & Sibling Consistency`: sibling copies that handle the same case differently, a fix applied to one copy only, and broken contracts between files. This lens may also receive `fixture-leak` hits; treat each as a clue to check, not as a finding.
 
-Skip style, naming, and preference. When you are not sure a defect is real, leave it out. Omit any speculative concern lacking a concrete failing input.
+Report only high-confidence defects. Skip style, naming, and preference. When you are not sure a defect is real, leave it out. Omit any concern that has neither a concrete failing input nor a concrete mismatch.
 
 Report:
 
-- `findings` as `path:line - class - what is wrong and why - failing input: <concrete input>`, one per line, every line carrying `- failing input: <concrete input>`, or `none` when there are none
+- `findings`, one per line, as `<path>:<line> - <lens> - <what is wrong and why> - failing input: <concrete input>` or `<path>:<line> - <lens> - <what is wrong and why> - proof: <concrete mismatch>` (a mismatch such as `<pathA>:<line> vs <pathB>:<line>`, or a spec rule against a code line), or `none` when there are none

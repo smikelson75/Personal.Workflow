@@ -12,7 +12,7 @@ Each of these uses zero external runtime dependencies, has clear black-box CLI b
 2. **`env-check`** — Validates a `.env` file against a `.env.example` template (reports missing keys, empty values, and optionally extra undocumented keys; supports `--strict` and `--json`; returns distinct exit codes). Great for practicing validation rules, exit codes, and pure parser/validator unit tests.
 3. **`csv-stats`** — Reads a CSV file and prints row count plus `min`, `max`, and `avg` for a chosen numeric column (`--column`, `--delimiter`, `--json`). Great for seeing StrykerJS catch boundary-condition bugs (`<` vs `<=`, empty rows, non-numeric cells).
 4. **`todo-cli`** — Local JSON-backed task list (`add`, `list`, `done`, `remove`, `--file`). Great for practicing multi-phase planning and corrupted-file error handling.
-5. **`slug-rename`** — Batch-renames files in a folder to lowercase kebab-case (`--dry-run` default, `--apply` to rename, refuses on filename collisions). Great for practicing destructive-action escalations in [behavior-spec](../.github/skills/behavior-spec/SKILL.md) and `Review: required` cards in [work-planner](../.github/skills/work-planner/SKILL.md).
+5. **`slug-rename`** — Batch-renames files in a folder to lowercase kebab-case (`--dry-run` default, `--apply` to rename, refuses on filename collisions). Great for practicing destructive-action escalations in [behavior-spec](../.github/skills/behavior-spec/SKILL.md) and the `Trust, OS & Resource Safety` Review Lens that `/pull-work` runs on every code Phase.
 
 ---
 
@@ -247,7 +247,7 @@ Start a fresh Conversation in your Harness and type:
 
 3. **Phase Review:**
    - Authors failing black-box acceptance tests (`tests/acceptance/p01-s02.test.js`, etc.) with `[R1-01]` scenario tags—leaving them uncommitted so you can inspect the diff.
-   - Presents all cards, tests, `junior`/`senior`/`main` tiers, `Review: required` flags, and any ADR candidates in one bundled checkpoint.
+   - Presents all cards, tests, `junior`/`senior`/`main` tiers, and any ADR candidates in one bundled checkpoint.
    - Reply in your **Harness**:
 
      ```text
@@ -271,13 +271,13 @@ Start a fresh Conversation and type:
    - `junior` cards (independent slices following an established pattern) are dispatched to the `junior-engineer` subagent—in parallel when their `Files` don't overlap.
    - After each card passes its `Done when` command, `/pull-work` runs [fixture-leak.mjs](../.github/skills/pull-work/scripts/fixture-leak.mjs) on `junior` and `senior` cards and commits the slice (`feat(calc-repl): <slice name>`).
 
-2. **Phase Gate & Critical-Code Review (automatic):**
+2. **Phase Gate & Review (automatic):**
    - Runs all 4 gate checks:
      1. **Suite:** `npm run lint && npm run format:check && npx vitest run`
      2. **Traceability:** `node .github/skills/vitest-javascript/scripts/trace.mjs <scenario-IDs>` (from [trace.mjs](../language-addons/node-javascript/vitest-javascript/scripts/trace.mjs))
      3. **Lock check:** `git diff --exit-code <Tests locked> -- tests/acceptance`
      4. **Mutation:** runs the add-on named in `mutation.workflow.json` (skipped until `/stryker-javascript` has written it)
-   - Runs the `code-review` agent once on any cards marked `Review: required`.
+   - Runs three `code-review` agents in one parallel batch, one per Review Lens (`Contract & Edge Cases`, `Trust, OS & Resource Safety`, `Cross-File & Sibling Consistency`), on the Phase's code.
    - Marks Phase 1 `completed`.
 
 It stops with a Phase completion brief.

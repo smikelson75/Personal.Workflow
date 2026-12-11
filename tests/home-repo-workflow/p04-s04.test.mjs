@@ -68,7 +68,7 @@ test('[R43-01] each agent keeps its Copilot tool names and adds the mapped Claud
   }
 });
 
-test('[R43-02] code-review is read-only and its body states the finding classes and report rules', () => {
+test('[R43-02] code-review is read-only and its body states the Review Lenses and report rules', () => {
   const path = agentPath('code-review');
   assert.ok(existsSync(path), 'code-review.agent.md missing');
   const text = readText(path);
@@ -77,12 +77,9 @@ test('[R43-02] code-review is read-only and its body states the finding classes 
     assert.equal(tools.includes(banned), false, `tools has ${banned}: ${tools}`);
   }
   const body = text.replace(/^---\n[\s\S]*?\n---\n/, '').toLowerCase();
-  assert.match(body, /bugs/);
-  assert.match(body, /security/);
-  assert.match(body, /trust-boundary/);
-  assert.match(body, /resource or data loss/);
-  assert.match(body, /shared structures/);
-  assert.match(body, /later cards/);
+  assert.ok(body.includes('contract & edge cases'), 'missing lens: contract & edge cases');
+  assert.ok(body.includes('trust, os & resource safety'), 'missing lens: trust, os & resource safety');
+  assert.ok(body.includes('cross-file & sibling consistency'), 'missing lens: cross-file & sibling consistency');
   assert.match(body, /high-confidence/);
   assert.match(body, /`none`/);
 });

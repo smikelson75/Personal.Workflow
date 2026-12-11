@@ -9,7 +9,7 @@ The Workflow Core names no mutation tool. It defines the **Mutation Contract**, 
 When Step 4 does not run:
 
 - **`small` lane:** never runs Step 4 (its Gate is [Full Suite](./01-full-suite.md) only).
-- **`mutation: none` or `mutation: skipped - <cause>` on the phase Gate:** no gate script runs and the Brief prints that line. `work-planner` compensates by marking every `senior` and `main` Card `Review: required - no mutation gate`. A legacy `unsupported for <stack>` line counts as skipped.
+- **`mutation: none` or `mutation: skipped - <cause>` on the phase Gate:** no gate script runs and the Brief prints that line. Review is unchanged: every code Phase already gets all three Review Lenses, and `work-planner` writes no `Review` flag. A legacy `unsupported for <stack>` line counts as skipped.
 - **Mutation Config changed to `{"addon": "none"}` after planning:** the Brief prints `Mutation: skipped - Mutation Config is none`.
 
 When nothing in scope changed in the Phase, the step runs, the gate script reports no files and exits `0`, and the Brief prints `Mutation: <add-on> - nothing to mutate`.
@@ -27,7 +27,7 @@ flowchart TD
 
     S0 --> S1
     S1 -->|"add-on resolves (exit 0)"| S1A["Gate line:<br/>mutation: &lt;add-on&gt; (&lt;stack&gt;)"]
-    S1 -->|"config is none (exit 0)"| S1B["Gate line: mutation: none<br/>widens Review: required"]
+    S1 -->|"config is none (exit 0)"| S1B["Gate line: mutation: none<br/>Review unchanged"]
     S1 -->|"config missing or unusable (exit 3)"| S1C["Developer chooses:<br/>continue without (skipped),<br/>record none, or exit to set up"]
 
     S1A --> S2 --> S3
@@ -115,7 +115,7 @@ Each Mutation Fix Round is a `fix` Card described in [PHASE-FORMAT.md](../../.gi
 
 ## Relationship to the Other Steps
 
-Mutation testing is the quality check *on the oracle itself*: the [Full Suite](./01-full-suite.md) proves the tests pass, [Traceability](./02-traceability.md) proves the right scenarios ran, [Locked Tests](./03-locked-tests.md) proves nobody edited them — and this step proves they actually constrain behavior. That is also why `Review: required - no mutation gate` widens to every `senior` and `main` Card when the Gate's mutation line is `none` or `skipped`: human-directed review is then the remaining backstop on oracle strength.
+Mutation testing is the quality check *on the oracle itself*: the [Full Suite](./01-full-suite.md) proves the tests pass, [Traceability](./02-traceability.md) proves the right scenarios ran, [Locked Tests](./03-locked-tests.md) proves nobody edited them — and this step proves they actually constrain behavior. When the Gate's mutation line is `none` or `skipped`, nothing widens: [Review](./05-review.md) already runs its three Review Lenses on every code Phase, and it is then the remaining backstop on oracle strength.
 
 
 <!-- tracked-doc: workflow-core -->

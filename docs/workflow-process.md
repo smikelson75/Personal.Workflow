@@ -160,7 +160,6 @@ flowchart TD
     Cards --> TJ["junior tier → junior-engineer<br/>(cheap / local model)"]
     Cards --> TS["senior tier → senior-engineer"]
     Cards --> TM["main tier → main session<br/>(structure or judgment)"]
-    Cards --> RF["Review: required flag<br/>security, destructive ops,<br/>trust boundaries, public interfaces"]
 
     Plan --> Candidates["ADR candidates in plan.md<br/>(hard-to-reverse decisions)"]
     Plan --> Files[".workflow/plans/&lt;slug&gt;/plan.md<br/>+ phase-NN.md"]
@@ -172,7 +171,7 @@ Rule of thumb: if implementers keep stopping on the same kind of Card, the Card 
 
 ## 7. Pull Work (Execution Loop)
 
-`/pull-work` is the one command that moves the plan forward. It replaces "go ahead / run next": it reads the plan's `Next` state and executes planning, test authoring, coding, commits, Gates, and targeted review continuously until a planned Checkpoint, a genuine Stall, or Phase completion.
+`/pull-work` is the one command that moves the plan forward. It replaces "go ahead / run next": it reads the plan's `Next` state and executes planning, test authoring, coding, commits, Gates, and review continuously until a planned Checkpoint, a genuine Stall, or Phase completion.
 
 ```mermaid
 flowchart TD
@@ -183,7 +182,7 @@ flowchart TD
     Next --> Route{Route}
     Route -->|no phase yet| PlanStep["Plan Phase + Setup Cards<br/>(work-planner, repo-scout)"]
     PlanStep --> Author["Write failing acceptance tests<br/>(test-author per Card;<br/>main session for small phases)"]
-    Author --> CP["Phase Review Checkpoint:<br/>user approves Cards, tests,<br/>tiers, Review flags, ADR candidates"]
+    Author --> CP["Phase Review Checkpoint:<br/>user approves Cards, tests,<br/>tiers, ADR candidates"]
     CP --> Lock["Commit + lock tests (standard lane)<br/>write approved ADRs (adr-writer)"]
 
     Lock --> Build["Build Slices"]
@@ -197,7 +196,7 @@ flowchart TD
 
     Commit --> Gate["Phase Gate"]
     Route -->|gate due| Gate
-    Gate -->|pass| CR["code-review agent:<br/>Review: required Cards only"]
+    Gate -->|pass| CR["code-review agent:<br/>three Review Lenses on every code Phase"]
     Gate -->|fail| Triage["Triage → fix Cards"] --> Build
     CR -->|real findings| Triage
     CR -->|clean| Done(["Phase complete —<br/>fresh session, /pull-work again"])
@@ -225,11 +224,11 @@ flowchart TD
 
     subgraph Nets["Safety nets during implementation"]
         Hook["Pre-tool hook: locked-tests.json +<br/>guard-locked-tests.mjs<br/>denies edits to locked tests"]
-        Leak["fixture-leak.mjs<br/>flags test literals copied into product code<br/>→ sends that Card to code-review"]
+        Leak["fixture-leak.mjs<br/>flags test literals copied into product code<br/>→ a clue for the Cross-File lens"]
     end
 
     Hook -.backstopped by.-> LockChk
-    Mut -->|pass| CR["code-review on<br/>Review: required Cards"]
+    Mut -->|pass| CR["code-review on<br/>every code Phase"]
 ```
 
 When new, spec-correct code makes an older locked test fail only because of a second unchecked fault in its fixture, a fixture repair runs without the user:
@@ -317,7 +316,7 @@ flowchart LR
 | `test-reviewer` | `pull-work` | Approves/rejects fixture repairs so the author never approves its own edit | Mid, `medium` |
 | `junior-engineer` | `pull-work` | One `junior` Card until its locked tests pass; no design decisions, never asks | Cheap or local, `medium` |
 | `senior-engineer` | `pull-work` / `work-planner` | One `senior`, setup, or escalated Card within its `Files`; never asks | Mid, `medium` |
-| `code-review` | `pull-work` (once per Phase, after the Gate) | High-confidence defects on `Review: required` Cards only | Mid, `medium` |
+| `code-review` | `pull-work` (once per Phase, after the Gate) | High-confidence defects in every code `Phase`, through three Review Lenses | Mid, `medium` |
 | `skill-reviewer` | `/skill-review` | Blind Deep Review of one Conversation → `report.json` | Strongest, `high` |
 
 For details, see [the agents README](../.github/agents/README.md), the per-skill READMEs under [.github/skills/](../.github/skills), and the top-level [README](../README.md).
