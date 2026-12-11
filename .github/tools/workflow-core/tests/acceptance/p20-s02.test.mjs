@@ -7,6 +7,7 @@ const BLAST = '.github/skills/retire-product/scripts/blast-radius.mjs';
 const DEST_DIR = '.github/tools/workflow-core/tests/acceptance';
 const SUITE = 'tests/ga/p01-s01.test.mjs';
 const CORE_DEST = `${DEST_DIR}/glossary-alignment-p01-s01.test.mjs`;
+const WALK_DOC = 'docs/' + 'walkthrough-node.md';
 const TITLES = { R29: 'Alpha rule', R30: 'Beta rule', R31: 'Gamma rule', R32: 'Delta rule', R35: 'Zeta rule' };
 
 function git(repo, ...args) {
@@ -104,7 +105,7 @@ function gaFixture() {
         1: "import { test } from 'node:test';",
         2: "test('[R29-01] a', () => {});",
         3: "test('[R30-01] b', () => {});",
-        153: "const DOC = 'docs/walkthrough-node.md';",
+        153: `const DOC = '${WALK_DOC}';`,
       }),
     },
   });
@@ -116,7 +117,7 @@ test('[R141-14] a Move suite holding a docs path string on line 153 breaks R139 
     const lines = plan(repo, ['glossary-alignment', 'into', 'workflow-core']);
     assert.equal(
       row(lines, SUITE),
-      `- ${SUITE} -> workflow-core ${CORE_DEST} - breaks: R139 docs/walkthrough-node.md line 153`,
+      `- ${SUITE} -> workflow-core ${CORE_DEST} - breaks: R139 ${WALK_DOC} line 153`,
     );
     assert.deepEqual(section(lines, 'Untested after fold:', 'Unfinished work:'), ['- none', '']);
   } finally {

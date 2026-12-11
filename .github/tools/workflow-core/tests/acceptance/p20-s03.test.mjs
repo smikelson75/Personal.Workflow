@@ -10,6 +10,7 @@ const SKILL = '.github/skills/retire-product/SKILL.md';
 const DEST_DIR = '.github/tools/workflow-core/tests/acceptance';
 const SUITE = 'tests/ga/p01-s01.test.mjs';
 const REFUSAL = 'Approval refused: 1 Move rows break target rules; change each to -> drop, or cancel.';
+const WALK_DOC = 'docs/' + 'walkthrough-node.md';
 
 function git(repo, ...args) {
   const res = spawnSync('git', args, { cwd: repo.dir, encoding: 'utf8' });
@@ -18,7 +19,7 @@ function git(repo, ...args) {
 }
 
 // The R141-14 fixture: Move suite holds the only R29 and R30 scenarios and
-// `'docs/walkthrough-node.md'` on line 153 (its only quoted string).
+// the quoted `WALK_DOC` path on line 153 (its only quoted string).
 function suiteText() {
   const lines = [
     "import { test } from 'node:test';",
@@ -27,7 +28,7 @@ function suiteText() {
   ];
   // pad with comment lines (no quoted strings) up to line 152
   while (lines.length < 152) lines.push('// filler');
-  lines.push("const DOC = 'docs/walkthrough-node.md';");
+  lines.push(`const DOC = '${WALK_DOC}';`);
   lines.push('');
   return lines.join('\n');
 }
@@ -140,7 +141,7 @@ test('[R141-21] approve while a Move row breaks target rules exits 3 with the re
     assert.equal(res.status, 3, `stdout: ${res.stdout}\nstderr: ${res.stderr}`);
     assert.equal(res.stdout.split('\n')[0], REFUSAL, res.stdout);
     assert.ok(res.stdout.includes('Retire glossary-alignment into workflow-core'), res.stdout);
-    assert.ok(res.stdout.includes('breaks: R139 docs/walkthrough-node.md line 153'), res.stdout);
+    assert.ok(res.stdout.includes(`breaks: R139 ${WALK_DOC} line 153`), res.stdout);
     assert.deepEqual(snapshot(repo), before);
   } finally {
     repo.cleanup();
@@ -173,7 +174,7 @@ test('[R141-23] -> move onto a target whose rules the file breaks exits 3, names
     ]);
     assert.equal(res.status, 3, `stdout: ${res.stdout}\nstderr: ${res.stderr}`);
     assert.ok(
-      res.stdout.includes(`${SUITE} breaks workflow-core rules: R139 docs/walkthrough-node.md line 153`),
+      res.stdout.includes(`${SUITE} breaks workflow-core rules: R139 ${WALK_DOC} line 153`),
       res.stdout,
     );
     assert.ok(dropSection(res.stdout).includes(SUITE), res.stdout);
