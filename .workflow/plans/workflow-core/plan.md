@@ -3,9 +3,9 @@
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
 - Next: done
-- Tests locked: `0ace104`
+- Tests locked: `631ec33`
 - Oracle: `.github/tools/workflow-core/tests`
-- Reconciled: `8cd833ca79e6ff01e41b39e843a8d33ae45e7c5a`
+- Reconciled: `631ec33`
 
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies); the product is markdown skills and agents under `.github/` plus small Node scripts. `C` = `.github/tools/workflow-core`.
