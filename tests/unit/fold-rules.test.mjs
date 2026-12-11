@@ -1,6 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fileKind, sortSuite, sortSupportFiles } from '../../.github/skills/retire-product/scripts/fold-rules.mjs';
+import {
+  addFindings,
+  checkTargetRules,
+  fileKind,
+  sortSuite,
+  sortSupportFiles,
+  untestedAfterFold,
+} from '../../.github/skills/retire-product/scripts/fold-rules.mjs';
 import { listReferences } from '../../.github/skills/retire-product/scripts/suite-paths.mjs';
 
 const TARGETS = ['one', 'two'];
@@ -82,6 +89,106 @@ test('a pinned drop wins over reach and pinned targets are added to it', () => {
     ['gone', 'drop', null],
     ['unused', 'move', 'two'],
   ]);
+});
+
+function check(text, { kind = 'suite', destPath = 'tests/one/a', targetRids = [], outgoing = {} } = {}) {
+  return checkTargetRules({
+    entry: { kind, destPath },
+    text,
+    targetRids: new Set(targetRids),
+    outgoingRids: new Set(Object.keys(outgoing)),
+    moveTargetOf: (rid) => outgoing[rid] ?? null,
+  }).map((f) => [f.rule, f.evidence, f.lines]);
+}
+
+test('R139 matches only quoted docs and README paths, once per value with unique ascending lines', () => {
+  const text = [
+    `a('docs', "docs");`,
+    `b('docs/a.md', 'x/README.md', 'README.md');`,
+    `c('docsite', 'x/docs/a', 'MYREADME.md', docs, \`docs\`);`,
+    `d("docs");`,
+  ].join('\r\n');
+  assert.deepEqual(check(text), [
+    ['R139', 'docs', [1, 4]],
+    ['R139', 'docs/a.md', [2]],
+    ['R139', 'x/README.md', [2]],
+    ['R139', 'README.md', [2]],
+  ]);
+});
+
+test('R126 applies only to a destination under .github/ and keeps the word as written', () => {
+  const upper = 'Grem' + 'lins';
+  const lower = 'cargo-' + 'mutants';
+  const text = `// ${upper} ${lower}\n// ${upper}`;
+  assert.deepEqual(check(text, { kind: 'support', destPath: '.github/x' }), [
+    ['R126', upper, [1, 2]],
+    ['R126', lower, [1]],
+  ]);
+  assert.deepEqual(check(text, { destPath: 'tests/.github/x' }), []);
+});
+
+test('scenario findings name why the R# is absent from the target, in suites only', () => {
+  const text = 'R1-01 R2-01 R3-01 R4-01\nR2-01';
+  const options = { targetRids: ['R1'], outgoing: { R1: 'one', R2: null, R3: 'two' } };
+  assert.deepEqual(check(text, options), [
+    ['scenario', 'R2-01 (drop)', [1, 2]],
+    ['scenario', 'R3-01 (moves to two)', [1]],
+    ['scenario', 'R4-01 (unknown)', [1]],
+  ]);
+  assert.deepEqual(check(text, { ...options, kind: 'support' }), []);
+});
+
+test('findings are ordered by first line, then rule', () => {
+  const word = 'stry' + 'ker';
+  const text = `R9-01 ${word} 'docs'\n'README.md'`;
+  assert.deepEqual(
+    check(text, { destPath: '.github/x' }).map(([rule]) => rule),
+    ['R139', 'R126', 'scenario', 'R139'],
+  );
+});
+
+test('addFindings flags suites via broken support files of the same target and clears stale findings', () => {
+  const texts = {
+    'a.test': 'R1-01',
+    'b.test': "'docs' R2-01",
+    deep: "'docs'",
+    mid: '',
+  };
+  const entry = (path, kind, target) => ({
+    path,
+    kind,
+    action: target ? 'move' : 'drop',
+    target,
+    destPath: target ? `tests/${target}/${path}` : null,
+    findings: ['stale'],
+  });
+  const result = addFindings({
+    entries: [
+      entry('a.test', 'suite', 'one'),
+      entry('b.test', 'suite', null),
+      entry('deep', 'support', 'one'),
+      entry('mid', 'support', 'one'),
+    ],
+    requirements: [move('R1', 'one'), drop('R2')],
+    specTextOf: () => '',
+    readText: (path) => texts[path],
+    refsOf: (path) => ({ 'a.test': ['mid'], mid: ['deep'] })[path] ?? [],
+  });
+  assert.deepEqual(
+    result.map((e) => e.findings),
+    [['via deep'], undefined, ['R139 docs line 1'], []],
+  );
+});
+
+test('a moving R# is untested unless a Move entry to its target holds one of its scenario IDs', () => {
+  const texts = { a: 'R1-01 R2-01', b: 'R3-01', c: 'R40-01 XR4-01' };
+  const requirements = [move('R1', 'one'), move('R2', 'two'), move('R3', 'one'), move('R4', 'one'), drop('R5')];
+  const suites = [moveSuite('a', 'one'), { path: 'b', action: 'drop', target: null }, moveSuite('c', 'one')];
+  const untested = untestedAfterFold({ requirements, suites, readText: (path) => texts[path] });
+  assert.deepEqual(
+    untested.map((r) => r.id),
+    ['R2', 'R3', 'R4'],
+  );
 });
 
 test('listReferences returns tracked targets with 1-based lines', () => {

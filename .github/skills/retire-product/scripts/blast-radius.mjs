@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { listExistingSpecs, SLUG_RE } from '../../behavior-spec/scripts/placement.mjs';
 import { BranchStop, candidates, changedPaths, checkHead, folderLines, git } from '../../pull-work/scripts/branch.mjs';
 import { findTagged, TAG_RE } from '../../pull-work/scripts/tracked-docs.mjs';
-import { fileKind, sortSuite, sortSupportFiles } from './fold-rules.mjs';
+import { addFindings, fileKind, sortSuite, sortSupportFiles, untestedAfterFold } from './fold-rules.mjs';
 import { listReferences } from './suite-paths.mjs';
 
 export const USAGE = 'Usage: /retire-product <slug> [into <target>[, <target>...]]';
@@ -524,17 +524,23 @@ function finalizePlan(plan, readText) {
   const suites = plan.suites
     .filter((s) => s.kind === 'suite')
     .map((s) => (overridden.has(s.path) ? s : withDest({ ...s, ...sortSuite(readText(s.path), plan) })));
+  const refsOf = (path) =>
+    /\.[cm]?js$/.test(path) ? listReferences(readText(path), { fromPath: path, tracked }).map((r) => r.target) : [];
   const support = sortSupportFiles({
     suites,
     supportPaths: new Map(plan.suites.filter((s) => s.kind === 'support').map((s) => [s.path, s.oraclePath])),
     targets: plan.targets,
-    refsOf: (path) =>
-      /\.[cm]?js$/.test(path)
-        ? listReferences(readText(path), { fromPath: path, tracked }).map((r) => r.target)
-        : [],
+    refsOf,
     pinned,
   });
-  plan.suites = [...suites, ...support.map(withDest)];
+  plan.suites = addFindings({
+    entries: [...suites, ...support.map(withDest)],
+    requirements: plan.requirements,
+    specTextOf: (target) => readText(`.workflow/specs/${target}-spec.md`),
+    readText,
+    refsOf,
+  });
+  plan.untested = untestedAfterFold({ requirements: plan.requirements, suites: plan.suites, readText });
   return plan;
 }
 
@@ -576,6 +582,10 @@ export function applyOverrides(plan, overrides = []) {
 }
 
 function droppedOracleEntries(plan) {
+  // A fold names each dropped file, so a lost test is never hidden behind its folder.
+  if (plan.targets.length > 0) {
+    return [...new Set(plan.suites.filter((s) => s.action === 'drop').map((s) => s.path))];
+  }
   const out = [];
   const lockedPaths = new Set(plan.lockedOracles.map((l) => l.path));
   for (const oraclePath of plan.outgoingOracles) {
@@ -611,7 +621,9 @@ export function formatPlan(plan) {
     if (r.action === 'move') moveRows.push(`- ${r.id} - ${r.title} -> ${r.target}`);
   }
   for (const s of plan.suites) {
-    if (s.action === 'move') moveRows.push(`- ${s.path} -> ${s.target} ${s.destPath}`);
+    if (s.action !== 'move') continue;
+    const breaks = s.findings.length > 0 ? ` - breaks: ${s.findings.join('; ')}` : '';
+    moveRows.push(`- ${s.path} -> ${s.target} ${s.destPath}${breaks}`);
   }
   lines.push(...(moveRows.length > 0 ? moveRows : ['- none']));
   lines.push('');
@@ -646,6 +658,11 @@ export function formatPlan(plan) {
   for (const p of droppedOracleEntries(plan)) {
     lines.push(`- ${p}`);
   }
+  lines.push('');
+
+  lines.push('Untested after fold:');
+  const untestedRows = plan.untested.map((r) => `- ${r.id} - ${r.title} -> ${r.target}`);
+  lines.push(...(untestedRows.length > 0 ? untestedRows : ['- none']));
   lines.push('');
 
   lines.push('Unfinished work:');

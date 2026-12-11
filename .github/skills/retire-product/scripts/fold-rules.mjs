@@ -45,6 +45,100 @@ function reachedSupport(suitePath, supportPaths, refsOf) {
   return reached;
 }
 
+const QUOTED_RE = /'(?:\\.|[^'\\\r\n])*'|"(?:\\.|[^"\\\r\n])*"/g;
+// Built from parts: no file under .github/ may spell a mutation tool name.
+const MUTATION_TOOL_RE = new RegExp(['stry' + 'ker', 'grem' + 'lins', 'cargo-' + 'mutants'].join('|'), 'gi');
+const HEADING_RE = /^### (R\d+)\b/gm;
+const RULE_ORDER = ['R139', 'R126', 'scenario'];
+
+const isHumanDocPath = (value) =>
+  value === 'docs' || value.startsWith('docs/') || value === 'README.md' || value.endsWith('/README.md');
+
+// What one Move entry holds that its target's rules reject, one finding per rule and evidence.
+export function checkTargetRules({ entry, text, targetRids, outgoingRids, moveTargetOf }) {
+  const found = new Map();
+  const add = (rule, evidence, line) => {
+    const key = `${rule}\n${evidence}`;
+    if (!found.has(key)) found.set(key, { rule, evidence, lines: [] });
+    const { lines } = found.get(key);
+    if (lines.at(-1) !== line) lines.push(line);
+  };
+  const fate = (rid) => {
+    if (!outgoingRids.has(rid)) return 'unknown';
+    const to = moveTargetOf(rid);
+    return to ? `moves to ${to}` : 'drop';
+  };
+  const underGithub = entry.destPath.startsWith('.github/');
+
+  text.split(/\r?\n/).forEach((lineText, i) => {
+    for (const [quoted] of lineText.matchAll(QUOTED_RE)) {
+      const value = quoted.slice(1, -1);
+      if (isHumanDocPath(value)) add('R139', value, i + 1);
+    }
+    if (underGithub) {
+      for (const [word] of lineText.matchAll(MUTATION_TOOL_RE)) add('R126', word, i + 1);
+    }
+    if (entry.kind === 'suite') {
+      for (const [id, number] of lineText.matchAll(SCENARIO_RE)) {
+        const rid = `R${number}`;
+        if (!targetRids.has(rid)) add('scenario', `${id} (${fate(rid)})`, i + 1);
+      }
+    }
+  });
+
+  return [...found.values()].sort(
+    (a, b) => a.lines[0] - b.lines[0] || RULE_ORDER.indexOf(a.rule) - RULE_ORDER.indexOf(b.rule),
+  );
+}
+
+const findingText = ({ rule, evidence, lines }) => `${rule} ${evidence} line ${lines.join(', ')}`;
+
+// Returns the entries with `findings` strings on every Move entry and on no other entry.
+export function addFindings({ entries, requirements, specTextOf, readText, refsOf }) {
+  const byId = new Map(requirements.map((r) => [r.id, r]));
+  const outgoingRids = new Set(byId.keys());
+  const moveTargetOf = (rid) => (byId.get(rid)?.action === 'move' ? byId.get(rid).target : null);
+  const targetRids = (target) =>
+    new Set([
+      ...[...specTextOf(target).matchAll(HEADING_RE)].map((m) => m[1]),
+      ...requirements.filter((r) => r.action === 'move' && r.target === target).map((r) => r.id),
+    ]);
+
+  const checked = entries.map(({ findings: stale, ...entry }) => {
+    if (entry.action !== 'move') return entry;
+    const findings = checkTargetRules({
+      entry,
+      text: readText(entry.path),
+      targetRids: targetRids(entry.target),
+      outgoingRids,
+      moveTargetOf,
+    });
+    return { ...entry, findings: findings.map(findingText) };
+  });
+
+  const support = checked.filter((e) => e.kind === 'support');
+  const supportPaths = new Set(support.map((e) => e.path));
+  const broken = support.filter((e) => e.findings?.length > 0);
+  for (const suite of checked) {
+    if (suite.kind !== 'suite' || suite.action !== 'move') continue;
+    const reached = reachedSupport(suite.path, supportPaths, refsOf);
+    const via = broken.filter((s) => s.target === suite.target && reached.has(s.path)).map((s) => s.path);
+    suite.findings.push(...via.sort().map((path) => `via ${path}`));
+  }
+  return checked;
+}
+
+// Moving requirements that no scenario ID in a file moving to their target would test.
+export function untestedAfterFold({ requirements, suites, readText }) {
+  const isTested = ({ id, target }) => {
+    const scenario = new RegExp(`\\b${id}-\\d+\\b`);
+    return suites.some((s) => s.action === 'move' && s.target === target && scenario.test(readText(s.path)));
+  };
+  return requirements
+    .filter((r) => r.action === 'move' && !isTested(r))
+    .map(({ id, title, target }) => ({ id, title, target }));
+}
+
 // `supportPaths` is a Map of support file path -> the Oracle path it sits under.
 export function sortSupportFiles({ suites, supportPaths, targets, refsOf, pinned }) {
   const wanted = new Map([...supportPaths.keys()].map((path) => [path, new Set()]));

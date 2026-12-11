@@ -60,7 +60,7 @@
 - **Goal:** Every printed or reprinted plan checks each Move suite and support file against its target's `R139`, `R126`, and `scenario` rules, appends ` - breaks: <finding>; ...` to broken rows (with `via <support path>` on suites that reference a broken support file), and prints `Untested after fold:`.
 - **Depends on:** S01, S07
 - **Tier:** senior - rule evaluation across files with exact output formats
-- **Review:** none
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R141-14: Given Move suite `tests/ga/p01-s01.test.mjs` holds the only `R29` and `R30` scenarios and `'docs/walkthrough-node.md'` on line 153, when `plan glossary-alignment into workflow-core` runs, then its Move row ends ` - breaks: R139 docs/walkthrough-node.md line 153` and `Untested after fold:` is followed by `- none`.
   - R141-15: Given a Move suite holding `"docs"` on line 3, `'packages/x/README.md'` on line 5, and `'docs'` again on line 9, when the plan runs, then its row ends ` - breaks: R139 docs line 3, 9; R139 packages/x/README.md line 5`.
