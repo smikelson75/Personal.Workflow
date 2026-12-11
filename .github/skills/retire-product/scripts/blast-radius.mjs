@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { listExistingSpecs, SLUG_RE } from '../../behavior-spec/scripts/placement.mjs';
 import { BranchStop, candidates, changedPaths, checkHead, folderLines, git } from '../../pull-work/scripts/branch.mjs';
 import { findTagged, TAG_RE } from '../../pull-work/scripts/tracked-docs.mjs';
+import { fileKind, sortSuite, sortSupportFiles } from './fold-rules.mjs';
+import { listReferences } from './suite-paths.mjs';
 
 export const USAGE = 'Usage: /retire-product <slug> [into <target>[, <target>...]]';
 
@@ -17,6 +19,9 @@ export class UsageError extends Error {
 }
 
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+// What finalizePlan needs beyond the plan itself, kept off the plan so it stays out of --json.
+const planState = new WeakMap();
 
 function readIfExists(path) {
   return existsSync(path) ? readFileSync(path, 'utf8') : null;
@@ -323,13 +328,13 @@ function computeSuiteDest(target, slug, suitePath, targetTestDirs) {
   return `${dir}/${slug}-${posix.basename(suitePath)}`;
 }
 
-function classifyOraclesAndSuites(slug, targets, requirements, allOracles, trackedFiles, targetTestDirs) {
+// Lists the outgoing Oracle files; finalizePlan decides where each one goes.
+function classifyOraclesAndSuites(slug, allOracles, trackedFiles) {
   const outgoingOracles = allOracles.get(slug) ?? [];
   const otherOracles = [...allOracles.entries()]
     .filter(([p]) => p !== slug)
     .sort((a, b) => byText(a[0], b[0]));
 
-  const reqActionById = new Map(requirements.map((r) => [r.id, r]));
   const locked = [];
   const lockedSet = new Set();
   const suites = [];
@@ -362,42 +367,14 @@ function classifyOraclesAndSuites(slug, targets, requirements, allOracles, track
         continue;
       }
 
-      const content = readIfExists(file) ?? '';
-      const matchedReqIds = [...new Set([...content.matchAll(/\bR(\d+)-\d+\b/g)].map((m) => `R${m[1]}`))];
-      const moveCounts = new Map();
-      for (const reqId of matchedReqIds) {
-        const req = reqActionById.get(reqId);
-        if (req && req.action === 'move' && req.target) {
-          moveCounts.set(req.target, (moveCounts.get(req.target) ?? 0) + 1);
-        }
-      }
-
-      if (moveCounts.size > 0 && targets.length > 0) {
-        let bestTarget = null;
-        let bestCount = -1;
-        for (const t of targets) {
-          const count = moveCounts.get(t) ?? 0;
-          if (count > bestCount && count > 0) {
-            bestCount = count;
-            bestTarget = t;
-          }
-        }
-        suites.push({
-          path: file,
-          oraclePath,
-          action: 'move',
-          target: bestTarget,
-          destPath: computeSuiteDest(bestTarget, slug, file, targetTestDirs),
-        });
-      } else {
-        suites.push({
-          path: file,
-          oraclePath,
-          action: 'drop',
-          target: null,
-          destPath: null,
-        });
-      }
+      suites.push({
+        path: file,
+        oraclePath,
+        kind: fileKind(readIfExists(file) ?? ''),
+        action: 'drop',
+        target: null,
+        destPath: null,
+      });
     }
   }
 
@@ -505,14 +482,7 @@ export function buildPlan({ slug, targets = [] }) {
   );
 
   const requirements = classifyRequirements(slug, targets);
-  const { outgoingOracles, locked, suites } = classifyOraclesAndSuites(
-    slug,
-    targets,
-    requirements,
-    allOracles,
-    trackedFiles,
-    targetTestDirs,
-  );
+  const { outgoingOracles, locked, suites } = classifyOraclesAndSuites(slug, allOracles, trackedFiles);
   const keepDocs = classifyTrackedDocs(slug, targets);
   const unfinishedWork = collectUnfinishedWork(slug);
   const planFileCount = trackedFiles.filter((f) => f.startsWith(`.workflow/plans/${slug}/`)).length;
@@ -524,7 +494,7 @@ export function buildPlan({ slug, targets = [] }) {
     allOracles,
   });
 
-  return {
+  const plan = {
     slug,
     targets,
     branch: `workflow/retire-${slug}`,
@@ -538,11 +508,39 @@ export function buildPlan({ slug, targets = [] }) {
     leftoverReferences,
     _targetTestDirs: Object.fromEntries(targetTestDirs),
   };
+  planState.set(plan, { tracked: new Set(trackedFiles), overridden: new Set(), pinned: new Map() });
+  return finalizePlan(plan, (path) => readIfExists(path) ?? '');
 }
 
-export function applyOverrides(plan, overrides) {
-  if (!overrides || overrides.length === 0) return plan;
-  const targetTestDirs = new Map(Object.entries(plan._targetTestDirs ?? {}));
+// Re-sorts every file from the current requirement actions and path overrides.
+function finalizePlan(plan, readText) {
+  const { tracked, overridden, pinned } = planState.get(plan);
+  const targetTestDirs = new Map(Object.entries(plan._targetTestDirs));
+  const withDest = (entry) => ({
+    ...entry,
+    destPath: entry.action === 'move' ? computeSuiteDest(entry.target, plan.slug, entry.path, targetTestDirs) : null,
+  });
+
+  const suites = plan.suites
+    .filter((s) => s.kind === 'suite')
+    .map((s) => (overridden.has(s.path) ? s : withDest({ ...s, ...sortSuite(readText(s.path), plan) })));
+  const support = sortSupportFiles({
+    suites,
+    supportPaths: new Map(plan.suites.filter((s) => s.kind === 'support').map((s) => [s.path, s.oraclePath])),
+    targets: plan.targets,
+    refsOf: (path) =>
+      /\.[cm]?js$/.test(path)
+        ? listReferences(readText(path), { fromPath: path, tracked }).map((r) => r.target)
+        : [],
+    pinned,
+  });
+  plan.suites = [...suites, ...support.map(withDest)];
+  return plan;
+}
+
+export function applyOverrides(plan, overrides = []) {
+  const targetTestDirs = new Map(Object.entries(plan._targetTestDirs));
+  const { overridden, pinned } = planState.get(plan);
 
   for (const ov of overrides) {
     if (/^R\d+$/.test(ov.item)) {
@@ -557,13 +555,24 @@ export function applyOverrides(plan, overrides) {
       }
       const suite = plan.suites.find((s) => s.path === ov.item);
       if (!suite) throw new UsageError();
+      if (suite.kind === 'support') {
+        if (ov.action === 'keep') throw new UsageError();
+        if (ov.action === 'drop') {
+          pinned.set(suite.path, 'drop');
+        } else {
+          const extra = pinned.get(suite.path);
+          pinned.set(suite.path, new Set([...(extra instanceof Set ? extra : []), ov.target]));
+        }
+        continue;
+      }
+      overridden.add(suite.path);
       suite.action = ov.action;
       suite.target = ov.action === 'move' ? ov.target : null;
       suite.destPath =
         ov.action === 'move' ? computeSuiteDest(ov.target, plan.slug, suite.path, targetTestDirs) : null;
     }
   }
-  return plan;
+  return finalizePlan(plan, (path) => readIfExists(path) ?? '');
 }
 
 function droppedOracleEntries(plan) {

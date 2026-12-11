@@ -153,22 +153,39 @@ function resolveCjsFile(target, tracked) {
   return CJS_EXTENSIONS.map((ext) => `${target}${ext}`).find((file) => tracked.has(file)) ?? target;
 }
 
+// The path a reference names, from the file that holds it. `file` is `target` unless a CommonJS extension was left off.
+function resolveReference({ literals, cjs }, fromPath, tracked) {
+  const values = literals.map((t) => t.value.slice(1, -1));
+  const target = trimSlash(posix.normalize(posix.join(posix.dirname(fromPath), ...values)));
+  const file = cjs ? resolveCjsFile(target, tracked) : target;
+  return { values, target, file };
+}
+
+const lineOf = (text, index) => text.slice(0, index).split('\n').length;
+
+export function listReferences(text, { fromPath, tracked }) {
+  const refs = [];
+  for (const ref of findReferences(tokenize(text))) {
+    const { file } = resolveReference(ref, fromPath, tracked);
+    if (tracked.has(file)) refs.push({ target: file, line: lineOf(text, ref.literals[0].start) });
+  }
+  return refs;
+}
+
 export function rewriteSuitePaths(text, { fromPath, toPath, moves, dropped, tracked, oracles }) {
   const folders = trackedFolders(tracked);
   const edits = [];
 
-  for (const { form, literals, cjs } of findReferences(tokenize(text))) {
-    const values = literals.map((t) => t.value.slice(1, -1));
+  for (const ref of findReferences(tokenize(text))) {
+    const { form, literals } = ref;
+    const { values, target, file } = resolveReference(ref, fromPath, tracked);
     const literal = values.join('/');
-    const target = trimSlash(posix.normalize(posix.join(posix.dirname(fromPath), ...values)));
-    const file = cjs ? resolveCjsFile(target, tracked) : target;
     const isFile = tracked.has(file);
     if (!isFile && !folders.has(target)) continue;
 
     const movedFolder = !isFile && oracles.some((o) => coversPath(trimSlash(o), target));
     if (dropped.has(file) || movedFolder) {
-      const line = text.slice(0, literals[0].start).split('\n').length;
-      throw new SuitePathError({ literal, target: file, line });
+      throw new SuitePathError({ literal, target: file, line: lineOf(text, literals[0].start) });
     }
 
     // A moved file keeps its extension. An unmoved file leaves the literal at the extensionless target.

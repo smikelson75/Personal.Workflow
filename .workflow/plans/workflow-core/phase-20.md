@@ -28,7 +28,7 @@
 - **Goal:** The plan splits outgoing `Oracle` files into suites (1 or more scenario IDs) and support files (0), and moves each support file to every target its referencing Move suites go to, one Move row per target, or drops it when no Move suite reaches it.
 - **Depends on:** none
 - **Tier:** senior - new pure module and a plan data shape that S02-S05 build on
-- **Review:** required - creates a shared structure later cards build on
+- **Review:** required - test literal in product code
 - **Scenarios:**
   - R141-09: Given `tests/ga/support/helper.mjs` (no scenario ID) imported by `tests/ga/p01-s01.test.mjs` (holds `R31-01`, Move to `workflow-core`) and by `tests/ga/p02-s01.test.mjs` (holds `R35-01`; run with `--override "R35 -> drop"`), when `blast-radius.mjs plan glossary-alignment into workflow-core` runs, then `Move:` has `- tests/ga/support/helper.mjs -> workflow-core .github/tools/workflow-core/tests/acceptance/glossary-alignment-helper.mjs` and `Drop:` lists `tests/ga/p02-s01.test.mjs`.
   - R141-10: Given that fixture plus `tests/ga/p03-s01.test.mjs` (holds `R31-02`, imports nothing), when the plan runs with `--override "R35 -> drop" --override "tests/ga/p01-s01.test.mjs -> drop"`, then `Move:` has no `helper.mjs` row and `Drop:` lists `tests/ga/support/helper.mjs`.
