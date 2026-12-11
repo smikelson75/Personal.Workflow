@@ -33,10 +33,10 @@ test('oracleRefPattern replaces every whole-path match and nothing else', () => 
 });
 
 test('namesProduct finds the slug, spec, and plan folder but not a bare Oracle path', () => {
-  const slug = 'calc-repl-walkthroughs';
-  assert.equal(namesProduct('Product calc-repl-walkthroughs is done', slug), true);
-  assert.equal(namesProduct('[spec](calc-repl-walkthroughs-spec.md)', slug), true);
-  assert.equal(namesProduct('.workflow/plans/calc-repl-walkthroughs/plan.md', slug), true);
+  const slug = 'demo-product';
+  assert.equal(namesProduct('Product demo-product is done', slug), true);
+  assert.equal(namesProduct('[spec](demo-product-spec.md)', slug), true);
+  assert.equal(namesProduct('.workflow/plans/demo-product/plan.md', slug), true);
   assert.equal(namesProduct('- Oracle: `tests/acceptance`', slug), false);
   assert.equal(namesProduct('', slug), false);
   assert.equal(namesProduct('anything', ''), false);
