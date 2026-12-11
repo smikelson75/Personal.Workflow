@@ -58,7 +58,7 @@
 
 - **Kind:** build
 - **Goal:** Every printed or reprinted plan checks each Move suite and support file against its target's `R139`, `R126`, and `scenario` rules, appends ` - breaks: <finding>; ...` to broken rows (with `via <support path>` on suites that reference a broken support file), and prints `Untested after fold:`.
-- **Depends on:** S01
+- **Depends on:** S01, S07
 - **Tier:** senior - rule evaluation across files with exact output formats
 - **Review:** none
 - **Scenarios:**
@@ -74,6 +74,7 @@
 - **Patterns:**
   - `.github/skills/retire-product/scripts/blast-radius.mjs:589 - formatPlan group order and row format`
   - `.github/skills/retire-product/scripts/suite-paths.mjs:15 - TOKEN_RE string alternative, reused for quoted strings`
+  - `.github/skills/retire-product/scripts/blast-radius.mjs:578 - droppedOracleEntries, the folder collapse`
 - **Decisions:**
   - `F` exports `checkTargetRules({ entry, text, targetRids, outgoingRids, moveTargetOf })` returning findings `[{ rule, evidence, lines }]`: `targetRids` is the `Set` of `R<n>` headings (`/^### (R\d+)\b/gm`) in the target spec plus every Move `R#` to that entry's target; `outgoingRids` the outgoing spec's `R#`s; `moveTargetOf(rid)` the Move target or `null`.
   - Quoted strings: every `'...'` or `"..."` match of `/'(?:\\.|[^'\\\r\n])*'|"(?:\\.|[^"\\\r\n])*"/g` per line, in every file kind. `R139` when the unquoted value is `docs`, starts with `docs/`, is `README.md`, or ends with `/README.md`; evidence is the value.
@@ -82,16 +83,16 @@
   - One finding per `(rule, evidence)`, lines ascending and unique, joined `, `; findings ordered by first line, then rule (`R139`, `R126`, `scenario`); text `<rule> <evidence> line <a>[, <b>...]`. Then one `via <support path>` per broken Move support file the suite reaches (direct or transitive, same target), by path, after line findings.
   - `F` exports `untestedAfterFold({ requirements, suites, readText })`: each Move `R#` with 0 matches of `\bR<n>-\d+\b` in Move entries to its target; requirement order.
   - `finalizePlan` stores `entry.findings` on every Move entry and `plan.untested`; `formatPlan` appends ` - breaks: ` + findings joined `; ` and prints `Untested after fold:` (`- R<n> - <title> -> <target>` rows or `- none`) after `Drop:`, then a blank line.
+  - `Drop:` rows for outgoing `Oracle` files: with 1 or more targets, `droppedOracleEntries` lists every dropped suite and support file path (in `plan.suites` order, each path once) and never the `Oracle` folder; with 0 targets it keeps today's behavior (a fully dropped `Oracle` with no locked child prints as its folder, as locked `[R141-02]` reads `- tests/calc`).
 - **Do not:** edit `.github/tools/workflow-core/tests/**`; edit `A`, `L`, or `P`; check at apply time; add dependencies.
 - **Done when:** `node --test --test-reporter=tap {regression-exclude} ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R141-14, R141-15, R141-16, R141-17, R141-18, R141-19, R141-20; 7 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; an existing `[R141-*]`, `[R142-*]`, or `[R143-*]` test fails; the same failure after 3 attempts
-- **Diagnosis:** One `senior-engineer` dispatch implemented the Decisions: 1629/1631 tests, targets R141-14, 15, 17, 18, 19 passed, changes reverted. Three locked assertions cannot pass as written. (1) R141-16, second half (`p20-s02.test.mjs`): `-> move workflow-check` moves only the suite while `R29` sorts to `workflow-core`, so the spec's `scenario` rule flags `R29-01 (moves to workflow-core)`; the likely test-fix also passes `--override "R29 -> move workflow-check"` (not run). (2) R141-20: when every file under an outgoing `Oracle` drops, `droppedOracleEntries` prints the folder `- tests/ga`, and the test expects the suite path; spec R141 lists each dropped suite and support file path, so a Decision to print each path likely fixes it with no test change. (3) R141-23 (S03, `p20-s03.test.mjs:132`): `dropSection` uses `$` with the `m` flag, so it returns only the first `Drop:` row (the outgoing spec); probe confirmed; needs a test-fix.
 
 ## S03 - Refuse `approve` and `-> move` onto broken target rules
 
 - **Kind:** build
 - **Goal:** `blast-radius.mjs plan ... --approve` and `retire-apply.mjs apply` refuse while any Move row has a `breaks:` finding, a `-> move <target>` override onto a target whose rules that file breaks is refused and left out of the plan, and `/retire-product`'s `## Approval` runs both checks.
-- **Depends on:** S02
+- **Depends on:** S02, S07
 - **Tier:** junior - fixed messages and exit codes over S02's findings, following the existing CLI shape
 - **Review:** required - changes a public interface (new `--approve` flag and exit codes)
 - **Scenarios:**
@@ -173,5 +174,22 @@
 - **Decisions:**
   - Each file declares `const WALK_DOC = 'docs/' + 'walkthrough-node.md';` once, and every line that spelled `docs/walkthrough-node.md` uses `${WALK_DOC}` in a template literal instead; the comment at `p20-s03.test.mjs:21` names `WALK_DOC`.
   - The fixture line 153 text, every expected string, exit code, and scenario stay the same at runtime.
+- **Do not:** change any other line, fixture, exit code, or assertion.
+- **Done when:** the diff is approved at Phase Review.
+
+## S07 - Fix the R141-16 fixture and the R141-23 Drop reader
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** Locked `[R141-16]` and `[R141-23]` assert what spec R141 says: a suite moved to `workflow-check` with its `R29` also moved there has no `breaks:`, and the Drop reader returns every `Drop:` row.
+- **Depends on:** none
+- **Tier:** main - test diff only, approved at Phase Review
+- **Review:** none
+- **Restores:** R141-16 (P20 S02) - its second half moved only the suite to `workflow-check` while `R29` sorts to `workflow-core`, so the spec's `scenario` rule rightly flags `R29-01 (moves to workflow-core)`; R141-23 (P20 S03) - `dropSection` used `$` under the `m` flag, so it returned only the first `Drop:` row
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p20-s02.test.mjs`, `.github/tools/workflow-core/tests/acceptance/p20-s03.test.mjs`
+- **Files:** edit `.github/tools/workflow-core/tests/acceptance/p20-s02.test.mjs`; edit `.github/tools/workflow-core/tests/acceptance/p20-s03.test.mjs`
+- **Decisions:**
+  - `[R141-16]`'s `workflow-check` run adds `'--override', 'R29 -> move workflow-check'` before the existing suite override; the expected row and the no-`breaks:` check are unchanged.
+  - `dropSection` in `p20-s03.test.mjs` matches `/^Drop:\n([\s\S]*?)(?:\n\n|(?![\s\S]))/m`, so it ends at the first blank line or the end of stdout.
 - **Do not:** change any other line, fixture, exit code, or assertion.
 - **Done when:** the diff is approved at Phase Review.
