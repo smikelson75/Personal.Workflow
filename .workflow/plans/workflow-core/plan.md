@@ -2,7 +2,7 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: blocked S01
+- Next: phase review P20
 - Tests locked: `cf75e22`
 - Oracle: `.github/tools/workflow-core/tests`
 - Reconciled: `84925154f0b77e5349bef9ce0162aca24838e9c7`
@@ -78,11 +78,12 @@
 
 | # | Slice | Status |
 |---|-------|--------|
-| S01 | Support files follow the Move suites that reference them | blocked |
+| S01 | Support files follow the Move suites that reference them | ready |
 | S02 | Target-rule findings and `Untested after fold:` | ready |
 | S03 | Refuse `approve` and `-> move` onto broken target rules | ready |
 | S04 | Write each support file once per target | ready |
 | S05 | `Untested after fold:` in the `Branch Landing` summary | ready |
+| S06 | Build the walkthrough path from parts in the P20 suites | planned |
 
 ## Carry-forward
 - Landing hold (P19 -> P20): the Developer held Branch Landing at P19; offer it again when P20 completes, so P19 and P20 land together.

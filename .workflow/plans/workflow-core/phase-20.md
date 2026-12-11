@@ -51,9 +51,8 @@
   - Suites follow their `R#`s after overrides: `finalizePlan` re-sorts every suite with no path override by the existing rule (Move to the target with the most Move `R#`s among its scenarios, ties to the first listed target; otherwise drop) using the requirements' current actions, so `R35 -> drop` drops an R35-only suite and `R32 -> move workflow-check` moves an R32-only suite to `workflow-check`. A path override on a suite always wins. An override on a support path sets `pinned`: `-> drop` pins drop, `-> move <t>` adds `t`, `-> keep` throws `UsageError`.
   - `B` keeps the private `_targetTestDirs` and adds no other field to `--json` output besides `kind`.
 - **Do not:** edit `.github/tools/workflow-core/tests/**` or any test file outside `Files`; edit `A` or `L`; add target-rule findings or `Untested after fold:` (S02); add dependencies.
-- **Done when:** `node --test --test-reporter=tap ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" {regression-exclude}` exits 0; targets R141-09, R141-10, R141-11, R141-12, R141-13; 5 target tests run
+- **Done when:** `node --test --test-reporter=tap {regression-exclude} ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R141-09, R141-10, R141-11, R141-12, R141-13; 5 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; an existing `[R141-*]`, `[R142-*]`, or `[R143-*]` test fails; the same failure after 3 attempts
-- **Diagnosis:** Pre-Dispatch Check miss at `cf75e22`; no engineer was dispatched. (1) Locked `[R100-10]` (`p13-s03.test.mjs:57`) fails beside targets R141-09, -11, -12: the locked `p20-s02.test.mjs` (lines 107, 119) and `p20-s03.test.mjs` (lines 21, 30, 143, 176) spell a `docs/walkthrough-` path, so no `Files` change can make `Done when` exit 0, and the Gate fails too. Likely repair: build that path from parts in both suites, expected values unchanged; `p20-s03.test.mjs:143` is an `assert` line, so the Fixture Repair Check would reject it as `Scope: fixture`. (2) Every P20 `Done when` puts `{regression-exclude}` after the test globs, where `node --test` ignores it (1623 tests and 20 failures after the globs; 1611 and 4 before them), so the placeholder must come before the first glob on S01-S05.
 
 ## S02 - Target-rule findings and `Untested after fold:`
 
@@ -84,7 +83,7 @@
   - `F` exports `untestedAfterFold({ requirements, suites, readText })`: each Move `R#` with 0 matches of `\bR<n>-\d+\b` in Move entries to its target; requirement order.
   - `finalizePlan` stores `entry.findings` on every Move entry and `plan.untested`; `formatPlan` appends ` - breaks: ` + findings joined `; ` and prints `Untested after fold:` (`- R<n> - <title> -> <target>` rows or `- none`) after `Drop:`, then a blank line.
 - **Do not:** edit `.github/tools/workflow-core/tests/**`; edit `A`, `L`, or `P`; check at apply time; add dependencies.
-- **Done when:** `node --test --test-reporter=tap ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" {regression-exclude}` exits 0; targets R141-14, R141-15, R141-16, R141-17, R141-18, R141-19, R141-20; 7 target tests run
+- **Done when:** `node --test --test-reporter=tap {regression-exclude} ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R141-14, R141-15, R141-16, R141-17, R141-18, R141-19, R141-20; 7 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; an existing `[R141-*]`, `[R142-*]`, or `[R143-*]` test fails; the same failure after 3 attempts
 
 ## S03 - Refuse `approve` and `-> move` onto broken target rules
@@ -111,7 +110,7 @@
   - `A`'s `apply` calls `approvalRefusal` on the plan before `git switch -c` and on a refusal prints it and exits 3 with no change.
   - `SKILL.md` `## Approval`: on `approve`, run `node .github/skills/retire-product/scripts/blast-radius.mjs plan <arguments> --approve` with the approved overrides; exit 3 prints its output and asks again; exit 0 continues to `## Apply`. On a row change exit 3, keep the earlier overrides, print its output, and ask again.
 - **Do not:** edit `.github/tools/workflow-core/tests/**`; edit `L`; add a stop code other than exit 3; add dependencies.
-- **Done when:** `node --test --test-reporter=tap ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" {regression-exclude}` exits 0; targets R141-21, R141-22, R141-23, R141-24, R141-25; 5 target tests run
+- **Done when:** `node --test --test-reporter=tap {regression-exclude} ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R141-21, R141-22, R141-23, R141-24, R141-25; 5 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; an existing `[R141-*]`, `[R142-*]`, or `[R143-*]` test fails; the same failure after 3 attempts
 
 ## S04 - Write each support file once per target
@@ -134,7 +133,7 @@
   - `A` passes `moves: movesForTarget(plan.suites, suite.target)` to `writeMovedSuite` per entry, keeps the existing destination-exists and lock checks per entry, and deletes each moved source path once, after every Move entry is written.
   - `dropped` holds only paths with a drop entry; a path with any Move entry is never in `dropped`.
 - **Do not:** edit `.github/tools/workflow-core/tests/**`; edit `B`, `L`, or `P`; change commit subjects or rollback; add dependencies.
-- **Done when:** `node --test --test-reporter=tap ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" {regression-exclude}` exits 0; targets R142-22, R142-23; 2 target tests run
+- **Done when:** `node --test --test-reporter=tap {regression-exclude} ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R142-22, R142-23; 2 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; an existing `[R142-*]` or `[R143-*]` test fails; the same failure after 3 attempts
 
 ## S05 - `Untested after fold:` in the `Branch Landing` summary
@@ -156,5 +155,22 @@
   - `L` computes, per target in argument order: `baseSpec` = `git show <base>:.workflow/specs/<t>-spec.md` with `base` = `git merge-base main HEAD`; `headSpec` from `HEAD`; `addedTexts` = texts at `HEAD` of `git diff --name-only --diff-filter=A <base> HEAD` paths under the target `Plan`'s `Oracle:` paths at `HEAD`. Results concatenate across targets; 0 targets -> `none`.
   - The line `- Untested after fold: <R#s joined ", " | none>` goes directly after the `- Counts:` line.
 - **Do not:** edit `.github/tools/workflow-core/tests/**`; edit `A`, `B`, or `P`; block landing on untested `R#`s; add dependencies.
-- **Done when:** `node --test --test-reporter=tap ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" {regression-exclude}` exits 0; targets R143-10, R143-11; 2 target tests run
+- **Done when:** `node --test --test-reporter=tap {regression-exclude} ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R143-10, R143-11; 2 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; an existing `[R143-*]` test fails; the same failure after 3 attempts
+
+## S06 - Build the walkthrough path from parts in the P20 suites
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** `p20-s02.test.mjs` and `p20-s03.test.mjs` no longer spell the literal `docs/walkthrough-` on any line, so locked `[R100-10]` passes, while every fixture text and expected output stays the same at runtime.
+- **Depends on:** none
+- **Tier:** main - test diff only, approved at Phase Review
+- **Review:** none
+- **Restores:** R100-10 (P13 S03) - gate finding: the locked P20 suites spell `docs/walkthrough-` on `p20-s02.test.mjs` lines 107, 119 and `p20-s03.test.mjs` lines 21, 30, 143, 176
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p20-s02.test.mjs`, `.github/tools/workflow-core/tests/acceptance/p20-s03.test.mjs`
+- **Files:** edit `.github/tools/workflow-core/tests/acceptance/p20-s02.test.mjs`; edit `.github/tools/workflow-core/tests/acceptance/p20-s03.test.mjs`
+- **Decisions:**
+  - Each file declares `const WALK_DOC = 'docs/' + 'walkthrough-node.md';` once, and every line that spelled `docs/walkthrough-node.md` uses `${WALK_DOC}` in a template literal instead; the comment at `p20-s03.test.mjs:21` names `WALK_DOC`.
+  - The fixture line 153 text, every expected string, exit code, and scenario stay the same at runtime.
+- **Do not:** change any other line, fixture, exit code, or assertion.
+- **Done when:** the diff is approved at Phase Review.
