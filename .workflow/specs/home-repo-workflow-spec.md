@@ -138,7 +138,7 @@
 ### R43 - Same agent names in both Harnesses
 - Rules:
   - `junior-engineer`, `senior-engineer`, `planner`, `repo-scout`, `test-author`, and `test-reviewer` can be dispatched by those names in Copilot CLI and Claude Code, in both layouts, and follow the same agent instructions.
-  - `pull-work`'s critical-code review dispatches `code-review` in both Harnesses. In Copilot CLI this is Copilot's built-in `code-review`. In Claude Code it is Workflow Core's `code-review` agent, which returns only high-confidence defects as `pull-work` asks.
+  - `pull-work`'s Review dispatches `code-review` in both Harnesses. In Copilot CLI this is Copilot's built-in `code-review`. In Claude Code it is Workflow Core's `code-review` agent. How many times it runs and which findings survive are specified in [workflow-core-spec.md](workflow-core-spec.md).
 - Examples:
   - Given Claude Code in the Home layout, when `pull-work` reaches the review step, then a `code-review` agent runs and returns findings or none.
 
