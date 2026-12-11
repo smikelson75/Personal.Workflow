@@ -129,7 +129,7 @@ function snapshot(repo) {
 }
 
 function dropSection(stdout) {
-  const m = stdout.match(/^Drop:\n([\s\S]*?)(?:\n\n|$)/m);
+  const m = stdout.match(/^Drop:\n([\s\S]*?)(?:\n\n|(?![\s\S]))/m);
   return m ? m[1] : '';
 }
 

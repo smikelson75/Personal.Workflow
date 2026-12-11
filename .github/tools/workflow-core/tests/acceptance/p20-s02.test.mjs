@@ -163,7 +163,8 @@ test('[R141-16] a mutation tool word under .github/ breaks R126, and not when th
   const toCheck = setupFoldRepo({ outgoing: ['R29'], files, check: true });
   try {
     const lines = plan(toCheck, [
-      'glossary-alignment', 'into', 'workflow-core,', 'workflow-check', '--override', `${SUITE} -> move workflow-check`,
+      'glossary-alignment', 'into', 'workflow-core,', 'workflow-check',
+      '--override', 'R29 -> move workflow-check', '--override', `${SUITE} -> move workflow-check`,
     ]);
     const found = row(lines, SUITE);
     assert.equal(found, `- ${SUITE} -> workflow-check tests/wc/glossary-alignment-p01-s01.test.mjs`);
