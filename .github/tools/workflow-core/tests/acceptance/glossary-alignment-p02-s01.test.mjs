@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-const REPO = resolve(import.meta.dirname, '..', '..');
+const REPO = resolve(import.meta.dirname, '..', '..', '..', '..', '..');
 const SCRIPT = join(REPO, '.github', 'skills', 'pull-work', 'scripts', 'glossary-check.mjs');
 const MESSAGE =
   'Missing required Glossary at .workflow/language.md. Run /brain-storm to establish it before continuing with /pull-work.\n';

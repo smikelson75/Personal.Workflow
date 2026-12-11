@@ -20,7 +20,7 @@
   - R130 Setup and Repair behavior of `/stryker-dotnet`, `/stryker-javascript`, `/stryker-typescript` (install, git-ignore, one Conventional Commit; repair never edits production code, unit suites, or Oracle paths; a failed repair leaves the `Mutation Config` byte-identical): skill behavior with no stable marker beyond the `"addon": "<A>"` text tested in S03-S05.
   - R45 rule "the mutation `SKILL.md` describes the repair to run after an `exit 1` stop": skill prose with no stable marker.
 - **Gate:**
-  - suite: `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/mutation-addon.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`, excluding the Known failures
+  - suite: `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/mutation-addon.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`, excluding the Known failures
   - traceability: every `[R130-NN]`, `[R45-11]`-`[R45-13]`, `[R45-03]`, and `[R38-16]` title ran and passed in the suite's tap output
   - lock: `git diff --exit-code <Tests locked> -- tests/home-repo-workflow`
   - mutation: skipped - no Mutation Config at mutation.workflow.json
@@ -197,7 +197,7 @@
 - **Decisions:**
   - In both files, normalize `opts.unit` with `rel(opts.unit)` (or `posix(relative(cwd, resolve(cwd, opts.unit))).replace(/\/+$/, '')`) inside `unitSuite()`.
 - **Do not:** edit `tests/home-repo-workflow/**`; import any package.
-- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="comma-separated Mutation stack aliases match any listed stack|all three Stryker language add-ons are discovered by mutation-addon\.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/mutation-addon.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="comma-separated Mutation stack aliases match any listed stack|all three Stryker language add-ons are discovered by mutation-addon\.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/mutation-addon.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts.
 
 ## S09 - Handle root-level .csproj in stryker-dotnet --since scope
@@ -213,5 +213,5 @@
 - **Decisions:**
   - Compute `const relProj = posix(relative(cwd, projectDir)).replace(/\/+$/, '');` and only apply the `projPrefix` (`${relProj}/`) when `relProj !== ''`; when `relProj === ''`, filter `uniqueChanged` directly with `inScope(f)` just like the `else` branch.
 - **Do not:** edit `tests/home-repo-workflow/**`; import any package.
-- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="comma-separated Mutation stack aliases match any listed stack|all three Stryker language add-ons are discovered by mutation-addon\.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/mutation-addon.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="comma-separated Mutation stack aliases match any listed stack|all three Stryker language add-ons are discovered by mutation-addon\.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/mutation-addon.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts.

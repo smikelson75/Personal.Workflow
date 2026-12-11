@@ -16,7 +16,7 @@
   - R131 rule "every existing `node --test` acceptance suite has the same pass or fail result as before adoption": checked by the Gate suite itself (baseline 787 of 787), not by one tagged test.
   - R131 example "real StrykerJS run on Personal.Workflow": needs `npm ci` and network, so offline locked tests use a fake Stryker bin; S02's `Done when` runs the real gate script once.
 - **Gate:**
-  - suite: `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/acceptance/*.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`
+  - suite: `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/acceptance/*.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`
   - traceability: every `[R131-01]`..`[R131-14]`, `[R130-24]`..`[R130-30]`, and `[R39-05]` title ran and passed in the suite's tap output
   - lock: `git diff --exit-code <Tests locked> -- tests/home-repo-workflow`
   - mutation: skipped - no Mutation Config at mutation.workflow.json
@@ -193,7 +193,7 @@
   - A resolved `.cmd` or `.bat` (the locked tests fake `dotnet` with a `dotnet.cmd`) is spawned with `shell: true`, with the command path and every argument each wrapped in double quotes.
   - When no `dotnet` is found, `exit 1` with cause `build failed: dotnet was not found on PATH`.
 - **Do not:** edit `tests/**`; add dependencies; edit other add-ons
-- **Done when:** `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/acceptance/*.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0
+- **Done when:** `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/acceptance/*.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
 
 ## S09 - Node Stryker gate scripts mutate files whose names hold glob characters

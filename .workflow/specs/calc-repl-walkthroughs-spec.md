@@ -3,7 +3,7 @@
 ## Sources
 - Sessions: `context-2026-11-21-1750.md` (builds on `context-2026-11-21-1442.md`)
 - Language: `.workflow/language.md`
-- Companion specs (current Workflow Core truth for R28): [workflow-core-spec.md](workflow-core-spec.md), [home-repo-workflow-spec.md](home-repo-workflow-spec.md), [glossary-alignment-spec.md](glossary-alignment-spec.md)
+- Companion specs (current Workflow Core truth for R28): [workflow-core-spec.md](workflow-core-spec.md), [home-repo-workflow-spec.md](home-repo-workflow-spec.md), [workflow-core-spec.md](workflow-core-spec.md)
 
 ## Target Outcome
 - once v1 is done, all three stack walkthroughs (`docs/walkthrough-node.md`, `docs/walkthrough-typescript.md`, and `docs/walkthrough-csharp.md`) guide a Developer from repository setup through v1 build, interactive REPL verification, and Day-2 bug and feature evolution on one shared zero-dependency integer calculator REPL (`calc-repl`), with copy-pasteable PowerShell commands, preserved stack conventions, the current brain-storm -> behavior-spec -> `/work-planner` -> `/pull-work` flow, and no stale references to prior featured apps.

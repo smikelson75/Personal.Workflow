@@ -12,7 +12,7 @@
   - count: the `# pass N` line of the tap output
   - assert: `^\s*assert|\btest\(`
 - **Gate:**
-  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"`
+  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"`
   - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-18.md R126-12 R126-13`
   - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
   - mutation: stryker-node-esm (node-esm)
@@ -39,5 +39,5 @@
   - In `.github/skills/onboard-project/references/ONBOARDING-HANDOFF.md`, replace the line `- Mutation thresholds, test framework runner details, or Stryker configs (owned by mutation-testing adapters).` with `- Mutation thresholds, test framework runner details, or mutation tool configs (owned by mutation Language Add-ons).`
   - This card changes no `.mjs` production code that the mutation gate mutates, so it adds no unit-test file.
 - **Do not:** edit `.github/tools/workflow-core/tests/**` or any other test file; edit files under `language-addons/`, `docs/`, or `.workflow/`; change any other `onboard-project` rule; add dependencies
-- **Done when:** `node --test --test-reporter=tap ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" {regression-exclude}` exits 0; targets R126-12, R126-13; 2 target tests run
+- **Done when:** `node --test --test-reporter=tap ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" {regression-exclude}` exits 0; targets R126-12, R126-13; 2 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; a test outside `tests/mutation-addon.test.mjs` fails because `mutation-addon.mjs` is gone; the same failure after 3 attempts

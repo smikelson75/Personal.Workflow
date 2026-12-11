@@ -16,7 +16,7 @@
   - R47 example "stale README section passes the locked suite and is refreshed at Branch Landing": the refresh is workflow-core R140's `/pull-work` behavior, owned by that plan.
   - R47 rule "`README.md` keeps documenting each of: Home Repo setup, Update Script from clone and zip, Launch Script, direct Harness commands, copy-into-repository path": now kept by the pre-landing refresh, not by locked tests (S03 removes `[R47-01]`..`[R47-06]`).
 - **Gate:**
-  - suite: `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/acceptance/*.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`
+  - suite: `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/acceptance/*.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`
   - traceability: every `[R47-07]`..`[R47-10]` title ran and passed in the suite's tap output
   - lock: `git diff --exit-code <Tests locked> -- tests/home-repo-workflow`
   - mutation: stryker-node-esm (node-esm)

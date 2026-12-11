@@ -19,7 +19,7 @@
   - R139 @ `/work-planner` "a drafted Card or test that reads human-facing prose is not presented at Phase Review; it is redrafted as a tag-line check": agent behavior; tested through the skill markers in `[R139-08]` and `[R139-09]`, with the mechanical part (`T check` naming `Oracle:` and `Acceptance tests` lines) in `[R139-06]`.
   - R139 @ "a file with no matching tag line is never read" and "no file under `.workflow/` lists `Tracked Doc` paths": discovery uses `git grep` on the tag prefix, so the black-box proxy is `[R139-03]` (a `.workflow/` list names an untagged doc and `find` does not report it).
 - **Gate:**
-  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"`
+  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"`
   - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-13.md R100-01 R100-02 R100-03 R139-01 R139-02 R139-03 R139-04 R139-05 R139-06 R139-07 R100-08 R100-09 R100-10 R139-08 R139-09 R139-10`
   - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
   - mutation: skipped - no Mutation Config at mutation.workflow.json
@@ -87,7 +87,7 @@
 - **Patterns:** `.github/skills/pull-work/scripts/tracked-docs.mjs - tag <path> <slug>`
 - **Decisions:** for each of the 12 files, run `node .github/skills/pull-work/scripts/tracked-docs.mjs tag <path> workflow-core` from the repository root; make no other edit to those files.
 - **Do not:** hand-edit the docs; tag any other file; edit `C/tests/**`
-- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"` exits 0; targets R100-08, R100-09, R100-10; 3 target tests run
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"` exits 0; targets R100-08, R100-09, R100-10; 3 target tests run
 - **Stop and report if:** a file outside Files must change; a sibling `Product`'s suite fails after tagging; a locked test needs a change; the same failure after 3 attempts
 
 ## S04 - Planning and test authoring keep human-facing prose out of Oracles

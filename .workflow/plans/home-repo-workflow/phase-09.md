@@ -11,7 +11,7 @@
   - count: the `# pass N` line of the tap output
   - assert: `^\s*assert|\btest\(`
 - **Gate:**
-  - suite: `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/mutation-addon.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`
+  - suite: `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/mutation-addon.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`
   - traceability: `[R42-05]` and `[R47-03]` ran and passed in the suite's tap output
   - lock: `git diff --exit-code <Tests locked> -- tests/home-repo-workflow`
   - mutation: unsupported for node - no mutation Language Add-on installed

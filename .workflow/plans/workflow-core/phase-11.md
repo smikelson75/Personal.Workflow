@@ -19,7 +19,7 @@
   - R133 @ Harness parity: identical behavior in `Claude Code` and `Copilot CLI` holds because every branch action is a Core script with no Harness-specific code; no test can run both Harnesses.
   - R133 @ trust boundary "never force-push": no Core script pushes; a test can only assert the absence of `git push`, which the Invariants already forbid.
 - **Gate:**
-  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs"`
+  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/home-repo-workflow/*.test.mjs"`
   - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-11.md R133-01 R133-02 R133-03 R133-04 R133-05 R133-06 R133-07 R133-08 R133-09 R133-10 R133-11 R133-12 R133-13 R133-14 R133-15 R133-16 R133-17 R134-01 R134-02 R134-03 R134-04 R134-05 R136-01 R136-02 R136-03 R93-11 R93-12 R94-21 R94-22 Q-clean-handoff-merge-conflict`
   - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
   - mutation: skipped - no Mutation Config at mutation.workflow.json

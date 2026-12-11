@@ -18,7 +18,7 @@
   - R129 @ `mutation-reviewer`: whether a new assertion is brittle or tautological, and the search for a distinguishing input, are agent judgment; tests cover the agent's read-only tools and output lines (S05) and how `mutation-round.mjs` acts on each verdict (S04).
   - R129 @ `/pull-work`: "runs once per passing round and never otherwise" is observable only as `mutation-round.mjs` exit `4` (S02) and the skill naming `mutation-reviewer` only on that exit's line (S06); the dispatch itself is not observable.
 - **Gate:**
-  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs"`
+  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/home-repo-workflow/*.test.mjs"`
   - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-10.md R127-12 R127-13 R128-01 R128-02 R128-03 R128-04 R128-05 R128-06 R128-07 R128-08 R128-09 R128-10 R128-11 R128-12 R128-13 R128-14 R129-01 R129-02 R129-03 R129-04 R129-05 R129-06 R129-07 R129-08 R129-09 R129-10 R129-11 R100-05 R100-06 R100-07 Q-clean-mutation-pass Q-bounded-mutation-repair`
   - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
   - mutation: skipped - no Mutation Config at mutation.workflow.json

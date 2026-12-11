@@ -16,7 +16,7 @@
 - **Not expressible:**
   - R138 @ `/behavior-spec` "asks 0 Product questions on an existing Product, never overrules the Developer's final call, and discusses per `.github/user-interaction.md`": agent behavior; deterministic target resolution, placement classification, and answer validation are tested in `[R138-01]`–`[R138-08]`, and the skill markers in `[R138-09]`, `[R138-10]`, and `[Q-no-routine-product-detours]`.
 - **Gate:**
-  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"`
+  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"`
   - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-14.md R138-01 R138-02 R138-03 R138-04 R138-05 R138-06 R138-07 R138-08 R138-09 R138-10 Q-no-routine-product-detours`
   - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
   - mutation: skipped - no Mutation Config at mutation.workflow.json

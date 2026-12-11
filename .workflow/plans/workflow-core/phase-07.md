@@ -14,7 +14,7 @@
 - **Not expressible (presented at Phase Review):**
   - Q-context-zone: observational quality threshold (read from Conversation Logs, not a Gate)
 - **Gate:**
-  - suite: `node --test --test-skip-pattern="\[R42-05\]|\[R47-03\]" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs"`
+  - suite: `node --test --test-skip-pattern="\[R42-05\]|\[R47-03\]" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/home-repo-workflow/*.test.mjs"`
   - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-07.md R100-01 R100-02 R100-03 R100-04 R101-01 R101-02 R101-03`
   - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
   - mutation: unsupported for node - no mutation Language Add-on installed

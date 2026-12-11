@@ -231,7 +231,7 @@
 - **Acceptance tests:** `tests/skill-review/p05-s08.test.mjs`
 - **Files:** edit `.github/skills/pull-work/SKILL.md`
 - **Patterns:** `.github/skills/pull-work/SKILL.md:164 - the Brief section`
-- **Decisions:** append to `## Brief` one paragraph: `In the Home layout (WORKFLOW_HOME is set), end the brief of a completed Phase with this line: ` followed on its own line by the suggestion line. `In the copy layout, do not print it.` The `section` helper is copied from `tests/glossary-alignment/p02-s03.test.mjs:14`.
+- **Decisions:** append to `## Brief` one paragraph: `In the Home layout (WORKFLOW_HOME is set), end the brief of a completed Phase with this line: ` followed on its own line by the suggestion line. `In the copy layout, do not print it.` The `section` helper is copied from `tests/workflow-core/p02-s03.test.mjs:14`.
 - **Do not:** edit `tests/skill-review/**`; edit other sections; add a command that starts a review.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R66-01 to R66-03; 3 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
@@ -248,7 +248,7 @@
   - R67-04: Given every file under `.github/`, `home/`, `scripts/`, `language-addons/`, plus `README.md`, then none contains `review-incubate`
 - **Acceptance tests:** `tests/skill-review/p05-s09.test.mjs`
 - **Files:** delete `.github/prompts/review-incubate.prompt.md`
-- **Patterns:** none - a removal; the test walks folders with `readdirSync` as in `tests/glossary-alignment/p02-s03.test.mjs:1`
+- **Patterns:** none - a removal; the test walks folders with `readdirSync` as in `tests/workflow-core/p02-s03.test.mjs:1`
 - **Decisions:** `docs/research/incubate-session-review.md` stays; it is not Workflow Core and names no prompt.
 - **Do not:** edit `tests/skill-review/**`; delete other files.
 - **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/skill-review/*.test.mjs"` exits 0; targets R67-03, R67-04; 2 target tests run

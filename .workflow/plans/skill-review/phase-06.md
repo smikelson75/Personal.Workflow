@@ -25,17 +25,17 @@
 ## S01 - Fix glossary-size baseline
 
 - **Kind:** setup
-- **Goal:** Bring `.workflow/language.md` within the 40-term cap so `tests/glossary-alignment/p01-s01.test.mjs` and `workflow-check` pass with zero Glossary findings before P06 test authoring and `apply-check` run.
+- **Goal:** Bring `.workflow/language.md` within the 40-term cap so `tests/workflow-core/p01-s01.test.mjs` and `workflow-check` pass with zero Glossary findings before P06 test authoring and `apply-check` run.
 - **Depends on:** none
 - **Tier:** main - setup card adjusting `.workflow/language.md`
 - **Review:** required - no mutation gate
 - **Files:** edit `.workflow/language.md`
 - **Patterns:** `.workflow/language.md:1 - Glossary format (## Terms and ## Retired)`
 - **Decisions:**
-  - Move at least 7 secondary Terms (not required by `glossary-alignment` R29 or `home-repo-workflow` / `skill-review` specs) from `## Terms` to `## Retired` so `## Terms` has at most 40 entries.
-  - Keep all 13 terms required by `tests/glossary-alignment/p01-s01.test.mjs` and `Language Add-on` with `Code: language-addons/`.
-- **Do not:** edit `tests/glossary-alignment/**` or `.github/tools/workflow-check/**`; change any spec or session file.
-- **Done when:** `node --test --test-reporter=tap tests/glossary-alignment/p01-s01.test.mjs` exits 0 with 7 passing tests.
+  - Move at least 7 secondary Terms (not required by `workflow-core` R29 or `home-repo-workflow` / `skill-review` specs) from `## Terms` to `## Retired` so `## Terms` has at most 40 entries.
+  - Keep all 13 terms required by `tests/workflow-core/p01-s01.test.mjs` and `Language Add-on` with `Code: language-addons/`.
+- **Do not:** edit `tests/workflow-core/**` or `.github/tools/workflow-check/**`; change any spec or session file.
+- **Done when:** `node --test --test-reporter=tap tests/workflow-core/p01-s01.test.mjs` exits 0 with 7 passing tests.
 - **Stop and report if:** fewer than 7 Terms can be retired without breaking another suite; the same failure after 3 attempts.
 
 ## S02 - Offer confirmed part changes (`apply-list`)

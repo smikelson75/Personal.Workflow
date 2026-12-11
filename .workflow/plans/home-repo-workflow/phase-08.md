@@ -14,7 +14,7 @@
   - `[R42-05] helpers run from the Home Repo operate on the Project Repo only and write nothing` - owner outside this plan (fixture copies the live Glossary; see skill-review plan Carry-forward)
   - `[R47-03] README shows launch by full path, launch version, and a wf PowerShell function forwarding all arguments by path` - owner outside this plan (README `pwf` rename in `a760c8f`)
 - **Gate:**
-  - suite: `node --test --test-reporter=tap --test-skip-pattern="\[(R42-05|R47-03)\]" "tests/home-repo-workflow/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/mutation-addon.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`
+  - suite: `node --test --test-reporter=tap --test-skip-pattern="\[(R42-05|R47-03)\]" "tests/home-repo-workflow/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/mutation-addon.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`
   - traceability: `[R43-01]` and `[R43-03]` ran and passed in the suite's tap output
   - lock: `git diff --exit-code <Tests locked> -- tests/home-repo-workflow`
   - mutation: unsupported for node - no mutation Language Add-on installed

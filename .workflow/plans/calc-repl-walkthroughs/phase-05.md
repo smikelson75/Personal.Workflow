@@ -34,6 +34,6 @@
 - **Patterns:** `docs/walkthrough-node.md:324 - Part 4 bug example sentence`; `docs/walkthrough-typescript.md:330` and `docs/walkthrough-csharp.md:328` - the same sentence
 - **Decisions:**
   - In each file replace `shows it at the Phase Review Checkpoint for your` with `shows it at Phase Review for your`. The rest of the sentence stays byte-identical, so it reads: "`/work-planner` routes to Defect mode, writes a reproducing acceptance test, and shows it at Phase Review for your `approve all`. Then run `/pull-work calc-repl` in a fresh Conversation: it fixes the defect, runs the Gate, and commits."
-- **Do not:** edit any other line of the three walkthroughs, `tests/acceptance/**`, `tests/glossary-alignment/**`, or `.github/**`.
+- **Do not:** edit any other line of the three walkthroughs, `tests/acceptance/**`, `tests/workflow-core/**`, or `.github/**`.
 - **Done when:** `node --test --test-reporter=tap --test-name-pattern="R27-" "tests/acceptance/*.test.mjs"` exits 0; targets R27-08, R27-09, R27-10, R27-11 and keeps R27-01 to R27-07 green; 4 target tests run.
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts.

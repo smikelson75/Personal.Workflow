@@ -18,8 +18,8 @@
   - `/agents-md` and `/addon-author` running live in a Harness (reading the Session Chain, asking the Developer, committing `AGENTS.md`, the full `src/App.csproj` -> `Stack: csharp` -> `launch claude` flow) - needs a real Harness; tests cover the helper scripts directly and the skill text through stable markers; the main session live-probes both skills at Review and records the result in the plan's Current state.
   - R47's "the direct Claude Code command gives a session matching `launch claude`" - needs a real Claude Code session; tests cover the command text; the main session live-probes it at Review.
 - **Gate:**
-  - suite: `node --test --test-reporter=tap --test-skip-pattern="<node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/home-repo-workflow/phase-05.md --skip-pattern output>" "tests/home-repo-workflow/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/mutation-addon.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`
-  - traceability: `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/mutation-addon.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" > <tap-file>; then node .github/tools/workflow-core/scripts/trace.mjs --tap <tap-file> --phase-file .workflow/plans/home-repo-workflow/phase-05.md R44-01 R44-02 R44-03 R44-04 R44-05 R44-06 R44-07 R44-08 R44-09 R42-07 R45-01 R45-02 R45-03 R45-04 R45-05 R45-06 R45-07 R45-08 R45-09 R45-10 R42-08 R46-01 R46-02 R46-03 R46-04 R47-01 R47-02 R47-03 R47-04 R47-05 R47-06`
+  - suite: `node --test --test-reporter=tap --test-skip-pattern="<node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/home-repo-workflow/phase-05.md --skip-pattern output>" "tests/home-repo-workflow/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/mutation-addon.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`
+  - traceability: `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/mutation-addon.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" > <tap-file>; then node .github/tools/workflow-core/scripts/trace.mjs --tap <tap-file> --phase-file .workflow/plans/home-repo-workflow/phase-05.md R44-01 R44-02 R44-03 R44-04 R44-05 R44-06 R44-07 R44-08 R44-09 R42-07 R45-01 R45-02 R45-03 R45-04 R45-05 R45-06 R45-07 R45-08 R45-09 R45-10 R42-08 R46-01 R46-02 R46-03 R46-04 R47-01 R47-02 R47-03 R47-04 R47-05 R47-06`
   - lock: `git diff --exit-code <Tests locked> -- tests/home-repo-workflow`
   - mutation: unsupported for node - no mutation Language Add-on installed
 
@@ -71,7 +71,7 @@
   - `AGENTS-FORMAT.md` holds the section skeleton of an `AGENTS.md` (code style, architecture boundaries, build/test/lint commands, conventions that differ from defaults, links) and the exclusions (status, phases, one-off instructions).
   - The skill does not read `.workflow/CONTEXT.md`, a PRD, or `prd-writer`.
 - **Do not:** edit the other skills; add `agents-md` to any test allow-list.
-- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/home-repo-workflow/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs"` exits 0; targets R44-07, R44-08, R44-09, R42-07; 4 target tests run
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/home-repo-workflow/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs"` exits 0; targets R44-07, R44-08, R44-09, R42-07; 4 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
 
 ## S03 - `scaffold` helper writes a Language Add-on
@@ -121,7 +121,7 @@
 - **Patterns:** `.github/skills/adr-writer/SKILL.md:1 - frontmatter, Question rules and Core paths lines`
 - **Decisions:** sections Purpose, Where It Runs, Questions (one grouped question for ID and roles, then one per role for tool and command, following `.github/user-interaction.md`), Run, Failure outcomes (the four `addon-author failed:` categories and what to tell the Developer), Exit (brief: files written, README rows; tells the Developer to run the Update Script and then `launch` in a repo with `Stack: <id>`). Frontmatter `argument-hint`: `Name the stack ID, or say what stack you want an add-on for`.
 - **Do not:** edit `tests/home-repo-workflow/**`; name `AGENTS.md`; edit any other file.
-- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/home-repo-workflow/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs"` exits 0; targets R45-10, R42-08; 2 target tests run
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/home-repo-workflow/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs"` exits 0; targets R45-10, R42-08; 2 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
 
 ## S05 - Coordination Playbook
@@ -144,7 +144,7 @@
   - In `SKILL.md`, add one sentence in the section listing references, `For ordering changes across Project Repos see [references/COORDINATION-PLAYBOOK.md](./references/COORDINATION-PLAYBOOK.md).`, with no other line changed.
   - The playbook uses only Glossary terms and no `Avoid:` word from `.workflow/language.md`; it may name `AGENTS.md` (allowed under `onboard-project`).
 - **Do not:** edit `tests/home-repo-workflow/**`; add any other file; name a skill that does not exist.
-- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/home-repo-workflow/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs"` exits 0; targets R46-01, R46-02, R46-03, R46-04; 4 target tests run
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/home-repo-workflow/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs"` exits 0; targets R46-01, R46-02, R46-03, R46-04; 4 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; the same failure after 3 attempts.
 
 ## S06 - README documents both layouts
@@ -169,5 +169,5 @@
   - The direct-command forms are the ones the main session confirms by live probe (`--add-dir <home>`, `--settings` carrying the guard hook for Claude Code); if a flag cannot be confirmed, the README says so and the card records the gap under Outcome.
   - Add `agents-md` to Core Skills and `addon-author` to a new sentence in Language Add-on Skills; where the README shows a Node test command for `/pull-work` Harness lines, it uses a glob (`node --test "tests/**/*.test.js"`) because `node --test tests/` fails on Node 25; no other README sections change.
 - **Do not:** edit `tests/home-repo-workflow/**`; edit any file but `README.md`.
-- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/home-repo-workflow/*.test.mjs" "tests/glossary-alignment/*.test.mjs"` exits 0; targets R47-01 through R47-06; 6 target tests run
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/home-repo-workflow/*.test.mjs" "tests/workflow-core/*.test.mjs"` exits 0; targets R47-01 through R47-06; 6 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; a direct command cannot be confirmed live.

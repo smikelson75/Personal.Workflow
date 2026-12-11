@@ -16,7 +16,7 @@
 - **Not expressible:**
   - R140 @ `/pull-work` "opens 0 untagged Markdown files during agent reading, judges section staleness against `main..HEAD`, rewrites only stale sections keeping every other section and the tag line exact, and reruns refresh after `hold`": agent behavior; deterministic tag-only discovery, single refresh commit, 0-commit no-op, non-doc Gate safeguard, hook-rejection handling, and skill markers are tested in `[R140-01]`–`[R140-09]` and `[Q-tag-scoped-doc-refresh]`.
 - **Gate:**
-  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"`
+  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"`
   - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-15.md R140-01 R140-02 R140-03 R140-04 R140-05 R140-06 R140-07 R140-08 R140-09 Q-tag-scoped-doc-refresh`
   - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
   - mutation: skipped - no Mutation Config at mutation.workflow.json

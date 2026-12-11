@@ -14,7 +14,7 @@
 - **Not expressible:**
   - R132 rule "dispatchable as `mutation-reviewer` in both Harnesses in the Home layout": live Harness dispatch cannot be asserted in offline `node:test`; `[R132-01]` verifies the installed `.claude/agents/mutation-reviewer.agent.md` and `.github/agents/mutation-reviewer.agent.md` files and pins.
 - **Gate:**
-  - suite: `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/acceptance/*.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`
+  - suite: `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/acceptance/*.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`
   - traceability: every `[R132-01]`..`[R132-09]` title ran and passed in the suite's tap output
   - lock: `git diff --exit-code <Tests locked> -- tests/home-repo-workflow`
   - mutation: skipped - no Mutation Config at mutation.workflow.json

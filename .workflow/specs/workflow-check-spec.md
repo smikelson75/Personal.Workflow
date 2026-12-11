@@ -218,7 +218,7 @@
 ### R90 - Glossary size warns above 150 Terms and never fails
 - Rules:
   - `excess/glossary-size` (warning) is reported once when `## Terms` holds more than 150 Terms.
-  - The warning never changes the exit code (R6). No Behavior Spec or Scenario treats it as a failure; glossary-alignment R29 and its zero-errors Quality Threshold count only error Findings ([glossary-alignment-spec.md](glossary-alignment-spec.md)).
+  - The warning never changes the exit code (R6). No Behavior Spec or Scenario treats it as a failure; workflow-core R29 and its zero-errors Quality Threshold count only error Findings ([workflow-core-spec.md](workflow-core-spec.md)).
 - Examples:
   - Given a Glossary of 151 Terms and no other Finding, when run, then exactly one `excess/glossary-size` warning, summary `workflow-check: 0 errors, 1 warnings`, and exit code 0.
   - Given a Glossary of 150 Terms, when run, then no `excess/glossary-size` Finding.

@@ -15,7 +15,7 @@
   - count: the `# pass N` line of the tap output
   - assert: `^\s*assert|\btest\(`
 - **Gate:**
-  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs"`
+  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/home-repo-workflow/*.test.mjs"`
   - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-09.md R17-11 R17-12 R17-13 R17-14 R17-15 R17-16 R17-17 R17-18 R17-19 R17-20 R17-21 R17-22 R126-01 R126-02 R126-03 R126-04 R126-05 R126-06 R126-07 R126-08 R126-09 R126-10 R126-11 R127-01 R127-02 R127-03 R127-04 R127-05 R127-06 R127-07 R127-08 R127-09 R127-10 R127-11 Q-native-logs-off-context`
   - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
   - mutation: unsupported for node - no mutation Language Add-on installed

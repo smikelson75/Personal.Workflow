@@ -13,7 +13,7 @@
   - assert: `^\s*assert|\btest\(`
   - git fixtures: temp repos from `C/support/harness.mjs` `tempRepo()` (`git init -b main`) with local `user.name` / `user.email`; scripts run with `repo.run(<script>, args)`.
 - **Gate:**
-  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"`
+  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"`
   - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-19.md R142-10 R142-11 R142-12 R142-13 R142-14 R142-15 R142-16 R142-17 R142-18 R142-19 R142-20 R142-21`
   - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
   - mutation: stryker-node-esm (node-esm)
@@ -26,9 +26,9 @@
 - **Tier:** senior - new source-rewriting module with path resolution and failure categories inside the retirement rollback
 - **Review:** required - test literal in product code
 - **Scenarios:**
-  - R142-10: Given an approved fold of `glossary-alignment` (`Oracle` `tests/ga`) into `workflow-core` (`Oracle` `.github/tools/workflow-core/tests` with an `acceptance/` folder) whose suite `tests/ga/s01.test.mjs` sets `const REPO = resolve(import.meta.dirname, '..', '..');`, when `retire-apply.mjs apply glossary-alignment into workflow-core` runs, then it exits 0, the moved `.github/tools/workflow-core/tests/acceptance/glossary-alignment-s01.test.mjs` holds `resolve(import.meta.dirname, '..', '..', '..', '..', '..')`, and `node --test` on it passes.
-  - R142-11: Given that fold where `tests/ga/s01.test.mjs` imports `'../../tools/lib.mjs'` (unmoved) statically and dynamically, imports the moved `'./helper.mjs'`, sets `new URL('../../', import.meta.url)`, and holds the plain string `'../not-a-path'`, when apply runs, then the moved suite holds `'../../../../../tools/lib.mjs'` twice, `'./glossary-alignment-helper.mjs'`, and `new URL('../../../../../', import.meta.url)`, keeps `'../not-a-path'`, and `node --test` on it passes.
-  - R142-12: Given that fold where `tests/ga/s01.test.mjs` imports `'./helper.mjs'` on line 2 and the Developer changed `tests/ga/helper.mjs` to `-> drop`, when apply runs with `--override "tests/ga/helper.mjs -> drop"`, then it exits 3 printing `retire-step-failed (move-suite-paths)` naming `tests/ga/s01.test.mjs`, `line 2`, and `tests/ga/helper.mjs is dropped`, no `workflow/retire-glossary-alignment` branch exists, and `HEAD` is on unchanged clean `main` (failure).
+  - R142-10: Given an approved fold of `workflow-core` (`Oracle` `tests/ga`) into `workflow-core` (`Oracle` `.github/tools/workflow-core/tests` with an `acceptance/` folder) whose suite `tests/ga/s01.test.mjs` sets `const REPO = resolve(import.meta.dirname, '..', '..');`, when `retire-apply.mjs apply workflow-core into workflow-core` runs, then it exits 0, the moved `.github/tools/workflow-core/tests/acceptance/workflow-core-s01.test.mjs` holds `resolve(import.meta.dirname, '..', '..', '..', '..', '..')`, and `node --test` on it passes.
+  - R142-11: Given that fold where `tests/ga/s01.test.mjs` imports `'../../tools/lib.mjs'` (unmoved) statically and dynamically, imports the moved `'./helper.mjs'`, sets `new URL('../../', import.meta.url)`, and holds the plain string `'../not-a-path'`, when apply runs, then the moved suite holds `'../../../../../tools/lib.mjs'` twice, `'./workflow-core-helper.mjs'`, and `new URL('../../../../../', import.meta.url)`, keeps `'../not-a-path'`, and `node --test` on it passes.
+  - R142-12: Given that fold where `tests/ga/s01.test.mjs` imports `'./helper.mjs'` on line 2 and the Developer changed `tests/ga/helper.mjs` to `-> drop`, when apply runs with `--override "tests/ga/helper.mjs -> drop"`, then it exits 3 printing `retire-step-failed (move-suite-paths)` naming `tests/ga/s01.test.mjs`, `line 2`, and `tests/ga/helper.mjs is dropped`, no `workflow/retire-workflow-core` branch exists, and `HEAD` is on unchanged clean `main` (failure).
   - R142-13: Given that fold where `tests/ga/s01.test.mjs` sets `resolve(import.meta.dirname, 'fixtures')` on line 4 and `tests/ga/fixtures/a.json` moves, when apply runs, then it exits 3 printing `retire-step-failed (move-suite-paths)` naming `tests/ga/s01.test.mjs`, `line 4`, and `tests/ga/fixtures is a moved folder`, and rolls back as in R142-12 (failure).
 - **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p19-s01.test.mjs`
 - **Files:** create `.github/skills/retire-product/scripts/suite-paths.mjs`; edit `.github/skills/retire-product/scripts/retire-apply.mjs`; create `tests/unit/suite-paths.test.mjs`
@@ -46,7 +46,7 @@
   - Emit `rel = posix.relative(posix.dirname(toPath), T')`. Form (a): `rel` prefixed `./` unless it starts with `../`; `''` becomes `./`; a `/` is appended when the original ended in `/`; the original quote character is kept. Form (b): the consumed literals are replaced by `rel.split('/')` (or `['.']` when `rel` is `''`), each in the original quote character, joined by `, `.
   - `tests/unit/suite-paths.test.mjs` covers each form, the unchanged cases, and both `SuitePathError` kinds by importing `P` directly.
 - **Do not:** edit `.github/tools/workflow-core/tests/**` or any other test file outside `Files`; edit `blast-radius.mjs` (`destPath` stays `<target test dir>/<slug>-<basename>`); check moved suites against target test rules, sort support files, or write a file to more than one target (P20); add dependencies.
-- **Done when:** `node --test --test-reporter=tap ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" {regression-exclude}` exits 0; targets R142-10, R142-11, R142-12, R142-13; 4 target tests run
+- **Done when:** `node --test --test-reporter=tap ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" {regression-exclude}` exits 0; targets R142-10, R142-11, R142-12, R142-13; 4 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; an existing `[R142-*]` or `[R143-*]` test fails; the same failure after 3 attempts
 
 ## S02 - Drop the helper by override and name the line in move-suite-paths stops
@@ -61,7 +61,7 @@
 - **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p19-s01.test.mjs`
 - **Files:** edit `.github/tools/workflow-core/tests/acceptance/p19-s01.test.mjs`
 - **Decisions:**
-  - R142-12 runs `apply glossary-alignment into workflow-core --override "tests/ga/helper.mjs -> drop"` and also asserts stdout includes `line 2`.
+  - R142-12 runs `apply workflow-core into workflow-core --override "tests/ga/helper.mjs -> drop"` and also asserts stdout includes `line 2`.
   - R142-13 also asserts stdout includes `line 4`.
   - R142-10 and R142-11 are unchanged.
 - **Do not:** change any fixture text, exit code, or other assertion.
@@ -196,7 +196,7 @@
 - **Patterns:** none
 - **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
 - **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
-- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"` exits 0
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"` exits 0
 - **Stop and report if:** a file outside Files must change; same failure after 3 attempts
 - **Rerun survivors:** `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25`, `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14`, `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:115:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:122:Regex`
 - **Rerun summary:** Mutation: stryker-node-esm - 1 files, 371 killed, 14 survived, 0 no coverage, score 96.4%
@@ -223,7 +223,7 @@
 - **Patterns:** none
 - **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
 - **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
-- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"` exits 0
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"` exits 0
 - **Stop and report if:** a file outside Files must change; same failure after 3 attempts
 - **Rerun survivors:** `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25`, `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14`, `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:115:StringLiteral`
 - **Rerun summary:** Mutation: stryker-node-esm - 1 files, 372 killed, 13 survived, 0 no coverage, score 96.7%
@@ -248,7 +248,7 @@
   - `require('<lit>')` and `require.resolve('<lit>')` are specifier forms, matched only when `require` is not a member name.
   - A rewritten specifier ends in `/` when the original is `.` or `..` or ends in `/`.
 - **Do not:** edit `.github/tools/workflow-core/tests/**`; edit `retire-apply.mjs` or `blast-radius.mjs`; add any P20 behavior; add dependencies
-- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R142-14, R142-15, R142-16; 3 target tests run
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R142-14, R142-15, R142-16; 3 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; an existing `[R142-*]` or `[R143-*]` test fails; the same failure after 3 attempts
 
 ## S06 - Kill P19 mutation survivors, round 1
@@ -312,7 +312,7 @@
 - **Patterns:** none
 - **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
 - **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
-- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"` exits 0
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"` exits 0
 - **Stop and report if:** a file outside Files must change; same failure after 3 attempts
 - **Rerun survivors:** `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25`, `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14`, `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:128:StringLiteral`
 - **Rerun summary:** Mutation: stryker-node-esm - 1 files, 434 killed, 13 survived, 0 no coverage, score 97.1%
@@ -326,8 +326,8 @@
 - **Tier:** junior - extends the `dropped` set in `retire-apply.mjs` with the paths pinned below
 - **Review:** required - changes when a retirement stops
 - **Scenarios:**
-  - R142-17: Given that fold where `tests/ga/s01.test.mjs` sets `new URL('../../.workflow/specs/glossary-alignment-spec.md', import.meta.url)` on line 2, when apply runs, then it exits 3 printing `retire-step-failed (move-suite-paths)` naming `tests/ga/s01.test.mjs`, `line 2`, and `.workflow/specs/glossary-alignment-spec.md is dropped`, and rolls back as in R142-12 (failure).
-  - R142-18: Given that fold where `tests/ga/s01.test.mjs` sets `new URL('../../.workflow/plans/glossary-alignment/', import.meta.url)` on line 2, when apply runs, then it exits 3 printing `retire-step-failed (move-suite-paths)` naming `tests/ga/s01.test.mjs`, `line 2`, and `.workflow/plans/glossary-alignment is dropped`, and rolls back as in R142-12 (failure).
+  - R142-17: Given that fold where `tests/ga/s01.test.mjs` sets `new URL('../../.workflow/specs/workflow-core-spec.md', import.meta.url)` on line 2, when apply runs, then it exits 3 printing `retire-step-failed (move-suite-paths)` naming `tests/ga/s01.test.mjs`, `line 2`, and `.workflow/specs/workflow-core-spec.md is dropped`, and rolls back as in R142-12 (failure).
+  - R142-18: Given that fold where `tests/ga/s01.test.mjs` sets `new URL('../../.workflow/plans/workflow-core/', import.meta.url)` on line 2, when apply runs, then it exits 3 printing `retire-step-failed (move-suite-paths)` naming `tests/ga/s01.test.mjs`, `line 2`, and `.workflow/plans/workflow-core is dropped`, and rolls back as in R142-12 (failure).
 - **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p19-s07.test.mjs`
 - **Files:** edit `.github/skills/retire-product/scripts/retire-apply.mjs`
 - **Patterns:** `.github/skills/retire-product/scripts/retire-apply.mjs:472 - where the dropped set is built`; `.github/skills/retire-product/scripts/retire-apply.mjs:502 - the spec and plan paths the run deletes`
@@ -335,7 +335,7 @@
   - `dropped` holds, besides every `action: 'drop'` path: `.workflow/specs/<slug>-spec.md`, the folder `.workflow/plans/<slug>`, and every `git ls-files` path under that folder.
   - The stop message and rollback are the existing ones (`... <target> is dropped`).
 - **Do not:** edit `.github/tools/workflow-core/tests/**`; edit `suite-paths.mjs` or `blast-radius.mjs`; add any P20 behavior; add dependencies
-- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R142-17, R142-18; 2 target tests run
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R142-17, R142-18; 2 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; an existing `[R142-*]` or `[R143-*]` test fails; the same failure after 3 attempts
 
 ## S08 - Keep extensionless `require` and `join` trailing slashes working in moved suites
@@ -347,7 +347,7 @@
 - **Review:** required - test literal in product code
 - **Scenarios:**
   - R142-19: Given that fold where `tests/ga/s01.test.cjs` holds `require('../../tools/lib')` with `tools/lib.js` tracked and unmoved, when apply runs, then it exits 0, the moved suite holds `require('../../../../../tools/lib')`, and `node --test` on it passes.
-  - R142-20: Given that fold where `tests/ga/s01.test.cjs` holds `require('./helper')` and `tests/ga/helper.js` moves, when apply runs, then it exits 0, the moved suite holds `require('./glossary-alignment-helper.js')`, and `node --test` on it passes.
+  - R142-20: Given that fold where `tests/ga/s01.test.cjs` holds `require('./helper')` and `tests/ga/helper.js` moves, when apply runs, then it exits 0, the moved suite holds `require('./workflow-core-helper.js')`, and `node --test` on it passes.
   - R142-21: Given that fold where `tests/ga/s01.test.mjs` sets `const ROOT = join(import.meta.dirname, '../../');` and reads an unmoved file as `ROOT + 'tools/lib.mjs'`, when apply runs, then it exits 0, the moved suite holds `join(import.meta.dirname, '..', '..', '..', '..', '../')`, and `node --test` on it passes.
 - **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p19-s08.test.mjs`
 - **Files:** edit `.github/skills/retire-product/scripts/suite-paths.mjs`; edit `tests/unit/suite-paths.test.mjs`
@@ -358,7 +358,7 @@
   - `import` and `new URL` forms get no extension resolution.
   - In the `join` form, when the last consumed literal ends in `/`, the last emitted segment ends in `/`. The `resolve` form is unchanged.
 - **Do not:** edit `.github/tools/workflow-core/tests/**`; edit `retire-apply.mjs` or `blast-radius.mjs`; add any P20 behavior; add dependencies
-- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R142-19, R142-20, R142-21; 3 target tests run
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0; targets R142-19, R142-20, R142-21; 3 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; an existing `[R142-*]` or `[R143-*]` test fails; the same failure after 3 attempts
 
 ## S09 - Kill P19 mutation survivors, round 1
@@ -416,7 +416,7 @@
 - **Patterns:** none
 - **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
 - **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
-- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"` exits 0
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs"` exits 0
 - **Stop and report if:** a file outside Files must change; same failure after 3 attempts
 - **Rerun survivors:** `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#25`, `.github/skills/retire-product/scripts/suite-paths.mjs:16:Regex#14`, `.github/skills/retire-product/scripts/suite-paths.mjs:26:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:45:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:LogicalOperator`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:ConditionalExpression#5`, `.github/skills/retire-product/scripts/suite-paths.mjs:49:StringLiteral#2`, `.github/skills/retire-product/scripts/suite-paths.mjs:52:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:64:StringLiteral`, `.github/skills/retire-product/scripts/suite-paths.mjs:67:StringLiteral`
 - **Rerun summary:** Mutation: stryker-node-esm - 1 files, 459 killed, 12 survived, 0 no coverage, score 97.5%

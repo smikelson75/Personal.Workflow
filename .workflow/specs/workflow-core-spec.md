@@ -3,7 +3,7 @@
 ## Sources
 - Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`), `context-2026-12-06-0922.md` (R17 amend, R126-R129; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-07-2004.md` (R23 amend, R133-R137; builds on `context-2026-12-06-0922.md`), `context-2026-12-08-1611.md` (R100 amend, R138-R143; builds on `context-2026-12-07-2004.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`)
 - Language: `.workflow/language.md`
-- Companion specs: [workflow-check-spec.md](workflow-check-spec.md) holds R2, R11, and R18 from the same Session; [home-repo-workflow-spec.md](home-repo-workflow-spec.md) holds the Update Script, agent pins, the `Stack:` statement (R38), and the mutation `Language Add-ons` that implement the `Mutation Contract` (R45, R130-R132); [glossary-alignment-spec.md](glossary-alignment-spec.md) holds Glossary input contracts.
+- Companion specs: [workflow-check-spec.md](workflow-check-spec.md) holds R2, R11, and R18 from the same Session; [home-repo-workflow-spec.md](home-repo-workflow-spec.md) holds the Update Script, agent pins, the `Stack:` statement (R38), and the mutation `Language Add-ons` that implement the `Mutation Contract` (R45, R130-R132); [workflow-core-spec.md](workflow-core-spec.md) holds Glossary input contracts.
 
 ## Target Outcome
 - once v1 is done, brain-storm -> behavior-spec -> `/work-planner` -> `/pull-work` reaches `done` with every stage starting from a clean working tree, keeps active `Phase` work off `main` on a plain Git `Working Branch` across both `Harness`es and coupled `Product`s (landing on `main` only after all modified `Product`s are green and the Developer approves `Branch Landing`), stops only at Checkpoints, takes in spec changes and defect reports without hand edits, stops preventable upstream leaks before they reach `## Carry-forward`, verifies every `code-review` finding via a concrete failing input and 3-step proof ladder, and reaches `done` only when every spec rule has a passing acceptance test in each capability it governs and `## Carry-forward` is empty (with `work-planner` as its sole clearer). Mutation gating is tool-blind, diffs against `main` (`main..HEAD`) on a `Working Branch`, and runs the same in Home and copy layouts; surviving mutants are fixed inside `/pull-work` by unit-suite-only `fix` Cards. Planning and execution run in separate Conversations, and Cards are coded by the cheapest Tier that can do them. Routine spec work routes into existing `Product`s and only a second-or-later new `Product` stops for the Developer; locked `Oracle`s hold only machine- and agent-read files while human-facing `Tracked Doc`s refresh once before `Branch Landing`; and `/retire-product` folds or drops a `Product` on a `Working Branch` with no tombstones.
@@ -178,6 +178,82 @@
   - Given all modified `Product`s on `workflow/calc-p01` pass `Gate` and `Review`, when `/pull-work calc` finishes Phase P01, then it presents `Branch Landing` as one bundled Checkpoint asking `approve` or `hold` rather than stopping without a question.
   - Given `.github/user-interaction.md` still states that Phase completion always stops with no question and omits `Branch Landing`, when `/pull-work`'s Checkpoint rules in `.github/user-interaction.md` are checked, then R23 fails (failure).
 
+### R29 - Glossary defines the 13 core workflow terms
+- Data: `.workflow/language.md` contains `## Terms` (the 13 added terms plus every other active term) and `## Retired`, in Glossary format (`` - `Term` - meaning `` with optional `Avoid:`, `States:`, `Code:` parts).
+- Rules:
+  - `.workflow/language.md` defines all 13 added workflow terms: `Behavior Spec`, `Plan`, `Phase`, `Slice`, `Card`, `Scenario`, `Tier`, `Gate`, `Phase Review`, `Setup-Card Approval`, `Oracle`, `Traceability`, and `ADR`.
+  - `Slice` (thin vertical unit of observable behavior) and `Card` (closed-world work brief in a Phase file) remain two separate canonical terms; no merged `Slice Card` term exists.
+  - `Language Add-on` records `Code: language-addons/`.
+  - Total Glossary term count is neither fixed nor capped by R29: later Sessions may add terms. Above 150 Terms `workflow-check` reports an `excess/glossary-size` warning, which does not fail R29 (workflow-check R90).
+  - Running `node .github/tools/workflow-check/bin/workflow-check.mjs` on the Workflow Folder exits `0` with `0 errors`, and reports zero error Findings on `.workflow/language.md`. Warning Findings on `.workflow/language.md` do not fail R29.
+- Failure:
+  - any of the 13 terms missing, `Slice` and `Card` merged, invalid entry syntax, duplicate or conflicting Glossary term, or any `workflow-check` error Finding -> rejected as `glossary-invalid`; Workflow Folder stays unchanged and downstream stages do not proceed until corrected.
+- Examples:
+  - Given `.workflow/language.md` containing all 13 added terms with `Slice` and `Card` defined separately and `Language Add-on` pointing to `Code: language-addons/`, when `workflow-check` runs, then exit code is `0` and stdout ends with `workflow-check: 0 errors, ...`.
+  - Given `.workflow/language.md` with 151 terms including all 13 added terms and no error Finding, when checked against R29, then `workflow-check` reports one `excess/glossary-size` warning, exits `0`, and R29 passes acceptance.
+  - Given `.workflow/language.md` missing `Oracle` or merging `Slice` and `Card` into `Slice Card`, when checked against R29, then it fails acceptance (failure).
+
+### R30 - Rename `language-skills/` to `language-addons/` and update active references
+- Rules:
+  - `language-addons/` exists at the repository root and holds every stack Language Add-on folder (`language-addons/<stack-id>/<skill>/`); `language-skills/` does not exist.
+  - R30 requires no shared folder under `language-addons/`; home-repo-workflow R130 owns the removal of `language-addons/mutation-testing/`.
+  - All active references to `language-skills/` point to `language-addons/`:
+    - `.workflow/language.md` (`Code: language-addons/` on `Language Add-on`)
+    - `docs/walkthrough-node.md`, `docs/walkthrough-typescript.md`, and `docs/walkthrough-csharp.md` (all Markdown links `../language-addons/...` and PowerShell `Copy-Item` paths `$workflowSrc\language-addons\...`)
+    - `tests/acceptance/p01-s03.test.mjs` (the PowerShell forward-slash path guard checks `language-addons/` instead of `language-skills/`)
+  - Zero files inside `language-addons/` reference `language-skills/`; add-on-internal relative links (such as `references/BASELINE.md`, `references/ENFORCEMENT.md`, and `scripts/mutation-gate.mjs`) stay relative to the add-on's own skill folder.
+  - Prior Session files are never modified or deleted; historical `language-skills/` references in them remain untouched. Prior Session files are `context-2026-11-20-1124.md`, `context-2026-11-21-1442.md`, `context-2026-11-21-1750.md`, and `context-2026-11-21-1859.md` in `.workflow/sessions/`. Adding new Session files to `.workflow/sessions/` does not violate this rule.
+  - Existing acceptance suites (`tests/acceptance/*.test.mjs`, `.github/tools/workflow-check/tests/acceptance/*.test.mjs`, and `.github/tools/workflow-core/tests/acceptance/*.test.mjs`) pass.
+- Failure:
+  - `language-skills/` still exists, `language-addons/` is missing any stack add-on folder, any active documentation, Glossary entry, add-on file, or acceptance suite file still references `language-skills/`, any prior Session file is modified, or an acceptance suite fails -> rejected as `rename-incomplete`.
+- Examples:
+  - Given the renamed repository, when checked, then `language-addons/csharp/`, `language-addons/node-javascript/`, and `language-addons/node-typescript/` exist, `language-skills/` does not exist, zero occurrences of `language-skills` appear outside `.workflow/sessions/`, and all acceptance suites pass.
+  - Given the repository after home-repo-workflow R130, with no `language-addons/mutation-testing/` folder, when checked against R30, then R30 passes.
+  - Given `docs/walkthrough-typescript.md` or `tests/acceptance/p01-s03.test.mjs` still containing `language-skills`, when checked against R30, then it fails acceptance (failure).
+  - Given `.workflow/sessions/context-2026-11-21-1442.md` edited to replace `language-skills/` with `language-addons/`, when checked against R30, then it fails acceptance because prior Sessions are immutable (failure).
+  - Given a new Session file `.workflow/sessions/context-2026-11-25-1955.md` added and the four prior Session files unchanged, when checked against R30, then it passes acceptance.
+
+### R32 - Align Workflow Core `.github/` prose without a duplicate glossary
+- Rules:
+  - Applies to Workflow Core skills, agents, and interaction rules under `.github/` (`.github/skills/**`, `.github/agents/**`, and `.github/user-interaction.md`).
+  - Prose uses canonical Glossary terms consistently (`Workflow Core`, `Language Add-on`, `Setup-Card Approval`, `Phase Review`, `Card`, `Slice`, `Gate`, `Oracle`), matched case-insensitively so existing lowercase markers required by locked `workflow-core` tests (`setup-card approval` in `.github/user-interaction.md` and `setup-card` in `.github/agents/planner.agent.md`) remain intact.
+  - Prose contains zero occurrences of avoided workflow synonyms (`language skill` / `language skills`, `core workflow`, `toolkit`, `approval step`, `validation step`, `design doc`, `language file`, `dictionary`, `flaky test`, `legacy failure`, `slice card` / `slice cards`) or variant Checkpoint labels (`Setup-Card Checkpoint`, `setup-card Checkpoint`, `Phase Review Checkpoint`, `phase review approval`).
+  - Backticked compatibility literals (such as `` `deferred-to-PRD` `` in `.github/skills/behavior-spec/SKILL.md`), format exclusion lists (such as `SPEC-FORMAT.md`'s `## Exclude`), and test fixtures under `.github/tools/` are exempt from the prose word ban.
+  - No duplicate workflow-terms glossary file (such as `language.md`, `glossary.md`, or `workflow-terms.md`) exists anywhere under `.github/`; format templates (such as `.github/skills/brain-storm/references/LANGUAGE-FORMAT.md`) remain.
+  - Existing `workflow-core` and `workflow-check` acceptance suites pass.
+- Failure:
+  - any `.github/` skill, agent, or interaction-rules file retains a forbidden variant label or avoided synonym in prose, or any duplicate workflow-terms glossary file exists under `.github/` -> rejected as `core-vocabulary-drift`.
+- Examples:
+  - Given `.github/agents/planner.agent.md`, `.github/skills/work-planner/SKILL.md`, `.github/skills/pull-work/SKILL.md`, `.github/agents/junior-engineer.agent.md`, `.github/agents/senior-engineer.agent.md`, and `.github/agents/test-author.agent.md`, when inspected, then zero occurrences of `setup-card Checkpoint`, `Phase Review Checkpoint`, `phase review approval`, or `slice card` exist, and no workflow-terms glossary file exists under `.github/`.
+  - Given `.github/workflow-terms.md` added or `slice card` left in `.github/agents/senior-engineer.agent.md`, when checked against R32, then it fails acceptance (failure).
+
+### R33 - `pull-work`, `test-author`, and `test-reviewer` require `.workflow/language.md`
+- Rules:
+  - `.github/skills/pull-work/SKILL.md`, `.github/agents/test-author.agent.md`, and `.github/agents/test-reviewer.agent.md` each declare `.workflow/language.md` as a required input for product vocabulary.
+  - Both `work-planner` (Phase Review) and `pull-work` (Fixture Repair) pass `.workflow/language.md` by path alongside the spec path when dispatching `test-author` or `test-reviewer`.
+  - In `pull-work` Preflight (after argument syntax parsing per `workflow-core` R93 and R94, and before the `bug:` redirect, plan selection, any other planning-due redirect, routing on `Next`, or dispatching any subagent): if `.workflow/language.md` is missing, `pull-work` stops immediately, names `.workflow/language.md` as missing, and redirects the Developer to `/brain-storm` (for example: `Missing required Glossary at .workflow/language.md. Run /brain-storm to establish it before continuing with /pull-work.`).
+  - If `test-author` or `test-reviewer` runs when `.workflow/language.md` is missing, it stops without writing tests or approving a repair and reports the missing `.workflow/language.md` to its caller (never asking the Developer, per `workflow-core` R22).
+- Failure:
+  - `.workflow/language.md` missing when `/pull-work` runs -> rejected as `glossary-missing`; stops and redirects to `/brain-storm`; working tree, Plan, and Phase files stay unchanged; no subagent is dispatched; `/pull-work` works normally once `/brain-storm` creates `.workflow/language.md`.
+  - `.workflow/language.md` missing when `test-author` or `test-reviewer` runs -> stops and reports to caller; no test files or approvals are written.
+  - any of the three files omits `.workflow/language.md` as a required input, or `pull-work` omits the missing-Glossary `/brain-storm` redirect -> rejected as `contract-missing`.
+- Examples:
+  - Given a repository with `.workflow/language.md`, when `work-planner` (Phase Review) or `pull-work` (Fixture Repair) dispatches `test-author` or `test-reviewer`, then `.workflow/language.md` is passed by path alongside the spec path and execution proceeds.
+  - Given a repository with no `.workflow/language.md`, when `/pull-work` runs, then it stops before routing or dispatching, names `.workflow/language.md` as missing, redirects to `/brain-storm`, and leaves all Plan, Phase, and repository files unchanged (failure).
+  - Given `/pull-work calc bug: total ignores negatives` in a repository without `.workflow/language.md`, when run, then it prints the missing-Glossary `/brain-storm` redirect instead of the `/work-planner` defect redirect, and nothing changes (failure).
+  - Given `/pull-work bug:` (empty description) in a repository without `.workflow/language.md`, when run, then argument validation still shows `/work-planner [<slug>] bug: <description>` (workflow-core R93) and leaves all files unchanged (failure).
+
+### R34 - `adr-writer` and `repo-scout` read `.workflow/language.md` optionally; `junior-engineer` and `senior-engineer` stay closed-world
+- Rules:
+  - `.github/skills/adr-writer/SKILL.md` (under `## Inputs`) and `.github/agents/repo-scout.agent.md` each declare `.workflow/language.md` as an optional input: when present, they read it and use its canonical terms; when absent, they proceed without stopping, redirecting, or reporting an error and skip Glossary grounding.
+  - `.github/agents/junior-engineer.agent.md` and `.github/agents/senior-engineer.agent.md` stay closed-world: neither contains a reference to `.workflow/language.md` or a Glossary read step; canonical names reach them only through each Card's `Decisions`.
+- Failure:
+  - `adr-writer` or `repo-scout` omits `.workflow/language.md` as an optional input or stops when `.workflow/language.md` is absent -> rejected as `contract-mismatch`.
+  - `junior-engineer.agent.md` or `senior-engineer.agent.md` references `.workflow/language.md` or instructs reading the Glossary -> rejected as `closed-world-breach`.
+- Examples:
+  - Given a repository with no `.workflow/language.md`, when `adr-writer` (ad hoc) or `repo-scout` runs, then it proceeds without stopping and skips Glossary grounding.
+  - Given `.github/agents/junior-engineer.agent.md` and `.github/agents/senior-engineer.agent.md` inspected for `.workflow/language.md` or a Glossary read step, then zero matches exist; adding `.workflow/language.md` as an input to `senior-engineer.agent.md` fails acceptance (failure).
+
 ### R92 - `/work-planner` plans, `/pull-work` executes
 - Rules:
   - `/work-planner` runs every planning mode and its Checkpoints: Plan, Setup-Card Approval, setup Card builds (R96), Phase Review, Revise, Reconcile, Defect, and Carry-forward verification/closing (R119, R120). `/pull-work` runs only Dispatch, Fixture Repair, Gate, Review, Triage, and `Branch Landing` (R23, R135), and never loads `work-planner`.
@@ -196,7 +272,7 @@
 ### R93 - `/pull-work` redirects due planning in one turn
 - Rules:
   - Planning is due in `/pull-work` when: the arguments contain `bug:`; the selected candidate is a spec with no plan; `reconcile-check` reports the selected plan's spec `changed`; `Next` is `plan PNN`, `phase review PNN`, `blocked SNN`, `carry-forward`, or `carry-forward PNN` (R119, R120); or `Next` names a `setup` Card that is not `completed` — except when `/pull-work` is on a `Working Branch` with unlanded commits (`main..HEAD` non-empty) where every modified `Product` is green (`done`, `plan PNN+1`, or `carry-forward`), in which case `/pull-work` runs `Branch Landing` (R135) instead of redirecting or reporting complete.
-  - Preflight order: argument parsing, Glossary check (glossary-alignment R33), `bug:` redirect, branch check/resume from `main` and clean `main` sync (R133, R134), plan selection, the other planning-due checks, then the clean-tree check. A planning-due redirect therefore happens whatever the working tree holds when no branch switch is required; `/work-planner` applies its own Preflight.
+  - Preflight order: argument parsing, Glossary check (workflow-core R33), `bug:` redirect, branch check/resume from `main` and clean `main` sync (R133, R134), plan selection, the other planning-due checks, then the clean-tree check. A planning-due redirect therefore happens whatever the working tree holds when no branch switch is required; `/work-planner` applies its own Preflight.
   - Planning due -> in the same turn, with no question, no file change, no commit, and no subagent dispatch, `/pull-work` prints exactly:
     - `Planning is due for <slug>: <reason>.`
     - `Continue: run /work-planner <slug> in a fresh Conversation.`
@@ -276,7 +352,7 @@
   - It never edits a path outside `Files`, a locked acceptance test or other Oracle path, a public interface or persisted format, or anything a `Do not` line forbids, and never asks the Developer. When the Card cannot be done within these limits it stops and reports to its caller.
   - After every `junior` and `senior` Card returns, `/pull-work` runs the materialized `Done when` command (exit 0 with the expected test count), `git diff --exit-code <Tests locked> -- <Oracle>`, and `fixture-leak`; a `fixture-leak` exit 1 sets the Card's `Review` to `required - test literal in product code` and the slice still completes. A `main` Card gets the `Done when` and Oracle checks.
   - Any failed check is a stop handled by R99.
-  - `junior-engineer` and `senior-engineer` are closed-world: they read the Card, not the Glossary (glossary-alignment R34).
+  - `junior-engineer` and `senior-engineer` are closed-world: they read the Card, not the Glossary (workflow-core R34).
 - Examples:
   - Given `senior-engineer` edits `src/registry.js` outside S05's `Files`, when it returns, then the edit is reverted and S05 follows R99's stop path (failure).
   - Given a `senior` Card whose product code contains a fixture literal, when `fixture-leak` exits 1, then the Card's `Review` is `required - test literal in product code` and it completes.
@@ -798,15 +874,15 @@
   - a target whose `reconcile-check` is not `unchanged` -> `target-unreconciled`; prints `/work-planner <target>` to run first; nothing changes.
   - `cancel`, or a non-interactive run -> `retire-cancelled`; nothing changes.
 - Examples:
-  - Given clean `main`, when `/retire-product glossary-alignment into workflow-core` runs, then it prints the plan. The plan has Move rows to `workflow-core` for `glossary-alignment`'s machine- and agent-read `R#`s, Drop rows for `.workflow/specs/glossary-alignment-spec.md` and `.workflow/plans/glossary-alignment/`, and a `sweep` row for `.workflow/specs/workflow-core-spec.md` (its companion-spec line). It then asks one question, and `git status --porcelain`, `HEAD`, and the branch list are unchanged.
+  - Given clean `main`, when `/retire-product workflow-core into workflow-core` runs, then it prints the plan. The plan has Move rows to `workflow-core` for `workflow-core`'s machine- and agent-read `R#`s, Drop rows for `.workflow/specs/workflow-core-spec.md` and `.workflow/plans/workflow-core/`, and a `sweep` row for `.workflow/specs/workflow-core-spec.md` (its companion-spec line). It then asks one question, and `git status --porcelain`, `HEAD`, and the branch list are unchanged.
   - Given `docs/walkthrough-node.md` is tagged `calc-repl-walkthroughs, workflow-core`, when `/retire-product calc-repl-walkthroughs` runs, then the plan shows `Retire calc-repl-walkthroughs (no resting target)`, `Move: - none`, `Keep: - docs/walkthrough-node.md: tag calc-repl-walkthroughs, workflow-core -> workflow-core`, and Drop rows for its spec, `Plan` folder, and `tests/acceptance`.
   - Given `/retire-product calc-repl-walkthroughs into calc-repl-walkthroughs`, when it runs, then it stops as `self-target` and nothing changes (failure).
   - Given `main` with an uncommitted `notes.txt`, when `/retire-product calc-repl-walkthroughs` runs, then it stops listing `notes.txt` before printing any plan (failure).
   - Given the printed plan, when the Developer answers `cancel`, then no branch exists and the working tree is unchanged (failure).
-  - Given `tests/glossary-alignment/p01-s01.test.mjs` holds the only R29 and R30 scenarios and has `'docs/walkthrough-node.md'` on line 153, when `/retire-product glossary-alignment into workflow-core` prints its plan, then that suite's Move row includes `breaks: R139 docs/walkthrough-node.md line 153`, and `Untested after fold:` is `- none`.
+  - Given `tests/workflow-core/p01-s01.test.mjs` holds the only R29 and R30 scenarios and has `'docs/walkthrough-node.md'` on line 153, when `/retire-product workflow-core into workflow-core` prints its plan, then that suite's Move row includes `breaks: R139 docs/walkthrough-node.md line 153`, and `Untested after fold:` is `- none`.
   - Given that plan, when the Developer answers `approve`, then it prints `Approval refused: 1 Move rows break target rules; change each to -> drop, or cancel.`, reprints the plan, and no branch exists (failure).
-  - Given that plan, when the Developer answers `tests/glossary-alignment/p01-s01.test.mjs -> drop`, then the suite is listed under `Drop:`, `Untested after fold:` lists `R29` and `R30` `-> workflow-core`, and a following `approve` proceeds.
-  - Given that plan, when the Developer answers `tests/glossary-alignment/p01-s01.test.mjs -> move workflow-core`, then it prints `tests/glossary-alignment/p01-s01.test.mjs breaks workflow-core rules: R139 docs/walkthrough-node.md line 153` and the plan is unchanged (failure).
+  - Given that plan, when the Developer answers `tests/workflow-core/p01-s01.test.mjs -> drop`, then the suite is listed under `Drop:`, `Untested after fold:` lists `R29` and `R30` `-> workflow-core`, and a following `approve` proceeds.
+  - Given that plan, when the Developer answers `tests/workflow-core/p01-s01.test.mjs -> move workflow-core`, then it prints `tests/workflow-core/p01-s01.test.mjs breaks workflow-core rules: R139 docs/walkthrough-node.md line 153` and the plan is unchanged (failure).
   - Given a Move suite whose new path is under `.github/tools/workflow-core/tests/acceptance/` and whose line 40 contains `Stryker`, when the plan prints, then its row includes `breaks: R126 Stryker line 40`.
   - Given a suite holding `R31-01` (Move to `workflow-core`) and `R35-02` on line 60, where R35 is a Drop `R#`, when the plan prints, then the suite is a Move row that includes `breaks: scenario R35-02 (drop) line 60`.
   - Given `tests/<slug>/support/helper.mjs` has no scenario ID and is imported by `tests/<slug>/p01-s01.test.mjs` (Move to `workflow-core`) and by `tests/<slug>/p02-s01.test.mjs` (Drop), when the plan prints, then `helper.mjs` has a Move row to `workflow-core`. When `p01-s01.test.mjs` is then changed to `-> drop`, the reprinted plan lists `helper.mjs` under `Drop:`.
@@ -832,9 +908,9 @@
   - a moved file references a file the plan drops, or a folder inside an outgoing `Oracle` path -> `retire-step-failed (move-suite-paths)`, reverted as above. The brief names the moved file, the line, and the referenced path.
   - a commit hook rejects the retire commit -> the skill fixes its own message and retries at most once. Otherwise it reverts as above and stops as `hook-rejected`, showing the hook output.
 - Examples:
-  - Given an approved fold of `glossary-alignment` into `workflow-core`, when the edits finish, then `workflow/retire-glossary-alignment` holds one commit, `refactor: fold glossary-alignment into workflow-core`. `.workflow/specs/glossary-alignment-spec.md` and `.workflow/plans/glossary-alignment/` are absent, the moved `R#` sections are in `workflow-core-spec.md` with no origin note, `reconcile-check status workflow-core` prints `unchanged`, and `main` is at its prior commit.
+  - Given an approved fold of `workflow-core` into `workflow-core`, when the edits finish, then `workflow/retire-workflow-core` holds one commit, `refactor: fold workflow-core into workflow-core`. `.workflow/specs/workflow-core-spec.md` and `.workflow/plans/workflow-core/` are absent, the moved `R#` sections are in `workflow-core-spec.md` with no origin note, `reconcile-check status workflow-core` prints `unchanged`, and `main` is at its prior commit.
   - Given that fold in progress, when any edit to an existing file under `tests/home-repo-workflow/` is attempted, then the guard denies it.
-  - Given a moved suite's new path already exists in the target `Oracle`, when the move runs, then the run stops as `retire-step-failed`, `workflow/retire-glossary-alignment` does not exist, and `HEAD` is on unchanged `main` (failure).
+  - Given a moved suite's new path already exists in the target `Oracle`, when the move runs, then the run stops as `retire-step-failed`, `workflow/retire-workflow-core` does not exist, and `HEAD` is on unchanged `main` (failure).
   - Given an approved plan where moved suite `tests/<slug>/p01-s01.test.mjs` imports `./support/helper.mjs` (Move to the same target), when the edits finish, then the moved suite's import resolves to the moved `helper.mjs` in the target `Oracle`, and the target's full suite passes.
   - Given an approved plan where the Developer changed `tests/<slug>/support/helper.mjs` to `-> drop` while a moved suite imports it, when the move runs, then it stops as `retire-step-failed (move-suite-paths)`, naming the suite, the import line, and `tests/<slug>/support/helper.mjs`, and `main` is unchanged (failure).
 
@@ -874,7 +950,7 @@
   - an untouched sibling has a new failure -> `new-sibling-failure`, listing each new failure; `Branch Landing` is not presented; the branch stays open; `main` is unchanged.
   - `main` moved again after the post-approval pass -> `main-moved-during-landing` (R135).
 - Examples:
-  - Given `workflow-core` has P13 `in progress`, when `/retire-product glossary-alignment into workflow-core` runs, then it stops naming `workflow-core`, P13, and its `Next` line before printing a plan, and nothing changes (failure).
+  - Given `workflow-core` has P13 `in progress`, when `/retire-product workflow-core into workflow-core` runs, then it stops naming `workflow-core`, P13, and its `Next` line before printing a plan, and nothing changes (failure).
   - Given `calc-repl-walkthroughs` has `Next: plan P06`, when `/retire-product calc-repl-walkthroughs` prints its plan, then `Unfinished work:` lists `Next: plan P06`, and `approve` still proceeds.
   - Given a `skill-review` test fails at both synced `main` and `HEAD`, when verification runs, then `Branch Landing` is presented with that test under `Pre-existing holds:`.
   - Given a `home-repo-workflow` test passes at `main` but fails at `HEAD` after a sweep edit, when verification runs, then `Branch Landing` is not presented, the stop lists that test as `new-sibling-failure`, and the branch stays open (failure).
@@ -968,6 +1044,7 @@
 - How the untouched-sibling result at the synced `main` commit is obtained without worktrees or stashing, leaving the working tree clean.
 - How each `Product`'s acceptance suite command is found for R143 (`Language Add-on` harness or `Plan`).
 - Exact wording of the new-`Product` stop and the blast-radius plan beyond the required lines.
+- How R29–R34 are sliced and sequenced across phases and Cards.
 
 ## Assumptions
 - R142: `/work-planner` and `/pull-work` ignore and stop on `workflow/retire-*` branches - otherwise R133's detection (a branch that modifies the target's `plan.md`) would let `/pull-work` offer `Branch Landing` without R143's sibling and `workflow-check` checks, contradicting R143, where `/retire-product` presents its own `Branch Landing`.
@@ -1046,13 +1123,13 @@
 - R92, R93: a `Next` naming an unbuilt `setup` Card counts as planning due - R96 makes setup builds planner-run, so `/pull-work` must not dispatch them.
 - R92: `/work-planner` with nothing to plan changes nothing and points to `/pull-work` - mirrors R93 so a wrong command never Stalls.
 - R94: free-text arguments such as `plan v1` are rejected with the usage line - R94 accepts only `[<slug>]` and `bug:`; the due mode comes from `Next`.
-- R94: the Glossary message names `/work-planner` when `/work-planner` runs it - the existing message (glossary-alignment R33) names the command being continued.
+- R94: the Glossary message names `/work-planner` when `/work-planner` runs it - the existing message (workflow-core R33) names the command being continued.
 - R95: the `small` lane commits its approved tests as `test(<slug>): add PNN acceptance tests` - the lane has no lock, and the two-Conversation split needs a clean tree before `/pull-work`.
 - R96: the one-retry cap is per Card per `/work-planner` run; an external cause gets no retry - tightening a Card cannot fix a missing tool.
 - R97: a `standard`-lane `main` Card must be a `fix` Card changing one line in one product file - calibrates "rare tiny 1-line `standard` fixes".
 - R97, R101: `Tier: delegate` runs as `junior`, and an approved `main` Card runs inline in any lane - zero manual edits on in-flight phase files; R97's `main` limits bind planning, not execution of approved Cards.
 - R98: `fixture-leak` runs on `junior` and `senior` Cards but not `main` - the session names "both tiers"; `main` Cards were never checked.
-- R98: `junior-engineer` and `senior-engineer` stay closed-world - the `coder` contract (glossary-alignment R34) carries over; names reach them through Decisions.
+- R98: `junior-engineer` and `senior-engineer` stay closed-world - the `coder` contract (workflow-core R34) carries over; names reach them through Decisions.
 - R100: `delegate` is allowed only on a line naming `junior`, and plain English "delegates" is not a Tier value - R97 needs the former-value statement, and `work-planner` uses the verb today.
 - R101: `junior-engineer` on the Cheap tier and `senior-engineer` on the Mid tier, calibrated against `coder` (`Claude Haiku 5.5`) and `test-author`/`code-review` (`Claude Sonnet 5.5`) - the session's tier names.
 - Context zone threshold: 130K tokens on Phases up to 9 Slices - the session's ~100K-130K zone, calibrated against P09 (`/pull-work` alone 161K-183K); observational because the session parks telemetry.
@@ -1069,9 +1146,13 @@
 - R21: a `done` plan gets a new phase; fix tests go through Phase Review - keeps completed phases as current truth (R15) and uses an existing Checkpoint.
 - R21: an empty description shows a usage line rather than asking - nothing changes and the fix is one retyped command.
 - R23: naming items approves the unnamed ones - "approve it all or name items" implies it, and avoids a second bundled question.
-- R23: `.github/user-interaction.md` preserves lowercase `setup-card approval` while adding `Branch Landing` and removing the blanket question-free Phase completion stop rule - preserves locked `[R23-02]` and `glossary-alignment` R32 compatibility.
+- R23: `.github/user-interaction.md` preserves lowercase `setup-card approval` while adding `Branch Landing` and removing the blanket question-free Phase completion stop rule - preserves locked `[R23-02]` and `workflow-core` R32 compatibility.
 - R22: rules content is AGENTS.md's User Interaction section; subagents never ask - the rules being moved; subagents already stop and report.
 - R22: the `AGENTS.md` ban is narrowed to an allow-list of `onboard-project` and `agents-md` - their purpose is the Project Repo's `AGENTS.md`, and skill discovery locations are imposed by the Harnesses.
 - R14: a Known Failure is excluded only before its owning phase; a passing one does not fail - "owning later phase" in the Glossary; debt fixed incidentally is not a defect.
 - R14: applies to the Workflow Core's Gate and trace script; Language Add-on trace scripts are out of scope - Session scope.
 - R15: partial coverage stays in the gap with a marker, and the gap reads `none` at `done` - matches PLAN-FORMAT's `R2 partial` example.
+- R29: the Glossary has no exact term count; R29 requires only the 13 added terms, `Slice`/`Card` separation, and zero error Findings on `.workflow/language.md` - the Session's "total 28" described the Glossary when that Session was settled, and the later final Session `context-2026-11-25-1955.md` grew it to 35 terms. Pinning any exact count would make R29 fail every time a later Session adds a term.
+- R30: "prior Session" means the four Session files in this spec's Session Chain; Session files added later are allowed - `brain-storm` adds a new Session file for each Session, and `context-2026-11-25-1955.md` was added rather than edited.
+- R30: zero internal relative links inside `language-addons/` needed updating during the rename - verified across all 17 files in `language-skills/` at rename time: none referenced `language-skills/`.
+- R33: `.workflow/language.md` is passed by path (not inline) to `test-author` and `test-reviewer` by both `work-planner` (Phase Review) and `pull-work` (Fixture Repair) - matches how both callers already pass the spec path, avoids duplicating Glossary content in prompts, and both agents have `read` access.

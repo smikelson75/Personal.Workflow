@@ -14,7 +14,7 @@
 - **Not expressible (presented at Phase Review):**
   - Q-context-zone-observational-not-a-gate: observational quality threshold (read from Conversation Logs, not a Gate)
 - **Gate:**
-  - suite: `node --test --test-skip-pattern="\[R42-05\]|\[R47-03\]" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs"`
+  - suite: `node --test --test-skip-pattern="\[R42-05\]|\[R47-03\]" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/home-repo-workflow/*.test.mjs"`
   - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-08.md R15-01 R92-01 R93-01 R94-01 R115-01 R115-02 R115-03 R116-01 R116-02 R117-01 R117-02 R118-01 R118-02 R119-01 R119-02 R119-03 R120-01 R120-02 R120-03 R121-01 R122-01 R122-02 R122-03 R122-04 Q-touchpoint-scoped-sibling-spec-read Q-clean-plan-closing-overhead`
   - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
   - mutation: unsupported for node - no mutation Language Add-on installed
@@ -187,5 +187,5 @@
 - **Patterns:** `.github/skills/work-planner/SKILL.md:84 - 2b. Cross-plan baseline halt`
 - **Decisions:** In `.github/skills/work-planner/SKILL.md` line 84 (`2b. Cross-plan baseline halt`), change `(slug, lane, current state)` to `(slug, Spec, Lane, Reconciled set to HEAD's spec commit, Current state)`.
 - **Do not:** edit `.github/tools/workflow-core/tests/**`; edit `route.mjs` or `reconcile-check.mjs`
-- **Done when:** `node --test --test-skip-pattern="\[R42-05\]|\[R47-03\]" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs"` exits 0
+- **Done when:** `node --test --test-skip-pattern="\[R42-05\]|\[R47-03\]" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/home-repo-workflow/*.test.mjs"` exits 0
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts

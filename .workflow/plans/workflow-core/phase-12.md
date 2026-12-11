@@ -22,7 +22,7 @@
   - R135 @ "edits to locked `Oracle` paths are denied against `M`": the guard hook is unchanged and reads `Tests locked`; the black-box proxy is that `Tests locked` names a commit reachable from `main` after landing (`[Q-zero-manual-branch-or-ref-cleanup]`).
   - R135 @ re-verify `Gate` + `Review` after a pre-landing merge, and R135 @ one question with `approve` / `hold`: agent behavior; tested through skill markers only (`[R23-09]`, `[R135-16]`, `[Q-checkpoint-cost-branch-landing]`).
 - **Gate:**
-  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/glossary-alignment/*.test.mjs" "tests/home-repo-workflow/*.test.mjs"`
+  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/acceptance/*.test.mjs" "tests/workflow-core/*.test.mjs" "tests/home-repo-workflow/*.test.mjs"`
   - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-12.md R135-01 R135-02 R135-03 R135-04 R135-05 R134-06 R134-07 R93-13 R93-14 R93-15 R93-16 R135-06 R135-07 R135-08 R135-09 R135-10 R136-04 Q-zero-manual-branch-or-ref-cleanup R135-11 R135-12 R135-13 R135-14 R135-15 R137-01 R137-02 R137-03 R137-04 R23-08 R23-09 R92-11 R92-12 R135-16 Q-checkpoint-cost-branch-landing Q-clean-plan-closing-overhead-branch-landing R93-17 R93-18`
   - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
   - mutation: skipped - no Mutation Config at mutation.workflow.json
