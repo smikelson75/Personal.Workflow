@@ -2,8 +2,8 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: plan P24
-- Tests locked: `54c2a90`
+- Next: plan P25
+- Tests locked: `969c88c`
 - Oracle: `.github/tools/workflow-core/tests`
 - Reconciled: `db3adec`
 
@@ -76,6 +76,7 @@
 | P21 | `/retire-product` sweeps only lines that name the Product | completed | R141 (whole-path `Oracle` matching, Oracle-only lines are `report`, folder-row overrides) | [phase-21](phase-21.md) |
 | P22 | Folded glossary-alignment requirements are traced | completed | R29, R30, R32, R33, R34 | [phase-22](phase-22.md) |
 | P23 | Three Review Lenses on every code Phase, contract-aware fixture-leak | completed | R122 (all but routing to Phase Lead), R137 (Review scope script), R148, R17 (no Review flag), R98 (fixture-leak clue), Q-one-parallel-sweep, Q-contract-string-precision | [phase-23](phase-23.md) |
-| P24 | Phase Lead resolves Review findings in bounded fix rounds | planned | R145, R146, R122 (routing), R137 (re-review and post-merge wiring), R120 (strict scope), Q-bounded-autonomy (rounds) | |
-| P25 | Phase Lead handles senior snags with autonomous Oracle edits | planned | R99, R147, R128 (dispatch wording), Q-bounded-autonomy (retries), Q-no-courier-bounce, Q-zero-weakened-assertions | |
-| P26 | Landing Audit at Branch Landing | planned | R149, Q-terse-audit | |
+| P24 | Mutation Reviewer confirmed equivalents reach `verdict` | completed | R129 (fix: `--confirmed "<id>=<reason>"`) | [phase-24](phase-24.md) |
+| P25 | Phase Lead resolves Review findings in bounded fix rounds | planned | R145, R146, R122 (routing), R137 (re-review and post-merge wiring), R120 (strict scope), Q-bounded-autonomy (rounds) | |
+| P26 | Phase Lead handles senior snags with autonomous Oracle edits | planned | R99, R147, R128 (dispatch wording), Q-bounded-autonomy (retries), Q-no-courier-bounce, Q-zero-weakened-assertions | |
+| P27 | Landing Audit at Branch Landing | planned | R149, Q-terse-audit | |

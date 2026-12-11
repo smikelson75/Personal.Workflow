@@ -1,12 +1,12 @@
 # P23 - Three Review Lenses on every code Phase, contract-aware fixture-leak
 
 - **Outcome:** after `Gate` passes, `/pull-work` reviews every code `Phase` (whatever `Review` lines its Cards carry) with three named `Review Lens`es dispatched in one parallel batch on a diff that `review-scope.mjs` computes, keeps only findings with `failing input:` or `proof:`, and `fixture-leak.mjs` no longer reports contract strings nor writes `Review` flags; `/work-planner` writes no `Review` flag.
-- **Covers:** R122 (all but routing findings to `phase-lead`, which P24 adds), R137 (`review-scope.mjs` sweep, re-review, and post-merge scopes; skill wiring of re-review and post-merge in P24), R148, R17 (no `Review` flag without a mutation gate), R98 (fixture-leak sets no `Review` line), Q-one-parallel-sweep, Q-contract-string-precision
+- **Covers:** R122 (all but routing findings to `phase-lead`, which P25 adds), R137 (`review-scope.mjs` sweep, re-review, and post-merge scopes; skill wiring of re-review and post-merge in P25), R148, R17 (no `Review` flag without a mutation gate), R98 (fixture-leak sets no `Review` line), Q-one-parallel-sweep, Q-contract-string-precision
 - **Invariants:**
   - `C` = `.github/tools/workflow-core`. ES modules (`.mjs`), zero runtime dependencies, Node built-ins only; tests run from the Project Repo root and read the real repository through `C/support/harness.mjs` (`repoRoot`, `read`, `lines`, `files`, `tempRepo`).
   - Scripts spawn `git` with `spawnSync` and an argument array, never a shell string.
   - Tests read skill and agent text only through stable markers (paths, commands, labels, lens names, line starts), never whole sentences.
-  - Until P24, findings that survive the drop rule still go through the existing proof ladder and classification table in `pull-work` `## Review`; P23 does not add `phase-lead`.
+  - Until P25, findings that survive the drop rule still go through the existing proof ladder and classification table in `pull-work` `## Review`; P23 does not add `phase-lead`.
 - **Harness:**
   - run: `node --test --test-reporter=tap --test-name-pattern="<regex of IDs>" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`; exclude with `--test-skip-pattern="<regex>"`
   - tag: test title starts with `[R122-05]`
@@ -46,7 +46,7 @@
 - **Kind:** build
 - **Goal:** One read-only script decides whether a `Phase` is a code `Phase` and prints the files and range each `Review Lens` gets for the initial sweep, a post-fix re-review, and a post-merge re-verify.
 - **Depends on:** none
-- **Tier:** senior - creates the shared scoping structure P24 builds the fix rounds on
+- **Tier:** senior - creates the shared scoping structure P25 builds the fix rounds on
 - **Review:** required - test literal in product code
 - **Scenarios:**
   - R122-05: Given a temp repo on `workflow/calc-p04` whose `phase-04.md` has a `build` Card with `Files: edit src/total.mjs` and whose branch changed `src/total.mjs`, when `review-scope.mjs sweep calc P04` runs, then it exits 0, prints `file: src/total.mjs`, and its last line is `Review scope: main...HEAD (1 files)`.
@@ -108,7 +108,7 @@
 - **Goal:** `pull-work` `## Review` and `code-review.agent.md` run three named `Review Lens`es in one parallel batch on every code `Phase`, scoped by `review-scope.mjs`, with fixture-leak hits as lens 3 clues and a failing-input-or-proof drop rule.
 - **Depends on:** S01, S02, S03, S06
 - **Tier:** senior - rewrites the Review contract and the agent prompt; needs judgment on wording within pinned markers
-- **Review:** required - changes the Review dispatch contract P24 builds on
+- **Review:** required - changes the Review dispatch contract P25 builds on
 - **Scenarios:**
   - R122-08: Given `pull-work/SKILL.md` `## Review`, when read, then it has a line starting `- Lenses:` that contains `Contract & Edge Cases`, `Trust, OS & Resource Safety`, and `Cross-File & Sibling Consistency`, and a line containing `review-scope.mjs sweep <slug> <PNN>`.
   - R122-09: Given `.github/agents/code-review.agent.md`, when read, then it names all three lenses, contains `<path>:<line> - <lens> - `, `failing input:`, `proof:`, and `none`, and keeps its never-modify-a-file rule (a line containing `Never modify a file`).
