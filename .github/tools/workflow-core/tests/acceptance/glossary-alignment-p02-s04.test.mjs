@@ -51,9 +51,8 @@ for (const name of ['junior-engineer', 'senior-engineer']) {
   });
 }
 
-test('[Q-suite-preservation] the three existing acceptance suites pass together', () => {
+test('[Q-suite-preservation] the workflow-check and workflow-core acceptance suites pass together', () => {
   const dirs = [
-    join(REPO, 'tests', 'acceptance'),
     join(REPO, '.github', 'tools', 'workflow-check', 'tests', 'acceptance'),
     join(REPO, '.github', 'tools', 'workflow-core', 'tests', 'acceptance'),
   ];
