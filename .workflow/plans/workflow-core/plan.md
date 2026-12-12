@@ -3,7 +3,7 @@
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
 - Next: plan P26
-- Tests locked: `aeff521`
+- Tests locked: `e30b1e5`
 - Oracle: `.github/tools/workflow-core/tests`
 - Reconciled: `db3adec`
 
