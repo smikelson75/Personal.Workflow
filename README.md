@@ -179,7 +179,8 @@ Hunch ──▶ (optional) /incubate ──▶ /brain-storm ──▶ /behavior-
                                         └── checked by workflow-check        ├─ Build Slices (junior-engineer for junior / main for main)
                                                                              ├─ Commit each Slice (conventional-commit rules)
                                                                              └─ Phase Gate (suite, traceability, lock, mutation)
-                                                                                └─ code-review (three Review Lenses on every code Phase)
+                                                                                ├─ code-review (three Review Lenses on every code Phase)
+                                                                                └─ phase-lead (bounded Review fix rounds)
 ```
 
 ## Recommended Models and Effort Settings

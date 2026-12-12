@@ -31,7 +31,10 @@ flowchart TD
 
     S4 -->|all pass| Review["Next: review PNN<br/>three Review Lenses on every code Phase"]
     Review -->|clean| Done(["Phase completed<br/>Next: plan PNN+1 / carry-forward / done"])
-    Review -->|actionable findings| Triage["Next: triage PNN<br/>classify → fix / test-fix / Revise"]
+    Review -->|"confirmed findings"| Rounds["phase-lead fix rounds (max 5)<br/>fix Cards, then the Gate reruns"]
+    Review -->|"Stop: line or stall"| Blocked(["Next: blocked SNN"])
+    Rounds --> Build
+    Triage["Next: triage PNN<br/>classify → fix / test-fix / Revise"]
     Triage -->|"fix and test-fix Cards added,<br/>phase back to in progress"| Build
 ```
 
@@ -69,12 +72,13 @@ The formats are defined in [PHASE-FORMAT.md](../../.github/skills/work-planner/r
 | --- | --- | --- |
 | [pull-work SKILL.md](../../.github/skills/pull-work/SKILL.md) | Skill (orchestrator) | Routes `gate` → `review` → `triage`, runs the commands, commits transitions |
 | [phase-NN.md header](../../.github/skills/work-planner/references/PHASE-FORMAT.md) | Artifact | Holds the four Gate commands, Harness lines, and `Known failures` |
-| [plan.md](../../.github/skills/work-planner/references/PLAN-FORMAT.md) | Artifact | Holds `Tests locked`, `Oracle`, `Phase base`, `Review pending`, `Next` |
+| [plan.md](../../.github/skills/work-planner/references/PLAN-FORMAT.md) | Artifact | Holds `Tests locked`, `Oracle`, `Phase base`, `Next` |
 | [trace.mjs](../../.github/tools/workflow-core/scripts/trace.mjs) | Deterministic script | Traceability verdict and the shared `--skip-pattern` for the suite step |
 | [guard-locked-tests.mjs](../../.github/hooks/scripts/guard-locked-tests.mjs) + [locked-tests.json](../../.github/hooks/locked-tests.json) | Pre-tool hook | Real-time denial of locked-test edits; the Gate's lock step is its backstop |
 | [fixture-leak.mjs](../../.github/skills/pull-work/scripts/fixture-leak.mjs) | Deterministic script | Flags test literals copied into product code; a hit is a clue for the `Cross-File & Sibling Consistency` lens only |
 | [mutation-run.mjs](../../.github/skills/pull-work/scripts/mutation-run.mjs) + mutation Language Add-on (e.g. [stryker-dotnet](../../language-addons/csharp/stryker-dotnet/SKILL.md)) | Deterministic script + add-on skill | Mutation step: the script runs the add-on named in `mutation.workflow.json` and acts on its exit code; the add-on holds the tool-specific gate script and setup |
 | `code-review` agent ([agents README](../../.github/agents/README.md)) | Subagent | Post-gate review of every code Phase, run three times in one parallel batch (one per Review Lens); returns only high-confidence defects with a failing input or proof |
+| `phase-lead` agent ([agents README](../../.github/agents/README.md)) | Subagent | Settles one Review round's findings: merges, runs the proof ladder, sweeps sibling copies, and returns fix Cards or one stop trigger; paired with [review-round.mjs](../../.github/skills/pull-work/scripts/review-round.mjs), which counts rounds from the phase file |
 | `test-author` / `test-reviewer` agents | Subagents | Fixture Repair pipeline when Triage files a `Scope: fixture` Card |
 | [plan-check.mjs](../../.github/skills/pull-work/scripts/plan-check.mjs) | Deterministic script | Pre-completion check that `plan.md` reflects the finished Phase correctly |
 

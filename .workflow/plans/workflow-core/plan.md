@@ -2,8 +2,8 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: plan P25
-- Tests locked: `216a738`
+- Next: plan P26
+- Tests locked: `aeff521`
 - Oracle: `.github/tools/workflow-core/tests`
 - Reconciled: `db3adec`
 
@@ -13,7 +13,7 @@
 - suite baseline: green (1697/1697 on the five-glob Gate suite at P23)
 - mutation: stryker-node-esm (node-esm)
 - in place: six skills (adr-writer, behavior-spec, brain-storm, conventional-commit, pull-work, work-planner), agents `junior-engineer`, `senior-engineer`, `planner`, `repo-scout`, `test-author`, `test-reviewer`, `code-review`, `skill-reviewer` (`coder.agent.md` deleted), locked-tests hook, `.github/user-interaction.md`, `workflow-check`; `pull-work/scripts/` holds `route.mjs` (the one Preflight for `/work-planner` and `/pull-work`: arguments, Glossary, plan selection, planning-due redirect, clean-tree check via `git status --porcelain -z`, mode), `parse-args.mjs --command <work-planner|pull-work>`, `glossary-check.mjs`, `reconcile-check.mjs`, `plan-check.mjs`, `fixture-leak.mjs`, `card-check.mjs <slug> <SNN> [--revert]` (reports a Card's changes outside its `Files` or on the Oracle, counting both paths of a rename, and reverts them without touching other running Cards); `mutation-round.mjs` (P10 Mutation Fix Rounds: open/check/fail/verdict/cap), agent `mutation-reviewer`; `branch.mjs` (P11: `checkHead`, `resumeFromMain`, `syncMain`, `candidates`, `changedPaths`, `folderLines`, `BranchStop`; CLI `cut <slug> <PNN>` and `head <command>`), run by `route.mjs` after the Glossary check and before plan selection, with switch and merge notes on stderr; `behavior-spec` runs `branch.mjs head behavior-spec`; `C/scripts/trace.mjs` honors Known Failures and takes scenario IDs, not requirement IDs; `retire-product/scripts/suite-paths.mjs` (P19: rewrites a moved suite's relative module, `require`, URL, and path references, and `retire-apply.mjs` stops `move-suite-paths` on one that points at something the run drops); `work-planner` runs every planning mode (Plan, Phase Review, Revise, Reconcile, Defect, Setup Build), owns the planning commit rows, builds setup Cards through `senior-engineer` with one retry, and ends with `Continue: run /pull-work <slug> in a fresh Conversation.`; `planner` hands back with `Continue: run /work-planner <slug> in the main session.`; `pull-work` runs only Dispatch, Fixture Repair, Gate, Review, and Triage, dispatches `junior` Cards to `junior-engineer` and `senior` Cards to `senior-engineer`, implements `main` Cards inline, checks every return with `Done when`, the Oracle diff, and `card-check.mjs`, climbs a stop `junior` -> `senior` -> `blocked` (`## Escalation`), and hands planning back with `Continue: run /work-planner <slug> in a fresh Conversation.`; Tier values are `junior`, `senior`, and `main`; the former value `delegate` runs as `junior`; live docs updated to `junior-engineer`/`senior-engineer` and `junior`/`senior`/`main`
-- gap to spec: R145, R146, R147, R149, Q-bounded-autonomy, Q-no-courier-bounce, Q-zero-weakened-assertions, Q-terse-audit
+- gap to spec: R147, R149, Q-bounded-autonomy partial, Q-no-courier-bounce, Q-zero-weakened-assertions, Q-terse-audit
 
 ## Decisions pinned by the plan
 - tests read skill and agent text only through stable markers: paths, commands, commit templates, `- **Label:**` or `Label:` line starts, headings, and the exact `Continue:`, `Planning is due`, and `Nothing to plan` lines the spec pins. Never whole sentences.
@@ -48,6 +48,9 @@
 - `/retire-product` blast-radius planning lives in `.github/skills/retire-product/scripts/blast-radius.mjs` (read-only CLI: `plan <slug> [into <t1>[, <t2>...]] [--override "<expr>" ...] [--json]`; exit 0 ok, 2 usage, 3 stop) importing `branch.mjs` and `tracked-docs.mjs` via sibling relative paths (`../../pull-work/scripts/`) so it resolves identically in copy and Home layouts; P17's edit/verification scripts reuse its exported `parseArgs`, `checkPreconditions`, `buildPlan`, and `applyOverrides`.
 - `/retire-product` fold rules (support-file sort, target-rule findings, `Untested after fold:`, approval refusal, per-target moves) live as pure functions in `.github/skills/retire-product/scripts/fold-rules.mjs`, unit-tested by `tests/unit/fold-rules.test.mjs`; `blast-radius.mjs plan ... --approve` exits 3 on a refusal (P20).
 - `/retire-product` execution and landing split into `.github/skills/retire-product/scripts/retire-apply.mjs` (`apply` and `resume`; uses `git write-tree` before updating target `Reconciled:` so the single retire commit makes `reconcile-check status <target>` report `unchanged` until `Branch Landing` ref-syncs it to `M`) and `.github/skills/retire-product/scripts/retire-land.mjs` (`verify` and `land`; runs `workflow-check`, target suites, and failing-sibling `main`-vs-`HEAD` checks by switching cleanly to `main` and back with zero worktrees); `branch.mjs` excludes `workflow/retire-*` from `candidates()` and constructs the retire command name without spelling the literal substring so locked `[Q-no-everyday-cost-for-retire-product]` stays green.
+- `Review` fix-round state lives on phase-file Cards: fix Cards `## SNN - Review round <r> fix: <defect class>` carrying `- **Pre-fix:** <sha>`, stop Cards `## SNN - Review stopped: <trigger>` and `## SNN - Review stalled after 5 fix rounds`; `.github/skills/pull-work/scripts/review-round.mjs <status <slug> <PNN>|open <slug> <PNN> <findings>>` reads them (read-only, no git; exit 0 ok, 2 usage, 3 stop, 5 `Stall`), and rounds restart after the last stop Card, which only `/work-planner` Revise clears.
+- `phase-lead` output markers are `Merged:`, `Confirmed:`, `Dropped:`, `Fix card:`, and `Stop:`; P25 writes its `## Review round` section, P26 adds `## Senior stop` and the additive regression cases (R147), so P25 fix Cards carry none. Locked `[R122-02]`-`[R122-04]` move to `phase-lead.agent.md` and the fix Card fields by P25 S01.
+- scenario ID `Q-bounded-autonomy` is owned by P25 (fix-round cap); P26 uses `Q-bounded-autonomy-retries` for the `senior` retry and per-stop dispatch caps.
 
 ## Phases
 
@@ -77,6 +80,6 @@
 | P22 | Folded glossary-alignment requirements are traced | completed | R29, R30, R32, R33, R34 | [phase-22](phase-22.md) |
 | P23 | Three Review Lenses on every code Phase, contract-aware fixture-leak | completed | R122 (all but routing to Phase Lead), R137 (Review scope script), R148, R17 (no Review flag), R98 (fixture-leak clue), Q-one-parallel-sweep, Q-contract-string-precision | [phase-23](phase-23.md) |
 | P24 | Mutation Reviewer confirmed equivalents reach `verdict` | completed | R129 (fix: `--confirmed "<id>=<reason>"`) | [phase-24](phase-24.md) |
-| P25 | Phase Lead resolves Review findings in bounded fix rounds | planned | R145, R146, R122 (routing), R137 (re-review and post-merge wiring), R120 (strict scope), Q-bounded-autonomy (rounds) | |
+| P25 | Phase Lead resolves Review findings in bounded fix rounds | completed | R145, R146, R122 (routing), R137 (re-review and post-merge wiring), R120 (strict scope), Q-bounded-autonomy (rounds) | [phase-25](phase-25.md) |
 | P26 | Phase Lead handles senior snags with autonomous Oracle edits | planned | R99, R147, R128 (dispatch wording), Q-bounded-autonomy (retries), Q-no-courier-bounce, Q-zero-weakened-assertions | |
 | P27 | Landing Audit at Branch Landing | planned | R149, Q-terse-audit | |

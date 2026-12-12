@@ -1,0 +1,378 @@
+# P25 - Phase Lead resolves Review findings in bounded fix rounds
+
+- **Outcome:** when a `Review` round returns at least one finding, `/pull-work` dispatches the read-only `phase-lead` agent once, which merges, verifies (proof ladder), sibling-sweeps, and groups findings into fix Cards or returns one stop trigger; `/pull-work` writes and dispatches the fix Cards without asking, re-reviews each round on `review-scope.mjs refix`, stops as a `Stall` after 5 fix rounds, and re-verifies a `main` merge at `Branch Landing` on `review-scope.mjs merge`.
+- **Covers:** R145 (all but the `senior` stop dispatch and the additive regression case, which P26 adds), R146, R122 (routing to `phase-lead`), R137 (re-review and post-merge skill wiring), R120 (strict scope for `Review` findings), Q-bounded-autonomy (fix rounds; P26 owns retries and per-stop dispatch)
+- **Invariants:**
+  - `C` = `.github/tools/workflow-core`. ES modules (`.mjs`), zero runtime dependencies, Node built-ins only; tests run from the Project Repo root and read the real repository through `C/support/harness.mjs` (`repoRoot`, `read`, `lines`, `files`, `tempRepo`).
+  - Tests read skill and agent text only through stable markers (paths, commands, labels, card titles, line starts), never whole sentences.
+  - Review round state lives only on phase-file Card titles and `- **Pre-fix:**` lines: fix Cards `## SNN - Review round <r> fix: <defect class>`, stop Cards `## SNN - Review stopped: <trigger>` and `## SNN - Review stalled after 5 fix rounds`. No new `.workflow/` file.
+  - P25 fix Cards carry no additive regression case; P26 adds them (R147).
+- **Harness:**
+  - run: `node --test --test-reporter=tap --test-name-pattern="<regex of IDs>" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R146-01]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R145 merge, probe, headroom, sibling sweep, and grouping are `phase-lead` judgments at run time; they show only through the agent's rules and output markers (R145-02, R145-03, rewritten R122-02 and R122-03).
+  - R145 "changes no repository file" and "deletes each probe" show only through the agent's tool list (no edit tools, R145-01) and its rules text.
+  - R146 "dispatched in one parallel batch" on a re-review and "at most 1 `phase-lead` dispatch per round" are agent-run behaviors; they show through `pull-work` markers (R145-05, R146-07).
+- **Gate:**
+  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"`
+  - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-25.md R146-01 R146-02 R146-03 R146-04 R146-05 R146-06 Q-bounded-autonomy R145-01 R145-02 R145-03 R145-04 R122-11 R145-05 R145-06 R145-07 R145-08 R146-07 R137-12 R120-04`
+  - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - Move the locked proof-ladder assertions to `phase-lead`
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** Locked `[R122-02]`, `[R122-03]`, and `[R122-04]` assert the proof ladder in `phase-lead.agent.md` and the `phase-lead` fix Card fields in `pull-work` `## Review`, because R145 moves the ladder from `/pull-work` to `Phase Lead`.
+- **Depends on:** none
+- **Tier:** main - test-fix Cards are never dispatched to an engineer; its work is the approved test diff
+- **Restores:** R122-02, R122-03, R122-04 - R145 moves the proof ladder to `phase-lead` and fix Cards cite a merged finding
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p08-s07.test.mjs`
+- **Files:** edit `.github/tools/workflow-core/tests/acceptance/p08-s07.test.mjs`
+- **Patterns:** `.github/tools/workflow-core/tests/acceptance/p08-s07.test.mjs:51 - the current R122-02 to R122-04 assertions to retarget`
+- **Decisions:**
+  - `[R122-01]` stays unchanged.
+  - `[R122-02]` reads all of `.github/agents/phase-lead.agent.md`: `Step 1`; OS temp folder; delete each probe before it returns; `checked, holds (probe:`; never `checked, holds` when a probe cannot run; `Stop:` and `spec-gap`. It drops the `brief only` and the `build`/`behavior-spec` routing assertions.
+  - `[R122-03]` reads `.github/agents/phase-lead.agent.md`: `Step 2`; real repository or product data; `>100x` (regex `/>\s*100x\b/`); `checked, holds (measured: <real value> vs limit <failure limit>; revisit if <concrete trigger>)`; 100x or less or no real data goes to `Step 3`.
+  - `[R122-04]` reads `pull-work/SKILL.md` `## Review`: `` `fix` ``; `Restores: review - <merged finding>`; full suite as `Done when`; the never-parks-a-finding-in-`## Carry-forward` regex unchanged. It drops the `Step 3` assertion.
+  - Titles keep their `[R122-0N]` tags; the text after the tag names the new file.
+- **Done when:** the rewritten tests fail on the current tree only because `phase-lead.agent.md` is missing and `## Review` lacks `Restores: review - <merged finding>`
+- **Stop and report if:** the rewrite needs any other test file changed
+
+## S02 - `review-round.mjs` counts Review fix rounds from the phase file
+
+- **Kind:** build
+- **Goal:** One read-only script tells `/pull-work` whether the next `Review` is a sweep or a re-review (with its `<pre-fix>`), and opens the next fix round or reports a `Stall` after 5 rounds, counting rounds from the phase file across Conversations.
+- **Depends on:** none
+- **Tier:** senior - creates the round-state contract `pull-work` and P26 build on
+- **Scenarios:**
+  - R146-01: Given a temp dir whose `.workflow/plans/calc/phase-04.md` holds Cards `## S01 - Totals` to `## S06 - Report` and no `Review round` Card, when `review-round.mjs status calc P04` runs there, then it exits 0 and stdout is exactly `Review: sweep`.
+  - R146-02: Given that phase file plus `## S07 - Review round 1 fix: unquoted spawn path` with `- **Pre-fix:** 1a2b3c4`, when `status calc P04` runs, then it exits 0 and prints `Review: refix 1a2b3c4` then `Review round: 1 of 5`.
+  - R146-03: Given Cards `## S07 - Review round 1 fix: a`, `## S08 - Review round 2 fix: b`, and `## S09 - Review round 3 fix: c` (each with a `Pre-fix`), when `open calc P04 2` runs, then it exits 0 and prints `Review round: 4 of 5`.
+  - R146-04: Given round 1 and round 2 fix Cards followed by `## S09 - Review stopped: weakened-assertion`, when `status calc P04` runs, then it prints `Review: sweep`; when `open calc P04 1` runs, then it prints `Review round: 1 of 5`.
+  - R146-05: Given `## S07 - Review round 1 fix: a` with no `- **Pre-fix:**` line, when `status calc P04` runs, then it exits 3 and prints `Review round stopped: round 1 has no Pre-fix` (failure).
+  - R146-06: Given `open calc P04` with no findings count, or `open calc P04 0`, when it runs, then it exits 2 with the usage line on stderr; given no `phase-09.md`, when `status calc P09` runs, then it exits 3 and prints `Review round stopped: missing .workflow/plans/calc/phase-09.md` (failure).
+  - Q-bounded-autonomy: Given fix Cards for rounds 1 to 5 (`## S07` to `## S11`), when `open calc P04 2` runs, then it exits 5 and prints `Stall: review did not converge after 5 fix rounds - 2 findings remain` (failure).
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p25-s02.test.mjs`
+- **Files:** create `.github/skills/pull-work/scripts/review-round.mjs`; create `tests/unit/review-round.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/review-scope.mjs:3 - USAGE constant, exit codes, `Review scope stopped:` line, exported pure functions, and the direct-run guard`; `tests/unit/review-scope.test.mjs:1 - unit tests importing exported functions`
+- **Decisions:**
+  - CLI: `node .github/skills/pull-work/scripts/review-round.mjs <status <slug> <PNN> | open <slug> <PNN> <findings>>`, run from the repo root; reads only `.workflow/plans/<slug>/phase-NN.md` (`NN` = the digits of `PNN`); writes nothing; runs no git.
+  - Usage (exit 2, stderr): `usage: node review-round.mjs <status <slug> <PNN>|open <slug> <PNN> <findings>>`. Exit 2 also for a `PNN` not matching `^P\d{2,}$` or `<findings>` not a positive integer.
+  - Cards: lines matching `^## (S\d+) - (.*)$`. Round Card: title matches `^Review round (\d+) fix: `. Stop Card: title matches `^Review (stopped: |stalled after 5 fix rounds)`. The window is every Card after the last stop Card (all Cards when there is none). `round` = the highest round number in the window, 0 when none.
+  - `status`: `round` 0 prints `Review: sweep`. Otherwise prints `Review: refix <sha>` (the `- **Pre-fix:** <sha>` value on the first Card of round `round` in the window) then `Review round: <round> of 5`. Exit 0.
+  - `open`: `round` < 5 prints `Review round: <round + 1> of 5`, exit 0. `round` >= 5 prints `Stall: review did not converge after 5 fix rounds - <findings> findings remain`, exit 5.
+  - Exit 3 (stdout `Review round stopped: <reason>`): missing phase file (`missing .workflow/plans/<slug>/phase-NN.md`); a round Card of round `round` with no `Pre-fix` (`round <r> has no Pre-fix`).
+  - Export `MAX_ROUNDS = 5`, `parseCards(text)` -> `[{ id, title, body }]`, and `roundState(text)` -> `{ round, preFix }` (`preFix` `null` when `round` is 0).
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; write any file; run git; add dependencies
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R146-0[1-6]|Q-bounded-autonomy)\]" {regression-exclude} ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0; targets R146-01 to R146-06, Q-bounded-autonomy; 7 target tests run; and `node --test tests/unit/review-round.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S03 - `phase-lead` agent merges, verifies, sweeps, and groups Review findings
+
+- **Kind:** build
+- **Goal:** A read-only Strongest-tier `phase-lead` agent, installed in both layouts, turns one `Review` round's lens outputs into merged findings, `checked, holds` drops, sibling-sweeping fix Card specs, or one stop trigger.
+- **Depends on:** S01
+- **Tier:** senior - writes the agent's instruction text within pinned markers; P26 extends it
+- **Scenarios:**
+  - R145-01: Given `.github/agents/phase-lead.agent.md`, when its frontmatter is read, then it has `name: phase-lead` and `user-invocable: false`, its `tools:` line contains none of `'edit'`, `'Edit'`, `'Write'`, its `model:` list equals `.github/agents/planner.agent.md`'s, and it has `reasoning-effort: high`.
+  - R145-02: Given `phase-lead.agent.md`, when its body is read, then it contains `spec-gap`, `weakened-assertion`, and `adr-candidate`, a line containing `Asks the Developer: never`, and inside a fenced block lines starting `Merged: `, `Confirmed: `, `Dropped: `, `Fix card: `, and `Stop: `.
+  - R145-03: Given `phase-lead.agent.md`, when its body is read, then a line contains `sibling`, `Oracle`, and `.workflow/`; a line starting `- Never` contains `## Carry-forward` and `` `build` ``; and a line contains `junior`, `senior`, `main`, and `small` (failure boundary: no `build` Card, no `## Carry-forward`).
+  - R145-04: Given a temp Home, when `scripts/update-home.mjs <home>` runs, then it exits 0, `<home>/.github/agents/phase-lead.agent.md` exists, and `<home>/.claude/agents/phase-lead.agent.md` has the lines `model: opus` and `effort: high`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p25-s03.test.mjs`
+- **Files:** create `.github/agents/phase-lead.agent.md`; edit `.github/agents/README.md`
+- **Patterns:** `.github/agents/mutation-reviewer.agent.md:1 - read-only frontmatter, `Asks the Developer: never` line, Input/Rules/Output sections, temp-folder probe rule`; `.github/agents/planner.agent.md:5 - Strongest-tier model list and `reasoning-effort: high``
+- **Decisions:**
+  - Frontmatter: `name: phase-lead`; `description: "Merge one Review round's findings, verify each with the proof ladder, sweep sibling copies, and return fix Cards or one stop trigger."`; `tools: ['read', 'search', 'execute', 'Read', 'Grep', 'Glob', 'Bash']`; `user-invocable: false`; `model:` the three entries of `planner.agent.md` in the same order; `reasoning-effort: high`.
+  - Sections: `Asks the Developer: never - stop and report to the caller.`, `## Input`, `## Review round`, `## Output`. P26 adds a `## Senior stop` section; write nothing about `senior` stops now.
+  - `## Input`: every lens output, the diff range, the spec path, `.workflow/language.md`, the active `Phase`'s Cards, and the `fixture-leak` clues.
+  - `## Review round` rules, in order: change no repository file; run probes only in the OS temp folder and delete each probe before it returns; Merge findings with the same cause into `M<n>` citing each source; verify each with `Step 1` (probe: a pass drops it as `checked, holds (probe: <what was run>)`, a reproduction confirms it, and the agent never reports `checked, holds` when a probe cannot run - keep that phrase order, locked `[R122-02]` matches it), `Step 2` (headroom on real repository or product data: strictly >100x drops it as `checked, holds (measured: <real value> vs limit <failure limit>; revisit if <concrete trigger>)`; 100x or less, or no real data, goes to `Step 3`), `Step 3` (confirmed: a fix is cheaper than more proof); drop every other note with a one-line reason; sibling sweep the repository outside the `Oracle` and `.workflow/`, including files outside the diff; group one fix Card per defect class, `Tier` `junior` or `senior` in the `standard` lane and `main` in the `small` lane; stop triggers are only `spec-gap`, `weakened-assertion`, `adr-candidate` with R145's meanings; a line starting `- Never` says it never writes `## Carry-forward` and never plans a `` `build` `` Card.
+  - `## Output` fenced block, one line each: `Merged: M<n> - <finding> - sources: <path>:<line> (<lens>)[; ...]`, `Confirmed: M<n> - <how settled>`, `Dropped: <path>:<line> - <reason>`, `Fix card: M<n>[, M<k>] - <defect class> - Tier: <junior|senior|main> - Files: <path>[, <path>...]`, `Stop: <trigger> - M<n> - <why>`. Any `Stop:` line means the caller dispatches no fix Card from the round.
+  - `README.md`: add a `phase-lead` row to `## Agent Roster` (Strongest, `high`, User-Invocable No) and to `## Pinned Model Lists`; keep the tag line `<!-- tracked-doc: workflow-core -->` last.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit `scripts/update-home.mjs` or any other agent file; give `phase-lead` an edit or write tool
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R145-0[1-4]|R122-0[23])\]" {regression-exclude} ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0; targets R145-01 to R145-04 plus rewritten R122-02 and R122-03; 6 tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; `update-home.mjs` does not map the model list to `opus`; same failure after 3 attempts
+
+## S04 - `/pull-work` routes Review findings to `phase-lead` in bounded rounds
+
+- **Kind:** build
+- **Goal:** `pull-work` `## Review` routes findings to one `phase-lead` dispatch per round, writes and dispatches its fix Cards without asking, re-reviews on `review-scope.mjs refix`, stops on a trigger or a `Stall`, and `## Branch Landing` re-verifies a `main` merge with `review-scope.mjs merge` and three lenses.
+- **Depends on:** S01, S02, S03
+- **Tier:** senior - rewrites the Review contract within many locked markers
+- **Scenarios:**
+  - R122-11: Given `pull-work/SKILL.md` `## Review`, when read, then a line starting `- Routing:` contains `none` and `phase-lead`.
+  - R145-05: Given `## Review`, when read, then a line starting `- Phase Lead:` contains `phase-lead`, `once`, `.workflow/language.md`, and `fixture-leak`.
+  - R145-06: Given `## Review`, when read, then it contains `## SNN - Review round <r> fix: <defect class>`, `- **Pre-fix:**`, `review-round.mjs open <slug> <PNN> <n>`, and `docs(<slug>): plan PNN review round <r>`.
+  - R145-07: Given `## Review`, when read, then it contains `## SNN - Review stopped: <trigger>`, one line containing `spec-gap`, `weakened-assertion`, and `adr-candidate`, `Next: blocked SNN`, `/behavior-spec <slug>`, and `Continue: run /work-planner <slug> in a fresh Conversation.` (failure path).
+  - R145-08: Given `## Review`, when read, then no line contains `Step 1 (probe)`, `| behavior that violates the spec`, or `Review pending` (failure: `/pull-work` no longer runs the ladder or plans `build` Cards from findings).
+  - R146-07: Given `## Review`, when read, then it contains `review-round.mjs status <slug> <PNN>`, `review-scope.mjs refix <slug> <pre-fix>`, `exit 5`, `## SNN - Review stalled after 5 fix rounds`, and `Stall: review did not converge after 5 fix rounds`.
+  - R137-12: Given `## Branch Landing`, when read, then it contains `review-scope.mjs merge <slug> <merge>` and no line contains `Review: required` (failure).
+  - R120-04: Given `## Review`, when read, then a line contains `Dropped:`, `never`, and `## Carry-forward`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p25-s04.test.mjs`
+- **Files:** edit `.github/skills/pull-work/SKILL.md`
+- **Patterns:** `.github/skills/pull-work/SKILL.md:124 - current ## Review section to rewrite`; `.github/skills/pull-work/SKILL.md:112 - ## Mutation Fix Rounds exit-code bullets`
+- **Decisions:**
+  - Step 1 Scope: run `review-round.mjs status <slug> <PNN>`; `Review: sweep` runs `review-scope.mjs sweep <slug> <PNN>`, `Review: refix <sha>` runs `review-scope.mjs refix <slug> <pre-fix>` with that sha. Keep the exit 4 (no lens; `Review` completes clean) and exit 3 (stop, `Next` unchanged) text.
+  - Step 2 Clues: unchanged, except a re-review runs `fixture-leak.mjs` only for the latest round's fix Cards. Step 3 Lenses: keep the `- Lenses:` line and focus lists verbatim; on a re-review also pass each scope file's content at `HEAD`. Delete every `Review pending` sentence. Step 4 drop rule: unchanged (`no failing input or proof`, `## Carry-forward`, `plan.md`, `phase-NN.md`).
+  - Replace steps 5 and 6 (proof ladder and classification table) with: `- Routing:` all lenses `none` or only dropped notes -> no `phase-lead`; `Review` completes. Otherwise record `<pre-fix>` = `git rev-parse HEAD`. `- Phase Lead:` dispatch `phase-lead` once per round with every lens output, the range, the spec path, `.workflow/language.md`, the `Phase`'s Cards, and the `fixture-leak` clues.
+  - Act on its output: print each `Dropped:` line in the Brief; `Dropped:` lines are never written to `## Carry-forward`, `plan.md`, or `phase-NN.md`. Any `Stop:` line: add `## SNN - Review stopped: <trigger>` (`Kind: fix`, `- **Diagnosis:**` naming the trigger, its finding, and every `Merged:` line), set it `blocked`, `Next: blocked SNN`, commit `docs(<slug>): block SNN`, print `Review stopped: <trigger> - <finding>`; `spec-gap` also prints `/behavior-spec <slug> — <observable gap>`; end with `Continue: run /work-planner <slug> in a fresh Conversation.` No `Fix card:` line: `Review` completes. Otherwise run `review-round.mjs open <slug> <PNN> <n>` (`<n>` = count of `Confirmed:` lines): exit 0 writes one Card per `Fix card:` line titled `## SNN - Review round <r> fix: <defect class>` with `Kind: fix`, `Tier` from the line, `Restores: review - <merged finding>`, `- **Pre-fix:** <sha>`, `Files` from the line, the full suite as `Done when`, the `Oracle` under `Do not`; sets the `Phase` `in progress` and `Next` to the first new Card; commits `docs(<slug>): plan PNN review round <r>`; dispatches per `## Dispatch` with no question and no `/work-planner` redirect. Exit 5 adds `## SNN - Review stalled after 5 fix rounds` (`blocked`, Diagnosis lists every remaining finding), sets `Next: blocked SNN`, commits `docs(<slug>): block SNN`, prints the script's `Stall:` line then one line per finding, and ends with the `/work-planner` Continue line.
+  - After a round's Cards pass `Gate`, `Next: review PNN` re-enters `## Review`; a `Gate` failure goes to Triage as now.
+  - Keep the unnumbered completion paragraph's `Next: carry-forward`, `Next: done`, `plan-check.mjs`, `land.mjs status`, and `Branch Landing` text; drop only its `Review pending` clauses.
+  - `## Branch Landing` steps 1 and 4: a `Merged` line runs the Gate commands of each modified Plan's latest completed Phase, then `review-scope.mjs merge <slug> <merge>` with `<merge>` = `git rev-parse HEAD`; exit 4 runs no lens; exit 0 runs the three lenses and `## Review` from `- Routing:` on. Remove `Review: required`.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit any other file; change `## Gate`, `## Mutation Fix Rounds`, `## Triage`, or `## Escalation`
+- **Done when:** `node --test --test-reporter=tap {regression-exclude} ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0; targets R122-11, R145-05 to R145-08, R146-07, R137-12, R120-04 plus rewritten R122-02 to R122-04; every locked `## Review` and `## Branch Landing` test still passes
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S05 - Kill P25 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `9b40b67508cda35a446cc26920d7dccea1a8b069`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/review-round.mjs:59:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:59` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:60:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:60` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:60:MethodExpression` - `.github/skills/pull-work/scripts/review-round.mjs:60` MethodExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:61:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:61` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:62:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:62` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:63:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:63` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:64:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:64` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:68:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:68` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:70:ConditionalExpression#2` - `.github/skills/pull-work/scripts/review-round.mjs:70` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:70:ConditionalExpression` - `.github/skills/pull-work/scripts/review-round.mjs:70` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:70:EqualityOperator` - `.github/skills/pull-work/scripts/review-round.mjs:70` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:70:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:70` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:70:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:70` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:71:ConditionalExpression#2` - `.github/skills/pull-work/scripts/review-round.mjs:71` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:71:ConditionalExpression` - `.github/skills/pull-work/scripts/review-round.mjs:71` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:71:EqualityOperator` - `.github/skills/pull-work/scripts/review-round.mjs:71` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:71:ArrayDeclaration` - `.github/skills/pull-work/scripts/review-round.mjs:71` ArrayDeclaration (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:71:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:71` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:71:ArrayDeclaration#2` - `.github/skills/pull-work/scripts/review-round.mjs:71` ArrayDeclaration (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:71:StringLiteral#2` - `.github/skills/pull-work/scripts/review-round.mjs:71` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:71:StringLiteral#3` - `.github/skills/pull-work/scripts/review-round.mjs:71` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:73:ConditionalExpression#2` - `.github/skills/pull-work/scripts/review-round.mjs:73` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:73:ConditionalExpression` - `.github/skills/pull-work/scripts/review-round.mjs:73` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:73:EqualityOperator#2` - `.github/skills/pull-work/scripts/review-round.mjs:73` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:73:EqualityOperator` - `.github/skills/pull-work/scripts/review-round.mjs:73` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:73:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:73` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:74:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:74` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:76:ArrayDeclaration` - `.github/skills/pull-work/scripts/review-round.mjs:76` ArrayDeclaration (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:76:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:76` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:76:ArithmeticOperator` - `.github/skills/pull-work/scripts/review-round.mjs:76` ArithmeticOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:79:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:79` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:80:MethodExpression` - `.github/skills/pull-work/scripts/review-round.mjs:80` MethodExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:ConditionalExpression#2` - `.github/skills/pull-work/scripts/review-round.mjs:82` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:ConditionalExpression` - `.github/skills/pull-work/scripts/review-round.mjs:82` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:LogicalOperator` - `.github/skills/pull-work/scripts/review-round.mjs:82` LogicalOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:Regex` - `.github/skills/pull-work/scripts/review-round.mjs:82` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:Regex#5` - `.github/skills/pull-work/scripts/review-round.mjs:82` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:Regex#2` - `.github/skills/pull-work/scripts/review-round.mjs:82` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:Regex#4` - `.github/skills/pull-work/scripts/review-round.mjs:82` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:Regex#3` - `.github/skills/pull-work/scripts/review-round.mjs:82` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:LogicalOperator#2` - `.github/skills/pull-work/scripts/review-round.mjs:82` LogicalOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:82` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:Regex#6` - `.github/skills/pull-work/scripts/review-round.mjs:82` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:Regex#9` - `.github/skills/pull-work/scripts/review-round.mjs:82` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:Regex#8` - `.github/skills/pull-work/scripts/review-round.mjs:82` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:Regex#7` - `.github/skills/pull-work/scripts/review-round.mjs:82` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:LogicalOperator#3` - `.github/skills/pull-work/scripts/review-round.mjs:82` LogicalOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:StringLiteral#2` - `.github/skills/pull-work/scripts/review-round.mjs:82` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#2` - `.github/skills/pull-work/scripts/review-round.mjs:84` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression` - `.github/skills/pull-work/scripts/review-round.mjs:84` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:LogicalOperator` - `.github/skills/pull-work/scripts/review-round.mjs:84` LogicalOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#3` - `.github/skills/pull-work/scripts/review-round.mjs:84` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:LogicalOperator#2` - `.github/skills/pull-work/scripts/review-round.mjs:84` LogicalOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#5` - `.github/skills/pull-work/scripts/review-round.mjs:84` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:LogicalOperator#3` - `.github/skills/pull-work/scripts/review-round.mjs:84` LogicalOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#4` - `.github/skills/pull-work/scripts/review-round.mjs:84` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:EqualityOperator` - `.github/skills/pull-work/scripts/review-round.mjs:84` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:84` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#6` - `.github/skills/pull-work/scripts/review-round.mjs:84` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:EqualityOperator#2` - `.github/skills/pull-work/scripts/review-round.mjs:84` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#9` - `.github/skills/pull-work/scripts/review-round.mjs:84` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:LogicalOperator#5` - `.github/skills/pull-work/scripts/review-round.mjs:84` LogicalOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#8` - `.github/skills/pull-work/scripts/review-round.mjs:84` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:LogicalOperator#4` - `.github/skills/pull-work/scripts/review-round.mjs:84` LogicalOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#7` - `.github/skills/pull-work/scripts/review-round.mjs:84` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:EqualityOperator#3` - `.github/skills/pull-work/scripts/review-round.mjs:84` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:StringLiteral#2` - `.github/skills/pull-work/scripts/review-round.mjs:84` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#10` - `.github/skills/pull-work/scripts/review-round.mjs:84` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:EqualityOperator#4` - `.github/skills/pull-work/scripts/review-round.mjs:84` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:Regex` - `.github/skills/pull-work/scripts/review-round.mjs:84` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:Regex#4` - `.github/skills/pull-work/scripts/review-round.mjs:84` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:Regex#5` - `.github/skills/pull-work/scripts/review-round.mjs:84` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:Regex#3` - `.github/skills/pull-work/scripts/review-round.mjs:84` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:Regex#2` - `.github/skills/pull-work/scripts/review-round.mjs:84` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:85:BooleanLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:85` BooleanLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:85:ConditionalExpression#2` - `.github/skills/pull-work/scripts/review-round.mjs:85` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:85:ConditionalExpression` - `.github/skills/pull-work/scripts/review-round.mjs:85` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:85:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:85` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:86:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:86` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:88:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:88` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:89:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:89` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:90:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:90` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:90:StringLiteral#2` - `.github/skills/pull-work/scripts/review-round.mjs:90` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:91:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:91` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:92:ConditionalExpression#2` - `.github/skills/pull-work/scripts/review-round.mjs:92` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:92:ConditionalExpression` - `.github/skills/pull-work/scripts/review-round.mjs:92` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:92:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:92` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:93:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:93` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:95:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:95` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:96:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:96` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:14:Regex` - `.github/skills/pull-work/scripts/review-round.mjs:14` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-round.mjs:12:Regex#3` - `.github/skills/pull-work/scripts/review-round.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-round.mjs:9:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:9` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/review-round.mjs:13:Regex` - `.github/skills/pull-work/scripts/review-round.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-round.mjs:11:Regex` - `.github/skills/pull-work/scripts/review-round.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-round.mjs:12:Regex` - `.github/skills/pull-work/scripts/review-round.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-round.mjs:11:Regex#5` - `.github/skills/pull-work/scripts/review-round.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-round.mjs:14:Regex#9` - `.github/skills/pull-work/scripts/review-round.mjs:14` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-round.mjs:14:Regex#11` - `.github/skills/pull-work/scripts/review-round.mjs:14` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-round.mjs:14:Regex#7` - `.github/skills/pull-work/scripts/review-round.mjs:14` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-round.mjs:31:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:31` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/review-round.mjs:34:ConditionalExpression` - `.github/skills/pull-work/scripts/review-round.mjs:34` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/review-round.mjs:34:ConditionalExpression#2` - `.github/skills/pull-work/scripts/review-round.mjs:34` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/review-round.mjs:34:StringLiteral#3` - `.github/skills/pull-work/scripts/review-round.mjs:34` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/review-round.mjs:34:StringLiteral#2` - `.github/skills/pull-work/scripts/review-round.mjs:34` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/review-round.mjs:34:EqualityOperator` - `.github/skills/pull-work/scripts/review-round.mjs:34` EqualityOperator (survived)
+  - `.github/skills/pull-work/scripts/review-round.mjs:34:StringLiteral#4` - `.github/skills/pull-work/scripts/review-round.mjs:34` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/review-round.mjs:54:Regex` - `.github/skills/pull-work/scripts/review-round.mjs:54` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-round.mjs:79:ConditionalExpression` - `.github/skills/pull-work/scripts/review-round.mjs:79` ConditionalExpression (survived)
+- **Critique:** none
+- **Confirmed equivalents:** none
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/review-round.mjs:59:BlockStatement`, `.github/skills/pull-work/scripts/review-round.mjs:60:StringLiteral`, `.github/skills/pull-work/scripts/review-round.mjs:60:MethodExpression`, `.github/skills/pull-work/scripts/review-round.mjs:61:BlockStatement`, `.github/skills/pull-work/scripts/review-round.mjs:62:StringLiteral`, `.github/skills/pull-work/scripts/review-round.mjs:63:BlockStatement`, `.github/skills/pull-work/scripts/review-round.mjs:64:StringLiteral`, `.github/skills/pull-work/scripts/review-round.mjs:68:BlockStatement`, `.github/skills/pull-work/scripts/review-round.mjs:70:ConditionalExpression#2`, `.github/skills/pull-work/scripts/review-round.mjs:70:ConditionalExpression`, `.github/skills/pull-work/scripts/review-round.mjs:70:EqualityOperator`, `.github/skills/pull-work/scripts/review-round.mjs:70:StringLiteral`, `.github/skills/pull-work/scripts/review-round.mjs:70:BlockStatement`, `.github/skills/pull-work/scripts/review-round.mjs:71:ConditionalExpression#2`, `.github/skills/pull-work/scripts/review-round.mjs:71:ConditionalExpression`, `.github/skills/pull-work/scripts/review-round.mjs:71:EqualityOperator`, `.github/skills/pull-work/scripts/review-round.mjs:71:ArrayDeclaration`, `.github/skills/pull-work/scripts/review-round.mjs:71:StringLiteral`, `.github/skills/pull-work/scripts/review-round.mjs:71:ArrayDeclaration#2`, `.github/skills/pull-work/scripts/review-round.mjs:71:StringLiteral#2`, `.github/skills/pull-work/scripts/review-round.mjs:71:StringLiteral#3`, `.github/skills/pull-work/scripts/review-round.mjs:73:ConditionalExpression#2`, `.github/skills/pull-work/scripts/review-round.mjs:73:ConditionalExpression`, `.github/skills/pull-work/scripts/review-round.mjs:73:EqualityOperator#2`, `.github/skills/pull-work/scripts/review-round.mjs:73:EqualityOperator`, `.github/skills/pull-work/scripts/review-round.mjs:73:BlockStatement`, `.github/skills/pull-work/scripts/review-round.mjs:74:StringLiteral`, `.github/skills/pull-work/scripts/review-round.mjs:76:ArrayDeclaration`, `.github/skills/pull-work/scripts/review-round.mjs:76:StringLiteral`, `.github/skills/pull-work/scripts/review-round.mjs:76:ArithmeticOperator`, `.github/skills/pull-work/scripts/review-round.mjs:79:BlockStatement`, `.github/skills/pull-work/scripts/review-round.mjs:80:MethodExpression`, `.github/skills/pull-work/scripts/review-round.mjs:82:ConditionalExpression#2`, `.github/skills/pull-work/scripts/review-round.mjs:82:ConditionalExpression`, `.github/skills/pull-work/scripts/review-round.mjs:82:LogicalOperator`, `.github/skills/pull-work/scripts/review-round.mjs:82:Regex`, `.github/skills/pull-work/scripts/review-round.mjs:82:Regex#5`, `.github/skills/pull-work/scripts/review-round.mjs:82:Regex#2`, `.github/skills/pull-work/scripts/review-round.mjs:82:Regex#4`, `.github/skills/pull-work/scripts/review-round.mjs:82:Regex#3`, `.github/skills/pull-work/scripts/review-round.mjs:82:LogicalOperator#2`, `.github/skills/pull-work/scripts/review-round.mjs:82:StringLiteral`, `.github/skills/pull-work/scripts/review-round.mjs:82:Regex#6`, `.github/skills/pull-work/scripts/review-round.mjs:82:Regex#9`, `.github/skills/pull-work/scripts/review-round.mjs:82:Regex#8`, `.github/skills/pull-work/scripts/review-round.mjs:82:Regex#7`, `.github/skills/pull-work/scripts/review-round.mjs:82:LogicalOperator#3`, `.github/skills/pull-work/scripts/review-round.mjs:82:StringLiteral#2`, `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#2`, `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression`, `.github/skills/pull-work/scripts/review-round.mjs:84:LogicalOperator`, `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#3`, `.github/skills/pull-work/scripts/review-round.mjs:84:LogicalOperator#2`, `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#5`, `.github/skills/pull-work/scripts/review-round.mjs:84:LogicalOperator#3`, `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#4`, `.github/skills/pull-work/scripts/review-round.mjs:84:EqualityOperator`, `.github/skills/pull-work/scripts/review-round.mjs:84:StringLiteral`, `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#6`, `.github/skills/pull-work/scripts/review-round.mjs:84:EqualityOperator#2`, `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#9`, `.github/skills/pull-work/scripts/review-round.mjs:84:LogicalOperator#5`, `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#8`, `.github/skills/pull-work/scripts/review-round.mjs:84:LogicalOperator#4`, `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#7`, `.github/skills/pull-work/scripts/review-round.mjs:84:EqualityOperator#3`, `.github/skills/pull-work/scripts/review-round.mjs:84:StringLiteral#2`, `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#10`, `.github/skills/pull-work/scripts/review-round.mjs:84:EqualityOperator#4`, `.github/skills/pull-work/scripts/review-round.mjs:84:Regex`, `.github/skills/pull-work/scripts/review-round.mjs:84:Regex#4`, `.github/skills/pull-work/scripts/review-round.mjs:84:Regex#5`, `.github/skills/pull-work/scripts/review-round.mjs:84:Regex#3`, `.github/skills/pull-work/scripts/review-round.mjs:84:Regex#2`, `.github/skills/pull-work/scripts/review-round.mjs:85:BooleanLiteral`, `.github/skills/pull-work/scripts/review-round.mjs:85:ConditionalExpression#2`, `.github/skills/pull-work/scripts/review-round.mjs:85:ConditionalExpression`, `.github/skills/pull-work/scripts/review-round.mjs:85:BlockStatement`, `.github/skills/pull-work/scripts/review-round.mjs:86:StringLiteral`, `.github/skills/pull-work/scripts/review-round.mjs:88:BlockStatement`, `.github/skills/pull-work/scripts/review-round.mjs:89:BlockStatement`, `.github/skills/pull-work/scripts/review-round.mjs:90:StringLiteral`, `.github/skills/pull-work/scripts/review-round.mjs:90:StringLiteral#2`, `.github/skills/pull-work/scripts/review-round.mjs:91:BlockStatement`, `.github/skills/pull-work/scripts/review-round.mjs:92:ConditionalExpression#2`, `.github/skills/pull-work/scripts/review-round.mjs:92:ConditionalExpression`, `.github/skills/pull-work/scripts/review-round.mjs:92:BlockStatement`, `.github/skills/pull-work/scripts/review-round.mjs:93:StringLiteral`, `.github/skills/pull-work/scripts/review-round.mjs:95:BlockStatement`, `.github/skills/pull-work/scripts/review-round.mjs:96:StringLiteral`, `.github/skills/pull-work/scripts/review-round.mjs:11:Regex#5`
+- **Rerun summary:** Mutation: stryker-node-esm - 1 files, 72 killed, 1 survived, 90 no coverage, score 47.7%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 1 failed - survivors remain: .github/skills/pull-work/scripts/review-round.mjs:59:BlockStatement, .github/skills/pull-work/scripts/review-round.mjs:60:StringLiteral, .github/skills/pull-work/scripts/review-round.mjs:60:MethodExpression, .github/skills/pull-work/scripts/review-round.mjs:61:BlockStatement, .github/skills/pull-work/scripts/review-round.mjs:62:StringLiteral, .github/skills/pull-work/scripts/review-round.mjs:63:BlockStatement, .github/skills/pull-work/scripts/review-round.mjs:64:StringLiteral, .github/skills/pull-work/scripts/review-round.mjs:68:BlockStatement, .github/skills/pull-work/scripts/review-round.mjs:70:ConditionalExpression#2, .github/skills/pull-work/scripts/review-round.mjs:70:ConditionalExpression, .github/skills/pull-work/scripts/review-round.mjs:70:EqualityOperator, .github/skills/pull-work/scripts/review-round.mjs:70:StringLiteral, .github/skills/pull-work/scripts/review-round.mjs:70:BlockStatement, .github/skills/pull-work/scripts/review-round.mjs:71:ConditionalExpression#2, .github/skills/pull-work/scripts/review-round.mjs:71:ConditionalExpression, .github/skills/pull-work/scripts/review-round.mjs:71:EqualityOperator, .github/skills/pull-work/scripts/review-round.mjs:71:ArrayDeclaration, .github/skills/pull-work/scripts/review-round.mjs:71:StringLiteral, .github/skills/pull-work/scripts/review-round.mjs:71:ArrayDeclaration#2, .github/skills/pull-work/scripts/review-round.mjs:71:StringLiteral#2, .github/skills/pull-work/scripts/review-round.mjs:71:StringLiteral#3, .github/skills/pull-work/scripts/review-round.mjs:73:ConditionalExpression#2, .github/skills/pull-work/scripts/review-round.mjs:73:ConditionalExpression, .github/skills/pull-work/scripts/review-round.mjs:73:EqualityOperator#2, .github/skills/pull-work/scripts/review-round.mjs:73:EqualityOperator, .github/skills/pull-work/scripts/review-round.mjs:73:BlockStatement, .github/skills/pull-work/scripts/review-round.mjs:74:StringLiteral, .github/skills/pull-work/scripts/review-round.mjs:76:ArrayDeclaration, .github/skills/pull-work/scripts/review-round.mjs:76:StringLiteral, .github/skills/pull-work/scripts/review-round.mjs:76:ArithmeticOperator, .github/skills/pull-work/scripts/review-round.mjs:79:BlockStatement, .github/skills/pull-work/scripts/review-round.mjs:80:MethodExpression, .github/skills/pull-work/scripts/review-round.mjs:82:ConditionalExpression#2, .github/skills/pull-work/scripts/review-round.mjs:82:ConditionalExpression, .github/skills/pull-work/scripts/review-round.mjs:82:LogicalOperator, .github/skills/pull-work/scripts/review-round.mjs:82:Regex, .github/skills/pull-work/scripts/review-round.mjs:82:Regex#5, .github/skills/pull-work/scripts/review-round.mjs:82:Regex#2, .github/skills/pull-work/scripts/review-round.mjs:82:Regex#4, .github/skills/pull-work/scripts/review-round.mjs:82:Regex#3, .github/skills/pull-work/scripts/review-round.mjs:82:LogicalOperator#2, .github/skills/pull-work/scripts/review-round.mjs:82:StringLiteral, .github/skills/pull-work/scripts/review-round.mjs:82:Regex#6, .github/skills/pull-work/scripts/review-round.mjs:82:Regex#9, .github/skills/pull-work/scripts/review-round.mjs:82:Regex#8, .github/skills/pull-work/scripts/review-round.mjs:82:Regex#7, .github/skills/pull-work/scripts/review-round.mjs:82:LogicalOperator#3, .github/skills/pull-work/scripts/review-round.mjs:82:StringLiteral#2, .github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#2, .github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression, .github/skills/pull-work/scripts/review-round.mjs:84:LogicalOperator, .github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#3, .github/skills/pull-work/scripts/review-round.mjs:84:LogicalOperator#2, .github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#5, .github/skills/pull-work/scripts/review-round.mjs:84:LogicalOperator#3, .github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#4, .github/skills/pull-work/scripts/review-round.mjs:84:EqualityOperator, .github/skills/pull-work/scripts/review-round.mjs:84:StringLiteral, .github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#6, .github/skills/pull-work/scripts/review-round.mjs:84:EqualityOperator#2, .github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#9, .github/skills/pull-work/scripts/review-round.mjs:84:LogicalOperator#5, .github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#8, .github/skills/pull-work/scripts/review-round.mjs:84:LogicalOperator#4, .github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#7, .github/skills/pull-work/scripts/review-round.mjs:84:EqualityOperator#3, .github/skills/pull-work/scripts/review-round.mjs:84:StringLiteral#2, .github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#10, .github/skills/pull-work/scripts/review-round.mjs:84:EqualityOperator#4, .github/skills/pull-work/scripts/review-round.mjs:84:Regex, .github/skills/pull-work/scripts/review-round.mjs:84:Regex#4, .github/skills/pull-work/scripts/review-round.mjs:84:Regex#5, .github/skills/pull-work/scripts/review-round.mjs:84:Regex#3, .github/skills/pull-work/scripts/review-round.mjs:84:Regex#2, .github/skills/pull-work/scripts/review-round.mjs:85:BooleanLiteral, .github/skills/pull-work/scripts/review-round.mjs:85:ConditionalExpression#2, .github/skills/pull-work/scripts/review-round.mjs:85:ConditionalExpression, .github/skills/pull-work/scripts/review-round.mjs:85:BlockStatement, .github/skills/pull-work/scripts/review-round.mjs:86:StringLiteral, .github/skills/pull-work/scripts/review-round.mjs:88:BlockStatement, .github/skills/pull-work/scripts/review-round.mjs:89:BlockStatement, .github/skills/pull-work/scripts/review-round.mjs:90:StringLiteral, .github/skills/pull-work/scripts/review-round.mjs:90:StringLiteral#2, .github/skills/pull-work/scripts/review-round.mjs:91:BlockStatement, .github/skills/pull-work/scripts/review-round.mjs:92:ConditionalExpression#2, .github/skills/pull-work/scripts/review-round.mjs:92:ConditionalExpression, .github/skills/pull-work/scripts/review-round.mjs:92:BlockStatement, .github/skills/pull-work/scripts/review-round.mjs:93:StringLiteral, .github/skills/pull-work/scripts/review-round.mjs:95:BlockStatement, .github/skills/pull-work/scripts/review-round.mjs:96:StringLiteral, .github/skills/pull-work/scripts/review-round.mjs:11:Regex#5
+
+## S06 - Kill P25 mutation survivors, round 2
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 2 of 3
+- **Round base:** `ab198deca497f35ca084c788f1f833474f6bb241`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/review-round.mjs:59:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:59` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:60:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:60` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:60:MethodExpression` - `.github/skills/pull-work/scripts/review-round.mjs:60` MethodExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:61:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:61` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:62:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:62` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:63:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:63` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:64:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:64` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:68:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:68` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:70:ConditionalExpression#2` - `.github/skills/pull-work/scripts/review-round.mjs:70` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:70:ConditionalExpression` - `.github/skills/pull-work/scripts/review-round.mjs:70` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:70:EqualityOperator` - `.github/skills/pull-work/scripts/review-round.mjs:70` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:70:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:70` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:70:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:70` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:71:ConditionalExpression#2` - `.github/skills/pull-work/scripts/review-round.mjs:71` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:71:ConditionalExpression` - `.github/skills/pull-work/scripts/review-round.mjs:71` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:71:EqualityOperator` - `.github/skills/pull-work/scripts/review-round.mjs:71` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:71:ArrayDeclaration` - `.github/skills/pull-work/scripts/review-round.mjs:71` ArrayDeclaration (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:71:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:71` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:71:ArrayDeclaration#2` - `.github/skills/pull-work/scripts/review-round.mjs:71` ArrayDeclaration (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:71:StringLiteral#2` - `.github/skills/pull-work/scripts/review-round.mjs:71` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:71:StringLiteral#3` - `.github/skills/pull-work/scripts/review-round.mjs:71` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:73:ConditionalExpression#2` - `.github/skills/pull-work/scripts/review-round.mjs:73` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:73:ConditionalExpression` - `.github/skills/pull-work/scripts/review-round.mjs:73` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:73:EqualityOperator#2` - `.github/skills/pull-work/scripts/review-round.mjs:73` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:73:EqualityOperator` - `.github/skills/pull-work/scripts/review-round.mjs:73` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:73:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:73` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:74:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:74` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:76:ArrayDeclaration` - `.github/skills/pull-work/scripts/review-round.mjs:76` ArrayDeclaration (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:76:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:76` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:76:ArithmeticOperator` - `.github/skills/pull-work/scripts/review-round.mjs:76` ArithmeticOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:79:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:79` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:80:MethodExpression` - `.github/skills/pull-work/scripts/review-round.mjs:80` MethodExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:ConditionalExpression#2` - `.github/skills/pull-work/scripts/review-round.mjs:82` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:ConditionalExpression` - `.github/skills/pull-work/scripts/review-round.mjs:82` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:LogicalOperator` - `.github/skills/pull-work/scripts/review-round.mjs:82` LogicalOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:Regex` - `.github/skills/pull-work/scripts/review-round.mjs:82` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:Regex#5` - `.github/skills/pull-work/scripts/review-round.mjs:82` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:Regex#2` - `.github/skills/pull-work/scripts/review-round.mjs:82` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:Regex#4` - `.github/skills/pull-work/scripts/review-round.mjs:82` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:Regex#3` - `.github/skills/pull-work/scripts/review-round.mjs:82` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:LogicalOperator#2` - `.github/skills/pull-work/scripts/review-round.mjs:82` LogicalOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:82` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:Regex#6` - `.github/skills/pull-work/scripts/review-round.mjs:82` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:Regex#9` - `.github/skills/pull-work/scripts/review-round.mjs:82` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:Regex#8` - `.github/skills/pull-work/scripts/review-round.mjs:82` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:Regex#7` - `.github/skills/pull-work/scripts/review-round.mjs:82` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:LogicalOperator#3` - `.github/skills/pull-work/scripts/review-round.mjs:82` LogicalOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:StringLiteral#2` - `.github/skills/pull-work/scripts/review-round.mjs:82` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#2` - `.github/skills/pull-work/scripts/review-round.mjs:84` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression` - `.github/skills/pull-work/scripts/review-round.mjs:84` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:LogicalOperator` - `.github/skills/pull-work/scripts/review-round.mjs:84` LogicalOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#3` - `.github/skills/pull-work/scripts/review-round.mjs:84` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:LogicalOperator#2` - `.github/skills/pull-work/scripts/review-round.mjs:84` LogicalOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#5` - `.github/skills/pull-work/scripts/review-round.mjs:84` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:LogicalOperator#3` - `.github/skills/pull-work/scripts/review-round.mjs:84` LogicalOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#4` - `.github/skills/pull-work/scripts/review-round.mjs:84` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:EqualityOperator` - `.github/skills/pull-work/scripts/review-round.mjs:84` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:84` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#6` - `.github/skills/pull-work/scripts/review-round.mjs:84` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:EqualityOperator#2` - `.github/skills/pull-work/scripts/review-round.mjs:84` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#9` - `.github/skills/pull-work/scripts/review-round.mjs:84` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:LogicalOperator#5` - `.github/skills/pull-work/scripts/review-round.mjs:84` LogicalOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#8` - `.github/skills/pull-work/scripts/review-round.mjs:84` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:LogicalOperator#4` - `.github/skills/pull-work/scripts/review-round.mjs:84` LogicalOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#7` - `.github/skills/pull-work/scripts/review-round.mjs:84` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:EqualityOperator#3` - `.github/skills/pull-work/scripts/review-round.mjs:84` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:StringLiteral#2` - `.github/skills/pull-work/scripts/review-round.mjs:84` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:ConditionalExpression#10` - `.github/skills/pull-work/scripts/review-round.mjs:84` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:EqualityOperator#4` - `.github/skills/pull-work/scripts/review-round.mjs:84` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:Regex` - `.github/skills/pull-work/scripts/review-round.mjs:84` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:Regex#4` - `.github/skills/pull-work/scripts/review-round.mjs:84` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:Regex#5` - `.github/skills/pull-work/scripts/review-round.mjs:84` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:Regex#3` - `.github/skills/pull-work/scripts/review-round.mjs:84` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:84:Regex#2` - `.github/skills/pull-work/scripts/review-round.mjs:84` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:85:BooleanLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:85` BooleanLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:85:ConditionalExpression#2` - `.github/skills/pull-work/scripts/review-round.mjs:85` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:85:ConditionalExpression` - `.github/skills/pull-work/scripts/review-round.mjs:85` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:85:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:85` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:86:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:86` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:88:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:88` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:89:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:89` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:90:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:90` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:90:StringLiteral#2` - `.github/skills/pull-work/scripts/review-round.mjs:90` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:91:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:91` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:92:ConditionalExpression#2` - `.github/skills/pull-work/scripts/review-round.mjs:92` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:92:ConditionalExpression` - `.github/skills/pull-work/scripts/review-round.mjs:92` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:92:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:92` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:93:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:93` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:95:BlockStatement` - `.github/skills/pull-work/scripts/review-round.mjs:95` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:96:StringLiteral` - `.github/skills/pull-work/scripts/review-round.mjs:96` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/review-round.mjs:11:Regex#5` - `.github/skills/pull-work/scripts/review-round.mjs:11` Regex (survived)
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:StringLiteral` - slug ?? '' replaced by another non-matching string leaves the slug regex result false either way; no input separates the two
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:StringLiteral#2` - phase ?? '' replaced by another non-matching string leaves the phase regex result false either way; no input separates the two
+- **Verdict:** approve
+- **Claims:**
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:StringLiteral` - slug ?? '' replaced by another non-matching string leaves the slug regex result false either way
+  - `.github/skills/pull-work/scripts/review-round.mjs:82:StringLiteral#2` - phase ?? '' replaced by another non-matching string leaves the phase regex result false either way
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/review-round.mjs:82:StringLiteral`, `.github/skills/pull-work/scripts/review-round.mjs:82:StringLiteral#2`
+- **Rerun summary:** Mutation: stryker-node-esm - 1 files, 172 killed, 2 survived, 0 no coverage, score 98.9%
+- **Rerun log:** `reports/mutation/stryker.log`

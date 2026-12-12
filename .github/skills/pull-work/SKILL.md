@@ -123,10 +123,10 @@ Runs only when Gate step 4 exits 2. Run `node .github/skills/pull-work/scripts/m
 
 ## Review (`Next: review PNN`)
 
-Reviews every code `Phase` after the gate passes, with three `Review Lens`es. A card's `Review` line changes nothing.
+Reviews every code `Phase` after the gate passes, with three `Review Lens`es, and hands every finding to one `phase-lead` dispatch per round. A card's `Review` line changes nothing.
 
-1. Scope: run `node .github/skills/pull-work/scripts/review-scope.mjs sweep <slug> <PNN>`. On exit 0 it prints the `file:` lines and the `Review scope: <range>` line. On `review-scope.mjs` exit 4 no lens runs and the phase completes `Review` clean (last paragraph). Exit 3 stops with its line in the Brief and `Next` unchanged.
-2. Clues: for each `build` card of the phase, rerun `node .github/skills/pull-work/scripts/fixture-leak.mjs --spec <spec> --phase <phase file> --card <SNN> --tests <Acceptance tests> --src <Files paths>`. Every hit line is a clue for the `Cross-File & Sibling Consistency` lens only, never a finding by itself.
+1. Scope: run `node .github/skills/pull-work/scripts/review-round.mjs status <slug> <PNN>`. Its `Review: sweep` line runs `node .github/skills/pull-work/scripts/review-scope.mjs sweep <slug> <PNN>`; its `Review: refix <sha>` line runs `node .github/skills/pull-work/scripts/review-scope.mjs refix <slug> <pre-fix>` with that sha. On exit 0 the scope script prints the `file:` lines and the `Review scope: <range>` line. On `review-scope.mjs` exit 4 no lens runs and the phase completes `Review` clean (last paragraph). Exit 3 stops with its line in the Brief and `Next` unchanged.
+2. Clues: for each `build` card of the phase (on a re-review, only the latest round's fix Cards), run `node .github/skills/pull-work/scripts/fixture-leak.mjs --spec <spec> --phase <phase file> --card <SNN> --tests <Acceptance tests> --src <Files paths>`. Every hit line is a clue for the `Cross-File & Sibling Consistency` lens only, never a finding by itself.
 3. Dispatch the lenses:
 
 - Lenses: dispatch three `code-review` agents in one parallel batch, one each for `Contract & Edge Cases`, `Trust, OS & Resource Safety`, and `Cross-File & Sibling Consistency`, each given its lens name and focus list:
@@ -134,26 +134,27 @@ Reviews every code `Phase` after the gate passes, with three `Review Lens`es. A 
   - `Trust, OS & Resource Safety`: input crossing a trust boundary, shell, quoting, injection, and path handling, Windows and POSIX differences, leaked handles or processes, unbounded growth, and data loss.
   - `Cross-File & Sibling Consistency`: sibling copies that handle the same case differently, a fix applied to one copy only, and broken contracts between files; only this lens also gets the step 2 clues.
 
-   Give each lens the `review-scope.mjs` file list and range (`git diff <range> -- <files>`), the spec path, `.workflow/language.md`, and every card's `Decisions`. A `Review pending` line marks a re-review: also pass each lens the current contents at `HEAD` of the pending cards' `Files`, so it verifies the fixed state rather than re-flagging resolved findings.
+   Give each lens the `review-scope.mjs` file list and range (`git diff <range> -- <files>`), the spec path, `.workflow/language.md`, and every card's `Decisions`. On a re-review (`Review: refix`) also pass each lens the content at `HEAD` of every scope file, so it verifies the fixed state rather than re-flagging resolved findings.
 
    Every lens prompt (same text in Copilot CLI and Claude Code) says: change no file; report only high-confidence defects, never style, naming, or preference; one line per finding, as `<path>:<line> - <lens> - <what is wrong and why> - failing input: <concrete input>` or `<path>:<line> - <lens> - <what is wrong and why> - proof: <concrete mismatch>`; return `none` with no finding.
 4. Drop every note with neither `failing input:` nor `proof:`, with the reason `no failing input or proof`. It is not a finding and is written nowhere: nothing goes to `## Carry-forward`, `plan.md`, or `phase-NN.md`.
-5. Verify each surviving finding with the 3-step proof ladder (where a finding carries `proof:` instead of a failing input, check that mismatch); stop at the first step that resolves it:
-   - Step 1 (probe): run a temporary probe of the failing input strictly outside `Oracle` and outside every tracked path, in the OS temp dir (for example `os.tmpdir()`), wrapped in `try/finally`. Delete the probe files before any commit or stop. If the probe passes, print `- <path>:<line> — checked, holds (probe: <what was run>)` in the brief only (never in tracked files). If it reproduces the defect, route it per the table below (`build`, `fix`, or `/behavior-spec`). If the probe errors or fails to run, never print "checked, holds"; escalate to Step 2 or stop and report.
-   - Step 2 (headroom): when no probe can settle it, measure real repository/product data against the failure limit. If headroom is strictly >100x, print `- <path>:<line> — checked, holds (measured: <real value> vs limit <failure limit>; revisit if <concrete trigger>)` in the brief only. If headroom is <=100x, or the data is unmeasurable or no real data exists, go to Step 3.
-   - Step 3 (fix): create a `fix` Card with `Restores: review - <finding>` and the full suite as `Done when`; Dispatch it.
+5. Route the surviving findings:
 
-   `/pull-work` never parks any `code-review` finding in `## Carry-forward`.
-6. Classify each finding that survives the ladder:
+- Routing: when all three lenses return `none` or only dropped notes, dispatch no `phase-lead` and `Review` completes (last paragraph). Otherwise record `<pre-fix>` = `git rev-parse HEAD`, then run the Phase Lead.
+- Phase Lead: dispatch `phase-lead` once per round with every lens output, the range, the spec path, `.workflow/language.md`, the `Phase`'s Cards, and the `fixture-leak` clues. It merges, verifies, sweeps, and groups the findings, and returns `Dropped:`, `Merged:`, `Confirmed:`, `Stop:`, and `Fix card:` lines.
 
-| Finding | Action |
-|---|---|
-| behavior that violates the spec and a scenario should catch | Revise: a `build` card owning a new scenario for it; `Next: phase review PNN` |
-| defect no black-box test can express (injection, leak, unsafe I/O, misleading shared structure) | `fix` card, `Restores: review - <finding>`, `Done when` is the full suite; Dispatch it |
-| code is right but the spec is wrong or silent | redirect to `behavior-spec` |
-| style, naming, or preference | drop it |
+Act on its output:
 
-`Review pending` lists only review-driven `fix` cards: write the `Review pending:` line in `plan.md` when the first one is added. After a re-review, it holds only the `fix` cards that pass added. With no actionable finding, remove any `Review pending` line, record any non-review cross-phase reminders (never a `code-review` finding) under `## Carry-forward` in `plan.md` (not only in the brief), set the phase `completed`, and set the next `Next`. Mid-plan, set `Next: plan PNN+1`. On the final Phase, when `## Carry-forward` is non-empty, set `Next: carry-forward` (the brief then ends with the `/work-planner` Continue line, followed by the skill-review line in Home layout). When `## Carry-forward` is omitted or empty, set `Next: done` directly with no Continue line, once every requirement and quality threshold in the spec has a passing scenario. Then commit. After the completion commit, on a Working Branch, run Branch Landing (`land.mjs status`). `/pull-work` may append staging notes or closing holds to `## Carry-forward` and never deletes entries from it. Before the completion commit, run `node .github/skills/pull-work/scripts/plan-check.mjs <slug> PNN` and fix every line it prints; it checks that `plan.md` shows PNN completed, has no PNN slice table or `Review pending` line, and lists exactly the uncovered IDs in its gap (`none` when `Next: done`).
+- Dropped: print each `Dropped:` line in the Brief; a `Dropped:` line is never written to `## Carry-forward`, `plan.md`, or `phase-NN.md`.
+- Stop: on any `Stop:` line (triggers `spec-gap`, `weakened-assertion`, `adr-candidate`), add `## SNN - Review stopped: <trigger>` with `Kind: fix` and a `- **Diagnosis:**` naming the trigger, its finding, and every `Merged:` line; set it `blocked`, set `Next: blocked SNN`, commit `docs(<slug>): block SNN`, and print `Review stopped: <trigger> - <finding>`. A `spec-gap` also prints `/behavior-spec <slug> — <observable gap>`. End with `Continue: run /work-planner <slug> in a fresh Conversation.`
+- With no `Fix card:` line (and no `Stop:`), `Review` completes (last paragraph).
+- Otherwise run `node .github/skills/pull-work/scripts/review-round.mjs open <slug> <PNN> <n>`, where `<n>` is the count of `Confirmed:` lines:
+  - Exit 0: write one `fix` Card per `Fix card:` line, titled `## SNN - Review round <r> fix: <defect class>`, with `Kind: fix`, the `Tier` from the line, `Restores: review - <merged finding>`, `- **Pre-fix:** <sha>`, `Files` from the line, the full suite as `Done when`, and the `Oracle` under `Do not`. Set the `Phase` `in progress` and `Next` to the first new Card, commit `docs(<slug>): plan PNN review round <r>`, and dispatch per `## Dispatch` with no question and no `/work-planner` redirect.
+  - Exit 5 (exit 5 means the round cap is reached): add `## SNN - Review stalled after 5 fix rounds` (`blocked`, `- **Diagnosis:**` lists every remaining finding), set `Next: blocked SNN`, commit `docs(<slug>): block SNN`, print the script's `Stall: review did not converge after 5 fix rounds` line then one line per finding, and end with the `/work-planner` Continue line.
+
+After a round's Cards pass `Gate`, `Next: review PNN` re-enters `## Review` at step 1; a `Gate` failure goes to Triage as now. `/pull-work` never parks any `code-review` finding in `## Carry-forward`.
+
+With no actionable finding, record any non-review cross-phase reminders (never a `code-review` finding) under `## Carry-forward` in `plan.md` (not only in the brief), set the phase `completed`, and set the next `Next`. Mid-plan, set `Next: plan PNN+1`. On the final Phase, when `## Carry-forward` is non-empty, set `Next: carry-forward` (the brief then ends with the `/work-planner` Continue line, followed by the skill-review line in Home layout). When `## Carry-forward` is omitted or empty, set `Next: done` directly with no Continue line, once every requirement and quality threshold in the spec has a passing scenario. Then commit. After the completion commit, on a Working Branch, run Branch Landing (`land.mjs status`). `/pull-work` may append staging notes or closing holds to `## Carry-forward` and never deletes entries from it. Before the completion commit, run `node .github/skills/pull-work/scripts/plan-check.mjs <slug> PNN` and fix every line it prints; it checks that `plan.md` shows PNN completed and has no PNN slice table, and lists exactly the uncovered IDs in its gap (`none` when `Next: done`).
 
 ## Triage (`Next: triage PNN`)
 
@@ -173,7 +174,7 @@ Group findings that share a root cause into one card, and continue the `S` numbe
 
 Runs after a Phase completes on a Working Branch whose Products are all green, or on mode `landing`. Act on each `land.mjs` exit code:
 
-1. Run `node .github/skills/pull-work/scripts/land.mjs sync <slug>`. Exit 3 or 4: print its stdout and stop. A `Merged` line triggers one re-verify: run the Gate commands of each modified Plan's latest completed Phase, then `code-review` with `git diff main...HEAD -- <Files of its Review: required Cards>`. A failure sets that Phase `gating`, `Next: triage PNN`, and commits.
+1. Run `node .github/skills/pull-work/scripts/land.mjs sync <slug>`. Exit 3 or 4: print its stdout and stop. A `Merged` line triggers one re-verify: run the Gate commands of each modified Plan's latest completed Phase, then `node .github/skills/pull-work/scripts/review-scope.mjs merge <slug> <merge>` with `<merge>` = `git rev-parse HEAD`. Exit 4 runs no lens; exit 0 runs the three lenses and `## Review` from `- Routing:` on. A failure sets that Phase `gating`, `Next: triage PNN`, and commits.
 2. Run `node .github/skills/pull-work/scripts/land.mjs status`. Exit 3: print the lines, ask no question, and end the brief as the Brief rules say (R92). Exit 0: run step 2a before printing anything else.
 2a. Tracked Doc refresh, once per Branch Landing, before the Checkpoint is presented. Run `node .github/skills/pull-work/scripts/doc-refresh.mjs list`. If it prints `Tracked Docs: none tagged for ...`, open 0 Markdown files, make 0 commits, and include that `Tracked Docs:` line in the `Branch Landing` summary. Otherwise open only the listed files, check each section (heading to next same-or-higher heading) against `git diff main...HEAD`, rewrite only stale sections keeping every other section and the tag line exact, then run `node .github/skills/pull-work/scripts/doc-refresh.mjs commit`.
    - Exit 0: include its `Tracked Docs:` line in the `Branch Landing` summary; `Gate` and `Review` do not rerun.
@@ -184,7 +185,7 @@ Runs after a Phase completes on a Working Branch whose Products are all green, o
 
 Branch Landing held: main is unchanged and <branch> stays open; rerun /pull-work <slug> to re-offer it.
 
-4. On `approve`, run `land.mjs sync <slug>` once more (a `Merged` line re-verifies once), then `node .github/skills/pull-work/scripts/land.mjs land <slug>`. Exit 5 whose hook output faults the message: rerun once with `--subject`. Exit 6: retry once with `git add` and `git commit -m`. Exit 3: print and stop.
+4. On `approve`, run `land.mjs sync <slug>` once more (a `Merged` line re-verifies once, as in step 1), then `node .github/skills/pull-work/scripts/land.mjs land <slug>`. Exit 5 whose hook output faults the message: rerun once with `--subject`. Exit 6: retry once with `git add` and `git commit -m`. Exit 3: print and stop.
 
 Landing adds only `M` and the ref-sync commit after the completion commit.
 

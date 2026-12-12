@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { lines, read, repoRoot } from '../../support/harness.mjs';
 
 const CODE_REVIEW_AGENT = '.github/agents/code-review.agent.md';
+const PHASE_LEAD_AGENT = '.github/agents/phase-lead.agent.md';
 const PULL_WORK_SKILL = '.github/skills/pull-work/SKILL.md';
 
 function section(rel, heading) {
@@ -48,86 +49,64 @@ test('[R122-01] code-review.agent.md and pull-work/SKILL.md require concrete fai
   );
 });
 
-test('[R122-02] pull-work/SKILL.md ## Review Step 1 runs temp probes outside Oracle, cleans up, and handles pass/fail/error', () => {
-  const reviewSection = section(PULL_WORK_SKILL, '## Review');
+test('[R122-02] phase-lead.agent.md Step 1 runs temp probes in the OS temp folder, deletes them, and never claims holds when a probe cannot run', () => {
+  assert.equal(existsSync(join(repoRoot, PHASE_LEAD_AGENT)), true, `${PHASE_LEAD_AGENT} must exist`);
+  const text = read(PHASE_LEAD_AGENT);
 
-  assert.match(reviewSection, /\bStep 1\b/, `${PULL_WORK_SKILL} ## Review must define Step 1`);
+  assert.match(text, /\bStep 1\b/, `${PHASE_LEAD_AGENT} must define Step 1`);
+  assert.match(text, /OS\s+temp\s+folder/i, `${PHASE_LEAD_AGENT} Step 1 must place temporary probes in the OS temp folder`);
   assert.match(
-    reviewSection,
-    /outside\s+(?:every\s+)?`?Oracle`?/i,
-    `${PULL_WORK_SKILL} ## Review Step 1 must run temporary probes strictly outside Oracle`,
-  );
-  assert.match(
-    reviewSection,
-    /\b(?:OS\s+temp|temp\s+dir|tmpdir)\b/i,
-    `${PULL_WORK_SKILL} ## Review Step 1 must place temporary probes in the OS temp dir`,
-  );
-  assert.match(
-    reviewSection,
-    /(?:delete|deletes|remove|clean\s*up).*before\s+(?:any\s+)?commit\s+or\s+stop/is,
-    `${PULL_WORK_SKILL} ## Review Step 1 must delete temporary probe files before any commit or stop`,
+    text,
+    /delete\s+each\s+probe\s+before\s+it\s+returns/i,
+    `${PHASE_LEAD_AGENT} Step 1 must delete each probe before it returns`,
   );
   assert.ok(
-    reviewSection.includes('- <path>:<line> — checked, holds (probe:'),
-    `${PULL_WORK_SKILL} ## Review Step 1 must specify "- <path>:<line> — checked, holds (probe: ...)"`,
+    text.includes('checked, holds (probe:'),
+    `${PHASE_LEAD_AGENT} Step 1 must specify "checked, holds (probe: ...)"`,
   );
   assert.match(
-    reviewSection,
-    /brief\s+only/i,
-    `${PULL_WORK_SKILL} ## Review Step 1 must print the "checked, holds" line in the brief only`,
+    text,
+    /never\s+(?:print\s+|write\s+|report\s+)?`?"?checked,\s*holds"?`?.{0,120}probe.{0,40}cannot\s+run|probe\s+cannot\s+run.{0,120}never\s+(?:print\s+|write\s+|report\s+)?`?"?checked,\s*holds/is,
+    `${PHASE_LEAD_AGENT} Step 1 must never use "checked, holds" when a probe cannot run`,
   );
+  assert.ok(text.includes('Stop:'), `${PHASE_LEAD_AGENT} must define a "Stop:" outcome`);
+  assert.ok(text.includes('spec-gap'), `${PHASE_LEAD_AGENT} must name "spec-gap"`);
+});
+
+test('[R122-03] phase-lead.agent.md Step 2 measures real data against the failure limit with >100x headroom threshold', () => {
+  assert.equal(existsSync(join(repoRoot, PHASE_LEAD_AGENT)), true, `${PHASE_LEAD_AGENT} must exist`);
+  const text = read(PHASE_LEAD_AGENT);
+
+  assert.match(text, /\bStep 2\b/, `${PHASE_LEAD_AGENT} must define Step 2`);
+  assert.match(
+    text,
+    /real\s+(?:repository\s+or\s+product|repository\/product|product|repo\w*)\s+data/i,
+    `${PHASE_LEAD_AGENT} Step 2 must measure real repository or product data`,
+  );
+  assert.match(text, />\s*100x\b/, `${PHASE_LEAD_AGENT} Step 2 must require strictly >100x headroom`);
   assert.ok(
-    reviewSection.includes('`build`') && reviewSection.includes('`fix`') && reviewSection.includes('behavior-spec'),
-    `${PULL_WORK_SKILL} ## Review must route reproduced defects to build, fix, or behavior-spec`,
+    text.includes('checked, holds (measured: <real value> vs limit <failure limit>; revisit if <concrete trigger>)'),
+    `${PHASE_LEAD_AGENT} Step 2 must specify "checked, holds (measured: <real value> vs limit <failure limit>; revisit if <concrete trigger>)"`,
   );
   assert.match(
-    reviewSection,
-    /(?:never|not).*"?checked,\s*holds"?.*(?:error|fail(?:s)?\s+to\s+run|unexecutable)|(?:error|fail(?:s)?\s+to\s+run|unexecutable).*(?:never|not).*"?checked,\s*holds"?/is,
-    `${PULL_WORK_SKILL} ## Review Step 1 must never print "checked, holds" on probe execution error`,
+    text,
+    /(?:100x\s+or\s+less|no\s+real\s+data).*\bStep 3\b/is,
+    `${PHASE_LEAD_AGENT} Step 2 must send 100x or less, or no real data, to Step 3`,
   );
 });
 
-test('[R122-03] pull-work/SKILL.md ## Review Step 2 measures real data against failure limit with >100x headroom threshold', () => {
+test('[R122-04] pull-work/SKILL.md ## Review fix Card cites a merged finding, uses the full suite as Done when, and never parks findings in Carry-forward', () => {
   const reviewSection = section(PULL_WORK_SKILL, '## Review');
 
-  assert.match(reviewSection, /\bStep 2\b/, `${PULL_WORK_SKILL} ## Review must define Step 2`);
-  assert.match(
-    reviewSection,
-    /real\s+(?:repository\/product\s+|product\s+|repo\w*\s+)?data/i,
-    `${PULL_WORK_SKILL} ## Review Step 2 must measure real repository/product data`,
-  );
-  assert.match(
-    reviewSection,
-    />\s*100x\b/,
-    `${PULL_WORK_SKILL} ## Review Step 2 must require strictly >100x headroom`,
-  );
+  assert.ok(reviewSection.includes('`fix`'), `${PULL_WORK_SKILL} ## Review must create a fix Card`);
   assert.ok(
-    reviewSection.includes('- <path>:<line> — checked, holds (measured: <real value> vs limit <failure limit>; revisit if <concrete trigger>)'),
-    `${PULL_WORK_SKILL} ## Review Step 2 must specify "- <path>:<line> — checked, holds (measured: <real value> vs limit <failure limit>; revisit if <concrete trigger>)"`,
-  );
-  assert.match(
-    reviewSection,
-    /(?:<=|100x\s+or\s+less|unmeasurable|no\s+real\s+data|no\s+measurable).*\bStep 3\b/is,
-    `${PULL_WORK_SKILL} ## Review Step 2 must proceed to Step 3 when <=100x or unmeasurable`,
-  );
-});
-
-test('[R122-04] pull-work/SKILL.md ## Review Step 3 creates a fix Card and never parks findings in Carry-forward', () => {
-  const reviewSection = section(PULL_WORK_SKILL, '## Review');
-
-  assert.match(reviewSection, /\bStep 3\b/, `${PULL_WORK_SKILL} ## Review must define Step 3`);
-  assert.ok(
-    reviewSection.includes('`fix`'),
-    `${PULL_WORK_SKILL} ## Review Step 3 must create a fix Card`,
-  );
-  assert.ok(
-    reviewSection.includes('Restores: review - <finding>'),
-    `${PULL_WORK_SKILL} ## Review Step 3 must set "Restores: review - <finding>"`,
+    reviewSection.includes('Restores: review - <merged finding>'),
+    `${PULL_WORK_SKILL} ## Review must set "Restores: review - <merged finding>"`,
   );
   assert.match(
     reviewSection,
     /full\s+suite.*Done when|Done when.*full\s+suite/is,
-    `${PULL_WORK_SKILL} ## Review Step 3 must use the full suite as Done when`,
+    `${PULL_WORK_SKILL} ## Review must use the full suite as Done when`,
   );
   assert.match(
     reviewSection,
