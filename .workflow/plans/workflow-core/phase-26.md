@@ -1,0 +1,686 @@
+# P26 - Phase Lead handles senior snags with autonomous Oracle edits
+
+- **Outcome:** a `senior` stop with a cause inside the repository goes to one `phase-lead` dispatch that returns `retry`, `fixture repair`, or `stop`; `/pull-work` writes a retry to the Card and dispatches a fresh `senior-engineer` (at most 2 retries per Card per run, then a `Stall`), runs a fixture repair or an additive regression case through `test-author`, `oracle-edit.mjs check`, and `test-reviewer` before any engineer is dispatched, and never asks the Developer about a contract-preserving snag.
+- **Covers:** R99 (senior stop, `phase-lead` outcomes, retry cap, `Stall`), R147, R145 (`senior` stop dispatch, additive regression case), R128 (dispatch wording), Q-bounded-autonomy (retries and per-stop dispatch, as `Q-bounded-autonomy-retries`), Q-no-courier-bounce, Q-zero-weakened-assertions
+- **Invariants:**
+  - `C` = `.github/tools/workflow-core`. ES modules (`.mjs`), zero runtime dependencies, Node built-ins only; tests run from the Project Repo root and read the real repository through `C/support/harness.mjs` (`repoRoot`, `read`, `lines`, `files`, `tempRepo`).
+  - Tests read skill and agent text only through stable markers (paths, commands, labels, card titles, line starts, fenced output lines), never whole sentences.
+  - Autonomous `Oracle` edits are `test-fix` Cards with `Scope: fixture` (fixture or harness repair) or `Scope: regression` (additive regression case). A `Scope: regression` Card carries `- **Adds:** <scenario ID>[, <scenario ID>...]`; `/pull-work` appends each `Adds` ID to the phase header's `traceability:` line when it writes the Card.
+  - Card shapes later phases read (P27 `Landing Audit`): a retry writes `- **Retry <i>:** <one-line Phase Lead diagnosis>` on the stopped Card; autonomous edit Cards are titled `## SNN - Repair fixtures for <SMM>` and `## SNN - Regression cases for <SMM>`; every Fixture Repair run writes `- **Verdict:** approve` or `- **Verdict:** reject` on the repaired Card.
+  - The locked-tests guard (`.github/hooks/scripts/guard-locked-tests.mjs`) is unchanged: the existing `fixture repair SNN` window is the only `Oracle` edit window.
+- **Harness:**
+  - run: `node --test --test-reporter=tap --test-name-pattern="<regex of IDs>" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R147-01]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R99 "at most 2 fresh `senior-engineer` retries per Card per run", "fresh context, never the failed one", and the `Stall` count are counted by the `/pull-work` session at run time; they show through `## Escalation` markers (R99-14, R99-18, Q-bounded-autonomy-retries).
+  - R99 and R145 `phase-lead`'s choice among `retry`, `fixture repair`, and `stop` is a run-time judgment; it shows through the agent's `## Senior stop` rules and output markers (R99-12, R99-13).
+  - R147 "each new case fails on the current code for the finding's reason, as an assertion failure" is run by `test-reviewer` at run time; it shows through its `- Regression cards:` rule (R147-16).
+  - Q-no-courier-bounce "0 Developer questions and 0 `/work-planner` redirects" is a run-time count; it shows through `## Escalation` and `## Review` markers (Q-no-courier-bounce, R145-05 locked).
+- **Gate:**
+  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"`
+  - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-26.md R147-01 R147-02 R147-03 R147-04 R147-05 R147-06 R147-07 R147-08 Q-zero-weakened-assertions R99-12 R99-13 R145-09 R147-09 R147-10 R99-14 R99-15 R99-16 R99-17 R99-18 R99-19 Q-bounded-autonomy-retries Q-no-courier-bounce R147-11 R147-12 R147-13 R128-15 R147-14 R147-15 R147-16 R147-17 R147-18`
+  - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - `oracle-edit.mjs` checks an autonomous Oracle edit against the lock
+
+- **Kind:** build
+- **Goal:** One read-only script decides, with commands and not judgment, whether a `Scope: fixture` or `Scope: regression` Card's uncommitted `Oracle` edit keeps every locked assertion, so `/pull-work` can reject a weakening edit before `test-reviewer` runs.
+- **Depends on:** none
+- **Tier:** senior - creates the check contract `/pull-work`, PHASE-FORMAT, and P27 build on
+- **Scenarios:**
+  - R147-01: Given a temp repo whose `.workflow/plans/calc/plan.md` has `- Lane: standard`, `` - Tests locked: `<sha>` `` and `` - Oracle: `tests/acceptance` ``, whose `phase-04.md` holds `## S10 - Repair fixtures for S03` (`- **Kind:** test-fix`, `- **Scope:** fixture`, `` - **Acceptance tests:** `tests/acceptance/helpers.mjs` ``), and whose uncommitted change adds `env: { ...process.env, NODE_TEST_CONTEXT: undefined }` to the spawn options in `tests/acceptance/helpers.mjs`, when `oracle-edit.mjs check calc S10` runs, then it exits 0 and stdout is exactly `Oracle edit check: pass (fixture)`.
+  - R147-02: Given that S10 Card and an uncommitted change of `assert.equal(count, 3)` to `assert.equal(count, 4)` in `tests/acceptance/helpers.mjs`, when `check calc S10` runs, then it exits 1 and prints `Oracle edit check: fail - tests/acceptance/helpers.mjs:<line> assert line changed` for the removed and the added line (failure).
+  - R147-03: Given `## S11 - Regression cases for S09` (`- **Scope:** regression`, `- **Adds:** R3-05`, `` - **Acceptance tests:** `tests/acceptance/p04-s09-regression.test.mjs` ``) and a new untracked file at that path containing `test('[R3-05] slug "a--b" is rejected', ...)`, when `check calc S11` runs, then it exits 0 and stdout is exactly `Oracle edit check: pass (regression)`.
+  - R147-04: Given an S11 whose Acceptance tests name the locked `tests/acceptance/p04-s02.test.mjs` and whose change adds a `[R3-05]` case and also changes one existing line of that file, when `check calc S11` runs, then it exits 1 and prints `Oracle edit check: fail - tests/acceptance/p04-s02.test.mjs:<line> locked line removed or changed` (failure).
+  - R147-05: Given S11 with `- **Adds:** R3-05` whose new file holds only `test('[R3-06] ...')`, when `check calc S11` runs, then it exits 1 and prints `Oracle edit check: fail - tests/acceptance/p04-s09-regression.test.mjs:<line> new case tag R3-06 is not in Adds` and `Oracle edit check: fail - R3-05 has no new case` (failure).
+  - R147-06: Given S10 and an uncommitted change to the locked `tests/acceptance/p04-s02.test.mjs`, which S10's Acceptance tests do not name, when `check calc S10` runs, then it exits 1 and prints `Oracle edit check: fail - tests/acceptance/p04-s02.test.mjs outside the Card's Acceptance tests` (failure).
+  - R147-07: Given `- Lane: small` with no `Tests locked` line, S11 as in R147-03, and a committed HEAD, when `check calc S11` runs, then it diffs against `HEAD`, exits 0, and prints `Oracle edit check: pass (regression)`.
+  - R147-08: Given `check calc` with no Card, when it runs, then it exits 2 with the usage line on stderr; given `## S04 - Totals` with `- **Kind:** build`, when `check calc S04` runs, then it exits 3 and prints `Oracle edit stopped: S04 is not a fixture or regression test-fix Card` (failure).
+  - Q-zero-weakened-assertions: Given S11 (`Scope: regression`) whose change adds a tagged `[R3-05]` case and also rewrites an existing test title in the same file, when `check calc S11` runs, then it exits 1 and the edit is reported as `locked line removed or changed` (failure).
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p26-s01.test.mjs`
+- **Files:** create `.github/skills/pull-work/scripts/oracle-edit.mjs`; create `tests/unit/oracle-edit.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/review-round.mjs:1 - header comment, USAGE constant, stop class, exported pure functions, and the direct-run guard`; `.github/hooks/scripts/guard-locked-tests.mjs:51 - backticked() and the Card split on `## S\d+ `; `tests/unit/review-round.test.mjs:1 - unit tests importing exported functions`
+- **Decisions:**
+  - CLI: `node .github/skills/pull-work/scripts/oracle-edit.mjs check <slug> <SNN>`, run from the repo root. Writes nothing. Runs only `git diff`, `git ls-files`, and `git rev-parse`.
+  - Usage (exit 2, stderr): `usage: node oracle-edit.mjs check <slug> <SNN>`. Exit 2 also for a first argument other than `check` or an `SNN` not matching `^S\d{2,}$`.
+  - Inputs: `.workflow/plans/<slug>/plan.md` lines `- Lane: <lane>`, ``- Tests locked: `<sha>` ``, ``- Oracle: `<path>`[, `<path>`] ``; the phase file is the newest `phase-NN.md` in that folder (same rule as the guard). Base ref: `Tests locked` in the `standard` lane, `HEAD` in the `small` lane or when `Tests locked` is absent. Assert regex: the phase header line `  - assert: `<regex>``.
+  - Card: the `## <SNN> - ...` section. It must have `- **Kind:** test-fix` and `- **Scope:** fixture` or `- **Scope:** regression`. Paths: every backticked value on `- **Acceptance tests:**` (a trailing `/` is a folder). `Adds`: the comma-separated IDs on `- **Adds:**`.
+  - Changed paths: `git diff --name-only <base> -- <oracle...>` plus `git ls-files --others --exclude-standard -- <oracle...>`. Each one not equal to or under a Card path is a miss `<path> outside the Card's Acceptance tests`.
+  - Lines: `git diff -U0 <base> -- <card paths>`; untracked files count every line as added, numbered from 1. Removed lines are numbered by the old file, added lines by the new file, from the hunk headers.
+  - `fixture`: every added or removed line matching the assert regex is a miss `<path>:<line> assert line changed`.
+  - `regression`: every removed line is a miss `<path>:<line> locked line removed or changed`. Every added line containing a tag `[<ID>]` (`ID` matches `R\d+-\d+` or `Q-[a-z0-9-]+`) whose ID is not in `Adds` is a miss `<path>:<line> new case tag <ID> is not in Adds`. Every `Adds` ID with no added line carrying its tag is a miss `<ID> has no new case`. An empty `Adds` is a miss `no Adds line`.
+  - Output: no miss prints `Oracle edit check: pass (<scope>)`, exit 0. Misses print one `Oracle edit check: fail - <miss>` line each, in path then line order (ID misses last), exit 1.
+  - Exit 3 (stdout `Oracle edit stopped: <reason>`): `missing .workflow/plans/<slug>/plan.md`; `no phase file`; `no Card <SNN>`; `<SNN> is not a fixture or regression test-fix Card`; `no Oracle line`.
+  - Export `parseCard(text, id)` -> `{ kind, scope, paths, adds }`, `parseDiff(diffText)` -> `[{ path, sign, line, text }]`, and `findMisses({ scope, paths, adds, changed, lines, assertRe })` -> string array.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit the guard hook or any other script; write any file; add dependencies
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R147-0[1-8]|Q-zero-weakened-assertions)\]" {regression-exclude} ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0; targets R147-01 to R147-08, Q-zero-weakened-assertions; 9 target tests run; and `node --test tests/unit/oracle-edit.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S02 - `phase-lead` handles a `senior` stop and specifies regression cases
+
+- **Kind:** build
+- **Goal:** `phase-lead.agent.md` gains a `## Senior stop` section that returns exactly one of `retry`, `fixture repair`, or `stop`, and its `## Review round` rules specify an additive regression case for each fix Card whose defect a black-box test can show.
+- **Depends on:** none
+- **Tier:** senior - writes agent judgment rules within pinned markers
+- **Scenarios:**
+  - R99-12: Given `.github/agents/phase-lead.agent.md`, when read, then it has a `## Senior stop` heading, and its `## Output` fenced block has lines starting `Outcome: retry - `, `Files add: `, `Decisions add: `, `Outcome: fixture repair - `, and `Outcome: stop - `.
+  - R99-13: Given `## Senior stop`, when read, then a line contains `exactly one`; a line contains `spec-gap`, `weakened-assertion`, and `adr-candidate`; and a line starting `- Never` contains `Oracle` and `.workflow/` (failure boundary: a retry never adds an `Oracle` or `.workflow/` path).
+  - R145-09: Given `## Senior stop`, when read, then a line starting `- Input:` contains `stop report`, `check output`, `diff`, the spec path, and `.workflow/language.md`.
+  - R147-09: Given `## Senior stop`, when read, then a line contains `fixture repair`, `zero`, and `assert`, and the `## Output` block line starting `Outcome: fixture repair - ` contains `<test paths>` and `<what changes and why>`.
+  - R147-10: Given `## Review round`, when read, then a line contains `Regression:`, `black-box`, and `pin`; and the `## Output` block has a line starting `Regression: M<n> - <scenario ID> - <test path> - <failing input>`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p26-s02.test.mjs`
+- **Files:** edit `.github/agents/phase-lead.agent.md`
+- **Patterns:** `.github/agents/phase-lead.agent.md:19 - ## Review round rule bullets and the ## Output fenced block to extend`
+- **Decisions:**
+  - Keep the frontmatter, `## Input`, every `## Review round` bullet, and every existing `## Output` line byte-identical (locked R145-01 to R145-03, R122-02, R122-03 read them). Add to `## Input` one sentence: on a `senior` stop it receives the inputs listed in `## Senior stop`.
+  - `## Review round`: add one bullet after the grouping bullet: when the spec or the Card's `Decisions` pin the correct behavior and a black-box test can show the defect, add one `Regression:` line per new case for that fix Card, tagged with the next free scenario ID of the requirement the defect breaks; when the behavior is not pinned, stop with `spec-gap`.
+  - New `## Senior stop` section after `## Review round`, bullets: `- Input:` the Card, every stop report so far, the check output, the kept diff, the spec path, and `.workflow/language.md`; return exactly one outcome; `retry` = contract-preserving guidance that may add `Files add:` paths and `Decisions add:` facts the spec and Glossary already fix; `fixture repair` = the stop comes from a locked acceptance test or harness fault that needs zero assert line change (fixture setup or harness environment only: environment variables, spawn options, temp folders, working folder); `stop` = one trigger, only `spec-gap`, `weakened-assertion`, or `adr-candidate`; `- Never add an `Oracle` path or a `.workflow/` path in `Files add:`, never return a `build` Card, and never return two outcomes.`
+  - `## Output` block: append, one line each: `Outcome: retry - <one-line diagnosis and guidance>`, `Files add: <create|edit> <path>`, `Decisions add: <fact>`, `Outcome: fixture repair - <test paths> - <what changes and why>`, `Outcome: stop - <trigger> - <why>`, `Regression: M<n> - <scenario ID> - <test path> - <failing input>`.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit any other file; give `phase-lead` an edit or write tool
+- **Done when:** `node --test --test-reporter=tap {regression-exclude} ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0; targets R99-12, R99-13, R145-09, R147-09, R147-10; locked R145-01 to R145-04, R122-02, R122-03 still pass
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S03 - `/pull-work` runs the `senior` stop ladder and autonomous Oracle edits
+
+- **Kind:** build
+- **Goal:** `pull-work` `## Escalation` sends a `senior` stop to `phase-lead` and acts on its outcome within the retry cap, `## Fixture Repair` runs both autonomous edit kinds through `oracle-edit.mjs check`, `## Review` writes regression Cards before fix Cards, and `## Mutation Fix Rounds` keeps mutation Cards off the ladder.
+- **Depends on:** S01, S02
+- **Tier:** senior - rewrites the escalation contract within many locked markers
+- **Scenarios:**
+  - R99-14: Given `pull-work/SKILL.md` `## Escalation`, when read, then a line starting `- Phase Lead:` contains `phase-lead`, `once`, `stop report`, `check output`, and `.workflow/language.md`.
+  - R99-15: Given `## Escalation`, when read, then a line starting `- Retry:` contains `Files add:`, `Decisions add:`, `- **Retry <i>:**`, `docs(<slug>): retry SNN`, and `fresh`.
+  - R99-16: Given `## Escalation`, when read, then a line starting `- Fixture repair:` contains `## SNN - Repair fixtures for <SMM>`, `Scope: fixture`, and `Next: fixture repair SNN`.
+  - R99-17: Given `## Escalation`, when read, then a line starting `- Stop outcome:` contains `spec-gap`, `weakened-assertion`, `adr-candidate`, `/behavior-spec <slug>`, and `blocked` (failure).
+  - R99-18: Given `## Escalation`, when read, then a line starting `- Stall:` contains `Stall: SNN stopped after 2 senior retries - <cause>` and `` no `phase-lead` `` (failure).
+  - R99-19: Given `## Escalation`, when read, then the line starting `- Outside cause:` contains `` no `phase-lead` `` and `no retry` (failure).
+  - Q-bounded-autonomy-retries: Given `## Escalation`, when read, then the line starting `- Limit:` contains `twice`, `2 fresh`, and `3 `senior-engineer` dispatches`.
+  - Q-no-courier-bounce: Given `## Escalation`, when read, then the line starting `- Phase Lead:` contains `asks no question` and `` no `/work-planner` redirect ``.
+  - R147-11: Given `## Fixture Repair (`Next: fixture repair SNN`)`, when read, then it contains `oracle-edit.mjs check <slug> <SNN>`, `Scope: regression`, `test(<slug>): repair fixtures for <SMM>`, `test(<slug>): add regression cases for <SMM>`, `docs(<slug>): relock tests after <SMM>`, and `- **Verdict:**`.
+  - R147-12: Given `## Fixture Repair`, when read, then a line contains `Scope`, `assertion`, `Next: phase review PNN`, and `no engineer` (failure).
+  - R147-13: Given `## Review`, when read, then it contains `Regression:`, `## SNN - Regression cases for <SMM>`, `Scope: regression`, `- **Adds:**`, and `traceability:`.
+  - R128-15: Given `## Mutation Fix Rounds`, when read, then the line starting `- Ladder:` contains `once`, `failed round`, and `phase-lead`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p26-s03.test.mjs`
+- **Files:** edit `.github/skills/pull-work/SKILL.md`
+- **Patterns:** `.github/skills/pull-work/SKILL.md:78 - ## Escalation bullets to rewrite`; `.github/skills/pull-work/SKILL.md:88 - ## Fixture Repair numbered steps`; `.github/skills/pull-work/SKILL.md:144 - ## Review Phase Lead output handling`
+- **Decisions:**
+  - Locked markers to keep: `- Junior stop:` line unchanged (R99-05); the line starting `- Senior stop` keeps `read-only`, `Diagnosis`, `Next: blocked SNN`, and `Continue: run /work-planner <slug> in a fresh Conversation.` (R99-06); `- Main stop:` keeps `--revert` and `no agent` and now takes the blocked path instead of the Senior stop path (R99-07); `- Outside cause:` keeps `network`, `credential`, `Escalate Only` (R99-08); `- Limit:` keeps `twice`, and `## Dispatch` has no `climbs` (R99-09); `## Fixture Repair` keeps exactly two numbered steps that `dispatch `test-author`` / `dispatch `test-reviewer`` naming the spec path before `.workflow/language.md` (R33-05); `- Ladder:` and `- Exit 3:` lines stay in `## Mutation Fix Rounds` (R128-14); `mutation-reviewer` stays on one line starting `- Exit 4:` (R129-10). Do not change `## Review` lines the P25 tests read.
+  - `- Senior stop` (a `senior` card, or an escalated card's `senior-engineer` dispatch): keep the stop report, check output, and `git diff` of the card in this session (a read-only once-over, editing no product file); run `card-check.mjs <slug> <SNN> --revert`; then `- Outside cause:`, `- Stall:`, or `- Phase Lead:`. The blocked path: write `- **Diagnosis:**` (what stopped, each attempt with its `Phase Lead` outcome, the cause), set the card `blocked` and `Next: blocked SNN`, commit `plan.md` and the phase file as `docs(<slug>): block SNN`, and end with the Continue line.
+  - `- Phase Lead:` dispatch `phase-lead` once for that stop with the card, every stop report so far, the check output, the kept diff, the spec path, and `.workflow/language.md`; act on its one `Outcome:` line; this session asks no question and makes no `/work-planner` redirect for a `retry` or `fixture repair`.
+  - `- Retry:` write each `Files add:` path to the card's `Files` and each `Decisions add:` fact to its `Decisions`, add `- **Retry <i>:** <diagnosis>` (`<i>` = 1 or 2), commit `plan.md` and the phase file as `docs(<slug>): retry SNN`, and dispatch a fresh `senior-engineer` (a new context, never the failed one) with the card and the guidance.
+  - `- Fixture repair:` add `## SNN - Repair fixtures for <SMM>` (`Kind: test-fix`, `Scope: fixture`, `Restores:` `<SMM>`'s scenario IDs, `Acceptance tests:` the outcome's test paths, `Goal:` the outcome's what and why), add it to `<SMM>`'s `Depends on`, set `Next: fixture repair SNN`, commit `docs(<slug>): plan fixture repair SNN`, and run Fixture Repair. Its approve path dispatches a fresh `senior-engineer` for `<SMM>`, which counts as a retry.
+  - `- Stop outcome:` `spec-gap`, `weakened-assertion`, or `adr-candidate`: no retry; take the blocked path naming the trigger; `spec-gap` also prints `/behavior-spec <slug> — <observable gap>`.
+  - `- Stall:` a stop on the third `senior-engineer` dispatch of a card in this run reverts as above, dispatches no `phase-lead`, takes the blocked path, and prints `Stall: SNN stopped after 2 senior retries - <cause>`.
+  - `- Outside cause:` keep its text and add: no `phase-lead` dispatch and no retry.
+  - `- Limit:` at most 2 fresh `senior-engineer` retries per card per run, so a `senior` card gets at most 3 `senior-engineer` dispatches and `phase-lead` runs at most twice for it (an escalated `junior` card: 1 `junior-engineer` and 3 `senior-engineer` dispatches); a stop never reverts another card's `Files`; this session never implements a `junior` or `senior` card's code.
+  - `## Fixture Repair` intro: it runs `Scope: fixture` and `Scope: regression` cards without the user and never changes what a locked test expects. Step 2: run `node .github/skills/pull-work/scripts/oracle-edit.mjs check <slug> <SNN>`, then the card's `Restores` tests (fixture: pass) or its `Adds` tests (regression: fail). Step 4 approve: write `- **Verdict:** approve`; commit the card's paths as `test(<slug>): repair fixtures for <SMM>` (fixture) or `test(<slug>): add regression cases for <SMM>` (regression), `<SMM>` = the card it serves; then set `Tests locked` to that commit and commit `docs(<slug>): relock tests after <SMM>`; then dispatch a fresh engineer for `<SMM>`. Any miss or `reject`: restore the paths to `Tests locked`, write `- **Verdict:** reject` and the reviewer's report, set `Scope: assertion`, `Next: phase review PNN`, commit, no engineer is dispatched, and end with the Continue line. `small` lane text stays.
+  - `## Dispatch` final paragraph: `Scope: fixture` becomes `Scope: fixture` or `Scope: regression`.
+  - `## Review`, acting on `Fix card:` lines: for each fix Card with `Regression:` lines, first add `## SNN - Regression cases for <SMM>` (`Kind: test-fix`, `Scope: regression`, `- **Adds:**` the lines' scenario IDs, `Acceptance tests:` their test paths), append each `Adds` ID to the phase header's `traceability:` line, add the test-fix card to the fix Card's `Depends on`, and set `Next: fixture repair SNN` before the fix Card is dispatched.
+  - `- Ladder:` the Escalation ladder does not apply to mutation fix Cards: each is dispatched once, a stop is a failed round, and no `phase-lead` runs for it.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit any other file; change `## Gate` or `## Triage`
+- **Done when:** `node --test --test-reporter=tap {regression-exclude} ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0; targets R99-14 to R99-19, Q-bounded-autonomy-retries, Q-no-courier-bounce, R147-11 to R147-13, R128-15; every locked `pull-work` test still passes
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Outcome:** `## Fixture Repair` step 4 dispatches no engineer when `<SMM>` is already `completed` (a repair Card raised by Triage); the `## Commits` Fixture Repair rows name `<SMM>` and the regression subject.
+
+## S04 - PHASE-FORMAT, `test-author`, and `test-reviewer` learn `Scope: regression`
+
+- **Kind:** build
+- **Goal:** The phase format defines `Scope: regression` and `Adds`, its Fixture Repair Check runs `oracle-edit.mjs check`, and `test-author` and `test-reviewer` carry the additive-regression rules.
+- **Depends on:** S01
+- **Tier:** junior - text edits whose markers and wording are pinned here
+- **Scenarios:**
+  - R147-14: Given `.github/skills/work-planner/references/PHASE-FORMAT.md`, when read, then the line starting `- **Scope**` contains `regression`, a line starts `- **Adds**`, and `## Fixture Repair Check` contains `oracle-edit.mjs check <slug> <SNN>`.
+  - R147-15: Given `.github/agents/test-author.agent.md`, when read, then a line starting ``- `test-fix` cards with `Scope: regression` `` contains `Adds`, `byte-identical`, and `assertion failure`.
+  - R147-16: Given `.github/agents/test-reviewer.agent.md`, when read, then it contains `Scope: regression`, and a line starting `- Regression cards:` contains `unchanged`, `only adds`, `tagged`, and `fails on the current code`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p26-s04.test.mjs`
+- **Files:** edit `.github/skills/work-planner/references/PHASE-FORMAT.md`; edit `.github/agents/test-author.agent.md`; edit `.github/agents/test-reviewer.agent.md`
+- **Patterns:** `.github/skills/work-planner/references/PHASE-FORMAT.md:31 - the Scope bullet`; `.github/skills/work-planner/references/PHASE-FORMAT.md:78 - ## Fixture Repair Check`; `.github/agents/test-author.agent.md:21 - the Scope: fixture bullet`; `.github/agents/test-reviewer.agent.md:16 - input sentence and numbered checks`
+- **Decisions:**
+  - PHASE-FORMAT `- **Scope**` bullet: add `or `regression` (adds new tagged cases and changes no existing line; applied by Fixture Repair without the user)`. Add after it: `- **Adds** (`Scope: regression` only): the new scenario IDs, comma-separated; each is added to the phase header's `traceability:` line.`
+  - PHASE-FORMAT `## Fixture Repair Check`: intro says it runs after `test-author` returns a `Scope: fixture` or `Scope: regression` edit. Replace the first two bullets with one: `node .github/skills/pull-work/scripts/oracle-edit.mjs check <slug> <SNN>` exits 0 (it checks that only this card's paths changed, that a fixture edit adds or removes no assert line, and that a regression edit removes no line and tags each new case with an `Adds` ID). Keep the third bullet for `fixture`; add: for `regression`, each `Adds` test fails on the current code with an assertion failure.
+  - `test-author.agent.md`: add after the `Scope: fixture` bullet: ``- `test-fix` cards with `Scope: regression`: add one new case per `Adds` ID, tagged with that ID, in the listed paths; keep every existing case, title, assertion, and helper byte-identical; each new case must fail on the current code with the finding's failing input as an assertion failure, not a harness error.`` In the Run list add: `test-fix` with `Scope: regression`: each new case fails as an assertion failure.
+  - `test-reviewer.agent.md`: the input sentence becomes one `test-fix` card with `Scope: fixture` or `Scope: regression`. Add after check 4: `- Regression cards: replace checks 1-3 with these: every existing line at the lock is unchanged; the change only adds; each new case is tagged with an `Adds` ID; and each new case fails on the current code for the finding's reason (run the card's test command).` Keep every existing sentence that locked `[R22-04]` and `[R33-*]` read, including the `missing` / `stop and report` / `caller` sentence.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit any other file
+- **Done when:** `node --test --test-reporter=tap {regression-exclude} ".github/tools/workflow-core/tests/acceptance/*.test.mjs" ".github/tools/workflow-check/tests/acceptance/*.test.mjs"` exits 0; targets R147-14 to R147-16; every locked test reading these three files still passes
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S05 - The locked-tests guard opens only the repair Card's paths
+
+- **Kind:** verify
+- **Goal:** Show that the unchanged guard denies an engineer's locked `Oracle` edit outside a window and, inside `fixture repair SNN`, allows only that Card's `Acceptance tests` paths.
+- **Depends on:** none
+- **Tier:** junior - verify Card; no code change is expected
+- **Scenarios:**
+  - R147-17: Given a temp repo whose `plan.md` has `- Next: P04 S09`, a `Tests locked` commit, and `` - Oracle: `tests/acceptance` `` with the locked `tests/acceptance/p04-s02.test.mjs`, when `.github/hooks/scripts/guard-locked-tests.mjs` receives an `edit` of that path, then it prints `permissionDecision` `deny` (failure).
+  - R147-18: Given `- Next: fixture repair S11` and `## S11 - Regression cases for S09` with `` - **Acceptance tests:** `tests/acceptance/p04-s09-regression.test.mjs` `` in the newest phase file, when the guard receives an `edit` of `tests/acceptance/p04-s09-regression.test.mjs`, then the decision is not `deny`; when it receives an `edit` of the locked `tests/acceptance/p04-s02.test.mjs`, then it is `deny`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p26-s05.test.mjs`
+- **Files:** none
+- **Patterns:** `.github/tools/workflow-core/tests/acceptance/p17-s02.test.mjs:338 - guard invocation payload and decision parsing`
+- **Decisions:** the guard payload is `{ toolName: 'edit', toolArgs: { path }, cwd }` on stdin; the decision is the `permissionDecision` field of stdout JSON.
+- **Do not:** edit any file
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[R147-1[78]\]" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` exits 0; targets R147-17, R147-18; 2 tests run
+- **Stop and report if:** either test fails on the current guard
+
+## S06 - Kill P26 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `876639b70c6a32021c6daf61ada7c37f570478ed`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:17:BlockStatement` - `.github/skills/pull-work/scripts/oracle-edit.mjs:17` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:18:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:18` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:96:CallExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:96` CallExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:111:BlockStatement` - `.github/skills/pull-work/scripts/oracle-edit.mjs:111` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:112:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:112` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:112:ArrayDeclaration` - `.github/skills/pull-work/scripts/oracle-edit.mjs:112` ArrayDeclaration (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:112:StringLiteral#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:112` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:112:StringLiteral#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:112` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:112:StringLiteral#4` - `.github/skills/pull-work/scripts/oracle-edit.mjs:112` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:112:ObjectLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:112` ObjectLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:113:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:113` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:114:ArithmeticOperator#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:114` ArithmeticOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:114:ArithmeticOperator` - `.github/skills/pull-work/scripts/oracle-edit.mjs:114` ArithmeticOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:115:ArrayDeclaration` - `.github/skills/pull-work/scripts/oracle-edit.mjs:115` ArrayDeclaration (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:115:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:115` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:115:StringLiteral#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:115` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:115:StringLiteral#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:115` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:119:MethodExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:119` MethodExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:119:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:119` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:119:ArrowFunction#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:119` ArrowFunction (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:119:ConditionalExpression#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:119` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:119:ConditionalExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:119` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:119:EqualityOperator` - `.github/skills/pull-work/scripts/oracle-edit.mjs:119` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:119:StringLiteral#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:119` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:120:ArrayDeclaration` - `.github/skills/pull-work/scripts/oracle-edit.mjs:120` ArrayDeclaration (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:120:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:120` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:120:StringLiteral#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:120` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:120:StringLiteral#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:120` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:120:StringLiteral#4` - `.github/skills/pull-work/scripts/oracle-edit.mjs:120` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:120:StringLiteral#5` - `.github/skills/pull-work/scripts/oracle-edit.mjs:120` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:122:BlockStatement` - `.github/skills/pull-work/scripts/oracle-edit.mjs:122` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:123:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:123` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:123:Regex` - `.github/skills/pull-work/scripts/oracle-edit.mjs:123` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:124:ConditionalExpression#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:124` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:124:ConditionalExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:124` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:124:EqualityOperator` - `.github/skills/pull-work/scripts/oracle-edit.mjs:124` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:124:UnaryOperator` - `.github/skills/pull-work/scripts/oracle-edit.mjs:124` UnaryOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:124:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:124` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:124:CallExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:124` CallExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:125:ArrowFunction` - `.github/skills/pull-work/scripts/oracle-edit.mjs:125` ArrowFunction (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:125:ObjectLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:125` ObjectLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:125:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:125` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:125:ArithmeticOperator` - `.github/skills/pull-work/scripts/oracle-edit.mjs:125` ArithmeticOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:129:BlockStatement` - `.github/skills/pull-work/scripts/oracle-edit.mjs:129` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:130:ConditionalExpression#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:130` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:130:ConditionalExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:130` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:130:EqualityOperator` - `.github/skills/pull-work/scripts/oracle-edit.mjs:130` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:130:ArrayDeclaration` - `.github/skills/pull-work/scripts/oracle-edit.mjs:130` ArrayDeclaration (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:132:ArrayDeclaration` - `.github/skills/pull-work/scripts/oracle-edit.mjs:132` ArrayDeclaration (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:133:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:133` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:133:StringLiteral#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:133` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:133:StringLiteral#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:133` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:133:StringLiteral#4` - `.github/skills/pull-work/scripts/oracle-edit.mjs:133` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:133:StringLiteral#5` - `.github/skills/pull-work/scripts/oracle-edit.mjs:133` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:133:StringLiteral#6` - `.github/skills/pull-work/scripts/oracle-edit.mjs:133` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:133:StringLiteral#7` - `.github/skills/pull-work/scripts/oracle-edit.mjs:133` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:134:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:134` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:134:StringLiteral#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:134` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:134:StringLiteral#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:134` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:136:ArrayDeclaration` - `.github/skills/pull-work/scripts/oracle-edit.mjs:136` ArrayDeclaration (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:139:BlockStatement` - `.github/skills/pull-work/scripts/oracle-edit.mjs:139` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:140:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:140` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:142:BlockStatement` - `.github/skills/pull-work/scripts/oracle-edit.mjs:142` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:143:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:143` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:143:StringLiteral#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:143` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:144:BlockStatement` - `.github/skills/pull-work/scripts/oracle-edit.mjs:144` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:145:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:145` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:147:MethodExpression#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:147` MethodExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:147:MethodExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:147` MethodExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:147:ArrowFunction` - `.github/skills/pull-work/scripts/oracle-edit.mjs:147` ArrowFunction (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:147:Regex#4` - `.github/skills/pull-work/scripts/oracle-edit.mjs:147` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:147:Regex#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:147` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:147:Regex#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:147` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:147:Regex` - `.github/skills/pull-work/scripts/oracle-edit.mjs:147` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:147:UnaryOperator` - `.github/skills/pull-work/scripts/oracle-edit.mjs:147` UnaryOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:148:ConditionalExpression#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:148` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:148:ConditionalExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:148` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:148:EqualityOperator` - `.github/skills/pull-work/scripts/oracle-edit.mjs:148` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:148:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:148` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:149:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:149` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:149:StringLiteral#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:149` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:151:ConditionalExpression#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:151` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:151:ConditionalExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:151` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:151:EqualityOperator` - `.github/skills/pull-work/scripts/oracle-edit.mjs:151` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:151:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:151` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:152:ConditionalExpression#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:152` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:152:ConditionalExpression#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:152` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:152:LogicalOperator` - `.github/skills/pull-work/scripts/oracle-edit.mjs:152` LogicalOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:152:ConditionalExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:152` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:152:EqualityOperator` - `.github/skills/pull-work/scripts/oracle-edit.mjs:152` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:152:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:152` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:152:BooleanLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:152` BooleanLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:152:ArrayDeclaration` - `.github/skills/pull-work/scripts/oracle-edit.mjs:152` ArrayDeclaration (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:152:StringLiteral#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:152` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:152:StringLiteral#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:152` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:152:BlockStatement` - `.github/skills/pull-work/scripts/oracle-edit.mjs:152` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:153:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:153` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:155:LogicalOperator` - `.github/skills/pull-work/scripts/oracle-edit.mjs:155` LogicalOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:155:OptionalChaining` - `.github/skills/pull-work/scripts/oracle-edit.mjs:155` OptionalChaining (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:155:Regex` - `.github/skills/pull-work/scripts/oracle-edit.mjs:155` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:155:Regex#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:155` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:155:Regex#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:155` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:155:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:155` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:156:ConditionalExpression#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:156` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:156:ConditionalExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:156` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:156:EqualityOperator` - `.github/skills/pull-work/scripts/oracle-edit.mjs:156` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:156:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:156` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:157:OptionalChaining` - `.github/skills/pull-work/scripts/oracle-edit.mjs:157` OptionalChaining (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:157:Regex` - `.github/skills/pull-work/scripts/oracle-edit.mjs:157` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:157:Regex#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:157` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:157:Regex#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:157` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:158:OptionalChaining` - `.github/skills/pull-work/scripts/oracle-edit.mjs:158` OptionalChaining (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:158:Regex` - `.github/skills/pull-work/scripts/oracle-edit.mjs:158` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:158:Regex#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:158` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:158:Regex#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:158` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:159:ConditionalExpression#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:159` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:159:ConditionalExpression#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:159` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:159:LogicalOperator` - `.github/skills/pull-work/scripts/oracle-edit.mjs:159` LogicalOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:159:ConditionalExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:159` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:159:EqualityOperator` - `.github/skills/pull-work/scripts/oracle-edit.mjs:159` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:159:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:159` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:159:ConditionalExpression#4` - `.github/skills/pull-work/scripts/oracle-edit.mjs:159` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:159:EqualityOperator#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:159` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:159:StringLiteral#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:159` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:160:Regex` - `.github/skills/pull-work/scripts/oracle-edit.mjs:160` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:160:Regex#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:160` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:160:Regex#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:160` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:161:OptionalChaining` - `.github/skills/pull-work/scripts/oracle-edit.mjs:161` OptionalChaining (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:161:Regex` - `.github/skills/pull-work/scripts/oracle-edit.mjs:161` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:161:Regex#6` - `.github/skills/pull-work/scripts/oracle-edit.mjs:161` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:161:Regex#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:161` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:161:Regex#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:161` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:161:Regex#5` - `.github/skills/pull-work/scripts/oracle-edit.mjs:161` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:161:Regex#4` - `.github/skills/pull-work/scripts/oracle-edit.mjs:161` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:163:ConditionalExpression#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:163` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:163:ConditionalExpression#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:163` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:163:LogicalOperator` - `.github/skills/pull-work/scripts/oracle-edit.mjs:163` LogicalOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:163:ConditionalExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:163` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:163:EqualityOperator` - `.github/skills/pull-work/scripts/oracle-edit.mjs:163` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:163:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:163` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:163:ConditionalExpression#4` - `.github/skills/pull-work/scripts/oracle-edit.mjs:163` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:163:EqualityOperator#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:163` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:163:StringLiteral#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:163` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:164:ConditionalExpression#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:164` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:164:ConditionalExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:164` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:164:EqualityOperator` - `.github/skills/pull-work/scripts/oracle-edit.mjs:164` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:165:ObjectLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:165` ObjectLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:168:BlockStatement` - `.github/skills/pull-work/scripts/oracle-edit.mjs:168` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:170:ArrayDeclaration` - `.github/skills/pull-work/scripts/oracle-edit.mjs:170` ArrayDeclaration (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:171:ArrayDeclaration` - `.github/skills/pull-work/scripts/oracle-edit.mjs:171` ArrayDeclaration (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:171:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:171` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:171:StringLiteral#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:171` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:171:StringLiteral#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:171` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:171:StringLiteral#4` - `.github/skills/pull-work/scripts/oracle-edit.mjs:171` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:171:StringLiteral#5` - `.github/skills/pull-work/scripts/oracle-edit.mjs:171` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:174:ObjectLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:174` ObjectLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:175:ConditionalExpression#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:175` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:175:ConditionalExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:175` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:175:EqualityOperator` - `.github/skills/pull-work/scripts/oracle-edit.mjs:175` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:175:ObjectLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:175` ObjectLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:175:ArrayDeclaration` - `.github/skills/pull-work/scripts/oracle-edit.mjs:175` ArrayDeclaration (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:175:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:175` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:176:ObjectLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:176` ObjectLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:176:ArrowFunction` - `.github/skills/pull-work/scripts/oracle-edit.mjs:176` ArrowFunction (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:176:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:176` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:179:BlockStatement` - `.github/skills/pull-work/scripts/oracle-edit.mjs:179` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:180:MethodExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:180` MethodExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:182:ConditionalExpression#4` - `.github/skills/pull-work/scripts/oracle-edit.mjs:182` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:182:ConditionalExpression#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:182` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:182:LogicalOperator#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:182` LogicalOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:182:ConditionalExpression#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:182` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:182:LogicalOperator` - `.github/skills/pull-work/scripts/oracle-edit.mjs:182` LogicalOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:182:ConditionalExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:182` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:182:EqualityOperator` - `.github/skills/pull-work/scripts/oracle-edit.mjs:182` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:182:ConditionalExpression#5` - `.github/skills/pull-work/scripts/oracle-edit.mjs:182` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:182:EqualityOperator#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:182` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:182:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:182` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:182:BooleanLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:182` BooleanLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:182:BlockStatement` - `.github/skills/pull-work/scripts/oracle-edit.mjs:182` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:183:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:183` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:185:BlockStatement` - `.github/skills/pull-work/scripts/oracle-edit.mjs:185` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:186:BlockStatement` - `.github/skills/pull-work/scripts/oracle-edit.mjs:186` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:188:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:188` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:188:StringLiteral#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:188` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:190:BlockStatement` - `.github/skills/pull-work/scripts/oracle-edit.mjs:190` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:191:ConditionalExpression#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:191` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:191:ConditionalExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:191` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:191:BlockStatement` - `.github/skills/pull-work/scripts/oracle-edit.mjs:191` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:192:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:192` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:194:BlockStatement` - `.github/skills/pull-work/scripts/oracle-edit.mjs:194` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:195:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:195` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:11:Regex#4` - `.github/skills/pull-work/scripts/oracle-edit.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:11:Regex` - `.github/skills/pull-work/scripts/oracle-edit.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:12:Regex` - `.github/skills/pull-work/scripts/oracle-edit.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:11:Regex#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:11:Regex#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:10:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:10` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:12:Regex#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:12:Regex#5` - `.github/skills/pull-work/scripts/oracle-edit.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:12:Regex#10` - `.github/skills/pull-work/scripts/oracle-edit.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:12:Regex#8` - `.github/skills/pull-work/scripts/oracle-edit.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:13:Regex#6` - `.github/skills/pull-work/scripts/oracle-edit.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:13:Regex#4` - `.github/skills/pull-work/scripts/oracle-edit.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:13:Regex#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:26:MethodExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:26` MethodExpression (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:23:Regex#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:23` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:26:ConditionalExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:26` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:30:Regex` - `.github/skills/pull-work/scripts/oracle-edit.mjs:30` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:39:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:39` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:39:StringLiteral#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:39` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:48:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:48` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:47:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:47` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:54:Regex#4` - `.github/skills/pull-work/scripts/oracle-edit.mjs:54` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:54:Regex#6` - `.github/skills/pull-work/scripts/oracle-edit.mjs:54` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:54:Regex` - `.github/skills/pull-work/scripts/oracle-edit.mjs:54` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:54:Regex#5` - `.github/skills/pull-work/scripts/oracle-edit.mjs:54` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:54:StringLiteral#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:54` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:56:Regex` - `.github/skills/pull-work/scripts/oracle-edit.mjs:56` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:58:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:58` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:61:AssignmentOperator` - `.github/skills/pull-work/scripts/oracle-edit.mjs:61` AssignmentOperator (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:62:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:62` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:65:AssignmentOperator` - `.github/skills/pull-work/scripts/oracle-edit.mjs:65` AssignmentOperator (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:96:ConditionalExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:96` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:101:ConditionalExpression#4` - `.github/skills/pull-work/scripts/oracle-edit.mjs:101` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:101:EqualityOperator#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:101` EqualityOperator (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:105:MethodExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:105` MethodExpression (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:179:ConditionalExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:179` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:119:ArrowFunction` - `.github/skills/pull-work/scripts/oracle-edit.mjs:119` ArrowFunction (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:120:ArrowFunction` - `.github/skills/pull-work/scripts/oracle-edit.mjs:120` ArrowFunction (survived)
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:101:EqualityOperator#2` - `<=` is only reached when `a.path !== b.path`, where it equals `<`.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:115:ArrayDeclaration` - `stdio: []` still captures stdout and stderr without echoing, and `git diff` and `ls-files` read no stdin here.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:125:StringLiteral` - `untrackedLines` is private, and `findMisses` only tests `sign === '-'`.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:143:StringLiteral#2` - the plan Buffer is only passed to `RegExp.exec`, which decodes it as the same UTF-8 string.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:155:Regex#3` - under the `m` flag, greedy `.*` already ends exactly where `$` would match.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:155:StringLiteral` - a fallback with no backticks still gives an empty Oracle list.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:164:ConditionalExpression` - the `false` mutant differs only in regression scope, which never reads `assertRe`.
+- **Verdict:** reject
+- **Claims:**
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:47:StringLiteral` - the initial oldPath is never read, because git writes a `---` header before every hunk
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:48:StringLiteral` - the initial newPath is never read, because git writes a `+++` header before every hunk
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:54:Regex#4` - dropping `^` changes nothing, because git C-quotes any path containing a double quote, so a header holding a quote also starts with one
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:54:Regex#6` - dropping `$` changes nothing, because a header that starts with a quote also ends with its closing quote once the trailing tab and CR are stripped
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:101:EqualityOperator#2` - `<` and `<=` agree here, because equal paths already took the other branch of the ternary
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:115:ArrayDeclaration` - `stdio: []` still pipes all three streams and, being set, does not echo stderr to the parent; git here reads no stdin
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:125:StringLiteral` - the only consumer, findMisses, tests `sign === '-'`, so '' and '+' behave the same, and untrackedLines is not exported
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:143:StringLiteral#2` - with encoding '' the plan is read as a Buffer, and its only uses are RegExp `exec` calls, which decode it as UTF-8
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:155:Regex#3` - greedy `(.*)` already stops at the line end under the m flag, so the trailing `$` adds no constraint
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:155:StringLiteral` - any fallback without backticks gives an empty Oracle list and the same "no Oracle line" stop
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:164:ConditionalExpression` - assertSource is undefined here only in regression scope (fixture already threw), and regression scope never reads assertRe
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/oracle-edit.mjs:47:StringLiteral`, `.github/skills/pull-work/scripts/oracle-edit.mjs:48:StringLiteral`, `.github/skills/pull-work/scripts/oracle-edit.mjs:54:Regex#4`, `.github/skills/pull-work/scripts/oracle-edit.mjs:54:Regex#6`, `.github/skills/pull-work/scripts/oracle-edit.mjs:101:EqualityOperator#2`, `.github/skills/pull-work/scripts/oracle-edit.mjs:115:ArrayDeclaration`, `.github/skills/pull-work/scripts/oracle-edit.mjs:125:StringLiteral`, `.github/skills/pull-work/scripts/oracle-edit.mjs:143:StringLiteral#2`, `.github/skills/pull-work/scripts/oracle-edit.mjs:155:Regex#3`, `.github/skills/pull-work/scripts/oracle-edit.mjs:155:StringLiteral`, `.github/skills/pull-work/scripts/oracle-edit.mjs:164:ConditionalExpression`
+- **Rerun summary:** Mutation: stryker-node-esm - 1 files, 381 killed, 11 survived, 0 no coverage, score 97.2%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 1 failed - reviewer rejected: Rejected: .github/skills/pull-work/scripts/oracle-edit.mjs:47:StringLiteral - input parseDiff('@@ -1 +0,0 @@\n-a'): path '' vs 'Stryker was here!'; Rejected: .github/skills/pull-work/scripts/oracle-edit.mjs:48:StringLiteral - input parseDiff('@@ -0,0 +1 @@\n+b'): path '' vs 'Stryker was here!'; Rejected: .github/skills/pull-work/scripts/oracle-edit.mjs:54:Regex#4 - input header +++ "b/<U+2028>\"z" (<U+2028> is the raw character): the original leaves the quotes, while the mutant matches from the inner quote and strips it and the final one. Do not assert the current garbled output; that is a production bug outside this Card's Files.; Rejected: .github/skills/pull-work/scripts/oracle-edit.mjs:54:Regex#6 - input header +++ "b/\"<U+2028>": the original leaves the quotes, while the mutant strips the first quote and the inner one. Do not assert the current garbled output; that is a production bug outside this Card's Files.; Critique: tests/unit/oracle-edit.test.mjs:155 - expects t/say \"x\", which pins git C-escapes staying undecoded in the path. The spec does not require this. Keep the a\rb and CRLF checks, and use a quoted header without escapes.; Critique: tests/unit/oracle-edit-cli.test.mjs:209 - pins the exact stderr text "no assert line in the phase header", which nothing requires. Assert exit 1, empty stdout and no pass line, or match loosely.
+
+## S07 - Kill P26 mutation survivors, round 2
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 2 of 3
+- **Round base:** `89426face7a6577fe382402012a359730ea4fcca`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:47:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:47` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:48:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:48` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:54:Regex#4` - `.github/skills/pull-work/scripts/oracle-edit.mjs:54` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:54:Regex#6` - `.github/skills/pull-work/scripts/oracle-edit.mjs:54` Regex (survived)
+- **Critique:**
+  - Rejected: .github/skills/pull-work/scripts/oracle-edit.mjs:47:StringLiteral - input parseDiff('@@ -1 +0,0 @@\n-a'): path '' vs 'Stryker was here!'
+  - Rejected: .github/skills/pull-work/scripts/oracle-edit.mjs:48:StringLiteral - input parseDiff('@@ -0,0 +1 @@\n+b'): path '' vs 'Stryker was here!'
+  - Rejected: .github/skills/pull-work/scripts/oracle-edit.mjs:54:Regex#4 - input header +++ "b/<U+2028>\"z" (<U+2028> is the raw character): the original leaves the quotes, while the mutant matches from the inner quote and strips it and the final one. Do not assert the current garbled output; that is a production bug outside this Card's Files.
+  - Rejected: .github/skills/pull-work/scripts/oracle-edit.mjs:54:Regex#6 - input header +++ "b/\"<U+2028>": the original leaves the quotes, while the mutant strips the first quote and the inner one. Do not assert the current garbled output; that is a production bug outside this Card's Files.
+  - Critique: tests/unit/oracle-edit.test.mjs:155 - expects t/say \"x\", which pins git C-escapes staying undecoded in the path. The spec does not require this. Keep the a\rb and CRLF checks, and use a quoted header without escapes.
+  - Critique: tests/unit/oracle-edit-cli.test.mjs:209 - pins the exact stderr text "no assert line in the phase header", which nothing requires. Assert exit 1, empty stdout and no pass line, or match loosely.
+- **Confirmed equivalents:** none
+- **Verdict:** approve
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/oracle-edit.mjs:101:EqualityOperator#2`, `.github/skills/pull-work/scripts/oracle-edit.mjs:115:ArrayDeclaration`, `.github/skills/pull-work/scripts/oracle-edit.mjs:125:StringLiteral`, `.github/skills/pull-work/scripts/oracle-edit.mjs:143:StringLiteral#2`, `.github/skills/pull-work/scripts/oracle-edit.mjs:155:Regex#3`, `.github/skills/pull-work/scripts/oracle-edit.mjs:155:StringLiteral`, `.github/skills/pull-work/scripts/oracle-edit.mjs:164:ConditionalExpression`
+- **Rerun summary:** Mutation: stryker-node-esm - 1 files, 385 killed, 7 survived, 0 no coverage, score 98.2%
+- **Rerun log:** `reports/mutation/stryker.log`
+
+## S08 - Review round 1 fix: suite checks demand passes from scenarios that must still fail
+
+- **Kind:** fix
+- **Goal:** A fixture repair raised by a `senior` stop, and a regression edit, can pass their checks while the served Card is still unbuilt.
+- **Depends on:** none
+- **Tier:** senior - changes the pass rule across three files
+- **Restores:** review - M1: a fixture repair from a `senior` stop can never pass, because `<SMM>` is reverted yet its `Restores` scenarios must pass before any engineer builds `<SMM>`
+- **Restores:** review - M2: suite checks exclude only IDs owned by unfinished Cards; a regression Card's `Adds` IDs are owned by none, so new cases that fail as required break the checks, including another fix Card's `Done when`
+- **Pre-fix:** 471b550
+- **Files:** edit `.github/skills/pull-work/SKILL.md`; edit `.github/skills/work-planner/references/PHASE-FORMAT.md`; edit `.github/agents/test-author.agent.md`
+- **Patterns:** `.github/skills/pull-work/SKILL.md:98 - Fixture Repair step 2`; `.github/skills/work-planner/references/PHASE-FORMAT.md:63 - ## Materializing Done When and ## Fixture Repair Check`
+- **Decisions:**
+  - `<SMM>` is the Card the repair or regression Card serves. The `Restores` tests must pass only when `<SMM>` is `completed`. While `<SMM>` is not `completed`, its scenarios are excluded like those of any unfinished Card. State this in `## Fixture Repair` step 2 and in the PHASE-FORMAT `## Fixture Repair Check` suite bullet, which applies to `Scope: fixture`.
+  - A regression Card's `Adds` IDs count as owned by the Card it serves until that Card is `completed`. State this in PHASE-FORMAT `## Materializing Done When`; the Card being dispatched still runs its own.
+  - The review fix Card's full-suite `Done when` in `## Review` carries `{regression-exclude}`.
+  - In `test-author.agent.md`, the rule that repaired tests must pass applies only when the served Card is `completed`.
+  - Keep every marker that a locked test reads.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit any other file
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S09 - Review round 1 fix: regression Card contract not carried to every reader
+
+- **Kind:** fix
+- **Goal:** The regression Card carries the finding and its failing input, and the `Next` definition names both repair scopes.
+- **Depends on:** S08
+- **Tier:** junior - two pinned text edits
+- **Restores:** review - M3: the regression Card drops the finding and `<failing input>` of `phase-lead`'s `Regression:` line, so `test-author` cannot write the case and `test-reviewer` cannot check its reason
+- **Restores:** review - M6: PLAN-FORMAT still says `fixture repair SNN` means a `Scope: fixture` Card
+- **Pre-fix:** 471b550
+- **Files:** edit `.github/skills/pull-work/SKILL.md`; edit `.github/skills/work-planner/references/PLAN-FORMAT.md`
+- **Patterns:** `.github/skills/pull-work/SKILL.md:158 - the Regression cases sub-bullet`; `.github/skills/work-planner/references/PLAN-FORMAT.md:44 - the Next definition`
+- **Decisions:**
+  - The `## SNN - Regression cases for <SMM>` Card also gets a `- **Goal:**` line holding the merged finding and each `Regression:` line's failing input.
+  - PLAN-FORMAT's `fixture repair SNN` definition names a Card with `Scope: fixture` or `Scope: regression`.
+  - Keep every marker that a locked test reads.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit any other file
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S10 - Review round 1 fix: Fixture Repair roles contradict the allowed harness repair
+
+- **Kind:** fix
+- **Goal:** `test-author` can make, and `test-reviewer` can approve, the harness-environment repair that the spec allows, in both lanes.
+- **Depends on:** S09
+- **Tier:** junior - pinned text edits
+- **Restores:** review - M4: `test-author` and `test-reviewer` forbid editing a shared support file, but spec R147 allows a harness-environment repair there and `oracle-edit.mjs` passes it
+- **Restores:** review - M7: in the `small` lane the session writes the repair itself, but spec R147 says the `small` lane follows the same four roles
+- **Pre-fix:** 471b550
+- **Files:** edit `.github/agents/test-author.agent.md`; edit `.github/agents/test-reviewer.agent.md`; edit `.github/skills/pull-work/SKILL.md`
+- **Patterns:** `.github/agents/test-author.agent.md:21 - the Scope: fixture bullet and the stop-and-report rule below it`; `.github/agents/test-reviewer.agent.md:23 - check 4`; `.github/skills/pull-work/SKILL.md:102 - the small lane sentence`
+- **Decisions:**
+  - `Scope: fixture` allows fixture setup or harness-environment changes only: environment variables, spawn options, temp folders, working folder. This includes a shared support file that the Card's `Acceptance tests` name.
+  - `test-author` does not stop and report for that repair.
+  - `test-reviewer` check 4 accepts a shared support file change when it alters only the harness environment.
+  - In the `small` lane, `test-author` writes the edit and `test-reviewer` diffs it against `HEAD`; there is no lock to diff or move. This replaces the S03 Decision that kept the `small` lane text, because spec R147 governs.
+  - Keep every sentence and marker that a locked test reads.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit any other file
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S11 - Review round 1 fix: oracle-edit misparses some git diff output
+
+- **Kind:** fix
+- **Goal:** `oracle-edit.mjs check` reads the same line numbers and paths whatever the user's git config or the file name.
+- **Depends on:** none
+- **Tier:** junior - two small parser changes with pinned behavior
+- **Restores:** review - M5: `diff.interHunkContext` merges `-U0` hunks, so a valid additive regression edit is rejected as `locked line removed or changed`
+- **Restores:** review - M8: the quoted-header regex does not match U+2028, so the quotes stay and the path is garbled
+- **Pre-fix:** 471b550
+- **Files:** edit `.github/skills/pull-work/scripts/oracle-edit.mjs`; edit `tests/unit/oracle-edit.test.mjs`; edit `tests/unit/oracle-edit-cli.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/oracle-edit.mjs:133 - cardLines diff flags`; `.github/skills/pull-work/scripts/oracle-edit.mjs:54 - headerPath quote strip`; `tests/unit/oracle-edit-cli.test.mjs:1 - temp git repo harness`
+- **Decisions:**
+  - Add `--inter-hunk-context=0` to the `cardLines` diff flags.
+  - Strip header quotes with a match that spans every character, `/^"([\s\S]*)"$/`, then decode git's C-style escapes inside a quoted header only: `\\`, `\"`, `\a`, `\b`, `\f`, `\n`, `\r`, `\t`, `\v`, and three-digit octal `\ooo` as one character. An unquoted header is unchanged.
+  - Unit cases: in a temp repo with local `diff.interHunkContext` 1, an edit that only adds tagged cases on two nearby lines passes; `parseDiff` on a quoted header holding U+2028 and a `\t` escape returns the decoded path.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit any other file; add dependencies
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S12 - Kill P26 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `c1f19a9c2de757d799f7cee4109eb73ac0dced67`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:82:StringLiteral#4` - `.github/skills/pull-work/scripts/oracle-edit.mjs:82` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:82:StringLiteral#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:82` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:82:StringLiteral#6` - `.github/skills/pull-work/scripts/oracle-edit.mjs:82` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:82:StringLiteral#7` - `.github/skills/pull-work/scripts/oracle-edit.mjs:82` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:82:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:82` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:82:StringLiteral#5` - `.github/skills/pull-work/scripts/oracle-edit.mjs:82` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:82:StringLiteral#9` - `.github/skills/pull-work/scripts/oracle-edit.mjs:82` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:88:Regex#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:88` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:88:Regex#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:88` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:86:Regex` - `.github/skills/pull-work/scripts/oracle-edit.mjs:86` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:89:ConditionalExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:89` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:86:Regex#4` - `.github/skills/pull-work/scripts/oracle-edit.mjs:86` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:111:EqualityOperator#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:111` EqualityOperator (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:125:ArrayDeclaration` - `.github/skills/pull-work/scripts/oracle-edit.mjs:125` ArrayDeclaration (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:135:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:135` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:153:StringLiteral#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:153` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:165:Regex#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:165` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:165:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:165` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:174:ConditionalExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:174` ConditionalExpression (survived)
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:111:EqualityOperator#2` - `<=` differs from `<` only for equal paths, and the earlier `a.path === b.path` branch takes that case.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:125:ArrayDeclaration` - `[]` pipes all three streams and does not inherit stderr; `git diff` and `ls-files` read no stdin here.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:135:StringLiteral` - untracked lines reach only `findMisses`, which reads `sign` solely as a compare with `-`.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:153:StringLiteral#2` - an empty encoding returns a Buffer, and the regex `exec` calls convert it to the same UTF-8 string.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:165:Regex#3` - the mutant only drops `$`; greedy `.*` under `m` always stops where `$` already holds.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:165:StringLiteral` - neither fallback has backticks, so both give an empty list and the same stop.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:174:ConditionalExpression` - `new RegExp(undefined)` can occur only in regression scope, which never reads `assertRe`.
+- **Verdict:** approve
+- **Claims:**
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:111:EqualityOperator#2` - `<=` differs from `<` only when the paths are equal, and the `a.path === b.path` branch already handles that case.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:125:ArrayDeclaration` - an empty `stdio` array still pipes stdout and stderr without inheriting stderr, and the only change is a piped, closed stdin that git diff and ls-files never read.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:135:StringLiteral` - the sign of an untracked line is only ever compared with `'-'`, so any other value behaves like `'+'`.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:153:StringLiteral#2` - an empty encoding returns a Buffer, which the later regex `exec` calls convert to the same UTF-8 string.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:165:Regex#3` - greedy `.*` under the `m` flag already stops at the end of the line, so the `$` anchor changes nothing.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:165:StringLiteral` - the fallback text holds no backticks, so `backticked` returns the same empty list and the same "no Oracle line" stop follows.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:174:ConditionalExpression` - an undefined assert source is rejected earlier for fixture scope, and `assertRe` is never read in regression scope.
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/oracle-edit.mjs:111:EqualityOperator#2`, `.github/skills/pull-work/scripts/oracle-edit.mjs:125:ArrayDeclaration`, `.github/skills/pull-work/scripts/oracle-edit.mjs:135:StringLiteral`, `.github/skills/pull-work/scripts/oracle-edit.mjs:153:StringLiteral#2`, `.github/skills/pull-work/scripts/oracle-edit.mjs:165:Regex#3`, `.github/skills/pull-work/scripts/oracle-edit.mjs:165:StringLiteral`, `.github/skills/pull-work/scripts/oracle-edit.mjs:174:ConditionalExpression`
+- **Rerun summary:** Mutation: stryker-node-esm - 1 files, 409 killed, 7 survived, 0 no coverage, score 98.3%
+- **Rerun log:** `reports/mutation/stryker.log`
+
+## S13 - Review round 2 fix: Adds ownership is scoped to one exclusion only
+
+- **Kind:** fix
+- **Goal:** Every check that excludes scenarios of unfinished Cards also excludes a regression Card's `Adds` IDs while the served Card is unfinished.
+- **Depends on:** none
+- **Tier:** junior - one rule made general
+- **Restores:** review - M1: a fixture repair's suite check still runs locked `Adds` cases that are meant to fail, because the `Adds` ownership rule applies only in `## Materializing Done When`
+- **Pre-fix:** 30169df
+- **Files:** edit `.github/skills/work-planner/references/PHASE-FORMAT.md`
+- **Patterns:** `.github/skills/work-planner/references/PHASE-FORMAT.md:63 - ## Materializing Done When, ## Fixture Repair Check, and ## Rules`
+- **Decisions:**
+  - Make the rule general: wherever a check excludes scenarios owned by Cards that are not `completed` (`## Materializing Done When` and the `## Fixture Repair Check` `fixture` suite bullet), a `Scope: regression` Card's `Adds` IDs count as owned by the Card it serves until that Card is `completed`. The Card being dispatched still runs its own.
+  - Keep `oracle-edit.mjs check <slug> <SNN>` in `## Fixture Repair Check`, and every other marker that a locked test reads.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit any other file
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S14 - Review round 2 fix: harness repair is not carried into every fixture-scope rule
+
+- **Kind:** fix
+- **Goal:** Every definition and rule that describes `Scope: fixture` allows the harness-environment repair.
+- **Depends on:** S13
+- **Tier:** junior - three pinned text edits
+- **Restores:** review - M2: PHASE-FORMAT still defines `fixture` as "only fixture setup changes", which contradicts spec R147 and the roles fixed in round 1
+- **Pre-fix:** 30169df
+- **Files:** edit `.github/skills/work-planner/references/PHASE-FORMAT.md`; edit `.github/agents/test-author.agent.md`
+- **Patterns:** `.github/skills/work-planner/references/PHASE-FORMAT.md:31 - the Scope bullet`; `.github/agents/test-author.agent.md:21 - the harness-environment wording to mirror at lines 28 and 40`
+- **Decisions:**
+  - The PHASE-FORMAT `- **Scope**` bullet defines `fixture` as only fixture setup or harness-environment changes (environment variables, spawn options, temp folders, working folder), with every expectation the same. The line still starts `- **Scope**` and still contains `regression`.
+  - `test-author.agent.md` line 28 ("If the harness itself needs changes, stop and report") excepts the `Scope: fixture` harness-environment repair.
+  - `test-author.agent.md` line 40, the `Scope: fixture` report line, also asks for the harness-environment change made and why, for a harness repair.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit any other file
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S15 - Kill P26 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `f8452414dfdf0719e39bd22a2017cb46af291dcb`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:111:EqualityOperator#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:111` EqualityOperator (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:125:ArrayDeclaration` - `.github/skills/pull-work/scripts/oracle-edit.mjs:125` ArrayDeclaration (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:135:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:135` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:153:StringLiteral#2` - `.github/skills/pull-work/scripts/oracle-edit.mjs:153` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:165:Regex#3` - `.github/skills/pull-work/scripts/oracle-edit.mjs:165` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:165:StringLiteral` - `.github/skills/pull-work/scripts/oracle-edit.mjs:165` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:174:ConditionalExpression` - `.github/skills/pull-work/scripts/oracle-edit.mjs:174` ConditionalExpression (survived)
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:111:EqualityOperator#2` - reached only after the paths are unequal, where it matches the original.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:125:ArrayDeclaration` - an empty stdio array gives identical stdout and error text, and these git calls take no input.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:135:StringLiteral` - untracked lines go only to findMisses, which reads sign only as a compare with a minus.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:153:StringLiteral#2` - the plan is used only by exec calls, which read the Buffer as the same text.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:165:Regex#3` - under the m flag, greedy matching stops only where the end anchor already holds.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:165:StringLiteral` - neither fallback contains a backtick, so both give the same stop.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:174:ConditionalExpression` - new RegExp(undefined) does not throw, and regression scope never reads assertRe.
+- **Verdict:** approve
+- **Claims:**
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:111:EqualityOperator#2` - `a.path <= b.path` differs from `<` only for equal paths, and the earlier `a.path === b.path` branch already takes that case.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:125:ArrayDeclaration` - `stdio: []` still pipes all three streams and does not inherit stderr; the only change is a piped, closed stdin that `git diff` and `ls-files` never read here.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:135:StringLiteral` - an untracked line sign reaches only `findMisses`, which only compares it with `-`.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:153:StringLiteral#2` - an empty encoding returns a Buffer, and `plan` is used only by regex `exec` calls, which convert it to the same UTF-8 string.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:165:Regex#3` - the mutant only drops `$`; greedy `.*` under the `m` flag always stops at a line end or end of input, where `$` already holds.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:165:StringLiteral` - neither fallback holds backticks, so `backticked` returns the same empty list and the same stop follows.
+  - `.github/skills/pull-work/scripts/oracle-edit.mjs:174:ConditionalExpression` - the `false` mutant matters only when `assertSource` is undefined, which fixture scope already rejects, and regression scope never reads `assertRe`.
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/oracle-edit.mjs:111:EqualityOperator#2`, `.github/skills/pull-work/scripts/oracle-edit.mjs:125:ArrayDeclaration`, `.github/skills/pull-work/scripts/oracle-edit.mjs:135:StringLiteral`, `.github/skills/pull-work/scripts/oracle-edit.mjs:153:StringLiteral#2`, `.github/skills/pull-work/scripts/oracle-edit.mjs:165:Regex#3`, `.github/skills/pull-work/scripts/oracle-edit.mjs:165:StringLiteral`, `.github/skills/pull-work/scripts/oracle-edit.mjs:174:ConditionalExpression`
+- **Rerun summary:** Mutation: stryker-node-esm - 1 files, 409 killed, 7 survived, 0 no coverage, score 98.3%
+- **Rerun log:** `reports/mutation/stryker.log`

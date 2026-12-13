@@ -47,8 +47,8 @@ Commit at every execution transition, without asking: a passing gate or a comple
 | slice completed | the card's `Files` | `feat(<slug>): <slice name>`; `fix` for `fix` cards |
 | mutation survivors killed (Mutation Fix Rounds exit 0) | the changed unit suites | `test(<slug>): kill PNN mutation survivors` |
 | mutation fixes blocked (Mutation Fix Rounds exit 5) | none | `docs(<slug>): block SNN mutation fixes` |
-| Fixture Repair passed | the card's `Acceptance tests` (without `plan.md`) | `test(<slug>): repair fixtures for SNN` |
-| then | none; `plan.md` records that commit as `Tests locked` | `docs(<slug>): relock tests after SNN` |
+| Fixture Repair passed | the card's `Acceptance tests` (without `plan.md`) | `test(<slug>): repair fixtures for <SMM>`, or `test(<slug>): add regression cases for <SMM>` for `Scope: regression` |
+| then | none; `plan.md` records that commit as `Tests locked` | `docs(<slug>): relock tests after <SMM>` |
 | Fixture Repair failed, gate or review routed to triage, slice blocked, phase completed | none | `docs(<slug>): <what changed>` |
 | Tracked Doc refresh (before Branch Landing) | matched Tracked Docs | `docs(<slug>): refresh tracked docs` (or `docs: refresh tracked docs` for 2+ Products) |
 | Branch Landing approved (made by `land.mjs`) | none | `feat(<slug>): land PNN` |
@@ -73,28 +73,33 @@ One card at a time per implementer; never fold several cards into one pass. For 
 6. For a passing `junior` or `senior` card, run `node .github/skills/pull-work/scripts/fixture-leak.mjs --spec <spec> --phase <phase file> --card <SNN> --tests <card's Acceptance tests> --src <card's Files>`. Exit 1 prints its hits in the Brief and sets no `Review` line; the slice still completes.
 7. Set the slice `completed`, recompute `Next`, and commit.
 
-When a `Scope: fixture` card is `planned`, set `Next: fixture repair SNN` for the lowest such card before dispatching slices that wait on it. When nothing is `ready` or `in progress` and other `planned` cards remain, set `Next: phase review PNN`. When every slice is `completed`, set the phase `gating` and `Next: gate PNN`.
+When a `Scope: fixture` or `Scope: regression` card is `planned`, set `Next: fixture repair SNN` for the lowest such card before dispatching slices that wait on it. When nothing is `ready` or `in progress` and other `planned` cards remain, set `Next: phase review PNN`. When every slice is `completed`, set the phase `gating` and `Next: gate PNN`.
 
 ## Escalation
 
 A stop is an agent stop, a failed check in Dispatch step 5, or an out-of-`Files` edit. An Oracle change counts as a stop.
 
 - Junior stop: run `node .github/skills/pull-work/scripts/card-check.mjs <slug> <SNN> --revert`, then dispatch the card once to `senior-engineer` with `junior-engineer`'s stop report. The `Tier` line stays; the brief names the escalation. A pass completes the slice normally.
-- Senior stop (a `senior` card, or an escalated card's `senior-engineer` dispatch): do a read-only once-over of the card, the stop reports, and `git diff`, editing no product file; run `card-check.mjs <slug> <SNN> --revert`; write `- **Diagnosis:**` on the card; set it `blocked` and `Next: blocked SNN`; commit; end with `Continue: run /work-planner <slug> in a fresh Conversation.`
-- Main stop: run `card-check.mjs <slug> <SNN> --revert` and follow the Senior stop path with no agent dispatch.
-- Outside cause: when the cause is a missing tool, network, credential, or permission, or an Escalate Only item, the brief names the cause and what the Developer must do; an Escalate Only item asks its one question. The card still ends `blocked` with the tree clean.
-- Limit: no card is dispatched more than twice in one run, a stop never reverts another card's `Files`, and this session never implements a `junior` or `senior` card's code.
+- Senior stop (a `senior` card, or an escalated card's `senior-engineer` dispatch): keep the stop report, check output, and `git diff` of the card in this session (a read-only once-over, editing no product file); run `card-check.mjs <slug> <SNN> --revert`; then follow `- Outside cause:`, `- Stall:`, or `- Phase Lead:`. The blocked path: write `- **Diagnosis:**` on the card (what stopped, each attempt with its `Phase Lead` outcome, the cause), set it `blocked` and `Next: blocked SNN`, commit `plan.md` and the phase file as `docs(<slug>): block SNN`, and end with `Continue: run /work-planner <slug> in a fresh Conversation.`
+- Phase Lead: dispatch `phase-lead` once for that stop with the card, every stop report so far, the check output, the kept diff, the spec path, and `.workflow/language.md`; act on its one `Outcome:` line. This session asks no question and makes no `/work-planner` redirect for a `retry` or `fixture repair`.
+- Retry: write each `Files add:` path to the card's `Files` and each `Decisions add:` fact to its `Decisions`, add `- **Retry <i>:** <diagnosis>` (`<i>` = 1 or 2), commit `plan.md` and the phase file as `docs(<slug>): retry SNN`, and dispatch a fresh `senior-engineer` (a new context, never the failed one) with the card and the guidance.
+- Fixture repair: add `## SNN - Repair fixtures for <SMM>` (`Kind: test-fix`, `Scope: fixture`, `Restores:` `<SMM>`'s scenario IDs, `Acceptance tests:` the outcome's test paths, `Goal:` the outcome's what and why), add it to `<SMM>`'s `Depends on`, set `Next: fixture repair SNN`, commit `docs(<slug>): plan fixture repair SNN`, and run Fixture Repair. Its approve path dispatches a fresh `senior-engineer` for `<SMM>`, which counts as a retry.
+- Stop outcome: on `spec-gap`, `weakened-assertion`, or `adr-candidate` there is no retry; take the blocked path (`- Senior stop`), naming the trigger. A `spec-gap` also prints `/behavior-spec <slug> — <observable gap>`.
+- Stall: a stop on the third `senior-engineer` dispatch of a card in this run reverts as above, dispatches no `phase-lead`, takes the blocked path, and prints `Stall: SNN stopped after 2 senior retries - <cause>`.
+- Main stop: run `card-check.mjs <slug> <SNN> --revert` and take the blocked path, with no agent dispatch.
+- Outside cause: when the cause is a missing tool, network, credential, or permission, or an Escalate Only item, the brief names the cause and what the Developer must do; an Escalate Only item asks its one question. The card still ends `blocked` with the tree clean, with no `phase-lead` dispatch and no retry.
+- Limit: at most 2 fresh `senior-engineer` retries per card per run, so a `senior` card gets at most 3 `senior-engineer` dispatches and `phase-lead` runs at most twice for it (an escalated `junior` card: 1 `junior-engineer` and 3 `senior-engineer` dispatches). A stop never reverts another card's `Files`, and this session never implements a `junior` or `senior` card's code.
 
 ## Fixture Repair (`Next: fixture repair SNN`)
 
-This step repairs a fixture and never changes what a test expects. It does not involve the user.
+This step runs `Scope: fixture` and `Scope: regression` cards without the user and never changes what a locked test expects.
 
 1. Restore the card's `Acceptance tests` paths to `Tests locked`, then dispatch `test-author` with the card, the `Harness` lines, the spec path, and `.workflow/language.md`.
-2. Run the Fixture Repair Check (PHASE-FORMAT).
+2. Run `node .github/skills/pull-work/scripts/oracle-edit.mjs check <slug> <SNN>`, then the card's `Restores` tests (`Scope: fixture`) or its `Adds` tests (`Scope: regression`: they fail), as the Fixture Repair Check (PHASE-FORMAT) states. `<SMM>` is the card this card serves. The `Restores` tests must pass only when `<SMM>` is `completed`; while `<SMM>` is not `completed`, its scenarios are excluded like those of any unfinished card.
 3. Dispatch `test-reviewer` with the card, the spec path, `.workflow/language.md`, and the `Tests locked` ref.
-4. If both pass, commit the card's paths, then set `Tests locked` to that commit, the card `completed`, the slices it unblocks `ready`, recompute `Next` (the next pending `Scope: fixture` card first), and commit. If either fails, restore the paths to `Tests locked`, set the card's `Scope` to `assertion`, put the reviewer's report on the card, set `Next: phase review PNN`, and commit.
+4. If both pass, write `- **Verdict:** approve` on the card; commit the card's paths as `test(<slug>): repair fixtures for <SMM>` (`Scope: fixture`) or `test(<slug>): add regression cases for <SMM>` (`Scope: regression`), where `<SMM>` is the card it serves; then set `Tests locked` to that commit, the card `completed`, the slices it unblocks `ready`, recompute `Next` (the next pending `Scope: fixture` or `Scope: regression` card first), and commit `docs(<slug>): relock tests after <SMM>`; then dispatch a fresh engineer for `<SMM>`, unless `<SMM>` is already `completed`. On any miss or `reject`, restore the paths to `Tests locked`, write `- **Verdict:** reject` and the reviewer's report on the card, set its `Scope: assertion` and `Next: phase review PNN`, and commit; no engineer is dispatched; end with `Continue: run /work-planner <slug> in a fresh Conversation.`
 
-`small` lane: you write the repair, there is no lock to diff or move, and `test-reviewer` reviews the change against `HEAD`.
+`small` lane: `test-author` writes the repair, there is no lock to diff or move, and `test-reviewer` diffs the change against `HEAD`.
 
 ## Gate (`Next: gate PNN`)
 
@@ -119,7 +124,7 @@ Runs only when Gate step 4 exits 2. Run `node .github/skills/pull-work/scripts/m
 - Exit 4: dispatch `mutation-reviewer` once with the Card, `git diff HEAD` plus new files under the Card's `Files`, and the spec path. Then run `node .github/skills/pull-work/scripts/mutation-round.mjs verdict <slug> <PNN> approve|reject`, passing one `--confirmed "<id>=<reason>"` per `Confirmed:` line (`Confirmed: <id> - <reason>`) and each `Critique:` or `Rejected:` line as `--critique`.
 - Exit 5: commit `plan.md` and the phase file as `docs(<slug>): block SNN mutation fixes`, and end the Brief with the printed lines.
 - Exit 6: ask the Developer one question listing the printed `Equivalent:` lines, with `approve` and `decline` (with no Developer to answer, `decline`), then run `node .github/skills/pull-work/scripts/mutation-round.mjs cap <slug> <PNN> approve|decline`.
-- Ladder: the Escalation ladder does not apply to mutation fix Cards; each is dispatched once.
+- Ladder: the Escalation ladder does not apply to mutation fix Cards: each is dispatched once, a stop is a failed round, and no `phase-lead` runs for it.
 
 ## Review (`Next: review PNN`)
 
@@ -149,7 +154,8 @@ Act on its output:
 - Stop: on any `Stop:` line (triggers `spec-gap`, `weakened-assertion`, `adr-candidate`), add `## SNN - Review stopped: <trigger>` with `Kind: fix` and a `- **Diagnosis:**` naming the trigger, its finding, and every `Merged:` line; set it `blocked`, set `Next: blocked SNN`, commit `docs(<slug>): block SNN`, and print `Review stopped: <trigger> - <finding>`. A `spec-gap` also prints `/behavior-spec <slug> — <observable gap>`. End with `Continue: run /work-planner <slug> in a fresh Conversation.`
 - With no `Fix card:` line (and no `Stop:`), `Review` completes (last paragraph).
 - Otherwise run `node .github/skills/pull-work/scripts/review-round.mjs open <slug> <PNN> <n>`, where `<n>` is the count of `Confirmed:` lines:
-  - Exit 0: write one `fix` Card per `Fix card:` line, titled `## SNN - Review round <r> fix: <defect class>`, with `Kind: fix`, the `Tier` from the line, `Restores: review - <merged finding>`, `- **Pre-fix:** <sha>`, `Files` from the line, the full suite as `Done when`, and the `Oracle` under `Do not`. Set the `Phase` `in progress` and `Next` to the first new Card, commit `docs(<slug>): plan PNN review round <r>`, and dispatch per `## Dispatch` with no question and no `/work-planner` redirect.
+  - Exit 0: write one `fix` Card per `Fix card:` line, titled `## SNN - Review round <r> fix: <defect class>`, with `Kind: fix`, the `Tier` from the line, `Restores: review - <merged finding>`, `- **Pre-fix:** <sha>`, `Files` from the line, the full suite carrying `{regression-exclude}` as `Done when`, and the `Oracle` under `Do not`. Set the `Phase` `in progress` and `Next` to the first new Card, commit `docs(<slug>): plan PNN review round <r>`, and dispatch per `## Dispatch` with no question and no `/work-planner` redirect.
+    - Regression cases: for each fix Card with `Regression:` lines, first add `## SNN - Regression cases for <SMM>` (`<SMM>` = that fix Card; `Kind: test-fix`, `Scope: regression`, `- **Adds:**` the lines' scenario IDs, `Acceptance tests:` their test paths, `- **Goal:**` the merged finding and each `Regression:` line's failing input), append each `Adds` ID to the phase header's `traceability:` line, add the test-fix card to the fix Card's `Depends on`, and set `Next: fixture repair SNN` before the fix Card is dispatched.
   - Exit 5 (exit 5 means the round cap is reached): add `## SNN - Review stalled after 5 fix rounds` (`blocked`, `- **Diagnosis:**` lists every remaining finding), set `Next: blocked SNN`, commit `docs(<slug>): block SNN`, print the script's `Stall: review did not converge after 5 fix rounds` line then one line per finding, and end with the `/work-planner` Continue line.
 
 After a round's Cards pass `Gate`, `Next: review PNN` re-enters `## Review` at step 1; a `Gate` failure goes to Triage as now. `/pull-work` never parks any `code-review` finding in `## Carry-forward`.

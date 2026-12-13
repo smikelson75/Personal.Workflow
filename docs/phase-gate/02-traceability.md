@@ -31,7 +31,7 @@ flowchart TD
 
 Key mechanics:
 
-- **Ownership is single and explicit.** Each scenario has exactly one owning `build` Card; `fix` and `test-fix` Cards reference scenarios through `Restores` and never own them. That makes "which Card must answer for this missing scenario" a lookup, not a judgment call.
+- **Ownership is single and explicit.** Each scenario has exactly one owning `build` Card; `fix` and `test-fix` Cards reference scenarios through `Restores` and never own them. A `Scope: regression` Card instead lists new scenario IDs under `Adds`, which are appended to the phase header's `traceability:` line, so this step traces them too. Ownership makes "which Card must answer for this missing scenario" a lookup, not a judgment call.
 - **Tags make the link machine-checkable.** The Harness `tag` rule (scenario ID in the test title) is what lets a script — not a model — assert the scenario→test link. `trace.mjs` exits non-zero when an ID has no passing test *or* when a test outside the expected set fails.
 - **Same exclusions as the suite.** `trace.mjs --phase-file <phase> --skip-pattern` derives the suite's skip pattern from `Known failures`, so steps 1 and 2 agree on exactly which tests are out of scope.
 - **Two failure shapes, two Triage rows.** An owned ID whose test *exists but fails* becomes a `fix` Card; an owned ID whose test is *missing* goes back to planning as a Revise (see [Triage](./06-triage.md)).

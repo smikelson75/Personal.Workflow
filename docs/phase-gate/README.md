@@ -79,7 +79,7 @@ The formats are defined in [PHASE-FORMAT.md](../../.github/skills/work-planner/r
 | [mutation-run.mjs](../../.github/skills/pull-work/scripts/mutation-run.mjs) + mutation Language Add-on (e.g. [stryker-dotnet](../../language-addons/csharp/stryker-dotnet/SKILL.md)) | Deterministic script + add-on skill | Mutation step: the script runs the add-on named in `mutation.workflow.json` and acts on its exit code; the add-on holds the tool-specific gate script and setup |
 | `code-review` agent ([agents README](../../.github/agents/README.md)) | Subagent | Post-gate review of every code Phase, run three times in one parallel batch (one per Review Lens); returns only high-confidence defects with a failing input or proof |
 | `phase-lead` agent ([agents README](../../.github/agents/README.md)) | Subagent | Settles one Review round's findings: merges, runs the proof ladder, sweeps sibling copies, and returns fix Cards or one stop trigger; paired with [review-round.mjs](../../.github/skills/pull-work/scripts/review-round.mjs), which counts rounds from the phase file |
-| `test-author` / `test-reviewer` agents | Subagents | Fixture Repair pipeline when Triage files a `Scope: fixture` Card |
+| `test-author` / `test-reviewer` agents | Subagents | Fixture Repair pipeline for `Scope: fixture` and `Scope: regression` Cards (from Triage, a `senior-engineer` stop, or a Review round), checked by [oracle-edit.mjs](../../.github/skills/pull-work/scripts/oracle-edit.mjs) |
 | [plan-check.mjs](../../.github/skills/pull-work/scripts/plan-check.mjs) | Deterministic script | Pre-completion check that `plan.md` reflects the finished Phase correctly |
 
 ## Reading Order

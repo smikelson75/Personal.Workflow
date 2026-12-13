@@ -30,7 +30,7 @@ Key mechanics:
 
 - **`Known failures` are scoped by owner.** An entry `` `<title>` - owner P05 `` is excluded only from the Gates of Phases *before* P05. When P05 gates, that test must pass. [trace.mjs](../../.github/tools/workflow-core/scripts/trace.mjs) compares the owner number against the `# PNN` heading of the phase file and emits only the still-excluded titles.
 - **One pattern, two steps.** The same `--skip-pattern` output feeds both the suite command and the traceability check, so a test cannot be excluded in one step and counted in the other.
-- **Deliberately failing tests never reach the Gate.** During Dispatch, each Card's `Done when` command uses the materialized `{regression-exclude}` pattern to skip scenarios owned by not-yet-completed Cards. By Gate time every Slice is `completed`, so the only allowed failures are `Known failures` owned by later Phases.
+- **Deliberately failing tests never reach the Gate.** During Dispatch, each Card's `Done when` command uses the materialized `{regression-exclude}` pattern to skip scenarios owned by not-yet-completed Cards; a `Scope: regression` Card's `Adds` IDs count as owned by the Card it serves until that Card is `completed`. By Gate time every Slice is `completed`, so the only allowed failures are `Known failures` owned by later Phases.
 - **`small` lane:** the Gate is this step alone — no traceability, lock, or mutation.
 
 ## Relationship to the Other Steps

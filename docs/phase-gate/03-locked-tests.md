@@ -12,8 +12,9 @@ The third Gate step proves the oracle was not weakened: `git diff --exit-code <T
 | `Oracle:` line | plan.md | Repo-relative paths whose union holds every Card's `Acceptance tests`, fixtures, and test configuration |
 | `Gate: lock:` | [phase-NN.md header](../../.github/skills/work-planner/references/PHASE-FORMAT.md) | `git diff --exit-code <Tests locked> -- <oracle paths>` |
 | [guard-locked-tests.mjs](../../.github/hooks/scripts/guard-locked-tests.mjs) + [locked-tests.json](../../.github/hooks/locked-tests.json) | Pre-tool hook | Denies edit/create/write/patch tool calls that target locked paths, in real time |
-| Fixture Repair pipeline | [pull-work SKILL.md](../../.github/skills/pull-work/SKILL.md) + `test-author` + `test-reviewer` | The only sanctioned way a locked file changes mid-Phase, and only its fixtures |
-| Two-commit relock | pull-work Commits table | `test(<slug>): repair fixtures for SNN` then `docs(<slug>): relock tests after SNN` — a commit cannot record its own hash |
+| Fixture Repair pipeline | [pull-work SKILL.md](../../.github/skills/pull-work/SKILL.md) + `test-author` + `test-reviewer` | The only sanctioned way a locked file changes mid-Phase without the user: fixture or harness-environment repairs and added regression cases, never a changed expectation |
+| [oracle-edit.mjs](../../.github/skills/pull-work/scripts/oracle-edit.mjs) | pull-work script | Read-only check that the uncommitted repair stays in the Card's `Acceptance tests` paths and keeps every locked assertion |
+| Two-commit relock | pull-work Commits table | `test(<slug>): repair fixtures for <SMM>` (or `add regression cases for <SMM>`), then `docs(<slug>): relock tests after <SMM>`, where `<SMM>` is the Card served — a commit cannot record its own hash |
 
 ## Defense in Depth
 
@@ -51,7 +52,10 @@ flowchart TD
 
 ### Fixture Repair — the sanctioned exception
 
-When new, spec-correct code makes an older locked test fail only because its fixture had a second, unchecked fault, `Next: fixture repair SNN` opens a narrow window (no user involved):
+`Next: fixture repair SNN` opens a narrow window (no user involved) for a `test-fix` Card of one of two kinds:
+
+- **`Scope: fixture`:** a locked test fails because its fixture had a second, unchecked fault, or because of its harness environment (environment variables, spawn options, temp folders, working folder). A harness-environment repair may touch a shared support file that the Card's `Acceptance tests` name. A `senior-engineer` stop can raise this Card as well as Triage.
+- **`Scope: regression`:** a Review fix gets new tagged cases that show the defect, with no existing line changed, before the fix Card is dispatched.
 
 ```mermaid
 sequenceDiagram
@@ -62,19 +66,20 @@ sequenceDiagram
 
     PW->>PW: restore card's test paths to Tests locked
     PW->>TA: card + Harness lines + spec + Glossary
-    TA-->>PW: fixture-only repair
-    PW->>CHK: 1) name-only diff lists only this card's paths<br/>2) no added/removed line matches the Harness assert regex<br/>3) Restores tests pass, gate suite passes
+    TA-->>PW: fixture repair or new regression cases
+    PW->>CHK: 1) oracle-edit.mjs check<br/>2) fixture: gate suite passes (Restores tests too<br/>once the served card is completed)<br/>3) regression: each Adds test fails on an assertion
     CHK-->>PW: pass / fail
     PW->>TR: card + spec + Glossary + lock ref (read-only)
     TR-->>PW: approve / reject
     alt both pass
         PW->>PW: commit repair, move Tests locked to that commit,<br/>second commit records the new ref in plan.md
+        PW->>PW: dispatch a fresh engineer for the served card<br/>(unless it is already completed)
     else either fails
         PW->>PW: restore paths, set Scope: assertion,<br/>Next: phase review PNN (user decides)
     end
 ```
 
-The Harness `assert` regex (e.g. `^\s*(assert|expect)|\btest\(`) is what makes "no expectation changed" a mechanical check, and `test-reviewer` exists so the agent that edited a locked test never approves its own change. Any change to what a test *expects* (`Scope: assertion`) is an Escalate Only item — it goes to the user at Phase Review, never through this pipeline.
+`oracle-edit.mjs` is what makes "no expectation changed" a mechanical check: a fixture edit may not add or remove a line matching the Harness `assert` regex (e.g. `^\s*(assert|expect)|\btest\(`), and a regression edit may not remove a line and must tag its new cases with `Adds` IDs. `test-reviewer` exists so the agent that edited a locked test never approves its own change. Any change to what a test *expects* (`Scope: assertion`) is an Escalate Only item — it goes to the user at Phase Review, never through this pipeline.
 
 ## Non-negotiable at Triage
 

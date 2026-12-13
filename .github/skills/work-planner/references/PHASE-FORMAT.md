@@ -28,7 +28,8 @@ A card is the brief. The main session sends a `junior` or `senior` card's sectio
 Write cards in plain, literal sentences. No pronouns pointing at other cards and no "as discussed". Fields are mandatory unless marked optional.
 
 - **Kind:** `build` (adds scenarios), `verify` (adds scenarios for a quality threshold or cross-cutting check expected to pass on existing code; `Files: none`), `setup` (no scenarios), `fix` (restores failing scenarios), or `test-fix` (rewrites, strengthens, or repairs locked tests; never dispatched to an engineer agent)
-- **Scope** (`test-fix` only): `fixture` (only fixture setup changes, every expectation stays the same; applied by Fixture Repair without the user) or `assertion` (what a test expects changes; approved by the user at phase review)
+- **Scope** (`test-fix` only): `fixture` (only fixture setup or harness-environment changes (environment variables, spawn options, temp folders, working folder), every expectation stays the same; applied by Fixture Repair without the user) or `assertion` (what a test expects changes; approved by the user at phase review) or `regression` (adds new tagged cases and changes no existing line; applied by Fixture Repair without the user)
+- **Adds** (`Scope: regression` only): the new scenario IDs, comma-separated; each is added to the phase header's `traceability:` line.
 - **Goal:** one sentence describing the observable result
 - **Depends on:** card IDs, or `none`
 - **Tier:** `junior` (`junior-engineer` agent; the default) | `senior` (`senior-engineer` agent) | `main` (the `/pull-work` session, inline) - one-line reason; the former value `delegate` runs as `junior`
@@ -62,7 +63,7 @@ Caps per Gate run: at most 3 fix rounds and at most 3 waived equivalents.
 
 ## Materializing Done When
 
-Just before dispatch, the main session replaces `{regression-exclude}` with the scenario IDs owned by cards that are not `completed`, other than this card's own. This snapshot is taken at dispatch time. The command then runs this card's targets plus every test of completed slices, and never runs another slice's deliberately failing tests. The sent command contains no placeholders. If there is nothing to exclude, remove the exclusion option entirely rather than passing an empty pattern.
+Just before dispatch, the main session replaces `{regression-exclude}` with the scenario IDs owned by cards that are not `completed`, other than this card's own. For this exclusion, a `Scope: regression` card's `Adds` IDs count as owned by the card it serves until that card is `completed`; the card being dispatched still runs its own. This snapshot is taken at dispatch time. The command then runs this card's targets plus every test of completed slices, and never runs another slice's deliberately failing tests. The sent command contains no placeholders. If there is nothing to exclude, remove the exclusion option entirely rather than passing an empty pattern.
 
 ## Pre-Dispatch Check
 
@@ -77,11 +78,11 @@ Any miss sets the slice to `blocked`.
 
 ## Fixture Repair Check
 
-The main session runs these with commands, not reasoning, after `test-author` returns a `Scope: fixture` repair. `small` lane: diff against `HEAD` instead of `Tests locked`.
+The main session runs these with commands, not reasoning, after `test-author` returns a `Scope: fixture` or `Scope: regression` edit. `small` lane: diff against `HEAD` instead of `Tests locked`.
 
-- `git diff --name-only <Tests locked> -- <oracle>` lists only this card's `Acceptance tests` paths
-- `git diff -U0 <Tests locked> -- <this card's paths>` has no added or removed line matching the Harness `assert` regex
-- the `Restores` tests pass, and the gate suite passes except for scenarios owned by cards that are not `completed`
+- `node .github/skills/pull-work/scripts/oracle-edit.mjs check <slug> <SNN>` exits 0 (it checks that only this card's paths changed, that a fixture edit adds or removes no assert line, and that a regression edit removes no line and tags each new case with an `Adds` ID)
+- for `fixture`, the gate suite passes except for scenarios owned by cards that are not `completed` (a `Scope: regression` card's `Adds` IDs count as owned by the card it serves until that card is `completed`, the same rule as `Materializing Done When`); the `Restores` tests must pass only when `<SMM>` (the card this card serves) is `completed`, and while `<SMM>` is not `completed`, its scenarios are excluded like those of any unfinished card
+- for `regression`, each `Adds` test fails on the current code with an assertion failure
 
 Any miss fails the repair.
 

@@ -12,7 +12,7 @@ A fully passing Gate sets `Next: review PNN`. Review runs on every code Phase th
 | [review-round.mjs](../../.github/skills/pull-work/scripts/review-round.mjs) | pull-work script | Read-only round counter over the phase file's Card titles. `status <slug> <PNN>` prints `Review: sweep` or `Review: refix <sha>` plus `Review round: <r> of 5`; `open <slug> <PNN> <findings>` prints the next round, or `Stall: review did not converge after 5 fix rounds` with exit 5. A `Review stopped` or `Review stalled` Card restarts the count |
 | [review-scope.mjs](../../.github/skills/pull-work/scripts/review-scope.mjs) | pull-work script | `sweep <slug> <PNN>` computes the Phase scope as `main...HEAD` over the Phase's files, `refix <slug> <pre-fix>` the re-review scope, `merge <slug> <merge>` the post-merge scope. Exit 0 prints `file:` lines and a `Review scope:` line; exit 3 stops; exit 4 means the Phase has no code, so no lens runs |
 | [fixture-leak.mjs](../../.github/skills/pull-work/scripts/fixture-leak.mjs) | pull-work script | Runs after every passing `junior`/`senior` Card: flags test string literals (≥ 8 chars, absent from the spec) that reappear verbatim in product code — the signature of code special-cased to pass a test. It skips contract strings (names the spec or tooling defines) and test files, and writes no `Review` line: a hit is printed in the Brief and is only a clue for the `Cross-File & Sibling Consistency` lens; the slice still completes |
-| `phase-lead` agent | [agents README](../../.github/agents/README.md) | Read-only, never asks the Developer. Merges findings with one cause, verifies each with the proof ladder, sweeps sibling copies, and returns `Merged:`, `Confirmed:`, `Dropped:`, `Fix card:`, and `Stop:` lines |
+| `phase-lead` agent | [agents README](../../.github/agents/README.md) | Read-only, never asks the Developer. Merges findings with one cause, verifies each with the proof ladder, sweeps sibling copies, and returns `Merged:`, `Confirmed:`, `Dropped:`, `Fix card:`, `Regression:`, and `Stop:` lines |
 | `code-review` agent | [agents README](../../.github/agents/README.md) | Read-only reviewer, invoked once per Review Lens, returning only high-confidence defects; Copilot CLI substitutes its built-in code review, Claude Code runs the agent file |
 | [plan-check.mjs](../../.github/skills/pull-work/scripts/plan-check.mjs) | pull-work script | Pre-completion check: Phase marked completed, no leftover slice table, gap line correct |
 
@@ -35,7 +35,7 @@ flowchart TD
     Lead -->|"Stop: line"| Blocked["Review stopped Card, blocked;<br/>Next: blocked SNN"]
     Lead -->|"no Fix card: line"| Done
     Lead -->|"Fix card: lines"| Open["review-round.mjs open &lt;slug&gt; &lt;PNN&gt; &lt;n&gt;"]
-    Open -->|"exit 0"| Fix["Write fix Cards (Pre-fix: sha),<br/>dispatch with no question;<br/>Gate reruns, then Review re-enters"]
+    Open -->|"exit 0"| Fix["Write fix Cards (Pre-fix: sha),<br/>add any regression cases first,<br/>dispatch with no question;<br/>Gate reruns, then Review re-enters"]
     Open -->|"exit 5"| Stall["Review stalled after 5 fix rounds,<br/>blocked; Next: blocked SNN"]
     Fix --> Round
 ```
@@ -60,7 +60,8 @@ flowchart TD
 
 | Output | Action by `/pull-work` |
 | --- | --- |
-| `Fix card:` — one per defect class, after a sweep of sibling copies outside the `Oracle` and `.workflow/` | `fix` Card `## SNN - Review round <r> fix: <defect class>` with `Restores: review - <merged finding>`, `Pre-fix`, the full suite as `Done when`; `Tier` is `junior` or `senior` in the `standard` lane and `main` in the `small` lane; dispatched immediately |
+| `Fix card:` — one per defect class, after a sweep of sibling copies outside the `Oracle` and `.workflow/` | `fix` Card `## SNN - Review round <r> fix: <defect class>` with `Restores: review - <merged finding>`, `Pre-fix`, the full suite carrying `{regression-exclude}` as `Done when`; `Tier` is `junior` or `senior` in the `standard` lane and `main` in the `small` lane; dispatched with no question |
+| `Regression:` — one per new case, when the spec or the Card's `Decisions` pin the correct behavior and a black-box test can show the defect | A `test-fix` Card with `Scope: regression` and `Adds` is written first; [Fixture Repair](./03-locked-tests.md#fixture-repair--the-sanctioned-exception) adds the cases to the locked tests before the fix Card is dispatched |
 | `Stop: spec-gap` — the spec does not say what correct behavior is, so a fix would invent a requirement | `Review stopped` Card, `Next: blocked SNN`, redirect to `/behavior-spec <slug>` |
 | `Stop: weakened-assertion` — a fix would pass only by loosening or removing a locked assertion in the `Oracle` | `Review stopped` Card, `Next: blocked SNN` |
 | `Stop: adr-candidate` — the fix needs an architecture decision no existing ADR or spec covers | `Review stopped` Card, `Next: blocked SNN` |

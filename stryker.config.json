@@ -1,5 +1,6 @@
 {
   "testRunner": "tap",
+  "concurrency": 8,
   "tap": { "testFiles": ["tests/unit/**/*.test.mjs"] },
   "tempDirName": ".stryker-tmp",
   "reporters": ["json", "html"],
