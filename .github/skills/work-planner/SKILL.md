@@ -124,7 +124,7 @@ Preflight's `mode` picks the mode. After each mode, re-read `Next` and continue 
 
 Edit only the affected cards. If the stop reveals a spec gap, redirect to `behavior-spec`. When the stop is a locked test of a completed slice:
 
-- The test fails only with extra output from Rules this phase adds, and its fixture breaks a spec rule beyond its scenario's fault: add a `test-fix` card with `Scope: fixture` and set `Next: fixture repair SNN`. The blocked slice waits on it.
+- The test fails only with extra output from Rules this phase adds, and its fixture breaks a spec rule beyond its scenario's fault: add a `test-fix` card `## SNN - Repair fixtures for <SMM>` with `Scope: fixture` (`<SMM>` = the blocked slice) and set `Next: fixture repair SNN`. The blocked slice waits on it.
 - Otherwise, if the fix changes what a locked test asserts: add a `test-fix` card with `Scope: assertion` and set `Next: phase review PNN`.
 - Otherwise, the new code is wrong: revise the blocked card so it keeps the locked behavior, set it `ready`, and recompute `Next`. The approved tests are unchanged, so no new approval is needed.
 

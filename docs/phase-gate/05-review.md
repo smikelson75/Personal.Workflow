@@ -29,7 +29,7 @@ flowchart TD
     S -->|"3"| Stop["Stop; Next unchanged"]
     S -->|"0: file: lines + Review scope:"| Dispatch["Three code-review agents, one parallel batch:<br/>Contract &amp; Edge Cases, Trust, OS &amp; Resource Safety,<br/>Cross-File &amp; Sibling Consistency<br/>git diff &lt;range&gt; -- &lt;files&gt; + spec + each card's Decisions<br/>(re-review also gets HEAD contents)"]
     Dispatch --> Findings["Findings — each must carry<br/>'failing input: &lt;concrete input&gt;' or 'proof: &lt;concrete mismatch&gt;'"]
-    Findings -->|neither| Drop["Dropped as no failing input or proof:<br/>not a finding; written nowhere"]
+    Findings -->|neither| Drop["Dropped as no failing input or proof:<br/>not a finding; written to no file,<br/>listed in the Landing Audit"]
     Findings -->|"all none or dropped"| Done
     Findings -->|survivors| Lead["phase-lead, once per round"]
     Lead -->|"Stop: line"| Blocked["Review stopped Card, blocked;<br/>Next: blocked SNN"]
@@ -65,9 +65,13 @@ flowchart TD
 | `Stop: spec-gap` — the spec does not say what correct behavior is, so a fix would invent a requirement | `Review stopped` Card, `Next: blocked SNN`, redirect to `/behavior-spec <slug>` |
 | `Stop: weakened-assertion` — a fix would pass only by loosening or removing a locked assertion in the `Oracle` | `Review stopped` Card, `Next: blocked SNN` |
 | `Stop: adr-candidate` — the fix needs an architecture decision no existing ADR or spec covers | `Review stopped` Card, `Next: blocked SNN` |
-| `Dropped:` — `checked, holds`, or no failing input or proof | Printed in the Brief only |
+| `Dropped:` — `checked, holds`, or no failing input or proof | Printed in the Brief and recorded as an `Audit-Dropped:` trailer; written to no file |
 
 Any `Stop:` line means no fix Card is dispatched from that round, and the Brief ends with the `/work-planner` Continue line. `phase-lead` never plans a `build` Card.
+
+### What a round records for the Landing Audit
+
+Each round ends with a commit whose body carries git trailers: one `Audit-Review:` line with the finding counts, one `Audit-Dropped:` line per drop, and one `Audit-Sibling:` line per fix Card that reaches outside the round's files. Each trailer line is at most 100 characters and is never wrapped. The carrying commit is the review-round plan commit when there are fix Cards, the block commit on a stop or stall, and otherwise the Phase's completion commit. A post-merge round with drops and no fix Card or stop makes one empty commit for its trailers; a post-merge round with no findings adds no commit. At Branch Landing, [landing-audit.mjs](../../.github/skills/pull-work/scripts/landing-audit.mjs) reads these trailers and the phase files, writes nothing, and its `Landing Audit:` block is shown before the landing summary.
 
 ## Completing the Phase
 

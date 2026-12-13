@@ -151,6 +151,8 @@ Reviews every code `Phase` after the gate passes, with three `Review Lens`es, an
 Act on its output:
 
 - Dropped: print each `Dropped:` line in the Brief; a `Dropped:` line is never written to `## Carry-forward`, `plan.md`, or `phase-NN.md`.
+- Audit: every round ends with one commit whose body ends with git trailers, one per line: `Audit-Review: <PNN> <sweep|refix|merge> contract=<c> trust=<t> sibling=<s> fix=<m> dropped=<d>` (lens lines per lens other than `none`, including notes step 4 drops; `fix=` the `Fix card:` lines; `dropped=` step 4 drops plus `Dropped:` lines), one `Audit-Dropped: <PNN> <path>:<line> - <reason>` per drop, and one `Audit-Sibling: <PNN> <SNN>` per fix Card whose `Files` name a path outside the round's `file:` lines. Trailers are written only in commit messages, never in a file. Each trailer line is at most 100 characters: shorten `<reason>` to fit, and never wrap a trailer.
+- Audit commit: the round's ending commit is `docs(<slug>): plan PNN review round <r>` with fix Cards, `docs(<slug>): block SNN` on a stop or `Stall`, and otherwise the Phase's completion commit; a `review-scope.mjs` exit 4 records zero counts in the completion commit; a `merge` round with 1 or more drops and no fix Card or stop ends with one empty commit that carries its trailers, `docs(<slug>): record PNN merge review` (`git commit --allow-empty`); a `merge` round with 0 findings and 0 drops adds no commit.
 - Stop: on any `Stop:` line (triggers `spec-gap`, `weakened-assertion`, `adr-candidate`), add `## SNN - Review stopped: <trigger>` with `Kind: fix` and a `- **Diagnosis:**` naming the trigger, its finding, and every `Merged:` line; set it `blocked`, set `Next: blocked SNN`, commit `docs(<slug>): block SNN`, and print `Review stopped: <trigger> - <finding>`. A `spec-gap` also prints `/behavior-spec <slug> — <observable gap>`. End with `Continue: run /work-planner <slug> in a fresh Conversation.`
 - With no `Fix card:` line (and no `Stop:`), `Review` completes (last paragraph).
 - Otherwise run `node .github/skills/pull-work/scripts/review-round.mjs open <slug> <PNN> <n>`, where `<n>` is the count of `Confirmed:` lines:
@@ -168,7 +170,7 @@ Classify each gate finding, then act:
 
 | Finding | Action |
 |---|---|
-| failing test of a completed slice, only extra output from this phase's Rules, fixture breaks a further spec rule | `test-fix` card with `Scope: fixture`; Fixture Repair |
+| failing test of a completed slice, only extra output from this phase's Rules, fixture breaks a further spec rule | `test-fix` card `## SNN - Repair fixtures for <SMM>` with `Scope: fixture` (`<SMM>` = the completed slice whose test fails); Fixture Repair |
 | any other failing test of a completed slice | `fix` card; `Restores` that scenario ID |
 | owned scenario ID with no test that ran and passed | `fix` card if the test exists but fails; Revise if the test is missing |
 | oracle file changed since the lock | report to the user; never write a card that accepts the change |
@@ -186,7 +188,8 @@ Runs after a Phase completes on a Working Branch whose Products are all green, o
    - Exit 0: include its `Tracked Docs:` line in the `Branch Landing` summary; `Gate` and `Review` do not rerun.
    - Exit 3 (`refresh-gate-failed`, non-doc paths changed): rerun `Gate` for every modified `Product`; on failure stop as `refresh-gate-failed` (set failing Phase `gating`, `Next: triage PNN`, commit; `main` unchanged, `Working Branch` stays open; normal `Triage` follows).
    - Exit 5 (`hook-rejected`): fix the commit message and rerun `doc-refresh.mjs commit --subject "<msg>"` at most once; otherwise stop as `hook-rejected` with rewrites left on disk and `Branch Landing` not presented.
-   Then print the lines and ask one question, `approve` or `hold`; with no Developer to answer, `hold`.
+2b. Landing Audit: run `node .github/skills/pull-work/scripts/landing-audit.mjs` (read-only; it writes no file) and keep its lines; exit 3 or 1 prints its line and `Branch Landing` is not presented.
+   Then print the Landing Audit lines, then the `land.mjs status` lines and the `Tracked Docs:` line, and ask one question, `approve` or `hold`; with no Developer to answer, `hold`.
 3. On `hold`, print this brief line and stop:
 
 Branch Landing held: main is unchanged and <branch> stays open; rerun /pull-work <slug> to re-offer it.

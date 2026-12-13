@@ -1,0 +1,596 @@
+# P27 - Landing Audit at Branch Landing
+
+- **Outcome:** every `Branch Landing` that `/pull-work` presents, including a re-offer after `hold` in a later Conversation, prints a terse `Landing Audit:` block (Review sweep, autonomous fixes and `senior` retries, `Oracle` integrity) before the landing lines, built by one read-only script from git commit trailers on the `Working Branch` and from the completed phase files, writing no file.
+- **Covers:** R149, Q-terse-audit
+- **Invariants:**
+  - `C` = `.github/tools/workflow-core`. ES modules (`.mjs`), zero runtime dependencies, Node built-ins only; tests run from the Project Repo root and read the real repository through `C/support/harness.mjs` (`repoRoot`, `read`, `lines`, `files`, `tempRepo`).
+  - Tests read skill text only through stable markers (paths, commands, labels, line starts, exact trailer templates), never whole sentences.
+  - Audit facts that no Card holds persist only as git trailers in the body of the commit that ends a `Review` round, on the `Working Branch`; they are never written to `## Carry-forward`, `plan.md`, `phase-NN.md`, or any other file. Trailer templates (one line each):
+    - `Audit-Review: <PNN> <sweep|refix|merge> contract=<c> trust=<t> sibling=<s> fix=<m> dropped=<d>`
+    - `Audit-Dropped: <PNN> <path>:<line> - <reason>`
+    - `Audit-Sibling: <PNN> <SNN>`
+  - Card facts already written by P25-P26: `## SNN - Review round <r> fix: <defect class>` with its `- **Files:**` line; `- **Retry <i>:** <diagnosis>`; `## SNN - Repair fixtures for <SMM>` and `## SNN - Regression cases for <SMM>` with `- **Verdict:** approve|reject`.
+- **Harness:**
+  - run: `node --test --test-reporter=tap --test-name-pattern="<regex of IDs>" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R149-01]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R149 lens counts per round (`contract=`, `trust=`, `sibling=`), the sibling flag, and writing the trailers into the round-ending commit are done by the `/pull-work` session at run time; they show through the `- Audit:` markers in `## Review` (R149-08).
+  - R149 "adds no question" at `Branch Landing` is a run-time count; it shows through the unchanged one-question `approve` / `hold` line (locked R135 tests) and the `2b.` step (R149-09).
+- **Gate:**
+  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"`
+  - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-27.md R149-01 R149-02 R149-03 R149-04 R149-05 R149-06 R149-07 Q-terse-audit R149-08 R149-09 R149-10 R149-11 R149-12 R149-13 R149-14 R149-15 R149-16 R149-17`
+  - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - `landing-audit.mjs` prints the Landing Audit from trailers and Cards
+
+- **Kind:** build
+- **Goal:** One read-only script prints the `Landing Audit:` block for every Phase completed on the `Working Branch`, the same in every Conversation, and changes no file, ref, or index.
+- **Depends on:** none
+- **Tier:** senior - creates the audit format contract and parses git history and phase files
+- **Scenarios:**
+  - R149-01: Given a temp repo on branch `workflow/calc-p04` whose `calc` plan shows P04 `completed` (P04 not completed on `main`), `` - Tests locked: `abc1234def` ``, a `phase-04.md` with Cards `## S01 - Totals` and `## S02 - Report` only, and one branch commit `docs(calc): complete P04` whose body ends with the trailer `Audit-Review: P04 sweep contract=0 trust=0 sibling=0 fix=0 dropped=0`, when `landing-audit.mjs` runs, then it exits 0 and stdout is exactly the 4 lines `Landing Audit:`, `Review: P04: clean (3 lenses, 0 findings)`, `Fixes: none`, `Oracle: unchanged since abc1234`.
+  - R149-02: Given P04 whose branch commits carry `Audit-Review: P04 sweep contract=3 trust=2 sibling=2 fix=1 dropped=2`, `Audit-Dropped: P04 src/parser.mjs:42 - checked, holds (probe: node -e parse(""))`, `Audit-Dropped: P04 src/total.mjs:9 - no failing input or proof`, `Audit-Sibling: P04 S07` (one commit), then `Audit-Review: P04 refix contract=0 trust=0 sibling=0 fix=0 dropped=0` (a later commit), and whose `phase-04.md` holds `## S03 - Repair fixtures for S05` (`- **Verdict:** approve`), `## S05 - Report` (`- **Retry 1:** missing Files entry for src/report.mjs`), and `## S07 - Review round 1 fix: parser misses empty input` (`` - **Files:** edit `src/a.mjs`; edit `src/b.mjs`; edit `src/c.mjs`; create `src/d.mjs` ``), when `landing-audit.mjs` runs, then stdout is exactly `Landing Audit:`, `Review: P04: 7 findings (3 contract, 2 trust, 2 sibling) -> 1 fix Cards, 2 dropped, 1 re-review rounds`, `- dropped src/parser.mjs:42 - checked, holds (probe: node -e parse(""))`, `- dropped src/total.mjs:9 - no failing input or proof`, `Fixes: 1 fix Cards (S07), 1 sibling sweeps, 1 senior retries`, `- S07: parser misses empty input (4 files)`, `- S05: senior retry 1 - missing Files entry for src/report.mjs`, `Oracle: 1 autonomous edits, test-reviewer approve 1/1`, `- S03: fixture repair - approve`.
+  - R149-03: Given P03 and P04 both completed on the branch, an `Audit-Review` trailer only for P04 (clean), and no Card facts, when `landing-audit.mjs` runs, then stdout is exactly `Landing Audit:`, `Review: P04: clean (3 lenses, 0 findings)`, `Review: P03: not recorded`, `Fixes: none`, `Oracle: unchanged since <Tests locked>`.
+  - R149-04: Given 2 modified Products, `calc` with P04 completed and clean trailers, and `ledger` with P02 completed, a clean `Audit-Review: P02 sweep ...` trailer in a `docs(ledger): ...` commit, `- **Retry 1:** flaky temp path` on `## S02 - Post` in `ledger`'s `phase-02.md`, and `## S04 - Regression cases for S02` (`- **Verdict:** reject`), when `landing-audit.mjs` runs, then the lines are `Review: calc P04, ledger P02: clean (3 lenses, 0 findings)`, `Fixes: 0 fix Cards, 0 sibling sweeps, 1 senior retries`, `- ledger S02: senior retry 1 - flaky temp path`, `Oracle: 1 autonomous edits, test-reviewer approve 0/1`, `- ledger S04: regression case - reject`.
+  - R149-05: Given P04 clean and extra trailers that do not count (an `Audit-Review: P09 sweep contract=5 ...` for a Phase not completed on the branch, an `Audit-Review: P04 sweep contract=x` malformed line, and an `Audit-Review: P04 sweep contract=4 ...` in a commit on `main` before the branch point), when `landing-audit.mjs` runs, then the `Review` line is still `Review: P04: clean (3 lenses, 0 findings)`.
+  - R149-06: Given any argument (`landing-audit.mjs extra`), then it exits 2 and stderr is `usage: node landing-audit.mjs`; given HEAD on `main`, then it exits 3 and stdout is exactly `Landing Audit: HEAD is on main.` (failure).
+  - R149-07: Given the R149-02 repo with a clean tree, when `landing-audit.mjs` runs twice in separate processes (a `hold` re-offer in a later Conversation), then both stdouts are identical and `git status --porcelain` is empty after each run.
+  - Q-terse-audit: Given the R149-01 repo plus an untracked file `notes.txt` and a modified tracked `README.md`, when `landing-audit.mjs` runs, then the `Review`, `Fixes`, and `Oracle` parts are exactly 1 line each, `git status --porcelain --untracked-files=all` output, `git rev-parse HEAD`, and `git branch --list` are byte-identical before and after, and `.workflow/` holds the same file list.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p27-s01.test.mjs`
+- **Files:** create `.github/skills/pull-work/scripts/landing-audit.mjs`; create `tests/unit/landing-audit.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/land.mjs:28 - modifiedProducts() and productState(slug) (import, do not copy)`; `.github/skills/pull-work/scripts/review-round.mjs:27 - Card title parsing and CLI exit handling`; `tests/unit/review-round.test.mjs:1 - unit test shape for a pure function`
+- **Decisions:**
+  - Header comment: `// Landing Audit: prints the audit block for Phases completed on the Working Branch. Read-only.`, `// Exit 0: lines on stdout. Exit 2: usage on stderr. Exit 3: stop line on stdout. Exit 1: error on stderr.`, `// Usage: node landing-audit.mjs   (run from the repository root)`.
+  - CLI: any argument -> exit 2, stderr `usage: node landing-audit.mjs`. HEAD on `main` (`git symbolic-ref -q --short HEAD` = `main`) -> exit 3, stdout `Landing Audit: HEAD is on main.`. Any thrown error -> exit 1, stderr `landing-audit: <message>`.
+  - Audited set: `modifiedProducts()` mapped through `productState(slug)` from `./land.mjs`; keep Products with `hasPlan` and at least one `completed` Phase, in slug order; Phases in `completed` order. No audited Product -> exit 0 with empty stdout. Multi = 2 or more audited Products.
+  - Records: `git log --reverse --format=%H%x1f%s%x1f%B%x1e main..HEAD`. A commit's slug is the scope of its subject (`^[a-z]+\(([^)]+)\)!?:`); a commit without a scope is skipped. In its body, only lines matching exactly `^Audit-Review: (P\d+) (sweep|refix|merge) contract=(\d+) trust=(\d+) sibling=(\d+) fix=(\d+) dropped=(\d+)$`, `^Audit-Dropped: (P\d+) (\S+:\d+ - .+)$`, `^Audit-Sibling: (P\d+) (S\d+)$` count; a record counts only when its slug and Phase are in the audited set.
+  - Card facts: phase file `.workflow/plans/<slug>/phase-<NN>.md` (`NN` = the Phase number, 2 digits); a missing file has no Cards. A Card is `^## (S\d+) - (.+)$` up to the next `## `. Review fix Card: title `^Review round \d+ fix: (.+)$` (defect class); files = the `- **Files:**` entries split on `;` that start with `create ` or `edit `. Retry: line `^- \*\*Retry (\d+):\*\* (.+)$`. Oracle edit Card: title starts `Repair fixtures for ` (`fixture repair`) or `Regression cases for ` (`regression case`); verdict = its last `^- \*\*Verdict:\*\* (approve|reject)$`, else `none`.
+  - Output, in this order. `<label>` is `<PNN>` or, multi, `<slug> <PNN>`; item lines start `- ` then, multi, `<slug> `.
+    - `Landing Audit:`
+    - Review: recorded Phases (at least one `Audit-Review`) give one line; sums over their records: `c`, `t`, `s`, `m` (`fix=`), `d` (`dropped=`), `r` = count of `refix` and `merge` records, `n` = c+t+s. All zero -> `Review: <labels>: clean (3 lenses, 0 findings)`; else `Review: <labels>: <n> findings (<c> contract, <t> trust, <s> sibling) -> <m> fix Cards, <d> dropped, <r> re-review rounds` then `- dropped <path>:<line> - <reason>` per `Audit-Dropped` record in commit order. Labels join with `, `. Then `Review: <label>: not recorded` per unrecorded Phase.
+    - Fixes: `k` = Review fix Cards, `w` = distinct `Audit-Sibling` records naming a Review fix Card, `q` = Retry lines. k = q = 0 -> `Fixes: none`; else `Fixes: <k> fix Cards (<SNN list joined ", ", multi with slug>), <w> sibling sweeps, <q> senior retries`, with ` (<list>)` left out when k = 0; then `- <SNN>: <defect class> (<files> files)` per fix Card, then `- <SNN>: senior retry <i> - <diagnosis>` per Retry line, each in Product, Phase, Card order.
+    - Oracle: `e` = Oracle edit Cards, `a` = those with verdict `approve`. e = 0 -> `Oracle: unchanged since <ref>`, `<ref>` = the first 7 characters of `plan.md`'s `Tests locked` value (backticks stripped), or `main` with no such line; multi -> `Oracle: unchanged since <slug> <ref>, <slug> <ref>`. Else `Oracle: <e> autonomous edits, test-reviewer approve <a>/<e>` then `- <SNN>: <fixture repair|regression case> - <verdict>` per Card.
+  - Export a pure `formatAudit({ multi, products })` that returns the line array, where each product is `{ slug, testsLocked, phases: [{ id, cards, records }] }`; the CLI only gathers input. `tests/unit/landing-audit.test.mjs` unit-tests `formatAudit`.
+  - Runs only `git log` and `git symbolic-ref` plus the `land.mjs` reads; never `git add`, `commit`, `update-index`, `stash`, a temp index, or a file write.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit `land.mjs` or any other file; add dependencies
+- **Done when:** `node --test --test-name-pattern="R149-0[1-7]|Q-terse-audit" ".github/tools/workflow-core/tests/acceptance/p27-s01.test.mjs"` exits 0 with 8 target tests, and `node --test "tests/unit/landing-audit.test.mjs"` exits 0, and `node --test --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; `land.mjs` exports do not give the audited set; same failure after 3 attempts
+
+## S02 - `/pull-work` records audit trailers and prints the Landing Audit
+
+- **Kind:** build
+- **Goal:** `/pull-work` writes the audit trailers into each `Review` round's ending commit and prints `landing-audit.mjs` output at every `Branch Landing` before the landing lines, while `/retire-product` never runs it.
+- **Depends on:** S01
+- **Tier:** junior - text edits to one skill following its existing step and bullet patterns
+- **Scenarios:**
+  - R149-08: Given `.github/skills/pull-work/SKILL.md`, when its `## Review` section is read, then one line starts `- Audit:` and contains the three exact templates `Audit-Review: <PNN> <sweep|refix|merge> contract=<c> trust=<t> sibling=<s> fix=<m> dropped=<d>`, `Audit-Dropped: <PNN> <path>:<line> - <reason>`, and `Audit-Sibling: <PNN> <SNN>`, and a line starting `- Audit commit:` contains `docs(<slug>): plan PNN review round <r>`, `docs(<slug>): block SNN`, and `completion commit`.
+  - R149-09: Given the same file, when its `## Branch Landing` section is read, then a line starts `2b. Landing Audit:` and contains `node .github/skills/pull-work/scripts/landing-audit.mjs`, that line comes after the line containing `doc-refresh.mjs list` and before the line starting `   Then print`, and that `   Then print` line contains `Landing Audit` before `Tracked Docs:`.
+  - R149-10: Given every file under `.github/skills/retire-product/`, when read, then none contains `landing-audit` (failure boundary: `/retire-product`'s `Branch Landing` prints no `Landing Audit`).
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p27-s02.test.mjs`
+- **Files:** edit `.github/skills/pull-work/SKILL.md`
+- **Patterns:** `.github/skills/pull-work/SKILL.md:153 - ## Review action bullets (- Dropped:, - Stop:)`; `.github/skills/pull-work/SKILL.md:185 - ## Branch Landing step 2a`
+- **Decisions:**
+  - In `## Review`, after the `- Dropped:` bullet, add these two bullets, word for word:
+    - `- Audit: every round ends with one commit whose body ends with git trailers, one per line: \`Audit-Review: <PNN> <sweep|refix|merge> contract=<c> trust=<t> sibling=<s> fix=<m> dropped=<d>\` (lens lines per lens other than \`none\`, including notes step 4 drops; \`fix=\` the \`Fix card:\` lines; \`dropped=\` step 4 drops plus \`Dropped:\` lines), one \`Audit-Dropped: <PNN> <path>:<line> - <reason>\` per drop, and one \`Audit-Sibling: <PNN> <SNN>\` per fix Card whose \`Files\` name a path outside the round's \`file:\` lines. Trailers are written only in commit messages, never in a file.`
+    - `- Audit commit: the round's ending commit is \`docs(<slug>): plan PNN review round <r>\` with fix Cards, \`docs(<slug>): block SNN\` on a stop or \`Stall\`, and otherwise the Phase's completion commit; a \`review-scope.mjs\` exit 4 records zero counts in the completion commit; a \`merge\` round with no fix Card records nothing.`
+  - In `## Branch Landing`, add after step 2a's last sub-bullet and before `   Then print the lines ...`: `2b. Landing Audit: run \`node .github/skills/pull-work/scripts/landing-audit.mjs\` (read-only; it writes no file) and keep its lines; exit 3 or 1 prints its line and \`Branch Landing\` is not presented.`
+  - Change the line `   Then print the lines and ask one question, ...` to start `   Then print the Landing Audit lines, then the \`land.mjs status\` lines and the \`Tracked Docs:\` line, and ask one question,` keeping the rest (`\`approve\` or \`hold\`; with no Developer to answer, \`hold\`.`) unchanged.
+  - Keep every existing marker a locked test reads; change no other line.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit any other file, including `.github/skills/retire-product/**`
+- **Done when:** `node --test --test-name-pattern="R149-(08|09|10)" ".github/tools/workflow-core/tests/acceptance/p27-s02.test.mjs"` exits 0 with 3 target tests, and `node --test --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S03 - Kill P27 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `cc48655ecc23ed4537d3f782bef358d3d4c8c7b4`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:44:ObjectLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:44` ObjectLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:87:ObjectLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:87` ObjectLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:100:StringLiteral#3` - `.github/skills/pull-work/scripts/landing-audit.mjs:100` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:104:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:104` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:137:BlockStatement` - `.github/skills/pull-work/scripts/landing-audit.mjs:137` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:138:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:138` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:138:ObjectLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:138` ObjectLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:138:StringLiteral#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:138` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:138:ArithmeticOperator#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:138` ArithmeticOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:138:ArithmeticOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:138` ArithmeticOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:139:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:139` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:139:ConditionalExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:139` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:144:BlockStatement` - `.github/skills/pull-work/scripts/landing-audit.mjs:144` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:145:ArrayDeclaration` - `.github/skills/pull-work/scripts/landing-audit.mjs:145` ArrayDeclaration (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:147:Regex` - `.github/skills/pull-work/scripts/landing-audit.mjs:147` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:147:BlockStatement` - `.github/skills/pull-work/scripts/landing-audit.mjs:147` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:148:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:148` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:148:ConditionalExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:148` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:148:MethodExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:148` MethodExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:148:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:148` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:148:BlockStatement` - `.github/skills/pull-work/scripts/landing-audit.mjs:148` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:150:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:150` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:150:ConditionalExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:150` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:150:EqualityOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:150` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:150:ObjectLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:150` ObjectLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:150:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:150` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:151:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:151` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:151:ConditionalExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:151` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:151:EqualityOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:151` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:151:CallExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:151` CallExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:152:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:152` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:152:ConditionalExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:152` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:152:EqualityOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:152` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:152:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:152` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:157:BlockStatement` - `.github/skills/pull-work/scripts/landing-audit.mjs:157` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:158:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:158` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:158:MethodExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:158` MethodExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:158:StringLiteral#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:158` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:159:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:159` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:159:ArrayDeclaration` - `.github/skills/pull-work/scripts/landing-audit.mjs:159` ArrayDeclaration (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:162:BlockStatement` - `.github/skills/pull-work/scripts/landing-audit.mjs:162` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:163:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:163` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:163:StringLiteral#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:163` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:164:LogicalOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:164` LogicalOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:164:OptionalChaining` - `.github/skills/pull-work/scripts/landing-audit.mjs:164` OptionalChaining (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:164:Regex` - `.github/skills/pull-work/scripts/landing-audit.mjs:164` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:164:Regex#7` - `.github/skills/pull-work/scripts/landing-audit.mjs:164` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:164:Regex#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:164` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:164:Regex#3` - `.github/skills/pull-work/scripts/landing-audit.mjs:164` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:164:Regex#6` - `.github/skills/pull-work/scripts/landing-audit.mjs:164` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:164:Regex#4` - `.github/skills/pull-work/scripts/landing-audit.mjs:164` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:164:Regex#5` - `.github/skills/pull-work/scripts/landing-audit.mjs:164` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:168:BlockStatement` - `.github/skills/pull-work/scripts/landing-audit.mjs:168` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:169:ArrayDeclaration` - `.github/skills/pull-work/scripts/landing-audit.mjs:169` ArrayDeclaration (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:169:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:169` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:169:StringLiteral#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:169` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:169:StringLiteral#3` - `.github/skills/pull-work/scripts/landing-audit.mjs:169` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:169:StringLiteral#4` - `.github/skills/pull-work/scripts/landing-audit.mjs:169` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:170:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:170` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:170:ConditionalExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:170` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:170:EqualityOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:170` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:170:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:170` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:170:MethodExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:170` MethodExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:171:ArrowFunction` - `.github/skills/pull-work/scripts/landing-audit.mjs:171` ArrowFunction (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:171:ArrowFunction#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:171` ArrowFunction (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:171:ArrayDeclaration` - `.github/skills/pull-work/scripts/landing-audit.mjs:171` ArrayDeclaration (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:171:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:171` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:173:ArrowFunction` - `.github/skills/pull-work/scripts/landing-audit.mjs:173` ArrowFunction (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:173:OptionalChaining` - `.github/skills/pull-work/scripts/landing-audit.mjs:173` OptionalChaining (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:173:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:173` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:173:ObjectLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:173` ObjectLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:173:UpdateOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:173` UpdateOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:174:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:174` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:174:BlockStatement` - `.github/skills/pull-work/scripts/landing-audit.mjs:174` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:175:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:175` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:175:StringLiteral#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:175` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:175:StringLiteral#3` - `.github/skills/pull-work/scripts/landing-audit.mjs:175` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:176:OptionalChaining` - `.github/skills/pull-work/scripts/landing-audit.mjs:176` OptionalChaining (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:177:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:177` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:177:ConditionalExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:177` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:177:EqualityOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:177` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:178:Regex` - `.github/skills/pull-work/scripts/landing-audit.mjs:178` Regex (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:178:BlockStatement` - `.github/skills/pull-work/scripts/landing-audit.mjs:178` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:180:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:180` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:180:ConditionalExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:180` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:180:EqualityOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:180` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:180:BlockStatement` - `.github/skills/pull-work/scripts/landing-audit.mjs:180` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:181:MethodExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:181` MethodExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:182:ObjectLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:182` ObjectLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:182:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:182` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:183:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:183` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:183:ConditionalExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:183` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:183:EqualityOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:183` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:183:BlockStatement` - `.github/skills/pull-work/scripts/landing-audit.mjs:183` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:184:ObjectLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:184` ObjectLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:184:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:184` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:185:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:185` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:185:ConditionalExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:185` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:185:EqualityOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:185` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:185:BlockStatement` - `.github/skills/pull-work/scripts/landing-audit.mjs:185` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:186:ObjectLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:186` ObjectLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:186:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:186` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:192:BlockStatement` - `.github/skills/pull-work/scripts/landing-audit.mjs:192` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:193:MethodExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:193` MethodExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:195:ArrowFunction` - `.github/skills/pull-work/scripts/landing-audit.mjs:195` ArrowFunction (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:195:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:195` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:195:ConditionalExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:195` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:195:LogicalOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:195` LogicalOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:195:ConditionalExpression#3` - `.github/skills/pull-work/scripts/landing-audit.mjs:195` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:195:EqualityOperator#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:195` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:195:EqualityOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:195` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:196:ArrowFunction` - `.github/skills/pull-work/scripts/landing-audit.mjs:196` ArrowFunction (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:196:ObjectLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:196` ObjectLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:199:ArrowFunction` - `.github/skills/pull-work/scripts/landing-audit.mjs:199` ArrowFunction (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:199:ObjectLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:199` ObjectLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:199:ArrayDeclaration` - `.github/skills/pull-work/scripts/landing-audit.mjs:199` ArrayDeclaration (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:201:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:201` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:201:ConditionalExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:201` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:201:EqualityOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:201` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:201:ArrayDeclaration` - `.github/skills/pull-work/scripts/landing-audit.mjs:201` ArrayDeclaration (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:202:CallExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:202` CallExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:203:ObjectLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:203` ObjectLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:203:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:203` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:203:ConditionalExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:203` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:203:EqualityOperator#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:203` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:203:EqualityOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:203` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:206:BlockStatement` - `.github/skills/pull-work/scripts/landing-audit.mjs:206` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:207:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:207` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:207:ConditionalExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:207` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:207:EqualityOperator#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:207` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:207:EqualityOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:207` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:207:BlockStatement` - `.github/skills/pull-work/scripts/landing-audit.mjs:207` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:208:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:208` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:210:BlockStatement` - `.github/skills/pull-work/scripts/landing-audit.mjs:210` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:211:BlockStatement` - `.github/skills/pull-work/scripts/landing-audit.mjs:211` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:212:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:212` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:212:ConditionalExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:212` ConditionalExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:212:EqualityOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:212` EqualityOperator (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:212:MethodExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:212` MethodExpression (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:212:ArrayDeclaration` - `.github/skills/pull-work/scripts/landing-audit.mjs:212` ArrayDeclaration (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:212:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:212` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:212:StringLiteral#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:212` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:212:StringLiteral#3` - `.github/skills/pull-work/scripts/landing-audit.mjs:212` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:212:StringLiteral#4` - `.github/skills/pull-work/scripts/landing-audit.mjs:212` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:212:StringLiteral#5` - `.github/skills/pull-work/scripts/landing-audit.mjs:212` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:212:BlockStatement` - `.github/skills/pull-work/scripts/landing-audit.mjs:212` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:213:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:213` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:215:BlockStatement` - `.github/skills/pull-work/scripts/landing-audit.mjs:215` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:216:ArrowFunction` - `.github/skills/pull-work/scripts/landing-audit.mjs:216` ArrowFunction (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:216:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:216` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:216:StringLiteral#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:216` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:218:BlockStatement` - `.github/skills/pull-work/scripts/landing-audit.mjs:218` BlockStatement (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:219:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:219` StringLiteral (no-coverage)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:12:Regex#5` - `.github/skills/pull-work/scripts/landing-audit.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:11:Regex#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:11:Regex` - `.github/skills/pull-work/scripts/landing-audit.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:12:Regex` - `.github/skills/pull-work/scripts/landing-audit.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:11:Regex#5` - `.github/skills/pull-work/scripts/landing-audit.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:11:Regex#3` - `.github/skills/pull-work/scripts/landing-audit.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:11:Regex#4` - `.github/skills/pull-work/scripts/landing-audit.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:10:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:10` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:12:Regex#3` - `.github/skills/pull-work/scripts/landing-audit.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:13:Regex#3` - `.github/skills/pull-work/scripts/landing-audit.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:14:Regex` - `.github/skills/pull-work/scripts/landing-audit.mjs:14` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:13:Regex` - `.github/skills/pull-work/scripts/landing-audit.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:14:Regex#5` - `.github/skills/pull-work/scripts/landing-audit.mjs:14` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:14:Regex#3` - `.github/skills/pull-work/scripts/landing-audit.mjs:14` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:14:Regex#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:14` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:14:Regex#4` - `.github/skills/pull-work/scripts/landing-audit.mjs:14` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:15:Regex#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:15` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:15:Regex` - `.github/skills/pull-work/scripts/landing-audit.mjs:15` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:20:Regex` - `.github/skills/pull-work/scripts/landing-audit.mjs:20` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:20:Regex#6` - `.github/skills/pull-work/scripts/landing-audit.mjs:20` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:20:Regex#4` - `.github/skills/pull-work/scripts/landing-audit.mjs:20` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:18:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:18` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:20:Regex#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:20` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:20:Regex#3` - `.github/skills/pull-work/scripts/landing-audit.mjs:20` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:20:Regex#5` - `.github/skills/pull-work/scripts/landing-audit.mjs:20` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:21:Regex#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:21` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:21:Regex#7` - `.github/skills/pull-work/scripts/landing-audit.mjs:21` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:21:Regex#3` - `.github/skills/pull-work/scripts/landing-audit.mjs:21` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:21:Regex#5` - `.github/skills/pull-work/scripts/landing-audit.mjs:21` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:21:Regex#4` - `.github/skills/pull-work/scripts/landing-audit.mjs:21` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:21:Regex` - `.github/skills/pull-work/scripts/landing-audit.mjs:21` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:21:Regex#14` - `.github/skills/pull-work/scripts/landing-audit.mjs:21` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:21:Regex#6` - `.github/skills/pull-work/scripts/landing-audit.mjs:21` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:21:Regex#9` - `.github/skills/pull-work/scripts/landing-audit.mjs:21` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:21:Regex#8` - `.github/skills/pull-work/scripts/landing-audit.mjs:21` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:22:Regex` - `.github/skills/pull-work/scripts/landing-audit.mjs:22` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:21:Regex#11` - `.github/skills/pull-work/scripts/landing-audit.mjs:21` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:21:Regex#12` - `.github/skills/pull-work/scripts/landing-audit.mjs:21` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:21:Regex#13` - `.github/skills/pull-work/scripts/landing-audit.mjs:21` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:22:Regex#7` - `.github/skills/pull-work/scripts/landing-audit.mjs:22` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:21:Regex#10` - `.github/skills/pull-work/scripts/landing-audit.mjs:21` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:22:Regex#3` - `.github/skills/pull-work/scripts/landing-audit.mjs:22` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:22:Regex#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:22` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:22:Regex#6` - `.github/skills/pull-work/scripts/landing-audit.mjs:22` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:22:Regex#8` - `.github/skills/pull-work/scripts/landing-audit.mjs:22` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:23:Regex` - `.github/skills/pull-work/scripts/landing-audit.mjs:23` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:22:Regex#9` - `.github/skills/pull-work/scripts/landing-audit.mjs:22` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:22:Regex#4` - `.github/skills/pull-work/scripts/landing-audit.mjs:22` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:22:Regex#5` - `.github/skills/pull-work/scripts/landing-audit.mjs:22` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:23:Regex#6` - `.github/skills/pull-work/scripts/landing-audit.mjs:23` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:23:Regex#3` - `.github/skills/pull-work/scripts/landing-audit.mjs:23` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:23:Regex#4` - `.github/skills/pull-work/scripts/landing-audit.mjs:23` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:23:Regex#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:23` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:23:Regex#5` - `.github/skills/pull-work/scripts/landing-audit.mjs:23` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:28:ArithmeticOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:28` ArithmeticOperator (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:38:Regex` - `.github/skills/pull-work/scripts/landing-audit.mjs:38` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:44:ArrowFunction` - `.github/skills/pull-work/scripts/landing-audit.mjs:44` ArrowFunction (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:46:UnaryOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:46` UnaryOperator (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:61:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:61` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:66:MethodExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:66` MethodExpression (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:66:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:66` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:69:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:69` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:68:EqualityOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:68` EqualityOperator (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:70:ConditionalExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:70` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:70:ArrowFunction` - `.github/skills/pull-work/scripts/landing-audit.mjs:70` ArrowFunction (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:70:ConditionalExpression#3` - `.github/skills/pull-work/scripts/landing-audit.mjs:70` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:70:EqualityOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:70` EqualityOperator (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:70:BlockStatement` - `.github/skills/pull-work/scripts/landing-audit.mjs:70` BlockStatement (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:71:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:71` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:74:ArithmeticOperator#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:74` ArithmeticOperator (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:74:ArithmeticOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:74` ArithmeticOperator (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:82:MethodExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:82` MethodExpression (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:87:ArrowFunction#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:87` ArrowFunction (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:91:ArrowFunction` - `.github/skills/pull-work/scripts/landing-audit.mjs:91` ArrowFunction (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:92:ArrowFunction` - `.github/skills/pull-work/scripts/landing-audit.mjs:92` ArrowFunction (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:88:ConditionalExpression#4` - `.github/skills/pull-work/scripts/landing-audit.mjs:88` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:93:MethodExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:93` MethodExpression (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:94:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:94` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:100:EqualityOperator#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:100` EqualityOperator (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:100:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:100` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:100:StringLiteral#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:100` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:109:MethodExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:109` MethodExpression (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:104:ArrowFunction` - `.github/skills/pull-work/scripts/landing-audit.mjs:104` ArrowFunction (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:109:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:109` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:117:EqualityOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:117` EqualityOperator (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:206:ConditionalExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:206` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:206:ConditionalExpression#3` - `.github/skills/pull-work/scripts/landing-audit.mjs:206` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:206:LogicalOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:206` LogicalOperator (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:206:EqualityOperator` - `.github/skills/pull-work/scripts/landing-audit.mjs:206` EqualityOperator (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:206:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:206` ConditionalExpression (survived)
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:12:Regex#5` - FIX_TITLE only sees titles captured by the anchored CARD_HEAD, so a title never holds a line terminator and the greedy group always reaches the end
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:93:MethodExpression` - review and dropped records have no card, so their keys end in undefined and never match a fix-Card key
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:94:ConditionalExpression#2` - same reason as line 93
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:163:StringLiteral#2` - empty encoding returns a Buffer that exec converts as UTF-8; a probe with a BOM plan.md gave the same output
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:175:StringLiteral` - the default subject does not match SCOPE, just as the empty string does not
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:175:StringLiteral#2` - the default body matches none of the three trailer patterns
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:199:ArrayDeclaration` - a seeded string has no type, so every consumer filters it out
+- **Verdict:** reject
+- **Claims:**
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:11:Regex#5` - without the end anchor the greedy group still reaches the end of every newline-split line (only a stray CR, U+2028 or U+2029 inside a title would differ)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:12:Regex#5` - without the end anchor the greedy group still captures the whole single-line Card title
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:13:Regex#3` - without the end anchor the greedy group still captures the rest of the newline-split line
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:14:Regex#5` - without the end anchor the greedy group still captures the rest of the newline-split line
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:22:Regex#7` - without the end anchor the greedy match still captures the rest of the newline-split trailer line
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:93:MethodExpression` - without the type filter, review and dropped records have no card, so their keys end in undefined and the fix-Card key filter removes them
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:94:ConditionalExpression#2` - same as line 93: non-sibling records can never match a fix-Card key
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:163:StringLiteral#2` - with an empty encoding readFileSync returns a Buffer, which RegExp.exec converts to the same UTF-8 string
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:175:StringLiteral` - the subject default is used only for the trailing log fragment, and neither default matches the scope pattern
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:175:StringLiteral#2` - the body default is used only when there is no subject either, and that fragment is skipped before the body is read
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:177:ConditionalExpression` - without the skip, an unscoped commit looks up an undefined slug, which matches no audited Phase, so no record is added
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:199:ArrayDeclaration` - a seeded string in records has no type, so every consumer filters it out
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/landing-audit.mjs:12:Regex#5`, `.github/skills/pull-work/scripts/landing-audit.mjs:11:Regex#5`, `.github/skills/pull-work/scripts/landing-audit.mjs:13:Regex#3`, `.github/skills/pull-work/scripts/landing-audit.mjs:14:Regex#5`, `.github/skills/pull-work/scripts/landing-audit.mjs:22:Regex#7`, `.github/skills/pull-work/scripts/landing-audit.mjs:94:ConditionalExpression#2`, `.github/skills/pull-work/scripts/landing-audit.mjs:93:MethodExpression`, `.github/skills/pull-work/scripts/landing-audit.mjs:163:StringLiteral#2`, `.github/skills/pull-work/scripts/landing-audit.mjs:175:StringLiteral`, `.github/skills/pull-work/scripts/landing-audit.mjs:175:StringLiteral#2`, `.github/skills/pull-work/scripts/landing-audit.mjs:177:ConditionalExpression`, `.github/skills/pull-work/scripts/landing-audit.mjs:199:ArrayDeclaration`
+- **Rerun summary:** Mutation: stryker-node-esm - 1 files, 399 killed, 12 survived, 0 no coverage, score 97.1%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 1 failed - reviewer rejected: Rejected: .github/skills/pull-work/scripts/landing-audit.mjs:11:Regex#5 - input: phase file heading '## S01 - Review round 1 fix: a' ending in CR CR LF (or a title holding U+2028); original prints Fixes: none, mutant prints a fix Card. Assert that such a heading is ignored.; Rejected: .github/skills/pull-work/scripts/landing-audit.mjs:13:Regex#3 - input: fix Card Files line 'edit x<U+2028>y'; original counts 0 files, mutant 1. Use U+2028 or a CR in mid-line, not a trailing CR.; Rejected: .github/skills/pull-work/scripts/landing-audit.mjs:14:Regex#5 - input: Card line '- **Retry 1:** a<U+2028>b'; original prints Fixes: none, mutant counts a senior retry. Use U+2028 or a CR in mid-line.; Rejected: .github/skills/pull-work/scripts/landing-audit.mjs:22:Regex#7 - input: trailer 'Audit-Dropped: P01 a.mjs:1 - a<U+2028>b'; original prints no dropped line, mutant prints one. Assert such a trailer is ignored.; Rejected: .github/skills/pull-work/scripts/landing-audit.mjs:177:ConditionalExpression - input: a Product whose slug is literally undefined with P01 completed, plus an unscoped commit carrying a clean Audit-Review P01 trailer; original prints P01 not recorded, mutant clean.
+
+## S04 - Kill P27 mutation survivors, round 2
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 2 of 3
+- **Round base:** `9449feafcc6e9e1a9cafec97d597fd0450f92ef3`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:11:Regex#5` - `.github/skills/pull-work/scripts/landing-audit.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:13:Regex#3` - `.github/skills/pull-work/scripts/landing-audit.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:14:Regex#5` - `.github/skills/pull-work/scripts/landing-audit.mjs:14` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:22:Regex#7` - `.github/skills/pull-work/scripts/landing-audit.mjs:22` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:177:ConditionalExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:177` ConditionalExpression (no-coverage)
+- **Critique:**
+  - Rejected: .github/skills/pull-work/scripts/landing-audit.mjs:11:Regex#5 - input: phase file heading '## S01 - Review round 1 fix: a' ending in CR CR LF (or a title holding U+2028); original prints Fixes: none, mutant prints a fix Card. Assert that such a heading is ignored.
+  - Rejected: .github/skills/pull-work/scripts/landing-audit.mjs:13:Regex#3 - input: fix Card Files line 'edit x<U+2028>y'; original counts 0 files, mutant 1. Use U+2028 or a CR in mid-line, not a trailing CR.
+  - Rejected: .github/skills/pull-work/scripts/landing-audit.mjs:14:Regex#5 - input: Card line '- **Retry 1:** a<U+2028>b'; original prints Fixes: none, mutant counts a senior retry. Use U+2028 or a CR in mid-line.
+  - Rejected: .github/skills/pull-work/scripts/landing-audit.mjs:22:Regex#7 - input: trailer 'Audit-Dropped: P01 a.mjs:1 - a<U+2028>b'; original prints no dropped line, mutant prints one. Assert such a trailer is ignored.
+  - Rejected: .github/skills/pull-work/scripts/landing-audit.mjs:177:ConditionalExpression - input: a Product whose slug is literally undefined with P01 completed, plus an unscoped commit carrying a clean Audit-Review P01 trailer; original prints P01 not recorded, mutant clean.
+- **Confirmed equivalents:** none
+- **Verdict:** approve
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/landing-audit.mjs:12:Regex#5`, `.github/skills/pull-work/scripts/landing-audit.mjs:94:ConditionalExpression#2`, `.github/skills/pull-work/scripts/landing-audit.mjs:93:MethodExpression`, `.github/skills/pull-work/scripts/landing-audit.mjs:163:StringLiteral#2`, `.github/skills/pull-work/scripts/landing-audit.mjs:175:StringLiteral`, `.github/skills/pull-work/scripts/landing-audit.mjs:175:StringLiteral#2`, `.github/skills/pull-work/scripts/landing-audit.mjs:199:ArrayDeclaration`
+- **Rerun summary:** Mutation: stryker-node-esm - 1 files, 404 killed, 7 survived, 0 no coverage, score 98.3%
+- **Rerun log:** `reports/mutation/stryker.log`
+
+## S05 - Review stopped: spec-gap
+
+- **Kind:** fix
+- **Diagnosis:** trigger `spec-gap` (M1, Review round 1, range `main...e93ef59`). R149 prints `Oracle: unchanged since <Tests locked>`, but a `small`-lane plan has no `Tests locked` ref (`- Tests locked: none (small lane)`), and the spec does not say what the `Oracle` part prints then. No fix Card was opened this round.
+  - Merged: M1 - a `small`-lane plan has `- Tests locked: none (small lane)`, and `readTestsLocked` takes the word `none` as a lock ref, so the audit prints `Oracle: unchanged since none`; this matches neither S01's Decision nor the sibling readers, which accept only a backticked hex ref (`landing-audit.mjs:164`).
+  - Merged: M2 - an Oracle edit Card is counted only when its title starts `Repair fixtures for ` or `Regression cases for `, but Triage (`pull-work/SKILL.md:173`) and Revise (`work-planner/SKILL.md:127`) create `Scope: fixture` Cards with no title rule, so those autonomous Oracle edits are left out (`landing-audit.mjs:45`).
+  - Merged: M3 - the one-line `Audit-*` trailer templates have no length bound, but commit body and footer lines are at most 100 characters; a wrapped trailer is lost because `landing-audit.mjs` matches whole lines (`pull-work/SKILL.md:154`).
+  - Ready after the spec gap (M2): Tier junior; Files `.github/skills/pull-work/SKILL.md`, `.github/skills/work-planner/SKILL.md`; add the `Repair fixtures for <SMM>` title rule to the Triage `Scope: fixture` row and the Revise `Scope: fixture` bullet; regression cases R149-11 and R149-12 in `p27-s02.test.mjs` assert each of those two lines contains `Repair fixtures for <SMM>`.
+  - Ready after the spec gap (M3): Tier junior; Files `.github/skills/pull-work/SKILL.md`; in the `- Audit:` bullet keep each trailer line at most 100 characters by shortening `<reason>` and never wrap a trailer, keeping the three template strings exact; regression case R149-13 in `p27-s02.test.mjs` asserts that line contains `at most 100 characters`.
+
+## S06 - Small-lane Oracle line names no lock ref
+
+- **Kind:** build
+- **Goal:** A `small`-lane `Product` (its `plan.md` holds `- Tests locked: none (small lane)`) with no `Oracle` edit Card prints `Oracle: unchanged, no lock (small lane)` alone, or `<slug> no lock (small lane)` in the multi-Product `unchanged since` list, never `since none`, `since main`, or a hash (R149, resolves S05 M1).
+- **Depends on:** none
+- **Tier:** junior - extends `formatAudit` and `readTestsLocked` in place with every value pinned
+- **Scenarios:**
+  - R149-14: Given a temp repo on branch `workflow/calc-p01` whose `calc` `plan.md` holds `- Lane: small` and `- Tests locked: none (small lane)` and shows P01 `completed` (not completed on `main`), a `phase-01.md` with Card `## S01 - Totals` only, and one branch commit `docs(calc): complete P01` whose body ends with `Audit-Review: P01 sweep contract=0 trust=0 sibling=0 fix=0 dropped=0`, when `landing-audit.mjs` runs, then it exits 0 and stdout is exactly the 4 lines `Landing Audit:`, `Review: P01: clean (3 lenses, 0 findings)`, `Fixes: none`, `Oracle: unchanged, no lock (small lane)`, and no line contains `since none` or `since main` (failure guard).
+  - R149-15: Given 2 modified Products, `calc` with `` - Tests locked: `abc1234def` `` and P04 completed, and `ledger` with `- Tests locked: none (small lane)` and P02 completed, each with a clean `Audit-Review` trailer in a commit scoped to its slug and no `Oracle` edit Card, when `landing-audit.mjs` runs, then the last stdout line is exactly `Oracle: unchanged since calc abc1234, ledger no lock (small lane)`.
+  - R149-16: Given the R149-14 repo whose `phase-01.md` also holds `## S02 - Repair fixtures for S01` with `- **Verdict:** approve`, when `landing-audit.mjs` runs, then the last 2 stdout lines are exactly `Oracle: 1 autonomous edits, test-reviewer approve 1/1` and `- S02: fixture repair - approve`, and no line contains `no lock` (boundary: the no-lock form applies only with no `Oracle` edit Card).
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p27-s06.test.mjs`
+- **Files:** edit `.github/skills/pull-work/scripts/landing-audit.mjs`; edit `tests/unit/landing-audit.test.mjs`; edit `tests/unit/landing-audit-cli.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/landing-audit.mjs:108 - oracleLines`; `.github/skills/pull-work/scripts/landing-audit.mjs:162 - readTestsLocked`; `tests/unit/landing-audit.test.mjs:1 - formatAudit unit cases`
+- **Decisions:**
+  - Each product passed to `formatAudit` gains `smallLane` (boolean; a missing value counts as `false`), so the shape is `{ slug, testsLocked, smallLane, phases }`.
+  - Replace `readTestsLocked(slug)` with `readLock(slug)` returning `{ testsLocked, smallLane }` from one read of `plan.md`: `testsLocked` = capture 1 of `` /^- Tests locked:\s*`([0-9a-f]{7,40})`/m `` or `null`; `smallLane` = `/^- Tests locked: none \(small lane\)\s*$/m` matches. `auditLines` spreads it into each product.
+  - In `oracleLines`, with no `Oracle` edit Card: each product's `ref` is `no lock (small lane)` when `smallLane`, else the first 7 characters of `testsLocked` with backticks stripped, else `main` (unchanged). Single Product with `smallLane` -> `Oracle: unchanged, no lock (small lane)`; single Product otherwise -> `Oracle: unchanged since <ref>`; multi -> `Oracle: unchanged since ` + `<slug> <ref>` per Product joined `, `.
+  - With 1 or more `Oracle` edit Cards the output is unchanged from S01.
+  - Add `formatAudit` unit cases to `tests/unit/landing-audit.test.mjs` for: single small-lane, multi mixed, multi both small-lane, and small-lane with an `Oracle` edit Card.
+  - Change no other output line, exit code, or git command.
+  - In `tests/unit/landing-audit-cli.test.mjs` case "several audited Products are named, each with its own Tests locked ref", change line 222's fixture to `'Note - Tests locked: prose\n- Tests locked:   `bbbbbbb222`\n'` and line 223's to `'- Tests locked:`ccccccc333`\n'`. Keep the extra spaces, the missing space, the `Note -` prose line, and the expected `Oracle:` line unchanged. Change no other line in that file.
+  - A `Tests locked` hash is read only when it is backticked, matching the sibling readers in `land.mjs`, `oracle-edit.mjs`, and `retire-apply.mjs`. Do not make the backtick optional in the regex.
+- **Retry 1:** unit suite outside Files held unbackticked Tests locked fixtures
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit `land.mjs` or any other file; add dependencies
+- **Done when:** `node --test --test-name-pattern="R149-1[4-6]" ".github/tools/workflow-core/tests/acceptance/p27-s06.test.mjs"` exits 0 with 3 target tests, and `node --test "tests/unit/landing-audit.test.mjs"` exits 0, and `node --test --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S07 - Every `Scope: fixture` Card is titled `Repair fixtures for <SMM>`
+
+- **Kind:** build
+- **Goal:** Triage and Revise title every `Scope: fixture` Card `## SNN - Repair fixtures for <SMM>`, so `landing-audit.mjs` counts each autonomous `Oracle` edit (R149, resolves S05 M2).
+- **Depends on:** none
+- **Tier:** junior - two text edits following the existing Fixture repair title in `pull-work`
+- **Scenarios:**
+  - R149-11: Given `.github/skills/pull-work/SKILL.md`, when its `## Triage` section is read, then the table row starting `| failing test of a completed slice` contains `## SNN - Repair fixtures for <SMM>` and `Scope: fixture`.
+  - R149-12: Given `.github/skills/work-planner/SKILL.md`, when its `### Revise` section is read, then the line starting `- The test fails only with extra output` contains `## SNN - Repair fixtures for <SMM>` and `Scope: fixture`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p27-s07.test.mjs`
+- **Files:** edit `.github/skills/pull-work/SKILL.md`; edit `.github/skills/work-planner/SKILL.md`
+- **Patterns:** `.github/skills/pull-work/SKILL.md:86 - - Fixture repair: bullet with the card title`
+- **Decisions:**
+  - `pull-work` `## Triage` row: change the second cell from `` `test-fix` card with `Scope: fixture`; Fixture Repair `` to `` `test-fix` card `## SNN - Repair fixtures for <SMM>` with `Scope: fixture` (`<SMM>` = the completed slice whose test fails); Fixture Repair ``; keep the first cell unchanged.
+  - `work-planner` `### Revise` bullet: change `add a \`test-fix\` card with \`Scope: fixture\`` to `add a \`test-fix\` card \`## SNN - Repair fixtures for <SMM>\` with \`Scope: fixture\` (\`<SMM>\` = the blocked slice)`; keep the rest of the line unchanged.
+  - Keep every existing marker a locked test reads; change no other line.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit any other file
+- **Done when:** `node --test --test-name-pattern="R149-1[12]" ".github/tools/workflow-core/tests/acceptance/p27-s07.test.mjs"` exits 0 with 2 target tests, and `node --test --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S08 - Audit trailer lines stay within 100 characters
+
+- **Kind:** build
+- **Goal:** `/pull-work` keeps each `Audit-*` trailer line at most 100 characters and never wraps one, so `landing-audit.mjs`, which matches whole lines, reads every trailer (R149, resolves S05 M3).
+- **Depends on:** S07 (shares `.github/skills/pull-work/SKILL.md`)
+- **Tier:** junior - one sentence appended to an existing bullet
+- **Scenarios:**
+  - R149-13: Given `.github/skills/pull-work/SKILL.md`, when its `## Review` section is read, then the line starting `- Audit:` contains `at most 100 characters` and `never wrap a trailer`, and still contains the three exact templates `Audit-Review: <PNN> <sweep|refix|merge> contract=<c> trust=<t> sibling=<s> fix=<m> dropped=<d>`, `Audit-Dropped: <PNN> <path>:<line> - <reason>`, and `Audit-Sibling: <PNN> <SNN>`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p27-s08.test.mjs`
+- **Files:** edit `.github/skills/pull-work/SKILL.md`
+- **Patterns:** `.github/skills/pull-work/SKILL.md:154 - - Audit: bullet`
+- **Decisions:**
+  - Append to the end of the `- Audit:` line, after `never in a file.`, the sentence: ` Each trailer line is at most 100 characters: shorten \`<reason>\` to fit, and never wrap a trailer.`
+  - Change no other text on that line or any other line.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit any other file
+- **Done when:** `node --test --test-name-pattern="R149-13" ".github/tools/workflow-core/tests/acceptance/p27-s08.test.mjs"` exits 0 with 1 target test, and `node --test --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S09 - Kill P27 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `711ce2337f796adb69e5d017c82648041ecb5b8d`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:12:Regex#5` - `.github/skills/pull-work/scripts/landing-audit.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:94:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:94` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:93:MethodExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:93` MethodExpression (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:166:StringLiteral#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:166` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:168:Regex` - `.github/skills/pull-work/scripts/landing-audit.mjs:168` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:169:Regex` - `.github/skills/pull-work/scripts/landing-audit.mjs:169` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:169:Regex#4` - `.github/skills/pull-work/scripts/landing-audit.mjs:169` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:169:Regex#3` - `.github/skills/pull-work/scripts/landing-audit.mjs:169` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:169:Regex#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:169` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:181:StringLiteral#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:181` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:181:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:181` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:205:ArrayDeclaration` - `.github/skills/pull-work/scripts/landing-audit.mjs:205` ArrayDeclaration (survived)
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:94:ConditionalExpression#2` - review and dropped records carry no card, so their key ends in undefined, which never equals a fix Card key
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:93:MethodExpression` - the later fixKeys.has filter still drops every non-sibling record
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:166:StringLiteral#2` - the empty encoding returns a Buffer that exec and test convert to the same UTF-8 string
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:181:StringLiteral` - the subject default applies only to a fragment with no separator and neither value matches SCOPE
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:181:StringLiteral#2` - the body default applies to a fragment with no second separator and neither value matches a trailer pattern
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:205:ArrayDeclaration` - a seeded string has no type, so every filter ignores it and nothing reads records.length
+- **Verdict:** approve
+- **Claims:**
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:94:ConditionalExpression#2` - only sibling records have card, so any other record becomes a key ending in undefined, which fixKeys.has rejects
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:93:MethodExpression` - removing the type filter has the same effect, since the later fixKeys.has filter drops every record without a card
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:166:StringLiteral#2` - with encoding empty string, readFileSync returns a Buffer, and RegExp exec/test turn it into the same UTF-8 string
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:181:StringLiteral` - the subject default is used only for a fragment with no separator, and neither value matches SCOPE, so it is skipped either way
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:181:StringLiteral#2` - neither the empty string nor the replacement body matches any trailer pattern, so no record is added
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:205:ArrayDeclaration` - a seeded string record has no type, so every review, dropped and sibling filter ignores it
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/landing-audit.mjs:93:MethodExpression`, `.github/skills/pull-work/scripts/landing-audit.mjs:94:ConditionalExpression#2`, `.github/skills/pull-work/scripts/landing-audit.mjs:166:StringLiteral#2`, `.github/skills/pull-work/scripts/landing-audit.mjs:181:StringLiteral`, `.github/skills/pull-work/scripts/landing-audit.mjs:181:StringLiteral#2`, `.github/skills/pull-work/scripts/landing-audit.mjs:205:ArrayDeclaration`
+- **Rerun summary:** Mutation: stryker-node-esm - 1 files, 415 killed, 6 survived, 0 no coverage, score 98.6%
+- **Rerun log:** `reports/mutation/stryker.log`
+
+## S10 - Regression cases for S11
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Adds:** R149-17
+- **Goal:** Add case `[R149-17]` for this finding: the `## Review` line of `.github/skills/pull-work/SKILL.md` starting `- Audit commit:` says "a `merge` round with no fix Card records nothing", so a `merge` round with 1 dropped note and no fix Card names no commit for its `Audit-Review` and `Audit-Dropped` trailers, and the Landing Audit omits the drop (failing input: the `main` merge re-verify, one lens note with no `failing input:` or `proof:`, no fix Card). The case asserts that line no longer contains `records nothing`, contains `docs(<slug>): record PNN merge review` and `git commit --allow-empty`, and still contains `docs(<slug>): plan PNN review round <r>`, `docs(<slug>): block SNN`, and `completion commit`.
+- **Depends on:** none
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p27-s11.test.mjs`
+- **Verdict:** approve
+
+## S11 - Review round 1 fix: merge-round drops never reach an audit trailer
+
+- **Kind:** fix
+- **Goal:** A `merge` review round that drops at least one item and opens no fix Card records its `Audit-*` trailers in a commit, so the Landing Audit lists every dropped item (R122, R145, R149).
+- **Depends on:** S10
+- **Tier:** junior - one clause replaced on one skill line
+- **Restores:** review - M1: a `merge` review round with drops but no fix Card and no stop records nothing, so its drops and lens counts never reach a commit trailer and are missing from the Landing Audit
+- **Pre-fix:** dd47ddf5c32c0cc41ff1ef550f35618f81d5a97c
+- **Files:** edit `.github/skills/pull-work/SKILL.md`
+- **Patterns:** `.github/skills/pull-work/SKILL.md:155 - - Audit commit: bullet`
+- **Decisions:**
+  - On the line starting `- Audit commit:`, replace the clause ``a `merge` round with no fix Card records nothing.`` with: ``a `merge` round with 1 or more drops and no fix Card or stop ends with one empty commit that carries its trailers, `docs(<slug>): record PNN merge review` (`git commit --allow-empty`); a `merge` round with 0 findings and 0 drops adds no commit.``
+  - This supersedes the last clause of the sentence S02's Decisions pin for that line. Change no other text on that line or any other line.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit any other file, including `landing-audit.mjs`
+- **Done when:** `node --test --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S12 - Kill P27 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `69fc5411b4e9494780b9dc15c9734b6426f5c434`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:93:MethodExpression` - `.github/skills/pull-work/scripts/landing-audit.mjs:93` MethodExpression (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:94:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:94` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:166:StringLiteral#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:166` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:181:StringLiteral` - `.github/skills/pull-work/scripts/landing-audit.mjs:181` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:181:StringLiteral#2` - `.github/skills/pull-work/scripts/landing-audit.mjs:181` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:205:ArrayDeclaration` - `.github/skills/pull-work/scripts/landing-audit.mjs:205` ArrayDeclaration (survived)
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:93:MethodExpression` - without the type filter, other records yield keys ending in undefined, which fixKeys never holds
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:94:ConditionalExpression#2` - only sibling records carry card, so the result is unchanged
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:166:StringLiteral#2` - an empty encoding returns a Buffer, which exec and test convert to the same UTF-8 string
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:181:StringLiteral` - the subject default applies only to a fragment with no separator, and neither value matches SCOPE
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:181:StringLiteral#2` - the body default applies only to a fragment with fewer than two separators, and neither value matches a trailer pattern
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:205:ArrayDeclaration` - a seeded string has no type, so every filter ignores it and nothing reads records.length
+- **Verdict:** approve
+- **Claims:**
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:93:MethodExpression` - without the type filter, non-sibling records have no card, so their keys end in undefined and the fixKeys.has filter drops them
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:94:ConditionalExpression#2` - only sibling records carry a card, so every other record key ends in undefined, which fixKeys.has rejects
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:166:StringLiteral#2` - with an empty encoding readFileSync returns a Buffer, which exec and test convert to the same UTF-8 string
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:181:StringLiteral` - the subject default applies only to a fragment with no separator, and neither value matches SCOPE
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:181:StringLiteral#2` - the body default applies only to a fragment with no second separator, and neither value matches a trailer pattern
+  - `.github/skills/pull-work/scripts/landing-audit.mjs:205:ArrayDeclaration` - a seeded string record has no type, so every filter ignores it and nothing reads records.length
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; commit
+- **Done when:** `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/landing-audit.mjs:94:ConditionalExpression#2`, `.github/skills/pull-work/scripts/landing-audit.mjs:93:MethodExpression`, `.github/skills/pull-work/scripts/landing-audit.mjs:166:StringLiteral#2`, `.github/skills/pull-work/scripts/landing-audit.mjs:181:StringLiteral`, `.github/skills/pull-work/scripts/landing-audit.mjs:181:StringLiteral#2`, `.github/skills/pull-work/scripts/landing-audit.mjs:205:ArrayDeclaration`
+- **Rerun summary:** Mutation: stryker-node-esm - 1 files, 415 killed, 6 survived, 0 no coverage, score 98.6%
+- **Rerun log:** `reports/mutation/stryker.log`

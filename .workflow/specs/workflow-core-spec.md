@@ -1064,6 +1064,7 @@
   ```
 
   - Clean parts collapse to one line each: `Review: <phases>: clean (3 lenses, 0 findings)`, `Fixes: none`, `Oracle: unchanged since <Tests locked>`.
+  - A `small`-lane `Product` (its `Plan` holds `Tests locked: none (small lane)`) with no `Oracle` edit Card on the `Working Branch` has no lock ref: alone, its line is `Oracle: unchanged, no lock (small lane)`; with 2 or more modified `Product`s, its entry in the `unchanged since` list is `<slug> no lock (small lane)`, and other `Product`s keep `<slug> <Tests locked>`.
   - With 2 or more modified `Product`s, each item line starts with `<slug>`.
   - A `Phase` completed before this change, with no audit facts, shows `Review: <phase>: not recorded`.
 - Rules:
@@ -1072,10 +1073,13 @@
   - `/retire-product`'s `Branch Landing` (R143) prints no `Landing Audit`.
 - Failure:
   - a `Landing Audit` that writes or leaves any file -> violates R149; `git status --porcelain` stays as it was before `Branch Landing`.
+  - a `small`-lane `Oracle` line showing `since none`, `since main`, or a commit hash -> violates R149.
 - Examples:
   - Given P04 landed clean with no snag, when `Branch Landing` is presented, then `Landing Audit:` is followed by exactly 3 lines, `Review: P04: clean (3 lenses, 0 findings)`, `Fixes: none`, and `Oracle: unchanged since <ref>`, then the existing landing lines.
   - Given P04 had 7 findings, 2 dropped, one 4-file sibling-sweep fix Card S07, one `senior` retry on S05, and one approved fixture repair S03, when `Branch Landing` is presented, then the `Review` line counts 7 findings and 2 dropped with 2 `- dropped` lines, `Fixes` lists S07 (4 files) and S05's retry, and `Oracle` shows `1 autonomous edits, test-reviewer approve 1/1`.
   - Given the Developer answers `hold` and reruns `/pull-work calc` in a new Conversation, when `Branch Landing` is re-offered, then the same `Landing Audit` prints and `git status --porcelain` is empty.
+  - Given `small`-lane `calc` with `Tests locked: none (small lane)` landed P01 clean with no `Oracle` edit Card, when `Branch Landing` is presented, then `Landing Audit:` is followed by exactly `Review: P01: clean (3 lenses, 0 findings)`, `Fixes: none`, and `Oracle: unchanged, no lock (small lane)`, and no line reads `Oracle: unchanged since none` (failure guard).
+  - Given modified `Product`s `calc` (`Tests locked: abc1234`) and `small`-lane `ledger`, neither with an `Oracle` edit Card, when `Branch Landing` is presented, then the `Oracle` line is `Oracle: unchanged since calc abc1234, ledger no lock (small lane)`.
 
 ## Quality Thresholds
 - Clean handoff -> given a clean tree at its start, `git status --porcelain` is empty when brain-storm, behavior-spec, the `planner` agent, `/work-planner`, `/pull-work`, or `/retire-product` stops, except while `/work-planner`'s Phase Review Checkpoint waits with acceptance tests awaiting approval or while `/work-planner`, `/pull-work`, or `/retire-product` stops on an unresolved `main` merge conflict (R134).
@@ -1228,6 +1232,7 @@
 - R147: the `small` lane uses the same four roles, diffing against HEAD - the session's separation names no lane exception.
 - R148: exclusion classes are flags/command strings, paths and file names, single-token identifiers, and `<words>: ` diagnostic strings, plus spec and Card text - the session's list (CLI flags, paths, config keys, error/command strings, spec or Card strings) made testable; this trades some recall for precision, and the session parks a later value review.
 - R148: unit-test files in `Files` are not product code for `fixture-leak` - the session says "in product code".
+- R149: a clean `small`-lane `Oracle` line reads `unchanged, no lock (small lane)` instead of naming a ref - the lane has no `Tests locked` ref (R95, R135; R147 diffs against HEAD), so `since none` reads as a missing value, and `since main` or a test-commit hash would claim a lock the lane never takes.
 - R149: the `Landing Audit` covers every `Phase` on the branch, shows `not recorded` for legacy `Phase`s, and is not printed by `/retire-product` - landing can follow a `hold` in a later Conversation, and retirement has no code `Phase`.- R134: on a `Working Branch` carrying expected Preflight uncommitted files (Phase Review tests awaiting approval, interrupted `setup` Card or `running` slice `Files`), `main` sync is skipped on that entry - honors "clean `Working Branch`" in R134 and avoids disturbing uncommitted work; `main` still syncs once clean before `Branch Landing`.
 - R135: a modified `Product` at `Next: carry-forward` (final Phase passed `Gate` and `Review`, closing hold in `## Carry-forward`) counts as green/landable alongside `Next: done` and `Next: plan PNN+1` (preserving `Next: carry-forward` and `## Carry-forward` on `main`), whereas `Next: carry-forward PNN` and any unreconciled spec change count as mid-`Phase` - matches R135's rule holding landing only when a modified `Product` is mid-`Phase` and avoids trapping completed Plans on an open branch; the Developer can still choose `hold` to resolve holds on the branch.
 - R135, R93: on a clean `Working Branch` with unlanded commits (`main..HEAD` non-empty) where all modified `Product`s are green, `/pull-work` runs `Branch Landing` instead of redirecting `Next: plan PNN+1` / `carry-forward` or stopping on `Next: done` - required for post-`hold` re-entry ("a later `/pull-work` re-offers `Branch Landing`").

@@ -1,0 +1,226 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { formatAudit } from '../../.github/skills/pull-work/scripts/landing-audit.mjs';
+
+const card = (id, title, body = '') => ({ id, title, body });
+const review = (order, counts = {}, kind = 'sweep') => ({
+  type: 'review',
+  kind,
+  contract: 0,
+  trust: 0,
+  sibling: 0,
+  fix: 0,
+  dropped: 0,
+  ...counts,
+  order,
+});
+const phase = (id, records = [], cards = []) => ({ id, records, cards });
+const product = (slug, phases, testsLocked = 'abc1234def') => ({ slug, testsLocked, phases });
+const one = (phases, testsLocked) => formatAudit({ multi: false, products: [product('calc', phases, testsLocked)] });
+
+test('importing the library does not run the command line', () => {
+  assert.equal(process.exitCode, undefined);
+});
+
+test('no audited Product gives no lines', () => {
+  assert.deepEqual(formatAudit({ multi: false, products: [] }), []);
+});
+
+test('the Oracle ref is main without a Tests locked value', () => {
+  assert.equal(one([phase('P01', [review(0)])], null).at(-1), 'Oracle: unchanged since main');
+});
+
+test('the Oracle ref lists every Product in multi form', () => {
+  const lines = formatAudit({
+    multi: true,
+    products: [product('calc', [phase('P01')], '`abc1234def`'), product('ledger', [phase('P02')], null)],
+  });
+  assert.deepEqual(lines, [
+    'Landing Audit:',
+    'Review: calc P01: not recorded',
+    'Review: ledger P02: not recorded',
+    'Fixes: none',
+    'Oracle: unchanged since calc abc1234, ledger main',
+  ]);
+});
+
+const smallProduct = (slug, phases) => ({ ...product(slug, phases, null), smallLane: true });
+
+test('a single small-lane Product names no lock ref', () => {
+  const lines = formatAudit({ multi: false, products: [smallProduct('calc', [phase('P01', [review(0)])])] });
+  assert.equal(lines.at(-1), 'Oracle: unchanged, no lock (small lane)');
+});
+
+test('a small-lane Product in a mixed multi list reads "no lock" beside a locked one', () => {
+  const lines = formatAudit({
+    multi: true,
+    products: [product('calc', [phase('P04')]), smallProduct('ledger', [phase('P02')])],
+  });
+  assert.equal(lines.at(-1), 'Oracle: unchanged since calc abc1234, ledger no lock (small lane)');
+});
+
+test('several small-lane Products each read "no lock"', () => {
+  const lines = formatAudit({
+    multi: true,
+    products: [smallProduct('calc', [phase('P01')]), smallProduct('ledger', [phase('P02')])],
+  });
+  assert.equal(lines.at(-1), 'Oracle: unchanged since calc no lock (small lane), ledger no lock (small lane)');
+});
+
+test('a small-lane Product with an Oracle edit Card keeps the edit form', () => {
+  const cards = [card('S01', 'Repair fixtures for S03', '- **Verdict:** approve')];
+  const lines = formatAudit({ multi: false, products: [smallProduct('calc', [phase('P01', [], cards)])] });
+  assert.deepEqual(lines.slice(-2), [
+    'Oracle: 1 autonomous edits, test-reviewer approve 1/1',
+    '- S01: fixture repair - approve',
+  ]);
+});
+
+test('a clean re-review round is counted, not reported as clean', () => {
+  const lines = one([phase('P01', [review(0), review(1, {}, 'merge')])]);
+  assert.equal(
+    lines[1],
+    'Review: P01: 0 findings (0 contract, 0 trust, 0 sibling) -> 0 fix Cards, 0 dropped, 1 re-review rounds',
+  );
+});
+
+test('dropped findings keep commit order across Products and carry the slug', () => {
+  const dropped = (order, text) => ({ type: 'dropped', text, order });
+  const lines = formatAudit({
+    multi: true,
+    products: [
+      product('calc', [phase('P01', [review(1, { dropped: 1 }), dropped(3, 'a.mjs:1 - late')])]),
+      product('ledger', [phase('P02', [review(0, { dropped: 1 }), dropped(2, 'b.mjs:2 - early')])]),
+    ],
+  });
+  assert.deepEqual(lines.slice(2, 4), ['- ledger dropped b.mjs:2 - early', '- calc dropped a.mjs:1 - late']);
+});
+
+test('a sibling sweep counts once per fix Card and only for fix Cards', () => {
+  const sibling = (order, id) => ({ type: 'sibling', card: id, order });
+  const lines = one([
+    phase(
+      'P01',
+      [sibling(0, 'S02'), sibling(1, 'S02'), sibling(2, 'S01'), sibling(3, 'S09')],
+      [card('S01', 'Totals'), card('S02', 'Review round 2 fix: off by one', '- **Files:** edit `a`; delete `b`; create `c`')],
+    ),
+  ]);
+  assert.deepEqual(lines.slice(2, 4), [
+    'Fixes: 1 fix Cards (S02), 1 sibling sweeps, 0 senior retries',
+    '- S02: off by one (2 files)',
+  ]);
+});
+
+test('an Oracle edit Card takes its last verdict, or none', () => {
+  const lines = one([
+    phase('P01', [], [
+      card('S01', 'Repair fixtures for S03', '- **Verdict:** reject\n- **Verdict:** approve'),
+      card('S02', 'Regression cases for S03', '- **Verdict:** maybe'),
+    ]),
+  ]);
+  assert.deepEqual(lines.slice(-3), [
+    'Oracle: 2 autonomous edits, test-reviewer approve 1/2',
+    '- S01: fixture repair - approve',
+    '- S02: regression case - none',
+  ]);
+});
+
+const dropped = (order, text) => ({ type: 'dropped', text, order });
+const swept = (order, id) => ({ type: 'sibling', card: id, order });
+
+test('findings sum over every recorded Phase and only unrecorded Phases are listed as such', () => {
+  const lines = one([
+    phase('P01', [
+      review(0, { contract: 3, trust: 2, sibling: 1, fix: 2, dropped: 1 }),
+      dropped(1, 'a.mjs:1 - holds'),
+      review(2, {}, 'merge'),
+    ]),
+    phase('P02', [review(3, {}, 'refix')]),
+    phase('P03', [swept(4, 'S01')]),
+  ]);
+  assert.deepEqual(lines.slice(1, 4), [
+    'Review: P01, P02: 6 findings (3 contract, 2 trust, 1 sibling) -> 2 fix Cards, 1 dropped, 2 re-review rounds',
+    '- dropped a.mjs:1 - holds',
+    'Review: P03: not recorded',
+  ]);
+});
+
+test('clean sweeps of several Phases share one clean line', () => {
+  const lines = one([phase('P01', [review(0)]), phase('P02', [review(1)])]);
+  assert.deepEqual(lines, [
+    'Landing Audit:',
+    'Review: P01, P02: clean (3 lenses, 0 findings)',
+    'Fixes: none',
+    'Oracle: unchanged since abc1234',
+  ]);
+});
+
+test('only Review fix Cards and Retry lines at the start of a line are counted as fixes', () => {
+  const lines = one([
+    phase('P01', [swept(0, 'S02'), swept(1, 'S03')], [
+      card('S01', 'Totals', '- **Retry 10:** flaky temp path\n> - **Retry 2:** quoted'),
+      card(
+        'S02',
+        'Review round 12 fix: off by one',
+        '> - **Files:** edit `quoted`\n- **Files:** edit `a`; create `b`; delete old edit notes',
+      ),
+      card('S03', 'Review round 1 fix: empty input'),
+      card('S04', 'Undo Review round 1 fix: not a fix Card'),
+    ]),
+  ]);
+  assert.deepEqual(lines.slice(2), [
+    'Fixes: 2 fix Cards (S02, S03), 2 sibling sweeps, 1 senior retries',
+    '- S02: off by one (2 files)',
+    '- S03: empty input (0 files)',
+    '- S01: senior retry 10 - flaky temp path',
+    'Oracle: unchanged since abc1234',
+  ]);
+});
+
+test('retries without a fix Card are reported without a Card list', () => {
+  const lines = one([phase('P01', [], [card('S01', 'Totals', '- **Retry 1:** flaky temp path')])]);
+  assert.deepEqual(lines.slice(2, 4), [
+    'Fixes: 0 fix Cards, 0 sibling sweeps, 1 senior retries',
+    '- S01: senior retry 1 - flaky temp path',
+  ]);
+});
+
+test('a Files or Retry line broken by a line separator is not read', () => {
+  const lines = one([
+    phase('P01', [], [
+      card('S01', 'Review round 1 fix: a', '- **Files:** edit x y'),
+      card('S02', 'Totals', '- **Retry 1:** a b'),
+    ]),
+  ]);
+  assert.deepEqual(lines.slice(2), [
+    'Fixes: 1 fix Cards (S01), 0 sibling sweeps, 0 senior retries',
+    '- S01: a (0 files)',
+    'Oracle: unchanged since abc1234',
+  ]);
+});
+
+test('a Review fix title broken by a line break is not a fix Card', () => {
+  const lines = one([phase('P01', [], [card('S01', 'Review round 1 fix: a\nb')])]);
+  assert.equal(lines[2], 'Fixes: none');
+});
+
+test('only an exact Verdict line counts, and approvals are counted', () => {
+  const lines = one([
+    phase('P01', [], [
+      card(
+        'S01',
+        'Repair fixtures for S04',
+        '- **Verdict:** approve\n> - **Verdict:** reject\n- **Verdict:** reject pending',
+      ),
+      card('S02', 'Repair fixtures for S05', '- **Verdict:** approve'),
+      card('S03', 'Regression cases for S05', '- **Verdict:** reject'),
+      card('S04', 'Totals'),
+    ]),
+  ]);
+  assert.deepEqual(lines.slice(-4), [
+    'Oracle: 3 autonomous edits, test-reviewer approve 2/3',
+    '- S01: fixture repair - approve',
+    '- S02: fixture repair - approve',
+    '- S03: regression case - reject',
+  ]);
+});
