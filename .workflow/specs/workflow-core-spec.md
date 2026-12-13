@@ -1,12 +1,12 @@
 # Behavior Spec - Workflow Core
 
 ## Sources
-- Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`), `context-2026-12-06-0922.md` (R17 amend, R126-R129; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-07-2004.md` (R23 amend, R133-R137; builds on `context-2026-12-06-0922.md`), `context-2026-12-08-1611.md` (R100 amend, R138-R143; builds on `context-2026-12-07-2004.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`), `context-2026-12-11-0735.md` (R99, R122, R137 amend; R145-R149; builds on `context-2026-12-08-1611.md`, `context-2026-12-07-2004.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`)
+- Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`), `context-2026-12-06-0922.md` (R17 amend, R126-R129; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-07-2004.md` (R23 amend, R133-R137; builds on `context-2026-12-06-0922.md`), `context-2026-12-08-1611.md` (R100 amend, R138-R143; builds on `context-2026-12-07-2004.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`), `context-2026-12-11-0735.md` (R99, R122, R137 amend; R145-R149; builds on `context-2026-12-08-1611.md`, `context-2026-12-07-2004.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-12-2048.md` (R126-R129 amend; `workflow-core` R150-R161, R164; builds on `context-2026-12-11-0735.md`, `context-2026-12-06-0922.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-13-0125.md` (R157 restated; builds on `context-2026-12-12-2048.md`, `context-2026-11-29-0926.md`)
 - Language: `.workflow/language.md`
 - Companion specs: [workflow-check-spec.md](workflow-check-spec.md) holds R2, R11, and R18 from the same Session; [home-repo-workflow-spec.md](home-repo-workflow-spec.md) holds the Update Script, agent pins, the `Stack:` statement (R38), and the mutation `Language Add-ons` that implement the `Mutation Contract` (R45, R130-R132); [workflow-core-spec.md](workflow-core-spec.md) holds Glossary input contracts.
 
 ## Target Outcome
-- once v1 is done, brain-storm -> behavior-spec -> `/work-planner` -> `/pull-work` reaches `done` with every stage starting from a clean working tree, keeps active `Phase` work off `main` on a plain Git `Working Branch` across both `Harness`es and coupled `Product`s (landing on `main` only after all modified `Product`s are green and the Developer approves `Branch Landing`), stops only at Checkpoints, takes in spec changes and defect reports without hand edits, stops preventable upstream leaks before they reach `## Carry-forward`, runs three fixed parallel read-only `Review Lens`es after `Gate` passes on every code `Phase` (`main..HEAD` initially, `<pre-fix>..HEAD` on post-fix re-reviews capped at 5 rounds), resolves contract-preserving `senior` snags and post-build `Review` defects autonomously through a read-only strong-model `Phase Lead` and four-way `Oracle` separation (with zero weakened assertions and engineers denied on locked `Oracle` paths), prints an ephemeral scannable `Landing Audit` at `Branch Landing` without writing to `.workflow/`, and reaches `done` only when every spec rule has a passing acceptance test in each capability it governs and `## Carry-forward` is empty (with `work-planner` as its sole clearer). Mutation gating is tool-blind, diffs against `main` (`main..HEAD`) on a `Working Branch`, and runs the same in Home and copy layouts; surviving mutants are fixed inside `/pull-work` by unit-suite-only `fix` Cards. Planning and execution run in separate Conversations, Cards are coded by the cheapest Tier that can do them, `Phase Review` drops redundant `Review` flag approval, and `fixture-leak.mjs` flags only non-contract synthetic literals as a `Review` clue. Routine spec work routes into existing `Product`s and only a second-or-later new `Product` stops for the Developer; locked `Oracle`s hold only machine- and agent-read files while human-facing `Tracked Doc`s refresh once before `Branch Landing`; and `/retire-product` folds or drops a `Product` on a `Working Branch` with no tombstones.
+- once v1 is done, brain-storm -> behavior-spec -> `/work-planner` -> `/pull-work` reaches `done` with every stage starting from a clean working tree, keeps active `Phase` work off `main` on a plain Git `Working Branch` across both `Harness`es and coupled `Product`s (landing on `main` only after all modified `Product`s are green and the Developer approves `Branch Landing`), stops only at Checkpoints, takes in spec changes and defect reports without hand edits, stops preventable upstream leaks before they reach `## Carry-forward`, runs three fixed parallel read-only `Review Lens`es after `Gate` passes on every code `Phase` (`main..HEAD` initially, `<pre-fix>..HEAD` on post-fix re-reviews capped at 5 rounds), resolves contract-preserving `senior` snags and post-build `Review` defects autonomously through a read-only strong-model `Phase Lead` and four-way `Oracle` separation (with zero weakened assertions and engineers denied on locked `Oracle` paths), prints an ephemeral scannable `Landing Audit` at `Branch Landing` without writing to `.workflow/`, and reaches `done` only when every spec rule has a passing acceptance test in each capability it governs and `## Carry-forward` is empty (with `work-planner` as its sole clearer). Mutation gating is tool-blind, diffs against `main` (`main..HEAD`) on a `Working Branch`, and runs the same in Home and copy layouts; surviving mutants are fixed inside `/pull-work` by unit-suite-only `fix` Cards that run only the affected unit suites, list their targets compactly, recover in-session from a fix-round `exit 1`, and never re-ask about an equivalent recorded as a `Waiver`; the full suite runs once per `Gate` pass, and `/pull-work` never peeks at background work. Planning and execution run in separate Conversations, Cards are coded by the cheapest Tier that can do them, `Phase Review` drops redundant `Review` flag approval, and `fixture-leak.mjs` flags only non-contract synthetic literals as a `Review` clue. Routine spec work routes into existing `Product`s and only a second-or-later new `Product` stops for the Developer; locked `Oracle`s hold only machine- and agent-read files while human-facing `Tracked Doc`s refresh once before `Branch Landing`; and `/retire-product` folds or drops a `Product` on a `Working Branch` with no tombstones.
 
 ## Requirements
 
@@ -75,7 +75,7 @@
 
     | Case | Warning line | Question | Recorded mutation line |
     |---|---|---|---|
-    | `{"addon": "none"}` | `warning: mutation: Mutation Config is none` | none | `mutation: none` |
+    | `addon` is `none` | `warning: mutation: Mutation Config is none` | none | `mutation: none` |
     | no `Mutation Config` file | `warning: mutation: no Mutation Config at mutation.workflow.json` | yes | per answer |
     | `Mutation Config` invalid (R126) | `warning: mutation: Mutation Config is invalid - <detail>` | yes | per answer |
     | add-on `<A>` does not resolve | `warning: mutation: add-on '<A>' is not installed` | yes | per answer |
@@ -85,7 +85,7 @@
   - The question is one question with three choices, default first: `continue without mutation (default)` records `mutation: skipped - <warning cause>`; `exit to set up mutation` stops Plan mode before any file is written, with a brief naming the cause and the fix (run the add-on's setup skill, install the add-on, or run `/agents-md`) and ending with `Continue: run /work-planner <slug> in a fresh Conversation.`; `record none` writes `{"addon": "none"}` to `mutation.workflow.json`, records `mutation: none`, and commits the file with the Plan-mode commit.
   - When no Developer can answer (a non-interactive Harness run), the default applies with no question and the warning appears in the brief.
   - The recorded mutation line goes into Current state and each phase Gate's mutation line. A later change to the `Mutation Config`, the add-on, or the `Stack:` statement takes effect at the next Plan mode.
-  - `/work-planner` writes the `Mutation Config` only on the `record none` choice, and only with the content `{"addon": "none"}`.
+  - `/work-planner` writes the `Mutation Config` only on the `record none` choice: with no file or an invalid one, the content is `{"addon": "none"}`; over a valid file it sets `addon` to `none`, removes `args`, and keeps `waiverCap` (R160) unchanged.
   - With `mutation: none` or `mutation: skipped - ...`, Cards still carry no `Review` flag: post-build `Review` runs all three `Review Lens`es on every code `Phase` (R122, R148).
   - Legacy mutation lines in in-flight phase files run with no edit: `unsupported for <stack> ...` counts as `skipped`; a line naming a command counts as enabled, and the Gate resolves the add-on from the `Mutation Config` (R126), never from the line.
 - Failure:
@@ -566,24 +566,24 @@
 
 ### R126 - `Workflow Core` owns the tool-blind `Mutation Contract`
 - Data:
-  - `Mutation Config`: the file `mutation.workflow.json` at the Project Repo root; one JSON object, either `{"addon": "none"}` or `{"addon": "<A>", "args": ["<arg>", ...]}`. `addon` matches `[a-z0-9][a-z0-9-]*`. `args` is optional (default `[]`), an array of strings, and contains no `--since`. No other keys are allowed.
-  - Mutation add-on: a skill folder named `<A>` whose `SKILL.md` has the line `- **Mutation stack:** <stack-id>` and which holds the gate script `scripts/mutation-gate.mjs`.
+  - `Mutation Config`: the file `mutation.workflow.json` at the Project Repo root; one JSON object, either `{"addon": "none"}` or `{"addon": "<A>", "args": ["<arg>", ...]}`, each optionally with `waiverCap` (R160). `addon` matches `[a-z0-9][a-z0-9-]*`. `args` is optional (default `[]`), an array of strings, and contains no `--since`. `waiverCap` is optional (default `3`), a JSON integer `>= 0`; it is ignored when `addon` is `none`. No other keys are allowed.
+  - Mutation add-on: a skill folder named `<A>` whose `SKILL.md` has the line `- **Mutation stack:** <stack-id>` and which holds the gate script `scripts/mutation-gate.mjs`. Its `SKILL.md` may hold a `## Fix-round guardrails` section, whose top-level bullets are the add-on's fix-round guardrails (R156).
   - Gate result: the gate script's stdout is exactly one line holding one JSON object:
     - `files`: array of repo-relative production paths it mutated (may be empty)
-    - `unitSuites`: array of repo-relative paths or globs of the unit suites it ran
+    - `unitSuites`: array of repo-relative paths or globs of the unit suites that import at least one path in `files` (R161); non-empty whenever `survivors` is non-empty
     - `counts`: object with integer `killed` and `survived`, and optional integer `noCoverage`, `timeout`, `ignored`
-    - `survivors`: array; each entry has `id` (string, the same across runs while the production file is unchanged), `file`, `line` (integer), `mutator`, `status` (`survived` or `no-coverage`; a tool that does not split coverage uses `survived` for both), and optional `diff`
+    - `survivors`: array; each entry has `id` (string, the same across runs while the production file is unchanged), `file`, `line` (integer), `mutator`, `status` (`survived` or `no-coverage`; a tool that does not split coverage uses `survived` for both), and `diff` (non-empty string: the mutated code that replaces the original, R161)
     - `cause`: `null`, or a non-empty string naming why the run is unusable
     - `log`: repo-relative path of the full native log, on disk and git-ignored
 - Rules:
   - Resolution: in the Home layout (`WORKFLOW_HOME` set), `<A>` resolves only to a folder `<A>` under `$WORKFLOW_HOME/.workflow-core/language-addons/<stack-id>/`; in the copy layout, only to `.github/skills/<A>/`. Nothing else is read for resolution: not the Project Repo's `.github/skills/` in the Home layout, not the phase file, `AGENTS.md`, or any manifest. A folder without the `Mutation stack` line or the gate script does not resolve.
   - Invocation: `/pull-work` runs `node <resolved>/scripts/mutation-gate.mjs <args...> --since <ref>` from the Project Repo root without a shell, so each `args` string reaches the script as one literal argument. `<ref>` is a commit before every production change of the Phase, setup Cards included.
   - Exit codes: `0` complete with no unkilled mutant in scope, or nothing to mutate; `1` the run is unusable (tool missing or failed, incomplete run), with `cause` set; `2` complete with at least one entry in `survivors`.
-  - Contract breach: any other exit code, stdout that is not one JSON line, `0` with survivors, `2` with no survivors, or `1` with no `cause` -> handled as exit `1` with cause `gate script broke the Mutation Contract - <detail>`.
+  - Contract breach: any other exit code, stdout that is not one JSON line, `0` with survivors, `2` with no survivors, `1` with no `cause`, a survivor without a non-empty `diff` (detail `survivor <id> has no diff`), or survivors with an empty `unitSuites` (detail `unitSuites is empty with survivors`) -> handled as exit `1` with cause `gate script broke the Mutation Contract - <detail>`; a breach always stops the `Gate` (R127), even inside a fix round (R155).
   - A gate run changes nothing that `git status --porcelain` lists; a run that does is a contract breach, and its changes are reverted.
   - The Project Repo holds no gate script or command of its own: the `Mutation Config` names a logical add-on and arguments only, and Workflow Core runs no command from the `Mutation Config`, the phase file, or any repo manifest.
   - `Workflow Core` names no mutation tool: in the `Personal.Workflow` source, `.github/**` contains 0 case-insensitive matches of `stryker`, `gremlins`, or `cargo-mutants` (copied add-ons in a Project Repo's `.github/skills/` are not Workflow Core).
-  - The `Mutation Config` is invalid when it is not one JSON object, has a key other than `addon` and `args`, has an `addon` that fails the pattern, or has `args` that is not an array of strings or contains `--since`.
+  - The `Mutation Config` is invalid when it is not one JSON object, has a key other than `addon`, `args`, and `waiverCap`, has an `addon` that fails the pattern, has `args` that is not an array of strings or contains `--since`, or has a `waiverCap` that is not a JSON integer `>= 0`.
 - Failure:
   - invalid `Mutation Config` -> no gate script runs; Plan mode follows R17, the Gate follows R127's stop.
   - unresolvable add-on -> no script outside the trusted roots runs.
@@ -594,20 +594,24 @@
   - Given `{"addon": "stryker-javascript", "args": ["; rm -rf ."]}`, when the Gate runs, then the gate script receives `; rm -rf .` as one argument and no shell interprets it.
   - Given a gate script that exits `0` with a non-empty `survivors`, when the Gate runs, then it stops with cause `gate script broke the Mutation Contract - exit 0 with survivors` (failure).
   - Given a Phase whose changed production files are not in the add-on's scope, when the gate script runs, then it exits `0` with `files: []`.
+  - Given `{"addon": "stryker-node-esm", "waiverCap": -1}` or `{"addon": "stryker-node-esm", "waiverCap": "5"}`, when read, then it is invalid with detail naming `waiverCap` and no script runs (failure).
+  - Given a gate script that exits `2` with survivor `src/total.mjs:12:9:ConditionalExpression` carrying no `diff`, when the Gate runs, then it stops with `Mutation stopped: gate script broke the Mutation Contract - survivor src/total.mjs:12:9:ConditionalExpression has no diff` (failure).
 
 ### R127 - `/pull-work` Gate acts on `exit 0` and `exit 1`
 - Rules:
   - The mutation step runs only when the phase Gate's mutation line is enabled (R17). With `mutation: none` or `mutation: skipped - ...`, it runs no gate script and the Brief prints `Mutation: none` or `Mutation: skipped - <cause>`.
   - With an enabled line and a `Mutation Config` that is now `{"addon": "none"}`, it runs no gate script and prints `Mutation: skipped - Mutation Config is none`.
+  - Before the gate script runs, the `Waiver File` is checked (R157); survivors matching a `Waiver` are removed from the result (R158). An `exit 2` whose survivors are all removed is handled as `exit 0`.
   - `exit 0` -> the Gate continues to `Review`, and the Brief holds the mutation summary:
-    - `Mutation: <A> - <n> files, <killed> killed, <survived> survived, <noCoverage> no coverage, score <s>%` where `s` = (killed + timeout) / (killed + timeout + survived + noCoverage) x 100, one decimal; with `files: []` the line is `Mutation: <A> - nothing to mutate`
+    - `Mutation: <A> - <n> files, <killed> killed, <survived> survived, <noCoverage> no coverage, score <s>%` with the gate result's counts as reported, where `s` = (killed + timeout) / (killed + timeout + survived + noCoverage) x 100, one decimal; with `files: []` the line is `Mutation: <A> - nothing to mutate`
     - `Mutation log: <log>`
+    - when the `Waiver File` holds at least 1 `Waiver` after the step: `Mutation waivers: <t> persisted, <w> matched this run, <n> new` (R160)
     - after R128 fix rounds: `Mutation fixes: <r> rounds, <k> survivors killed, <e> equivalents`
-    - one line per waived equivalent (R129): `Equivalent: <id> - <reason>`, with ` (Developer-approved)` appended for over-cap approvals
-  - `exit 1` (including contract breaches and an enabled line whose `Mutation Config` is missing, invalid, or does not resolve) -> `/pull-work` stops: it reverts every uncommitted change made by R128 rounds, leaves `Next: gate PNN`, commits nothing for the mutation step, and prints `Mutation stopped: <cause>` and `Log: <log>` (when a log exists), ending with `Continue: run /<A> in a fresh Conversation.` (the add-on's skill repairs its setup and `Mutation Config`).
-  - `/pull-work` never edits the `Mutation Config`, and never classifies or retries an `exit 1`.
+    - one line per equivalent newly confirmed in this Gate run (R129): `Equivalent: <id> - <reason>`, with ` (Developer-approved)` appended for over-cap approvals; survivors removed by a persisted `Waiver` get no line
+  - `exit 1` on the Gate's first gate run (including contract breaches and an enabled line whose `Mutation Config` is missing, invalid, or does not resolve), and any contract breach -> `/pull-work` stops: it reverts every uncommitted change made by R128 rounds, leaves `Next: gate PNN`, commits nothing for the mutation step, and prints `Mutation stopped: <cause>` and `Log: <log>` (when a log exists), ending with `Continue: run /<A> in a fresh Conversation.` (the add-on's skill repairs its setup and `Mutation Config`). A non-breach `exit 1` on a fix-round rerun follows R155 instead.
+  - `/pull-work` never edits the `Mutation Config`, and never classifies an `exit 1`; it retries one only as R155 allows.
 - Failure:
-  - `exit 1` -> `Mutation Config` byte-identical, `git status --porcelain` empty, `Next` unchanged; the next `/pull-work` reruns the Gate.
+  - `exit 1` stop -> `Mutation Config` and `Waiver File` byte-identical, `git status --porcelain` empty, `Next` unchanged; the next `/pull-work` reruns the Gate.
 - Examples:
   - Given an enabled line and a gate script that exits `0` with 3 files, 41 killed, 1 timeout, 0 survived, when the Gate finishes, then the Brief holds `Mutation: stryker-javascript - 3 files, 41 killed, 0 survived, 0 no coverage, score 100.0%` and `Review` starts.
   - Given a gate script that exits `1` with cause `@stryker-mutator/core is not installed`, when the Gate runs, then `/pull-work` prints `Mutation stopped: @stryker-mutator/core is not installed`, `Next` stays `gate P03`, the tree is clean, and the last line is `Continue: run /stryker-javascript in a fresh Conversation.` (failure).
@@ -615,13 +619,13 @@
 
 ### R128 - `exit 2` runs capped unit-suite-only `fix` rounds
 - Rules:
-  - On `exit 2`, `/pull-work` runs fix rounds. Each round adds one new `fix` Card (`Tier: senior`) to the phase file that names the round's target survivors (or the reviewer's critique), whose `Files` are only paths matching the result's `unitSuites`, and whose `Done when` is the full suite. The Card is dispatched once; it may claim a survivor `equivalent` with a reason instead of killing it.
-  - After the Card's R98 checks pass, `/pull-work` reruns the gate script (R126). The round passes when the rerun exits `0`, or exits `2` with every survivor either claimed equivalent this run or already confirmed (R129); then `Mutation Reviewer` runs (R129). Otherwise the round fails.
-  - A failed round is any of: the fix Card stops or fails a check (including a changed path outside `unitSuites`, an Oracle path, a tool config, production code, or the `Mutation Config`); the rerun leaves an unclaimed, unconfirmed survivor; `Mutation Reviewer` rejects the diff or finds a distinguishing input. A Card's own failed changes are reverted; diffs of earlier rounds stay uncommitted and are carried into the next round.
+  - On `exit 2`, `/pull-work` runs fix rounds. Each round adds one new `fix` Card (`Tier: senior`) to the phase file that lists the round's target survivors (R153), the reviewer's critique or the `Mutation stopped:` lines (R155), and guardrails when R156 applies; its `Files` are only paths matching the result's `unitSuites`, and its `Done when` runs only those unit suites (R150). The Card is dispatched once; it may claim a survivor `equivalent` with a reason instead of killing it. A claim covers every survivor in the same run with the same `Waiver` key (R159).
+  - After the Card's R98 checks pass, `/pull-work` reruns the gate script (R126) and removes `Waiver`-matched survivors (R158). The round passes when the rerun exits `0`, or exits `2` with every remaining survivor either claimed equivalent this run or already confirmed (R129); then `Mutation Reviewer` runs (R129). Otherwise the round fails.
+  - A failed round is any of: the fix Card stops or fails a check (including a changed path outside `unitSuites`, an Oracle path, a tool config, production code, or the `Mutation Config`); the rerun exits `1` without a contract breach (R155); the rerun leaves an unclaimed, unconfirmed survivor; `Mutation Reviewer` rejects the diff or finds a distinguishing input. A Card's own failed changes are reverted; diffs of earlier rounds stay uncommitted and are carried into the next round.
   - Retry cap: 2, shared by every kind of failed round, global in Workflow Core. The first round is free; each failed round spends 1 and starts a new round; a failed round with 0 retries left ends the loop. At most 3 rounds run per Gate run.
-  - Unit-suite changes commit only after `Mutation Reviewer` approves: one commit `test(<slug>): kill PNN mutation survivors` holding the changed unit suites, `plan.md`, and the phase file; then the Gate continues to `Review` with R127's summary.
-  - Exhaustion: every uncommitted change of every round is reverted; the last fix Card is `blocked` with a diagnosis listing the remaining survivor `id`s, the rounds run, and the reviewer's last critique; `Next: blocked SNN`; a `docs(<slug>)` commit holds `plan.md` and the phase file; the Brief repeats the survivors, attempts, and critique and ends with `Continue: run /work-planner <slug> in a fresh Conversation.`
-  - A rerun that exits `1` follows R127's `exit 1` stop.
+  - Unit-suite changes commit only after `Mutation Reviewer` approves: one commit `test(<slug>): kill PNN mutation survivors` holding the changed unit suites, the `Waiver File` when R158 wrote it, `plan.md`, and the phase file; then the Gate continues to `Review` with R127's summary.
+  - Exhaustion: every uncommitted unit-suite change of every round is reverted; the last fix Card is `blocked` with a diagnosis listing the remaining survivor `id`s, the rounds run, and the last critique (the reviewer's, or the `Mutation stopped:` lines, R155); `Next: blocked SNN`; a `docs(<slug>)` commit holds `plan.md`, the phase file, and the `Waiver File` when R158 wrote it; the Brief repeats the survivors, attempts, and critique and ends with `Continue: run /work-planner <slug> in a fresh Conversation.`
+  - A rerun that exits `1` is a failed round handled by R155; a contract breach follows R127's stop.
   - R99's escalation ladder does not apply to mutation fix Cards: a stop is a failed round, and each fix Card is dispatched once.
 - Failure:
   - exhaustion -> no unit-suite change committed; production code, Oracle paths, tool configs, and the `Mutation Config` equal HEAD before the Gate; `git status --porcelain` empty.
@@ -635,10 +639,10 @@
   - `Mutation Reviewer` (`mutation-reviewer`) runs once per passing round (R128) and never otherwise: not on a first-run `exit 0`, not on `exit 1`, not on a failed round.
   - It receives the round's target survivors, the cumulative uncommitted unit-suite diff, and each equivalence claim with its reason; it may read production code; it changes no file.
   - It returns `approve` or `reject`. It rejects when any new assertion is brittle (pins incidental output such as formatting, ordering, or timing the spec does not require) or tautological (cannot fail for any production change). A rejection carries a critique naming each such assertion.
-  - For each equivalence claim it searches for an input that makes the original and mutated code behave differently. Found -> the claim is rejected with that input. Not found -> the survivor is confirmed equivalent for the rest of the Gate run, with a one-line reason.
+  - For each equivalence claim it searches for an input that makes the original and mutated code behave differently. Found -> the claim is rejected with that input. Not found -> the survivor is confirmed equivalent for the rest of the Gate run, with a one-line reason, and is persisted as a `Waiver` per R158.
   - A run that returns no verdict counts as a rejection.
-  - Waiver cap: 3 confirmed equivalents per Gate run, global in Workflow Core. Up to 3 -> waived and listed in the Brief (R127).
-  - Over the cap -> `/pull-work` asks the Developer one question that lists every confirmed equivalent with its reason. `approve` -> all are waived, the R128 commit is made, the Gate continues, and the Brief marks them `(Developer-approved)`. `decline` -> R128's exhaustion outcome, with the over-cap equivalents in the diagnosis. With no Developer to answer (non-interactive run), `decline` applies.
+  - Waiver cap: the `Mutation Config`'s `waiverCap` (default `3`, R160) counts the equivalents newly confirmed in this Gate run. Up to the cap -> waived, persisted (R158), and listed in the Brief (R127).
+  - Over the cap -> `/pull-work` asks the Developer one question that lists every newly confirmed equivalent with its reason. `approve` -> all are waived and persisted, the R128 commit is made, the Gate continues, and the Brief marks them `(Developer-approved)`. `decline` -> R128's exhaustion outcome, with the over-cap equivalents in the diagnosis, and the `Waiver File` unchanged. With no Developer to answer (non-interactive run), `decline` applies.
 - Failure:
   - rejection or found input -> the round fails (R128); nothing commits.
   - over-cap `decline` -> same state as R128 exhaustion.
@@ -647,7 +651,7 @@
   - Given S08's new test asserts the full error text including a timestamp, when `Mutation Reviewer` runs, then it rejects with a critique naming that assertion and 1 retry is spent (failure).
   - Given a claim that `i < len` -> `i != len` is equivalent and the reviewer finds `len = -1` yields different behavior, when it returns, then the claim is rejected with input `len = -1` (failure).
   - Given 2 confirmed equivalents and an approved diff, when the Gate finishes, then the Brief lists 2 `Equivalent:` lines and no question is asked.
-  - Given 4 confirmed equivalents, when the Developer answers `decline`, then the last fix Card is `blocked`, nothing from the rounds is committed, and the tree is clean (failure).
+  - Given 4 confirmed equivalents and no `waiverCap`, when the Developer answers `decline`, then the last fix Card is `blocked`, no unit-suite change and no `Waiver` is committed, and the tree is clean (failure).
 
 ### R133 - Active `Phase` work runs on a plain Git `Working Branch`, never on `main`
 - Data:
@@ -977,7 +981,7 @@
     3. Otherwise it is confirmed: a fix is cheaper than more proof.
   - **Drop** every other note (duplicate, style, out of scope) with a one-line reason. Each dropped item is one line, `<path>:<line> - <reason>`, in the brief and the `Landing Audit` (R149), and never in a tracked file.
   - **Sibling sweep**: for each confirmed defect, search the repository outside the `Oracle` and `.workflow/` for sibling copies of the same defect class, including files outside the diff. Every copy joins the same fix Card.
-  - **Group**: one fix Card per defect class: `Kind: fix`, `Restores: review - <merged finding>`, `Files` naming every copy, the full suite as `Done when`, and the `Oracle` paths under `Do not`. `Tier` is `junior` or `senior` (fresh engineer context) in the `standard` lane, and `main` in the `small` lane (R97). When the spec or the Card's `Decisions` pin the correct behavior and a black-box test can show the defect, the fix Card has an additive regression case (R147) that runs before the engineer is dispatched.
+  - **Group**: one fix Card per defect class: `Kind: fix`, `Restores: review - <merged finding>`, `Files` naming every copy, the scoped `Done when` of R150 (the `Plan`'s `Oracle` paths plus unit suites in `Files`), and the `Oracle` paths under `Do not`. `Tier` is `junior` or `senior` (fresh engineer context) in the `standard` lane, and `main` in the `small` lane (R97). When the spec or the Card's `Decisions` pin the correct behavior and a black-box test can show the defect, the fix Card has an additive regression case (R147) that runs before the engineer is dispatched.
   - **Run autonomously**: `/pull-work` writes the fix Cards to the phase file (continuing the `S` numbering), sets the `Phase` back to `in progress` and `Next` to those Cards, commits, and dispatches them (R97, R99). It asks no question and does not redirect to `/work-planner`.
   - **Stop immediately** on any trigger in the round: `/pull-work` dispatches no fix Card from that round. It adds one `blocked` Card whose Diagnosis names the trigger, its finding, and every other merged finding of the round, sets `Next: blocked SNN`, commits, prints the trigger, and ends with the `/work-planner` Continue line; `spec-gap` also prints a black-box `/behavior-spec <slug>` prompt. Fixes committed in earlier rounds stay.
   - `phase-lead` never writes `## Carry-forward`, plans a `build` Card, or chooses an outcome outside R99's three (`retry`, `fixture repair`, `stop`) for a `senior` stop.
@@ -1081,6 +1085,173 @@
   - Given `small`-lane `calc` with `Tests locked: none (small lane)` landed P01 clean with no `Oracle` edit Card, when `Branch Landing` is presented, then `Landing Audit:` is followed by exactly `Review: P01: clean (3 lenses, 0 findings)`, `Fixes: none`, and `Oracle: unchanged, no lock (small lane)`, and no line reads `Oracle: unchanged since none` (failure guard).
   - Given modified `Product`s `calc` (`Tests locked: abc1234`) and `small`-lane `ledger`, neither with an `Oracle` edit Card, when `Branch Landing` is presented, then the `Oracle` line is `Oracle: unchanged since calc abc1234, ledger no lock (small lane)`.
 
+### R150 - Fix Cards run scoped suites; the full suite runs once per `Gate` pass
+- Rules:
+  - **Mutation fix Card** (R128): its `Done when` runs the phase `Gate` suite line's test runner on exactly the gate result's `unitSuites` entries (the unit suites importing the mutated files, R161), with no other suite path or glob and no `{regression-exclude}`.
+  - **Review fix Card** (R145): its `Done when` runs the same runner on the Card's own `Plan`'s `Oracle` paths plus every unit-suite path in the Card's `Files`, carrying `{regression-exclude}` as today; it names no other `Product`'s suites.
+  - **Full suite once**: the phase `Gate`'s `suite` command runs exactly once per `Gate` pass (step 1), and never as a fix Card's `Done when` or as `/pull-work`'s check after a fix Card. Cross-`Product` breakage from a scoped fix surfaces at the next `Gate` pass and goes to `Triage` (R151).
+  - Other Cards' `Done when` (`build`, `verify`, `test-fix`, `setup`, and `Triage` or Revise `fix` Cards) keep the materializing rules in `PHASE-FORMAT.md`.
+- Failure:
+  - a mutation or review fix Card whose `Done when` equals the phase `Gate`'s `suite` command, or names a suite outside its scope -> violates R150.
+- Examples:
+  - Given a `Gate` suite line `node --test --test-reporter=tap "tests/**/*.test.mjs" ".github/tools/*/tests/**/*.test.mjs"` and a gate result with `unitSuites: ["tests/unit/total.test.mjs"]`, when round 1's fix Card S08 is written, then its `Done when` is `node --test --test-reporter=tap tests/unit/total.test.mjs`.
+  - Given `calc`'s `Oracle: tests/acceptance/` and a review fix Card S11 with `Files: edit src/parser.mjs; edit tests/unit/parser.test.mjs`, when S11 is written, then its `Done when` runs `tests/acceptance/` and `tests/unit/parser.test.mjs` with `{regression-exclude}`, and no `ledger` suite.
+  - Given a review round with 3 fix Cards, when all complete and `Next: gate PNN` runs, then the full suite command ran once in that `Gate` pass and 0 times after the 3 Cards.
+
+### R151 - A `Gate` failure after fix Cards names their commits
+- Rules:
+  - When a `Gate` pass fails (any step routed to `Triage`) and one or more `fix` Cards of the `Phase` completed since the previous `Gate` pass, the Brief prints one line per such Card's completion commit, oldest first, before the `Triage` outcome: `Fix commit: <sha7> <subject>`.
+  - `Triage` receives the same commits with the failing findings, so a finding caused by a fix can be grouped with it.
+  - A failing `Gate` pass with no `fix` Card completed since the previous pass prints no `Fix commit:` line.
+- Examples:
+  - Given review fix Cards S11 (`a1b2c3d fix(calc): quote parser path`) and S12 (`e4f5a6b fix(calc): guard empty total`) completed, when the next `Gate` pass fails on `tests/acceptance/ledger.test.mjs`, then the Brief holds `Fix commit: a1b2c3d fix(calc): quote parser path` then `Fix commit: e4f5a6b fix(calc): guard empty total` before the `Triage` lines.
+  - Given P04's first `Gate` pass fails with no `fix` Card completed, when the Brief prints, then it holds no `Fix commit:` line.
+
+### R152 - TAP reporting and read exit codes
+- Rules:
+  - Every materialized `Done when` that runs `node --test` contains `--test-reporter=tap` exactly once: it is added when absent, and any other `--test-reporter` value (with its `--test-reporter-destination`) is replaced, so TAP is the only reporter.
+  - `junior-engineer.agent.md` and `senior-engineer.agent.md` state, as stable markers, that the engineer: runs `Done when` with a timeout above the suite's expected length, or starts it in the background and waits for the `Harness`'s completion notice; never polls output for summary lines and never calls a tool its agent definition does not grant; and reports `Exit code: <n>` only from a completed run it read, otherwise `Exit code: not read`.
+  - `/pull-work`'s own rerun of `Done when` after every Card (step 5) decides the Card's result; an engineer's `Exit code: not read` is never treated as a pass.
+- Failure:
+  - an engineer report with `Exit code: 0` for a run it did not read -> violates R152; `/pull-work`'s rerun still decides the result.
+- Examples:
+  - Given a fix Card whose `Done when` is `node --test tests/unit/total.test.mjs`, when it is materialized, then the sent command is `node --test --test-reporter=tap tests/unit/total.test.mjs`.
+  - Given a `Done when` `node --test --test-reporter=spec tests/unit/a.test.mjs`, when it is materialized, then it holds `--test-reporter=tap` and no `--test-reporter=spec`.
+  - Given a `Done when` that runs `dotnet test`, when it is materialized, then no reporter flag is added.
+  - Given an engineer whose run timed out before completing, when it reports, then the report holds `Exit code: not read` and `/pull-work` reruns `Done when` itself (failure).
+
+### R153 - Compact fix Cards; engineers never run the mutation tool
+- Rules:
+  - A mutation fix Card's `Targets` lists each target survivor with `status: survived`, after `Waiver` filtering (R158), on one line: `` - `<id>` - `<file>:<line>` <mutator> -> `<diff>` ``, with `diff` exact.
+  - Survivors with `status: no-coverage` are not listed one by one: the Card's `No coverage` label holds one line per file, files in ascending path order: `` - `<file>` - <n> no-coverage mutants on lines <ranges> ``, where `<ranges>` lists ascending line numbers with consecutive runs merged as `<a>-<b>`.
+  - Claims name survivor `id`s listed under `Targets`; a summarized no-coverage mutant has no `id` on the Card, cannot be claimed in that round, and returns with its exact line under `Targets` in a later round if it still survives once covered.
+  - The Card's `Do not` holds `run the mutation gate or any mutation tool; /pull-work reruns it`, and `junior-engineer.agent.md` and `senior-engineer.agent.md` carry the same rule. Only `/pull-work`'s mutation step runs the gate script.
+- Examples:
+  - Given a result with 12 `survived` survivors and 200 `no-coverage` survivors in `src/report.mjs` and `src/format.mjs`, when the fix Card is written, then `Targets` has 12 lines and `No coverage` has 2 lines.
+  - Given no-coverage survivors on `src/report.mjs` lines 10, 11, 12, 31, 40, and 41, when summarized, then the line is `` - `src/report.mjs` - 6 no-coverage mutants on lines 10-12, 31, 40-41 ``.
+  - Given a tool that reports every unkilled mutant as `survived`, when the Card is written, then every survivor is listed under `Targets` and no `No coverage` label appears.
+
+### R154 - `/pull-work` ends its turn while background work runs
+- Rules:
+  - After `/pull-work` starts background work (subagent dispatches, background `Done when` or `Gate` commands, parallel `Review Lens` batches), its next step is to end its turn. It makes no tool call (status, diff, file, or output reads) about that work until a completion notice arrives.
+  - On a completion notice it processes that result; when other background work is still running and nothing else can proceed, it ends its turn again.
+  - Foreground work (a dispatch the `Harness` runs to completion before returning) is unchanged.
+- Failure:
+  - a tool call about running background work between its start and its completion notice -> an idle peek; violates R154.
+- Examples:
+  - Given `/pull-work` dispatches the three `Review Lens`es in one background batch, when the batch starts, then the turn ends with 0 further tool calls until the first completion notice.
+  - Given lens 1 completes while lenses 2 and 3 still run, when `/pull-work` has processed lens 1, then it ends its turn with no `git status` or output read about lenses 2 and 3.
+
+### R155 - A fix-round `exit 1` retries in-session
+- Rules:
+  - Applies only after a clean baseline: the `Gate`'s first gate run in this `Gate` pass exited `2` within the `Mutation Contract`.
+  - A fix-round rerun that exits `1` without a contract breach is a failed round: `/pull-work` reverts only that round's changes to its `Round base` (earlier rounds' uncommitted unit-suite changes stay), spends 1 retry under R128's cap (`MAX_ROUNDS = 3`), and opens the next round. The next fix Card's `Critique` holds every `Mutation stopped:` line of that rerun, verbatim, one item each; its targets are the failed round's targets; it carries guardrails (R156).
+  - With 0 retries left, R128's exhaustion applies, with those `Mutation stopped:` lines as the last critique.
+  - An `exit 1` on the `Gate`'s first gate run, any contract breach (R126), and a malformed `Waiver File` (R157) stop the `Gate` as R127 says, with no retry.
+- Failure:
+  - fix-round `exit 1` -> that round's unit-suite changes equal its `Round base`; earlier rounds' changes are unchanged; nothing commits until R128's approval.
+- Examples:
+  - Given round 1 (S08) failed with 2 survivors left and its new tests kept, when round 2's rerun (S09) exits `1` with cause `4 mutants errored at runtime`, then S09's changes are reverted to S09's `Round base`, S08's tests remain, and round 3's Card S10 has `Critique` `Mutation stopped: 4 mutants errored at runtime`.
+  - Given the same S10 rerun also exits `1`, when it fails, then no fourth Card is dispatched, S10 is `blocked` with that `Mutation stopped:` line in its diagnosis, and the last line is `Continue: run /work-planner calc in a fresh Conversation.` (failure).
+  - Given the `Gate`'s first gate run exits `1` with cause `@stryker-mutator/core is not installed`, when the `Gate` runs, then no fix round opens and R127's stop applies (failure).
+
+### R156 - Add-on guardrails join the Card after a reverted round
+- Rules:
+  - The fix Card opened right after a round reverted by R155 carries a `Guardrails` label holding, verbatim and in order, every top-level bullet of the resolved add-on's `## Fix-round guardrails` section (R126).
+  - No other fix Card carries `Guardrails`: not round 1, not a round after a failed round that was not an `exit 1`, and not the round after that one.
+  - An add-on with no such section yields a Card with no `Guardrails` label and no error.
+  - `Workflow Core` writes no guardrail text of its own and names no tool (R126's 0-match check).
+- Examples:
+  - Given the resolved add-on's section holds 3 bullets, when R155 opens S09 after S08's reverted `exit 1`, then S09's `Guardrails` holds those 3 bullets and S08 has none.
+  - Given S09 then fails with survivors left (not an `exit 1`), when round 3's S10 is opened, then S10 has no `Guardrails`.
+
+### R157 - `Waiver`s live in the `Waiver File`, written only by the `Gate`
+- Data:
+  - `Waiver File`: `.workflow/mutation-waivers.json`; one JSON object with exactly one key, `waivers`, an array. A missing file means no `Waiver`s; `{"waivers": []}` is valid.
+  - Each `Waiver` is an object with exactly these keys:
+    - `file`: non-empty repo-relative path with `/` separators, not absolute, with no `.` or `..` segment
+    - `mutator`: non-empty string
+    - `source`: the exact text of the mutated source line, without its line terminator; non-empty, no line break
+    - `diff`: non-empty string, the survivor's `diff` (R126)
+    - `occurrences`: non-empty array of distinct integers `>= 1`, ascending (R159)
+    - `reason`: non-empty one-line string, the confirmation reason
+    - `approvedBy`: `mutation-reviewer` or `developer`
+  - Key: (`file`, `mutator`, `source`, `diff`); no two `Waiver`s share a key.
+  - Written as 2-space-indented JSON ending in one line feed, `Waiver`s sorted by `file`, `mutator`, `source`, then `diff`.
+- Rules:
+  - Only `/pull-work`'s mutation step (`mutation-round.mjs`) writes the `Waiver File`. The locked-tests guard hook denies every file-edit tool call that targets `.workflow/mutation-waivers.json`, in every `Next` mode and both `Harness`es, with a reason naming the path. No Card lists it in `Files`; a Card whose diff changes it fails its checks (R98, R128) and the change is reverted.
+  - Shape check: the mutation step checks the `Waiver File` before the gate script runs. A file that breaks any Data rule above (not JSON, an extra or missing key, a wrong type, an empty value, unsorted or duplicate `occurrences`, a duplicate key) stops the `Gate` before any `Waiver` is read or written: no gate script runs, `Next: gate PNN` stays, nothing commits, and the Brief ends with `Mutation stopped: Waiver File is malformed - <detail>` and `Continue: repair .workflow/mutation-waivers.json by hand or restore it from git, then rerun /pull-work <slug>.`
+  - `workflow-check` reports the same shape breaks as warnings (`workflow-check` R165); the shape is defined here only.
+- Failure:
+  - malformed `Waiver File` -> `Gate` stopped; the `Waiver File` byte-identical; `git status --porcelain` empty.
+  - agent edit tool call on the `Waiver File` -> denied; the file unchanged.
+- Examples:
+  - Given a mutation fix Card S08 dispatched to `senior-engineer`, when `senior-engineer` calls an edit tool on `.workflow/mutation-waivers.json`, then the guard hook denies the call with a reason naming the path and the file is unchanged (failure).
+  - Given a `Waiver File` whose second `Waiver` has `"occurrences": [2, 1]`, when the `Gate`'s mutation step starts, then no gate script runs, the file is unchanged, and the Brief ends with `Mutation stopped: Waiver File is malformed - waivers[1].occurrences is not ascending` and the repair `Continue:` line (failure).
+  - Given no `.workflow/mutation-waivers.json`, when the mutation step runs, then no survivor is filtered and no error prints.
+
+### R158 - Confirmed equivalents persist; only counts reach agents
+- Rules:
+  - An equivalent that `Mutation Reviewer` confirms (R129) is persisted as a `Waiver` (`approvedBy: mutation-reviewer`) when the equivalents newly confirmed in the `Gate` run are within `waiverCap` (R160). Over the cap, the Developer's `approve` persists them all (`approvedBy: developer`); `decline`, or no Developer to answer, writes nothing.
+  - Persisted `Waiver`s are written in the commit that ends the mutation step: R128's `test(<slug>): kill PNN mutation survivors`, or R128's exhaustion `docs(<slug>)` commit when the newly confirmed count is within the cap. A stop (R127, R155's breach case, R157) writes nothing.
+  - A new `Waiver` takes its `source` from the survivor's line at confirmation and its `occurrences` per R159. A `Waiver` with the same key as an existing one is merged: `occurrences` become the union, and `reason` and `approvedBy` take the new values.
+  - Filtering: after every gate run, the mutation step removes each survivor matching a `Waiver` (R159) before anything else sees the result. Fix Cards, `Mutation Reviewer`, `phase-lead`, `Review Lens`es, and engineers receive no waived survivor's `id`, `file`, `line`, or `reason`; a fix Card shows only `Waived: <w>` when `w >= 1`, and the Brief only R160's counts.
+- Failure:
+  - over-cap `decline` -> `Waiver File` byte-identical to HEAD before the `Gate`.
+- Examples:
+  - Given 2 equivalents confirmed in P26's first `Gate` pass and persisted, when review fixes rerun the `Gate` and the same 2 survivors return, then they are filtered, no Card claims them, no `mutation-reviewer` judges them, and no question is asked.
+  - Given every survivor of a first gate run matches a `Waiver`, when the mutation step finishes, then no fix round opens and the `Gate` continues as `exit 0`.
+  - Given 4 newly confirmed equivalents with `waiverCap` 3, when the Developer answers `decline`, then `.workflow/mutation-waivers.json` is unchanged (failure).
+
+### R159 - Occurrences, expiry, and pruning
+- Rules:
+  - Occurrence number: the 1-based position of a survivor's line among the lines of its file whose text (without line terminator) equals that line's text, counted from the top.
+  - Match: a survivor matches a `Waiver` when `file`, `mutator`, and `diff` are equal, the survivor's current line text equals `source` exactly (whitespace included), and its occurrence number is in `occurrences`.
+  - One approval covers all occurrences present at approval: a new `Waiver`'s `occurrences` are the occurrence numbers of every survivor with the same key in the confirming gate run. A later occurrence number not in the list is a new decision and returns as a survivor.
+  - Editing the line changes its text, so the `Waiver` no longer matches that line (expiry).
+  - Pruning: every write of the `Waiver File` drops occurrence numbers greater than the current count of lines equal to `source` in `file`, and drops `Waiver`s left with no occurrence or whose `file` no longer exists. Between writes, a `Waiver` whose `source` reappears matches again.
+- Examples:
+  - Given `src/paths.mjs` holds `  return s.replace(/\\/g, '/');` on lines 16 and 40, both surviving the same `Regex` mutant with the same `diff`, when the reviewer confirms the claim on line 16, then one `Waiver` with `"occurrences": [1, 2]` is written and both are filtered on the next run.
+  - Given that `Waiver` and a third copy added on line 60, when the next gate run reports 3 such survivors, then the occurrence-3 survivor returns under `Targets` (failure).
+  - Given line 16 is edited to `  return s.replaceAll('\\', '/');`, when the next gate run reports its mutant, then it is not filtered; line 40 is now occurrence 1 and stays filtered; the next write drops occurrence 2.
+  - Given `src/old.mjs` is deleted, when the `Waiver File` is next written, then every `Waiver` for `src/old.mjs` is gone.
+
+### R160 - `waiverCap` in the `Mutation Config`
+- Rules:
+  - `waiverCap` (R126): optional JSON integer `>= 0`, default `3`. Over the cap means the number of equivalents newly confirmed in this `Gate` run is greater than `waiverCap`; `0` sends every newly confirmed equivalent to the Developer question (R129).
+  - Survivors filtered by persisted `Waiver`s never count against the cap.
+  - Only the Developer edits `waiverCap`: `/pull-work` never edits the `Mutation Config` (R127), a fix Card that changes it fails its round (R128), and `/work-planner`'s `record none` keeps it (R17).
+  - When the `Waiver File` holds at least 1 `Waiver` after the mutation step, the Brief prints `Mutation waivers: <t> persisted, <w> matched this run, <n> new`: `t` = `Waiver`s in the file, `w` = survivors filtered in the step's last gate run, `n` = `Waiver`s added or merged by this step.
+  - An invalid `waiverCap` makes the `Mutation Config` invalid (R126): R17's question at Plan mode, R127's stop at the `Gate`.
+- Examples:
+  - Given `"waiverCap": 5`, 6 persisted `Waiver`s matching 6 survivors, and 4 newly confirmed equivalents, when the round passes, then no question is asked and the Brief holds `Mutation waivers: 10 persisted, 6 matched this run, 4 new`.
+  - Given `"waiverCap": 0` and 1 newly confirmed equivalent, when the round passes review, then the Developer is asked the over-cap question.
+  - Given no `waiverCap` and 3 newly confirmed equivalents, when the round passes, then no question is asked.
+  - Given `"waiverCap": 2.5`, when the `Gate` runs, then it stops with `Mutation stopped:` naming the invalid `Mutation Config` (failure).
+
+### R161 - The `Mutation Contract` requires `diff` and the unit-suite list
+- Rules:
+  - Every survivor in a gate result carries a non-empty `diff`, and a result with survivors carries a non-empty `unitSuites` naming the unit suites that import the mutated files (R126).
+  - A result missing either is a contract breach: the `Gate` stops with `Mutation stopped: gate script broke the Mutation Contract - <detail>` (R127), whether it is the first gate run or a fix-round rerun, and no fix round opens or continues.
+  - Add-ons not upgraded to emit `diff` stop their `Gate` this way; `Workflow Core` has no fallback.
+- Examples:
+  - Given an add-on whose survivors have no `diff`, when its first gate run exits `2`, then the `Gate` stops with `Mutation stopped: gate script broke the Mutation Contract - survivor <id> has no diff` and the tree is clean (failure).
+  - Given a gate result with 3 survivors and `"unitSuites": []`, when the `Gate` runs, then it stops with `Mutation stopped: gate script broke the Mutation Contract - unitSuites is empty with survivors` (failure).
+
+### R164 - `work-planner` separates pure logic from thin CLI and I/O shells
+- Rules:
+  - Applies only when the `Plan`'s recorded mutation line is `mutation: <A> (<stack>)` (R17); with `mutation: none` or `skipped`, R164 adds nothing.
+  - Mixed-file rule, carried as this stack-neutral text in `work-planner`: "A production file is mixed when it holds logic that a unit suite imports and also does any of: read the command line or environment, read or write files or the network, start processes, write to standard output or error, or set the process exit status."
+  - New work: a `build` Card that creates production code with both kinds of work puts the unit-tested logic and the CLI or I/O shell in separate files in its `Files`; the logic file does none of the mixed-file actions and is covered by unit suites, and the shell is covered by acceptance tests.
+  - Existing mixed file: when a `Phase`'s Card would edit a file that is mixed, Plan mode prints `warning: mixed file <path> - unit-tested logic and CLI or I/O in one file; S<NN> splits it first` and schedules one split Card, `## SNN - Split <path> into logic and shell`, ahead of every Card that edits that file or its unit suites in the slice table. The split Card's `Files` holds the mixed file, the new logic file, and their unit suites; its `Done when` runs the file's existing unit and acceptance suites, which pass unchanged.
+  - Detection is by judgment against the rule; no detector script runs.
+- Failure:
+  - a dependent Card ordered before its split Card, or an edited mixed file with no warning and no split Card while mutation is active -> violates R164.
+- Examples:
+  - Given mutation `stryker-node-esm (node-esm)` and P28 whose S03 edits `.github/skills/pull-work/scripts/review-scope.mjs`, which holds pure parsing plus `git` spawns and a CLI block, when Plan mode writes P28, then it prints `warning: mixed file .github/skills/pull-work/scripts/review-scope.mjs - unit-tested logic and CLI or I/O in one file; S03 splits it first`, S03 is the split Card, and the edit moves to S04.
+  - Given the same Phase with `mutation: none`, when Plan mode writes it, then no mixed-file warning prints and no split Card is added.
+  - Given a new CLI `bin/total.mjs` that parses arguments and sums values, when its `build` Card is written, then `Files` creates `src/total.mjs` with `tests/unit/total.test.mjs` and a separate `bin/total.mjs` shell.
+
 ## Quality Thresholds
 - Clean handoff -> given a clean tree at its start, `git status --porcelain` is empty when brain-storm, behavior-spec, the `planner` agent, `/work-planner`, `/pull-work`, or `/retire-product` stops, except while `/work-planner`'s Phase Review Checkpoint waits with acceptance tests awaiting approval or while `/work-planner`, `/pull-work`, or `/retire-product` stops on an unresolved `main` merge conflict (R134).
 - Checkpoint cost -> a Checkpoint where the Developer names no items (or chooses `approve` / `hold` at `Branch Landing`) costs exactly 1 Developer question.
@@ -1089,7 +1260,13 @@
 - Context zone (observational, not a Gate) -> on a `standard`-lane Phase of up to 9 Slices, each `/work-planner` and `/pull-work` Conversation peaks at 130K context tokens or fewer, read from the Phase's Conversation Logs.
 - Touchpoint-scoped sibling-spec read -> when sibling `.workflow/specs/*.md` files yield 0 touchpoint grep hits, `behavior-spec` opens 0 sibling spec files; when hits occur, it opens only the matching section(s) rather than full-reading all sibling specs.
 - Clean-Plan closing overhead -> when a `Plan`'s final `Phase` completes with `## Carry-forward` empty, `/pull-work` sets `Next: done` in that Phase's completion commit with 0 extra `/work-planner` runs and 0 `Carry-forward` closing ceremony (distinct from R135's `Branch Landing` Checkpoint and post-squash ref-sync commit).
-- Clean mutation pass -> a Gate whose first gate run exits `0` makes 0 `mutation-reviewer` dispatches, 0 Developer questions about mutation, and adds at most 2 `Mutation` lines to the Brief.
+- Clean mutation pass -> a Gate whose first gate run exits `0` makes 0 `mutation-reviewer` dispatches, 0 Developer questions about mutation, and adds at most 2 `Mutation` lines to the Brief, or at most 3 when the `Waiver File` holds `Waiver`s (R160).
+- One full suite per `Gate` pass -> the phase `Gate` `suite` command runs exactly once per `Gate` pass, and 0 times as a mutation or review fix Card's `Done when` or post-Card check (R150); observational: a P26-sized heavy `Phase` makes about 3 full-suite runs (P26 baseline: 23).
+- Zero idle peeks -> 0 tool calls about running background work between its start and its completion notice, read from Conversation Logs (R154; P26 baseline: 7 peeks).
+- Zero repeated equivalent approvals -> a survivor matching a persisted `Waiver` causes 0 claims, 0 `mutation-reviewer` judgments, and 0 Developer questions in any later `Gate` run (R158).
+- Compact fix Cards -> a mutation fix Card's target lines number at most the `survived` survivors after `Waiver` filtering plus 1 per file with no-coverage survivors (R153; P26 baseline: 229 target lines, about 37 KB).
+- No wiped tests -> a fix-round `exit 1` leaves every earlier round's uncommitted unit-suite change in place (R155).
+- Mutation engine runs only in the Gate -> 0 mutation-tool or gate-script runs by `junior-engineer` or `senior-engineer` (R153).
 - Native logs stay off the context -> the gate script's stdout is 1 line; the full native log exists on disk at the result's `log` path after every run that reports one.
 - Bounded mutation repair -> at most 3 fix rounds and 3 `mutation-reviewer` dispatches per Gate run.
 - Zero manual branch or ref cleanup -> across an approved `Working Branch` lifecycle (single- or multi-`Product`, multi-`Conversation`, either `Harness`), 0 Git worktrees are created, 0 manual branch deletions are required after `Branch Landing`, and 0 manual `Tests locked` or `Reconciled` edits are required on `main`.
@@ -1119,8 +1296,13 @@
 - `.workflow/sessions/` is never edited; retirement leaves no tombstones or provenance notes - `context-2026-12-08-1611.md`.
 - Trust boundary: `/behavior-spec` never overrules the Developer's final call on a new `Product`; `/retire-product` edits nothing before approval and never unlocks untouched sibling `Oracle`s; a doc refresh that touches any non-doc file reruns `Gate` - `context-2026-12-08-1611.md`.
 - `Tracked Doc` tag syntax is a CommonMark HTML comment - CommonMark.
-- The `Mutation Contract` fits StrykerJS, Stryker.NET, Gremlins (Go), and `cargo-mutants` (Rust): `diff` optional, one `survived` status allowed when a tool does not split coverage - `context-2026-12-06-0922.md`.
-- The retry and waiver caps live only in Workflow Core; no per-repo override - `context-2026-12-06-0922.md`.
+- The `Mutation Contract` fits StrykerJS, Stryker.NET, and `cargo-mutants` (Rust), with one `survived` status allowed when a tool does not split coverage - `context-2026-12-06-0922.md`; `diff` and the unit-suite list are required, and Gremlins (Go) fit is unverified and unclaimed - `context-2026-12-12-2048.md`.
+- The retry cap lives only in Workflow Core with no per-repo override; the waiver cap defaults to 3 and only the Developer overrides it per repo with `waiverCap` - `context-2026-12-06-0922.md`, `context-2026-12-12-2048.md`.
+- Tool-blind `Waiver`s: keyed on file, mutator, source line text, and `diff`, never on tool-specific IDs; worker ceilings, guardrail text, and unit-suite lists come from the add-on - `context-2026-12-12-2048.md`.
+- Trust boundary: `/pull-work` never edits the `Mutation Config`, tool configs, or production files at the `Gate`; no agent edits the `Waiver File` - `context-2026-12-12-2048.md` (R127), `context-2026-12-13-0125.md`.
+- The other three Stryker add-ons (`stryker-dotnet`, `stryker-javascript`, `stryker-typescript`) are not upgraded; their `Gate` stops on a missing `diff` - `context-2026-12-12-2048.md`.
+- Sequence: R150-R161 and R164 land after Track A and before Tracks B and C, with no parallel worktree - `context-2026-12-12-2048.md`.
+- `--test-reporter=tap` and TAP output - Node.js `node:test`.
 - Zero runtime dependencies in Workflow Core `.mjs` files and every file copied to a Home Repo - `context-2026-12-06-0922.md`.
 - Trust boundary: gate scripts resolve only from trusted add-on roots by logical name and run without a shell; `fix` Cards edit only unit suites; `Mutation Reviewer` is read-only - `context-2026-12-06-0922.md`.
 - `Stack:` statement format - owner: home-repo-workflow R38 and `agents-md`.
@@ -1143,8 +1325,9 @@
 ## Product Interfaces
 - `/brain-storm <idea>`, `/behavior-spec [<slug>]`, `/work-planner [<slug>] [bug: <description>]`, and `/pull-work [<slug>]` (a `bug:` argument is redirected, R93): the commands the Developer runs; behavior as specified above.
 - The `planner`, `junior-engineer`, `senior-engineer`, `code-review`, `mutation-reviewer`, and `phase-lead` agents: dispatchable by name in both Harnesses and layouts (with Copilot CLI using its built-in `code-review` per `home-repo-workflow-spec.md` R43).
-- `Mutation Config` (`mutation.workflow.json`): the file format in R126, written by mutation add-ons and by `/work-planner` (`none` only).
-- `Mutation Contract`: the add-on folder shape, gate-script invocation, exit codes, and gate result in R126, implemented by every mutation Language Add-on.
+- `Mutation Config` (`mutation.workflow.json`): the file format in R126, including the Developer-owned `waiverCap` (R160), written by mutation add-ons and by `/work-planner` (`none` only).
+- `Mutation Contract`: the add-on folder shape (including the optional `## Fix-round guardrails` section, R156), gate-script invocation, exit codes, and gate result (required `diff` and `unitSuites`, R161) in R126, implemented by every mutation Language Add-on.
+- `Waiver File` (`.workflow/mutation-waivers.json`): the committed format in R157-R159, written only by `/pull-work`'s mutation step and shape-checked by `workflow-check` (R165).
 - `/retire-product <slug> [into <target>[, <target>...]]`: the on-demand command in R141-R143.
 - `Tracked Doc` tag line (`<!-- tracked-doc: <slug>[, <slug>...] -->`): the format in R139, written by every `Product`'s Cards and read by R140's refresh and R141's Keep rows.
 
@@ -1186,8 +1369,36 @@
 - Card `Kind`/`Scope` and scenario numbering for additive regression cases, as long as `Traceability` checks each one (R147).
 - Whether `fixture-leak`'s exclusions are regular expressions or a tokenizer, within R148's classes.
 - How `test-reviewer`'s regression checks are worded and how it runs the new case against the code before the fix.
+- How a scoped `Done when` is built from the phase `Gate` suite line for each test runner (R150), and how a `diff` holding backticks or line breaks is quoted exactly on one Card line (R153).
+- How `/pull-work` finds the `fix` Card commits since the previous `Gate` pass (R151).
+- Engineer instruction wording around R152's and R153's markers, and how an engineer estimates a suite's expected length.
+- Where the mutation step keeps the newly confirmed count and the step's `Waiver` changes between rounds and Conversations (R158, R160), and how the guard hook recognizes the `Waiver File` path (R157).
+- The split Card's `Kind` and `Tier`, the new logic file's name and location, and how Plan mode orders dependent Cards behind it (R164).
 
 ## Assumptions
+- R155, R161: any contract breach stops the `Gate` even inside a fix round; only a non-breach `exit 1` retries - R161 says a breach "stops the `Gate`", and retrying an add-on fault cannot succeed and would burn rounds before a `/work-planner` hand-off that cannot repair the add-on.
+- R155: the round opened after a reverted `exit 1` keeps the failed round's targets - the rerun produced no new survivor list, so the last known targets are the only valid ones.
+- R158: within-cap confirmed equivalents also persist when the `Gate` run ends in exhaustion (in the `docs(<slug>)` block commit); over the cap at exhaustion nothing persists and no question is asked - "persisted automatically" is not tied to a passing round, the reviewer's confirmation stands alone, and an over-cap batch needs the Developer, whose question belongs only to a passing round (R129).
+- R158: survivors removed by a persisted `Waiver` get no `Equivalent:` line; only this run's new confirmations do - "only counts reach any agent", and the Developer already decided the persisted ones.
+- R127, R160: the `Mutation:` summary keeps the add-on's raw counts and score; waived survivors show only on the `Mutation waivers:` line - the summary reports the tool's run, and recomputing it would hide what the tool saw.
+- R160: `waiverCap` has no upper bound, and `0` means every newly confirmed equivalent goes to the Developer - only the Developer can edit it, so a bound would only block a deliberate choice; `0` follows the plain "count greater than cap" rule with no special case.
+- R160: the `Mutation waivers:` line prints only when the `Waiver File` holds at least 1 `Waiver` - "the `Gate` prints the total persisted count", while a zero line on every clean pass would break the clean-pass threshold.
+- R159: occurrences are counted among identical lines in the same file, top to bottom; a `Waiver` covers the survivors with its key present in the confirming run, not every identical line in the file - "identical occurrences present at approval" names survivors, and a copy whose mutant was killed was never judged.
+- R159: pruning runs only when the `Waiver File` is written, so a `Waiver` whose `source` reappears before the next write matches again - an identical key is the same mutant identity, and pruning on every gate run would dirty the tree on clean passes that commit nothing.
+- R157: the `Waiver File` is one object `{"waivers": [...]}` with `file`, `mutator`, `source`, `diff`, `occurrences`, `reason`, and `approvedBy`, written sorted with 2-space indent - the session's key plus what the Brief needs (`reason`, `(Developer-approved)`); sorted output keeps commit diffs small and stable.
+- R157: a malformed `Waiver File` is checked before the gate script runs and ends with a repair line pointing at a hand fix or `git` restore, not `/<A>` - agents may not edit the file, and the add-on skill does not own it; checking first saves a full mutation run.
+- R157: agent edits are blocked by the existing locked-tests guard hook for file-edit tool calls, plus Card checks for any diff - the hook already runs on every edit tool call in both `Harness`es; shell writes are caught by R98 and R128's diff checks.
+- R153: the no-coverage summary is per file with line ranges, not per function - the `Mutation Contract` carries no function name, and line ranges stay tool-neutral.
+- R153: a summarized no-coverage mutant cannot be claimed equivalent until it appears under `Targets` - claims name `id`s; covering the line converts it to killed or to an exact survivor.
+- R150: a review fix Card's suites are its own `Plan`'s `Oracle` paths plus unit suites in its `Files` - Workflow Core knows a `Product`'s suites only from its `Plan`'s `Oracle` line, and cross-`Product` breakage is caught by the next `Gate` (settled Q3).
+- R150: `Triage` and Revise `fix` Cards keep `PHASE-FORMAT.md`'s full-suite `Done when` - R150 names only mutation and review fix Cards, the two that drove the P26 reruns, and `Triage` fixes restore scenarios across the whole `Gate`.
+- R151: the Brief names every `fix` Card commit since the previous `Gate` pass, not only the last - a review round can hold several fix Cards, and any of them can cause the failure.
+- R152: the TAP flag is added only to `node --test` commands, replacing any other reporter - `--test-reporter=tap` is a `node:test` flag that would break other runners, and two stdout reporters would interleave.
+- R152: an engineer that could not read the exit code reports `Exit code: not read` - gives a stable marker, and `/pull-work`'s own rerun already decides the Card.
+- R154: the rule covers background work only; a foreground dispatch has nothing to peek at - Copilot CLI and Claude Code differ in which dispatches return early.
+- R156: guardrails are a `## Fix-round guardrails` section in the add-on's `SKILL.md` - the add-on is already identified by a `SKILL.md` line (R126), so the contract adds no new file.
+- R164: the split Card is scheduled in the same `Phase`, before its dependent Cards, with a Plan-mode warning line - "warns and schedules a refactor slice ... before the dependent Cards".
+- R17: `record none` over a valid `Mutation Config` keeps `waiverCap` - the session's outcome is that no Developer setting is silently lost.
 - R142: `/work-planner` and `/pull-work` ignore and stop on `workflow/retire-*` branches - otherwise R133's detection (a branch that modifies the target's `plan.md`) would let `/pull-work` offer `Branch Landing` without R143's sibling and `workflow-check` checks, contradicting R143, where `/retire-product` presents its own `Branch Landing`.
 - R142: `/retire-product` edits target `Plan`s' `Oracle:` and `Reconciled:` lines on the `Working Branch`, and sets `Reconciled` so the target stays green - the session's "moves chosen suites into target `Oracle`s" needs the `Oracle:` line, and without a `Reconciled` move `reconcile-check` reports `changed` and R135 holds landing; R135's ref-sync later moves both to `M`.
 - R142: moved suites become new files in the target `Oracle`, files already locked there are never edited, and a step that cannot complete reverts to `main` with no branch left - the guard (`guard-locked-tests.mjs`) denies only edits to files tracked at a lock ref, so this keeps sibling and target locks denied with no guard change and leaves a clean tree.
@@ -1241,7 +1452,7 @@
 - R137: `Gate` mutation `--since` passes the synced `main` commit (`merge-base(main, HEAD)`, which equals `main` after sync) while `PLAN-FORMAT.md` marks `Phase base` optional/legacy - verified against `language-addons/*/scripts/mutation-gate.mjs` (`git diff --name-only --relative --diff-filter=AMR <since> --`), so untouched merged or concurrent `main` files are excluded and legacy `plan.md` files need zero manual edits.
 - R137, R146: every `Review` diff excludes `.workflow/` and the plan's `Oracle` - locked tests were approved at `Phase Review`, and any finding on them would be a `weakened-assertion` or `spec-gap` stop anyway; lenses may still read those files for context.
 - R137, R146: the post-fix re-review is limited to the files the round's own commits changed, and the post-merge re-verify to the files the merge commit changed - `<pre-fix>..HEAD` alone would pull in a `main` merge made during the round, which the session excludes.
-- R128, R129: retry cap 2 (at most 3 fix rounds) and waiver cap 3 per Gate run - Developer's answer to Q1 (start with these, adjust from use).
+- R128, R129: retry cap 2 (at most 3 fix rounds) and a default waiver cap of 3 newly confirmed equivalents per Gate run - Developer's answer to Q1 (start with these, adjust from use); R160 later made the waiver cap Developer-overridable.
 - R129: over the waiver cap, one Developer question approves or declines; decline and non-interactive runs end as R128 exhaustion - Developer's answer to Q2.
 - R128: a fix round passes only when every remaining survivor is claimed or confirmed equivalent; one `mutation-reviewer` dispatch per passing round, none on failed rounds - keeps a clean `exit 0` and failed rounds free of reviewer tokens.
 - R128: diffs accumulate uncommitted across rounds and commit once after approval; exhaustion and `exit 1` revert them all - "unapproved diffs never commit" and the clean-tree handoff.
