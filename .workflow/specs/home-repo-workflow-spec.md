@@ -1,13 +1,14 @@
 # Behavior Spec - Home Repo Workflow
 
 ## Sources
-- Sessions: `context-2026-11-25-1955.md` (builds on `context-2026-11-21-1859.md`), `context-2026-11-26-1201.md` (R48-R51), `context-2026-11-29-1756.md` (agent roster, workflow-core R97 and R101), `context-2026-12-06-0922.md` (R45 amend, R130-R132; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-08-1611.md` (R47 amend)
+- Sessions: `context-2026-11-25-1955.md` (builds on `context-2026-11-21-1859.md`), `context-2026-11-26-1201.md` (R48-R51), `context-2026-11-29-1756.md` (agent roster, workflow-core R97 and R101), `context-2026-12-06-0922.md` (R45 amend, R130-R132; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-08-1611.md` (R47 amend), `context-2026-12-12-2048.md` (R162, R163), `context-2026-12-13-0125.md` (R167), `context-2026-12-13-2115.md` (R166 as restated)
+- Background: `.workflow/incubations/mutation-timeouts-and-fix-rounds.md` (guardrail content, worker oversubscription)
 - Background: `.workflow/incubations/home-repo-workflow.md` (probe results), `.workflow/incubations/esm-mutation-testing.md` (`node-esm` runner choice)
 - Language: `.workflow/language.md`
 - Companion specs: [workflow-core-spec.md](workflow-core-spec.md), [workflow-check-spec.md](workflow-check-spec.md), [workflow-core-spec.md](workflow-core-spec.md)
 
 ## Target Outcome
-- once v1 is done, each machine has one Home Repo filled by one Update Script run from a `Personal.Workflow` clone or zip. The Launch Script starts Claude Code or Copilot CLI in any Project Repo with Workflow Core, the locked-tests guard, and only that repository's Language Add-on, and prints one visible workflow version. Both Harnesses deny edits to locked Oracle paths in both layouts. New `AGENTS.md` and add-on authoring skills, the Coordination Playbook, and `README.md` (maintained as a `Tracked Doc` off the locked `Oracle` alongside `language-addons/README.md`) cover setup, stacks, and cross-repo ordering. In the Home layout, each Workflow Core agent runs in Claude Code on the Claude family and effort pinned in its one agent file, while Copilot CLI keeps reading the same pins as written. Every mutation Language Add-on (`csharp`, `node-javascript`, `node-typescript`, `node-esm`, and any `/addon-author` scaffolds) implements workflow-core's `Mutation Contract` on its own, with no shared protocol file, and `Personal.Workflow` gates its own unit-covered `.mjs` files with `node-esm` while every file installed in a Home Repo stays free of third-party imports.
+- once v1 is done, each machine has one Home Repo filled by one Update Script run from a `Personal.Workflow` clone or zip. The Launch Script starts Claude Code or Copilot CLI in any Project Repo with Workflow Core, the locked-tests guard, and only that repository's Language Add-on, and prints one visible workflow version. Both Harnesses deny edits to locked Oracle paths in both layouts. New `AGENTS.md` and add-on authoring skills, the Coordination Playbook, and `README.md` (maintained as a `Tracked Doc` off the locked `Oracle` alongside `language-addons/README.md`) cover setup, stacks, and cross-repo ordering. In the Home layout, each Workflow Core agent runs in Claude Code on the Claude family and effort pinned in its one agent file, while Copilot CLI keeps reading the same pins as written. Every mutation Language Add-on (`csharp`, `node-javascript`, `node-typescript`, `node-esm`, and any `/addon-author` scaffolds) implements workflow-core's `Mutation Contract` on its own, with no shared protocol file, and `Personal.Workflow` gates its own unit-covered `.mjs` files with `node-esm` while every file installed in a Home Repo stays free of third-party imports. `stryker-node-esm` gives each survivor its `diff` and names only the unit suites that import the mutated files, never runs more than 8 workers, ships a structurally complete `## Fix-round guardrails` section, and keeps every Developer-owned key of `mutation.workflow.json` when its setup or repair rewrites it.
 
 ## Terms Used Here
 - **Home layout**: Workflow Core attached from a Home Repo while the Harness runs in a Project Repo.
@@ -255,12 +256,12 @@
   - The source holds no `language-addons/mutation-testing/` folder. No file under `language-addons/` and no `README.md` mentions `mutation-testing/` or `protocol.md`, and `language-addons/README.md`'s copy-layout instructions copy only the stack's own skill folders into `.github/skills/`.
   - `stryker-dotnet` (stack `csharp`), `stryker-javascript` (stack `node-javascript`), and `stryker-typescript` (stack `node-typescript`) each conform to workflow-core R126: the `SKILL.md` has exactly one `- **Mutation stack:** <stack-id>` line naming its own stack folder, the folder holds `scripts/mutation-gate.mjs`, and the `SKILL.md` names no `.github/skills/` path and no Gate mutation command.
   - Gate script (each mutation add-on, including R131's):
-    - Accepts the arguments its own setup writes into the `Mutation Config`, plus `--since <ref>`. It mutates only production files changed since `<ref>` that fall inside its tool configuration's mutate scope, and kills mutants with unit suites only, which it reports as `unitSuites`.
+    - Accepts the arguments its own setup writes into the `Mutation Config`, plus `--since <ref>`. It mutates only production files changed since `<ref>` that fall inside its tool configuration's mutate scope, and kills mutants with unit suites only, which it reports as `unitSuites` (for `stryker-node-esm`, the suites importing the mutated files, R162).
     - `exit 0`: the run is complete with no `survived` or `no-coverage` mutant, or no changed file is in scope (`files: []`). `exit 2`: the run is complete with at least one `survived` or `no-coverage` mutant, whatever score threshold (such as Stryker's `break`) the tool configuration holds. Timeouts count as killed.
     - `exit 1` with a `cause` naming the first blocking signal found, in this order: the tool is not installed, did not start, crashed, or the build failed; tests other than unit suites ran against mutants; every mutant of a file was dropped; compile-error mutants exceed 10% of attempted mutants (total minus ignored, minus type-checker rejections the add-on names); timeouts exceed 10% of attempted mutants; any runtime-error or untested mutant remains; zero tests were discovered or zero testable mutants exist while `files` is non-empty.
     - Report-only signals never change the exit code: compile errors or timeouts at or under 10%, mutants ignored by configuration, and type-checker-rejected mutants.
     - The full native log is written under the git-ignored `reports/` folder and named in `log`.
-  - Setup (`/<A>`, for example `/stryker-javascript`): installs and configures the tool, writes `mutation.workflow.json` as `{"addon": "<A>", "args": [...]}` naming itself, makes its log and temporary folders git-ignored, and finishes with its changes in one Conventional Commit, so `git status --porcelain` matches its start.
+  - Setup (`/<A>`, for example `/stryker-javascript`): installs and configures the tool, writes `mutation.workflow.json` as `{"addon": "<A>", "args": [...]}` naming itself (`stryker-node-esm` keeps every other key, R167), makes its log and temporary folders git-ignored, and finishes with its changes in one Conventional Commit, so `git status --porcelain` matches its start.
   - Repair (`/<A>` run after `/pull-work`'s `exit 1` stop, workflow-core R127): fixes the named cause in the tool setup or the `Mutation Config` under the same commit rule, or stops naming the action only the Developer can take (for example installing the .NET SDK). It never edits production code, unit suites, or Oracle paths.
 - Failure:
   - a repair that cannot fix the cause -> it stops naming the Developer action; the `Mutation Config` is byte-identical and `git status --porcelain` is unchanged.
@@ -279,7 +280,7 @@
   - Stack ID `node-esm`: ES Modules in `.mjs` files tested with Node's built-in `node:test`. `language-addons/node-esm/` holds one mutation add-on, `stryker-node-esm` (StrykerJS with its TAP runner), conforming to R130's rules with `- **Mutation stack:** node-esm`.
   - `language-addons/README.md` lists a `node-esm` section: the `stryker-node-esm` row, plus code style and test harness rows marked `not applicable: <reason>`.
   - `node-javascript` keeps Vitest; its add-ons are unchanged by this requirement.
-  - Mutation scope: a changed `.mjs` file is mutated only when it is outside every `tests/` folder, is not named `*.test.mjs`, and is imported directly (a static import resolving to it) by at least one suite under `tests/unit/`. Other changed `.mjs` files are not mutated. Only `tests/unit/**/*.test.mjs` run against mutants, and `unitSuites` is `["tests/unit/**/*.test.mjs"]`.
+  - Mutation scope: a changed `.mjs` file is mutated only when it is outside every `tests/` folder, is not named `*.test.mjs`, and is imported directly (a static import resolving to it) by at least one suite under `tests/unit/`. Other changed `.mjs` files are not mutated. Only `tests/unit/**/*.test.mjs` run against mutants; `unitSuites` names only the suites importing the mutated files (R162).
   - `Personal.Workflow` adopts it as a normal Project Repo:
     - root `AGENTS.md` holds `Stack: node-esm`;
     - root `package.json` has `"private": true` and only `devDependencies` (StrykerJS core and its TAP runner), with no `dependencies`, `peerDependencies`, or `optionalDependencies`;
@@ -292,7 +293,7 @@
 - Examples:
   - Given `Personal.Workflow` with `Stack: node-esm`, when `launch claude` runs there, then `Stack: node-esm` and `Language Add-on: node-esm (stryker-node-esm)` print.
   - Given `Stack: node-esm` and `mutation.workflow.json` `{"addon": "stryker-node-esm"}` in the Home layout, when `/work-planner` Plan mode runs, then no mutation warning prints and the phase Gate's mutation line is enabled (workflow-core R17).
-  - Given a Phase that changed `.github/tools/workflow-check/src/glossary-model.mjs` (imported by a `tests/unit/` suite) and `scripts/update-home.mjs` (imported by none), when the Gate runs, then the result's `files` is `[".github/tools/workflow-check/src/glossary-model.mjs"]` and `unitSuites` is `["tests/unit/**/*.test.mjs"]`.
+  - Given a Phase that changed `.github/tools/workflow-check/src/glossary-model.mjs` (imported by a `tests/unit/` suite) and `scripts/update-home.mjs` (imported by none), when the Gate runs, then the result's `files` is `[".github/tools/workflow-check/src/glossary-model.mjs"]` and `unitSuites` is `["tests/unit/glossary-model.test.mjs"]`.
   - Given a Phase that changed only `scripts/update-home.mjs`, when the Gate runs, then the gate script exits `0` with `files: []` and the Brief prints `Mutation: stryker-node-esm - nothing to mutate`.
   - Given a fresh clone with no `node_modules/`, when the Gate runs, then `/pull-work` prints `Mutation stopped: @stryker-mutator/core is not installed - run npm install` and `Continue: run /stryker-node-esm in a fresh Conversation.` (failure)
 
@@ -309,6 +310,71 @@
   - Given the same source run once with `node_modules/` populated and once without, when each runs against a separate Home Repo, then both print the same new workflow version.
   - Given `language-addons/node-esm/stryker-node-esm/scripts/mutation-gate.mjs` contains `import { Stryker } from '@stryker-mutator/core'`, when the Update Script runs, then it prints `update failed: third-party-import: language-addons/node-esm/stryker-node-esm/scripts/mutation-gate.mjs: @stryker-mutator/core` and the Home Repo is unchanged. (failure)
   - Given `mutation-reviewer` lists `Claude Sonnet 5.5 (copilot)` at `reasoning-effort: medium`, when Claude Code dispatches it in the Home layout, then it runs on `sonnet` at `medium`, and the Update Script printed no `Agent default:` line for it.
+
+### R162 - `stryker-node-esm` emits `diff` and the unit-suite list
+- Rules:
+  - Every survivor in a `stryker-node-esm` gate result (`survived` and `no-coverage`) carries `diff`: the mutant's replacement code exactly as StrykerJS's JSON report gives it (`replacement`), line breaks and whitespace included, never trimmed or rewritten.
+  - `unitSuites` is the sorted, de-duplicated list of repo-relative, `/`-separated paths of every `tests/unit/**/*.test.mjs` suite that imports at least one path in `files` directly, by R131's import rule (static `import` or `export ... from` with a relative specifier). It holds paths only, never a glob, and appears on every result: exit `0`, `1`, and `2`. With `files: []` it is `[]`.
+  - Since every file in `files` is imported by at least one unit suite (R131), `unitSuites` is non-empty whenever `files` is non-empty, so a survivor result never breaks workflow-core R161.
+  - Which suites run against mutants is unchanged (all `tests/unit/**/*.test.mjs`, R131); only what is reported changes.
+- Failure:
+  - a survivor whose report entry has no `replacement` or an empty one -> exit `1` with cause `survivor <id> has no replacement in the mutation report`, naming the first such survivor in `survivors` order; the result lists no `survivors`, and no file outside `reports/` changes.
+- Examples:
+  - Given a Phase that changed `.github/tools/workflow-check/src/glossary-model.mjs`, imported only by `tests/unit/glossary-model.test.mjs`, and one `ConditionalExpression` mutant on line 12 replacing `a > b` with `true` survives, when the gate script finishes, then it exits `2` and the survivor carries `"diff": "true"` and the result `"unitSuites": ["tests/unit/glossary-model.test.mjs"]`.
+  - Given changed `src/a.mjs`, imported by `tests/unit/z.test.mjs` and `tests/unit/a.test.mjs`, and changed `src/b.mjs`, imported by `tests/unit/a.test.mjs`, when the gate script finishes with any exit code after starting StrykerJS, then `unitSuites` is `["tests/unit/a.test.mjs", "tests/unit/z.test.mjs"]`.
+  - Given a `BlockStatement` survivor whose replacement is `{}` spanning a 3-line body, when the gate script finishes, then that survivor's `diff` is `{}`.
+  - Given a survivor whose report entry has no `replacement`, when the gate script finishes, then it exits `1` with cause `survivor src/a.mjs:4:StringLiteral has no replacement in the mutation report`, and `/pull-work` stops with `Continue: run /stryker-node-esm in a fresh Conversation.` (failure)
+
+### R163 - `stryker-node-esm` caps mutation workers at 8
+- Rules:
+  - The `stryker.config.json` that `/stryker-node-esm` setup writes contains `"concurrency": "50%"`.
+  - Whenever the gate script starts StrykerJS, it passes a worker count `n` that overrides the configuration's `concurrency`:
+    - `host` is the number of logical CPUs available to the process.
+    - `config` is `stryker.config.json`'s `concurrency`: a positive integer is used as written; a string `"<p>%"` with integer `p` from 1 to 100 becomes `floor(p x host / 100)`, at least 1; an absent key counts as `"50%"`.
+    - `n = min(8, host, config)`, and never less than 1.
+  - The first line of the native log (`reports/mutation/stryker.log`) is `stryker-node-esm: concurrency <n> (host <host>, config <value as written, or none>)`.
+  - With `files: []`, StrykerJS is not started and `concurrency` is not read or checked.
+- Failure:
+  - `concurrency` present but not a positive integer or a valid `"<p>%"` string -> exit `1` with cause `invalid concurrency in stryker.config.json: <value as JSON>`, checked after the install check (blocking signal 1) and before StrykerJS starts; StrykerJS does not start, and no file outside `reports/` changes.
+- Examples:
+  - Given a 32-CPU host and `"concurrency": "50%"`, when the gate script runs StrykerJS, then it runs 8 workers and the log's first line is `stryker-node-esm: concurrency 8 (host 32, config 50%)`.
+  - Given an 8-CPU host and `"concurrency": "50%"`, when the gate script runs, then it runs 4 workers.
+  - Given a 32-CPU host and `"concurrency": 3`, when the gate script runs, then it runs 3 workers.
+  - Given a 6-CPU host and `"concurrency": 12`, when the gate script runs, then it runs 6 workers.
+  - Given a 1-CPU host and `"concurrency": "50%"`, when the gate script runs, then it runs 1 worker.
+  - Given a 32-CPU host and no `concurrency` key, when the gate script runs, then it runs 8 workers and the log's first line ends `(host 32, config none)`.
+  - Given `"concurrency": "0%"`, when the gate script runs with `files` non-empty, then it exits `1` with cause `invalid concurrency in stryker.config.json: "0%"` and StrykerJS does not start. (failure)
+
+### R166 - `stryker-node-esm` ships a complete `## Fix-round guardrails` section
+- Rules:
+  - `language-addons/node-esm/stryker-node-esm/SKILL.md` holds exactly one `## Fix-round guardrails` heading. Its section runs to the next line starting with `# ` or `## `, or to the end of the file.
+  - The section holds at least one bullet, and every non-blank line in it is a single-line bullet starting at column 0 with `- ` followed by non-blank text: no continuation line, no indented or nested bullet, no sub-heading, no paragraph text. So workflow-core R156 carries each guardrail whole.
+  - The bullet wording is not part of this contract: any bullet text meets R166, and no `home-repo-workflow` acceptance suite reads or asserts it. The approved content to place there is `context-2026-12-13-2115.md` Q4's three guardrails.
+  - The Update Script installs it with the rest of the add-on folder (R36, R132).
+- Failure:
+  - the heading is missing or appears twice, the section has no bullet, or any non-blank line in it is not a column-0 single-line `- ` bullet -> R166 fails, naming the line.
+- Examples:
+  - Given the section holds three `- ` lines separated by a blank line and is followed by `## 1. Setup`, when R166 is checked, then it passes whatever the bullets say.
+  - Given a guardrail bullet wrapped onto a second line indented by two spaces, when R166 is checked, then it fails naming that second line. (failure)
+  - Given a nested `  - spawnSync` bullet under a guardrail, when R166 is checked, then it fails. (failure)
+  - Given an installed Home Repo and a Project Repo with `{"addon": "stryker-node-esm"}`, when a fix round after a reverted round is written (workflow-core R156), then its `Guardrails` hold the section's bullets verbatim.
+
+### R167 - `stryker-node-esm` setup and repair keep Developer-owned `Mutation Config` keys
+- Rules:
+  - When `/stryker-node-esm` setup or repair writes `mutation.workflow.json`, it sets only `addon` (`"stryker-node-esm"`) and `args`. Every other key keeps its value (JSON-equal) and its relative order, whether or not workflow-core R126 knows the key and whether or not the value is valid. `waiverCap` is never added, removed, or changed. No file present -> it writes `{"addon": "stryker-node-esm", "args": [...]}`.
+  - It does not judge the other keys. When the cause it was run for is a kept key (for example an invalid `waiverCap`, which only the Developer edits, workflow-core R160), repair stops naming the key and the hand edit, and the file stays byte-identical (R130).
+  - Existing file not valid JSON, or valid JSON that is not an object: it prints the file's current content and one line naming the parse problem, then asks the Developer one question: `replace mutation.workflow.json with {"addon": "stryker-node-esm", "args": [...]}` or `keep it and stop`.
+    - `replace` -> writes the fresh object and continues; the replacement is part of the run's one commit (R130).
+    - `keep it and stop`, or no Developer to answer -> stops with `mutation.workflow.json is not a JSON object - fix or delete it by hand, then rerun /stryker-node-esm`. The file is byte-identical and `git status --porcelain` matches the start.
+  - Out of scope: `stryker-dotnet`, `stryker-javascript`, `stryker-typescript`, and `/addon-author` scaffolds keep R130's and R45's writes.
+- Failure: see the `keep it and stop` branch and the kept-key stop above; both leave the file byte-identical and commit nothing.
+- Examples:
+  - Given `{"addon": "none", "waiverCap": 5}`, when setup runs, then the file parses to `{"addon": "stryker-node-esm", "args": ["--config", "stryker.config.json"], "waiverCap": 5}`.
+  - Given `{"addon": "stryker-node-esm", "args": ["--config", "old.json"], "waiverCap": 0, "futureKey": {"a": 1}}`, when repair rewrites `args`, then `waiverCap` is still `0` and `futureKey` is still `{"a": 1}`.
+  - Given `{"addon": "stryker-node-esm", "args": [], "waiverCap": "5"}` and the Gate stopped with `Mutation stopped: Mutation Config is invalid - waiverCap ...`, when repair runs, then it stops naming `waiverCap` and the hand edit, and the file is byte-identical. (failure)
+  - Given `{"addon": "stryker-node-esm", "waiverCap": 5,}` (trailing comma), when setup runs and the Developer answers `replace`, then the file parses to `{"addon": "stryker-node-esm", "args": ["--config", "stryker.config.json"]}` and is in the setup commit.
+  - Given the same broken file, when the Developer answers `keep it and stop`, then the file is byte-identical, nothing is committed, and the stop line names the hand fix. (failure)
+  - Given `[1, 2]` as the file and no Developer to answer, when repair runs, then it stops with the file byte-identical. (failure)
 
 ## Quality Thresholds
 - Ordering -> R35 holds before any other requirement in this spec is delivered, so Claude Code is guarded while v1 is built.
@@ -336,7 +402,8 @@
   - `/tasks` shows each running agent's model and effort.
 - Copilot CLI agent fields: a `model` list of display names tried in order, and `reasoning-effort` - GitHub.
 - `Mutation Contract` and `Mutation Config` (`mutation.workflow.json`): folder shape, resolution, invocation, exit codes, and result fields - owner: workflow-core R126; this spec specifies only the add-ons that implement it.
-- Native mutation reports and logs - owner: each mutation tool.
+- Native mutation reports and logs - owner: each mutation tool. StrykerJS's JSON report gives each mutant's `replacement` and `location` (R162).
+- Worker ceiling 8 and the shipped `"concurrency": "50%"` - `context-2026-12-12-2048.md` (R163).
 - `node-esm` uses StrykerJS with its TAP runner until StrykerJS ships a native `node:test` runner (StrykerJS PR `#6020`, parked) - `context-2026-12-06-0922.md`.
 - Zero runtime dependencies in `Personal.Workflow` `.mjs` modules and in every file copied to a Home Repo; `Personal.Workflow` stays usable as a normal Project Repo - `context-2026-12-06-0922.md`.
 - `Stack:` line format - owner: `agents-md` (R44) and R38.
@@ -348,6 +415,8 @@
 - `AGENTS.md` stack statement: `Stack: <id>[, <id>...]` in R38, written by R44.
 - `/addon-author`: the questions, files written, and failure categories in R45.
 - Mutation add-on skills `/stryker-dotnet`, `/stryker-javascript`, `/stryker-typescript`, and `/stryker-node-esm`: setup and repair in R130 and R131.
+- `stryker-node-esm`'s `## Fix-round guardrails` section in `SKILL.md`: read by workflow-core R156 (R166).
+- `mutation.workflow.json` as written by `/stryker-node-esm` setup and repair, including the replace-or-stop question (R167).
 - Mutation add-on gate scripts: run by the `/pull-work` Gate through workflow-core's `Mutation Contract` (R126-R127); their scope, exit mapping, and causes are in R130 and R131.
 - `Tracked Doc` tag line in `README.md` and `language-addons/README.md` (`<!-- tracked-doc: <slug>[, <slug>...] -->`): conforms to workflow-core R139 and is read by `/pull-work`'s R140 refresh.
 
@@ -366,6 +435,9 @@
 - How `/addon-author` passes the mutation role to its scaffold helper, and the scaffolded gate script's body (R45).
 - How the Update Script detects package imports and matches excluded names (R132).
 - Commit subjects of add-on setup and repair runs, within the Message Rules (R130).
+- How the gate script finds the suites importing each mutated file (shared with R131's scope rule) and reads `replacement` (R162).
+- How acceptance tests set the host CPU count seen by the gate script, and how the worker count is passed to StrykerJS (R163).
+- Formatting of the rewritten `mutation.workflow.json` (one line or indented); only parsed values and key order are pinned (R167).
 
 ## Assumptions
 - R36: Workflow version is a 7-character content fingerprint, not a hand-bumped number. Reason: the Users line asks for no manual upkeep, and a zip has no git history to derive one from.
@@ -404,4 +476,15 @@
 - R48: Workflow Core skills never request a per-dispatch model or effort, and Developer-set Claude Code environment overrides win without a warning. Reason: a dispatch-time model silently defeats the pin; environment overrides are a deliberate Developer choice.
 - R48: `README.md` states the effort limitation for models without effort support. Reason: the Session's accepted risk says it is reported as a limitation, and `README.md` already documents Harness caveats (R47).
 - R47: `language-addons/README.md` also carries the `home-repo-workflow` `Tracked Doc` tag line alongside `README.md`, and locked prose assertions leave via `test-fix` Cards (`Scope: assertion`). Reason: `context-2026-12-08-1611.md` lists `language-addons/README.md` among the locked prose docs, tagging it keeps it refreshed by R140, and `test-fix` Cards match `workflow-core` R100.
+- R162: `diff` is StrykerJS's `replacement` verbatim - workflow-core R126 defines `diff` as the code that replaces the original, and any trimming would break `Waiver` matching (workflow-core R159).
+- R162: `unitSuites` lists direct importers only, by R131's import rule, on every result - the same rule already decides scope, and fix Cards' `Files` and `Done when` come from it (workflow-core R128, R150); this amends R131's former whole-glob `unitSuites`.
+- R162: a missing or empty `replacement` is an add-on `exit 1` with a named cause, not a contract breach - the repair skill then gets a cause it can act on.
+- R163: `host` is the logical CPU count; percentages round down with a floor of 1; an absent key counts as `"50%"` - matches the shipped default, and on this 32-CPU machine gives the session's 8.
+- R163: the effective worker count is the log's first line - the gate result's fields belong to workflow-core R126, and the log is already named in `log`.
+- R163: an invalid `concurrency` stops with `exit 1` before StrykerJS starts - StrykerJS would reject it anyway, and a named cause routes to repair.
+- R166: the section ends at the next `#` or `##` heading, and any sub-heading inside it fails - every non-blank line must be a bullet, per the session.
+- R167: other keys are kept unjudged, including unknown keys - the session rejects keeping only `waiverCap` because later Developer-owned keys would need another amend; validity stays with workflow-core R126.
+- R167: a kept-key cause makes repair stop with the file byte-identical - only the Developer edits `waiverCap` (workflow-core R160), and R130 already ends an unfixable repair this way.
+- R167: a non-object file is shown and replaced only on the Developer's answer; no answer counts as `keep it and stop` (Developer answer, Q1).
+- R167: applies only to `stryker-node-esm` - the session parks the other three Stryker add-ons, and `/addon-author` scaffolds are not named.
 - R51: changes reach sessions started after the run, not running ones. Reason: Claude Code loads `--add-dir` agents only at session start.
