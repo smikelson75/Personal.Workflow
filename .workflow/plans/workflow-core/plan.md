@@ -2,7 +2,7 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: plan P32
+- Next: carry-forward P32
 - Tests locked: `f9a38c8`
 - Oracle: `.github/tools/workflow-core/tests`
 - Reconciled: `f9a38c8`
@@ -107,10 +107,9 @@
 | P33 | Persisted `Waiver File` and `waiverCap` | planned | R157, R158, R159, R160, R126 (`waiverCap`), R17 (`record none` keeps `waiverCap`), R127 (waiver filtering, `Mutation waivers:` line), R129 (cap from `waiverCap`, persistence), Q-zero-repeated-equivalent-approvals, Q-clean-mutation-pass | |
 
 ## Carry-forward
+- hold P32 (cross-plan): `home-repo-workflow` has not landed R162 - `node .github/skills/pull-work/scripts/reconcile-check.mjs status home-repo-workflow` prints `changed` (plan not reconciled to the R162 spec commit `1977823`), and `language-addons/node-esm/stryker-node-esm/scripts/mutation-gate.mjs` emits no per-survivor `diff` and a whole-glob `unitSuites`. Clears when that command prints `unchanged`, `home-repo-workflow`'s `Next` is `done`, and the add-on emits both.
 - P28 -> P32: R161's required `diff` and import-scoped `unitSuites` breach checks, R153's exact-`diff` `Targets` lines, and P33's `diff`-keyed `Waiver`s stop this repo's own Gate until `stryker-node-esm` emits both (session `context-2026-12-12-2048.md` R162, not yet in `home-repo-workflow-spec.md`); plan P32 only after `home-repo-workflow` lands R162.
 - P28 -> P33: the over-cap question counts one equivalent once per fix round that confirms it (22 printed for 11), and an approval is not kept for the next `Gate` run.
 - P28 open defects (`mutation-reviewer` and `senior-engineer` reports, not yet filed): `gate-core.mjs` `prefixOf` gives `node --no-warnings "--test" a.mjs` no TAP reporter (R152) and reads `node --no-warnings run.mjs --test` as a Node runner (S38 Decisions).
-- P30 open defect (not yet filed): with the `m` flag, `^` also matches after U+2028, U+2029, and CR, so a `## ` split in `review-scope` or `guard-locked-tests.mjs` can cut a Card at such a character.
-- P31: the P30 `^` split defect above is fixed (S17); planning may delete that entry.
 - P31 -> P33: one Phase asked the same 20 equivalents three times (one Gate run per review round); no unit test or mutated file had changed between the last two.
 - P31 open defects (not yet filed): `oracle-edit.mjs check` reads a bracketed ID inside fixture text as a new case tag; `mutation-run.mjs` reverts or deletes files another session changes during a run and crashed on a new nested worktree folder; `landing-audit-core.mjs` still misses a Card heading or `Audit-Dropped` line holding U+2028, U+2029, or a lone CR.
