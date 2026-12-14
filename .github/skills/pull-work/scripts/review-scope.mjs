@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { git } from './branch.mjs';
+import { codeSpans } from './gate-core.mjs';
 
 const USAGE = 'usage: node review-scope.mjs <sweep <slug> <PNN>|refix <slug> <pre-fix>|merge <slug> <merge>>';
 const CODE_KIND = /^- \*\*Kind:\*\*\s*`?(build|fix|setup)\b/;
@@ -22,7 +23,7 @@ class ScopeStop extends Error {
 const stopped = (reason) => new ScopeStop(3, `Review scope stopped: ${reason}`);
 const noLens = (reason) => new ScopeStop(4, `Review scope: ${reason}`);
 
-const backticked = (text) => [...text.matchAll(/`([^`]+)`/g)].map((match) => match[1]);
+const backticked = (text) => codeSpans(text);
 
 // The backticked paths on the plan's `- Oracle:` line.
 export function oraclePaths(planText) {

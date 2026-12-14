@@ -46,8 +46,25 @@ function isTrackedAt(root, ref, rel) {
   }
 }
 
+// Code spans per CommonMark: a run of N backticks closes only on a run of exactly N (ADR 0006).
+// Copy of gate-core.mjs codeSpans; this hook imports only Node built-ins.
+function codeSpans(text) {
+  const runs = [...text.matchAll(/`+/g)];
+  const spans = [];
+  for (let open = 0; open < runs.length; open += 1) {
+    const [fence] = runs[open];
+    const close = runs.findIndex(([run], index) => index > open && run.length === fence.length);
+    if (close === -1) continue;
+    const content = text.slice(runs[open].index + fence.length, runs[close].index);
+    const padded = content.startsWith(' ') && content.endsWith(' ') && /[^ ]/.test(content);
+    spans.push(padded ? content.slice(1, -1) : content);
+    open = close;
+  }
+  return spans;
+}
+
 function backticked(text) {
-  return [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1].replace(/\/+$/, ''));
+  return codeSpans(text).map((span) => span.replace(/\/+$/, ''));
 }
 
 // Paths the card being repaired may change, read from the newest phase file.

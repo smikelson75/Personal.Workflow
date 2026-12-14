@@ -40,7 +40,7 @@ Write cards in plain, literal sentences. No pronouns pointing at other cards and
 - **Patterns:** `<path>:<line> - <what to copy from it>`, at least one per new file
 - **Decisions:** pinned facts such as names, signatures, data shapes, and error categories, stated as facts and not as options
 - **Do not:** out-of-bounds files, behaviors, and dependencies; for engineer kinds this always includes the oracle paths
-- **Done when:** `<command>` exits 0, plus the target tests and expected count. Write it with the placeholder `{regression-exclude}`; the main session fills it in.
+- **Done when:** `<command>` exits 0, plus the target tests and expected count. Write it with the placeholder `{regression-exclude}`; the main session fills it in. Each code span on this line is one command; target IDs, regexes, counts, and expected output stay plain text. A command holding a backtick is fenced with one backtick more than its longest backtick run, with one space inside each fence.
 - **Stop and report if:** conditions under which the agent must stop rather than improvise. Always includes needing a file outside `Files`, needing to change a locked test (engineer kinds), and the same failure after 3 attempts.
 - **Outcome** (optional): written once on completion, only if the slice deviated from the card
 - **Diagnosis** (optional): written when the Card is set `blocked`: what stopped, what was tried, and the cause
@@ -61,9 +61,13 @@ Write cards in plain, literal sentences. No pronouns pointing at other cards and
 
 Caps per Gate run: at most 3 fix rounds and at most 3 waived equivalents.
 
+Its `Done when` runs only the gate result's `unitSuites`, and its `Do not` holds `run the mutation gate or any mutation tool; /pull-work reruns it`.
+
 ## Materializing Done When
 
-Just before dispatch, the main session replaces `{regression-exclude}` with the scenario IDs owned by cards that are not `completed`, other than this card's own. For this exclusion, a `Scope: regression` card's `Adds` IDs count as owned by the card it serves until that card is `completed`; the card being dispatched still runs its own. This snapshot is taken at dispatch time. The command then runs this card's targets plus every test of completed slices, and never runs another slice's deliberately failing tests. The sent command contains no placeholders. If there is nothing to exclude, remove the exclusion option entirely rather than passing an empty pattern.
+Just before dispatch, the main session replaces `{regression-exclude}` with the scenario IDs owned by cards that are not `completed`, other than this card's own. For this exclusion, a `Scope: regression` card's `Adds` IDs count as owned by the card it serves until that card is `completed`; the card being dispatched still runs its own. This snapshot is taken at dispatch time. The command then runs this card's targets plus every test of completed slices, and never runs another slice's deliberately failing tests. The sent command contains no placeholders. If there is nothing to exclude, remove the exclusion option entirely rather than passing an empty pattern. The main session passes those IDs as `--exclude "<IDs>"` to `node .github/skills/pull-work/scripts/done-when.mjs tap --card <slug> <PNN> <SNN>`, and `done-when.mjs tap --card` drops the option when there are none.
+
+Every materialized command runs through `node .github/skills/pull-work/scripts/done-when.mjs tap --card <slug> <PNN> <SNN> --exclude "<IDs>"`, so a `node --test` command reports TAP only. A mutation fix Card's `Done when` is `done-when.mjs mutation <slug> <PNN> <unitSuites...>` and a review fix Card's is `done-when.mjs review <slug> <PNN> <unit suites in Files>`; neither runs the phase `Gate` suite, which runs once per Gate pass.
 
 ## Pre-Dispatch Check
 

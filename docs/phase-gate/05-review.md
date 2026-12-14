@@ -60,7 +60,7 @@ flowchart TD
 
 | Output | Action by `/pull-work` |
 | --- | --- |
-| `Fix card:` — one per defect class, after a sweep of sibling copies outside the `Oracle` and `.workflow/` | `fix` Card `## SNN - Review round <r> fix: <defect class>` with `Restores: review - <merged finding>`, `Pre-fix`, the full suite carrying `{regression-exclude}` as `Done when`; `Tier` is `junior` or `senior` in the `standard` lane and `main` in the `small` lane; dispatched with no question |
+| `Fix card:` — one per defect class, after a sweep of sibling copies outside the `Oracle` and `.workflow/` | `fix` Card `## SNN - Review round <r> fix: <defect class>` with `Restores: review - <merged finding>`, `Pre-fix`, and as `Done when` the line [done-when.mjs](../../.github/skills/pull-work/scripts/done-when.mjs) `review` prints: the Gate's suite command scoped to the `Oracle` paths and the unit suites in `Files`, not the full suite; `Tier` is `junior` or `senior` in the `standard` lane and `main` in the `small` lane; dispatched with no question |
 | `Regression:` — one per new case, when the spec or the Card's `Decisions` pin the correct behavior and a black-box test can show the defect | A `test-fix` Card with `Scope: regression` and `Adds` is written first; [Fixture Repair](./03-locked-tests.md#fixture-repair--the-sanctioned-exception) adds the cases to the locked tests before the fix Card is dispatched |
 | `Stop: spec-gap` — the spec does not say what correct behavior is, so a fix would invent a requirement | `Review stopped` Card, `Next: blocked SNN`, redirect to `/behavior-spec <slug>` |
 | `Stop: weakened-assertion` — a fix would pass only by loosening or removing a locked assertion in the `Oracle` | `Review stopped` Card, `Next: blocked SNN` |

@@ -8,6 +8,7 @@
 // Usage: node card-check.mjs <slug> <SNN> [--revert]   (run from the repository root)
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { codeSpans } from './gate-core.mjs';
 
 const USAGE = 'usage: node card-check.mjs <slug> <SNN> [--revert]';
 const PLANS = '.workflow/plans';
@@ -73,7 +74,7 @@ function cardLines(slug, id) {
   return null;
 }
 
-const backticked = (line) => [...line.matchAll(/`([^`]+)`/g)].map((match) => toSlash(match[1]));
+const backticked = (line) => codeSpans(line).map((span) => toSlash(span));
 
 // The backticked paths on a card's `- **Files:**` line; `none` yields no paths.
 function filesOf(lines) {

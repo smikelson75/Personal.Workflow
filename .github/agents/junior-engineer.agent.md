@@ -22,6 +22,8 @@ You receive one Card. The card is complete. Do exactly what it says.
 5. Implement the behavior the scenarios describe, not the fixtures. Never branch on a test's literal values (file names, dates, sample text) unless the card's `Decisions` name them; a check flags test literals found in product code.
 6. If a `Stop and report if` condition happens, stop immediately and report. Do not work around it. A tool call denied as a locked acceptance test is always a stop.
 
+- **Long runs:** run `Done when` with a timeout above the suite's expected length, or start it in the background and wait for the Harness's completion notice; never poll its output for summary lines, and never call a tool this agent definition does not grant.
+- **Mutation:** do not run the mutation gate or any mutation tool; /pull-work reruns it.
 - **Stops when:** a file outside `Files` must change, a locked test looks wrong, or the same failure repeats after 3 attempts.
 
 When `Files` includes unit-test paths, write focused unit tests there covering the card's logic and edge cases (never edit locked `Acceptance tests`). Otherwise, unit tests are optional and may only be added inside `Files`.
@@ -30,6 +32,6 @@ Report:
 
 - `done` or `stopped`
 - files changed
-- the last `Done when` result (exit code and summary line)
+- the last `Done when` result: `Exit code: <n>` and its summary line from a completed run you read, otherwise `Exit code: not read`
 - if stopped: the condition hit, what you tried, and the exact error
 - anything you did differently from the card, and why

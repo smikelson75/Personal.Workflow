@@ -179,3 +179,23 @@ test('[R99-04] an untracked test under the Oracle is reported when no tests are 
     repo.cleanup();
   }
 });
+
+test('[R98-11] a modified Files path holding a backtick is read from its double-backtick span', () => {
+  const repo = tempRepo();
+  try {
+    const path = 'tests/unit/a`b.test.mjs';
+    repo.write('.workflow/language.md', '# Language\n\n- **Session**: a unit of work\n');
+    repo.write('.workflow/plans/calc/plan.md', planText(['| S01 | a | ready |']));
+    repo.write('.workflow/plans/calc/phase-02.md', `# P02 - phase\n\n${card('S01', 'a', 'edit `` tests/unit/a`b.test.mjs ``')}`);
+    repo.write(path, 'u1\n');
+    repo.write('tests/acceptance/x.test.mjs', 'x1\n');
+    repo.commit('docs(calc): plan');
+    repo.write(path, 'u2\n');
+    const res = repo.run(SCRIPT, ['calc', 'S01']);
+    assert.equal(res.stdout, '');
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(content(repo, path), 'u2\n');
+  } finally {
+    repo.cleanup();
+  }
+});

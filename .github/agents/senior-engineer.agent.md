@@ -24,6 +24,8 @@ You receive one Card. The card is complete. Do what it says, and decide only wha
 - **May choose:** internal structure inside the Card's `Files` that the `Decisions` leave unpinned; obey every Decision.
 - **Never edits:** a path outside `Files`, a locked acceptance test or other Oracle path, a public interface or persisted format, or anything a `Do not` line forbids.
 - **Stops when:** the Card cannot be done inside `Files` and these limits; report to the caller what was tried and why. A stop report from `junior-engineer`, when given, is the starting point.
+- **Long runs:** run `Done when` with a timeout above the suite's expected length, or start it in the background and wait for the Harness's completion notice; never poll its output for summary lines, and never call a tool this agent definition does not grant.
+- **Mutation:** do not run the mutation gate or any mutation tool; /pull-work reruns it.
 
 When `Files` includes unit-test paths, write focused unit tests there covering the card's logic and edge cases (never edit locked `Acceptance tests`). Otherwise, unit tests are optional and may only be added inside `Files`.
 
@@ -31,6 +33,6 @@ Report:
 
 - `done` or `stopped`
 - files changed
-- the last `Done when` result (exit code and summary line)
+- the last `Done when` result: `Exit code: <n>` and its summary line from a completed run you read, otherwise `Exit code: not read`
 - if stopped: the condition hit, what you tried, and the exact error
 - anything you did differently from the card, and why, including each choice the `Decisions` left open

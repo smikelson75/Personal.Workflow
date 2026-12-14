@@ -95,7 +95,7 @@ test('[R122-03] phase-lead.agent.md Step 2 measures real data against the failur
   );
 });
 
-test('[R122-04] pull-work/SKILL.md ## Review fix Card cites a merged finding, uses the full suite as Done when, and never parks findings in Carry-forward', () => {
+test('[R122-04] pull-work/SKILL.md ## Review fix Card cites a merged finding, uses the done-when.mjs review line as Done when, and never parks findings in Carry-forward', () => {
   const reviewSection = section(PULL_WORK_SKILL, '## Review');
 
   assert.ok(reviewSection.includes('`fix`'), `${PULL_WORK_SKILL} ## Review must create a fix Card`);
@@ -103,10 +103,9 @@ test('[R122-04] pull-work/SKILL.md ## Review fix Card cites a merged finding, us
     reviewSection.includes('Restores: review - <merged finding>'),
     `${PULL_WORK_SKILL} ## Review must set "Restores: review - <merged finding>"`,
   );
-  assert.match(
-    reviewSection,
-    /full\s+suite.*Done when|Done when.*full\s+suite/is,
-    `${PULL_WORK_SKILL} ## Review must use the full suite as Done when`,
+  assert.ok(
+    reviewSection.includes('node .github/skills/pull-work/scripts/done-when.mjs review <slug> <PNN>'),
+    `${PULL_WORK_SKILL} ## Review must use the done-when.mjs review line as Done when`,
   );
   assert.match(
     reviewSection,

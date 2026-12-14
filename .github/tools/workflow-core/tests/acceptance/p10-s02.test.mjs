@@ -434,3 +434,55 @@ test('[R127-13] check stops and reverts all round changes when rerun exits 1', (
     cleanup();
   }
 });
+
+test('[R128-16] check keeps an edit inside a unit-suite directory sent without a trailing slash', () => {
+  const { repo, env, setGate, cleanup } = setupFixture();
+  try {
+    const phaseFile = '.workflow/plans/demo/phase-01.md';
+    const phase = readFileSync(join(repo.dir, phaseFile), 'utf8')
+      .replaceAll('test/unit/a.test.mjs', 'tests/unit/total.test.mjs')
+      .replaceAll('test/unit/', 'tests/unit/');
+    repo.write(phaseFile, phase);
+    repo.write('tests/unit/total.test.mjs', readFileSync(join(repo.dir, 'test/unit/a.test.mjs'), 'utf8'));
+    rmSync(join(repo.dir, 'test'), { recursive: true });
+    repo.commit('unit suite folder');
+
+    setGate(2, {
+      files: ['src/a.mjs'],
+      unitSuites: ['tests/unit'],
+      counts: { killed: 0, survived: 1 },
+      survivors: [{ ...SURVIVOR_COND, diff: 'n > 0 -> n >= 0' }],
+      cause: null,
+      log: 'reports/m.log',
+    });
+    const openRes = runRound(repo.dir, ['open', 'demo', 'P01'], env);
+    assert.equal(openRes.status, 3, `open failed: ${openRes.stderr}`);
+    assert.deepEqual(stdoutLines(openRes.stdout), ['Dispatch: S03']);
+
+    const editedTest =
+      'import assert from "node:assert/strict";\nimport { test } from "node:test";\nimport { a } from "../../src/a.mjs";\ntest("a", () => { assert.equal(a(1), 2); assert.equal(a(0), 0); });\n';
+    repo.write('tests/unit/total.test.mjs', editedTest);
+
+    setGate(0, {
+      files: ['src/a.mjs'],
+      unitSuites: ['tests/unit'],
+      counts: { killed: 1, survived: 0 },
+      survivors: [],
+      cause: null,
+      log: 'reports/m.log',
+    });
+    const checkRes = runRound(repo.dir, ['check', 'demo', 'P01'], env);
+
+    const phaseText = readFileSync(join(repo.dir, phaseFile), 'utf8');
+    const s03 = cardSection(phaseText, 'S03');
+    assert.ok(
+      !s03.includes('- **Outcome:** round 1 failed - changed tests/unit/total.test.mjs outside unitSuites'),
+      `unexpected scope failure in S03:\n${s03.join('\n')}`,
+    );
+    assert.equal(readFileSync(join(repo.dir, 'tests/unit/total.test.mjs'), 'utf8'), editedTest);
+    assert.equal(checkRes.status, 4, `check failed: ${checkRes.stderr}`);
+    assert.deepEqual(stdoutLines(checkRes.stdout), ['Review: S03']);
+  } finally {
+    cleanup();
+  }
+});

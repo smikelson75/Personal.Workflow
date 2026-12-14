@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { codeSpans } from './gate-core.mjs';
 
 const USAGE = 'usage: node oracle-edit.mjs check <slug> <SNN>';
 const CARD_ID = /^S\d{2,}$/;
@@ -20,7 +21,7 @@ class EditStop extends Error {
 }
 
 function backticked(text) {
-  return [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1].replace(/\/+$/, ''));
+  return codeSpans(text).map((span) => span.replace(/\/+$/, ''));
 }
 
 const under = (path, roots) => roots.some((root) => path === root || path.startsWith(`${root}/`));

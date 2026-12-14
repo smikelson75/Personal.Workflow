@@ -3,12 +3,13 @@
 //   3: `Dispatch: SNN`. 4: `Review: SNN`. 5: exhausted. 6: over-cap question.
 // Usage: node mutation-round.mjs <open|check|fail|verdict|cap> <slug> <PNN> [options]
 //   (run from the repository root)
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readConfig } from './mutation-contract.mjs';
+import { codeSpan, codeSpans, scopeCommand, withTap } from './gate-core.mjs';
 
 const MAX_ROUNDS = 3;
 const WAIVER_CAP = 3;
@@ -152,7 +153,7 @@ function open(slug, phase, number) {
   const suite = gateValue(phaseText, 'suite');
   const oracleLine = planText.split(/\r?\n/).find((l) => l.startsWith('- Oracle:'));
   const oracle = oracleLine ? oracleLine.slice('- Oracle:'.length).replace(/`/g, '').trim() : '';
-  if (suite === null) throw new Stop(2, [`no Gate suite line in ${file}`], 'stderr');
+  if (suite === null || firstTick(suite) === null) throw new Stop(2, [`no Gate suite line in ${file}`], 'stderr');
 
   const round = mine.length + 1;
   const ids = cardIds(phaseText, /^## S(\d+)\b/).map(Number);
@@ -180,7 +181,29 @@ function open(slug, phase, number) {
   return 3;
 }
 
+// The first backticked value of a suite line, or null.
+function firstTick(suite) {
+  return codeSpans(suite)[0]?.trim() ?? null;
+}
+
+const UNQUOTABLE = /^cannot quote .+ for both POSIX sh and PowerShell$/;
+
+function isDir(path) {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 function buildCard({ phase, id, round, base, targetLines, crit, unitSuites, suite, oracle }) {
+  let done;
+  try {
+    done = scopeCommand(withTap(firstTick(suite)), unitSuites, { isDir });
+  } catch (error) {
+    if (error instanceof Error && UNQUOTABLE.test(error.message)) throw new Stop(1, [`Mutation stopped: ${error.message}`]);
+    throw error;
+  }
   return [
     `## ${id} - Kill ${phase} mutation survivors, round ${round}`,
     '',
@@ -194,11 +217,11 @@ function buildCard({ phase, id, round, base, targetLines, crit, unitSuites, suit
     ...(targetLines.length === 0 ? ['- **Targets:** none'] : ['- **Targets:**', ...targetLines]),
     ...(crit.length === 0 ? ['- **Critique:** none'] : ['- **Critique:**', ...crit.map((c) => `  - ${c}`)]),
     '- **Confirmed equivalents:** none',
-    `- **Files:** ${unitSuites.map((e) => `edit \`${e}\``).join('; ')}`,
+    `- **Files:** ${unitSuites.map((e) => `edit ${codeSpan(e)}`).join('; ')}`,
     '- **Patterns:** none',
     '- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>',
-    `- **Do not:** edit production code, \`${oracle}\`, a tool config, or \`mutation.workflow.json\`; commit`,
-    `- **Done when:** ${suite} exits 0`,
+    `- **Do not:** edit production code, \`${oracle}\`, a tool config, or \`mutation.workflow.json\`; run the mutation gate or any mutation tool; /pull-work reruns it; commit`,
+    `- **Done when:** ${codeSpan(done)} exits 0`,
     '- **Stop and report if:** a file outside Files must change; same failure after 3 attempts',
   ];
 }
@@ -220,7 +243,7 @@ function addPlanRow(planFile, planText, phase, id, round) {
 
 // ---- check ----
 
-const ticks = (text) => [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+const ticks = (text) => codeSpans(text);
 
 function globRegex(entry) {
   let out = '';
@@ -247,8 +270,10 @@ function globRegex(entry) {
 
 function matchesFiles(path, entries) {
   return entries.some((entry) => {
-    if (!/[*?]/.test(entry)) return path === entry || (entry.endsWith('/') && path.startsWith(entry));
-    return globRegex(entry).test(path);
+    if (/[*?]/.test(entry)) return globRegex(entry).test(path);
+    if (!entry.endsWith('/') && !isDir(entry)) return path === entry;
+    const folder = entry.replace(/\/+$/, '');
+    return path === folder || path.startsWith(`${folder}/`);
   });
 }
 

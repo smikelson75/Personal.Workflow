@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BranchStop, changedPaths, checkHead, folderLines, resumeFromMain, syncMain } from './branch.mjs';
 import { landingReady, modifiedProducts } from './land.mjs';
+import { codeSpans } from './gate-core.mjs';
 
 const notes = [];
 
@@ -239,7 +240,7 @@ const cardById = (slug, phase, id) => cardsIn(slug, phase).find((card) => card.i
 function pathsOf(card, label) {
   return card.lines
     .filter((line) => line.startsWith(`- **${label}:**`))
-    .flatMap((line) => [...line.matchAll(/`([^`]+)`/g)].map((match) => match[1]));
+    .flatMap((line) => codeSpans(line));
 }
 
 const isSetupCard = (card) => card.lines.some((line) => /^- \*\*Kind:\*\*\s*setup\b/.test(line));

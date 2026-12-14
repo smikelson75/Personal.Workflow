@@ -230,7 +230,7 @@ test('[R128-01] mutation-round open creates round-1 fix Card S03, updates plan.m
   }
 });
 
-test('[R128-02] mutation-round open sets S03 Done when to Gate suite and Do not to mutation.workflow.json and Oracle', () => {
+test('[R128-02] mutation-round open sets S03 Do not to mutation.workflow.json and Oracle', () => {
   const fx = setupFixture();
   fx.setGate(2, exit2Payload());
   try {
@@ -240,12 +240,6 @@ test('[R128-02] mutation-round open sets S03 Done when to Gate suite and Do not 
     const phaseText = readFileSync(join(fx.repo.dir, '.workflow/plans/demo/phase-01.md'), 'utf8');
     const s03 = cardSection(phaseText, 'S03');
     assert.ok(s03, 'S03 section must exist');
-
-    const doneLine = s03.find((line) => line.startsWith('- **Done when:**'));
-    assert.ok(
-      doneLine?.includes('`node --test "test/unit/*.test.mjs"`'),
-      `Done when must hold Gate suite command, got: ${doneLine}`,
-    );
 
     const doNotLine = s03.find((line) => line.startsWith('- **Do not:**'));
     assert.ok(

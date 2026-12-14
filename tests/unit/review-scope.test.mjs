@@ -145,3 +145,15 @@ test('a create or edit on a line that is not the Files line adds no path', () =>
   assert.equal(codePhase(text, ORACLE), false);
   assert.equal(codePhase(text.replace('Notes', 'Files'), ORACLE), true);
 });
+
+test('any whitespace, including a line separator, may stand between the verb and its paths', () => {
+  const build = (files) => codePhase(phase(card('S01', 'build', files)), ORACLE);
+  for (const gap of [' \u2028', ' \r', '\t ']) assert.equal(build(`edit${gap}lib/x.mjs`), true, JSON.stringify(gap));
+});
+
+test('an excluded path holding a line separator is not cut short into a product path', () => {
+  const build = (files) => codePhase(phase(card('S01', 'build', files)), ORACLE);
+  for (const path of ['spec/locked/a\u2028b.mjs', '.workflow/a\u2028b.md']) {
+    assert.equal(build(`edit \`${path}\``), false, JSON.stringify(path));
+  }
+});

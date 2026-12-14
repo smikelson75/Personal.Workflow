@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { codeSpans } from './gate-core.mjs';
 
 export const TAG_RE =
   /^<!-- tracked-doc: ([a-z0-9]+(?:-[a-z0-9]+)*(?:, [a-z0-9]+(?:-[a-z0-9]+)*)*) -->$/;
@@ -63,7 +64,7 @@ function humanFolder(path) {
 }
 
 function backticked(text) {
-  return [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+  return codeSpans(text);
 }
 
 function planFindings(file, marker, label) {
