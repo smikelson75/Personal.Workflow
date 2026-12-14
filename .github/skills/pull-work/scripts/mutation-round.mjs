@@ -8,8 +8,9 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readConfig } from './mutation-contract.mjs';
+import { readConfig, resolveAddon } from './mutation-contract.mjs';
 import { codeSpan, codeSpans, scopeCommand, withTap } from './gate-core.mjs';
+import { guardrailBullets, isBreach, stoppedLines } from './mutation-round-core.mjs';
 
 const MAX_ROUNDS = 3;
 const WAIVER_CAP = 3;
@@ -196,7 +197,16 @@ function isDir(path) {
   }
 }
 
-function buildCard({ phase, id, round, base, targetLines, crit, unitSuites, suite, oracle }) {
+// The add-on's Fix-round guardrails for a Project Repo; [] unless the config names an add-on.
+function guardrailsFor(root) {
+  const config = readConfig(root);
+  if (config.kind !== 'addon') return [];
+  const addon = resolveAddon(root, config.addon);
+  if (addon === null) return [];
+  return guardrailBullets(readFileSync(join(addon.dir, 'SKILL.md'), 'utf8'));
+}
+
+function buildCard({ phase, id, round, base, targetLines, crit, unitSuites, suite, oracle, guardrails = [] }) {
   let done;
   try {
     done = scopeCommand(withTap(firstTick(suite)), unitSuites, { isDir });
@@ -216,6 +226,7 @@ function buildCard({ phase, id, round, base, targetLines, crit, unitSuites, suit
     `- **Round base:** \`${base}\``,
     ...(targetLines.length === 0 ? ['- **Targets:** none'] : ['- **Targets:**', ...targetLines]),
     ...(crit.length === 0 ? ['- **Critique:** none'] : ['- **Critique:**', ...crit.map((c) => `  - ${c}`)]),
+    ...(guardrails.length === 0 ? [] : ['- **Guardrails:**', ...guardrails.map((g) => `  - ${g}`)]),
     '- **Confirmed equivalents:** none',
     `- **Files:** ${unitSuites.map((e) => `edit ${codeSpan(e)}`).join('; ')}`,
     '- **Patterns:** none',
@@ -373,7 +384,22 @@ function restoreTo(base, paths) {
 }
 
 // Fails the open round and writes the next round's Card, or exhausts. `known` maps survivor id to its Targets line.
-function failRound(ctx, doc, id, reason, { revert = [], base = null, critique = [], known = new Map(), exhaust = false, suffix = '' } = {}) {
+function failRound(
+  ctx,
+  doc,
+  id,
+  reason,
+  {
+    revert = [],
+    base = null,
+    critique = [],
+    lastCritique = null,
+    known = new Map(),
+    exhaust = false,
+    suffix = '',
+    guardrails = [],
+  } = {},
+) {
   if (revert.length > 0) restoreTo(base, revert);
   const round = ctx.mine.length;
   doc.appendToCard(id, [`- **Outcome:** round ${round} failed - ${reason}`]);
@@ -402,7 +428,8 @@ function failRound(ctx, doc, id, reason, { revert = [], base = null, critique = 
     revertAll(`${PLANS}/${ctx.slug}/`);
     const critField = doc.field(id, 'Critique');
     const critLines = critField === null ? [] : critField.subs.map((s) => s.replace(/^\s+- /, '').trim());
-    const lastCrit = critLines.length > 0 ? critLines.join('; ') : 'none';
+    const shown = lastCritique ?? critLines;
+    const lastCrit = shown.length > 0 ? shown.join('; ') : 'none';
     const remaining = targets.length > 0 ? targets.map((t) => `\`${t}\``).join(', ') : 'none';
     doc.appendToCard(id, [
       `- **Diagnosis:** remaining survivors: ${remaining}; rounds: ${round}; last critique: ${lastCrit}${suffix}`,
@@ -434,6 +461,7 @@ function failRound(ctx, doc, id, reason, { revert = [], base = null, critique = 
     unitSuites: ticks(doc.field(id, 'Files').line),
     suite: gateValue(doc.lines.join('\n'), 'suite'),
     oracle: ctx.oracles.join('`, `'),
+    guardrails,
   };
   const card = buildCard(next);
   const text = readFileSync(ctx.file, 'utf8');
@@ -479,9 +507,19 @@ function check(slug, phase, number, rest) {
   const res = spawnSync(process.execPath, [join(HERE, 'mutation-run.mjs'), slug, phase], { encoding: 'utf8' });
   const stdout = res.stdout ?? '';
   if (res.status === 1) {
-    revertAll();
-    process.stdout.write(stdout);
-    return 1;
+    const lines = stoppedLines(stdout);
+    if (lines.length === 0 || isBreach(lines)) {
+      revertAll();
+      process.stdout.write(stdout);
+      return 1;
+    }
+    return failRound(ctx, doc, id, 'gate rerun exited 1', {
+      revert: changed,
+      base,
+      critique: lines,
+      lastCritique: lines,
+      guardrails: guardrailsFor(process.cwd()),
+    });
   }
   let survivors = [];
   const added = [];

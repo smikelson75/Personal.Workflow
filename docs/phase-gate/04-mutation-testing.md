@@ -81,10 +81,10 @@ It runs the resolved add-on as `node <add-on folder>/scripts/mutation-gate.mjs <
 | Exit code | Meaning | What happens next |
 | --- | --- | --- |
 | `0` | Complete run with no unkilled mutant in scope, or nothing to mutate | Step passes → [Review](./05-review.md). The Brief holds the summary line and log path. |
-| `1` | The run is unusable: tool missing or failed, or an incomplete run (`cause` names it) | `/pull-work` stops with `Mutation stopped: <cause>`. `Next` stays `gate PNN`, nothing is committed for this step, and the Brief ends with `Continue: run /<add-on> in a fresh Conversation.` |
+| `1` | The run is unusable: tool missing or failed, or an incomplete run (`cause` names it) | On the first run, `/pull-work` stops with `Mutation stopped: <cause>`. `Next` stays `gate PNN`, nothing is committed for this step, and the Brief ends with `Continue: run /<add-on> in a fresh Conversation.` On a fix-round rerun, it is a failed round (see Stage 3) |
 | `2` | Complete run with one or more survivors | Mutation Fix Rounds (see Stage 3) |
 
-Any other exit code, output that is not one JSON line, a result that contradicts its exit code, or a run that changes the working tree is a **contract breach** and is handled as exit `1`.
+Any other exit code, output that is not one JSON line, a result that contradicts its exit code, or a run that changes the working tree is a **contract breach**. It is handled as exit `1` and stops the Gate, on the first run and on a fix-round rerun alike.
 
 ### Rules the add-ons share
 
@@ -95,7 +95,9 @@ Any other exit code, output that is not one JSON line, a result that contradicts
 
 ## Stage 3 — Handling Incomplete Runs and Survivors
 
-**When a run is unusable (`exit 1`):** do not report a score, and do not substitute a passing test suite. Run the add-on skill named in the `Continue:` line to repair the setup, then rerun `/pull-work`.
+**When the first run is unusable (`exit 1`), or any run breaks the contract:** do not report a score, and do not substitute a passing test suite. Run the add-on skill named in the `Continue:` line to repair the setup, then rerun `/pull-work`. A contract breach during a fix round also reverts every round's changes.
+
+**When a fix-round rerun exits `1` without a contract breach:** the round has failed. `mutation-round.mjs check` reverts only that round, keeps the unit-suite changes of earlier rounds, and opens the next fix Card. That Card's `Critique` holds the rerun's `Mutation stopped:` lines, and its `Guardrails` holds the top-level bullets of the add-on `SKILL.md`'s `## Fix-round guardrails` section, when the add-on has one.
 
 **When a complete run leaves survivors (`exit 2`):**
 
@@ -105,6 +107,7 @@ flowchart LR
     Round --> Check{"Rerun the gate script"}
     Check -->|"every survivor killed<br/>or claimed equivalent"| Judge{"mutation-reviewer<br/>judges the round"}
     Check -->|"unclaimed survivors remain<br/>and rounds left"| Round
+    Check -->|"exit 1, no breach, rounds left<br/>(this round reverted)"| Round
     Judge -->|approve| Commit["Commit<br/>test(&lt;slug&gt;): kill PNN mutation survivors"]
     Judge -->|"reject and rounds left"| Round
     Check -->|rounds exhausted| Block["Revert round changes;<br/>last fix Card blocked<br/>for /work-planner"]

@@ -51,7 +51,8 @@ Write cards in plain, literal sentences. No pronouns pointing at other cards and
 
 - `Round base`: snapshot tree sha that the round's diff is measured from
 - `Targets`: survivor IDs the round must kill
-- `Critique`: the reviewer's critique of the previous round, or `none`
+- `Critique`: the reviewer's critique of the previous round, the rerun's `Mutation stopped:` lines after an `exit 1` round, or `none`
+- `Guardrails`: optional; the resolved add-on's `## Fix-round guardrails` bullets, only on the Card right after an `exit 1` round
 - `Claims`: equivalent-mutant claims made by the implementer, each with a reason
 - `Confirmed equivalents`: claims the reviewer accepted, or `none`
 - `Rerun survivors`: survivor IDs still alive after the rerun, or `none`

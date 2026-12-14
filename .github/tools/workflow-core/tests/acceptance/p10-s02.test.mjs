@@ -392,7 +392,7 @@ test('[R128-07] check reverts round edits and skips gate when path outside unitS
   }
 });
 
-test('[R127-13] check stops and reverts all round changes when rerun exits 1', () => {
+test('[R127-13] check stops and reverts all round changes when rerun breaks the Mutation Contract', () => {
   const { repo, env, setGate, cleanup } = setupFixture();
   try {
     setGate(2, {
@@ -414,18 +414,11 @@ test('[R127-13] check stops and reverts all round changes when rerun exits 1', (
     assert.equal(check1Res.status, 3, `round 1 check failed: ${check1Res.stderr}`);
     assert.deepEqual(stdoutLines(check1Res.stdout), ['Dispatch: S04']);
 
-    setGate(1, {
-      files: [],
-      unitSuites: [],
-      counts: { killed: 0, survived: 0 },
-      survivors: [],
-      cause: 'tool crashed',
-      log: 'reports/m.log',
-    });
+    setGate(0, { files: ['src/a.mjs'], unitSuites: ['test/unit/**/*.test.mjs'], counts: { killed: 0, survived: 1 }, survivors: [SURVIVOR_ARITH], cause: null, log: 'reports/m.log' });
     const check2Res = runRound(repo.dir, ['check', 'demo', 'P01'], env);
     assert.equal(check2Res.status, 1, `round 2 check should exit 1: ${check2Res.stderr}`);
     const out = stdoutLines(check2Res.stdout);
-    assert.equal(out[0], 'Mutation stopped: tool crashed');
+    assert.equal(out[0], 'Mutation stopped: gate script broke the Mutation Contract - exit 0 with survivors');
     assert.equal(gitStatus(repo.dir), '');
 
     const planText = readFileSync(join(repo.dir, '.workflow/plans/demo/plan.md'), 'utf8');
