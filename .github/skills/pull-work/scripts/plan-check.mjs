@@ -43,7 +43,7 @@ function specIds(lines) {
     const heading = /^### (R\d+) - /.exec(line);
     if (heading) ids.push(heading[1]);
     if (inQuality) {
-      const bullet = /^- (.+?) -> /.exec(line);
+      const bullet = /^- (.+?) -> /s.exec(line);
       if (bullet) {
         const name = bullet[1].toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
         ids.push(`Q-${name}`);

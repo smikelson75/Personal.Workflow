@@ -1,12 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { codePhase, excluded, oraclePaths } from '../../.github/skills/pull-work/scripts/review-scope.mjs';
+import { codePhase, excluded, oraclePaths } from '../../.github/skills/pull-work/scripts/review-scope-core.mjs';
 
 const ORACLE = ['spec/locked'];
-
-test('importing the library does not run the command line', () => {
-  assert.equal(process.exitCode, undefined);
-});
 
 const card = (id, kind, files) => `## ${id} - card\n\n- **Kind:** ${kind}\n- **Files:** ${files}\n`;
 const phase = (...cards) => `# P1 - phase\n\n- **Outcome:** works\n\n${cards.join('\n')}`;
@@ -149,6 +145,15 @@ test('a create or edit on a line that is not the Files line adds no path', () =>
 test('any whitespace, including a line separator, may stand between the verb and its paths', () => {
   const build = (files) => codePhase(phase(card('S01', 'build', files)), ORACLE);
   for (const gap of [' \u2028', ' \r', '\t ']) assert.equal(build(`edit${gap}lib/x.mjs`), true, JSON.stringify(gap));
+});
+
+test('a path followed by a note holding U+2028, U+2029, or a lone CR still counts', () => {
+  const build = (files) => codePhase(phase(card('S01', 'build', files)), ORACLE);
+  for (const mark of ['\u2028', '\u2029', '\r']) {
+    for (const path of ['`lib/x.mjs`', 'lib/x.mjs']) {
+      assert.equal(build(`edit ${path} (a${mark}note)`), true, JSON.stringify([path, mark]));
+    }
+  }
 });
 
 test('an excluded path holding a line separator is not cut short into a product path', () => {

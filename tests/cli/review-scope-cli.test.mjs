@@ -280,3 +280,8 @@ test('imported as a library, the command line does not run', async () => {
     assert.deepEqual(r, { stdout: '', stderr: '', exitCode: undefined });
   }
 });
+
+test('importing the library does not run the command line', async () => {
+  await import(SCRIPT_URL);
+  assert.equal(process.exitCode, undefined);
+});

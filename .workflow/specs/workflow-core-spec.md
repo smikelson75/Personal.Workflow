@@ -853,6 +853,9 @@
   - Suite: a tracked file inside an outgoing `Oracle` path that holds at least 1 scenario ID (`R<n>-<nn>`). Support file: a tracked file there with 0 scenario IDs, such as a shared `helper.mjs`.
   - Reference: a relative path in a file that resolves to another file (a static import, a dynamic import, or a path built from the file's own location).
   - Target-rule finding: `<rule> <evidence> line <a>[, <b>...]`, where `<rule>` is `R139`, `R126`, or `scenario`, and the lines are 1-based lines in the file.
+  - Spacing tolerance:
+    - Row-change answers: leading and trailing whitespace is ignored, `->` may have any number of spaces (including none) on either side, and `move` and `<target>` are separated by 1 or more spaces. `tests/a.test.mjs->drop`, `  R31 ->  keep  `, and `R31 -> move   workflow-check` are each one valid change.
+    - Requirement headings: an outgoing spec line `### R<n> - <title>` is read as an `R#` section with any number of spaces (including none) on either side of the `-`. Trailing whitespace is not part of `<title>`. Every printed row uses the normalized form `R<n> - <title>`, with one space on each side of the `-`.
 - Rules:
   - On demand: it loads only when `/retire-product` is invoked. No other skill, agent, or `.github/user-interaction.md` instructs loading or running it. It runs the same in `Claude Code` and `Copilot CLI`, in Home and copy layouts.
   - Preconditions are checked before the plan is built (failures below), including R143's target-activity stop.
@@ -898,6 +901,8 @@
   - Given a suite holding `R31-01` (Move to `workflow-core`) and `R35-02` on line 60, where R35 is a Drop `R#`, when the plan prints, then the suite is a Move row that includes `breaks: scenario R35-02 (drop) line 60`.
   - Given `tests/<slug>/support/helper.mjs` has no scenario ID and is imported by `tests/<slug>/p01-s01.test.mjs` (Move to `workflow-core`) and by `tests/<slug>/p02-s01.test.mjs` (Drop), when the plan prints, then `helper.mjs` has a Move row to `workflow-core`. When `p01-s01.test.mjs` is then changed to `-> drop`, the reprinted plan lists `helper.mjs` under `Drop:`.
   - Given a support file imported by Move suites going to `workflow-core` and to `workflow-check`, when the plan prints, then it has 2 Move rows, one per target.
+  - Given a printed plan with `tests/workflow-core/p01-s01.test.mjs` as a Move row, when the Developer answers `tests/workflow-core/p01-s01.test.mjs->drop`, then the result is the same as for `tests/workflow-core/p01-s01.test.mjs -> drop`: the suite is listed under `Drop:` and the plan is reprinted.
+  - Given the outgoing spec holds `### R31-Fold rules  ` and `### R32   -   Tag lines`, both governing machine-read files, when `/retire-product workflow-core into workflow-core` prints its plan, then their rows read `- R31 - Fold rules -> workflow-core` and `- R32 - Tag lines -> workflow-core`.
 
 ### R142 - Approved `/retire-product` works on a `Working Branch` with no tombstones
 - Rules:
@@ -1441,6 +1446,7 @@
 - R141: a support file referenced by Move suites going to 2 or more targets is copied into each - each target `Oracle` stays self-contained, with no cross-`Product` import.
 - R141, R143: `Untested after fold:` is information only - the Developer has already acknowledged the loss with `-> drop`, and filling the gap is ordinary `/work-planner <target>` work.
 - R141: approval accepts `approve`, `cancel`, or named row changes, and reprints the plan after each change - mirrors R23's "approve all or name items" so the Developer fixes one row without rerunning.
+- R141: row-change answers and `### R<n> - <title>` headings tolerate missing or extra spaces around `->` and `-`, and printed rows normalize them - the Developer accepted the current scripts' tolerance (a typed answer or hand-edited heading should not fail on spacing), and pinning it makes the behavior testable.
 - R141: `report`-only references are in `.workflow/adr/`, `.workflow/incubations/`, `docs/research/`, and files locked by other `Product`s - ADRs and incubations are point-in-time records and research notes are not live docs (R100's former live-doc rule), and locked files cannot be edited.
 - R141: a Keep doc whose tag would have no slug left loses its tag line - with 0 resting targets there is no owner to refresh it, and an empty tag line has no meaning.
 - R142: moved `R#` sections keep their IDs, go in ascending `R#` order, and the target's `## Sources` gains the outgoing Session files - "never renumber", and `/behavior-spec` needs the Sessions to amend those `R#`s later; a Sources entry is not a provenance note.

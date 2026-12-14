@@ -29,7 +29,7 @@ export function tagLines() {
   for (const raw of res.stdout.split('\n')) {
     const row = raw.replace(/\r$/, '');
     if (row === '') continue;
-    const m = /^(.*?):(\d+):(.*)$/.exec(row);
+    const m = /^(.*?):(\d+):(.*)$/s.exec(row);
     if (m) out.push({ path: m[1], line: Number(m[2]), text: m[3] });
   }
   return out;

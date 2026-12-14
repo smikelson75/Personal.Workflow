@@ -118,6 +118,11 @@ const pass = (scope = 'fixture') => ({ code: 0, out: `Oracle edit check: pass ($
 const fail = (...misses) => ({ code: 1, out: misses.map((m) => `Oracle edit check: fail - ${m}\n`).join(''), err: '' });
 const stop = (reason) => ({ code: 3, out: `Oracle edit stopped: ${reason}\n`, err: '' });
 
+test('importing the library does not run the command line', async () => {
+  await import(SCRIPT_URL);
+  assert.equal(process.exitCode, undefined);
+});
+
 test('wrong arguments print usage and exit 2', async () => {
   const bad = [
     [],

@@ -21,7 +21,7 @@ function targetPaths(toolArgs) {
     if (typeof value === 'string') {
       if (/^(path|filePath|file_path|notebook_path)$/.test(key ?? '')) paths.push(value);
       if (key === 'input') {
-        for (const m of value.matchAll(/^\*\*\* (?:Update|Delete|Add) File: (.+)$/gm)) paths.push(m[1].trim());
+        for (const m of value.matchAll(/^\*\*\* (?:Update|Delete|Add) File: ([^\n]+)/gm)) paths.push(m[1].trim());
       }
     } else if (Array.isArray(value)) {
       value.forEach((v) => visit(v));
@@ -72,8 +72,8 @@ function repairPaths(planDir, cardId) {
   const phases = readdirSync(planDir).filter((n) => /^phase-\d+\.md$/.test(n)).sort();
   if (phases.length === 0) return [];
   const text = readFileSync(join(planDir, phases[phases.length - 1]), 'utf8');
-  const card = text.split(/^(?=## S\d+ )/m).find((c) => c.startsWith(`## ${cardId} `));
-  const line = card?.match(/^- \*\*Acceptance tests:\*\* (.*)$/m)?.[1];
+  const card = text.split(/(?<![^\n])(?=## S\d+ )/).find((c) => c.startsWith(`## ${cardId} `));
+  const line = card?.match(/^- \*\*Acceptance tests:\*\* ([^\n]*)/m)?.[1];
   return line ? backticked(line) : [];
 }
 
@@ -128,8 +128,8 @@ function readLocks(root) {
     if (!existsSync(planPath)) continue;
     const plan = readFileSync(planPath, 'utf8');
     const ref = plan.match(/^- Tests locked: `([0-9a-f]{7,40})`/m)?.[1];
-    const next = plan.match(/^- Next: (.*)$/m)?.[1] ?? '';
-    const oracle = backticked(plan.match(/^- Oracle: (.*)$/m)?.[1] ?? '');
+    const next = plan.match(/^- Next: ([^\n]*)/m)?.[1] ?? '';
+    const oracle = backticked(plan.match(/^- Oracle: ([^\n]*)/m)?.[1] ?? '');
     if (!ref || oracle.length === 0 || PHASE_REVIEW.test(next)) continue;
     const repair = next.match(FIXTURE_REPAIR)?.[1];
     const allowed = repair ? repairPaths(join(plansDir, slug), repair) : [];

@@ -32,7 +32,7 @@ function mutationValue(text) {
   const gate = lines.findIndex((line) => line.startsWith('- **Gate:**'));
   if (gate === -1) return null;
   for (const line of lines.slice(gate + 1)) {
-    const match = /^\s*- mutation:\s*(.*)$/.exec(line);
+    const match = /^\s*- mutation:\s*(.*)$/s.exec(line);
     if (match) return match[1].replace(/`/g, '').trim();
   }
   return null;
@@ -62,7 +62,7 @@ function phaseBase(slug) {
   const file = `${PLANS}/${slug}/plan.md`;
   if (!existsSync(file)) throw new Stop(2, [`plan not found: ${file}`], 'stderr');
   for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
-    const match = /^- Phase base:\s*(.*)$/.exec(line);
+    const match = /^- Phase base:\s*(.*)$/s.exec(line);
     if (match) return match[1].replace(/`/g, '').trim();
   }
   throw new Stop(2, [`no Phase base line in ${file}`], 'stderr');

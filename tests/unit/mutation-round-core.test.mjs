@@ -49,6 +49,11 @@ test('guardrailBullets reads a section that runs to the end of the text', () => 
   assert.deepEqual(guardrailBullets('## Fix-round guardrails\n- a\n- b'), ['a', 'b']);
 });
 
+test('guardrailBullets keeps bullets holding U+2028, U+2029, or a lone CR whole and in order', () => {
+  const text = '## Fix-round guardrails\n- a\u2028b\n* c\u2029d\n- e\rf\n- g';
+  assert.deepEqual(guardrailBullets(text), ['a\u2028b', 'c\u2029d', 'e\rf', 'g']);
+});
+
 test('guardrailBullets never returns part of a line', () => {
   assert.equal(guardrailBullets('## Fix-round guardrails\n- head\u2028tail\n- whole').includes('head'), false);
 });

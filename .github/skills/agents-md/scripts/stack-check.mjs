@@ -10,7 +10,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const HOME_MANIFEST_GIT_PATH = 'personal-workflow';
-const STACK_LINE = /^\s*(?:[-*]\s+)?stack:(.*)$/i;
+const STACK_LINE = /^\s*(?:[-*]\s+)?stack:(.*)$/is;
 const SKIP_FOLDERS = new Set(['node_modules', '.git', 'bin', 'obj']);
 const MAX_DEPTH = 4;
 

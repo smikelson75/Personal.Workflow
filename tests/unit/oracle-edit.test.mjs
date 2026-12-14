@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findMisses, parseCard, parseDiff } from '../../.github/skills/pull-work/scripts/oracle-edit.mjs';
+import { findMisses, parseCard, parseDiff } from '../../.github/skills/pull-work/scripts/oracle-edit-core.mjs';
 
 const PHASE = [
   '# Phase',
@@ -21,10 +21,6 @@ const PHASE = [
 const line = (path, sign, n, text) => ({ path, sign, line: n, text });
 const misses = (input) =>
   findMisses({ scope: 'regression', paths: ['t'], adds: ['R1-01'], changed: [], lines: [], assertRe: /assert/, ...input });
-
-test('importing the library does not run the command line', () => {
-  assert.equal(process.exitCode, undefined);
-});
 
 test('parseCard reads one Card, with folder paths and the Adds list', () => {
   assert.deepEqual(parseCard(PHASE, 'S01'), {
@@ -196,6 +192,16 @@ test('findMisses orders paths whichever order they arrive in', () => {
   const input = { scope: 'fixture' };
   assert.deepEqual(misses({ ...input, changed: ['a', 'b', 'c'] }), expected);
   assert.deepEqual(misses({ ...input, changed: ['c', 'b', 'a'] }), expected);
+});
+
+test('parseCard reads both paths of a field holding a line separator or lone CR, and ignores a ## after U+2028', () => {
+  for (const sep of [' ', ' ', '\r']) {
+    const text = `## S01 - One\n\n- **Kind:** build\n- **Acceptance tests:** \`a/x\`${sep}\`b/y\`\n`;
+    assert.deepEqual(parseCard(text, 'S01').paths, ['a/x', 'b/y']);
+  }
+  const text = '## S01 - One\n\nProse ## S02 - fake\n\n- **Kind:** build\n- **Acceptance tests:** `t/a`\n';
+  assert.deepEqual(parseCard(text, 'S01'), { kind: 'build', scope: '', paths: ['t/a'], adds: [] });
+  assert.equal(parseCard(text, 'S02'), null);
 });
 
 test('findMisses accepts a path under any of several Card paths, or equal to one', () => {

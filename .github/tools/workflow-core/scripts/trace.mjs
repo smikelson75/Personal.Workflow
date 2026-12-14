@@ -48,7 +48,7 @@ if (phasePath !== undefined) {
     if (line.startsWith('- **Known failures')) inSection = true;
     else if (line.startsWith('- **')) inSection = false;
     else if (inSection) {
-      const entry = /^\s+- `(.+)` - owner (P\d+)\s*$/.exec(line);
+      const entry = /^\s+- `(.+)` - owner (P\d+)\s*$/s.exec(line);
       if (entry) known.push({ title: entry[1], owner: Number(entry[2].slice(1)) });
     }
   }
@@ -78,7 +78,7 @@ const excludedSet = new Set(excluded);
 const passed = new Set();
 let failed = false;
 for (const line of tap.split(/\r?\n/)) {
-  const match = /^\s*(not ok|ok) \d+ - (.*)$/.exec(line);
+  const match = /^\s*(not ok|ok) \d+ - (.*)$/s.exec(line);
   if (!match) continue;
   const title = match[2];
   if (match[1] === 'not ok') {

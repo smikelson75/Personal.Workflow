@@ -245,6 +245,13 @@ test('cardDoneWhen never returns part of a Done when line', () => {
   assert.ok(found === null || found === line);
 });
 
+test('cardDoneWhen reads a whole Done when line that holds U+2028, U+2029, or U+000D', () => {
+  for (const separator of ['\u2028', '\u2029', '\u000D']) {
+    const line = `\`a\` exits 0${separator}and \`b\` exits 0`;
+    assert.equal(cardDoneWhen(`## S01 - One\n- **Done when:** ${line}\n`, 'S01'), line);
+  }
+});
+
 test('materialize drops a placeholder that has nothing after it, with or without an option', () => {
   assert.deepEqual(materialize('`tool run {regression-exclude}`', null), ['tool run']);
   assert.deepEqual(materialize('`tool run --skip={regression-exclude}`', null), ['tool run']);

@@ -93,7 +93,7 @@ const roundIds = (text, phase) => cardIds(text, new RegExp(`^## (S\\d+) - Kill $
 function inProgressIds(planText) {
   return planText
     .split(/\r?\n/)
-    .map((line) => /^\|\s*(S\d+)\s*\|.*\|\s*in progress\s*\|\s*$/.exec(line))
+    .map((line) => /^\|\s*(S\d+)\s*\|.*\|\s*in progress\s*\|\s*$/s.exec(line))
     .filter((m) => m !== null)
     .map((m) => m[1]);
 }
@@ -115,7 +115,7 @@ function gateValue(text, label) {
   const gate = lines.findIndex((line) => line.startsWith('- **Gate:**'));
   if (gate === -1) return null;
   for (const line of lines.slice(gate + 1)) {
-    const match = new RegExp(`^\\s*- ${label}:\\s*(.*)$`).exec(line);
+    const match = new RegExp(`^\\s*- ${label}:\\s*(.*)$`, 's').exec(line);
     if (match) return match[1].trim();
   }
   return null;
@@ -437,7 +437,7 @@ function failRound(
     doc.save();
     setRowStatus(ctx.planFile, id, 'blocked');
     const planText = readFileSync(ctx.planFile, 'utf8');
-    writeFileSync(ctx.planFile, planText.replace(/^- Next:.*$/m, `- Next: blocked ${id}`));
+    writeFileSync(ctx.planFile, planText.replace(/^- Next:(?:[^\r\n]|\r(?!\n))*/m, `- Next: blocked ${id}`));
     process.stdout.write(
       [
         `Mutation fixes exhausted: ${round} rounds`,
@@ -614,7 +614,7 @@ function equivalents(ctx, doc) {
     const f = doc.field(c, 'Confirmed equivalents');
     if (f === null) continue;
     for (const s of f.subs) {
-      const m = /^\s+- `([^`]+)`(?: - (.*))?$/.exec(s);
+      const m = /^\s+- `([^`]+)`(?: - (.*))?$/s.exec(s);
       if (m) out.push([m[1], m[2] ?? '']);
     }
   }

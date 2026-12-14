@@ -138,7 +138,7 @@ export function cardDoneWhen(phaseText, id) {
   if (start === -1) return undefined;
   const next = lines.findIndex((line, index) => index > start && line.startsWith('## '));
   const body = lines.slice(start + 1, next === -1 ? lines.length : next);
-  const found = body.map((line) => /^- \*\*Done when:\*\* (.*)$/.exec(line)).find((match) => match !== null);
+  const found = body.map((line) => /^- \*\*Done when:\*\* (.*)$/s.exec(line)).find((match) => match !== null);
   return found ? found[1] : null;
 }
 

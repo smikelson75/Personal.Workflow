@@ -7,8 +7,8 @@ export const CONFIG_FILE = 'mutation.workflow.json';
 const ADDON_NAME = /^[a-z0-9][a-z0-9-]*$/;
 const KNOWN_KEYS = ['addon', 'args'];
 
-const MUTATION_STACK_LINE = /^- \*\*Mutation stack:\*\*\s*(\S.*)$/;
-const STACK_LINE = /^\s*(?:[-*]\s+)?stack:(.*)$/i;
+const MUTATION_STACK_LINE = /^- \*\*Mutation stack:\*\*\s*(\S.*)$/s;
+const STACK_LINE = /^\s*(?:[-*]\s+)?stack:(.*)$/is;
 
 function readCandidate(dir) {
   const skill = join(dir, 'SKILL.md');

@@ -103,7 +103,7 @@ function inProgressIds(planText) {
   if (planText === null) return [];
   return planText
     .split(/\r?\n/)
-    .map((line) => /^\|\s*(S\d+)\s*\|.*\|\s*in progress\s*\|\s*$/.exec(line))
+    .map((line) => /^\|\s*(S\d+)\s*\|.*\|\s*in progress\s*\|\s*$/s.exec(line))
     .filter((match) => match !== null)
     .map((match) => match[1]);
 }

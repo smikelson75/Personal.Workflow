@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatAudit } from '../../.github/skills/pull-work/scripts/landing-audit.mjs';
+import { DROPPED, formatAudit, parseCards, REVIEW, SCOPE, SIBLING } from '../../.github/skills/pull-work/scripts/landing-audit-core.mjs';
 
 const card = (id, title, body = '') => ({ id, title, body });
 const review = (order, counts = {}, kind = 'sweep') => ({
@@ -18,8 +18,11 @@ const phase = (id, records = [], cards = []) => ({ id, records, cards });
 const product = (slug, phases, testsLocked = 'abc1234def') => ({ slug, testsLocked, phases });
 const one = (phases, testsLocked) => formatAudit({ multi: false, products: [product('calc', phases, testsLocked)] });
 
-test('importing the library does not run the command line', () => {
-  assert.equal(process.exitCode, undefined);
+test('a Card runs from its heading to the next second-level heading', () => {
+  assert.deepEqual(parseCards('intro\r\n## S01 - Totals\r\nfirst\r\n### Sub\r\n## Notes\r\nlost\r\n## S02 - Sums'), [
+    { id: 'S01', title: 'Totals', body: 'first\n### Sub\n' },
+    { id: 'S02', title: 'Sums', body: '' },
+  ]);
 });
 
 test('no audited Product gives no lines', () => {
@@ -223,4 +226,47 @@ test('only an exact Verdict line counts, and approvals are counted', () => {
     '- S02: fixture repair - approve',
     '- S03: regression case - reject',
   ]);
+});
+
+test('parseCards reads LF text and only a heading that starts with its Card number', () => {
+  assert.deepEqual(parseCards('## S01 - Totals\nfirst\n## Notes on ## S02 - quoted\nlost'), [
+    { id: 'S01', title: 'Totals', body: 'first\n' },
+  ]);
+});
+
+test('parseCards never returns part of a heading as a title', () => {
+  for (const mark of ['\u2028', '\u2029', '\r']) {
+    assert.ok(parseCards(`## S01 - head${mark}tail`).every((found) => found.title.includes('tail')));
+  }
+});
+
+test('SCOPE reads the scope of a conventional commit subject only from its start', () => {
+  assert.equal(SCOPE.exec('feat(calc-repl): add')[1], 'calc-repl');
+  assert.equal(SCOPE.exec('fix(calc)!: drop')[1], 'calc');
+  assert.equal(SCOPE.exec('Revert "feat(calc): add"'), null);
+});
+
+const REVIEW_LINE = 'Audit-Review: P12 refix contract=10 trust=11 sibling=12 fix=13 dropped=14';
+const DROPPED_LINE = 'Audit-Dropped: P12 lib/a.mjs:34 - holds as written';
+const SIBLING_LINE = 'Audit-Sibling: P12 S34';
+
+test('the audit trailers read multi-digit numbers and whole texts', () => {
+  assert.deepEqual(REVIEW.exec(REVIEW_LINE).slice(1), ['P12', 'refix', '10', '11', '12', '13', '14']);
+  assert.deepEqual(DROPPED.exec(DROPPED_LINE).slice(1), ['P12', 'lib/a.mjs:34 - holds as written']);
+  assert.deepEqual(SIBLING.exec(SIBLING_LINE).slice(1), ['P12', 'S34']);
+});
+
+test('an audit trailer must be the whole line', () => {
+  for (const [pattern, text] of [[REVIEW, REVIEW_LINE], [DROPPED, DROPPED_LINE], [SIBLING, SIBLING_LINE]]) {
+    assert.equal(pattern.exec(`> ${text}`), null);
+  }
+  assert.equal(REVIEW.exec(`${REVIEW_LINE} more`), null);
+  assert.equal(SIBLING.exec(`${SIBLING_LINE} more`), null);
+});
+
+test('a dropped trailer never yields part of its text', () => {
+  for (const mark of ['\u2028', '\u2029', '\r']) {
+    const found = DROPPED.exec(`${DROPPED_LINE}${mark}tail`);
+    assert.ok(found === null || found[2].endsWith('tail'));
+  }
 });

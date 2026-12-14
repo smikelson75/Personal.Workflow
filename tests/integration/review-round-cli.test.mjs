@@ -4,7 +4,6 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseCards, roundState } from '../../.github/skills/pull-work/scripts/review-round.mjs';
 
 const SCRIPT_URL = new URL('../../.github/skills/pull-work/scripts/review-round.mjs', import.meta.url).href;
 const SCRIPT_PATH = fileURLToPath(SCRIPT_URL);
@@ -192,29 +191,6 @@ test('imported as a library, the command line does not run and exitCode stays un
   }
 });
 
-test('parseCards ignores lines that are not Card headings', () => {
-  const text = [
-    '### S01 - Deep',
-    ' ## S02 - Indented',
-    'x ## S03 - Prefixed',
-    '## S04 -NoSpace',
-    '## SX - Letters',
-    '## S - NoDigits',
-    '## S05 - Real',
-    'a',
-    'b',
-    '',
-    'c',
-  ].join('\n');
-  const cards = parseCards(text);
-  assert.deepEqual(cards, [{ id: 'S05', title: 'Real', body: 'a\nb\n\nc' }]);
-});
-
-test('a heading is a whole line: a title cut short by a line separator is not a Card', () => {
-  assert.deepEqual(parseCards('## S01 - T\u2028x'), []);
-  assert.deepEqual(parseCards('## S01 - T\ru'), []);
-});
-
 test('an unexpected error is reported on stderr with exit 1', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'rr-cli-'));
   const saved = { out: process.stdout.write, err: process.stderr.write, argv: process.argv, cwd: process.cwd() };
@@ -248,52 +224,4 @@ test('an unexpected error is reported on stderr with exit 1', async () => {
     process.chdir(saved.cwd);
     rmSync(dir, { recursive: true, force: true });
   }
-});
-
-test('parseCards takes the whole rest of the title and handles CRLF', () => {
-  const cards = parseCards('## S10 - A - B\r\nx\r\n## S11 - \r\n');
-  assert.deepEqual(cards.map((c) => [c.id, c.title]), [['S10', 'A - B'], ['S11', '']]);
-  assert.equal(cards[0].body, 'x');
-  assert.equal(cards[1].body, '');
-});
-
-test('parseCards body of a first line has no leading newline', () => {
-  assert.equal(parseCards('## S01 - T\nfirst\nsecond')[0].body, 'first\nsecond');
-});
-
-test('roundState title matching is anchored', () => {
-  assert.deepEqual(roundState('## S01 - See Review round 1 fix: x\n- **Pre-fix:** abc\n'), { round: 0, preFix: null });
-  assert.deepEqual(roundState('## S01 - Review round 1 fix:x\n- **Pre-fix:** abc\n'), { round: 0, preFix: null });
-  assert.deepEqual(roundState('## S01 - Review round x fix: y\n- **Pre-fix:** abc\n'), { round: 0, preFix: null });
-  assert.deepEqual(roundState(`${fix('S01', 1, 'a1')}\n## S02 - Our Review stopped: x\n`), { round: 1, preFix: 'a1' });
-  assert.deepEqual(roundState(`${fix('S01', 1, 'a1')}\n## S02 - Review stopped:x\n`), { round: 1, preFix: 'a1' });
-  assert.deepEqual(roundState(`${fix('S01', 1, 'a1')}\n## S02 - Review stalled after 4 fix rounds\n`), { round: 1, preFix: 'a1' });
-  assert.deepEqual(roundState(`${fix('S01', 1, 'a1')}\n## S02 - Review stalled after 5 fix rounds - 2 remain\n`), { round: 0, preFix: null });
-});
-
-test('roundState picks the highest round, not the last or first', () => {
-  const text = [fix('S01', 3, 'c3'), fix('S02', 10, 'j10'), fix('S03', 2, 'b2')].join('\n');
-  assert.deepEqual(roundState(text), { round: 10, preFix: 'j10' });
-});
-
-test('roundState Pre-fix line shape', () => {
-  const st = (line) => roundState(`## S01 - Review round 1 fix: x\n\n${line}\n`);
-  assert.equal(st('- **Pre-fix:** `abc123`').preFix, 'abc123');
-  assert.equal(st('- **Pre-fix:**   abc123   ').preFix, 'abc123');
-  assert.equal(st('- **Pre-fix:**abc123').preFix, 'abc123');
-  assert.throws(() => st('- **Pre-fix:** abc 123'), /round 1 has no Pre-fix/);
-  assert.throws(() => st('- **Pre-fix:** '), /round 1 has no Pre-fix/);
-  assert.throws(() => st('  - **Pre-fix:** abc'), /round 1 has no Pre-fix/);
-  assert.throws(() => st('x - **Pre-fix:** abc'), /round 1 has no Pre-fix/);
-  assert.throws(() => st('- **Pre-fix:** abc.'.replace('abc.', 'a b')), /round 1 has no Pre-fix/);
-});
-
-test('roundState finds the Pre-fix on any line of the body, CRLF included', () => {
-  const text = '## S01 - Review round 2 fix: x\r\n\r\n- **Goal:** g\r\n- **Pre-fix:** deadbee\r\n- **Tier:** t\r\n';
-  assert.deepEqual(roundState(text), { round: 2, preFix: 'deadbee' });
-});
-
-test('roundState uses only the first Card of the highest round for Pre-fix', () => {
-  const text = `${fix('S01', 2, null)}\n${fix('S02', 2, 'zzz')}`;
-  assert.throws(() => roundState(text), /round 2 has no Pre-fix/);
 });

@@ -32,7 +32,7 @@ function isDir(path) {
 
 // The `- Oracle:` entries of a plan: the backticked values, else the comma-split text.
 function oraclePaths(slug) {
-  const line = /^- Oracle:(.*)$/m.exec(readText(`.workflow/plans/${slug}/plan.md`));
+  const line = /^- Oracle:([^\n]*)/m.exec(readText(`.workflow/plans/${slug}/plan.md`));
   if (line === null) return [];
   const ticked = [...line[1].matchAll(/`([^`]+)`/g)].map((match) => match[1]);
   const values = ticked.length > 0 ? ticked : line[1].split(',');

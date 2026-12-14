@@ -1,0 +1,1101 @@
+# P31 - The R168 scripts split into a pure module and a thin shell, and the retire and Oracle-edit readers read whole lines
+
+- **Outcome:** the mutation run's unit suites start no process for `landing-audit`, `oracle-edit`, or `review-scope`, whose CLI suites run from `tests/cli/` in every `Gate` pass; and `oracle-edit.mjs`, `/retire-product`'s `blast-radius.mjs`, `retire-apply.mjs`, and `retire-land.mjs` read a line holding U+2028, U+2029, or a lone CR like any other line.
+- **Covers:** R168, Q-spawn-free-mutated-suites, R164 (`blast-radius.mjs` split), R147, R141, R142, R143 (defect fixes)
+- **Invariants:**
+  - `C` = `.github/tools/workflow-core`. ES modules (`.mjs`), zero runtime dependencies, Node built-ins only; tests run from the Project Repo root and read the real repository through `C/support/harness.mjs` (`repoRoot`, `read`, `lines`, `files`, `tempRepo`).
+  - A unit suite (`tests/unit/`) starts no process, runs no git, reads or writes no file, and runs no command line in-process. Script suites live in `tests/integration/`, except the three R168 CLI suites, which live in `tests/cli/`.
+  - A pure module (`<name>-core.mjs`) imports none of `node:child_process`, `node:fs`, `node:fs/promises`, `node:net`, `node:http`, or `node:https`, does not use the `process` global, and imports no CLI shell. Its shell keeps its path and, for the same arguments and repository state, prints the same stdout and stderr and exits with the same code as before the split.
+  - Each R168 acceptance test file holds its own checker over a given root folder, run once on the real repository (no violations) and once per fault on a temp copy of only the files it reads (each violation names the file).
+  - Tests write the three characters as JavaScript escapes (code points 2028, 2029, and 000D), never as raw characters.
+  - `.github/` tests and fixtures never spell a mutation tool name; a test reading `stryker.config.json` builds the tool name from parts.
+- **Harness:**
+  - run: `node --test --test-reporter=tap --test-name-pattern="<regex of IDs>" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R168-01]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R168 example 2 (a Phase changing `review-scope-core.mjs` and `review-scope.mjs` yields a gate result whose `files` is the core file and whose `unitSuites` is `tests/unit/review-scope.test.mjs`) needs a real mutation run; R168-11 checks the unit suite set that decides it, and R168-03, R168-06, R168-09 check that no unit suite names a shell.
+- **Gate:**
+  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" "tests/integration/*.test.mjs" "tests/cli/*.test.mjs"`
+  - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-31.md R168-01 R168-02 R168-03 R168-04 R168-05 R168-06 R168-07 R168-08 R168-09 R168-10 R168-11 Q-spawn-free-mutated-suites R147-21 R147-22 R147-23 R141-30 R141-31 R141-32 R142-25 R143-15 R141-33 R141-34 R142-26 R147-24 R122-13 R14-12 R14-13 R14-14 R14-15`
+  - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - Split .github/skills/retire-product/scripts/blast-radius.mjs into logic and shell
+
+- **Kind:** setup
+- **Goal:** The pure blast-radius logic lives in `blast-radius-core.mjs`, which the unit suite imports; `blast-radius.mjs` keeps git, the file reads, and the command line, with the same behavior and the same exported names.
+- **Depends on:** none
+- **Tier:** senior - a 787-line file whose importer `retire-apply.mjs` must keep working
+- **Files:** edit `.github/skills/retire-product/scripts/blast-radius.mjs`; create `.github/skills/retire-product/scripts/blast-radius-core.mjs`; edit `tests/unit/blast-radius.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/review-scope-core.mjs:1 - pure core beside its command line`
+- **Decisions:**
+  - `blast-radius-core.mjs` holds exactly `USAGE`, `UsageError`, `oracleRefPattern`, `namesProduct`, `parseArgs`, `parseOverrideExpr`, `parseRequirements`, and the private helpers only they use. It exports all seven, and imports nothing.
+  - The core declares its own `const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;`, the same regex text `placement.mjs` exports, because `placement.mjs` imports `node:fs`. The shell keeps its `placement.mjs` import only if shell code still uses `SLUG_RE`.
+  - Everything else stays in the shell unchanged, including `planState`, `finalizePlan`, `applyOverrides`, `suitesForItem`, `computeSuiteDest`, `parsePlanPhases`, `droppedOracleEntries`, `formatPlan`, `checkPreconditions`, `buildPlan`, `resolveOverrides`, the I/O helpers, and the direct-run block.
+  - Move declarations with their bodies and comments unchanged; every regular expression stays as it is (S07 changes three).
+  - `blast-radius.mjs` imports what it calls from `./blast-radius-core.mjs` and re-exports every moved name it exports today with `export { ... } from './blast-radius-core.mjs'`, so `retire-apply.mjs` needs no change.
+  - `tests/unit/blast-radius.test.mjs` imports `namesProduct` and `oracleRefPattern` from `blast-radius-core.mjs`; titles and assertions stay.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`, `retire-apply.mjs`, `retire-land.mjs`, or `fold-rules.mjs`; change behavior, output, or exit codes
+- **Done when:** `node --test tests/unit/blast-radius.test.mjs tests/unit/fold-rules.test.mjs` exits 0 and `node --test ".github/tools/workflow-core/tests/acceptance/p16-*.test.mjs" ".github/tools/workflow-core/tests/acceptance/p17-*.test.mjs" ".github/tools/workflow-core/tests/acceptance/p19-*.test.mjs" ".github/tools/workflow-core/tests/acceptance/p20-*.test.mjs" ".github/tools/workflow-core/tests/acceptance/p21-*.test.mjs"` exits 0
+- **Stop and report if:** a pure function needs a shell helper; a file outside Files must change; an existing assertion must change; same failure after 3 attempts
+
+## S02 - Split .github/skills/pull-work/scripts/landing-audit.mjs into logic and shell
+
+- **Kind:** build
+- **Goal:** `landing-audit-core.mjs` holds the audit logic its unit suite tests, `landing-audit.mjs` is a thin shell with unchanged command-line behavior, and the CLI suite runs from `tests/cli/` (R168).
+- **Depends on:** none
+- **Tier:** senior - first R168 split; S03 copies its shape
+- **Scenarios:**
+  - R168-01: Given the split is done, when the R168 check reads `.github/skills/pull-work/scripts/landing-audit-core.mjs`, then it imports none of the six listed modules, uses no `process` global, and imports no CLI shell; given a copy whose core imports `execFileSync` from `node:child_process`, the check fails and names `landing-audit-core.mjs` (failure).
+  - R168-02: Given the split is done, when the R168 check reads `tests/`, then `tests/cli/landing-audit-cli.test.mjs` exists, no `landing-audit-cli.test.mjs` is under `tests/unit/` or `tests/integration/`, and the CLI suite holds its 11 earlier titles plus `importing the library does not run the command line`; given a copy with the CLI suite still under `tests/unit/`, the check fails and names it (failure).
+  - R168-03: Given the split is done, when the R168 check reads `tests/unit/landing-audit.test.mjs`, then it imports `landing-audit-core.mjs`, names `landing-audit.mjs` in no form (static `import`, `export ... from`, dynamic `import()`, `new URL(...)`, or a spawned command), imports no `node:child_process`, and holds its 18 other earlier titles; given a copy that still imports `.github/skills/pull-work/scripts/landing-audit.mjs`, the check fails and names that suite (failure).
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p31-s02.test.mjs`
+- **Files:** edit `.github/skills/pull-work/scripts/landing-audit.mjs`; create `.github/skills/pull-work/scripts/landing-audit-core.mjs`; edit `tests/unit/landing-audit.test.mjs`; edit `tests/integration/landing-audit-cli.test.mjs`; create `tests/cli/landing-audit-cli.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/review-scope-core.mjs:1 - pure core beside its command line`
+- **Decisions:**
+  - `landing-audit-core.mjs` holds `CARD_HEAD`, `FIX_TITLE`, `FILES_LINE`, `RETRY_LINE`, `VERDICT_LINE`, `ORACLE_KINDS`, `SCOPE`, `REVIEW`, `DROPPED`, `SIBLING`, `captures`, `sum`, `cardFacts`, `reviewLines`, `fixLines`, `oracleLines`, `formatAudit`, and `parseCards`, bodies and comments unchanged. It exports `formatAudit`, `parseCards`, `SCOPE`, `REVIEW`, `DROPPED`, and `SIBLING`, and imports nothing.
+  - `landing-audit.mjs` keeps `USAGE`, `git`, `readCards`, `readLock`, `addRecords`, `auditLines`, the `./land.mjs` import, and the direct-run block; it imports what it uses from `./landing-audit-core.mjs` and exports nothing.
+  - Move the CLI suite with `git mv tests/integration/landing-audit-cli.test.mjs tests/cli/landing-audit-cli.test.mjs`; its `new URL('../../...')` path stays valid. Change no title, assertion, or expected value.
+  - Move the unit test `importing the library does not run the command line` into the CLI suite, where it first runs `await import()` on the shell URL, then asserts `process.exitCode` is `undefined`. The unit suite imports `formatAudit` from `landing-audit-core.mjs`.
+- **Do not:** edit `.github/tools/workflow-core/tests/**` or `land.mjs`; change any regular expression, output, or exit code
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="R168-0[123]" ".github/tools/workflow-core/tests/acceptance/p31-s02.test.mjs"` exits 0, `node --test tests/unit/landing-audit.test.mjs tests/cli/landing-audit-cli.test.mjs` exits 0, and `node --test ".github/tools/workflow-core/tests/acceptance/p27-*.test.mjs"` exits 0; 3 target tests
+- **Stop and report if:** a pure function needs a shell helper; a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S03 - Split .github/skills/pull-work/scripts/oracle-edit.mjs into logic and shell
+
+- **Kind:** build
+- **Goal:** `oracle-edit-core.mjs` holds the Card and diff logic its unit suite tests, `oracle-edit.mjs` is a thin shell with unchanged command-line behavior, and the CLI suite runs from `tests/cli/` (R168).
+- **Depends on:** S02
+- **Tier:** junior - follows S02's split shape with every name pinned
+- **Scenarios:**
+  - R168-04: Given the split is done, when the R168 check reads `.github/skills/pull-work/scripts/oracle-edit-core.mjs`, then it imports none of the six listed modules, uses no `process` global, and imports no CLI shell; given a copy whose core imports `execFileSync` from `node:child_process`, the check fails and names `oracle-edit-core.mjs` (failure).
+  - R168-05: Given the split is done, when the R168 check reads `tests/`, then `tests/cli/oracle-edit-cli.test.mjs` exists, no `oracle-edit-cli.test.mjs` is under `tests/unit/` or `tests/integration/`, and the CLI suite holds its 15 earlier titles plus `importing the library does not run the command line`; given a copy with the CLI suite still under `tests/integration/` only, the check fails and names it (failure).
+  - R168-06: Given the split is done, when the R168 check reads `tests/unit/oracle-edit.test.mjs`, then it imports `oracle-edit-core.mjs`, names `oracle-edit.mjs` in no form, imports no `node:child_process`, and holds its 22 other earlier titles; given a copy with `new URL('../../.github/skills/pull-work/scripts/oracle-edit.mjs', import.meta.url)`, the check fails and names that suite (failure).
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p31-s03.test.mjs`
+- **Files:** edit `.github/skills/pull-work/scripts/oracle-edit.mjs`; create `.github/skills/pull-work/scripts/oracle-edit-core.mjs`; edit `tests/unit/oracle-edit.test.mjs`; edit `tests/integration/oracle-edit-cli.test.mjs`; create `tests/cli/oracle-edit-cli.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/landing-audit-core.mjs:1 - R168 pure core (from S02)`
+- **Decisions:**
+  - `oracle-edit-core.mjs` holds `unquote`, `backticked`, `under`, `parseCard`, `parseDiff`, `findMisses`, and the constants only they use, bodies and comments unchanged. It exports `parseCard`, `parseDiff`, and `findMisses`, and imports from `./gate-core.mjs` only what those use.
+  - `oracle-edit.mjs` keeps `git`, `untracked`, `untrackedLines`, `cardLines`, `readInputs`, `check`, and the direct-run block; it imports what it uses from `./oracle-edit-core.mjs` and exports nothing. Any helper both halves use stays in the core and the shell imports it.
+  - Move the CLI suite with `git mv tests/integration/oracle-edit-cli.test.mjs tests/cli/oracle-edit-cli.test.mjs`; change no title, assertion, or expected value.
+  - Move the unit test `importing the library does not run the command line` into the CLI suite, where it first runs `await import()` on the shell URL, then asserts `process.exitCode` is `undefined`.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; change any regular expression, output, or exit code
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="R168-0[456]" ".github/tools/workflow-core/tests/acceptance/p31-s03.test.mjs"` exits 0, `node --test tests/unit/oracle-edit.test.mjs tests/cli/oracle-edit-cli.test.mjs` exits 0, and `node --test ".github/tools/workflow-core/tests/acceptance/p26-*.test.mjs"` exits 0; 3 target tests
+- **Stop and report if:** a pure function needs a shell helper; a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Outcome:** `oracle-edit-core.mjs` also exports `backticked`, which the shell's `readInputs` uses.
+
+## S04 - Move the review-scope CLI suite to tests/cli
+
+- **Kind:** build
+- **Goal:** `review-scope`'s CLI suite runs from `tests/cli/` and holds the direct-run test; its unit suite names no shell (R168).
+- **Depends on:** S03
+- **Tier:** junior - two moves with every step pinned
+- **Scenarios:**
+  - R168-07: Given the move is done, when the R168 check reads `tests/`, then `tests/cli/review-scope-cli.test.mjs` exists, no `review-scope-cli.test.mjs` is under `tests/unit/` or `tests/integration/`, and the CLI suite holds its 14 earlier titles plus `importing the library does not run the command line`; given a copy with the CLI suite still under `tests/unit/`, the check fails and names it (failure).
+  - R168-08: Given the move is done, when the R168 check reads `tests/unit/review-scope.test.mjs` and `review-scope-core.mjs`, then the suite imports only the core, names `review-scope.mjs` in no form, imports no `node:child_process`, and holds its 21 other earlier titles, and the core imports none of the six listed modules and uses no `process` global.
+  - R168-09: Given a Working Branch whose completed `build` Card's `Files` names 3 product files changed on the branch, when `node .github/skills/pull-work/scripts/review-scope.mjs sweep calc P04` runs, then it prints 3 `file:` lines and `Review scope: main...HEAD (3 files)` and exits 0, the same 4 lines as before the move.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p31-s04.test.mjs`
+- **Files:** edit `tests/unit/review-scope.test.mjs`; edit `tests/integration/review-scope-cli.test.mjs`; create `tests/cli/review-scope-cli.test.mjs`
+- **Patterns:** `tests/cli/landing-audit-cli.test.mjs:1 - moved CLI suite with the direct-run test (from S02)`
+- **Decisions:**
+  - `git mv tests/integration/review-scope-cli.test.mjs tests/cli/review-scope-cli.test.mjs`; change no title, assertion, or expected value.
+  - Move the unit test `importing the library does not run the command line` into the CLI suite, where it first runs `await import()` on the shell URL, then asserts `process.exitCode` is `undefined`.
+  - No product file changes.
+- **Do not:** edit `.github/**`; delete any other test
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="R168-0[789]" ".github/tools/workflow-core/tests/acceptance/p31-s04.test.mjs"` exits 0 and `node --test tests/unit/review-scope.test.mjs tests/cli/review-scope-cli.test.mjs` exits 0; 3 target tests
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S05 - The R168 suites stay out of the mutation run and inside every Gate
+
+- **Kind:** verify
+- **Goal:** After the three moves, no mutated suite spawns a process for the three scripts, no title of their six suites is lost, and the `Gate` suite runs `tests/cli/`.
+- **Depends on:** S04
+- **Tier:** junior - checks only
+- **Scenarios:**
+  - Q-spawn-free-mutated-suites: Given S02-S04 are done, when the check counts suites under `tests/unit/` that import `node:child_process` or name `landing-audit.mjs`, `oracle-edit.mjs`, or `review-scope.mjs`, then it finds 0, and none of the 104 earlier titles is missing from the six suites (titles added later are allowed; no title count is asserted).
+  - R168-10: Given the workflow-core plan's highest-numbered `phase-NN.md`, when the check reads its `Gate` `suite:` line, then the command holds `"tests/cli/*.test.mjs"`; given a copy without it, the check fails and names that phase file (failure).
+  - R168-11: Given `stryker.config.json`, when the check reads its unit test file set, then it is exactly `["tests/unit/**/*.test.mjs"]`, so no `tests/cli/` suite runs once per mutant.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p31-s05.test.mjs`
+- **Files:** none
+- **Patterns:** none
+- **Decisions:** none
+- **Do not:** edit any file
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="Q-spawn-free-mutated-suites|R168-1[01]" ".github/tools/workflow-core/tests/acceptance/p31-s05.test.mjs"` exits 0; 3 target tests
+- **Stop and report if:** any target fails
+- **Diagnosis:** Pre-Dispatch Check failed, so no agent was dispatched: `Q-spawn-free-mutated-suites` in `p31-s05.test.mjs` requires exactly 61 unit titles and finds 63 (the other 21 P31 tests pass). The extra titles are `parseCard reads both paths of a field holding a line separator or lone CR, and ignores a ## after U+2028` (required by the S06 Decisions) and `a Card runs from its heading to the next second-level heading` (added in S02, not asked by its Card). Cause: the locked check asserts an exact title set, while the scenario says the suites hold all 104 earlier titles and S06 adds one. Options: a `test-fix` Card with `Scope: assertion` that requires the earlier titles to be present and allows more (recommended: matches the scenario and keeps both tests), or a `fix` Card that folds both new tests into existing titles (keeps the lock, undoes the S06 Decision).
+
+## S06 - Oracle-edit reads Card, Oracle, and assert lines holding a separator whole
+
+- **Kind:** build
+- **Goal:** `oracle-edit.mjs check` reads an `Acceptance tests` or `Adds` field, the plan's `Oracle` line, and the phase `assert:` line whole when they hold U+2028, U+2029, or a lone CR, and never starts a Card at a `## ` that follows such a character (R147).
+- **Depends on:** S03
+- **Tier:** junior - pinned patterns in one file
+- **Scenarios:**
+  - R147-21: Given a `Scope: regression` Card whose `Acceptance tests` line holds U+2028 (then U+2029, then a lone CR) between two backticked paths, and new cases tagged with its `Adds` IDs in the second path, when `oracle-edit.mjs check demo S02` runs, then it exits 0 as for a plain line.
+  - R147-22: Given a plan whose `- Oracle:` line holds U+2028 before the first and between two backticked paths, and a fixture edit under the second path that keeps every assert line, when `oracle-edit.mjs check demo S02` runs, then it exits 0 as for a plain line.
+  - R147-23: Given a phase file where Card S01's prose holds U+2028 followed by `## S02 - fake`, and the real Card S02 later, when `oracle-edit.mjs check demo S02` runs, then it checks the real S02 Card's paths.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p31-s06.test.mjs`
+- **Files:** edit `.github/skills/pull-work/scripts/oracle-edit-core.mjs`; edit `.github/skills/pull-work/scripts/oracle-edit.mjs`; edit `tests/unit/oracle-edit.test.mjs`
+- **Patterns:** `.github/hooks/scripts/guard-locked-tests.mjs:125 - whole-line capture from P30 S08`
+- **Decisions:**
+  - In the Card field reader, the capture `(.*)$` becomes `([^\n]*)` with no `$`; keep the `m` flag.
+  - The `- Oracle:` reader becomes `/^- Oracle: ([^\n]*)/m`.
+  - The `assert:` reader becomes ``/^ {2}- assert: `([^\n]+)`[ \t]*\r?(?=\n|(?![\s\S]))/m``.
+  - The Card splits `/^(?=## )/m` and `/^## S\d+ /m` become `/(?<![^\n])(?=## )/` and `/(?<![^\n])## S\d+ /`.
+  - Add one unit test asserting with `deepEqual` that `parseCard` reads both paths of a field holding each character and ignores a `## ` after U+2028.
+- **Do not:** edit `.github/tools/workflow-core/tests/**` or `tests/cli/**`; change any other line
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="R147-2[123]" ".github/tools/workflow-core/tests/acceptance/p31-s06.test.mjs"` exits 0 and `node --test tests/unit/oracle-edit.test.mjs tests/cli/oracle-edit-cli.test.mjs` exits 0; 3 target tests
+- **Stop and report if:** an existing unit or CLI assertion must change; a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S07 - Blast-radius reads overrides, requirement headings, and grep rows holding a separator
+
+- **Kind:** build
+- **Goal:** `blast-radius.mjs plan` applies an override, lists a requirement, and reports a leftover reference whose text holds U+2028, U+2029, or a lone CR like a plain one (R141).
+- **Depends on:** S01
+- **Tier:** junior - the same flag on three patterns
+- **Scenarios:**
+  - R141-30: Given a spec requirement whose heading title holds U+2028 (then U+2029, then a lone CR) and whose body names the outgoing Product, when `blast-radius.mjs plan calc` runs, then that requirement's ID appears in the plan as for a plain heading.
+  - R141-31: Given `--override "<suite path holding U+2028> -> drop"` for a suite of the outgoing Product, when `blast-radius.mjs plan calc` runs, then it exits 0 and the suite's row shows `drop`.
+  - R141-32: Given a tracked file whose line names `calc` followed by text holding U+2028, when `blast-radius.mjs plan calc` runs, then the leftover-reference rows list that file and line number.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p31-s07.test.mjs`
+- **Files:** edit `.github/skills/retire-product/scripts/blast-radius-core.mjs`; edit `.github/skills/retire-product/scripts/blast-radius.mjs`; edit `tests/unit/blast-radius.test.mjs`
+- **Patterns:** `.github/skills/retire-product/scripts/blast-radius.mjs:78 - override pattern before S01`
+- **Decisions:**
+  - The override pattern in `parseOverrideExpr`, the heading pattern in `parseRequirements`, and the `git grep` row pattern in `scanLeftoverReferences` get the flag `s`.
+  - Add one unit test each for `parseOverrideExpr` and `parseRequirements` over the three characters.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; change any other line
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="R141-3[012]" ".github/tools/workflow-core/tests/acceptance/p31-s07.test.mjs"` exits 0 and `node --test tests/unit/blast-radius.test.mjs` exits 0; 5 target tests
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S08 - Retire apply and land read Oracle and TAP lines holding a separator
+
+- **Kind:** build
+- **Goal:** `retire-apply.mjs` reads another Product's whole `Oracle` line when it checks locks, and `retire-land.mjs` names a failing test whose TAP title or location holds U+2028, U+2029, or a lone CR (R142, R143).
+- **Depends on:** S07
+- **Tier:** junior - pinned patterns in two files
+- **Scenarios:**
+  - R142-25: Given another Product whose `plan.md` `- Oracle:` line holds U+2028 (then U+2029, then a lone CR) between two backticked paths, and a file `retire-apply.mjs apply` would edit under the second path, when apply runs, then it stops with the same lock stop, naming that Product, as for a plain `Oracle` line (failure).
+  - R143-15: Given a target suite that fails with a test whose title holds U+2028, when `retire-land.mjs verify` runs, then it stops and its failure line holds the whole title.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p31-s08.test.mjs`
+- **Files:** edit `.github/skills/retire-product/scripts/retire-apply.mjs`; edit `.github/skills/retire-product/scripts/retire-land.mjs`
+- **Patterns:** `.github/skills/retire-product/scripts/retire-apply.mjs:139 - Oracle read`
+- **Decisions:**
+  - `retire-apply.mjs`: the Oracle read in `readOtherLocks` becomes `/^- Oracle:[^\S\n]*([^\n]*)/m`. No other pattern changes.
+  - `retire-land.mjs`: the `not ok` title and `location:` patterns get the flag `s`.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`, `blast-radius*.mjs`, or `fold-rules.mjs`; change any other line
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="R142-25|R143-15" ".github/tools/workflow-core/tests/acceptance/p31-s08.test.mjs"` exits 0; 2 target tests
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S09 - Locked Q-spawn-free-mutated-suites checks that no earlier title is missing, not an exact count
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** Locked `[Q-spawn-free-mutated-suites]` keeps proving the moves lost no title, but stops asserting the unit and CLI title counts and the exact title set, so tests added after the snapshot (S02's Card-boundary test, S06's separator test) pass it.
+- **Depends on:** none
+- **Tier:** main - test-fix diff written at Phase Review; never dispatched
+- **Restores:** Q-spawn-free-mutated-suites - S05 blocked: the check required exactly 61 unit titles and found 63
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p31-s05.test.mjs`
+- **Files:** none
+- **Decisions:**
+  - In `p31-s05.test.mjs`, test `[Q-spawn-free-mutated-suites]`: delete `assert.equal(unit.length, 61, ...)`, `assert.equal(cli.length, 43, ...)`, and the `assert.deepEqual([...unit, ...cli].sort(), [...EARLIER_TITLES].sort(), ...)` line; in their place, count each title in `[...unit, ...cli]`, take one off per `EARLIER_TITLES` entry (repeats counted), and `assert.deepEqual(missing, [], ...)` with a message that lists every missing title. Keep the title, `EARLIER_TITLES`, the spawn check, the import-title checks, and every other line byte-identical.
+- **Do not:** change any other test, fixture, or file
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="Q-spawn-free-mutated-suites" ".github/tools/workflow-core/tests/acceptance/p31-s05.test.mjs"` exits 0; 1 target test
+- **Stop and report if:** an earlier title is in fact missing from the six suites
+
+## S10 - Kill P31 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `35b95a740a1dadcdeaa147a80b1eeefbee4cd8e1`
+- **Targets:**
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:7:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:7` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:37:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:37` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:39:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:39` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:45:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:45` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:46:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:46` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:51:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:51` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression#3` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:LogicalOperator#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` LogicalOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:LogicalOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` LogicalOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:BooleanLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` BooleanLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression#4` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:EqualityOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:EqualityOperator#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression#5` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:EqualityOperator#3` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:53:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:53` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:56:BooleanLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:56` BooleanLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:57:BooleanLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:57` BooleanLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:58:ArrayDeclaration` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:58` ArrayDeclaration (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:59:ArrayDeclaration` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:59` ArrayDeclaration (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:61:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:61` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:61:EqualityOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:61` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:61:EqualityOperator#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:61` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:61:UpdateOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:61` UpdateOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:61:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:61` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:63:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:63` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:63:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:63` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:63:EqualityOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:63` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:63:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:63` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:63:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:63` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:64:BooleanLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:64` BooleanLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:65:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:65` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:65:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:65` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:65:EqualityOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:65` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:65:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:65` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:65:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:65` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:66:BooleanLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:66` BooleanLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:67:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:67` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:67:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:67` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:67:EqualityOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:67` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:67:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:67` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:67:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:67` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:EqualityOperator#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:EqualityOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ArithmeticOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68` ArithmeticOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:69:UpdateOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:69` UpdateOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:70:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:70` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:70:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:70` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:70:MethodExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:70` MethodExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:70:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:70` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:70:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:70` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:71:MethodExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:71` MethodExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:71:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:71` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:MethodExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72` MethodExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:73:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:73` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:74:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:74` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:75:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:75` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:79:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:79` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:79:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:79` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:79:EqualityOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:79` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:79:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:79` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:81:BooleanLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:81` BooleanLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:81:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:81` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:81:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:81` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:81:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:81` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:83:ArrayDeclaration` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:83` ArrayDeclaration (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:84:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:84` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:84:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:84` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:84:EqualityOperator#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:84` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:84:EqualityOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:84` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:84:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:84` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:ConditionalExpression#3` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:LogicalOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85` LogicalOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:EqualityOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:ConditionalExpression#4` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:EqualityOperator#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:86:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:86` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:88:MethodExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:88` MethodExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:88:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:88` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:89:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:89` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:89:ArrowFunction` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:89` ArrowFunction (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:89:MethodExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:89` MethodExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:90:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:90` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:90:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:90` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:90:MethodExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:90` MethodExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:90:ArrowFunction` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:90` ArrowFunction (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:90:BooleanLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:90` BooleanLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:90:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:90` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:91:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:91` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:93:ArrayDeclaration` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:93` ArrayDeclaration (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:96:ArrowFunction` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:96` ArrowFunction (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:97:ObjectLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:97` ObjectLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:101:ArrayDeclaration` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:101` ArrayDeclaration (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:108:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:108` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:113:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:113` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:114:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:114` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:2:Regex#7` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:2` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:2:Regex` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:2` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:2:Regex#5` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:2` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:2:Regex#4` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:2` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:14:ArrayDeclaration` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:14` ArrayDeclaration (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:4:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:4` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:13:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:13` BlockStatement (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:14:Regex#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:14` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:14:Regex` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:14` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:14:ArrowFunction` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:14` ArrowFunction (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:18:Regex` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:18` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex#13` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex#5` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex#9` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex#15` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex#7` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:38:MethodExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:38` MethodExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex#11` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:37:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:37` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:39:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:39` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:45:LogicalOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:45` LogicalOperator (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:45:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:45` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:101:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:101` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:106:Regex#11` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:106` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:106:Regex#3` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:106` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:106:Regex` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:106` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:106:Regex#6` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:106` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:108:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:108` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:112:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:112` BlockStatement (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:112:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:112` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:112:Regex` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:112` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:113:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:113` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:121:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:121` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:123:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:123` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:119:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:119` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:124:ArrayDeclaration` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:124` ArrayDeclaration (survived)
+  - `.github/skills/pull-work/scripts/gate-core.mjs:87:ArrowFunction` - `.github/skills/pull-work/scripts/gate-core.mjs:87` ArrowFunction (survived)
+  - `.github/skills/pull-work/scripts/gate-core.mjs:141:Regex#3` - `.github/skills/pull-work/scripts/gate-core.mjs:141` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:2:Regex` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:2` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:2:Regex#5` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:2` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:11:Regex` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:11:Regex#6` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:11:Regex#2` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:11:Regex#3` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:11:Regex#4` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#3` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:11:Regex#5` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#14` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#2` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#5` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#4` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#7` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#6` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#8` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#10` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#13` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#11` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13:Regex` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#12` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#9` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13:Regex#7` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13:Regex#3` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13:Regex#2` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13:Regex#5` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13:Regex#8` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13:Regex#6` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13:Regex#9` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13:Regex#4` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:14:Regex` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:14` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:14:Regex#6` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:14` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:14:Regex#5` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:14` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:14:Regex#2` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:14` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:14:Regex#4` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:14` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:14:Regex#3` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:14` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:85:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:85` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:84:MethodExpression` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:84` MethodExpression (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:134:Regex` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:134` Regex (survived)
+  - `.github/skills/pull-work/scripts/mutation-round-core.mjs:27:Regex#3` - `.github/skills/pull-work/scripts/mutation-round-core.mjs:27` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit-core.mjs:96:EqualityOperator#2` - `.github/skills/pull-work/scripts/oracle-edit-core.mjs:96` EqualityOperator (survived)
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#5` - `.github/skills/pull-work/scripts/review-scope-core.mjs:30` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#7` - `.github/skills/pull-work/scripts/review-scope-core.mjs:30` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:34:Regex#2` - `.github/skills/pull-work/scripts/review-scope-core.mjs:34` Regex (survived)
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex` - without `^`, position 0 is still tried first and accepts anything a later position would
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression#4` - argv of length 0 or 1 still throws UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ConditionalExpression` - the pushed `undefined` still ends in UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:EqualityOperator#2` - differs only on a missing value, which ends in the same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ArithmeticOperator` - `i - 1 >= argv.length` is never true, so the result is the same
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:CallExpression` - same missing-value path, same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:ConditionalExpression` - a `-` argument kept as a positional never passes the slug or `into` checks
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:MethodExpression` - arguments starting or ending with `-` are invalid under both forms
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:ConditionalExpression#4` - a bare `into` gives the part `''`, which fails the slug check
+  - `.github/skills/pull-work/scripts/gate-core.mjs:87:ArrowFunction` - the `isDir` result is only tested for truthiness
+  - `.github/skills/pull-work/scripts/gate-core.mjs:141:Regex#3` - greedy `.*` with the `s` flag reaches the end without `$`
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:85:ConditionalExpression#2` - the shell only puts `card` on sibling records
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:84:MethodExpression` - same reason; other records' keys end in `undefined` and match no fix Card
+  - `.github/skills/pull-work/scripts/mutation-round-core.mjs:27:Regex#3` - greedy `.*` with the `s` flag reaches the end without `$`
+  - `.github/skills/pull-work/scripts/oracle-edit-core.mjs:96:EqualityOperator#2` - equal paths take the earlier `===` branch
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#5` - the extra leading whitespace is discarded by code-span reading or `trim`
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#7` - greedy `.+` with the `s` flag reaches the end without `$`
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:34:Regex#2` - element 0 of a trimmed item is the same either way
+- **Verdict:** reject
+- **Claims:**
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral` - any line holding `<slug>-spec.md` or `.workflow/plans/<slug>` also holds the non-empty slug, so dropping this needle changes no result
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral#2` - same as above, the slug needle already covers this one
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex` - without `^`, exec still tries position 0 first, where the dotall `.+?` covers any prefix, and the item is trimmed
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression#4` - an argv shorter than 2 still throws the same UsageError, either on the `plan` check or for having no positionals
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ConditionalExpression` - a missing override value pushes `undefined`, which still ends in the same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:EqualityOperator#2` - `>` differs only for a missing value, which still ends in the same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ArithmeticOperator` - `i - 1 >= argv.length` is never true, and a missing value still ends in the same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:CallExpression` - without this throw, the pushed `undefined` still ends in the same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:ConditionalExpression` - an unknown `-` argument kept as a positional can never be a valid slug, `into`, or target, so the same UsageError follows
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:MethodExpression` - arguments starting or ending with `-` are never valid positionals, so both forms end in the same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:ConditionalExpression#4` - `into` with no targets gives the part `''`, which fails the slug check with the same UsageError
+  - `.github/skills/pull-work/scripts/gate-core.mjs:87:ArrowFunction` - the default `isDir` result is only tested for truthiness, and `undefined` is falsy like `false`
+  - `.github/skills/pull-work/scripts/gate-core.mjs:141:Regex#3` - with the `s` flag, the greedy `.*` already runs to the end without `$`
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:85:ConditionalExpression#2` - only sibling records carry `card`, so other records build a key that matches no fix Card
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:84:MethodExpression` - same as above, removing the filter adds only keys that match no fix Card
+  - `.github/skills/pull-work/scripts/mutation-round-core.mjs:27:Regex#3` - with the `s` flag, the greedy `.*` already runs to the end without `$`
+  - `.github/skills/pull-work/scripts/oracle-edit-core.mjs:96:EqualityOperator#2` - equal paths are handled by the earlier `===` branch, so `<=` behaves like `<`
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#5` - extra whitespace only moves into the capture, where code-span reading and `trim` discard it
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#7` - with the `s` flag, the greedy `.+` already runs to the end without `$`
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:34:Regex#2` - the item is trimmed first, so element 0 is the same whether splitting on `\s` or `\s+`
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap "tests/unit/**/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/gate-core.mjs:87:ArrowFunction`, `.github/skills/pull-work/scripts/gate-core.mjs:141:Regex#3`, `.github/skills/pull-work/scripts/landing-audit-core.mjs:84:MethodExpression`, `.github/skills/pull-work/scripts/landing-audit-core.mjs:85:ConditionalExpression#2`, `.github/skills/pull-work/scripts/mutation-round-core.mjs:27:Regex#3`, `.github/skills/pull-work/scripts/oracle-edit-core.mjs:96:EqualityOperator#2`, `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#7`, `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#5`, `.github/skills/pull-work/scripts/review-scope-core.mjs:34:Regex#2`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral#2`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression#4`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:EqualityOperator#2`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:CallExpression`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ArithmeticOperator`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ConditionalExpression`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:ConditionalExpression`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:MethodExpression`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:ConditionalExpression#4`
+- **Rerun summary:** Mutation: stryker-node-esm - 6 files, 1160 killed, 20 survived, 0 no coverage, score 98.3%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 1 failed - reviewer rejected: Rejected: `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral` - input `namesProduct('x-spec.md', '')`: original `true`, mutant `false`; Rejected: `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral#2` - input `namesProduct('.workflow/plans/', '')`: original `true`, mutant `false`; Critique: tests/unit/blast-radius.test.mjs:34 - pins parsing `->` with no surrounding space; the spec writes `<row> -> drop` and does not require this; Critique: tests/unit/blast-radius.test.mjs:35 - pins extra spacing and an uppercase `KEEP`; the spec requires neither; Critique: tests/unit/blast-radius.test.mjs:36 - pins extra spacing between `move` and the target; the spec does not require it; Critique: tests/unit/blast-radius.test.mjs:139 - pins that `### R1-Tight` parses as a requirement; `SPEC-FORMAT.md` writes `### R1 - <title>`, and `plan-check.mjs:43` does not accept the tight form; Critique: tests/unit/blast-radius.test.mjs:140 - pins extra spacing around the heading dash and trailing spaces; the spec does not require it
+
+## S11 - Kill P31 mutation survivors, round 2
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 2 of 3
+- **Round base:** `512737b359dbdb332495ce5e19d57ab53549a69a`
+- **Targets:**
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32` StringLiteral (survived)
+- **Critique:**
+  - Rejected: `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral` - input `namesProduct('x-spec.md', '')`: original `true`, mutant `false`
+  - Rejected: `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral#2` - input `namesProduct('.workflow/plans/', '')`: original `true`, mutant `false`
+  - Critique: tests/unit/blast-radius.test.mjs:34 - pins parsing `->` with no surrounding space; the spec writes `<row> -> drop` and does not require this
+  - Critique: tests/unit/blast-radius.test.mjs:35 - pins extra spacing and an uppercase `KEEP`; the spec requires neither
+  - Critique: tests/unit/blast-radius.test.mjs:36 - pins extra spacing between `move` and the target; the spec does not require it
+  - Critique: tests/unit/blast-radius.test.mjs:139 - pins that `### R1-Tight` parses as a requirement; `SPEC-FORMAT.md` writes `### R1 - <title>`, and `plan-check.mjs:43` does not accept the tight form
+  - Critique: tests/unit/blast-radius.test.mjs:140 - pins extra spacing around the heading dash and trailing spaces; the spec does not require it
+- **Confirmed equivalents:** none
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap "tests/unit/**/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/gate-core.mjs:87:ArrowFunction`, `.github/skills/pull-work/scripts/gate-core.mjs:141:Regex#3`, `.github/skills/pull-work/scripts/landing-audit-core.mjs:84:MethodExpression`, `.github/skills/pull-work/scripts/landing-audit-core.mjs:85:ConditionalExpression#2`, `.github/skills/pull-work/scripts/mutation-round-core.mjs:27:Regex#3`, `.github/skills/pull-work/scripts/oracle-edit-core.mjs:96:EqualityOperator#2`, `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#5`, `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#7`, `.github/skills/pull-work/scripts/review-scope-core.mjs:34:Regex#2`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex#15`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex#7`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex#5`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex#9`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression#4`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:EqualityOperator#2`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ConditionalExpression`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:CallExpression`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ArithmeticOperator`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:ConditionalExpression`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:MethodExpression`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:ConditionalExpression#4`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:106:Regex#6`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:106:Regex#11`
+- **Rerun summary:** Mutation: stryker-node-esm - 6 files, 1156 killed, 24 survived, 0 no coverage, score 98.0%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 2 failed - survivors remain: .github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex#15, .github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex#7, .github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex#5, .github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex#9, .github/skills/retire-product/scripts/blast-radius-core.mjs:106:Regex#6, .github/skills/retire-product/scripts/blast-radius-core.mjs:106:Regex#11
+
+## S12 - Kill P31 mutation survivors, round 3
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 3 of 3
+- **Round base:** `c998e2c3428de2d29be2667d11ad8720eceefc04`
+- **Targets:**
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex#15` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex#7` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex#5` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex#9` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:106:Regex#6` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:106` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:106:Regex#11` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:106` Regex (survived)
+- **Critique:** none
+- **Confirmed equivalents:** none
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap "tests/unit/**/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Outcome:** round 3 failed - engineer stopped: the 6 targets need input spacing the spec does not require, which the reviewer rejected in round 1
+
+## S13 - Blast-radius tolerates spacing in row-change answers and requirement headings
+
+- **Kind:** verify
+- **Goal:** `blast-radius.mjs plan` reads a row-change answer with missing or extra spaces around `->` or after `move`, and a `### R<n> - <title>` heading with missing or extra spaces around `-` or trailing spaces, like the single-spaced form, and prints normalized `R<n> - <title>` rows (R141 spacing tolerance).
+- **Depends on:** none
+- **Tier:** junior - nothing to implement; `parseOverrideExpr` and `parseRequirements` in `blast-radius-core.mjs` already tolerate the spacing
+- **Scenarios:**
+  - R141-33: Given outgoing `workflow-core` with suite `tests/workflow-core/p01-s01.test.mjs` and requirement `### R31 - Fold rules`, folded into `core, workflow-check`, when `blast-radius.mjs plan` runs with `--override "tests/workflow-core/p01-s01.test.mjs->drop"`, then exit 0 and stdout equals the run with `tests/workflow-core/p01-s01.test.mjs -> drop`, listing the suite under `Drop:`; likewise `  R31 ->  keep  ` equals `R31 -> keep` (row under `Keep:`) and `R31 -> move   workflow-check` equals `R31 -> move workflow-check` (row `- R31 - Fold rules -> workflow-check`).
+  - R141-34: Given an outgoing spec holding `### R31-Fold rules  ` and `### R32   -   Tag lines`, each naming a machine-read `.github/skills/` file, when `blast-radius.mjs plan glossary-alignment into workflow-core` runs, then the `Move:` rows include `- R31 - Fold rules -> workflow-core` and `- R32 - Tag lines -> workflow-core`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p31-s13.test.mjs`
+- **Files:** none
+- **Do not:** edit any file
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="R141-3[34]" ".github/tools/workflow-core/tests/acceptance/p31-s13.test.mjs"` exits 0; 2 target tests
+- **Stop and report if:** a target test fails (Revise adds a `fix` card)
+
+## S14 - Kill P31 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `1f9499b9a4d71274f5b798cc39681c51acfc8a96`
+- **Targets:**
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:7:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:7` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:37:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:37` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:39:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:39` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:45:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:45` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:46:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:46` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:51:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:51` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression#3` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:LogicalOperator#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` LogicalOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:LogicalOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` LogicalOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:BooleanLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` BooleanLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression#4` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:EqualityOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:EqualityOperator#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression#5` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:EqualityOperator#3` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:53:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:53` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:56:BooleanLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:56` BooleanLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:57:BooleanLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:57` BooleanLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:58:ArrayDeclaration` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:58` ArrayDeclaration (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:59:ArrayDeclaration` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:59` ArrayDeclaration (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:61:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:61` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:61:EqualityOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:61` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:61:EqualityOperator#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:61` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:61:UpdateOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:61` UpdateOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:61:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:61` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:63:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:63` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:63:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:63` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:63:EqualityOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:63` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:63:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:63` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:63:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:63` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:64:BooleanLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:64` BooleanLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:65:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:65` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:65:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:65` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:65:EqualityOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:65` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:65:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:65` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:65:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:65` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:66:BooleanLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:66` BooleanLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:67:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:67` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:67:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:67` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:67:EqualityOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:67` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:67:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:67` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:67:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:67` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:EqualityOperator#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:EqualityOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ArithmeticOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68` ArithmeticOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:69:UpdateOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:69` UpdateOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:70:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:70` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:70:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:70` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:70:MethodExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:70` MethodExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:70:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:70` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:70:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:70` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:71:MethodExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:71` MethodExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:71:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:71` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:MethodExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72` MethodExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:73:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:73` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:74:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:74` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:75:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:75` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:79:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:79` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:79:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:79` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:79:EqualityOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:79` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:79:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:79` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:81:BooleanLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:81` BooleanLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:81:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:81` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:81:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:81` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:81:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:81` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:83:ArrayDeclaration` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:83` ArrayDeclaration (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:84:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:84` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:84:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:84` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:84:EqualityOperator#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:84` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:84:EqualityOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:84` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:84:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:84` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:ConditionalExpression#3` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:LogicalOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85` LogicalOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:EqualityOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:ConditionalExpression#4` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:EqualityOperator#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85` EqualityOperator (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:86:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:86` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:88:MethodExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:88` MethodExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:88:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:88` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:89:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:89` StringLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:89:ArrowFunction` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:89` ArrowFunction (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:89:MethodExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:89` MethodExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:90:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:90` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:90:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:90` ConditionalExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:90:MethodExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:90` MethodExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:90:ArrowFunction` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:90` ArrowFunction (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:90:BooleanLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:90` BooleanLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:90:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:90` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:91:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:91` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:93:ArrayDeclaration` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:93` ArrayDeclaration (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:96:ArrowFunction` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:96` ArrowFunction (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:97:ObjectLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:97` ObjectLiteral (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:101:ArrayDeclaration` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:101` ArrayDeclaration (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:108:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:108` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:113:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:113` BlockStatement (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:114:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:114` CallExpression (no-coverage)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:2:Regex#5` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:2` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:2:Regex` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:2` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:4:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:4` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:2:Regex#7` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:2` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:2:Regex#4` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:2` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:18:Regex` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:18` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:14:ArrowFunction` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:14` ArrowFunction (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:14:Regex#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:14` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:13:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:13` BlockStatement (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:14:Regex` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:14` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:14:ArrayDeclaration` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:14` ArrayDeclaration (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex#13` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex#5` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex#15` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex#7` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex#9` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:37:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:37` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:38:MethodExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:38` MethodExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex#11` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:39:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:39` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:45:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:45` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:45:LogicalOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:45` LogicalOperator (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:101:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:101` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:106:Regex` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:106` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:106:Regex#11` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:106` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:106:Regex#3` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:106` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:106:Regex#6` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:106` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:112:BlockStatement` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:112` BlockStatement (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:108:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:108` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:112:Regex` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:112` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:112:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:112` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:121:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:121` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:113:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:113` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:119:ConditionalExpression#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:119` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:124:ArrayDeclaration` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:124` ArrayDeclaration (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:123:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:123` StringLiteral (survived)
+  - `.github/skills/pull-work/scripts/gate-core.mjs:87:ArrowFunction` - `.github/skills/pull-work/scripts/gate-core.mjs:87` ArrowFunction (survived)
+  - `.github/skills/pull-work/scripts/gate-core.mjs:141:Regex#3` - `.github/skills/pull-work/scripts/gate-core.mjs:141` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:2:Regex#5` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:2` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:2:Regex` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:2` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:11:Regex#2` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:11:Regex#6` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:11:Regex` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:11:Regex#3` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:11:Regex#4` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:11:Regex#5` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:11` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#14` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#7` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#5` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#3` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#2` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#4` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#6` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#9` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#12` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13:Regex` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#11` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#10` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#13` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12:Regex#8` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:12` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13:Regex#7` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13:Regex#3` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13:Regex#2` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13:Regex#8` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13:Regex#5` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13:Regex#9` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13:Regex#4` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13:Regex#6` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:13` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:14:Regex` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:14` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:14:Regex#6` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:14` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:14:Regex#2` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:14` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:14:Regex#3` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:14` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:14:Regex#5` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:14` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:14:Regex#4` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:14` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:85:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:85` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:84:MethodExpression` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:84` MethodExpression (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:134:Regex` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:134` Regex (survived)
+  - `.github/skills/pull-work/scripts/mutation-round-core.mjs:27:Regex#3` - `.github/skills/pull-work/scripts/mutation-round-core.mjs:27` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit-core.mjs:96:EqualityOperator#2` - `.github/skills/pull-work/scripts/oracle-edit-core.mjs:96` EqualityOperator (survived)
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#7` - `.github/skills/pull-work/scripts/review-scope-core.mjs:30` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#5` - `.github/skills/pull-work/scripts/review-scope-core.mjs:30` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:34:Regex#2` - `.github/skills/pull-work/scripts/review-scope-core.mjs:34` Regex (survived)
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral` - filter(Boolean) drops the empty name, and the slug element already matches any line holding the removed name (every caller checks the slug with SLUG_RE; only an invalid direct `slug=''` call would differ)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral#2` - same reason and same precondition
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex` - unanchored exec tries position 0 first and matches there whenever any match exists; a random differential probe found no difference
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression#4` - `[]` still fails the `plan` check and `['plan']` still fails for having no slug
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ConditionalExpression` - a trailing `--override` pushes undefined, which parseOverrideExpr rejects with the same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:EqualityOperator#2` - differs only for a trailing `--override`, which ends in the same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ArithmeticOperator` - `i - 1` never reaches the length, with the same result as for the other trailing `--override` claims
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:CallExpression` - the later parse of undefined throws the same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:ConditionalExpression` - a dash argument kept as a positional fails the slug, `into`, or target check
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:MethodExpression` - arguments starting or ending with `-` end in UsageError under either check
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:ConditionalExpression#4` - a bare `into` yields an empty target, which fails SLUG_RE
+  - `.github/skills/pull-work/scripts/gate-core.mjs:87:ArrowFunction` - the isDir result is used only for truthiness
+  - `.github/skills/pull-work/scripts/gate-core.mjs:141:Regex#3` - with the `s` flag, greedy `(.*)` always reaches the end
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:84:MethodExpression` - landing-audit.mjs gives `card` only to sibling records, so other records never match a fix key
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:85:ConditionalExpression#2` - same reason and same precondition
+  - `.github/skills/pull-work/scripts/mutation-round-core.mjs:27:Regex#3` - with the `s` flag, greedy `(.*)` always reaches the end
+  - `.github/skills/pull-work/scripts/oracle-edit-core.mjs:96:EqualityOperator#2` - the comparison runs only when the paths differ
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#7` - with the `s` flag, greedy `(.+)` always reaches the end
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#5` - extra leading whitespace in the capture does not affect code-span reading and is removed by trim
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:34:Regex#2` - the first piece of a trimmed string is the same with `\s` and `\s+`
+- **Verdict:** reject
+- **Claims:**
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral` - the empty name is removed by filter(Boolean), and any line holding `<slug>-spec.md` already holds the slug, which is never empty
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral#2` - the empty name is removed by filter(Boolean), and any line holding the plan folder path already holds the slug
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex` - without `^`, exec still matches first at position 0 with the same groups whenever any match exists
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression#4` - without the length check, `['plan']` still throws UsageError for having no slug, and an empty argv fails the `plan` check
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ConditionalExpression` - a trailing `--override` then pushes undefined, which parseOverrideExpr rejects with the same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:EqualityOperator#2` - `>` differs only for a trailing `--override`, which still ends in the same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ArithmeticOperator` - `i - 1` never reaches the length, so a trailing `--override` still ends in the same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:CallExpression` - removing this throw leaves the later UsageError from parsing the undefined override
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:ConditionalExpression` - a dash argument kept as a positional can never be a valid slug, `into` or target, so UsageError is still thrown
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:MethodExpression` - any argument starting or ending with `-` ends in UsageError under either check, and other positionals are unaffected
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:ConditionalExpression#4` - `into` with no target joins to an empty string, which fails the slug check with the same UsageError
+  - `.github/skills/pull-work/scripts/gate-core.mjs:87:ArrowFunction` - the isDir result is used only for truthiness, and undefined and false are both falsy
+  - `.github/skills/pull-work/scripts/gate-core.mjs:141:Regex#3` - with the `s` flag a greedy `(.*)` always reaches the end, so `$` adds nothing
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:84:MethodExpression` - only sibling records have a `card`, so other records build a key ending in `undefined` that is never a fix Card
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:85:ConditionalExpression#2` - same reason: a non-sibling record's key is never in fixKeys
+  - `.github/skills/pull-work/scripts/mutation-round-core.mjs:27:Regex#3` - with the `s` flag a greedy `(.*)` always reaches the end, so `$` adds nothing
+  - `.github/skills/pull-work/scripts/oracle-edit-core.mjs:96:EqualityOperator#2` - this comparison runs only when the two paths differ, so `<` and `<=` agree
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#7` - with the `s` flag a greedy `(.+)` always reaches the end, so `$` adds nothing
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#5` - the extra leading whitespace that `\s` leaves in the capture is ignored by both code-span reading and trim
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:34:Regex#2` - only the first piece of a trimmed item is used, and it is the same when splitting on `\s` or `\s+`
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap "tests/unit/**/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/gate-core.mjs:87:ArrowFunction`, `.github/skills/pull-work/scripts/gate-core.mjs:141:Regex#3`, `.github/skills/pull-work/scripts/landing-audit-core.mjs:84:MethodExpression`, `.github/skills/pull-work/scripts/landing-audit-core.mjs:85:ConditionalExpression#2`, `.github/skills/pull-work/scripts/mutation-round-core.mjs:27:Regex#3`, `.github/skills/pull-work/scripts/oracle-edit-core.mjs:96:EqualityOperator#2`, `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#7`, `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#5`, `.github/skills/pull-work/scripts/review-scope-core.mjs:34:Regex#2`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral#2`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression#4`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ConditionalExpression`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:CallExpression`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ArithmeticOperator`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:EqualityOperator#2`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:ConditionalExpression`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:MethodExpression`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:ConditionalExpression#4`
+- **Rerun summary:** Mutation: stryker-node-esm - 6 files, 1160 killed, 20 survived, 0 no coverage, score 98.3%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 1 failed - reviewer rejected: tests/unit/blast-radius.test.mjs:101 - `DROP` pins case-insensitive row-change answers, which R141 does not require (its Spacing tolerance covers whitespace only), so a case-sensitive parser would meet the spec and fail here. Use `drop`, and remove "any case of the action" from the test name on line 98.; tests/unit/blast-radius.test.mjs:142 - with the argv on line 139, this pins acceptance of a space before a comma (`tally-2 ,ledger`) and merging of a repeated target. R141 gives only `<target>[, <target>...]` and requires neither. Use `'into', 'ledger,', 'tally-2'`, which still needs the trim.
+
+## S15 - Kill P31 mutation survivors, round 2
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 2 of 3
+- **Round base:** `3a7d3c15ca96e49852f06e7f6521feef1ea450de`
+- **Targets:** none
+- **Critique:**
+  - tests/unit/blast-radius.test.mjs:101 - `DROP` pins case-insensitive row-change answers, which R141 does not require (its Spacing tolerance covers whitespace only), so a case-sensitive parser would meet the spec and fail here. Use `drop`, and remove "any case of the action" from the test name on line 98.
+  - tests/unit/blast-radius.test.mjs:142 - with the argv on line 139, this pins acceptance of a space before a comma (`tally-2 ,ledger`) and merging of a repeated target. R141 gives only `<target>[, <target>...]` and requires neither. Use `'into', 'ledger,', 'tally-2'`, which still needs the trim.
+- **Confirmed equivalents:** none
+- **Verdict:** approve
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap "tests/unit/**/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/gate-core.mjs:87:ArrowFunction`, `.github/skills/pull-work/scripts/gate-core.mjs:141:Regex#3`, `.github/skills/pull-work/scripts/landing-audit-core.mjs:84:MethodExpression`, `.github/skills/pull-work/scripts/landing-audit-core.mjs:85:ConditionalExpression#2`, `.github/skills/pull-work/scripts/mutation-round-core.mjs:27:Regex#3`, `.github/skills/pull-work/scripts/oracle-edit-core.mjs:96:EqualityOperator#2`, `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#5`, `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#7`, `.github/skills/pull-work/scripts/review-scope-core.mjs:34:Regex#2`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral#2`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression#4`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ArithmeticOperator`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ConditionalExpression`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:EqualityOperator#2`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:CallExpression`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:ConditionalExpression`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:MethodExpression`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:ConditionalExpression#4`
+- **Rerun summary:** Mutation: stryker-node-esm - 6 files, 1160 killed, 20 survived, 0 no coverage, score 98.3%
+- **Rerun log:** `reports/mutation/stryker.log`
+
+## S16 - Review round 1 fix: apply rejects an override that the plan accepts
+
+- **Kind:** fix
+- **Goal:** `retire-apply.mjs apply` reads an `--override` value holding U+2028, U+2029, or a lone CR as `blast-radius.mjs plan` does.
+- **Depends on:** S19
+- **Tier:** junior
+- **Restores:** review - `retire-apply.mjs` keeps its own copy of `parseOverrideExpr` without the `s` flag, so apply rejects with `UsageError` an approved override that `blast-radius.mjs plan` accepts (R141-31, R142)
+- **Pre-fix:** b41353b13d281539f52e603c356e2b7d353bde18
+- **Files:** edit `.github/skills/retire-product/scripts/retire-apply.mjs`
+- **Decisions:** in `parseOverrideExpr`, the pattern `/^\s*(.+?)\s*->\s*(drop|keep|move\s+(\S+))\s*$/i` gets the flag `s`, matching `blast-radius-core.mjs`. No other line changes.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-core/tests/**/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S17 - Review round 1 fix: a Card split at a heading that follows a separator
+
+- **Kind:** fix
+- **Goal:** The locked-test guard and the Review scope script start a Card only at a `## ` that begins the file or follows a newline.
+- **Depends on:** S20
+- **Tier:** junior
+- **Restores:** review - two `m`-flag `## ` splits also split after U+2028, U+2029, or a lone CR, so the guard reads another Card's `Acceptance tests` (R147) and `review-scope.mjs` reports a code Phase as not a code Phase (R122)
+- **Pre-fix:** b41353b13d281539f52e603c356e2b7d353bde18
+- **Files:** edit `.github/hooks/scripts/guard-locked-tests.mjs`; edit `.github/skills/pull-work/scripts/review-scope-core.mjs`
+- **Decisions:** in `guard-locked-tests.mjs` (`repairPaths`), `/^(?=## S\d+ )/m` becomes `/(?<![^\n])(?=## S\d+ )/`; in `review-scope-core.mjs` (`codePhase`), `/^(?=## )/m` becomes `/(?<![^\n])(?=## )/`. No other line changes.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-core/tests/**/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S18 - Review round 1 fix: traceability skips a TAP result line holding a separator
+
+- **Kind:** fix
+- **Goal:** Both `trace.mjs` TAP readers read a result line whose title holds U+2028 or U+2029, so a failing test is reported and a passing tagged test is counted.
+- **Depends on:** S21
+- **Tier:** junior
+- **Restores:** review - the TAP result pattern in both `trace.mjs` files lacks the `s` flag, so a failing test with such a title is skipped and trace exits 0 (R14)
+- **Pre-fix:** b41353b13d281539f52e603c356e2b7d353bde18
+- **Files:** edit `.github/tools/workflow-core/scripts/trace.mjs`; edit `.github/tools/workflow-check/scripts/trace.mjs`
+- **Decisions:** in both files, the pattern `/^\s*(not ok|ok) \d+ - (.*)$/` gets the flag `s`. No other line changes.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-core/tests/**/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S19 - Regression cases for S16
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Goal:** Prove this finding with a failing test: `retire-apply.mjs` rejects an approved override that the plan accepts. Failing input: an approved fold whose plan run with `--override "tests/calc/a<U+2028>b.test.mjs -> drop"` exits 0, while `retire-apply.mjs apply calc` with the same `--override` exits 2 with the usage text instead of committing the retirement with that suite dropped.
+- **Depends on:** none
+- **Tier:** main - test-author writes the cases through Fixture Repair
+- **Adds:** R142-26
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p31-s19.test.mjs`
+- **Verdict:** approve
+- **Files:** none
+- **Do not:** change any existing line in any test; write U+2028 as a JavaScript escape, never as a raw character
+
+## S20 - Regression cases for S17
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Goal:** Prove this finding with failing tests: a Card split starts a Card at a `## ` that follows a separator. Failing input for R147-24: the plan says `- Next: fixture repair S02`; the `Goal` line of Card S01 holds `text<U+2028>## S02 - fake`, followed by the S01 `Acceptance tests` path `tests/a.test.mjs`; the real Card S02 lists `tests/b.test.mjs`; both files are locked; the guard must allow an Edit of `tests/b.test.mjs` and deny an Edit of `tests/a.test.mjs`, and does the reverse today. Failing input for R122-13: a completed `build` Card whose `Goal` line holds `<U+2028>## S02 - fake` before its `Files` line names 3 changed product files; `review-scope.mjs sweep calc P04` must print 3 `file:` lines and `Review scope: main...HEAD (3 files)`, and reports "not a code Phase" today.
+- **Depends on:** none
+- **Tier:** main - test-author writes the cases through Fixture Repair
+- **Adds:** R147-24, R122-13
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p31-s20.test.mjs`
+- **Verdict:** approve
+- **Files:** none
+- **Do not:** change any existing line in any test; write U+2028 as a JavaScript escape, never as a raw character
+
+## S21 - Regression cases for S18
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Goal:** Prove this finding with failing tests: traceability skips a TAP result line holding a separator. Failing input for R14-12: TAP holding `ok 1 - [R1-01] passes` and `not ok 2 - totals<U+2028>rows`; `.github/tools/workflow-core/scripts/trace.mjs --tap <file> R1-01` must exit 1 and name the unlisted failing test, and exits 0 today. Failing input for R14-13: a temp copy of `.github/tools/workflow-check/scripts/trace.mjs` next to `tests/acceptance/x.test.mjs`, which holds a passing `[R1-01] passes` and a failing `totals<U+2028>rows`; `trace.mjs R1-01` must exit 1, and exits 0 today.
+- **Depends on:** none
+- **Tier:** main - test-author writes the cases through Fixture Repair
+- **Adds:** R14-12, R14-13
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p31-s21.test.mjs`
+- **Verdict:** approve
+- **Files:** none
+- **Do not:** change any existing line in any test; write U+2028 as a JavaScript escape, never as a raw character
+
+## S22 - Kill P31 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `d2c0c883e55d8392704795f6e49479f1ffea4768`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/gate-core.mjs:87:ArrowFunction` - `.github/skills/pull-work/scripts/gate-core.mjs:87` ArrowFunction (survived)
+  - `.github/skills/pull-work/scripts/gate-core.mjs:141:Regex#3` - `.github/skills/pull-work/scripts/gate-core.mjs:141` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:84:MethodExpression` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:84` MethodExpression (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:85:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:85` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/mutation-round-core.mjs:27:Regex#3` - `.github/skills/pull-work/scripts/mutation-round-core.mjs:27` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit-core.mjs:96:EqualityOperator#2` - `.github/skills/pull-work/scripts/oracle-edit-core.mjs:96` EqualityOperator (survived)
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#7` - `.github/skills/pull-work/scripts/review-scope-core.mjs:30` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#5` - `.github/skills/pull-work/scripts/review-scope-core.mjs:30` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:34:Regex#2` - `.github/skills/pull-work/scripts/review-scope-core.mjs:34` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression#4` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:EqualityOperator#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68` EqualityOperator (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ArithmeticOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68` ArithmeticOperator (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68` CallExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:MethodExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72` MethodExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:ConditionalExpression#4` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85` ConditionalExpression (survived)
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral` - filter(Boolean) drops the empty name, and the slug element already matches any line holding the removed name (every caller checks the slug with SLUG_RE; only an invalid direct `slug=''` call would differ)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral#2` - same reason and same precondition
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex` - unanchored exec tries position 0 first and matches there whenever any match exists; a random differential probe found no difference
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression#4` - `[]` still fails the `plan` check and `['plan']` still fails for having no slug
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ConditionalExpression` - a trailing `--override` pushes undefined, which parseOverrideExpr rejects with the same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:EqualityOperator#2` - differs only for a trailing `--override`, which ends in the same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ArithmeticOperator` - `i - 1` never reaches the length, with the same result as for the other trailing `--override` claims
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:CallExpression` - the later parse of undefined throws the same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:ConditionalExpression` - a dash argument kept as a positional fails the slug, `into`, or target check
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:MethodExpression` - arguments starting or ending with `-` end in UsageError under either check
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:ConditionalExpression#4` - a bare `into` yields an empty target, which fails SLUG_RE
+  - `.github/skills/pull-work/scripts/gate-core.mjs:87:ArrowFunction` - the isDir result is used only for truthiness
+  - `.github/skills/pull-work/scripts/gate-core.mjs:141:Regex#3` - with the `s` flag, greedy `(.*)` always reaches the end
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:84:MethodExpression` - landing-audit.mjs gives `card` only to sibling records, so other records never match a fix key
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:85:ConditionalExpression#2` - same reason and same precondition
+  - `.github/skills/pull-work/scripts/mutation-round-core.mjs:27:Regex#3` - with the `s` flag, greedy `(.*)` always reaches the end
+  - `.github/skills/pull-work/scripts/oracle-edit-core.mjs:96:EqualityOperator#2` - the comparison runs only when the paths differ
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#7` - with the `s` flag, greedy `(.+)` always reaches the end
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#5` - extra leading whitespace in the capture does not affect code-span reading and is removed by trim
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:34:Regex#2` - the first piece of a trimmed string is the same with `\s` and `\s+`
+- **Verdict:** approve
+- **Claims:**
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral` - the empty name is removed by filter(Boolean), and any line holding `<slug>-spec.md` already holds the slug, which is never empty
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral#2` - the empty name is removed by filter(Boolean), and any line holding the plan folder path already holds the slug
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex` - without `^`, exec still matches first at position 0 with the same groups whenever any match exists
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression#4` - without the length check, `['plan']` still throws UsageError for having no slug, and an empty argv fails the `plan` check
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ConditionalExpression` - a trailing `--override` then pushes undefined, which parseOverrideExpr rejects with the same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:EqualityOperator#2` - `>` differs only for a trailing `--override`, which still ends in the same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ArithmeticOperator` - `i - 1` never reaches the length, so a trailing `--override` still ends in the same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:CallExpression` - removing this throw leaves the later UsageError from parsing the undefined override
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:ConditionalExpression` - a dash argument kept as a positional can never be a valid slug, `into` or target, so UsageError is still thrown
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:MethodExpression` - any argument starting or ending with `-` ends in UsageError under either check, and other positionals are unaffected
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:ConditionalExpression#4` - `into` with no target joins to an empty string, which fails the slug check with the same UsageError
+  - `.github/skills/pull-work/scripts/gate-core.mjs:87:ArrowFunction` - the isDir result is used only for truthiness, and undefined and false are both falsy
+  - `.github/skills/pull-work/scripts/gate-core.mjs:141:Regex#3` - with the `s` flag a greedy `(.*)` always reaches the end, so `$` adds nothing
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:84:MethodExpression` - only sibling records have a `card`, so other records build a key ending in `undefined` that is never a fix Card
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:85:ConditionalExpression#2` - same reason: a non-sibling record's key is never in fixKeys
+  - `.github/skills/pull-work/scripts/mutation-round-core.mjs:27:Regex#3` - with the `s` flag a greedy `(.*)` always reaches the end, so `$` adds nothing
+  - `.github/skills/pull-work/scripts/oracle-edit-core.mjs:96:EqualityOperator#2` - this comparison runs only when the two paths differ, so `<` and `<=` agree
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#7` - with the `s` flag a greedy `(.+)` always reaches the end, so `$` adds nothing
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#5` - the extra leading whitespace that `\s` leaves in the capture is ignored by both code-span reading and trim
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:34:Regex#2` - only the first piece of a trimmed item is used, and it is the same when splitting on `\s` or `\s+`
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap "tests/unit/**/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/gate-core.mjs:87:ArrowFunction`, `.github/skills/pull-work/scripts/gate-core.mjs:141:Regex#3`, `.github/skills/pull-work/scripts/landing-audit-core.mjs:84:MethodExpression`, `.github/skills/pull-work/scripts/landing-audit-core.mjs:85:ConditionalExpression#2`, `.github/skills/pull-work/scripts/mutation-round-core.mjs:27:Regex#3`, `.github/skills/pull-work/scripts/oracle-edit-core.mjs:96:EqualityOperator#2`, `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#7`, `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#5`, `.github/skills/pull-work/scripts/review-scope-core.mjs:34:Regex#2`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral#2`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression#4`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ConditionalExpression`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ArithmeticOperator`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:CallExpression`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:EqualityOperator#2`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:MethodExpression`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:ConditionalExpression`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:ConditionalExpression#4`
+- **Rerun summary:** Mutation: stryker-node-esm - 6 files, 1161 killed, 20 survived, 0 no coverage, score 98.3%
+- **Rerun log:** `reports/mutation/stryker.log`
+
+## S23 - Review round 2 fix: a Known Failures entry holding a separator is not read
+
+- **Kind:** fix
+- **Goal:** `.github/tools/workflow-core/scripts/trace.mjs` reads a Known Failures entry whose title holds U+2028, U+2029, or a lone CR, so a failing test listed with a later owner is excluded.
+- **Depends on:** S24
+- **Tier:** junior
+- **Restores:** review - the Known Failures entry pattern lacks the `s` flag that the TAP result pattern got in S18, so the now-visible failing test is reported as unlisted and `--skip-pattern` omits its title (R14)
+- **Pre-fix:** 954461481e640bfd4867317389fad41b4b1eb8c5
+- **Files:** edit `.github/tools/workflow-core/scripts/trace.mjs`
+- **Decisions:** the Known Failures entry pattern ``/^\s+- `(.+)` - owner (P\d+)\s*$/`` gets the flag `s`, matching the TAP result pattern in the same file. No other line changes.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`
+- **Done when:** `node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" ".github/tools/workflow-core/tests/**/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S24 - Regression cases for S23
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Goal:** Prove this finding with failing tests: the Known Failures entry holding a separator is not read. The phase file holds `# P02 - x`, `- **Known failures:**`, and the entry line ``  - `totals<U+2028>rows` - owner P04``. Failing input for R14-14: TAP holding a passing line for the tagged test of requirement 1 scenario 01 and `not ok 2 - totals<U+2028>rows`; `trace.mjs --tap <tap> --phase-file <phase> <that scenario ID>` must exit 0, and exits 1 today printing `unlisted failing test`. Failing input for R14-15: the same phase file; `trace.mjs --phase-file <phase> --skip-pattern` must print `^totals<U+2028>rows$`, and prints nothing today.
+- **Depends on:** none
+- **Tier:** main - test-author writes the cases through Fixture Repair
+- **Adds:** R14-14, R14-15
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p31-s24.test.mjs`
+- **Verdict:** approve
+- **Files:** none
+- **Do not:** change any existing line in any test; write U+2028 as a JavaScript escape, never as a raw character
+
+## S25 - Kill P31 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `f109cd05b07e2ff1f68236286b47309064b3cd1e`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/gate-core.mjs:87:ArrowFunction` - `.github/skills/pull-work/scripts/gate-core.mjs:87` ArrowFunction (survived)
+  - `.github/skills/pull-work/scripts/gate-core.mjs:141:Regex#3` - `.github/skills/pull-work/scripts/gate-core.mjs:141` Regex (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:84:MethodExpression` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:84` MethodExpression (survived)
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:85:ConditionalExpression#2` - `.github/skills/pull-work/scripts/landing-audit-core.mjs:85` ConditionalExpression (survived)
+  - `.github/skills/pull-work/scripts/mutation-round-core.mjs:27:Regex#3` - `.github/skills/pull-work/scripts/mutation-round-core.mjs:27` Regex (survived)
+  - `.github/skills/pull-work/scripts/oracle-edit-core.mjs:96:EqualityOperator#2` - `.github/skills/pull-work/scripts/oracle-edit-core.mjs:96` EqualityOperator (survived)
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#7` - `.github/skills/pull-work/scripts/review-scope-core.mjs:30` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#5` - `.github/skills/pull-work/scripts/review-scope-core.mjs:30` Regex (survived)
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:34:Regex#2` - `.github/skills/pull-work/scripts/review-scope-core.mjs:34` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32` StringLiteral (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36` Regex (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression#4` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:EqualityOperator#2` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68` EqualityOperator (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ArithmeticOperator` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68` ArithmeticOperator (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:CallExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68` CallExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:MethodExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72` MethodExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:ConditionalExpression` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72` ConditionalExpression (survived)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:ConditionalExpression#4` - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85` ConditionalExpression (survived)
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral` - filter(Boolean) drops the empty name, and the slug element already matches any line holding the removed name (every caller checks the slug with SLUG_RE; only an invalid direct `slug=''` call would differ)
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral#2` - same reason and same precondition
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex` - unanchored exec tries position 0 first and matches there whenever any match exists; a random differential probe found no difference
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression#4` - `[]` still fails the `plan` check and `['plan']` still fails for having no slug
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ConditionalExpression` - a trailing `--override` pushes undefined, which parseOverrideExpr rejects with the same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:EqualityOperator#2` - differs only for a trailing `--override`, which ends in the same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ArithmeticOperator` - `i - 1` never reaches the length, with the same result as for the other trailing `--override` claims
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:CallExpression` - the later parse of undefined throws the same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:ConditionalExpression` - a dash argument kept as a positional fails the slug, `into`, or target check
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:MethodExpression` - arguments starting or ending with `-` end in UsageError under either check
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:ConditionalExpression#4` - a bare `into` yields an empty target, which fails SLUG_RE
+  - `.github/skills/pull-work/scripts/gate-core.mjs:87:ArrowFunction` - the isDir result is used only for truthiness
+  - `.github/skills/pull-work/scripts/gate-core.mjs:141:Regex#3` - with the `s` flag, greedy `(.*)` always reaches the end
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:84:MethodExpression` - landing-audit.mjs gives `card` only to sibling records, so other records never match a fix key
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:85:ConditionalExpression#2` - same reason and same precondition
+  - `.github/skills/pull-work/scripts/mutation-round-core.mjs:27:Regex#3` - with the `s` flag, greedy `(.*)` always reaches the end
+  - `.github/skills/pull-work/scripts/oracle-edit-core.mjs:96:EqualityOperator#2` - the comparison runs only when the paths differ
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#7` - with the `s` flag, greedy `(.+)` always reaches the end
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#5` - extra leading whitespace in the capture does not affect code-span reading and is removed by trim
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:34:Regex#2` - the first piece of a trimmed string is the same with `\s` and `\s+`
+- **Verdict:** approve
+- **Claims:**
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral` - the empty name is removed by filter(Boolean), and any line holding `<slug>-spec.md` already holds the slug, which is never empty
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral#2` - the empty name is removed by filter(Boolean), and any line holding the plan folder path already holds the slug
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex` - without `^`, exec still matches first at position 0 with the same groups whenever any match exists
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression#4` - without the length check, `['plan']` still throws UsageError for having no slug, and an empty argv fails the `plan` check
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ConditionalExpression` - a trailing `--override` then pushes undefined, which parseOverrideExpr rejects with the same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:EqualityOperator#2` - `>` differs only for a trailing `--override`, which still ends in the same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ArithmeticOperator` - `i - 1` never reaches the length, so a trailing `--override` still ends in the same UsageError
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:CallExpression` - removing this throw leaves the later UsageError from parsing the undefined override
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:ConditionalExpression` - a dash argument kept as a positional can never be a valid slug, `into` or target, so UsageError is still thrown
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:MethodExpression` - any argument starting or ending with `-` ends in UsageError under either check, and other positionals are unaffected
+  - `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:ConditionalExpression#4` - `into` with no target joins to an empty string, which fails the slug check with the same UsageError
+  - `.github/skills/pull-work/scripts/gate-core.mjs:87:ArrowFunction` - the isDir result is used only for truthiness, and undefined and false are both falsy
+  - `.github/skills/pull-work/scripts/gate-core.mjs:141:Regex#3` - with the `s` flag a greedy `(.*)` always reaches the end, so `$` adds nothing
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:84:MethodExpression` - only sibling records have a `card`, so other records build a key ending in `undefined` that is never a fix Card
+  - `.github/skills/pull-work/scripts/landing-audit-core.mjs:85:ConditionalExpression#2` - same reason: a non-sibling record's key is never in fixKeys
+  - `.github/skills/pull-work/scripts/mutation-round-core.mjs:27:Regex#3` - with the `s` flag a greedy `(.*)` always reaches the end, so `$` adds nothing
+  - `.github/skills/pull-work/scripts/oracle-edit-core.mjs:96:EqualityOperator#2` - this comparison runs only when the two paths differ, so `<` and `<=` agree
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#7` - with the `s` flag a greedy `(.+)` always reaches the end, so `$` adds nothing
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#5` - the extra leading whitespace that `\s` leaves in the capture is ignored by both code-span reading and trim
+  - `.github/skills/pull-work/scripts/review-scope-core.mjs:34:Regex#2` - only the first piece of a trimmed item is used, and it is the same when splitting on `\s` or `\s+`
+- **Files:** edit `tests/unit/**/*.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap "tests/unit/**/*.test.mjs"` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/gate-core.mjs:87:ArrowFunction`, `.github/skills/pull-work/scripts/gate-core.mjs:141:Regex#3`, `.github/skills/pull-work/scripts/landing-audit-core.mjs:84:MethodExpression`, `.github/skills/pull-work/scripts/landing-audit-core.mjs:85:ConditionalExpression#2`, `.github/skills/pull-work/scripts/mutation-round-core.mjs:27:Regex#3`, `.github/skills/pull-work/scripts/oracle-edit-core.mjs:96:EqualityOperator#2`, `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#7`, `.github/skills/pull-work/scripts/review-scope-core.mjs:30:Regex#5`, `.github/skills/pull-work/scripts/review-scope-core.mjs:34:Regex#2`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:32:StringLiteral#2`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:36:Regex`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:52:ConditionalExpression#4`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ConditionalExpression`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:CallExpression`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:ArithmeticOperator`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:68:EqualityOperator#2`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:ConditionalExpression`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:72:MethodExpression`, `.github/skills/retire-product/scripts/blast-radius-core.mjs:85:ConditionalExpression#4`
+- **Rerun summary:** Mutation: stryker-node-esm - 6 files, 1161 killed, 20 survived, 0 no coverage, score 98.3%
+- **Rerun log:** `reports/mutation/stryker.log`

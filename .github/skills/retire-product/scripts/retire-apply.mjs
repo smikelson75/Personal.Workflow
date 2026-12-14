@@ -42,7 +42,7 @@ function escapeRegExp(str) {
 }
 
 function parseOverrideExpr(expr, targets) {
-  const m = /^\s*(.+?)\s*->\s*(drop|keep|move\s+(\S+))\s*$/i.exec(expr);
+  const m = /^\s*(.+?)\s*->\s*(drop|keep|move\s+(\S+))\s*$/is.exec(expr);
   if (!m) throw new UsageError(USAGE);
   const item = m[1].trim();
   if (!item) throw new UsageError(USAGE);
@@ -136,7 +136,7 @@ function readOtherLocks(outgoingSlug) {
     if (!existsSync(planPath)) continue;
     const text = readFileSync(planPath, 'utf8');
     const ref = text.match(/^- Tests locked:\s*`([0-9a-f]{7,40})`/m)?.[1];
-    const oracle = backticked(text.match(/^- Oracle:\s*(.*)$/m)?.[1] ?? '');
+    const oracle = backticked(text.match(/^- Oracle:[^\S\n]*([^\n]*)/m)?.[1] ?? '');
     if (!ref || oracle.length === 0) continue;
     locks.push({ slug: entry.name, ref, oracle });
   }

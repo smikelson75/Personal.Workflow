@@ -24,7 +24,7 @@ export function guardrailBullets(skillText) {
   const bullets = [];
   for (let i = start + 1; i < lines.length; i += 1) {
     if (lines[i].startsWith('# ') || lines[i].startsWith('## ')) break;
-    const match = /^[-*] (.*)$/.exec(lines[i]);
+    const match = /^[-*] (.*)$/s.exec(lines[i]);
     if (match) bullets.push(match[1]);
   }
   return bullets;

@@ -189,9 +189,9 @@ function syncedPlan(text, m7, specEdited, pre) {
   return text
     .split(/(\r?\n)/)
     .map((part) => {
-      let m = /^(- Tests locked: `)([0-9a-f]{7,40})(`.*)$/.exec(part);
+      let m = /^(- Tests locked: `)([0-9a-f]{7,40})(`.*)$/s.exec(part);
       if (m) return `${m[1]}${m7}${m[3]}`;
-      m = /^(- Reconciled: `)([0-9a-f]{7,40})(`.*)$/.exec(part);
+      m = /^(- Reconciled: `)([0-9a-f]{7,40})(`.*)$/s.exec(part);
       if (m && (specEdited || !isAncestor(m[2], pre))) return `${m[1]}${m7}${m[3]}`;
       m = /^- Phase base: `([0-9a-f]{7,40})`/.exec(part);
       if (m && !isAncestor(m[1], pre)) return null;

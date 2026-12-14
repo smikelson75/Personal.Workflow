@@ -21,7 +21,7 @@ const run = spawnSync(process.execPath, ['--test', '--test-reporter=tap', `${roo
 const passed = new Set();
 let failed = false;
 for (const line of run.stdout.split(/\r?\n/)) {
-  const match = /^\s*(not ok|ok) \d+ - (.*)$/.exec(line);
+  const match = /^\s*(not ok|ok) \d+ - (.*)$/s.exec(line);
   if (!match) continue;
   if (match[1] === 'not ok') failed = true;
   else {

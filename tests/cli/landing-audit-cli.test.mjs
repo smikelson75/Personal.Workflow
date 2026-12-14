@@ -117,6 +117,11 @@ Prose that mentions ## S08 - Review round 1 fix: inline
 - **Verdict:** approve
 `;
 
+test('importing the library does not run the command line', async () => {
+  await import(SCRIPT_URL);
+  assert.equal(process.exitCode, undefined);
+});
+
 test('the audit is built from the phase files and the branch commit trailers', async () => {
   const dir = repo(`docs(calc): before the branch\n\n${review('P12', 900)}\n`);
   commit(dir, 'docs(calc): plan', {

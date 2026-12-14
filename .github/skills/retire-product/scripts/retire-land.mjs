@@ -192,7 +192,7 @@ function parseTapFailures(tapText, slug) {
   };
 
   for (const line of lines) {
-    const notOk = /^\s*not ok \d+ - (.+?)\s*$/.exec(line);
+    const notOk = /^\s*not ok \d+ - (.+?)\s*$/s.exec(line);
     if (notOk) {
       flush();
       current = { title: notOk[1], location: null, failureType: null };
@@ -207,7 +207,7 @@ function parseTapFailures(tapText, slug) {
         flush();
         continue;
       }
-      const loc = /^\s*location:\s*(.+?)\s*$/.exec(line);
+      const loc = /^\s*location:\s*(.+?)\s*$/s.exec(line);
       if (loc) current.location = normalizeLocation(loc[1]);
       const ftype = /^\s*failureType:\s*['"]?([^'"]+)['"]?\s*$/.exec(line);
       if (ftype) current.failureType = ftype[1];
@@ -410,9 +410,9 @@ function syncedPlan(text, m7, specEdited, pre) {
   return text
     .split(/(\r?\n)/)
     .map((part) => {
-      let m = /^(- Tests locked: `)([0-9a-f]{7,40})(`.*)$/.exec(part);
+      let m = /^(- Tests locked: `)([0-9a-f]{7,40})(`.*)$/s.exec(part);
       if (m) return `${m[1]}${m7}${m[3]}`;
-      m = /^(- Reconciled: `)([0-9a-f]{7,40})(`.*)$/.exec(part);
+      m = /^(- Reconciled: `)([0-9a-f]{7,40})(`.*)$/s.exec(part);
       if (m && (specEdited || !isAncestor(m[2], pre))) return `${m[1]}${m7}${m[3]}`;
       m = /^- Phase base: `([0-9a-f]{7,40})`/.exec(part);
       if (m && !isAncestor(m[1], pre)) return null;
