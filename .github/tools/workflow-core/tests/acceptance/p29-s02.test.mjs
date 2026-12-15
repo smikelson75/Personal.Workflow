@@ -216,6 +216,7 @@ const SURVIVOR_ARITH = {
   line: 9,
   mutator: 'Arith',
   status: 'survived',
+  diff: 'n - 1',
 };
 
 const INITIAL_A = readInitial();

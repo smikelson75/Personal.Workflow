@@ -94,7 +94,7 @@ test('[R130-11] copy layout runs stryker-typescript through mutation-run.mjs and
       { recursive: true },
     );
     mkdirSync(join(repo.dir, '.github', 'skills', 'pull-work', 'scripts'), { recursive: true });
-    for (const file of ['mutation-run.mjs', 'mutation-contract.mjs']) {
+    for (const file of ['mutation-run.mjs', 'mutation-contract.mjs', 'mutation-result-core.mjs', 'gate-core.mjs']) {
       cpSync(
         join(repoRoot, '.github', 'skills', 'pull-work', 'scripts', file),
         join(repo.dir, '.github', 'skills', 'pull-work', 'scripts', file),

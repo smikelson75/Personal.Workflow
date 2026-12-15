@@ -29,6 +29,7 @@ This adapter owns four things in the target repository:
 ```json
 {
   "testRunner": "tap",
+  "concurrency": "50%",
   "tap": { "testFiles": ["tests/unit/**/*.test.mjs"] },
   "tempDirName": ".stryker-tmp",
   "reporters": ["json", "html"],
@@ -37,11 +38,12 @@ This adapter owns four things in the target repository:
 }
 ```
 
-- Write `mutation.workflow.json` at the repository root:
+- Write `mutation.workflow.json` at the repository root only with this command, run from the repository root: `node <this skill folder>/scripts/mutation-config.mjs [--config <path>] [--replace]`. `--config` defaults to `stryker.config.json`. The script sets only `addon` and `args` (`["--config", "stryker.config.json"]` by default) and keeps every other key.
+- If the script exits `3`, show its output and ask the Developer one question with exactly these two choices:
+  - ``replace mutation.workflow.json with {"addon": "stryker-node-esm", "args": [...]}`` (rerun with `--replace`, part of the run's one commit)
+  - `keep it and stop`
 
-```json
-{"addon": "stryker-node-esm", "args": ["--config", "stryker.config.json"]}
-```
+  On `keep it and stop`, or with no Developer to answer, undo any other change of this run, commit nothing, and stop with `mutation.workflow.json is not a JSON object - fix or delete it by hand, then rerun /stryker-node-esm`.
 
 - Add these root-anchored lines to `.gitignore`:
 
@@ -77,22 +79,28 @@ node <this skill folder>/scripts/mutation-gate.mjs --config stryker.config.json 
 
 Do not call `npx stryker run` directly for the gate: without the script, Stryker does not apply the scope rule above.
 
+The script caps StrykerJS workers at 8: it passes `--concurrency` set to the lower of 8, the host CPU count, and the configured `concurrency` (a positive integer, or a `"1%"` to `"100%"` share of the host CPUs; absent counts as `"50%"`). The first line of `reports/mutation/stryker.log` records the count, host, and configured value.
+
 The script deletes the old JSON report, runs Stryker, saves the full log to `reports/mutation/stryker.log`, prints one contract-valid JSON line to stdout, and exits:
 
 - `0`: complete run with zero `Survived` and zero `NoCoverage` mutants (or nothing in scope).
 - `1`: incomplete run or tool failure (`cause` names the first blocking signal).
 - `2`: complete run with one or more `Survived` or `NoCoverage` mutants (`survivors` lists each one).
 
+In that line, `unitSuites` lists the suites that import the mutated files, and each survivor's `diff` is StrykerJS's replacement.
+
 Blocking signals checked in order (first match wins):
 
 1. `@stryker-mutator/core is not installed - run npm install`
-2. `stryker did not finish: <first ERROR line or exited code>` (no JSON report written)
-3. `non-unit tests ran against mutants: <files>` (a `testFiles` key not matching `tests/unit/**/*.test.mjs`)
-4. `compile errors <n> of <attempted> attempted mutants (<p>%) exceed the 10% limit`
-5. `timeouts <n> of <attempted> attempted mutants (<p>%) exceed the 10% limit`
-6. `runtime-error or untested mutants remain: <r> runtime-error, <u> untested`
-7. `zero tests were discovered` (empty `testFiles`)
-8. `zero testable mutants in <files>` (no Killed, Timeout, Survived, or NoCoverage mutants)
+2. `invalid concurrency in stryker.config.json: <value as JSON>` (`concurrency` is not a positive integer or a `"1%"` to `"100%"` string; StrykerJS does not start)
+3. `stryker did not finish: <first ERROR line or exited code>` (no JSON report written)
+4. `non-unit tests ran against mutants: <files>` (a `testFiles` key not matching `tests/unit/**/*.test.mjs`)
+5. `compile errors <n> of <attempted> attempted mutants (<p>%) exceed the 10% limit`
+6. `timeouts <n> of <attempted> attempted mutants (<p>%) exceed the 10% limit`
+7. `runtime-error or untested mutants remain: <r> runtime-error, <u> untested`
+8. `zero tests were discovered` (empty `testFiles`)
+9. `zero testable mutants in <files>` (no Killed, Timeout, Survived, or NoCoverage mutants)
+10. `survivor <id> has no replacement in the mutation report` (a `Survived` or `NoCoverage` mutant with a missing or empty `replacement`; `survivors` is empty)
 
 ## 4. Repair
 
@@ -103,14 +111,24 @@ When the gate script exits `1` or `2`, diagnose from `cause`, `reports/mutation/
 | `@stryker-mutator/core is not installed` | Missing Stryker dependency | Run `npm install`. If the packages are not in `devDependencies`, follow section 1. |
 | `config not found` | Setup is missing | Follow section 1. |
 | `There were failed tests in the initial test run` | A unit test fails without any mutant | Fix the failing unit test first. |
+| `invalid concurrency in stryker.config.json` | `concurrency` is not a positive integer or a `"1%"` to `"100%"` string | Set `concurrency` to a positive integer or `"1%"` to `"100%"`. |
 | `non-unit tests ran against mutants` | Other test files ran | Set `tap.testFiles` to `["tests/unit/**/*.test.mjs"]`. |
 | `zero tests were discovered` | The TAP runner found no tests | Check `tap.testFiles` and the suite file names. |
 | `timeouts ... exceed the 10% limit` or OOM | Slow/hanging tests or too many worker processes | Fix slow/hanging unit tests or lower `concurrency` and record it in `stryker.config.json`. |
 | `compile errors ... exceed the 10% limit` | Mutants failed to compile | Inspect `statusReason` in `reports/mutation/mutation.json`. |
 | `runtime-error or untested mutants remain` | Run did not finish cleanly | Inspect `reports/mutation/stryker.log` and `reports/mutation/mutation.json`. |
+| `survivor <id> has no replacement in the mutation report` | The report does not say what a surviving mutant changed | Inspect `reports/mutation/mutation.json` and reinstall the pinned StrykerJS version with `npm ci`. |
 | Exit `2` (`survivors` non-empty) | `Survived` or `NoCoverage` mutants remain | Add or strengthen unit tests to kill the survivors, or record equivalent/deferred mutants. |
 
+When the cause names a `mutation.workflow.json` key other than `addon` and `args` (for example an invalid `waiverCap`), change nothing and stop with `<key> is Developer-owned - edit mutation.workflow.json by hand, then rerun /pull-work`.
+
 After fixing, re-run `node <this skill folder>/scripts/mutation-gate.mjs --config stryker.config.json --since <phase-start-ref>` to confirm exit `0`, then commit the repair as `fix(mutation): <cause>`.
+
+## Fix-round guardrails
+
+- StrykerJS's TAP runner starts a separate `node` process for every unit test file on every mutant, so add cases to the module's existing unit test file instead of creating a new one.
+- Never start a child process or run real `git` in a unit test (`spawnSync`, `execFileSync`, `spawn`, `exec`): call the exported pure function directly, because CLI and git behavior belongs in acceptance tests, not in mutated unit suites.
+- Keep each unit test in-process and fast (no sleeps, real timers, network, or large temp trees): the per-mutant timeout comes from an uncontended dry run, so a test that is slow under parallel workers is reported as a timeout.
 
 ## 5. Exit Conditions
 
@@ -118,6 +136,6 @@ Done when all of these are true:
 
 - `package.json` `devDependencies` holds `@stryker-mutator/core` and `@stryker-mutator/tap-runner`.
 - `stryker.config.json` exists at the root with `testRunner` `tap`.
-- `mutation.workflow.json` exists at the root with `{"addon": "stryker-node-esm", "args": ["--config", "stryker.config.json"]}`.
+- `mutation.workflow.json` exists at the root with `addon` `stryker-node-esm` and `args` set; it may hold other keys.
 - `/node_modules/`, `/reports/`, and `/.stryker-tmp/` are in `.gitignore`.
 - The gate script ran and exited `0` (or survivors were resolved/recorded).

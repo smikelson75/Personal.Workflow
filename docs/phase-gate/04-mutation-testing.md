@@ -84,7 +84,7 @@ It runs the resolved add-on as `node <add-on folder>/scripts/mutation-gate.mjs <
 | `1` | The run is unusable: tool missing or failed, or an incomplete run (`cause` names it) | On the first run, `/pull-work` stops with `Mutation stopped: <cause>`. `Next` stays `gate PNN`, nothing is committed for this step, and the Brief ends with `Continue: run /<add-on> in a fresh Conversation.` On a fix-round rerun, it is a failed round (see Stage 3) |
 | `2` | Complete run with one or more survivors | Mutation Fix Rounds (see Stage 3) |
 
-Any other exit code, output that is not one JSON line, a result that contradicts its exit code, or a run that changes the working tree is a **contract breach**. It is handled as exit `1` and stops the Gate, on the first run and on a fix-round rerun alike.
+Any other exit code, output that is not one JSON line, a result that contradicts its exit code, a survivor with no non-empty `diff` (the mutated code that replaces the original), a result with survivors and an empty `unitSuites`, or a run that changes the working tree is a **contract breach**. It is handled as exit `1` and stops the Gate, on the first run and on a fix-round rerun alike, and the Brief ends with `Continue: run /<add-on> in a fresh Conversation.` A breach is never retried.
 
 ### Rules the add-ons share
 
@@ -114,7 +114,7 @@ flowchart LR
     Judge -->|rounds exhausted| Block
 ```
 
-Each Mutation Fix Round is a `fix` Card described in [PHASE-FORMAT.md](../../.github/skills/work-planner/references/PHASE-FORMAT.md#mutation-fix-card). Up to 3 rounds run per Gate run. Up to 3 confirmed equivalent mutants are waived and listed in the Brief; more than that asks the Developer to approve or decline. After an approved round is committed, the Gate continues to Review.
+Each Mutation Fix Round is a `fix` Card described in [PHASE-FORMAT.md](../../.github/skills/work-planner/references/PHASE-FORMAT.md#mutation-fix-card). Its `Targets` list holds one line per `survived` survivor with its exact mutated code; `no-coverage` survivors are summed up in one `No coverage` line per file (count and line ranges) and carry no `id`, so a Card stays short however many there are. Up to 3 rounds run per Gate run. Up to 3 confirmed equivalent mutants are waived and listed in the Brief; more than that asks the Developer to approve or decline. After an approved round is committed, the Gate continues to Review.
 
 ## Relationship to the Other Steps
 

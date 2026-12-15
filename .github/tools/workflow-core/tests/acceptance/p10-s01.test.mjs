@@ -181,8 +181,8 @@ function exit2Payload() {
     unitSuites: ['test/unit/**/*.test.mjs'],
     counts: { killed: 3, survived: 2 },
     survivors: [
-      { id: 'src/a.mjs:3:7:Cond', file: 'src/a.mjs', line: 3, mutator: 'Cond', status: 'survived' },
-      { id: 'src/a.mjs:9:2:Arith', file: 'src/a.mjs', line: 9, mutator: 'Arith', status: 'survived' },
+      { id: 'src/a.mjs:3:7:Cond', file: 'src/a.mjs', line: 3, mutator: 'Cond', status: 'survived', diff: 'true' },
+      { id: 'src/a.mjs:9:2:Arith', file: 'src/a.mjs', line: 9, mutator: 'Arith', status: 'survived', diff: 'n - 1' },
     ],
     cause: null,
     log: 'reports/m.log',

@@ -50,12 +50,14 @@ Write cards in plain, literal sentences. No pronouns pointing at other cards and
 `/pull-work`'s `mutation-round.mjs` writes these `fix` Cards during a Gate, and nobody else edits them. Each one is a Card Schema card that also carries these labels, one bullet each:
 
 - `Round base`: snapshot tree sha that the round's diff is measured from
-- `Targets`: survivor IDs the round must kill
+- `Targets`: one line per `survived` survivor the round must kill: its `id`, `file:line`, mutator, and exact mutated code; code holding a line break or outer spaces is a JSON string, marked `(JSON string)`
+- `No coverage`: optional; one line per file with its count of `no-coverage` survivors and their line ranges; they have no `id` on the Card and cannot be claimed in that round
 - `Critique`: the reviewer's critique of the previous round, the rerun's `Mutation stopped:` lines after an `exit 1` round, or `none`
 - `Guardrails`: optional; the resolved add-on's `## Fix-round guardrails` bullets, only on the Card right after an `exit 1` round
 - `Claims`: equivalent-mutant claims made by the implementer, each with a reason
 - `Confirmed equivalents`: claims the reviewer accepted, or `none`
-- `Rerun survivors`: survivor IDs still alive after the rerun, or `none`
+- `Rerun survivors`: the `survived` survivor `id`s still alive after the rerun, or `none`; `id`s only
+- `Rerun no coverage`: optional; the `No coverage` lines still left after the rerun
 - `Rerun summary`: the `Mutation:` summary line of the rerun
 - `Rerun log`: path to the rerun's log
 - `Verdict`: the reviewer's decision; `approve` accepts the round

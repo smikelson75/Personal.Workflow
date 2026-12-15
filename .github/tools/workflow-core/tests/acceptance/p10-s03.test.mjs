@@ -81,6 +81,7 @@ function writeGateState(stateFile, { exitCode = 2, logContent = 'native log line
         line: 9,
         mutator: 'Arith',
         status: 'survived',
+        diff: 'n - 1',
       },
     ],
     cause: null,

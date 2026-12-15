@@ -222,6 +222,7 @@ const SURVIVOR_COND = {
   line: 3,
   mutator: 'Cond',
   status: 'survived',
+  diff: 'true',
 };
 
 const SURVIVOR_ARITH = {
@@ -230,6 +231,7 @@ const SURVIVOR_ARITH = {
   line: 9,
   mutator: 'Arith',
   status: 'survived',
+  diff: 'n - 1',
 };
 
 const FIRST_RUN = {

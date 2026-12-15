@@ -6,6 +6,7 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { readConfig, resolveAddon } from './mutation-contract.mjs';
+import { resultBreach } from './mutation-result-core.mjs';
 
 const USAGE = 'usage: node mutation-run.mjs <slug> <PNN>';
 const PLANS = '.workflow/plans';
@@ -51,11 +52,14 @@ function run(argv) {
 
   const config = readConfig(process.cwd());
   if (config.kind === 'none') return ['Mutation: skipped - Mutation Config is none'];
-  if (config.kind === 'missing') throw new Stop(1, ['Mutation stopped: no Mutation Config at mutation.workflow.json']);
-  if (config.kind === 'invalid') {
-    throw new Stop(1, [`Mutation stopped: Mutation Config is invalid - ${config.detail}`]);
+  const cont = `Continue: run /${value.split(' ')[0]} in a fresh Conversation.`;
+  if (config.kind === 'missing') {
+    throw new Stop(1, ['Mutation stopped: no Mutation Config at mutation.workflow.json', cont]);
   }
-  return runGate(slug, config);
+  if (config.kind === 'invalid') {
+    throw new Stop(1, [`Mutation stopped: Mutation Config is invalid - ${config.detail}`, cont]);
+  }
+  return runGate(slug, config, cont);
 }
 
 function phaseBase(slug) {
@@ -108,8 +112,12 @@ function revertPath(path) {
   rmSync(path, { force: true });
 }
 
-const breach = (detail) =>
-  new Stop(1, [`Mutation stopped: gate script broke the Mutation Contract - ${detail}`]);
+function breachStop(detail, addon, log = null) {
+  const lines = [`Mutation stopped: gate script broke the Mutation Contract - ${detail}`];
+  if (typeof log === 'string' && existsSync(log)) lines.push(`Log: ${log}`);
+  lines.push(`Continue: run /${addon} in a fresh Conversation.`);
+  return new Stop(1, lines);
+}
 
 const isStrings = (v) => Array.isArray(v) && v.every((s) => typeof s === 'string');
 
@@ -127,10 +135,12 @@ function badField(result) {
   return null;
 }
 
-function runGate(slug, config) {
+function runGate(slug, config, cont) {
+  let parsedLog = null;
+  const breach = (detail) => breachStop(detail, config.addon, parsedLog);
   const ref = sinceRef(slug);
   const found = resolveAddon(process.cwd(), config.addon);
-  if (!found) throw new Stop(1, [`Mutation stopped: add-on '${config.addon}' is not installed`]);
+  if (!found) throw new Stop(1, [`Mutation stopped: add-on '${config.addon}' is not installed`, cont]);
   const before = new Set(changedEntries().flatMap((e) => [e.path, e.source].filter((p) => p !== null)));
   const res = spawnSync(
     process.execPath,
@@ -153,11 +163,14 @@ function runGate(slug, config) {
   if (result === null || typeof result !== 'object' || Array.isArray(result)) {
     throw breach('stdout is not one JSON line');
   }
+  parsedLog = result.log;
   const bad = badField(result);
   if (bad !== null) throw breach(`result field ${bad} is invalid`);
   if (res.status === 0 && result.survivors.length > 0) throw breach('exit 0 with survivors');
   if (res.status === 2 && result.survivors.length === 0) throw breach('exit 2 with no survivors');
   if (res.status === 1 && result.cause === null) throw breach('exit 1 with no cause');
+  const detail = resultBreach(result);
+  if (detail !== null) throw breach(detail);
   const logExists = typeof result.log === 'string' && existsSync(result.log);
   if (typeof result.log === 'string' && !logExists) throw breach(`log ${result.log} does not exist`);
   if (added.length > 0) throw breach('run changed the working tree');

@@ -3,21 +3,22 @@
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
 - Next: done
-- Tests locked: `184778d`
+- Tests locked: `e4e8314`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `007c02b`
-- Reconciled: `ea322d2f1cc746968d014c9d3f8dcc228e13f070`
+- Reconciled: `1977823b00540bca10f1967b82dc9e21526dedfe`
 
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies, ADR 0001); the product is Workflow Core under `.github/`, `language-addons/`, `README.md`, and small Node scripts.
 - harness: `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs"` - drives scripts through `.github/tools/workflow-core/support/harness.mjs` (`tempRepo().run`) and reads files through its `read`/`lines`; runs
-- suite baseline: green: 800 of 800 on the gate suite
+- suite baseline: all pass (2160 of 2160 on the seven-glob Gate suite)
 - mutation: stryker-node-esm (node-esm)
 - `README.md` and `language-addons/README.md` are Tracked Docs of `home-repo-workflow` (refreshed before Branch Landing); no locked test of this plan reads their prose
 - in place: locked-tests guard `.github/hooks/scripts/guard-locked-tests.mjs` finds the repository from the edited file (on-disk spelling) and denies with top-level and `hookSpecificOutput` fields; registered for Copilot CLI (`.github/hooks/locked-tests.json`) and Claude Code (`.claude/settings.json`, command `node .github/hooks/scripts/guard-locked-tests.mjs`, no matcher); `README.md` copy steps install both and note the trusted-folder rule; live-probed in both Harnesses (copy layout); Update Script `scripts/update-home.mjs` (install map, `manifest.json` under `git rev-parse --git-path personal-workflow`, `.git/info/exclude` managed block, no network); Launch Script `home/launch.mjs` + `home/launch.cmd` (session plugin `workflow-stack` with add-on skills and the guard hook, passed via `--add-dir`/`--plugin-dir`); Home layout parity (P04): the Launch Script sets `WORKFLOW_HOME`; seven skills and `planner` carry a `Core paths:` line mapping `.github/...` to the Home install (ADR 0002); all seven agents (`coder`, `planner`, `repo-scout`, `test-author`, `test-reviewer`, `code-review`, and skill-review's `skill-reviewer`) list Copilot and Claude Code tool names and install to `.claude/agents/`; README copy block also fills `.claude\skills` and `.claude\agents` (Claude Code sees only `.claude/`); live-probed in Home layout: Claude Code dispatches `repo-scout` and `code-review` by name
 - Claude Code agent pins (R48-R51): installed file contents are tested. Live probe `node scripts/probe-agent-pins.mjs [agent ...]` (Claude Code 2.1.332, Copilot CLI 1.0.116): Claude Code ran `repo-scout` on `claude-haiku-5-5` and `planner` on `claude-opus-5-5` (pinned models match); Copilot CLI switched to its first listed model (`Claude Haiku 5.5 (low)`, `Claude Opus 5.5 (high)`, effort shown). Not verifiable headless: Claude Code reports no effort in `-p` stream-json init, so `/tasks` effort display and per-agent effort being honored remain unprobed (accepted risk).
 - not live-probed: /agents-md and /addon-author running in a Harness; the README's direct Claude Code command (--add-dir, --settings; both flags confirmed present in claude --help)
 - mutation add-ons today: `stryker-dotnet`, `stryker-javascript`, `stryker-typescript`, and `stryker-node-esm` each ship a self-contained `scripts/mutation-gate.mjs` under the Mutation Contract; `Personal.Workflow` declares `Stack: node-esm` and holds a dev-only `package.json`, `stryker.config.json`, `mutation.workflow.json` (addon `stryker-node-esm`), and a pilot suite `tests/unit/glossary-model.test.mjs`
+- `stryker-node-esm` add-on (P14): the gate result carries each survivor's `diff` and `unitSuites` names only the unit suites that import a mutated file; StrykerJS runs at most 8 workers (`concurrency`, log line 1 records it); `scripts/mutation-config.mjs` writes `mutation.workflow.json` setting only `addon` and `args`; `SKILL.md` ships a `## Fix-round guardrails` section; pure modules `mutation-gate-core.mjs` and `mutation-config-core.mjs` have unit suites under `tests/unit/`
 - Update Script install set: skips folders `tests`, `node_modules`, `.git`, `reports`, `.stryker-tmp` and the dev-setup files `package.json`, `package-lock.json`, `mutation.workflow.json`, `stryker-config.json`, `stryker.config.*` at any depth; any installed `.mjs` importing a non-`node:`, non-relative specifier fails with `third-party-import` before any write
 - gap to spec: none
 - probed (Copilot CLI 1.0.116, Claude Code 2.1.332, `--add-dir`): Claude Code loads agents only from `<home>/.claude/agents` and accepts a list-form `model`; Copilot CLI loads both `<home>/.github/agents` and `<home>/.claude/agents` and, for the same agent name, uses the `.github/agents` file
@@ -48,3 +49,5 @@
 | P11 | Update Script installs only runtime files and rejects package imports | completed | R132, R36 (`third-party-import`) | [phase-11](phase-11.md) |
 | P12 | node-esm stack gates Personal.Workflow's own .mjs files | completed | R131, R39 (`available:` list) | [phase-12](phase-12.md) |
 | P13 | Tracked Doc tags for READMEs and remove locked prose assertions | completed | R47 (Tracked Doc tags, remove locked prose assertions) | [phase-13](phase-13.md) |
+| P14 | stryker-node-esm diffs, importing suites, worker cap, kept config keys, guardrails | completed | R162, R163, R166, R167, R131 (`unitSuites`) | [phase-14](phase-14.md) |
+| P15 | Restore the [R130-11] copy-layout fixture | completed | R130 (restores R130-11) | [phase-15](phase-15.md) |

@@ -35,7 +35,7 @@ const FAKE_STRYKER_BIN = [
 ].join('\n');
 
 function mutant(id, status, line = 3, mutatorName = 'ArithmeticOperator') {
-  return { id: String(id), mutatorName, status, location: { start: { line, column: 1 }, end: { line, column: 5 } } };
+  return { id: String(id), mutatorName, status, replacement: 'a - b', location: { start: { line, column: 1 }, end: { line, column: 5 } } };
 }
 
 function report({ file = GLOSSARY, mutants = [], testFiles = { [UNIT_SUITE]: { tests: [{ id: 't1', name: 'x' }] } } } = {}) {
@@ -217,7 +217,7 @@ test('[R131-02] mutates only the changed .mjs file a tests/unit suite imports di
     });
     assert.equal(status, 0, JSON.stringify(json));
     assert.deepEqual(json.files, [GLOSSARY]);
-    assert.deepEqual(json.unitSuites, ['tests/unit/**/*.test.mjs']);
+    assert.deepEqual(json.unitSuites, [UNIT_SUITE]);
     const argv = JSON.parse(readFileSync(join(repo.dir, 'reports', 'stryker-argv.json'), 'utf8'));
     const at = argv.indexOf('--mutate');
     assert.notEqual(at, -1, `expected --mutate in ${JSON.stringify(argv)}`);

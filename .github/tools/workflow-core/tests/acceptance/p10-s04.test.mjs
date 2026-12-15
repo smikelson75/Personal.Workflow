@@ -65,6 +65,7 @@ function makeSurvivor(id) {
     line: Number(lineStr),
     mutator,
     status: 'survived',
+    diff: mutator === 'Cond' ? 'true' : 'n - 1',
   };
 }
 

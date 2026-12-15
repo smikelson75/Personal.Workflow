@@ -11,6 +11,12 @@ import { fileURLToPath } from 'node:url';
 import { readConfig, resolveAddon } from './mutation-contract.mjs';
 import { codeSpan, codeSpans, scopeCommand, withTap } from './gate-core.mjs';
 import { guardrailBullets, isBreach, stoppedLines } from './mutation-round-core.mjs';
+import {
+  noCoverageCount,
+  noCoverageLines,
+  survivorText,
+  targetLines as survivorTargetLines,
+} from './mutation-result-core.mjs';
 
 const MAX_ROUNDS = 3;
 const WAIVER_CAP = 3;
@@ -167,7 +173,8 @@ function open(slug, phase, number) {
     id,
     round,
     base,
-    targetLines: result.survivors.map((s) => `  - \`${s.id}\` - \`${s.file}:${s.line}\` ${s.mutator} (${s.status})`),
+    targetLines: survivorTargetLines(result.survivors),
+    noCoverage: noCoverageLines(result.survivors),
     crit,
     unitSuites: result.unitSuites,
     suite,
@@ -206,7 +213,7 @@ function guardrailsFor(root) {
   return guardrailBullets(readFileSync(join(addon.dir, 'SKILL.md'), 'utf8'));
 }
 
-function buildCard({ phase, id, round, base, targetLines, crit, unitSuites, suite, oracle, guardrails = [] }) {
+function buildCard({ phase, id, round, base, targetLines, noCoverage = [], crit, unitSuites, suite, oracle, guardrails = [] }) {
   let done;
   try {
     done = scopeCommand(withTap(firstTick(suite)), unitSuites, { isDir });
@@ -218,19 +225,20 @@ function buildCard({ phase, id, round, base, targetLines, crit, unitSuites, suit
     `## ${id} - Kill ${phase} mutation survivors, round ${round}`,
     '',
     '- **Kind:** fix',
-    '- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.',
+    `- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.${noCoverage.length === 0 ? '' : ' A unit-suite assertion covers each line range under No coverage.'}`,
     '- **Depends on:** none',
     '- **Tier:** senior - mutation fix round',
     '- **Review:** none',
     `- **Restores:** mutation - round ${round} of ${MAX_ROUNDS}`,
     `- **Round base:** \`${base}\``,
     ...(targetLines.length === 0 ? ['- **Targets:** none'] : ['- **Targets:**', ...targetLines]),
+    ...(noCoverage.length === 0 ? [] : ['- **No coverage:**', ...noCoverage]),
     ...(crit.length === 0 ? ['- **Critique:** none'] : ['- **Critique:**', ...crit.map((c) => `  - ${c}`)]),
     ...(guardrails.length === 0 ? [] : ['- **Guardrails:**', ...guardrails.map((g) => `  - ${g}`)]),
     '- **Confirmed equivalents:** none',
     `- **Files:** ${unitSuites.map((e) => `edit ${codeSpan(e)}`).join('; ')}`,
     '- **Patterns:** none',
-    '- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>',
+    '- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code',
     `- **Do not:** edit production code, \`${oracle}\`, a tool config, or \`mutation.workflow.json\`; run the mutation gate or any mutation tool; /pull-work reruns it; commit`,
     `- **Done when:** ${codeSpan(done)} exits 0`,
     '- **Stop and report if:** a file outside Files must change; same failure after 3 attempts',
@@ -417,11 +425,16 @@ function failRound(
 
   const confirmed = new Set(ctx.mine.flatMap((c) => doc.ids(c, 'Confirmed equivalents')));
   let targets = null;
+  let noCoverage = null;
   for (const c of ctx.mine) {
     const f = doc.field(c, 'Rerun survivors');
-    if (f !== null) targets = ticks(f.line);
+    if (f !== null) {
+      targets = ticks(f.line);
+      noCoverage = doc.field(c, 'Rerun no coverage')?.subs ?? [];
+    }
   }
   if (targets === null) targets = doc.ids(id, 'Targets');
+  if (noCoverage === null) noCoverage = doc.field(id, 'No coverage')?.subs ?? [];
   targets = targets.filter((t) => !confirmed.has(t));
 
   if (exhaust || ctx.mine.length >= MAX_ROUNDS) {
@@ -430,7 +443,7 @@ function failRound(
     const critLines = critField === null ? [] : critField.subs.map((s) => s.replace(/^\s+- /, '').trim());
     const shown = lastCritique ?? critLines;
     const lastCrit = shown.length > 0 ? shown.join('; ') : 'none';
-    const remaining = targets.length > 0 ? targets.map((t) => `\`${t}\``).join(', ') : 'none';
+    const remaining = survivorText(targets, noCoverage, { ticks: true }) || 'none';
     doc.appendToCard(id, [
       `- **Diagnosis:** remaining survivors: ${remaining}; rounds: ${round}; last critique: ${lastCrit}${suffix}`,
     ]);
@@ -457,6 +470,7 @@ function failRound(
     id: `S${String(Math.max(0, ...cardIds(doc.lines.join('\n'), /^## S(\d+)\b/).map(Number)) + 1).padStart(2, '0')}`,
     base: roundBase(),
     targetLines: targetLines(targets),
+    noCoverage: [...noCoverage],
     crit: critique,
     unitSuites: ticks(doc.field(id, 'Files').line),
     suite: gateValue(doc.lines.join('\n'), 'suite'),
@@ -544,30 +558,39 @@ function check(slug, phase, number, rest) {
     const [killed, timeout, survived, noCoverage] = [c.killed, c.timeout, c.survived, c.noCoverage].map((n) => n ?? 0);
     const denom = killed + timeout + survived + noCoverage;
     const score = denom === 0 ? '100.0' : (((killed + timeout) / denom) * 100).toFixed(1);
-    added.push(`- **Rerun survivors:** ${survivors.map((s) => `\`${s.id}\``).join(', ')}`);
+    const targetIds = survivors.filter((s) => s.status !== 'no-coverage').map((s) => s.id);
+    added.push(`- **Rerun survivors:** ${targetIds.length === 0 ? 'none' : targetIds.map((t) => `\`${t}\``).join(', ')}`);
+    const ncLines = noCoverageLines(survivors);
+    if (ncLines.length > 0) added.push('- **Rerun no coverage:**', ...ncLines);
     added.push(
       `- **Rerun summary:** Mutation: ${config.addon} - ${result.files.length} files, ${killed} killed, ${survived} survived, ${noCoverage} no coverage, score ${score}%`,
     );
     if (typeof result.log === 'string') added.push(`- **Rerun log:** \`${result.log}\``);
   }
 
-  if (claims.length > 0) {
+  const underTargets = new Set(doc.ids(id, 'Targets'));
+  const accepted = claims.filter(([cid]) => underTargets.has(cid));
+  for (const [cid] of claims) {
+    if (!underTargets.has(cid)) process.stderr.write(`claim ignored: ${cid} is not under Targets of ${id}\n`);
+  }
+  if (accepted.length > 0) {
     doc.insertAfterField(id, 'Confirmed equivalents', [
       '- **Claims:**',
-      ...claims.map(([cid, reason]) => `  - \`${cid}\` - ${reason}`),
+      ...accepted.map(([cid, reason]) => `  - \`${cid}\` - ${reason}`),
     ]);
   }
-  const known = new Map(survivors.map((s) => [s.id, `  - \`${s.id}\` - \`${s.file}:${s.line}\` ${s.mutator} (${s.status})`]));
+  const known = new Map(survivors.map((s) => [s.id, survivorTargetLines([s])[0] ?? `  - \`${s.id}\``]));
   doc.appendToCard(id, added);
 
   const accounted = new Set(ctx.mine.flatMap((c) => [...doc.ids(c, 'Claims'), ...doc.ids(c, 'Confirmed equivalents')]));
-  const unresolved = survivors.map((s) => s.id).filter((sid) => !accounted.has(sid));
-  if (unresolved.length === 0) {
+  const unresolved = survivors.filter((s) => s.status !== 'no-coverage' && !accounted.has(s.id)).map((s) => s.id);
+  const ncRemain = noCoverageLines(survivors);
+  if (unresolved.length === 0 && ncRemain.length === 0) {
     doc.save();
     process.stdout.write(`Review: ${id}\n`);
     return 4;
   }
-  return failRound(ctx, doc, id, `survivors remain: ${unresolved.join(', ')}`, { known });
+  return failRound(ctx, doc, id, `survivors remain: ${survivorText(unresolved, ncRemain)}`, { known });
 }
 
 function fail(slug, phase, number, rest) {
@@ -637,7 +660,7 @@ function passRound(ctx, doc, equiv, approved) {
   }
   if (summary !== null) out.push(summary.startsWith('Mutation: ') ? summary : `Mutation: ${summary}`);
   if (log !== null) out.push(`Mutation log: ${log.replace(/`/g, '')}`);
-  const first = doc.ids(ctx.mine[0], 'Targets').length;
+  const first = doc.ids(ctx.mine[0], 'Targets').length + noCoverageCount(doc.field(ctx.mine[0], 'No coverage')?.subs ?? []);
   out.push(`Mutation fixes: ${ctx.mine.length} rounds, ${first - equiv.length} survivors killed, ${equiv.length} equivalents`);
   for (const [eid, reason] of equiv) out.push(`Equivalent: ${eid} - ${reason}${approved ? ' (Developer-approved)' : ''}`);
   process.stdout.write(`${out.join('\n')}\n`);

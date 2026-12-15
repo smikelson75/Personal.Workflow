@@ -208,7 +208,7 @@ console.log(JSON.stringify({
   files: ['src/app.mjs'],
   unitSuites: ['tests/app.test.mjs'],
   counts: { killed: 1, survived: 1 },
-  survivors: [{ id: 'src/app.mjs:1:1:ArithmeticOperator', file: 'src/app.mjs', line: 1, mutator: 'ArithmeticOperator', status: 'survived' }],
+  survivors: [{ id: 'src/app.mjs:1:1:ArithmeticOperator', file: 'src/app.mjs', line: 1, mutator: 'ArithmeticOperator', status: 'survived', diff: 'n - 1' }],
   cause: null,
 }));
 process.exit(0);
@@ -327,6 +327,7 @@ test('[R126-11] mutation-run passes through gate JSON on exit 2 with survivor', 
         line: 1,
         mutator: 'ArithmeticOperator',
         status: 'survived',
+        diff: 'n - 1',
       },
     ],
     cause: null,

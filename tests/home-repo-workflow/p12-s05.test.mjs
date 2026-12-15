@@ -65,6 +65,7 @@ function mutant(id, status, mutatorName, line, column) {
     id: String(id),
     mutatorName,
     status,
+    replacement: 'a !== b',
     location: { start: { line, column }, end: { line, column: column + 4 } },
   };
 }
