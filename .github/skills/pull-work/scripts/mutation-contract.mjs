@@ -1,11 +1,15 @@
 // Shared Mutation Config contract: reads and validates mutation.workflow.json.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { waiverFileBreach, waiverFileText } from './mutation-result-core.mjs';
 
 export const CONFIG_FILE = 'mutation.workflow.json';
+export const WAIVER_FILE = '.workflow/mutation-waivers.json';
 
 const ADDON_NAME = /^[a-z0-9][a-z0-9-]*$/;
-const KNOWN_KEYS = ['addon', 'args'];
+const KNOWN_KEYS = ['addon', 'args', 'waiverCap'];
+
+export const DEFAULT_WAIVER_CAP = 3;
 
 const MUTATION_STACK_LINE = /^- \*\*Mutation stack:\*\*\s*(\S.*)$/s;
 const STACK_LINE = /^\s*(?:[-*]\s+)?stack:(.*)$/is;
@@ -50,6 +54,43 @@ export function readStack(root) {
   return { ids: [] };
 }
 
+// Returns { waivers } ([] when there is no Waiver File) or { breach: <detail> }.
+export function readWaivers(root) {
+  const path = join(root, WAIVER_FILE);
+  if (!existsSync(path)) return { waivers: [] };
+  let data;
+  try {
+    data = JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    return { breach: 'not one JSON object' };
+  }
+  const breach = waiverFileBreach(data);
+  return breach === null ? { waivers: data.waivers } : { breach };
+}
+
+export function writeWaivers(root, waivers) {
+  const path = join(root, WAIVER_FILE);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, waiverFileText(waivers));
+}
+
+// Returns a caching linesOf(file): the file's lines, or null when it cannot be read.
+export function sourceLines(root) {
+  const cache = new Map();
+  return (file) => {
+    if (!cache.has(file)) {
+      let lines = null;
+      try {
+        lines = readFileSync(join(root, file), 'utf8').split(/\r?\n/);
+      } catch {
+        // An unreadable file has no lines, so none of its survivors can be waived.
+      }
+      cache.set(file, lines);
+    }
+    return cache.get(file);
+  };
+}
+
 const invalid = (detail) => ({ kind: 'invalid', detail });
 
 // Returns { kind: 'missing' } | { kind: 'invalid', detail } | { kind: 'none' } | { kind: 'addon', addon, args }.
@@ -78,7 +119,11 @@ export function readConfig(root) {
     return invalid('args must be an array of strings');
   }
   if (args.includes('--since')) return invalid('args must not contain --since');
+  if (Object.hasOwn(data, 'waiverCap') && (!Number.isInteger(data.waiverCap) || data.waiverCap < 0)) {
+    return invalid('waiverCap must be an integer >= 0');
+  }
 
-  if (data.addon === 'none') return { kind: 'none' };
-  return { kind: 'addon', addon: data.addon, args };
+  const cap = Object.hasOwn(data, 'waiverCap') ? { waiverCap: data.waiverCap } : {};
+  if (data.addon === 'none') return { kind: 'none', ...cap };
+  return { kind: 'addon', addon: data.addon, args, ...cap };
 }

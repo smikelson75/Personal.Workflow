@@ -6,6 +6,14 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CONFIG_FILE, readConfig, readStack, resolveAddon } from '../../pull-work/scripts/mutation-contract.mjs';
 
+// Content of the recorded default: keeps a valid waiverCap, else only the addon key.
+function noneRecord() {
+  const config = readConfig(process.cwd());
+  return config.waiverCap === undefined
+    ? '{"addon": "none"}\n'
+    : `{"addon": "none", "waiverCap": ${config.waiverCap}}\n`;
+}
+
 const USAGE = 'usage: node mutation-check.mjs [--record-none]';
 const RECORD_NONE_REFUSED = 'mutation-check: --record-none applies only when the check asks the question';
 
@@ -22,7 +30,7 @@ function run(argv) {
   if (argv.length === 1 && argv[0] === '--record-none') {
     const plain = check();
     if (plain.code !== 3) throw new Stop(2, [RECORD_NONE_REFUSED], 'stderr');
-    writeFileSync(join(process.cwd(), CONFIG_FILE), '{"addon": "none"}\n');
+    writeFileSync(join(process.cwd(), CONFIG_FILE), noneRecord());
     return new Stop(0, ['mutation: none']);
   }
   throw new Stop(2, [USAGE], 'stderr');

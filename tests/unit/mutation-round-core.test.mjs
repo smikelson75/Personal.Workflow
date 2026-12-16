@@ -1,6 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BREACH_PREFIX, guardrailBullets, isBreach, stoppedLines } from '../../.github/skills/pull-work/scripts/mutation-round-core.mjs';
+import {
+  BREACH_PREFIX,
+  MALFORMED_PREFIX,
+  guardrailBullets,
+  isBreach,
+  stoppedLines,
+} from '../../.github/skills/pull-work/scripts/mutation-round-core.mjs';
+
+test('a malformed Waiver File line is a breach, only at the start of a line', () => {
+  assert.equal(MALFORMED_PREFIX, 'Mutation stopped: Waiver File is malformed - ');
+  assert.equal(isBreach(['Mutation stopped: a', `${MALFORMED_PREFIX}waivers is missing`]), true);
+  assert.equal(isBreach([`Mutation stopped: tool said ${MALFORMED_PREFIX}x`]), false);
+});
 
 test('only the stopped lines are kept, in order and verbatim, for both line endings', () => {
   for (const eol of ['\n', '\r\n']) {

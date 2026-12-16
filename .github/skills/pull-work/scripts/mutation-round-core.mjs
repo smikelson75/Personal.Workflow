@@ -5,13 +5,16 @@ const STOPPED_PREFIX = 'Mutation stopped: ';
 // The prefix of the line mutation-run.mjs prints when the gate script itself misbehaved.
 export const BREACH_PREFIX = 'Mutation stopped: gate script broke the Mutation Contract - ';
 
+// The prefix of the line mutation-run.mjs prints when the Waiver File cannot be trusted.
+export const MALFORMED_PREFIX = 'Mutation stopped: Waiver File is malformed - ';
+
 export function stoppedLines(stdout) {
   return stdout.split(/\r?\n/).filter((line) => line.startsWith(STOPPED_PREFIX));
 }
 
 // A breach cannot be fixed by another fix round, so it stops the Gate.
 export function isBreach(lines) {
-  return lines.some((line) => line.startsWith(BREACH_PREFIX));
+  return lines.some((line) => line.startsWith(BREACH_PREFIX) || line.startsWith(MALFORMED_PREFIX));
 }
 
 const GUARDRAILS_HEADING = '## Fix-round guardrails';

@@ -21,7 +21,7 @@ function targetPaths(toolArgs) {
     if (typeof value === 'string') {
       if (/^(path|filePath|file_path|notebook_path)$/.test(key ?? '')) paths.push(value);
       if (key === 'input') {
-        for (const m of value.matchAll(/^\*\*\* (?:Update|Delete|Add) File: ([^\n]+)/gm)) paths.push(m[1].trim());
+        for (const m of value.matchAll(/^\*\*\* (?:(?:Update|Delete|Add) File|Move to): ([^\n]+)/gm)) paths.push(m[1].trim());
       }
     } else if (Array.isArray(value)) {
       value.forEach((v) => visit(v));
@@ -144,13 +144,9 @@ function locksFor(root) {
   return locksByRoot.get(root);
 }
 
-function deny(rel, slug, ref, repair) {
-  const scope = repair
-    ? `Fixture Repair ${repair} may change only its own Acceptance tests.`
-    : 'Only Fixture Repair or Phase Review may change it.';
-  const reason =
-    `${rel} is a locked acceptance test (plan ${slug}, Tests locked ${ref}). ` +
-    `${scope} Stop and report instead of editing it.`;
+const WAIVER_FILE = '.workflow/mutation-waivers.json';
+
+function denyWith(reason) {
   process.stdout.write(JSON.stringify({
     permissionDecision: 'deny',
     permissionDecisionReason: reason,
@@ -161,6 +157,16 @@ function deny(rel, slug, ref, repair) {
     },
   }));
   process.exit(0);
+}
+
+function deny(rel, slug, ref, repair) {
+  const scope = repair
+    ? `Fixture Repair ${repair} may change only its own Acceptance tests.`
+    : 'Only Fixture Repair or Phase Review may change it.';
+  denyWith(
+    `${rel} is a locked acceptance test (plan ${slug}, Tests locked ${ref}). ` +
+    `${scope} Stop and report instead of editing it.`,
+  );
 }
 
 try {
@@ -177,6 +183,12 @@ try {
     if (!root) continue;
     const rel = relative(root, abs).split(sep).join('/');
     if (rel === '' || rel === '..' || rel.startsWith('../')) continue;
+    if (rel.toLowerCase() === WAIVER_FILE) {
+      denyWith(
+        `${WAIVER_FILE} is the Waiver File; only the Gate's mutation step (mutation-round.mjs) writes it. ` +
+        'Stop and report instead of editing it.',
+      );
+    }
     for (const { slug, ref, oracle, allowed, repair } of locksFor(root)) {
       if (under(rel, oracle) && !under(rel, allowed) && isTrackedAt(root, ref, rel)) {
         deny(rel, slug, ref, repair);

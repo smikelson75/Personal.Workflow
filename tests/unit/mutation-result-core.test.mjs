@@ -1,12 +1,119 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  groupEquivalents,
+  mergeWaivers,
   noCoverageCount,
   noCoverageLines,
   resultBreach,
+  splitWaived,
   survivorText,
+  survivorWaiver,
   targetLines,
+  waiverBreach,
+  waiverFileBreach,
+  waiverFileText,
+  waiverKey,
+  waiversLine,
 } from '../../.github/skills/pull-work/scripts/mutation-result-core.mjs';
+
+const wv = (extra = {}) => ({
+  file: 'src/a.mjs',
+  mutator: 'Cond',
+  source: 'x = 1;',
+  diff: 'true',
+  occurrences: [1],
+  reason: 'same result',
+  approvedBy: 'developer',
+  ...extra,
+});
+
+test('waiverBreach accepts both approvers, ascending gaps, and a CR in source', () => {
+  assert.equal(waiverBreach(wv()), null);
+  assert.equal(waiverBreach(wv({ approvedBy: 'mutation-reviewer', occurrences: [2, 5], source: 'a\rb', file: 'a..b/.c' })), null);
+});
+
+test('waiverBreach names the first broken rule', () => {
+  const cases = [
+    [null, ' is not an object'],
+    [[], ' is not an object'],
+    ['x', ' is not an object'],
+    [{ id: 1 }, ' has unknown key "id"'],
+    [{}, '.file is missing'],
+    [{ file: 'a' }, '.mutator is missing'],
+    [wv({ file: '', mutator: '' }), '.file is not a repo-relative path'],
+    [wv({ mutator: 1 }), '.mutator is not a non-empty string'],
+    [wv({ source: '' }), '.source is not a non-empty string'],
+    [wv({ source: 'a\nb', diff: '' }), '.source holds a line break'],
+    [wv({ diff: '' }), '.diff is not a non-empty string'],
+    [wv({ occurrences: 1 }), '.occurrences is not a non-empty array of integers >= 1'],
+    [wv({ occurrences: [] }), '.occurrences is not a non-empty array of integers >= 1'],
+    [wv({ occurrences: [0] }), '.occurrences is not a non-empty array of integers >= 1'],
+    [wv({ occurrences: [1.5] }), '.occurrences is not a non-empty array of integers >= 1'],
+    [wv({ occurrences: [1, 1] }), '.occurrences is not ascending'],
+    [wv({ occurrences: [2, 1] }), '.occurrences is not ascending'],
+    [wv({ reason: '' }), '.reason is not a non-empty string'],
+    [wv({ reason: 'a\rb' }), '.reason holds a line break'],
+    [wv({ reason: 'a\nb' }), '.reason holds a line break'],
+    [wv({ approvedBy: 'someone' }), '.approvedBy is not mutation-reviewer or developer'],
+  ];
+  for (const [value, detail] of cases) assert.equal(waiverBreach(value), detail, JSON.stringify(value));
+  for (const file of ['src\\a.mjs', '/a', 'c:a', './a', 'a/../b', 'a//b', 'a/', 5]) {
+    assert.equal(waiverBreach(wv({ file })), '.file is not a repo-relative path', String(file));
+  }
+});
+
+test('waiverFileBreach checks the top level, each Waiver, then duplicate keys', () => {
+  const cases = [
+    [[], 'not one JSON object'],
+    [null, 'not one JSON object'],
+    [{ waivers: [], note: 1 }, 'unknown key "note"'],
+    [{}, 'waivers is missing'],
+    [{ waivers: {} }, 'waivers is not an array'],
+    [{ waivers: [wv(), wv(), 1] }, 'waivers[2] is not an object'],
+    [{ waivers: [wv(), wv({ diff: 'no' }), wv({ occurrences: [2] })] }, 'waivers[2] has the same key as waivers[0]'],
+    [{ waivers: [] }, null],
+    [{ waivers: [wv({ file: 'z' }), wv()] }, null],
+  ];
+  for (const [data, detail] of cases) assert.equal(waiverFileBreach(data), detail, JSON.stringify(data));
+});
+
+test('waiverKey covers file, mutator, source, and diff only', () => {
+  assert.equal(waiverKey(wv()), '["src/a.mjs","Cond","x = 1;","true"]');
+});
+
+const survivor = (line, extra = {}) => ({ id: `s${line}`, file: 'src/a.mjs', line, mutator: 'Cond', diff: 'true', ...extra });
+const source = ['x = 1;', 'y', 'x = 1;', ''];
+
+test('survivorWaiver counts the copies of a line up to the survivor', () => {
+  assert.deepEqual(survivorWaiver(survivor(3), source), {
+    file: 'src/a.mjs',
+    mutator: 'Cond',
+    source: 'x = 1;',
+    diff: 'true',
+    occurrences: [2],
+  });
+});
+
+test('survivorWaiver is null without lines, without the line, or when no valid Waiver can hold it', () => {
+  assert.equal(survivorWaiver(survivor(1), null), null);
+  for (const line of [0, 4, 5, 1.5, '1']) assert.equal(survivorWaiver(survivor(line), source), null, String(line));
+  assert.equal(survivorWaiver(survivor(1, { file: '../a' }), source), null);
+});
+
+test('splitWaived keeps input order and waives only listed occurrences', () => {
+  const survivors = [survivor(3), survivor(2), survivor(1), survivor(1, { file: 'gone' })];
+  const linesOf = (file) => (file === 'gone' ? null : source);
+  assert.deepEqual(splitWaived(survivors, [wv()], linesOf), {
+    open: [survivors[0], survivors[1], survivors[3]],
+    waived: [survivors[2]],
+  });
+  assert.deepEqual(splitWaived(survivors, [], linesOf), { open: survivors, waived: [] });
+});
+
+test('waiversLine prints the three counts', () => {
+  assert.equal(waiversLine(3, 2, 1), 'Mutation waivers: 3 persisted, 2 matched this run, 1 new');
+});
 
 const ok = { id: 'a:1:1:X', diff: 'x' };
 
@@ -152,4 +259,112 @@ test('survivorText leaves out an empty part and is empty for an empty list', () 
   assert.equal(survivorText([], ['  - `a.mjs` - 1 no-coverage mutants on lines 2']), 'a.mjs - 1 no-coverage mutants on lines 2');
   assert.equal(survivorText(['a:1'], []), 'a:1');
   assert.equal(survivorText([], []), '');
+});
+
+const draft = (ids, occurrences, survivors, extra = {}) => ({
+  ids,
+  waiver: { file: 'src/a.mjs', mutator: 'Cond', source: 'x = 1;', diff: 'true', occurrences, ...extra },
+  survivors,
+});
+
+test('groupEquivalents makes one equivalent per draft key, with the first id and the last reason', () => {
+  const drafts = [draft(['a', 'b'], [2, 3], 2), draft(['b'], [1, 3], 3)];
+  assert.deepEqual(groupEquivalents([['a', 'first'], ['b', 'last']], drafts), [
+    { id: 'a', reason: 'last', waiver: { ...drafts[0].waiver, occurrences: [1, 2, 3] }, survivors: 3 },
+  ]);
+});
+
+test('groupEquivalents keeps ids of different keys apart, in confirmation order', () => {
+  const drafts = [draft(['a'], [1], 1), draft(['b'], [1], 4, { diff: 'false' })];
+  const groups = groupEquivalents([['b', 'rb'], ['a', 'ra']], drafts);
+  assert.deepEqual(
+    groups.map((g) => [g.id, g.reason, g.survivors]),
+    [
+      ['b', 'rb', 4],
+      ['a', 'ra', 1],
+    ],
+  );
+});
+
+test('groupEquivalents counts a confirmed id in no draft once, on its own', () => {
+  assert.deepEqual(groupEquivalents([['a', 'r1'], ['c', 'rc'], ['a', 'r2']], []), [
+    { id: 'a', reason: 'r2', waiver: null, survivors: 1 },
+    { id: 'c', reason: 'rc', waiver: null, survivors: 1 },
+  ]);
+  assert.deepEqual(groupEquivalents([], [draft(['a'], [1], 1)]), []);
+});
+
+const anyLines = () => ['x = 1;', 'x = 1;', 'x = 1;'];
+
+test('mergeWaivers unions occurrences of one key and takes the added reason and approver', () => {
+  const existing = [wv({ occurrences: [1, 3], reason: 'old' })];
+  const added = [wv({ occurrences: [2, 3], reason: 'new', approvedBy: 'mutation-reviewer' })];
+  assert.deepEqual(mergeWaivers(existing, added, anyLines), [
+    wv({ occurrences: [1, 2, 3], reason: 'new', approvedBy: 'mutation-reviewer' }),
+  ]);
+  assert.deepEqual(existing[0].occurrences, [1, 3]);
+});
+
+test('mergeWaivers drops extra occurrences, vanished lines, and unreadable files', () => {
+  const existing = [
+    wv({ occurrences: [1, 2] }),
+    wv({ source: 'gone' }),
+    wv({ file: 'old.mjs' }),
+    wv({ diff: 'no', occurrences: [2] }),
+  ];
+  const linesOf = (file) => (file === 'old.mjs' ? null : ['x = 1;', 'x = 1; ']);
+  assert.deepEqual(mergeWaivers(existing, [], linesOf), [wv()]);
+});
+
+test('mergeWaivers sorts by file, mutator, source, then diff in code-unit order', () => {
+  const sorted = [
+    wv({ file: 'Z.mjs' }),
+    wv({ mutator: 'Arith', source: 'y' }),
+    wv({ diff: 'B' }),
+    wv({ diff: 'a' }),
+    wv({ source: 'y', diff: 'A' }),
+  ];
+  const linesOf = () => ['x = 1;', 'y'];
+  assert.deepEqual(mergeWaivers([...sorted].reverse(), [], linesOf), sorted);
+});
+
+test('waiverFileText orders the keys, indents by 2, and ends in one line feed', () => {
+  const shuffled = Object.fromEntries(Object.entries(wv()).reverse());
+  assert.equal(waiverFileText([shuffled]), `${JSON.stringify({ waivers: [wv()] }, null, 2)}\n`);
+  assert.equal(waiverFileText([]), '{\n  "waivers": []\n}\n');
+});
+
+test('waiverBreach accepts a colon that is not a drive prefix', () => {
+  assert.equal(waiverBreach(wv({ file: 'src/ab:c.mjs' })), null);
+});
+
+test('waiverBreach rejects occurrences where only some entries are integers >= 1', () => {
+  assert.equal(waiverBreach(wv({ occurrences: [0, 1] })), '.occurrences is not a non-empty array of integers >= 1');
+});
+
+test('waiverBreach allows line breaks in a diff and a mutator', () => {
+  assert.equal(waiverBreach(wv({ diff: '{\n}', mutator: 'a\nb' })), null);
+});
+
+test('survivorWaiver covers a survivor on the last line of its file', () => {
+  assert.deepEqual(survivorWaiver(survivor(2), ['y', 'x = 1;'])?.occurrences, [1]);
+});
+
+test('mergeWaivers adds a Waiver whose key is not yet held', () => {
+  assert.deepEqual(mergeWaivers([], [wv({ occurrences: [1, 2] })], anyLines), [wv({ occurrences: [1, 2] })]);
+});
+
+const permutations = (items) =>
+  items.length < 2 ? [items] : items.flatMap((item, i) => permutations(items.toSpliced(i, 1)).map((rest) => [item, ...rest]));
+
+test('mergeWaivers gives the same sorted result for every input order', () => {
+  const sorted = [
+    wv({ file: 'Z.mjs', mutator: 'Z', source: 'y', diff: 'z' }),
+    wv({ mutator: 'Arith', source: 'y', diff: 'z' }),
+    wv({ diff: 'B' }),
+    wv({ diff: 'a' }),
+    wv({ source: 'y', diff: 'A' }),
+  ];
+  const linesOf = () => ['x = 1;', 'y'];
+  for (const input of permutations(sorted)) assert.deepEqual(mergeWaivers(input, [], linesOf), sorted);
 });

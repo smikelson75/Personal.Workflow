@@ -40,7 +40,8 @@ flowchart TD
 
 | Piece | Where it lives | When it runs | What it does |
 | --- | --- | --- | --- |
-| `mutation.workflow.json` (**Mutation Config**) | Project Repo root, committed | Written at setup, read at Plan and Gate time | Names the add-on and its arguments: `{"addon": "<name>", "args": [...]}`, or `{"addon": "none"}` |
+| `mutation.workflow.json` (**Mutation Config**) | Project Repo root, committed | Written at setup, read at Plan and Gate time | Names the add-on and its arguments: `{"addon": "<name>", "args": [...]}`, or `{"addon": "none"}`. An optional `waiverCap` (integer, 0 or more, default 3) sets the waiver cap |
+| `.workflow/mutation-waivers.json` (**Waiver File**) | Project Repo, committed | Read at Gate time, written by `mutation-round.mjs` | Holds the confirmed equivalent mutants that later Gate runs filter out. The guard hook denies agent edits |
 | [mutation-check.mjs](../../.github/skills/work-planner/scripts/mutation-check.mjs) | Workflow Core | **Plan time** (`/work-planner` step 2a) | Reads the Mutation Config, resolves the add-on, and compares its stack with the `Stack:` line in `AGENTS.md` |
 | [mutation-run.mjs](../../.github/skills/pull-work/scripts/mutation-run.mjs) | Workflow Core | **Gate Step 4** (`/pull-work` Gate) | Runs the add-on's gate script with `--since`, validates its result, and prints the Brief lines |
 | Add-on `scripts/mutation-gate.mjs` | [stryker-dotnet](../../language-addons/csharp/stryker-dotnet/scripts/mutation-gate.mjs), [stryker-node-esm](../../language-addons/node-esm/stryker-node-esm/scripts/mutation-gate.mjs), [stryker-javascript](../../language-addons/node-javascript/stryker-javascript/scripts/mutation-gate.mjs), [stryker-typescript](../../language-addons/node-typescript/stryker-typescript/scripts/mutation-gate.mjs) | Called by `mutation-run.mjs` | Scopes the changed files, runs the tool against **unit tests only**, checks the run is complete, and prints one JSON line |
@@ -82,9 +83,17 @@ It runs the resolved add-on as `node <add-on folder>/scripts/mutation-gate.mjs <
 | --- | --- | --- |
 | `0` | Complete run with no unkilled mutant in scope, or nothing to mutate | Step passes → [Review](./05-review.md). The Brief holds the summary line and log path. |
 | `1` | The run is unusable: tool missing or failed, or an incomplete run (`cause` names it) | On the first run, `/pull-work` stops with `Mutation stopped: <cause>`. `Next` stays `gate PNN`, nothing is committed for this step, and the Brief ends with `Continue: run /<add-on> in a fresh Conversation.` On a fix-round rerun, it is a failed round (see Stage 3) |
-| `2` | Complete run with one or more survivors | Mutation Fix Rounds (see Stage 3) |
+| `2` | Complete run with one or more survivors | `mutation-run.mjs` filters out the survivors that a waiver covers. If any remain, Mutation Fix Rounds (see Stage 3). If none remain, the step passes → [Review](./05-review.md) |
 
 Any other exit code, output that is not one JSON line, a result that contradicts its exit code, a survivor with no non-empty `diff` (the mutated code that replaces the original), a result with survivors and an empty `unitSuites`, or a run that changes the working tree is a **contract breach**. It is handled as exit `1` and stops the Gate, on the first run and on a fix-round rerun alike, and the Brief ends with `Continue: run /<add-on> in a fresh Conversation.` A breach is never retried.
+
+### Persisted waivers
+
+A waiver records one confirmed equivalent mutant in the Waiver File. It matches a survivor by file, mutator, the text of the source line, the mutated code, and which copy of that line it is. Editing the line ends the match.
+
+When the Waiver File holds a waiver, the Brief prints `Mutation waivers: <n> persisted, <n> matched this run, <n> new`. The `survived` count on the `Mutation:` line can still include waived mutants.
+
+A malformed Waiver File stops the Gate with `Mutation stopped: Waiver File is malformed - <detail>`. Repair the file by hand or restore it from git, then rerun `/pull-work`.
 
 ### Rules the add-ons share
 
@@ -99,7 +108,7 @@ Any other exit code, output that is not one JSON line, a result that contradicts
 
 **When a fix-round rerun exits `1` without a contract breach:** the round has failed. `mutation-round.mjs check` reverts only that round, keeps the unit-suite changes of earlier rounds, and opens the next fix Card. That Card's `Critique` holds the rerun's `Mutation stopped:` lines, and its `Guardrails` holds the top-level bullets of the add-on `SKILL.md`'s `## Fix-round guardrails` section, when the add-on has one.
 
-**When a complete run leaves survivors (`exit 2`):**
+**When a complete run leaves survivors that no waiver covers (`exit 2`):**
 
 ```mermaid
 flowchart LR
@@ -114,7 +123,7 @@ flowchart LR
     Judge -->|rounds exhausted| Block
 ```
 
-Each Mutation Fix Round is a `fix` Card described in [PHASE-FORMAT.md](../../.github/skills/work-planner/references/PHASE-FORMAT.md#mutation-fix-card). Its `Targets` list holds one line per `survived` survivor with its exact mutated code; `no-coverage` survivors are summed up in one `No coverage` line per file (count and line ranges) and carry no `id`, so a Card stays short however many there are. Up to 3 rounds run per Gate run. Up to 3 confirmed equivalent mutants are waived and listed in the Brief; more than that asks the Developer to approve or decline. After an approved round is committed, the Gate continues to Review.
+Each Mutation Fix Round is a `fix` Card described in [PHASE-FORMAT.md](../../.github/skills/work-planner/references/PHASE-FORMAT.md#mutation-fix-card). Its `Targets` list holds one line per `survived` survivor with its exact mutated code; `no-coverage` survivors are summed up in one `No coverage` line per file (count and line ranges) and carry no `id`, so a Card stays short however many there are. Up to 3 rounds run per Gate run. Confirmed equivalent mutants are waived, listed in the Brief, and saved to the Waiver File. Up to `waiverCap` new ones (default 3) pass without a question. More than that asks the Developer to approve or decline. Declined ones are not saved. The commit for a passing or blocked round includes the Waiver File when the script wrote it. After an approved round is committed, the Gate continues to Review.
 
 ## Relationship to the Other Steps
 

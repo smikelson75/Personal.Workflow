@@ -45,8 +45,8 @@ Commit at every execution transition, without asking: a passing gate or a comple
 | Transition | Paths besides `.workflow/` | Message |
 |---|---|---|
 | slice completed | the card's `Files` | `feat(<slug>): <slice name>`; `fix` for `fix` cards |
-| mutation survivors killed (Mutation Fix Rounds exit 0) | the changed unit suites | `test(<slug>): kill PNN mutation survivors` |
-| mutation fixes blocked (Mutation Fix Rounds exit 5) | none | `docs(<slug>): block SNN mutation fixes` |
+| mutation survivors killed (Mutation Fix Rounds exit 0) | the changed unit suites, `.workflow/mutation-waivers.json` when the script wrote it | `test(<slug>): kill PNN mutation survivors` |
+| mutation fixes blocked (Mutation Fix Rounds exit 5) | `.workflow/mutation-waivers.json` when the script wrote it | `docs(<slug>): block SNN mutation fixes` |
 | Fixture Repair passed | the card's `Acceptance tests` (without `plan.md`) | `test(<slug>): repair fixtures for <SMM>`, or `test(<slug>): add regression cases for <SMM>` for `Scope: regression` |
 | then | none; `plan.md` records that commit as `Tests locked` | `docs(<slug>): relock tests after <SMM>` |
 | Fixture Repair failed, review routed to triage, slice blocked, phase completed | none | `docs(<slug>): <what changed>` |
@@ -109,7 +109,7 @@ Run every step of the phase header's `Gate` commands on every Gate pass (includi
 1. full suite passes, excluding only the `Known failures` listed with an owning phase
 2. traceability: every scenario ID owned by this phase's cards has a tagged test that ran and passed; every failing test is a `Known failures` entry of this phase whose owner is a later phase
 3. locked oracle files are unchanged since the lock ref
-4. mutation: run `node .github/skills/pull-work/scripts/mutation-run.mjs <slug> <PNN>` and act on its exit code: 0 continues and copies the printed `Mutation` lines into the Brief; 1 stops the Gate, commits nothing for this step, leaves `Next: gate PNN`, and prints the script's lines verbatim as the last lines of the Brief (`Mutation stopped:` with the reason); 2 runs Mutation Fix Rounds. `/pull-work` never edits the `Mutation Config` and never classifies an exit 1; only `mutation-round.mjs check` retries a fix-round rerun's exit 1. A mutation line `unsupported for <stack>` is skipped and counts as passed
+4. mutation: run `node .github/skills/pull-work/scripts/mutation-run.mjs <slug> <PNN>` and act on its exit code: 0 continues and copies the printed `Mutation` lines into the Brief; 1 stops the Gate, commits nothing for this step, leaves `Next: gate PNN`, and prints the script's lines verbatim as the last lines of the Brief (`Mutation stopped:` with the reason); 2 runs Mutation Fix Rounds. A `Mutation stopped: Waiver File is malformed` stop ends with the printed `Continue:` line, and `/pull-work` never edits the Waiver File. `/pull-work` never edits the `Mutation Config` and never classifies an exit 1; only `mutation-round.mjs check` retries a fix-round rerun's exit 1. A mutation line `unsupported for <stack>` is skipped and counts as passed
 
 For this repository's Gate, `node .github/tools/workflow-core/scripts/trace.mjs --phase-file <phase file> --skip-pattern` prints the pattern for the suite step's `--test-skip-pattern`, so steps 1 and 2 exclude the same tests.
 
@@ -121,12 +121,12 @@ Pass sets `Next: review PNN`. Any failure sets `Next: triage PNN`.
 
 Runs only when Gate step 4 exits 2. Run `node .github/skills/pull-work/scripts/mutation-round.mjs open <slug> <PNN>` first, then act on each command's exit code:
 
-- Exit 0: copy the printed lines into the Brief, commit the changed unit suites, `plan.md`, and the phase file as `test(<slug>): kill PNN mutation survivors`, then continue the Gate.
+- Exit 0: copy the printed lines into the Brief, commit the changed unit suites, `plan.md`, the phase file, and `.workflow/mutation-waivers.json` when the script wrote it as `test(<slug>): kill PNN mutation survivors`, then continue the Gate.
 - Exit 1: the first gate run failed or a rerun broke the Mutation Contract; stop as Gate step 4's exit 1 does; the script already reverted every round change.
 - Rerun exit 1: a rerun that exits 1 without a contract breach is a failed round; `check` reverts only that round to its `Round base` and prints `Dispatch: SNN` for the next round, whose `Critique` holds the rerun's `Mutation stopped:` lines and whose `Guardrails` holds the add-on's `## Fix-round guardrails` bullets.
 - Exit 3: dispatch Card `SNN` once to `senior-engineer`. When it returns, run the output of `done-when.mjs tap --card <slug> <PNN> SNN` and the Oracle diff, skipping `card-check.mjs`. On a stop or failed check, run `node .github/skills/pull-work/scripts/mutation-round.mjs fail <slug> <PNN> --reason "<what failed>"`. Otherwise run `node .github/skills/pull-work/scripts/mutation-round.mjs check <slug> <PNN>` with one `--claim "<id>=<reason>"` per `Equivalent:` report line.
 - Exit 4: dispatch `mutation-reviewer` once with the Card, `git diff HEAD` plus new files under the Card's `Files`, and the spec path. Then run `node .github/skills/pull-work/scripts/mutation-round.mjs verdict <slug> <PNN> approve|reject`, passing one `--confirmed "<id>=<reason>"` per `Confirmed:` line (`Confirmed: <id> - <reason>`) and each `Critique:` or `Rejected:` line as `--critique`.
-- Exit 5: commit `plan.md` and the phase file as `docs(<slug>): block SNN mutation fixes`, and end the Brief with the printed lines.
+- Exit 5: commit `plan.md`, the phase file, and `.workflow/mutation-waivers.json` when the script wrote it as `docs(<slug>): block SNN mutation fixes`, and end the Brief with the printed lines.
 - Exit 6: ask the Developer one question listing the printed `Equivalent:` lines, with `approve` and `decline` (with no Developer to answer, `decline`), then run `node .github/skills/pull-work/scripts/mutation-round.mjs cap <slug> <PNN> approve|decline`.
 - Ladder: the Escalation ladder does not apply to mutation fix Cards: each is dispatched once, a stop is a failed round, and no `phase-lead` runs for it.
 
@@ -231,7 +231,7 @@ Setup-Card Approval, Phase Review, and an ADR candidate from Revise are Checkpoi
 
 At every stop, report: slices completed with their commits, fixture repairs, review findings and what became of them, blocked slices with reasons, and the `Next` line. Define any workflow term the user hasn't seen in this session.
 
-At every Gate stop, include the mutation lines: `Mutation:` holds the result lines `mutation-run.mjs` printed, and `Mutation log:` holds the log path it reported. On exit 1, the `Mutation stopped:` lines come last. Fix rounds add the `Mutation fixes:` and `Equivalent:` lines.
+At every Gate stop, include the mutation lines: `Mutation:` holds the result lines `mutation-run.mjs` printed, `Mutation log:` holds the log path it reported, and `Mutation waivers:` holds the Waiver File counts. On exit 1, the `Mutation stopped:` lines come last. Fix rounds add the `Mutation fixes:` and `Equivalent:` lines.
 
 When planning is due (`Next` is `phase review PNN`, `blocked SNN`, `plan PNN+1`, or `carry-forward`), end the brief with this line, with the plan's slug in place of `<slug>`; with `Next: done`, print no Continue line:
 Continue: run /work-planner <slug> in a fresh Conversation.

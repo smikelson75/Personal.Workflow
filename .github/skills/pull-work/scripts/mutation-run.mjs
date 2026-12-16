@@ -5,8 +5,8 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
-import { readConfig, resolveAddon } from './mutation-contract.mjs';
-import { resultBreach } from './mutation-result-core.mjs';
+import { WAIVER_FILE, readConfig, readWaivers, resolveAddon, sourceLines } from './mutation-contract.mjs';
+import { resultBreach, splitWaived, waiversLine } from './mutation-result-core.mjs';
 
 const USAGE = 'usage: node mutation-run.mjs <slug> <PNN>';
 const PLANS = '.workflow/plans';
@@ -141,6 +141,13 @@ function runGate(slug, config, cont) {
   const ref = sinceRef(slug);
   const found = resolveAddon(process.cwd(), config.addon);
   if (!found) throw new Stop(1, [`Mutation stopped: add-on '${config.addon}' is not installed`, cont]);
+  const { waivers, breach: malformed } = readWaivers(process.cwd());
+  if (malformed !== undefined) {
+    throw new Stop(1, [
+      `Mutation stopped: Waiver File is malformed - ${malformed}`,
+      `Continue: repair ${WAIVER_FILE} by hand or restore it from git, then rerun /pull-work ${slug}.`,
+    ]);
+  }
   const before = new Set(changedEntries().flatMap((e) => [e.path, e.source].filter((p) => p !== null)));
   const res = spawnSync(
     process.execPath,
@@ -181,16 +188,31 @@ function runGate(slug, config, cont) {
     lines.push(`Continue: run /${config.addon} in a fresh Conversation.`);
     throw new Stop(1, lines);
   }
-  if (res.status === 2) throw new Stop(2, [`Mutation result: ${outLines[0]}`]);
+  let matched = 0;
+  if (res.status === 2) {
+    const { open, waived } = splitWaived(result.survivors, waivers, sourceLines(process.cwd()));
+    if (waived.length === 0) throw new Stop(2, [`Mutation result: ${outLines[0]}`]);
+    if (open.length > 0) {
+      const rest = JSON.stringify({ ...result, survivors: open });
+      throw new Stop(2, [`Mutation result: ${rest}`, `Waived: ${waived.length}`]);
+    }
+    matched = waived.length;
+  }
 
+  const lines = passLines(config.addon, result);
+  if (waivers.length > 0) lines.push(waiversLine(waivers.length, matched, 0));
+  return lines;
+}
+
+function passLines(addon, result) {
   const files = result.files;
-  if (files.length === 0) return [`Mutation: ${config.addon} - nothing to mutate`];
+  if (files.length === 0) return [`Mutation: ${addon} - nothing to mutate`];
   const c = result.counts ?? {};
   const [killed, timeout, survived, noCoverage] = [c.killed, c.timeout, c.survived, c.noCoverage].map((n) => n ?? 0);
   const denom = killed + timeout + survived + noCoverage;
   const score = denom === 0 ? '100.0' : (((killed + timeout) / denom) * 100).toFixed(1);
   const lines = [
-    `Mutation: ${config.addon} - ${files.length} files, ${killed} killed, ${survived} survived, ${noCoverage} no coverage, score ${score}%`,
+    `Mutation: ${addon} - ${files.length} files, ${killed} killed, ${survived} survived, ${noCoverage} no coverage, score ${score}%`,
   ];
   if (result.log) lines.push(`Mutation log: ${result.log}`);
   return lines;

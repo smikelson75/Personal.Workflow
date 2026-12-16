@@ -44,8 +44,8 @@ flowchart TD
 
 [guard-locked-tests.mjs](../../.github/hooks/scripts/guard-locked-tests.mjs) runs before every tool call ([locked-tests.json](../../.github/hooks/locked-tests.json) wires it as a `preToolUse` command hook, 10s timeout):
 
-1. Ignore non-edit tools (`edit|create|write|patch|replace|insert`), then extract every target path from the tool arguments (including patch-format `*** Update File:` lines).
-2. For each path, find its repository root and read every `.workflow/plans/*/plan.md` there: collect `Tests locked`, `Oracle`, and `Next`.
+1. Ignore non-edit tools (`edit|create|write|patch|replace|insert`), then extract every target path from the tool arguments (including patch-format `*** Update File:` and `*** Move to:` lines).
+2. For each path, find its repository root. Deny any edit of the Waiver File `.workflow/mutation-waivers.json`, with or without a plan; only [Gate Step 4](./04-mutation-testing.md) writes it. Then read every `.workflow/plans/*/plan.md` there: collect `Tests locked`, `Oracle`, and `Next`.
 3. **Allow windows:** a plan whose `Next` is `phase review …` is skipped entirely (Phase Review may change tests); a plan whose `Next` is `fixture repair SNN` allows only that Card's `Acceptance tests` paths, read from the newest phase file.
 4. Deny when the path is under an `Oracle` root, outside the allowed repair paths, and tracked at the lock ref — new test files for a future Card are not blocked.
 5. **Fail open by design:** any internal error allows the call, because a broken guard must not block every edit — the Gate's diff is the backstop. The same is true when `node` is missing from the PATH, or when Claude Code is started without the guard settings / Copilot CLI runs in an untrusted folder.

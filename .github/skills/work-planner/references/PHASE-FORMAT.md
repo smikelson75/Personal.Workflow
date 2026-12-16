@@ -52,17 +52,20 @@ Write cards in plain, literal sentences. No pronouns pointing at other cards and
 - `Round base`: snapshot tree sha that the round's diff is measured from
 - `Targets`: one line per `survived` survivor the round must kill: its `id`, `file:line`, mutator, and exact mutated code; code holding a line break or outer spaces is a JSON string, marked `(JSON string)`
 - `No coverage`: optional; one line per file with its count of `no-coverage` survivors and their line ranges; they have no `id` on the Card and cannot be claimed in that round
+- `Waived`: optional; the count of survivors a persisted `Waiver` removed, never their details
 - `Critique`: the reviewer's critique of the previous round, the rerun's `Mutation stopped:` lines after an `exit 1` round, or `none`
 - `Guardrails`: optional; the resolved add-on's `## Fix-round guardrails` bullets, only on the Card right after an `exit 1` round
 - `Claims`: equivalent-mutant claims made by the implementer, each with a reason
+- `Waiver drafts`: optional; one line per claimed `Waiver` key with the JSON that `mutation-round.mjs` persists if the claim is confirmed, and the survivors it covers
 - `Confirmed equivalents`: claims the reviewer accepted, or `none`
 - `Rerun survivors`: the `survived` survivor `id`s still alive after the rerun, or `none`; `id`s only
 - `Rerun no coverage`: optional; the `No coverage` lines still left after the rerun
+- `Rerun waived`: optional; the rerun's `Waived` count
 - `Rerun summary`: the `Mutation:` summary line of the rerun
 - `Rerun log`: path to the rerun's log
 - `Verdict`: the reviewer's decision; `approve` accepts the round
 
-Caps per Gate run: at most 3 fix rounds and at most 3 waived equivalents.
+Caps per Gate run: at most 3 fix rounds, and at most `waiverCap` (Mutation Config, default 3) newly confirmed equivalents without a Developer question.
 
 Its `Done when` runs only the gate result's `unitSuites`, and its `Do not` holds `run the mutation gate or any mutation tool; /pull-work reruns it`.
 

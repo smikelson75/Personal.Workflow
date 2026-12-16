@@ -8,18 +8,31 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readConfig, resolveAddon } from './mutation-contract.mjs';
-import { codeSpan, codeSpans, scopeCommand, withTap } from './gate-core.mjs';
-import { guardrailBullets, isBreach, stoppedLines } from './mutation-round-core.mjs';
 import {
+  DEFAULT_WAIVER_CAP,
+  WAIVER_FILE,
+  readConfig,
+  readWaivers,
+  resolveAddon,
+  sourceLines,
+  writeWaivers,
+} from './mutation-contract.mjs';
+import { codeSpan, codeSpans, scopeCommand, withTap } from './gate-core.mjs';
+import { MALFORMED_PREFIX, guardrailBullets, isBreach, stoppedLines } from './mutation-round-core.mjs';
+import {
+  groupEquivalents,
+  mergeWaivers,
   noCoverageCount,
   noCoverageLines,
+  splitWaived,
   survivorText,
+  survivorWaiver,
   targetLines as survivorTargetLines,
+  waiverKey,
+  waiversLine,
 } from './mutation-result-core.mjs';
 
 const MAX_ROUNDS = 3;
-const WAIVER_CAP = 3;
 const USAGE = 'usage: node mutation-round.mjs <open|check|fail|verdict|cap> <slug> <PNN> [options]';
 const PLANS = '.workflow/plans';
 const VERBS = ['open', 'check', 'fail', 'verdict', 'cap'];
@@ -127,6 +140,12 @@ function gateValue(text, label) {
   return null;
 }
 
+// How many survivors the Waiver File matched in one mutation-run.mjs run, from its stdout.
+function waivedCount(status, stdout) {
+  const pattern = status === 2 ? /^Waived: (\d+)$/ : /^Mutation waivers: \d+ persisted, (\d+) matched this run/;
+  return Number(cardIds(stdout, pattern)[0] ?? 0);
+}
+
 function open(slug, phase, number) {
   const file = `${PLANS}/${slug}/phase-${number}.md`;
   const planFile = `${PLANS}/${slug}/plan.md`;
@@ -175,6 +194,7 @@ function open(slug, phase, number) {
     base,
     targetLines: survivorTargetLines(result.survivors),
     noCoverage: noCoverageLines(result.survivors),
+    waived: waivedCount(res.status, stdout),
     crit,
     unitSuites: result.unitSuites,
     suite,
@@ -213,7 +233,7 @@ function guardrailsFor(root) {
   return guardrailBullets(readFileSync(join(addon.dir, 'SKILL.md'), 'utf8'));
 }
 
-function buildCard({ phase, id, round, base, targetLines, noCoverage = [], crit, unitSuites, suite, oracle, guardrails = [] }) {
+function buildCard({ phase, id, round, base, targetLines, noCoverage = [], waived = 0, crit, unitSuites, suite, oracle, guardrails = [] }) {
   let done;
   try {
     done = scopeCommand(withTap(firstTick(suite)), unitSuites, { isDir });
@@ -233,6 +253,7 @@ function buildCard({ phase, id, round, base, targetLines, noCoverage = [], crit,
     `- **Round base:** \`${base}\``,
     ...(targetLines.length === 0 ? ['- **Targets:** none'] : ['- **Targets:**', ...targetLines]),
     ...(noCoverage.length === 0 ? [] : ['- **No coverage:**', ...noCoverage]),
+    ...(waived >= 1 ? [`- **Waived:** ${waived}`] : []),
     ...(crit.length === 0 ? ['- **Critique:** none'] : ['- **Critique:**', ...crit.map((c) => `  - ${c}`)]),
     ...(guardrails.length === 0 ? [] : ['- **Guardrails:**', ...guardrails.map((g) => `  - ${g}`)]),
     '- **Confirmed equivalents:** none',
@@ -424,8 +445,13 @@ function failRound(
     });
 
   const confirmed = new Set(ctx.mine.flatMap((c) => doc.ids(c, 'Confirmed equivalents')));
+  // A confirmed equivalent also settles every survivor that shares its Waiver draft.
+  for (const { ids } of runDrafts(ctx, doc)) {
+    if (ids.some((t) => confirmed.has(t))) for (const t of ids) confirmed.add(t);
+  }
   let targets = null;
   let noCoverage = null;
+  const waived = lastWaived(ctx, doc);
   for (const c of ctx.mine) {
     const f = doc.field(c, 'Rerun survivors');
     if (f !== null) {
@@ -448,6 +474,9 @@ function failRound(
       `- **Diagnosis:** remaining survivors: ${remaining}; rounds: ${round}; last critique: ${lastCrit}${suffix}`,
     ]);
     doc.save();
+    // After revertAll, which would otherwise undo the write.
+    const equiv = equivalents(ctx, doc);
+    const waiverLines = persistWaivers(ctx.slug, equiv.length <= waiverCap() ? equiv : [], 'mutation-reviewer', waived);
     setRowStatus(ctx.planFile, id, 'blocked');
     const planText = readFileSync(ctx.planFile, 'utf8');
     writeFileSync(ctx.planFile, planText.replace(/^- Next:(?:[^\r\n]|\r(?!\n))*/m, `- Next: blocked ${id}`));
@@ -456,6 +485,7 @@ function failRound(
         `Mutation fixes exhausted: ${round} rounds`,
         `Survivors: ${remaining}`,
         `Critique: ${lastCrit}`,
+        ...waiverLines,
         `Continue: run /work-planner ${ctx.slug} in a fresh Conversation.`,
       ].join('\n') + '\n',
     );
@@ -471,6 +501,7 @@ function failRound(
     base: roundBase(),
     targetLines: targetLines(targets),
     noCoverage: [...noCoverage],
+    waived,
     crit: critique,
     unitSuites: ticks(doc.field(id, 'Files').line),
     suite: gateValue(doc.lines.join('\n'), 'suite'),
@@ -483,6 +514,39 @@ function failRound(
   addPlanRow(ctx.planFile, readFileSync(ctx.planFile, 'utf8'), ctx.phase, next.id, next.round);
   process.stdout.write(`Dispatch: ${next.id}\n`);
   return 3;
+}
+
+// The Waiver drafts sub-bullets for the accepted claims: one per distinct key, over every rerun survivor with it.
+function draftLines(accepted, survivors, linesOf) {
+  const keyed = survivors
+    .map((survivor) => ({ survivor, waiver: survivorWaiver(survivor, linesOf(survivor.file)) }))
+    .filter((entry) => entry.waiver !== null)
+    .map((entry) => ({ ...entry, key: waiverKey(entry.waiver) }));
+  const drafts = new Map();
+  for (const [cid] of accepted) {
+    const claimed = keyed.find((entry) => entry.survivor.id === cid);
+    if (claimed === undefined || drafts.has(claimed.key)) continue;
+    const same = keyed.filter((entry) => entry.key === claimed.key);
+    const occurrences = [...new Set(same.map((entry) => entry.waiver.occurrences[0]))].sort((a, b) => a - b);
+    const json = JSON.stringify({ ...claimed.waiver, occurrences })
+      .replace(/\u2028/g, '\\u2028')
+      .replace(/\u2029/g, '\\u2029');
+    const ids = same.filter((entry) => entry.survivor.status !== 'no-coverage').map((entry) => codeSpan(entry.survivor.id));
+    drafts.set(claimed.key, `  - ${codeSpan(cid)} - ${codeSpan(json)} - ${same.length} survivors: ${ids.join(', ')}`);
+  }
+  return [...drafts.values()];
+}
+
+// { ids, waiver, survivors } of every Waiver draft across this-run Cards, in Card order.
+function runDrafts(ctx, doc) {
+  return ctx.mine.flatMap((c) =>
+    (doc.field(c, 'Waiver drafts')?.subs ?? []).map((line) => {
+      const [, json, ...ids] = ticks(line);
+      // The count is the last match: the draft's source text may hold the same words.
+      const count = [...line.matchAll(/ - (\d+) survivors: /g)].at(-1)[1];
+      return { ids, waiver: JSON.parse(json), survivors: Number(count) };
+    }),
+  );
 }
 
 function check(slug, phase, number, rest) {
@@ -513,7 +577,9 @@ function check(slug, phase, number, rest) {
   const own = `${PLANS}/${slug}/`;
   const changed = diff.filter((p) => !p.startsWith(own)).sort();
   const underOracle = (p) => oracles.some((o) => p === o.replace(/\/$/, '') || p.startsWith(`${o.replace(/\/$/, '')}/`));
-  const bad = changed.find((p) => p === 'mutation.workflow.json' || underOracle(p) || !matchesFiles(p, entries));
+  const bad = changed.find(
+    (p) => p === 'mutation.workflow.json' || p === WAIVER_FILE || underOracle(p) || !matchesFiles(p, entries),
+  );
   if (bad !== undefined) {
     return failRound(ctx, doc, id, `changed ${bad} outside unitSuites`, { revert: changed, base });
   }
@@ -536,14 +602,14 @@ function check(slug, phase, number, rest) {
     });
   }
   let survivors = [];
-  const added = [];
+  let targetsLine = '- **Rerun survivors:** none';
+  const summaryLines = [];
   if (res.status === 0) {
     const lines = stdout.split(/\r?\n/);
-    added.push('- **Rerun survivors:** none');
     const summary = lines.find((l) => l.startsWith('Mutation: '));
-    if (summary !== undefined) added.push(`- **Rerun summary:** ${summary.slice('Mutation: '.length)}`);
+    if (summary !== undefined) summaryLines.push(`- **Rerun summary:** ${summary.slice('Mutation: '.length)}`);
     const log = lines.find((l) => l.startsWith('Mutation log: '));
-    if (log !== undefined) added.push(`- **Rerun log:** \`${log.slice('Mutation log: '.length).trim()}\``);
+    if (log !== undefined) summaryLines.push(`- **Rerun log:** \`${log.slice('Mutation log: '.length).trim()}\``);
   } else {
     const line = stdout.split(/\r?\n/).find((l) => l.startsWith('Mutation result: '));
     if (res.status !== 2 || line === undefined) {
@@ -559,13 +625,11 @@ function check(slug, phase, number, rest) {
     const denom = killed + timeout + survived + noCoverage;
     const score = denom === 0 ? '100.0' : (((killed + timeout) / denom) * 100).toFixed(1);
     const targetIds = survivors.filter((s) => s.status !== 'no-coverage').map((s) => s.id);
-    added.push(`- **Rerun survivors:** ${targetIds.length === 0 ? 'none' : targetIds.map((t) => `\`${t}\``).join(', ')}`);
-    const ncLines = noCoverageLines(survivors);
-    if (ncLines.length > 0) added.push('- **Rerun no coverage:**', ...ncLines);
-    added.push(
+    targetsLine = `- **Rerun survivors:** ${targetIds.length === 0 ? 'none' : targetIds.map((t) => `\`${t}\``).join(', ')}`;
+    summaryLines.push(
       `- **Rerun summary:** Mutation: ${config.addon} - ${result.files.length} files, ${killed} killed, ${survived} survived, ${noCoverage} no coverage, score ${score}%`,
     );
-    if (typeof result.log === 'string') added.push(`- **Rerun log:** \`${result.log}\``);
+    if (typeof result.log === 'string') summaryLines.push(`- **Rerun log:** \`${result.log}\``);
   }
 
   const underTargets = new Set(doc.ids(id, 'Targets'));
@@ -573,18 +637,30 @@ function check(slug, phase, number, rest) {
   for (const [cid] of claims) {
     if (!underTargets.has(cid)) process.stderr.write(`claim ignored: ${cid} is not under Targets of ${id}\n`);
   }
+  const linesOf = sourceLines(process.cwd());
   if (accepted.length > 0) {
+    const drafts = draftLines(accepted, survivors, linesOf);
     doc.insertAfterField(id, 'Confirmed equivalents', [
       '- **Claims:**',
       ...accepted.map(([cid, reason]) => `  - \`${cid}\` - ${reason}`),
+      ...(drafts.length === 0 ? [] : ['- **Waiver drafts:**', ...drafts]),
     ]);
   }
   const known = new Map(survivors.map((s) => [s.id, survivorTargetLines([s])[0] ?? `  - \`${s.id}\``]));
-  doc.appendToCard(id, added);
-
   const accounted = new Set(ctx.mine.flatMap((c) => [...doc.ids(c, 'Claims'), ...doc.ids(c, 'Confirmed equivalents')]));
-  const unresolved = survivors.filter((s) => s.status !== 'no-coverage' && !accounted.has(s.id)).map((s) => s.id);
-  const ncRemain = noCoverageLines(survivors);
+  const unaccounted = runDrafts(ctx, doc).reduce(
+    (left, draft) => splitWaived(left, [draft.waiver], linesOf).open,
+    survivors.filter((s) => !accounted.has(s.id)),
+  );
+  const unresolved = unaccounted.filter((s) => s.status !== 'no-coverage').map((s) => s.id);
+  const ncRemain = noCoverageLines(unaccounted);
+  const waived = waivedCount(res.status, stdout);
+  doc.appendToCard(id, [
+    targetsLine,
+    ...(ncRemain.length === 0 ? [] : ['- **Rerun no coverage:**', ...ncRemain]),
+    ...(waived >= 1 ? [`- **Rerun waived:** ${waived}`] : []),
+    ...summaryLines,
+  ]);
   if (unresolved.length === 0 && ncRemain.length === 0) {
     doc.save();
     process.stdout.write(`Review: ${id}\n`);
@@ -630,7 +706,7 @@ function loadRound(slug, phase, number) {
   return { ctx, id, doc: new Doc(file) };
 }
 
-// [id, reason] of every confirmed equivalent across this-run Cards.
+// The equivalents confirmed across this-run Cards, one per Waiver key.
 function equivalents(ctx, doc) {
   const out = [];
   for (const c of ctx.mine) {
@@ -641,7 +717,7 @@ function equivalents(ctx, doc) {
       if (m) out.push([m[1], m[2] ?? '']);
     }
   }
-  return out;
+  return groupEquivalents(out, runDrafts(ctx, doc));
 }
 
 function fieldValue(doc, id, label) {
@@ -649,7 +725,43 @@ function fieldValue(doc, id, label) {
   return f === null ? null : f.line.slice(`- **${label}:**`.length).trim();
 }
 
+// The waived count of the last gate run recorded on this run's Cards.
+function lastWaived(ctx, doc) {
+  let waived = Number(fieldValue(doc, ctx.mine[0], 'Waived') ?? 0);
+  for (const c of ctx.mine) {
+    if (doc.field(c, 'Rerun survivors') !== null) waived = Number(fieldValue(doc, c, 'Rerun waived') ?? 0);
+  }
+  return waived;
+}
+
+// Writes the persistable equivalents into the Waiver File; returns its count line, or [] when it holds no Waiver.
+function persistWaivers(slug, equiv, approvedBy, matched) {
+  const root = process.cwd();
+  const added = equiv.filter((e) => e.waiver !== null).map((e) => ({ ...e.waiver, reason: e.reason, approvedBy }));
+  let read = readWaivers(root);
+  // Never overwrite a Waiver File that cannot be merged.
+  if (read.breach !== undefined) {
+    revertAll();
+    throw new Stop(1, [
+      `${MALFORMED_PREFIX}${read.breach}`,
+      `Continue: repair ${WAIVER_FILE} by hand or restore it from git, then rerun /pull-work ${slug}.`,
+    ]);
+  }
+  if (added.length > 0) {
+    writeWaivers(root, mergeWaivers(read.waivers, added, sourceLines(root)));
+    read = readWaivers(root);
+  }
+  return read.waivers.length === 0 ? [] : [waiversLine(read.waivers.length, matched, added.length)];
+}
+
+function warnNotPersisted(equiv) {
+  for (const e of equiv) {
+    if (e.waiver === null) process.stderr.write(`not persisted: ${e.id} has no source line\n`);
+  }
+}
+
 function passRound(ctx, doc, equiv, approved) {
+  const waiverLines = persistWaivers(ctx.slug, equiv, approved ? 'developer' : 'mutation-reviewer', lastWaived(ctx, doc));
   for (const c of ctx.mine) setRowCompleted(ctx.planFile, c);
   const out = [];
   let summary = null;
@@ -660,12 +772,16 @@ function passRound(ctx, doc, equiv, approved) {
   }
   if (summary !== null) out.push(summary.startsWith('Mutation: ') ? summary : `Mutation: ${summary}`);
   if (log !== null) out.push(`Mutation log: ${log.replace(/`/g, '')}`);
+  out.push(...waiverLines);
   const first = doc.ids(ctx.mine[0], 'Targets').length + noCoverageCount(doc.field(ctx.mine[0], 'No coverage')?.subs ?? []);
-  out.push(`Mutation fixes: ${ctx.mine.length} rounds, ${first - equiv.length} survivors killed, ${equiv.length} equivalents`);
-  for (const [eid, reason] of equiv) out.push(`Equivalent: ${eid} - ${reason}${approved ? ' (Developer-approved)' : ''}`);
+  out.push(`Mutation fixes: ${ctx.mine.length} rounds, ${first - equiv.reduce((sum, e) => sum + e.survivors, 0)} survivors killed, ${equiv.length} equivalents`);
+  for (const { id: eid, reason } of equiv) out.push(`Equivalent: ${eid} - ${reason}${approved ? ' (Developer-approved)' : ''}`);
   process.stdout.write(`${out.join('\n')}\n`);
   return 0;
 }
+
+// The waiver cap: the Mutation Config waiverCap, else the default.
+const waiverCap = () => readConfig(process.cwd()).waiverCap ?? DEFAULT_WAIVER_CAP;
 
 function verdict(slug, phase, number, rest) {
   const [decision, ...flags] = rest;
@@ -678,7 +794,14 @@ function verdict(slug, phase, number, rest) {
     if (flags[i] === '--confirmed') {
       const eq = value.indexOf('=');
       if (eq <= 0) throw new Stop(2, [USAGE], 'stderr');
-      confirmed.push([value.slice(0, eq), value.slice(eq + 1)]);
+      const cid = value.slice(0, eq);
+      // A Waiver's reason is one line.
+      const reason = value
+        .slice(eq + 1)
+        .replace(/\s+/g, (run) => (/[\r\n]/.test(run) ? ' ' : run))
+        .trim();
+      if (reason === '') throw new Stop(2, [`no reason for ${cid}`], 'stderr');
+      confirmed.push([cid, reason]);
     } else if (flags[i] === '--critique') {
       critique.push(value);
     } else {
@@ -695,14 +818,15 @@ function verdict(slug, phase, number, rest) {
     doc.lines.splice(conf.next, 0, ...subs);
   }
   doc.insertAfterField(id, 'Confirmed equivalents', [`- **Verdict:** ${decision}`]);
+  warnNotPersisted(equivalents(ctx, doc));
   if (decision === 'reject') {
     return failRound(ctx, doc, id, `reviewer rejected: ${critique.join('; ')}`, { critique });
   }
   doc.save();
   const equiv = equivalents(ctx, doc);
-  if (equiv.length > WAIVER_CAP) {
+  if (equiv.length > waiverCap()) {
     process.stdout.write(
-      [`Question: ${equiv.length} confirmed equivalents exceed the cap of ${WAIVER_CAP}`, ...equiv.map(([e, r]) => `Equivalent: ${e} - ${r}`)].join('\n') + '\n',
+      [`Question: ${equiv.length} confirmed equivalents exceed the cap of ${waiverCap()}`, ...equiv.map((e) => `Equivalent: ${e.id} - ${e.reason}`)].join('\n') + '\n',
     );
     return 6;
   }
@@ -713,11 +837,12 @@ function cap(slug, phase, number, rest) {
   if (rest.length !== 1 || (rest[0] !== 'approve' && rest[0] !== 'decline')) throw new Stop(2, [USAGE], 'stderr');
   const { ctx, id, doc } = loadRound(slug, phase, number);
   const equiv = equivalents(ctx, doc);
-  if (fieldValue(doc, id, 'Verdict') !== 'approve' || equiv.length <= WAIVER_CAP) {
+  if (fieldValue(doc, id, 'Verdict') !== 'approve' || equiv.length <= waiverCap()) {
     throw new Stop(2, [`round ${id} is not awaiting the cap question`], 'stderr');
   }
+  warnNotPersisted(equiv);
   if (rest[0] === 'approve') return passRound(ctx, doc, equiv, true);
-  const suffix = `; over-cap equivalents: ${equiv.map(([e, r]) => `\`${e}\` - ${r}`).join(', ')}`;
+  const suffix = `; over-cap equivalents: ${equiv.map((e) => `\`${e.id}\` - ${e.reason}`).join(', ')}`;
   return failRound(ctx, doc, id, 'over-cap equivalents declined', { exhaust: true, suffix });
 }
 
