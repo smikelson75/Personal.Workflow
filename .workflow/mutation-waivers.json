@@ -1,0 +1,37 @@
+{
+  "waivers": [
+    {
+      "file": ".github/skills/pull-work/scripts/gate-core.mjs",
+      "mutator": "ArrowFunction",
+      "source": "export function scopeCommand(suite, paths, { review = false, isDir = () => false } = {}) {",
+      "diff": "() => undefined",
+      "occurrences": [
+        1
+      ],
+      "reason": "the default isDir result only feeds a ternary test, so undefined and false give the same output",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/gate-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "    if (index >= testAt) return NODE_VALUE_OPTIONS.includes(text);",
+      "diff": "index > testAt",
+      "occurrences": [
+        1
+      ],
+      "reason": "the forms differ only at index == testAt, where the token is --test, so endsPrefix returns before isValue runs",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/gate-core.mjs",
+      "mutator": "Regex",
+      "source": "  const found = body.map((line) => /^- \\*\\*Done when:\\*\\* (.*)$/s.exec(line)).find((match) => match !== null);",
+      "diff": "/^- \\*\\*Done when:\\*\\* (.*)/s",
+      "occurrences": [
+        1
+      ],
+      "reason": "with the s flag and no m flag, the greedy (.*) always reaches the end of the input",
+      "approvedBy": "mutation-reviewer"
+    }
+  ]
+}

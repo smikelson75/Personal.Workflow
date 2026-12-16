@@ -3,9 +3,9 @@
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
 - Next: done
-- Tests locked: `d922c2b`
+- Tests locked: `5ace2fa`
 - Oracle: `.github/tools/workflow-core/tests`
-- Reconciled: `d922c2b`
+- Reconciled: `a7dddc0`
 
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies); the product is markdown skills and agents under `.github/` plus small Node scripts. `C` = `.github/tools/workflow-core`.
@@ -111,4 +111,5 @@
 | P32 | Mutation Contract requires `diff` and `unitSuites`; compact fix Cards | completed | R161, R126 (`diff`, `unitSuites` breaches), R153 (`Targets`, `No coverage`), Q-compact-fix-cards, R127 (defect fix: stop lines) | [phase-32](phase-32.md) |
 | P33 | Persisted `Waiver File` and `waiverCap` | completed | R157, R158, R159, R160, R126 (`waiverCap`), R153, R17 (`record none` keeps `waiverCap`), R127 (waiver filtering, `Mutation waivers:` line), R128 (claims cover a key, commit paths), R129 (cap from `waiverCap`, persistence), Q-zero-repeated-equivalent-approvals, Q-clean-mutation-pass | [phase-33](phase-33.md) |
 | P34 | The mutation step keeps other sessions' work; runner prefix and case-tag fixes | completed | R126, R127, R128 (paths left in place), Q-clean-handoff (mutation-step exception), R152, R150, R147 (defect fixes) | [phase-34](phase-34.md) |
+| P35 | Reverts keep nested Git repositories | completed | R96, R99 (nested repository), Q-clean-handoff (nested repository exception), R127 (defect fix) | [phase-35](phase-35.md) |
 

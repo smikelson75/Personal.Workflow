@@ -3,7 +3,7 @@
 //   3: `Dispatch: SNN`. 4: `Review: SNN`. 5: exhausted. 6: over-cap question.
 // Usage: node mutation-round.mjs <open|check|fail|verdict|cap> <slug> <PNN> [options]
 //   (run from the repository root)
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -17,7 +17,7 @@ import {
   sourceLines,
   writeWaivers,
 } from './mutation-contract.mjs';
-import { codeSpan, codeSpans, scopeCommand, withTap } from './gate-core.mjs';
+import { codeSpan, codeSpans, scopeCommand, touchesNested, withTap } from './gate-core.mjs';
 import { MALFORMED_PREFIX, guardrailBullets, isBreach, stoppedLines } from './mutation-round-core.mjs';
 import {
   groupEquivalents,
@@ -76,6 +76,12 @@ function changedEntries() {
 // A changed path ending in `/` is a nested repository or worktree folder.
 const isNested = (path) => path.endsWith('/');
 
+// The changed paths that are nested repositories; a staged one has no `/`. Read before a revert touches any path.
+const nestedRepos = () => changedEntries().filter((path) => isNested(path) || existsSync(join(path, '.git')));
+
+// Whether nested repository paths are matched without regard to case.
+const ignoresCase = () => git(['config', '--bool', 'core.ignorecase']).stdout.trim() === 'true';
+
 // Restores to HEAD only what this run's fix rounds changed: the plan files, the Waiver File, and their Cards' Files.
 function revertRounds({ file, planFile, mine }, { keepPlans = false } = {}) {
   const doc = mine.length > 0 ? new Doc(file) : null;
@@ -87,12 +93,17 @@ function revertRounds({ file, planFile, mine }, { keepPlans = false } = {}) {
     return (mine.length > 0 && path === WAIVER_FILE) || matchesFiles(path, entries);
   };
   // Matched before any restore, which can change what is a folder.
+  const nested = nestedRepos();
+  const ignoreCase = ignoresCase();
   for (const path of changedEntries().filter(own)) {
-    if (git(['cat-file', '-e', `HEAD:${path}`]).status === 0) {
+    if (touchesNested(path, nested, ignoreCase)) {
+      // Unstaged only: a worktree restore or removal would delete the repository.
+      git(['reset', '-q', 'HEAD', '--', `:(literal)${path}`]);
+    } else if (git(['cat-file', '-e', `HEAD:${path}`]).status === 0) {
       git(['restore', '--source=HEAD', '--staged', '--worktree', '--', `:(literal)${path}`]);
     } else {
       git(['rm', '-q', '-f', '--cached', '--ignore-unmatch', '--', `:(literal)${path}`]);
-      if (!isDir(path)) rmSync(path, { force: true });
+      if (!isRealDir(path)) rmSync(path, { force: true });
     }
   }
 }
@@ -233,6 +244,15 @@ const UNQUOTABLE = /^cannot quote .+ for both POSIX sh and PowerShell$/;
 function isDir(path) {
   try {
     return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+// A real folder, not a symlink to one: lstat does not follow links. A missing path is not a folder.
+function isRealDir(path) {
+  try {
+    return lstatSync(path).isDirectory();
   } catch {
     return false;
   }
@@ -417,11 +437,14 @@ function setRowStatus(planFile, id, status) {
 }
 
 function restoreTo(base, paths) {
+  const nested = nestedRepos();
+  const ignoreCase = ignoresCase();
   for (const path of paths) {
+    if (touchesNested(path, nested, ignoreCase)) continue;
     if (git(['cat-file', '-e', `${base}:${path}`]).status === 0) {
       git(['restore', `--source=${base}`, '--worktree', '--', `:(literal)${path}`]);
-    } else {
-      rmSync(path, { force: true, recursive: true });
+    } else if (!isRealDir(path)) {
+      rmSync(path, { force: true });
     }
   }
 }

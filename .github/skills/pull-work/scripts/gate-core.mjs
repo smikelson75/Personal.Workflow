@@ -224,6 +224,21 @@ export function codeSpans(text) {
   return spans;
 }
 
+// The form of `path` to compare: case is folded when the file system ignores it.
+export function foldPath(path, ignoreCase) {
+  return ignoreCase ? path.toLowerCase() : path;
+}
+
+// True when `path` equals a nested repository path in `nested`, lies under one, or is a folder above one.
+// Trailing slashes are dropped from both sides first, so `src/ab` does not touch `src/a`.
+export function touchesNested(path, nested, ignoreCase) {
+  const bare = foldPath(path.replace(/\/+$/, ''), ignoreCase);
+  return nested.some((entry) => {
+    const base = foldPath(entry.replace(/\/+$/, ''), ignoreCase);
+    return bare === base || bare.startsWith(`${base}/`) || base.startsWith(`${bare}/`);
+  });
+}
+
 // Fences `text` in a code span longer than any backtick run inside it.
 export function codeSpan(text) {
   const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));

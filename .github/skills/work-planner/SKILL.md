@@ -119,6 +119,7 @@ Preflight's `mode` picks the mode. After each mode, re-read `Next` and continue 
 - Stop: `senior-engineer` reports it cannot finish, `Done when` fails, or `card-check.mjs` exits 1; run `node .github/skills/pull-work/scripts/card-check.mjs <slug> <SNN> --revert`.
 - Retry: on the first stop of a Card in this run, tighten the Card (pin the `Decisions` or `Do not` lines the stop showed missing) and dispatch it once more; a cause outside the repository (a missing tool, network, credential, or permission) gets no retry.
 - Blocked: on a second stop in this run, or a cause outside the repository, write `- **Diagnosis:**` on the Card, set it `blocked` and `Next: blocked SNN`, commit, and stop with a brief naming the cause and what the Developer must do, ending with `Continue: run /work-planner <slug> in a fresh Conversation.` Ask no question.
+- Nested repository: when `--revert` exits 1, it left nested Git repositories in place and printed one `Left in place: <path>/` line each. Block the Card on this stop (`- Blocked:`), with no tightening, no second dispatch, no `senior-engineer` escalation, no `phase-lead` dispatch, and no retry. Copy the `Left in place:` lines into the `Diagnosis` and the brief, then print `Move or delete each folder above before the next run.` before the `Continue:` line. Never delete, move, stage, or commit such a folder.
 - Then: when every setup Card is `completed`, continue into Phase Review in the same run. A later run at `Next: blocked SNN` runs Revise, and the Card again gets at most one retry.
 
 ### Revise (`Next: blocked SNN`)
@@ -195,7 +196,7 @@ Commit at every transition, without asking: an approval or a completed mode is t
 
 Moving the lock takes two commits because a commit cannot record its own hash.
 
-Clean handoff: every stop leaves `git status --porcelain` empty, except the tests awaiting approval at Phase Review, or while a stop leaves an unresolved `main` merge conflict in progress (R134).
+Clean handoff: every stop leaves `git status --porcelain` empty, except the tests awaiting approval at Phase Review, or while a stop leaves an unresolved `main` merge conflict in progress (R134). A nested Git repository named by a `Left in place:` line is also excepted (R99).
 
 ## Exit
 

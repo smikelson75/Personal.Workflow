@@ -3,12 +3,14 @@
 // Check mode: `Oracle changed: <path>` lines, then `outside Files: <path>` lines, each group sorted;
 //   any line exits 1, none exits 0.
 // --revert: restores every changed path that is not ignored to HEAD (untracked paths are deleted),
-//   prints `reverted: <path>` per path, sorted, and exits 0.
+//   prints `reverted: <path>` per path, sorted. A nested Git repository (or a path that is one, or
+//   holds one) is never restored or deleted: it is only unstaged, and prints `Left in place: <path>/`
+//   after the reverted lines, sorted. Exits 1 when any path is left in place, else 0.
 // Exit 2: a usage line, or an unknown Card, on stderr.
 // Usage: node card-check.mjs <slug> <SNN> [--revert]   (run from the repository root)
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
-import { codeSpans } from './gate-core.mjs';
+import { codeSpans, foldPath, touchesNested } from './gate-core.mjs';
 
 const USAGE = 'usage: node card-check.mjs <slug> <SNN> [--revert]';
 const PLANS = '.workflow/plans';
@@ -142,29 +144,68 @@ function revertPath(path) {
   rmSync(path, { force: true });
 }
 
-// Reverts one status entry and returns the paths it reports. A rename is two changed paths,
-// each judged on its own; when only its original path is ignored (another running Card's file
-// or the plan folder), the file is moved back with its content instead of being deleted.
-function revertEntry(entry, ignored) {
+// `path` spelled as its folders are named on disk; a status path may carry the index's case instead.
+function onDisk(path) {
+  const found = [];
+  for (const part of path.split('/')) {
+    const names = readdirSync(found.length === 0 ? '.' : found.join('/'));
+    const variant = () => names.find((name) => foldPath(name, true) === foldPath(part, true));
+    found.push(names.includes(part) ? part : (variant() ?? part));
+  }
+  return found.join('/');
+}
+
+// Stripped paths of the changed entries (rename sources included) that are nested Git repositories:
+// a status path ending in `/`, or a path with a `.git` file or folder inside it. With `ignoreCase`,
+// one folder reached by two spellings is listed once, as named on disk.
+function nestedRepos(entries, ignoreCase) {
+  const paths = entries.flatMap((entry) => (entry.source === null ? [entry.path] : [entry.path, entry.source]));
+  const nested = paths.filter((path) => path.endsWith('/') || existsSync(`${path.replace(/\/+$/, '')}/.git`));
+  const bare = nested.map((path) => path.replace(/\/+$/, ''));
+  const spelled = ignoreCase ? bare.map(onDisk) : bare;
+  return [...new Map(spelled.map((path) => [foldPath(path, ignoreCase), path])).values()];
+}
+
+// Reverts one non-ignored path into `out`. A path that touches a nested repository is only unstaged,
+// so its files stay; a nested repository itself is recorded as left in place.
+function revertOne(path, { repos, ignoreCase }, out) {
+  if (!touchesNested(path, repos, ignoreCase)) {
+    revertPath(path);
+    out.reverted.push(path);
+    return;
+  }
+  const bare = path.replace(/\/+$/, '');
+  git(['reset', '-q', 'HEAD', '--', `:(literal)${bare}`]);
+  const repo = repos.find((entry) => foldPath(entry, ignoreCase) === foldPath(bare, ignoreCase));
+  if (repo !== undefined) out.left.push(repo);
+}
+
+// Reverts one status entry into `out`. A rename is two changed paths, each judged on its own; when only
+// its original path is ignored (another running Card's file or the plan folder), the file is moved back
+// with its content instead of being deleted.
+function revertEntry(entry, ignored, nested, out) {
   const newIgnored = ignored(entry.path);
   if (entry.source === null) {
-    if (newIgnored) return [];
-    revertPath(entry.path);
-    return [entry.path];
+    if (!newIgnored) revertOne(entry.path, nested, out);
+    return;
   }
   const sourceIgnored = ignored(entry.source);
-  if (newIgnored && sourceIgnored) return [];
+  if (newIgnored && sourceIgnored) return;
   if (newIgnored) {
-    revertPath(entry.source);
-    return [entry.source];
+    revertOne(entry.source, nested, out);
+    return;
   }
   if (sourceIgnored) {
+    if (touchesNested(entry.path, nested.repos, nested.ignoreCase)) {
+      revertOne(entry.path, nested, out);
+      return;
+    }
     git(['mv', '-f', '--', entry.path, entry.source]);
-    return [entry.path];
+    out.reverted.push(entry.path);
+    return;
   }
-  revertPath(entry.path);
-  revertPath(entry.source);
-  return [entry.path, entry.source];
+  revertOne(entry.path, nested, out);
+  revertOne(entry.source, nested, out);
 }
 
 function cardCheck(argv) {
@@ -186,8 +227,15 @@ function cardCheck(argv) {
   const entries = changedEntries();
 
   if (revert) {
-    const reverted = entries.flatMap((entry) => revertEntry(entry, ignored));
-    return { code: 0, lines: sorted(reverted).map((path) => `reverted: ${path}`) };
+    const ignoreCase = git(['config', '--bool', 'core.ignorecase'], { allowFail: true }).stdout.trim() === 'true';
+    const nested = { repos: nestedRepos(entries, ignoreCase), ignoreCase };
+    const out = { reverted: [], left: [] };
+    for (const entry of entries) revertEntry(entry, ignored, nested, out);
+    const lines = [
+      ...sorted(out.reverted).map((path) => `reverted: ${path}`),
+      ...sorted(out.left).map((path) => `Left in place: ${path}/`),
+    ];
+    return { code: out.left.length > 0 ? 1 : 0, lines };
   }
 
   // A rename changes both its new path and its original path.

@@ -4,11 +4,56 @@ import {
   cardDoneWhen,
   codeSpan,
   codeSpans,
+  foldPath,
   materialize,
   scopeCommand,
   tokenize,
+  touchesNested,
   withTap,
 } from '../../.github/skills/pull-work/scripts/gate-core.mjs';
+
+test('touchesNested matches a nested path, a path under it, and a folder above it', () => {
+  assert.equal(touchesNested('nested/fix', ['nested/fix']), true);
+  assert.equal(touchesNested('nested/fix/a.txt', ['nested/fix']), true);
+  assert.equal(touchesNested('nested', ['nested/fix']), true);
+  assert.equal(touchesNested('src', ['src/a.mjs/deep']), true);
+});
+
+test('touchesNested does not match a sibling that shares a name prefix', () => {
+  assert.equal(touchesNested('src/ab', ['src/a']), false);
+  assert.equal(touchesNested('src/a', ['src/ab']), false);
+});
+
+test('touchesNested is false for an empty list', () => {
+  assert.equal(touchesNested('src/a', []), false);
+});
+
+test('touchesNested drops trailing slashes on both sides', () => {
+  assert.equal(touchesNested('nested/fix/', ['nested/fix']), true);
+  assert.equal(touchesNested('nested/fix', ['nested/fix//']), true);
+  assert.equal(touchesNested('nested/fix/a.txt', ['nested/fix//']), true);
+  assert.equal(touchesNested('nested//', ['nested/fix/']), true);
+  assert.equal(touchesNested('src/ab/', ['src/a/']), false);
+});
+
+test('touchesNested matches case variants of a path when case is ignored', () => {
+  assert.equal(touchesNested('lib/a.mjs', ['lib/A.mjs'], true), true);
+  assert.equal(touchesNested('lib/a.mjs', ['lib/A.mjs/deep'], true), true);
+  assert.equal(touchesNested('LIB/A.mjs/x.txt', ['lib/a.mjs/'], true), true);
+  assert.equal(touchesNested('lib/ab', ['LIB/A'], true), false);
+});
+
+test('touchesNested keeps case variants apart when case matters', () => {
+  assert.equal(touchesNested('lib/a.mjs', ['lib/A.mjs'], false), false);
+  assert.equal(touchesNested('lib/a.mjs', ['lib/A.mjs/deep'], false), false);
+  assert.equal(touchesNested('LIB/A.mjs/x.txt', ['lib/a.mjs/'], false), false);
+  assert.equal(touchesNested('lib/A.mjs', ['lib/A.mjs/deep'], false), true);
+});
+
+test('foldPath changes case only when case is ignored', () => {
+  assert.equal(foldPath('Lib/A.mjs', true), 'lib/a.mjs');
+  assert.equal(foldPath('Lib/A.mjs', false), 'Lib/A.mjs');
+});
 
 test('tokenize splits outside double quotes and removes the quotes', () => {
   assert.deepEqual(tokenize('  node --test "a b/*.mjs"  --name="x y" '), [
