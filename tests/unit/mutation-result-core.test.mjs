@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  changedLines,
   groupEquivalents,
   mergeWaivers,
   noCoverageCount,
@@ -356,6 +357,21 @@ test('mergeWaivers adds a Waiver whose key is not yet held', () => {
 
 const permutations = (items) =>
   items.length < 2 ? [items] : items.flatMap((item, i) => permutations(items.toSpliced(i, 1)).map((rest) => [item, ...rest]));
+
+test('changedLines is empty for no paths', () => {
+  assert.deepEqual(changedLines([], 'calc'), []);
+});
+
+test('changedLines names each path in ascending order and ends with the session line', () => {
+  const paths = ['notes.md', '.worktrees/fix/', 'README.md'];
+  assert.deepEqual(changedLines(paths, 'calc'), [
+    'Changed during the mutation run: .worktrees/fix/',
+    'Changed during the mutation run: README.md',
+    'Changed during the mutation run: notes.md',
+    'If another session made these changes, commit or move them, then rerun /pull-work calc.',
+  ]);
+  assert.deepEqual(paths, ['notes.md', '.worktrees/fix/', 'README.md']);
+});
 
 test('mergeWaivers gives the same sorted result for every input order', () => {
   const sorted = [

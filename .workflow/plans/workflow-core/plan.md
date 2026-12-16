@@ -2,18 +2,18 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: carry-forward
-- Tests locked: `eff475b`
+- Next: done
+- Tests locked: `8032da9`
 - Oracle: `.github/tools/workflow-core/tests`
-- Reconciled: `f9a38c8`
+- Reconciled: `c364140`
 
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies); the product is markdown skills and agents under `.github/` plus small Node scripts. `C` = `.github/tools/workflow-core`.
 - harness: `node --test --test-reporter=tap ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` - drives skill text and scripts through `C/support/harness.mjs`; runs
-- suite baseline: green (2161/2161 on the seven-glob Gate suite at P33 planning)
+- suite baseline: green (2244/2244 on the seven-glob Gate suite at P34 completion)
 - mutation: stryker-node-esm (node-esm)
 - in place: six skills (adr-writer, behavior-spec, brain-storm, conventional-commit, pull-work, work-planner), agents `junior-engineer`, `senior-engineer`, `planner`, `repo-scout`, `test-author`, `test-reviewer`, `code-review`, `skill-reviewer` (`coder.agent.md` deleted), locked-tests hook, `.github/user-interaction.md`, `workflow-check`; `pull-work/scripts/` holds `route.mjs` (the one Preflight for `/work-planner` and `/pull-work`: arguments, Glossary, plan selection, planning-due redirect, clean-tree check via `git status --porcelain -z`, mode), `parse-args.mjs --command <work-planner|pull-work>`, `glossary-check.mjs`, `reconcile-check.mjs`, `plan-check.mjs`, `fixture-leak.mjs`, `card-check.mjs <slug> <SNN> [--revert]` (reports a Card's changes outside its `Files` or on the Oracle, counting both paths of a rename, and reverts them without touching other running Cards); `mutation-round.mjs` (P10 Mutation Fix Rounds: open/check/fail/verdict/cap), agent `mutation-reviewer`; `branch.mjs` (P11: `checkHead`, `resumeFromMain`, `syncMain`, `candidates`, `changedPaths`, `folderLines`, `BranchStop`; CLI `cut <slug> <PNN>` and `head <command>`), run by `route.mjs` after the Glossary check and before plan selection, with switch and merge notes on stderr; `behavior-spec` runs `branch.mjs head behavior-spec`; `C/scripts/trace.mjs` honors Known Failures and takes scenario IDs, not requirement IDs; `retire-product/scripts/suite-paths.mjs` (P19: rewrites a moved suite's relative module, `require`, URL, and path references, and `retire-apply.mjs` stops `move-suite-paths` on one that points at something the run drops); `work-planner` runs every planning mode (Plan, Phase Review, Revise, Reconcile, Defect, Setup Build), owns the planning commit rows, builds setup Cards through `senior-engineer` with one retry, and ends with `Continue: run /pull-work <slug> in a fresh Conversation.`; `planner` hands back with `Continue: run /work-planner <slug> in the main session.`; `pull-work` runs only Dispatch, Fixture Repair, Gate, Review, and Triage, dispatches `junior` Cards to `junior-engineer` and `senior` Cards to `senior-engineer`, implements `main` Cards inline, checks every return with `Done when`, the Oracle diff, and `card-check.mjs`, climbs a stop `junior` -> `senior` -> `blocked` (`## Escalation`), and hands planning back with `Continue: run /work-planner <slug> in a fresh Conversation.`; Tier values are `junior`, `senior`, and `main`; the former value `delegate` runs as `junior`; live docs updated to `junior-engineer`/`senior-engineer` and `junior`/`senior`/`main`; P28: `done-when.mjs` (scoped, TAP `Done when` lines and `tap --card`), `fix-commits.mjs`, and CommonMark `codeSpans` in every Card span reader; P29: `mutation-round-core.mjs`, where a fix-round rerun `exit 1` retries in-session and the next Card carries the add-on `## Fix-round guardrails` bullets; P31: `landing-audit-core.mjs`, `oracle-edit-core.mjs`, `blast-radius-core.mjs` pure modules, `tests/cli/` in the Gate suite, and lines holding U+2028, U+2029, or a lone CR read whole by the retire, Oracle-edit, Card-split, and traceability readers
-- gap to spec: R153 partial
+- gap to spec: none
 
 ## Decisions pinned by the plan
 - tests read skill and agent text only through stable markers: paths, commands, commit templates, `- **Label:**` or `Label:` line starts, headings, and the exact `Continue:`, `Planning is due`, and `Nothing to plan` lines the spec pins. Never whole sentences.
@@ -71,6 +71,7 @@
 
 - `Waiver` state between rounds and Conversations lives on the uncommitted fix Cards (`Waived`, `Waiver drafts`, `Rerun waived`); the `Waiver File` is written only when the step ends (P33). Pure `Waiver` logic is in `mutation-result-core.mjs` and file access in `mutation-contract.mjs`, because the locked `home-repo-workflow` `[R130-11]` fixture copies only those beside `mutation-run.mjs` and `gate-core.mjs`.
 - an equivalent is one `Waiver` key: the cap, the over-cap question, `Equivalent:` lines, and `new` count keys, not confirmations; one whose source line is blank or unreadable counts by `id` and is not persisted (P33).
+- the mutation step reverts only its fix rounds' own paths (`plan.md`, the phase file, the `Waiver File`, and paths matching the fix Cards' `Files`); `mutation-run.mjs` reverts nothing, and nested repository folders stay out of every `Round base` (P34).
 
 ## Phases
 
@@ -108,8 +109,6 @@
 | P30 | Unit suites stay pure; lines holding U+2028, U+2029, or a lone CR are read whole | completed | R164, R156, R122, R150, R98, R128, R129, R147, R127, R126, R139, R15 (defect fixes) | [phase-30](phase-30.md) |
 | P31 | R168 pure modules and `tests/cli/`; retire and Oracle-edit readers read whole lines | completed | R168, Q-spawn-free-mutated-suites, R164 (`blast-radius.mjs` split), R147, R141, R142, R143 (defect fixes) | [phase-31](phase-31.md) |
 | P32 | Mutation Contract requires `diff` and `unitSuites`; compact fix Cards | completed | R161, R126 (`diff`, `unitSuites` breaches), R153 (`Targets`, `No coverage`), Q-compact-fix-cards, R127 (defect fix: stop lines) | [phase-32](phase-32.md) |
-| P33 | Persisted `Waiver File` and `waiverCap` | completed | R157, R158, R159, R160, R126 (`waiverCap`), R17 (`record none` keeps `waiverCap`), R127 (waiver filtering, `Mutation waivers:` line), R128 (claims cover a key, commit paths), R129 (cap from `waiverCap`, persistence), Q-zero-repeated-equivalent-approvals, Q-clean-mutation-pass | [phase-33](phase-33.md) |
+| P33 | Persisted `Waiver File` and `waiverCap` | completed | R157, R158, R159, R160, R126 (`waiverCap`), R153, R17 (`record none` keeps `waiverCap`), R127 (waiver filtering, `Mutation waivers:` line), R128 (claims cover a key, commit paths), R129 (cap from `waiverCap`, persistence), Q-zero-repeated-equivalent-approvals, Q-clean-mutation-pass | [phase-33](phase-33.md) |
+| P34 | The mutation step keeps other sessions' work; runner prefix and case-tag fixes | completed | R126, R127, R128 (paths left in place), Q-clean-handoff (mutation-step exception), R152, R150, R147 (defect fixes) | [phase-34](phase-34.md) |
 
-## Carry-forward
-- P28 open defects (`mutation-reviewer` and `senior-engineer` reports, not yet filed): `gate-core.mjs` `prefixOf` gives `node --no-warnings "--test" a.mjs` no TAP reporter (R152) and reads `node --no-warnings run.mjs --test` as a Node runner (S38 Decisions).
-- P31 open defects (not yet filed): `oracle-edit.mjs check` reads a bracketed ID inside fixture text as a new case tag; `mutation-run.mjs` reverts or deletes files another session changes during a run and crashed on a new nested worktree folder; `landing-audit-core.mjs` still misses a Card heading or `Audit-Dropped` line holding U+2028, U+2029, or a lone CR.

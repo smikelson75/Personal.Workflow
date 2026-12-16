@@ -135,10 +135,10 @@ function inHead(path) {
 // unstaged and deleted.
 function revertPath(path) {
   if (inHead(path)) {
-    git(['restore', '--source=HEAD', '--staged', '--worktree', '--', path]);
+    git(['restore', '--source=HEAD', '--staged', '--worktree', '--', `:(literal)${path}`]);
     return;
   }
-  git(['rm', '-q', '-f', '--cached', '--ignore-unmatch', '--', path]);
+  git(['rm', '-q', '-f', '--cached', '--ignore-unmatch', '--', `:(literal)${path}`]);
   rmSync(path, { force: true });
 }
 

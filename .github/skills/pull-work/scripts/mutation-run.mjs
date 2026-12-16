@@ -2,11 +2,11 @@
 // Exit 0: pass or skipped. Exit 1: stop (stdout). Exit 2: usage or a missing item, on stderr
 //   (from S08, exit 2 also means survivors, with stdout).
 // Usage: node mutation-run.mjs <slug> <PNN>   (run from the repository root)
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { WAIVER_FILE, readConfig, readWaivers, resolveAddon, sourceLines } from './mutation-contract.mjs';
-import { resultBreach, splitWaived, waiversLine } from './mutation-result-core.mjs';
+import { changedLines, resultBreach, splitWaived, waiversLine } from './mutation-result-core.mjs';
 
 const USAGE = 'usage: node mutation-run.mjs <slug> <PNN>';
 const PLANS = '.workflow/plans';
@@ -103,18 +103,10 @@ function changedEntries() {
   return entries;
 }
 
-function revertPath(path) {
-  if (git(['cat-file', '-e', `HEAD:${path}`]).status === 0) {
-    git(['restore', '--source=HEAD', '--staged', '--worktree', '--', path]);
-    return;
-  }
-  git(['rm', '-q', '-f', '--cached', '--ignore-unmatch', '--', path]);
-  rmSync(path, { force: true });
-}
-
-function breachStop(detail, addon, log = null) {
+function breachStop(detail, addon, log = null, changed = []) {
   const lines = [`Mutation stopped: gate script broke the Mutation Contract - ${detail}`];
   if (typeof log === 'string' && existsSync(log)) lines.push(`Log: ${log}`);
+  lines.push(...changed);
   lines.push(`Continue: run /${addon} in a fresh Conversation.`);
   return new Stop(1, lines);
 }
@@ -137,7 +129,7 @@ function badField(result) {
 
 function runGate(slug, config, cont) {
   let parsedLog = null;
-  const breach = (detail) => breachStop(detail, config.addon, parsedLog);
+  const breach = (detail) => breachStop(detail, config.addon, parsedLog, changedLines(added, slug));
   const ref = sinceRef(slug);
   const found = resolveAddon(process.cwd(), config.addon);
   if (!found) throw new Stop(1, [`Mutation stopped: add-on '${config.addon}' is not installed`, cont]);
@@ -155,7 +147,6 @@ function runGate(slug, config, cont) {
     { cwd: process.cwd(), encoding: 'utf8' },
   );
   const added = changedEntries().flatMap((e) => [e.path, e.source].filter((p) => p !== null && !before.has(p)));
-  for (const path of added) revertPath(path);
 
   if (res.status !== 0 && res.status !== 1 && res.status !== 2) throw breach(`exit code ${res.status}`);
   const stdout = res.stdout ?? '';

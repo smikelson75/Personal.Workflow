@@ -160,6 +160,15 @@ export function waiversLine(persisted, matched, added) {
   return `Mutation waivers: ${persisted} persisted, ${matched} matched this run, ${added} new`;
 }
 
+// The lines naming paths a gate run changed, in ascending order; [] when there are none.
+export function changedLines(paths, slug) {
+  if (paths.length === 0) return [];
+  return [
+    ...[...paths].sort().map((path) => `Changed during the mutation run: ${path}`),
+    `If another session made these changes, commit or move them, then rerun /pull-work ${slug}.`,
+  ];
+}
+
 const isNoCoverage = (survivor) => survivor.status === 'no-coverage';
 
 // The code of a Targets line: a code span, or a JSON string marked as such when it breaks lines or pads its ends.

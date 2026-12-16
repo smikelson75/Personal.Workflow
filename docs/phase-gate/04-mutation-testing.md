@@ -87,6 +87,8 @@ It runs the resolved add-on as `node <add-on folder>/scripts/mutation-gate.mjs <
 
 Any other exit code, output that is not one JSON line, a result that contradicts its exit code, a survivor with no non-empty `diff` (the mutated code that replaces the original), a result with survivors and an empty `unitSuites`, or a run that changes the working tree is a **contract breach**. It is handled as exit `1` and stops the Gate, on the first run and on a fix-round rerun alike, and the Brief ends with `Continue: run /<add-on> in a fresh Conversation.` A breach is never retried.
 
+A path that appears during a gate run stays in place. The stop prints `Changed during the mutation run: <path>` for each one, and `/pull-work` never reverts, stages, moves, or commits it.
+
 ### Persisted waivers
 
 A waiver records one confirmed equivalent mutant in the Waiver File. It matches a survivor by file, mutator, the text of the source line, the mutated code, and which copy of that line it is. Editing the line ends the match.
@@ -104,7 +106,7 @@ A malformed Waiver File stops the Gate with `Mutation stopped: Waiver File is ma
 
 ## Stage 3 — Handling Incomplete Runs and Survivors
 
-**When the first run is unusable (`exit 1`), or any run breaks the contract:** do not report a score, and do not substitute a passing test suite. Run the add-on skill named in the `Continue:` line to repair the setup, then rerun `/pull-work`. A contract breach during a fix round also reverts every round's changes.
+**When the first run is unusable (`exit 1`), or any run breaks the contract:** do not report a score, and do not substitute a passing test suite. Run the add-on skill named in the `Continue:` line to repair the setup, then rerun `/pull-work`. A contract breach during a fix round also reverts the changes the fix rounds made, and no other path. No revert deletes a nested repository or worktree folder.
 
 **When a fix-round rerun exits `1` without a contract breach:** the round has failed. `mutation-round.mjs check` reverts only that round, keeps the unit-suite changes of earlier rounds, and opens the next fix Card. That Card's `Critique` holds the rerun's `Mutation stopped:` lines, and its `Guardrails` holds the top-level bullets of the add-on `SKILL.md`'s `## Fix-round guardrails` section, when the add-on has one.
 

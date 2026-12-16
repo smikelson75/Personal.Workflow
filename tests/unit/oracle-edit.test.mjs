@@ -204,6 +204,41 @@ test('parseCard reads both paths of a field holding a line separator or lone CR,
   assert.equal(parseCard(text, 'S02'), null);
 });
 
+test('findMisses reports only an ID that opens a case title on an added line', () => {
+  const lines = [
+    line('t/a', '+', 1, "  const s = '[R9-01] totals';"),
+    line('t/a', '+', 2, "  assert.equal(title, '[R9-01] totals');"),
+    line('t/a', '+', 3, "it('[R1-01] a', () => {});"),
+  ];
+  assert.deepEqual(misses({ lines }), []);
+  assert.deepEqual(misses({ lines: [line('t/a', '+', 4, "  await t.test(`[R9-01] x`, () => {});")] }), [
+    't/a:4 new case tag R9-01 is not in Adds',
+    'R1-01 has no new case',
+  ]);
+});
+
+test('findMisses reads a case title opener with or without spaces and a name, for long and Q tags', () => {
+  const openers = [
+    ["test( '[R9-01] x', () => {});", 'R9-01'],
+    ['[Fact(DisplayName = "[R9-01] x")]', 'R9-01'],
+    ['[Fact(DisplayName="[R9-01] x")]', 'R9-01'],
+    ["test('[R12-01] x', () => {});", 'R12-01'],
+    ["test('[Q-other-case] x', () => {});", 'Q-other-case'],
+  ];
+  for (const [text, id] of openers) {
+    assert.deepEqual(
+      misses({ lines: [line('t/a', '+', 1, text)] }),
+      [`t/a:1 new case tag ${id} is not in Adds`, 'R1-01 has no new case'],
+      text,
+    );
+  }
+});
+
+test('findMisses does not read an opener quoted later in a line as a case title', () => {
+  const lines = [line('t/a', '+', 1, `const s = "it('[R9-01] a')";`)];
+  assert.deepEqual(misses({ lines }), ['R1-01 has no new case']);
+});
+
 test('findMisses accepts a path under any of several Card paths, or equal to one', () => {
   const input = { scope: 'fixture', paths: ['t/a.mjs', 't/fix'], changed: ['t/a.mjs', 't/fix/b'] };
   assert.deepEqual(misses(input), []);

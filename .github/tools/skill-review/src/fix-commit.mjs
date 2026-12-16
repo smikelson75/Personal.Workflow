@@ -46,9 +46,9 @@ function changedPaths(root, env) {
 // Puts each path back to HEAD: unstaged, then checked out when HEAD holds it, else deleted.
 function restore(root, env, paths) {
   for (const path of paths) {
-    git(root, env, ['reset', '-q', 'HEAD', '--', path]);
+    git(root, env, ['reset', '-q', 'HEAD', '--', `:(literal)${path}`]);
     const inHead = git(root, env, ['cat-file', '-e', `HEAD:${path}`]).status === 0;
-    if (inHead) git(root, env, ['checkout', 'HEAD', '--', path]);
+    if (inHead) git(root, env, ['checkout', 'HEAD', '--', `:(literal)${path}`]);
     else rmSync(join(root, ...path.split('/')), { force: true });
   }
 }

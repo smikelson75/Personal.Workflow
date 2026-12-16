@@ -73,14 +73,26 @@ function changedEntries() {
   return paths;
 }
 
-function revertAll(keepPrefix = null) {
-  for (const path of changedEntries()) {
-    if (keepPrefix !== null && path.startsWith(keepPrefix)) continue;
+// A changed path ending in `/` is a nested repository or worktree folder.
+const isNested = (path) => path.endsWith('/');
+
+// Restores to HEAD only what this run's fix rounds changed: the plan files, the Waiver File, and their Cards' Files.
+function revertRounds({ file, planFile, mine }, { keepPlans = false } = {}) {
+  const doc = mine.length > 0 ? new Doc(file) : null;
+  const entries = mine.flatMap((c) => ticks(doc.field(c, 'Files')?.line ?? ''));
+  const plans = mine.length > 0 ? [planFile, file] : [];
+  const own = (path) => {
+    if (isNested(path)) return false;
+    if (plans.includes(path)) return !keepPlans;
+    return (mine.length > 0 && path === WAIVER_FILE) || matchesFiles(path, entries);
+  };
+  // Matched before any restore, which can change what is a folder.
+  for (const path of changedEntries().filter(own)) {
     if (git(['cat-file', '-e', `HEAD:${path}`]).status === 0) {
-      git(['restore', '--source=HEAD', '--staged', '--worktree', '--', path]);
+      git(['restore', '--source=HEAD', '--staged', '--worktree', '--', `:(literal)${path}`]);
     } else {
-      git(['rm', '-q', '-f', '--cached', '--ignore-unmatch', '--', path]);
-      rmSync(path, { force: true, recursive: true });
+      git(['rm', '-q', '-f', '--cached', '--ignore-unmatch', '--', `:(literal)${path}`]);
+      if (!isDir(path)) rmSync(path, { force: true });
     }
   }
 }
@@ -91,7 +103,9 @@ function roundBase() {
   try {
     const env = { ...process.env, GIT_INDEX_FILE: index };
     git(['read-tree', 'HEAD'], { env });
-    git(['add', '-A'], { env });
+    // A nested repository with no commit makes `git add -A` fail.
+    const nested = changedEntries().filter(isNested);
+    git(['add', '-A', '--', '.', ...nested.map((p) => `:(exclude,literal)${p.slice(0, -1)}`)], { env });
     const res = git(['write-tree'], { env });
     return res.stdout.trim();
   } finally {
@@ -164,7 +178,7 @@ function open(slug, phase, number) {
     return 0;
   }
   if (res.status === 1) {
-    revertAll();
+    revertRounds({ file, planFile, mine });
     process.stdout.write(stdout);
     return 1;
   }
@@ -405,7 +419,7 @@ function setRowStatus(planFile, id, status) {
 function restoreTo(base, paths) {
   for (const path of paths) {
     if (git(['cat-file', '-e', `${base}:${path}`]).status === 0) {
-      git(['restore', `--source=${base}`, '--worktree', '--', path]);
+      git(['restore', `--source=${base}`, '--worktree', '--', `:(literal)${path}`]);
     } else {
       rmSync(path, { force: true, recursive: true });
     }
@@ -464,7 +478,7 @@ function failRound(
   targets = targets.filter((t) => !confirmed.has(t));
 
   if (exhaust || ctx.mine.length >= MAX_ROUNDS) {
-    revertAll(`${PLANS}/${ctx.slug}/`);
+    revertRounds(ctx, { keepPlans: true });
     const critField = doc.field(id, 'Critique');
     const critLines = critField === null ? [] : critField.subs.map((s) => s.replace(/^\s+- /, '').trim());
     const shown = lastCritique ?? critLines;
@@ -474,9 +488,9 @@ function failRound(
       `- **Diagnosis:** remaining survivors: ${remaining}; rounds: ${round}; last critique: ${lastCrit}${suffix}`,
     ]);
     doc.save();
-    // After revertAll, which would otherwise undo the write.
+    // After revertRounds, which would otherwise undo the write.
     const equiv = equivalents(ctx, doc);
-    const waiverLines = persistWaivers(ctx.slug, equiv.length <= waiverCap() ? equiv : [], 'mutation-reviewer', waived);
+    const waiverLines = persistWaivers(ctx,equiv.length <= waiverCap() ? equiv : [], 'mutation-reviewer', waived);
     setRowStatus(ctx.planFile, id, 'blocked');
     const planText = readFileSync(ctx.planFile, 'utf8');
     writeFileSync(ctx.planFile, planText.replace(/^- Next:(?:[^\r\n]|\r(?!\n))*/m, `- Next: blocked ${id}`));
@@ -589,7 +603,7 @@ function check(slug, phase, number, rest) {
   if (res.status === 1) {
     const lines = stoppedLines(stdout);
     if (lines.length === 0 || isBreach(lines)) {
-      revertAll();
+      revertRounds(ctx);
       process.stdout.write(stdout);
       return 1;
     }
@@ -735,16 +749,16 @@ function lastWaived(ctx, doc) {
 }
 
 // Writes the persistable equivalents into the Waiver File; returns its count line, or [] when it holds no Waiver.
-function persistWaivers(slug, equiv, approvedBy, matched) {
+function persistWaivers(ctx, equiv, approvedBy, matched) {
   const root = process.cwd();
   const added = equiv.filter((e) => e.waiver !== null).map((e) => ({ ...e.waiver, reason: e.reason, approvedBy }));
   let read = readWaivers(root);
   // Never overwrite a Waiver File that cannot be merged.
   if (read.breach !== undefined) {
-    revertAll();
+    revertRounds(ctx);
     throw new Stop(1, [
       `${MALFORMED_PREFIX}${read.breach}`,
-      `Continue: repair ${WAIVER_FILE} by hand or restore it from git, then rerun /pull-work ${slug}.`,
+      `Continue: repair ${WAIVER_FILE} by hand or restore it from git, then rerun /pull-work ${ctx.slug}.`,
     ]);
   }
   if (added.length > 0) {
@@ -761,7 +775,7 @@ function warnNotPersisted(equiv) {
 }
 
 function passRound(ctx, doc, equiv, approved) {
-  const waiverLines = persistWaivers(ctx.slug, equiv, approved ? 'developer' : 'mutation-reviewer', lastWaived(ctx, doc));
+  const waiverLines = persistWaivers(ctx, equiv, approved ? 'developer' : 'mutation-reviewer', lastWaived(ctx, doc));
   for (const c of ctx.mine) setRowCompleted(ctx.planFile, c);
   const out = [];
   let summary = null;

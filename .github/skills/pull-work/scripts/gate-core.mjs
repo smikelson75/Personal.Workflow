@@ -23,6 +23,35 @@ const NODE_VALUE_OPTIONS = [
   '--watch-path',
   '--localstorage-file',
 ];
+// Node options that take no value, so the token after one is the script.
+const NODE_FLAG_OPTIONS = [
+  '--enable-source-maps',
+  '--expose-gc',
+  '--inspect',
+  '--inspect-brk',
+  '--inspect-wait',
+  '--watch',
+  '--watch-preserve-output',
+  '--preserve-symlinks',
+  '--preserve-symlinks-main',
+  '--throw-deprecation',
+  '--pending-deprecation',
+  '--trace-deprecation',
+  '--trace-warnings',
+  '--trace-uncaught',
+  '--trace-exit',
+  '--permission',
+  '--cpu-prof',
+  '--heap-prof',
+  '--experimental-strip-types',
+  '--experimental-transform-types',
+  '--experimental-vm-modules',
+  '--experimental-test-coverage',
+  '--experimental-test-module-mocks',
+  '--test-only',
+  '--test-force-exit',
+  '--test-update-snapshots',
+];
 
 // Tokens split on whitespace outside double quotes. `raw` is the original text, `text` has no quotes,
 // and `quoted` marks a token that opens with a quote, so `--name="value"` is still an option.
@@ -42,16 +71,28 @@ const isPathLike = ({ text, quoted }) => quoted || (!text.startsWith('-') && /[/
 
 const isNodeProgram = (token) => ['node', 'node.exe'].includes(token?.text.split(/[/\\]/).pop());
 
-// Token 0 plus each following token up to the first path-like one that is not a Node option's value.
-// Before `--test` any option written without `=` may take a value; elsewhere only the listed ones do.
+const isNoValueFlag = (text) => text.startsWith('--no-') || NODE_FLAG_OPTIONS.includes(text);
+
+// Token 0 plus each following token up to the one that ends the runner prefix. For a Node program an option
+// token never ends it, and the token after `--` always does. Otherwise the first path-like token ends it unless
+// it is a Node option's value. Before `--test` any option written without `=` may take a value, except a flag;
+// elsewhere only the listed ones do.
 function prefixOf(tokens) {
   const node = isNodeProgram(tokens[0]);
   const testAt = tokens.findIndex((token) => token.text === '--test');
   const isValue = (index) => {
     const { text } = tokens[index - 1];
-    return index < testAt ? text.startsWith('-') && !text.includes('=') : NODE_VALUE_OPTIONS.includes(text);
+    if (index >= testAt) return NODE_VALUE_OPTIONS.includes(text);
+    return text.startsWith('-') && !text.includes('=') && !isNoValueFlag(text);
   };
-  const end = tokens.findIndex((token, index) => index > 0 && isPathLike(token) && !(node && isValue(index)));
+  const endsPrefix = (token, index) => {
+    if (index === 0) return false;
+    if (!node) return isPathLike(token);
+    if (tokens[index - 1].text === '--') return true;
+    if (token.text.startsWith('-')) return false;
+    return isPathLike(token) && !isValue(index);
+  };
+  const end = tokens.findIndex(endsPrefix);
   return end === -1 ? tokens : tokens.slice(0, end);
 }
 

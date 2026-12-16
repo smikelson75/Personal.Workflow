@@ -580,13 +580,15 @@
   - Invocation: `/pull-work` runs `node <resolved>/scripts/mutation-gate.mjs <args...> --since <ref>` from the Project Repo root without a shell, so each `args` string reaches the script as one literal argument. `<ref>` is a commit before every production change of the Phase, setup Cards included.
   - Exit codes: `0` complete with no unkilled mutant in scope, or nothing to mutate; `1` the run is unusable (tool missing or failed, incomplete run), with `cause` set; `2` complete with at least one entry in `survivors`.
   - Contract breach: any other exit code, stdout that is not one JSON line, `0` with survivors, `2` with no survivors, `1` with no `cause`, a survivor without a non-empty `diff` (detail `survivor <id> has no diff`), or survivors with an empty `unitSuites` (detail `unitSuites is empty with survivors`) -> handled as exit `1` with cause `gate script broke the Mutation Contract - <detail>`; a breach always stops the `Gate` (R127), even inside a fix round (R155).
-  - A gate run changes nothing that `git status --porcelain` lists; a run that does is a contract breach, and its changes are reverted.
+  - A gate run changes nothing that `git status --porcelain` lists. A path that `git status --porcelain --untracked-files=all` lists after the run and did not list before it is a contract breach with detail `run changed the working tree`, whoever made the change: Workflow Core cannot tell the gate script's change from one that another session made during the run. When another breach of this rule list also applies, that breach's detail is the one printed.
+  - Workflow Core never reverts, deletes, moves, stages, or commits such a path. It stays exactly as the run left it, and the stop prints `Changed during the mutation run: <path>` for each one, in ascending path order (both paths of a rename; a nested Git repository or worktree folder is one path ending in `/`, and nothing inside it is listed or touched).
   - The Project Repo holds no gate script or command of its own: the `Mutation Config` names a logical add-on and arguments only, and Workflow Core runs no command from the `Mutation Config`, the phase file, or any repo manifest.
   - `Workflow Core` names no mutation tool: in the `Personal.Workflow` source, `.github/**` contains 0 case-insensitive matches of `stryker`, `gremlins`, or `cargo-mutants` (copied add-ons in a Project Repo's `.github/skills/` are not Workflow Core).
   - The `Mutation Config` is invalid when it is not one JSON object, has a key other than `addon`, `args`, and `waiverCap`, has an `addon` that fails the pattern, has `args` that is not an array of strings or contains `--since`, or has a `waiverCap` that is not a JSON integer `>= 0`.
 - Failure:
   - invalid `Mutation Config` -> no gate script runs; Plan mode follows R17, the Gate follows R127's stop.
   - unresolvable add-on -> no script outside the trusted roots runs.
+  - a path that appears during a gate run -> the `Gate` stops (R127); the path keeps its content and its state in `git status --porcelain`.
 - Examples:
   - Given the copy layout, `mutation.workflow.json` `{"addon": "stryker-javascript", "args": ["--config", "stryker.config.json"]}`, and `.github/skills/stryker-javascript/scripts/mutation-gate.mjs`, when the Gate runs, then that script receives exactly `--config`, `stryker.config.json`, `--since`, `<ref>`.
   - Given the same config in the Home layout and a `stryker-javascript` folder only in the Project Repo's `.github/skills/`, when the Gate runs, then no script runs and the Gate stops with cause `add-on 'stryker-javascript' is not installed` (failure).
@@ -596,6 +598,8 @@
   - Given a Phase whose changed production files are not in the add-on's scope, when the gate script runs, then it exits `0` with `files: []`.
   - Given `{"addon": "stryker-node-esm", "waiverCap": -1}` or `{"addon": "stryker-node-esm", "waiverCap": "5"}`, when read, then it is invalid with detail naming `waiverCap` and no script runs (failure).
   - Given a gate script that exits `2` with survivor `src/total.mjs:12:9:ConditionalExpression` carrying no `diff`, when the Gate runs, then it stops with `Mutation stopped: gate script broke the Mutation Contract - survivor src/total.mjs:12:9:ConditionalExpression has no diff` (failure).
+  - Given a clean tree and a gate script that exits `0` with `files: []`, when `notes.md` is created and the tracked `README.md` is edited while it runs, then the Gate stops with `Mutation stopped: gate script broke the Mutation Contract - run changed the working tree`, prints `Changed during the mutation run: README.md` and then `Changed during the mutation run: notes.md`, and both files keep their new content (failure).
+  - Given the same gate script, when a nested Git repository `.worktrees/fix/` holding a commit and the file `a.txt` is created while it runs, then the Gate stops with the same cause, prints exactly one `Changed during the mutation run: .worktrees/fix/` line, and the folder, its commit, and `a.txt` are unchanged (failure).
 
 ### R127 - `/pull-work` Gate acts on `exit 0` and `exit 1`
 - Rules:
@@ -608,13 +612,16 @@
     - when the `Waiver File` holds at least 1 `Waiver` after the step: `Mutation waivers: <t> persisted, <w> matched this run, <n> new` (R160)
     - after R128 fix rounds: `Mutation fixes: <r> rounds, <k> survivors killed, <e> equivalents`
     - one line per equivalent newly confirmed in this Gate run (R129): `Equivalent: <id> - <reason>`, with ` (Developer-approved)` appended for over-cap approvals; survivors removed by a persisted `Waiver` get no line
-  - `exit 1` on the Gate's first gate run (including contract breaches and an enabled line whose `Mutation Config` is missing, invalid, or does not resolve), and any contract breach -> `/pull-work` stops: it reverts every uncommitted change made by R128 rounds, leaves `Next: gate PNN`, commits nothing for the mutation step, and prints `Mutation stopped: <cause>` and `Log: <log>` (when a log exists), ending with `Continue: run /<A> in a fresh Conversation.` (the add-on's skill repairs its setup and `Mutation Config`). A non-breach `exit 1` on a fix-round rerun follows R155 instead.
+  - `exit 1` on the Gate's first gate run (including contract breaches and an enabled line whose `Mutation Config` is missing, invalid, or does not resolve), and any contract breach -> `/pull-work` stops: it reverts every uncommitted change made by R128 rounds and no other path, leaves `Next: gate PNN`, commits nothing for the mutation step, and prints `Mutation stopped: <cause>`, `Log: <log>` (when a log exists), and, when paths appeared during the run (R126), its `Changed during the mutation run:` lines followed by `If another session made these changes, commit or move them, then rerun /pull-work <slug>.`, ending with `Continue: run /<A> in a fresh Conversation.` (the add-on's skill repairs its setup and `Mutation Config`). A non-breach `exit 1` on a fix-round rerun follows R155 instead.
+  - The changes made by R128 rounds are exactly: the fix Cards and status changes in the `Plan`'s `plan.md` and phase file, the `Waiver File`, and the paths in the fix Cards' `Files`. Every revert of the mutation step that ends the step (this stop and R128's exhaustion) restores only those paths. Any other uncommitted path stays as it is, and no nested Git repository or worktree folder is ever deleted.
   - `/pull-work` never edits the `Mutation Config`, and never classifies an `exit 1`; it retries one only as R155 allows.
 - Failure:
-  - `exit 1` stop -> `Mutation Config` and `Waiver File` byte-identical, `git status --porcelain` empty, `Next` unchanged; the next `/pull-work` reruns the Gate.
+  - `exit 1` stop -> `Mutation Config` and `Waiver File` byte-identical, `git status --porcelain` empty except for paths the rounds did not change, `Next` unchanged; the next `/pull-work` reruns the Gate. While such a path remains, that `/pull-work` stops at its clean-tree check (R94), which lists it and changes nothing.
 - Examples:
   - Given an enabled line and a gate script that exits `0` with 3 files, 41 killed, 1 timeout, 0 survived, when the Gate finishes, then the Brief holds `Mutation: stryker-javascript - 3 files, 41 killed, 0 survived, 0 no coverage, score 100.0%` and `Review` starts.
   - Given a gate script that exits `1` with cause `@stryker-mutator/core is not installed`, when the Gate runs, then `/pull-work` prints `Mutation stopped: @stryker-mutator/core is not installed`, `Next` stays `gate P03`, the tree is clean, and the last line is `Continue: run /stryker-javascript in a fresh Conversation.` (failure).
+  - Given fix round 1 (S08) left an uncommitted edit in `tests/unit/total.test.mjs`, when another session creates `notes.md` during the rerun, then the Gate stops, `tests/unit/total.test.mjs`, `plan.md`, and the phase file equal HEAD, `git status --porcelain` lists only `?? notes.md`, and the last 3 lines are `Changed during the mutation run: notes.md`, `If another session made these changes, commit or move them, then rerun /pull-work calc.`, and `Continue: run /stryker-javascript in a fresh Conversation.` (failure).
+  - Given round 3's rerun passed and another session creates `notes.md` and a nested Git repository `.worktrees/fix/` while `Mutation Reviewer` works, when it rejects the round and R128's exhaustion runs, then `tests/unit/` equals HEAD before the Gate, both new paths still exist unchanged, and neither is in the `docs(<slug>)` commit (failure).
   - Given `mutation: skipped - no Mutation Config at mutation.workflow.json`, when the Gate runs, then no gate script runs and the Brief prints `Mutation: skipped - no Mutation Config at mutation.workflow.json`.
 
 ### R128 - `exit 2` runs capped unit-suite-only `fix` rounds
@@ -628,7 +635,7 @@
   - A rerun that exits `1` is a failed round handled by R155; a contract breach follows R127's stop.
   - R99's escalation ladder does not apply to mutation fix Cards: a stop is a failed round, and each fix Card is dispatched once.
 - Failure:
-  - exhaustion -> no unit-suite change committed; production code, Oracle paths, tool configs, and the `Mutation Config` equal HEAD before the Gate; `git status --porcelain` empty.
+  - exhaustion -> no unit-suite change committed; production code, Oracle paths, tool configs, and the `Mutation Config` equal HEAD before the Gate; `git status --porcelain` empty except for paths the rounds did not change (R127).
 - Examples:
   - Given `exit 2` with survivor `src/total.mjs:12:9:ConditionalExpression`, when fix Card S08 adds a boundary assertion, the rerun exits `0`, and `Mutation Reviewer` approves, then HEAD is `test(calc): kill P03 mutation survivors` and `Review` starts.
   - Given S08 edits `src/total.mjs`, when its checks run, then the edit is reverted, 1 retry is spent, and round 2 starts with a new fix Card (failure).
@@ -1276,7 +1283,7 @@
   - Given `tests/unit/landing-audit.test.mjs` still imports `.github/skills/pull-work/scripts/landing-audit.mjs`, when `/pull-work`'s `Gate` runs its `suite` command, then the R168 check fails and names that suite (failure).
 
 ## Quality Thresholds
-- Clean handoff -> given a clean tree at its start, `git status --porcelain` is empty when brain-storm, behavior-spec, the `planner` agent, `/work-planner`, `/pull-work`, or `/retire-product` stops, except while `/work-planner`'s Phase Review Checkpoint waits with acceptance tests awaiting approval or while `/work-planner`, `/pull-work`, or `/retire-product` stops on an unresolved `main` merge conflict (R134).
+- Clean handoff -> given a clean tree at its start, `git status --porcelain` is empty when brain-storm, behavior-spec, the `planner` agent, `/work-planner`, `/pull-work`, or `/retire-product` stops, except while `/work-planner`'s Phase Review Checkpoint waits with acceptance tests awaiting approval or while `/work-planner`, `/pull-work`, or `/retire-product` stops on an unresolved `main` merge conflict (R134), and except for paths that the mutation step leaves in place because its rounds did not change them (R126, R127).
 - Checkpoint cost -> a Checkpoint where the Developer names no items (or chooses `approve` / `hold` at `Branch Landing`) costs exactly 1 Developer question.
 - Redirect cost -> a planning-due `/pull-work` with a slug, or with one candidate, ends in 1 turn with 0 questions, 0 commits, and 0 subagent dispatches.
 - No cold start on small work -> a `small`-lane Phase and a `standard`-lane one-line `main` fix are executed with 0 `junior-engineer` or `senior-engineer` dispatches.
@@ -1500,6 +1507,11 @@
 - R126: exit `2` means at least one unkilled mutant in the Phase's changed files, not a score below a threshold - survivors are fixed inside `/pull-work` and equivalents are waived by count, so no score threshold remains.
 - R126: survivor `id`s stay the same across reruns while the production file is unchanged - fix Cards never edit production code, so confirmed equivalents can be matched on rerun.
 - R126: gate-script output must not dirty the tree, and a run that does is a contract breach - the clean-handoff threshold; current add-ons already write logs under git-ignored `reports/`.
+- R126, R127: paths that appear during a gate run are left in place and named, never reverted - their author cannot be known, deleting another session's work cannot be undone, and a leftover file costs the Developer one cleanup.
+- R126: a change that appears during a gate run still stops the `Gate`, even when another session made it - the mutation result may have been measured on changed code, so it cannot be trusted.
+- R126: a file that was already changed before a gate run and changes again during it is not detected - `git status --porcelain` lists it both times, and the Clean handoff threshold keeps the tree clean before the first run.
+- R127: when another session edits a path that is in a fix Card's `Files`, a revert still restores that path - the round owns it, and unapproved diffs never stay.
+- R128: a path outside a fix Card's `Files` that appears while its engineer works still fails the round and is reverted, except a nested Git repository or worktree folder, which is left in place - the Card check must undo an engineer's stray edit.
 - R126, R127: contract breaches are handled as `exit 1` with a named cause - one stop path, and the add-on skill owns repairs.
 - R127: `exit 1` keeps `Next: gate PNN` and hands off with `Continue: run /<A> in a fresh Conversation.` - the add-on skill name equals the logical add-on name; rerunning `/pull-work` after repair resumes the Gate.
 - R127: score = (killed + timeout) / (killed + timeout + survived + noCoverage), computed by Workflow Core - the formula in today's mutation protocol, kept tool-neutral.

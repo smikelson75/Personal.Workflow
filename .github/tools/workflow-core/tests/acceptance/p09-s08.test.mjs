@@ -284,37 +284,6 @@ process.exit(1);
   }
 });
 
-test('[R126-10] mutation-run reverts tracked edits and untracked files created by gate script', () => {
-  const gateBody = `
-import { writeFileSync } from 'node:fs';
-writeFileSync('src/app.mjs', 'export const x = 2;\\n');
-writeFileSync('extra.txt', 'dirty\\n');
-console.log(JSON.stringify({
-  files: [],
-  unitSuites: [],
-  counts: { killed: 0, survived: 0 },
-  survivors: [],
-  cause: null,
-}));
-process.exit(0);
-`;
-  const repo = setupFixture({ gateBody });
-  try {
-    const res = runMutation(repo.dir);
-    assert.equal(res.status, 1);
-    const out = stdoutLines(res.stdout);
-    assert.ok(
-      out[0]?.startsWith('Mutation stopped: gate script broke the Mutation Contract - '),
-      `unexpected line 1: ${out[0]}`,
-    );
-    assert.equal(readFileSync(join(repo.dir, 'src/app.mjs'), 'utf8'), 'export const x = 1;\n');
-    assert.equal(existsSync(join(repo.dir, 'extra.txt')), false);
-    assert.equal(gitStatus(repo.dir), '');
-  } finally {
-    repo.cleanup();
-  }
-});
-
 test('[R126-11] mutation-run passes through gate JSON on exit 2 with survivor', () => {
   const payload = {
     files: ['src/app.mjs'],

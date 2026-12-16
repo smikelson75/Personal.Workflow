@@ -27,6 +27,10 @@ test('scopeCommand keeps the runner prefix and its quoted option values', () => 
   );
 });
 
+test('an option of another runner stays in the prefix even when it holds a path', () => {
+  assert.equal(scopeCommand('runner --config=./c.json tests/', ['a']), 'runner --config=./c.json a');
+});
+
 test('scopeCommand expands directories only for the node runner', () => {
   const isDir = (path) => path === 'tests/a';
   assert.equal(
@@ -345,4 +349,56 @@ test('codeSpan fences longer than the longest backtick run in the text', () => {
   assert.equal(codeSpan('a`b'), '`` a`b ``');
   assert.equal(codeSpan('`a``b'), '``` `a``b ```');
   for (const text of ['a b', 'a`b', '`a``b', 'a`']) assert.deepEqual(codeSpans(codeSpan(text)), [text]);
+});
+
+test('a quoted --test or a quoted option is still read as a Node runner flag', () => {
+  assert.equal(withTap('node "--test" a.mjs'), 'node "--test" --test-reporter=tap a.mjs');
+  assert.equal(withTap('node --no-warnings "--test" a.mjs'), 'node --no-warnings "--test" --test-reporter=tap a.mjs');
+  assert.equal(withTap('node "--no-warnings" "--test" a.mjs'), 'node "--no-warnings" "--test" --test-reporter=tap a.mjs');
+});
+
+test('a token after -- is the script, so a --test after -- is not the runner flag', () => {
+  for (const command of ['node -- --test a.mjs', 'node -- "--test" a.mjs', 'node --no-warnings -- --test a.mjs']) {
+    assert.equal(withTap(command), command);
+  }
+});
+
+test('a path after a flag written without a value is the script, not the flag value', () => {
+  assert.equal(withTap('node --no-unlisted-flag run.mjs --test'), 'node --no-unlisted-flag run.mjs --test');
+  assert.equal(scopeCommand('node --no-unlisted-flag run.mjs --test', ['a.mjs']), 'node --no-unlisted-flag a.mjs');
+});
+
+test('each listed Node flag that takes no value makes the next path the script', () => {
+  const flags = [
+    '--enable-source-maps',
+    '--expose-gc',
+    '--inspect',
+    '--inspect-brk',
+    '--inspect-wait',
+    '--watch',
+    '--watch-preserve-output',
+    '--preserve-symlinks',
+    '--preserve-symlinks-main',
+    '--throw-deprecation',
+    '--pending-deprecation',
+    '--trace-deprecation',
+    '--trace-warnings',
+    '--trace-uncaught',
+    '--trace-exit',
+    '--permission',
+    '--cpu-prof',
+    '--heap-prof',
+    '--experimental-strip-types',
+    '--experimental-transform-types',
+    '--experimental-vm-modules',
+    '--experimental-test-coverage',
+    '--experimental-test-module-mocks',
+    '--test-only',
+    '--test-force-exit',
+    '--test-update-snapshots',
+  ];
+  for (const flag of flags) {
+    const command = `node ${flag} run.mjs --test`;
+    assert.equal(withTap(command), command, flag);
+  }
 });

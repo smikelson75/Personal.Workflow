@@ -3,6 +3,8 @@ import { codeSpans } from './gate-core.mjs';
 
 const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
 const TAG = /\[(R\d+-\d+|Q-[a-z0-9-]+)\]/g;
+// A case title opener: text with no quote or `(` before one `(`, then an optional `name =`, then a quote and the tag.
+const OPENER = /^[^'"`(]*\(\s*(?:\w+\s*=\s*)?['"`]\[(R\d+-\d+|Q-[a-z0-9-]+)\]/;
 
 export function backticked(text) {
   return codeSpans(text).map((span) => span.replace(/\/+$/, ''));
@@ -89,8 +91,9 @@ export function findMisses({ scope, paths, adds, changed, lines, assertRe }) {
     } else {
       for (const [, id] of text.matchAll(TAG)) {
         if (adds.includes(id)) tagged.add(id);
-        else miss(path, line, `new case tag ${id} is not in Adds`);
       }
+      const opener = OPENER.exec(text);
+      if (opener !== null && !adds.includes(opener[1])) miss(path, line, `new case tag ${opener[1]} is not in Adds`);
     }
   }
   located.sort((a, b) => (a.path === b.path ? a.line - b.line : a.path < b.path ? -1 : 1));
