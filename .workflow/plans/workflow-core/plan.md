@@ -3,7 +3,7 @@
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
 - Next: done
-- Tests locked: `5ace2fa`
+- Tests locked: `2e78981`
 - Oracle: `.github/tools/workflow-core/tests`
 - Reconciled: `a7dddc0`
 
