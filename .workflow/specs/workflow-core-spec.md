@@ -324,15 +324,17 @@
   - After Setup-Card Approval, or when `/work-planner` finds approved `setup` Cards not yet `completed`, it builds each in Card order, one at a time, by dispatching the Card verbatim with its materialized `Done when` command to `senior-engineer`. The `/work-planner` session never edits a setup Card's `Files` itself.
   - A build passes when the materialized `Done when` command exits 0, every changed path is in the Card's `Files`, and no Oracle path changed. It is then `completed` and committed as `build(<slug>): <slice name>` holding the Card's `Files`, `plan.md`, and the phase file.
   - A stop is: `senior-engineer` reports it cannot finish, `Done when` fails, or a path outside `Files` or an Oracle path changed. On a stop, every uncommitted change the build made (inside and outside `Files`) is reverted to HEAD.
+  - A nested Git repository is never deleted by that revert. R99's **Nested repository** rules apply to a `setup` Card's stop too: when one is left in place, the Card is `blocked` on that stop, with no tightening and no second dispatch.
   - First stop on a Card in a run: `/work-planner` tightens the Card (pins the Decisions or `Do not` lines the stop showed missing) and dispatches it once more.
   - Second stop on that Card in the same run, or a first stop caused outside the repository (a missing tool, network, credential, or permission): the Card is `blocked` with a diagnosis on the Card, `Next: blocked SNN`, a `docs(<slug>)` commit holds `plan.md` and the phase file, and `/work-planner` stops with a brief naming the cause and what the Developer must do, ending with `Continue: run /work-planner <slug> in a fresh Conversation.` No question is asked.
   - When every setup Card is `completed`, the same run continues into Phase Review.
   - A later `/work-planner` run at `Next: blocked SNN` runs Revise; the setup Card again gets at most one retry in that run.
-- Failure: after a blocking stop, every product file and Oracle path equals HEAD before the build, and the tree is clean.
+- Failure: after a blocking stop, every product file and Oracle path equals HEAD before the build, and the tree is clean, except for a nested Git repository left in place (R99).
 - Examples:
   - Given approved setup Card S01 whose first build passes, when `/work-planner` continues, then HEAD holds `build(calc): <S01 slice name>` and the next message is the Phase Review Checkpoint.
   - Given S01 stops twice in one run, when `/work-planner` stops, then S01 is `blocked` with a diagnosis, `Next: blocked S01`, S01's `Files` equal their pre-build content, `git status --porcelain` is empty, and no third dispatch happened (failure).
   - Given S01's first stop reports `dotnet` is not installed, when `/work-planner` stops, then no retry happened and the brief names the missing tool (failure).
+  - Given the first build of S01 stops and leaves a nested Git repository `vendor/lib/` holding a commit, when `/work-planner calc` handles the stop, then `vendor/lib/` and its commit are unchanged, S01's `Files` equal HEAD, no second dispatch happened, S01 is `blocked`, and the brief prints `Left in place: vendor/lib/` (failure).
 
 ### R97 - Three Tiers
 - Rules:
@@ -373,8 +375,17 @@
   - **Blocked path**: `/pull-work` writes `- **Diagnosis:**` on the Card (what stopped, each attempt with its `Phase Lead` outcome, and the cause), sets the Card `blocked` and `Next: blocked SNN`, commits `plan.md` and the phase file, and stops with `Continue: run /work-planner <slug> in a fresh Conversation.` An Escalate Only item asks its one question first.
   - **`main` Card stop**: reverts that Card's uncommitted changes and takes the blocked path with no agent dispatch.
   - **Isolation**: a stop on one Card never reverts another Card's `Files`.
+  - **Nested repository**: a nested Git repository is a folder with its own `.git` that Git reports as one changed path: a clone, a `git init` folder with or without commits, a worktree folder, or a submodule. When a Card's changes are reverted and one is among the changed paths:
+    - It is left in place, whoever created it and also when it lies inside the Card's `Files`: the folder, its files, and its commits stay exactly as they were. Only its entry in the Project Repo's staging area is set back to HEAD.
+    - When it stands where HEAD has a file, it still stays, and that file is not restored.
+    - Every other changed path of the Card is still reverted to HEAD, whatever the order of the paths. A nested repository never ends the revert early.
+    - The Card then takes the blocked path on that stop: no `senior-engineer` escalation, no `phase-lead` dispatch, and no retry, whatever the stop's cause and the Card's `Tier`.
+    - The brief and the Card's Diagnosis hold one line `Left in place: <path>/` per nested repository, in ascending path order. The brief then prints `Move or delete each folder above before the next run.` ahead of its `Continue:` line.
+    - While the folder remains, the next `/work-planner` stops at its clean-tree check (R94), which lists it and changes nothing.
+    - A nested repository inside another running Card's `Files` is that Card's change (Isolation): it is not touched, gets no line, and does not block this Card. One that Git ignores is not a changed path, so it is not touched and gets no line.
+    - When `.git` is added to a folder whose files HEAD tracks, Git still reports those files one by one: they are reverted as usual, and the added `.git` is not touched. Mutation fix rounds follow R127 and R128 instead of this rule.
 - Failure:
-  - after a blocked path or `Stall`, the Card's `Files` and every `Oracle` path equal HEAD before its first Dispatch in the run, and `git status --porcelain` is empty.
+  - after a blocked path or `Stall`, the Card's `Files` and every `Oracle` path equal HEAD before its first Dispatch in the run, and `git status --porcelain` is empty. The only exception is nested Git repositories left in place: `git status --porcelain` then lists only those paths.
   - a retry of an outside cause, a third fresh `senior-engineer` retry, a resumed failed agent context, or inline implementation of a `junior` or `senior` Card -> violates R99.
 - Examples:
   - Given `junior-engineer` stops on S03, when `senior-engineer` then passes S03, then HEAD is `feat(calc): <S03 slice name>` and S03 is `completed`.
@@ -383,6 +394,9 @@
   - Given `phase-lead` returns `stop` with `spec-gap` for S04, when `/pull-work calc` acts, then no retry runs, S04 is `blocked` with a Diagnosis naming `spec-gap`, `Next` is `blocked S04`, and the brief prints a `/behavior-spec calc` prompt and the `/work-planner` Continue line (failure).
   - Given S05's first `senior-engineer` dispatch and 2 fresh retries all stop, and the last one also edited `README.md` outside `Files`, when `/pull-work calc` handles the third stop, then `README.md` and S05's `Files` equal HEAD, no `phase-lead` runs for that stop, S05 is `blocked` with a Diagnosis listing 3 attempts, the tree is clean, and the brief prints `Stall: S05 stopped after 2 senior retries - ...` (failure).
   - Given `senior-engineer` stops on S06 because `npm` cannot reach the registry, when `/pull-work calc` stops, then no `phase-lead` dispatch or retry happens, the brief names the network failure, and S06 is `blocked` (failure).
+  - Given `junior-engineer` stops on S07 after editing S07's `src/total.mjs`, creating `zz.txt`, and creating the nested Git repository `nested/fix/` with a commit and the file `a.txt`, when `/pull-work calc` handles the stop, then `src/total.mjs` equals HEAD, `zz.txt` is gone, `nested/fix/`, its commit, and `a.txt` are unchanged, `git status --porcelain` lists only `?? nested/fix/`, no `senior-engineer` or `phase-lead` is dispatched, S07 is `blocked`, and the brief prints `Left in place: nested/fix/` (failure).
+  - Given a stopped Card deleted the tracked file `src/a.mjs` and left a nested Git repository with a commit in a folder of that same name, when `/pull-work calc` reverts the Card, then the folder and its commit still exist and the brief prints `Left in place: src/a.mjs/` (failure).
+  - Given a stopped Card left `nested/fix/` staged with `git add`, when `/pull-work calc` reverts the Card, then `nested/fix/` is no longer staged and its content and commits are unchanged (failure).
 
 ### R100 - Workflow Core stays free of stale terms; human-facing docs are `Tracked Doc`s
 - Rules:
@@ -1283,7 +1297,7 @@
   - Given `tests/unit/landing-audit.test.mjs` still imports `.github/skills/pull-work/scripts/landing-audit.mjs`, when `/pull-work`'s `Gate` runs its `suite` command, then the R168 check fails and names that suite (failure).
 
 ## Quality Thresholds
-- Clean handoff -> given a clean tree at its start, `git status --porcelain` is empty when brain-storm, behavior-spec, the `planner` agent, `/work-planner`, `/pull-work`, or `/retire-product` stops, except while `/work-planner`'s Phase Review Checkpoint waits with acceptance tests awaiting approval or while `/work-planner`, `/pull-work`, or `/retire-product` stops on an unresolved `main` merge conflict (R134), and except for paths that the mutation step leaves in place because its rounds did not change them (R126, R127).
+- Clean handoff -> given a clean tree at its start, `git status --porcelain` is empty when brain-storm, behavior-spec, the `planner` agent, `/work-planner`, `/pull-work`, or `/retire-product` stops, except while `/work-planner`'s Phase Review Checkpoint waits with acceptance tests awaiting approval or while `/work-planner`, `/pull-work`, or `/retire-product` stops on an unresolved `main` merge conflict (R134), and except for paths that the mutation step leaves in place because its rounds did not change them (R126, R127). A nested Git repository left in place after a Card stop (R99) is also excepted.
 - Checkpoint cost -> a Checkpoint where the Developer names no items (or chooses `approve` / `hold` at `Branch Landing`) costs exactly 1 Developer question.
 - Redirect cost -> a planning-due `/pull-work` with a slug, or with one candidate, ends in 1 turn with 0 questions, 0 commits, and 0 subagent dispatches.
 - No cold start on small work -> a `small`-lane Phase and a `standard`-lane one-line `main` fix are executed with 0 `junior-engineer` or `senior-engineer` dispatches.
@@ -1380,6 +1394,7 @@
 - Where on a Card the diagnosis is recorded and how a setup Card is tightened.
 - The `junior-engineer` and `senior-engineer` instruction text, Copilot model lists, and effort values within their tiers.
 - Whether `senior` Cards with disjoint `Files` run in parallel.
+- How the Card revert (`card-check.mjs --revert`) tells its caller which nested Git repositories it left in place (R99): its output lines and exit code.
 - Exact markdown line syntax of `## Carry-forward` hold bullets beyond the logical fields and heading required by R119 and R120.
 - How `plan-check` detects a present `## Carry-forward` section and how Preflight routing parses `carry-forward` and `carry-forward PNN`.
 - Where Step 1 temporary review probes are placed outside the `Oracle` and how cleanup is ensured if a probe fails.
@@ -1530,6 +1545,9 @@
 - R145: the proof ladder (from the earlier R122) stays as `Phase Lead`'s check of each merged finding, and its `checked, holds` lines become dropped-item reasons - the session keeps "failing input" and "drops noise with one-line reasons" without retiring the ladder; `Phase Lead` can run probes read-only in the OS temp folder, as `mutation-reviewer` does.
 - R122: `/pull-work`'s lens dispatch prompt also enforces the failing-input-or-proof requirement and drops input-less findings alongside `.github/agents/code-review.agent.md` - preserves full parity on Copilot CLI where the built-in `code-review` agent runs (`home-repo-workflow-spec.md` R43).
 - R115, R117, R120: ordered prompts use a numbered `Next actions (in order):` list (or `Run order: any order` when independent) with pasteable `/work-planner ...` or `/behavior-spec <slug>` commands followed by `Continue: run /work-planner <slug> in a fresh Conversation.` - provides stable markers for R16 and matches R92/R96's existing `Continue:` convention.
+- R96, R99: a Card revert leaves a nested Git repository in place and names it - same rule as R127 and R128: its author cannot be known, its commits may exist nowhere else, and a leftover folder costs the Developer one cleanup.
+- R96, R99: a nested Git repository left in place sends the Card straight to `blocked` - the leftover folder fails the next dispatch's changed-path check whatever the engineer does, so a retry only spends tokens; only the Developer can decide to remove it.
+- R99: a nested Git repository where HEAD has a file wins over restoring that file - the file can be restored from HEAD at any time, the deleted commits cannot.
 - R96, R99: on a `senior-engineer` stop, every uncommitted change the Card made, inside its `Files` too, is reverted to HEAD; the diagnosis records what was tried - Developer's answer to Q1 (keeps HEAD green and the tree clean; Preflight guarantees no Developer work is present).
 - R99: a `junior-engineer` stop also reverts the Card's changes before `senior-engineer` starts - same reasoning as Q1; the senior starts from a known state with the junior's stop report.
 - R99: a `main` Card stop goes straight to `blocked` with no agent escalation - the session's ladder starts at `junior`; `main` Cards are one-line fixes or `small`-lane work where a blocked Revise is cheaper than an agent cold start.
