@@ -24,6 +24,7 @@
 - `Phase` - one delivery stage delivering end-to-end value, defined in `phase-NN.md`. States: planned -> in progress -> gating -> completed.
 - `Slice` - one thin vertical unit of observable behavior delivered end-to-end through every layer it touches.
 - `Card` - one closed-world work brief in a Phase file specifying a Slice, setup work (`Setup Card`), fix, or verification repair (`Kind`: build, setup, fix, test-fix). States: planned -> ready -> in progress -> completed. Avoid: task, ticket, story.
+- `Card Check` - the independent, read-only check in `/work-planner` that every new or changed `Card` agrees with the `Behavior Spec`, run before acceptance cases are written; distinct from the `card-check.mjs` script, which checks a Card's changed files after Dispatch.
 - `Scenario` - one concrete Given / When / Then acceptance case (`R<n>-<nn>` or `Q-<name>`) owned by one `build` Card and verified at the Gate.
 - `Tier` - who implements a Card: `junior` (`junior-engineer` agent, cheap/local), `senior` (`senior-engineer` agent, mid-tier), or `main` (main session, for `small`-lane Cards and rare tiny 1-line inline fixes).
 - `Gate` - the automated phase-end verification run without the Developer (suite, Traceability, lock verification, and mutation run); pass 1 runs the full suite, and later passes may defer sibling `Product` suites until before `Branch Landing`. Avoid: validation step.
@@ -71,7 +72,7 @@
 - `Retire Product` - the on-demand `Workflow Core` skill that folds any still-needed machine- or agent-read behaviors and acceptance suites into resting target `Product`s and cleanly drops the outgoing `Product` with zero tombstones. Avoid: fold skill, product drop. Code: `/retire-product`
 - `Dogfood` - running a newly built `Workflow Core` skill or rule live on `Personal.Workflow` itself to verify real-world behavior.
 - `Review Lens` - one focused, read-only post-build `Review` pass run in parallel after `Gate` passes (`Contract & Edge Cases`, `Trust, OS & Resource Safety`, `Cross-File & Sibling Consistency`). Avoid: review track, reviewer pass.
-- `Phase Lead` - the strong-model, read-only subagent inside `/pull-work` that merges `Review Lens` findings, drops noise, sweeps sibling copies, plans fresh-context fix `Card`s, diagnoses mid-`Phase` snags, and enforces the stop boundary. Avoid: merge planner, review merger, fix coordinator.
+- `Phase Lead` - the strong-model, read-only subagent inside `/pull-work` that merges `Review Lens` findings, drops noise, sweeps sibling copies, plans fresh-context fix `Card`s, diagnoses mid-`Phase` snags, and enforces the stop boundary; in `/work-planner` it gives the final ruling on a `Card` that still fails `Card Check`. Avoid: merge planner, review merger, fix coordinator.
 - `Landing Audit` - the ephemeral, scannable trust summary printed at `Branch Landing` covering the `Review Lens` sweep, autonomous fixes and snags, and `Oracle` integrity verdicts. Avoid: goalpost report, audit log.
 
 ## Retired
