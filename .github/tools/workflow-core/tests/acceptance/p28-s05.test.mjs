@@ -17,10 +17,10 @@ function section(prefix) {
 
 const lineStarting = (sec, start) => sec.find((l) => l.startsWith(start));
 
-test('[R150-07] review fix Card line runs done-when.mjs review, not the full suite', () => {
+test('[R150-07] review fix Card line runs done-when.mjs own, not the full suite', () => {
   const line = lineStarting(section('Review'), '  - Exit 0: write one `fix` Card');
   assert.ok(line, 'Review has the Exit 0 fix Card line');
-  assert.ok(line.includes('node .github/skills/pull-work/scripts/done-when.mjs review <slug> <PNN>'));
+  assert.ok(line.includes('node .github/skills/pull-work/scripts/done-when.mjs own <slug> <PNN> <SNN>'));
   assert.ok(!line.includes('the full suite carrying'));
 });
 

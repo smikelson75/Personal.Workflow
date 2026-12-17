@@ -4,7 +4,7 @@ import { tempRepo } from '../../support/harness.mjs';
 
 const SCRIPT = '.github/skills/pull-work/scripts/done-when.mjs';
 const USAGE =
-  'usage: node done-when.mjs <mutation|review> <slug> <PNN> [<path>...] | tap <command> | tap --card <slug> <PNN> <SNN> [--exclude "<IDs>"]\n';
+  'usage: node done-when.mjs mutation <slug> <PNN> <path>... | own <slug> <PNN> <SNN> | before <slug> <PNN> <SNN> | tap <command> | tap --card <slug> <PNN> <SNN> [--exclude "<IDs>"]\n';
 
 const PHASE = [
   '# P05 - Totals',

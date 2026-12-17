@@ -4,7 +4,7 @@ import { tempRepo } from '../../support/harness.mjs';
 
 const SCRIPT = '.github/skills/pull-work/scripts/done-when.mjs';
 const NODE_SUITE = 'node --test --test-reporter=tap "tests/**/*.test.mjs" ".github/tools/*/tests/**/*.test.mjs"';
-const USAGE = 'usage: node done-when.mjs <mutation|review> <slug> <PNN> [<path>...] | tap <command> | tap --card <slug> <PNN> <SNN> [--exclude "<IDs>"]\n';
+const USAGE = 'usage: node done-when.mjs mutation <slug> <PNN> <path>... | own <slug> <PNN> <SNN> | before <slug> <PNN> <SNN> | tap <command> | tap --card <slug> <PNN> <SNN> [--exclude "<IDs>"]\n';
 
 function phaseText(suiteLine) {
   const gate = suiteLine === null ? '' : `  - suite: \`${suiteLine}\`\n`;
@@ -45,33 +45,27 @@ test('[R150-01] mutation prints the scoped unit suite command as TAP', () => {
   });
 });
 
-test('[R150-02] review puts the Oracle directory before the unit suite and skips regression-exclude', () => {
+test('[R150-02] the review verb is retired: it exits 2 with the usage line and prints nothing on stdout', () => {
   withRepo(
     (repo) => {
       repo.write('tests/acceptance/a.test.mjs', '// acceptance\n');
       repo.write('tests/ledger/l.test.mjs', '// ledger\n');
       repo.commit('dirs');
       const res = repo.run(SCRIPT, ['review', 'calc', 'P05', 'tests/unit/parser.test.mjs']);
-      assert.equal(res.status, 0);
-      assert.equal(
-        res.stdout,
-        'node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/acceptance/**/*.test.mjs" tests/unit/parser.test.mjs\n',
-      );
-      assert.ok(!res.stdout.includes('ledger'));
+      assert.equal(res.status, 2);
+      assert.equal(res.stderr, USAGE);
+      assert.equal(res.stdout, '');
     },
     { oracle: 'tests/acceptance/' },
   );
 });
 
-test('[R150-03] non-node suite passes paths unchanged for mutation and review', () => {
+test('[R150-03] non-node suite passes paths unchanged for mutation', () => {
   withRepo(
     (repo) => {
       const mut = repo.run(SCRIPT, ['mutation', 'calc', 'P05', 'tests/Unit/Unit.csproj']);
       assert.equal(mut.status, 0);
       assert.equal(mut.stdout, 'dotnet test tests/Unit/Unit.csproj\n');
-      const rev = repo.run(SCRIPT, ['review', 'calc', 'P05', 'tests/Unit/Unit.csproj']);
-      assert.equal(rev.status, 0);
-      assert.equal(rev.stdout, 'dotnet test tests/Acceptance tests/Unit/Unit.csproj\n');
     },
     { suite: 'dotnet test Calc.sln', oracle: 'tests/Acceptance' },
   );

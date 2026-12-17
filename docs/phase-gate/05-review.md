@@ -35,7 +35,7 @@ flowchart TD
     Lead -->|"Stop: line"| Blocked["Review stopped Card, blocked;<br/>Next: blocked SNN"]
     Lead -->|"no Fix card: line"| Done
     Lead -->|"Fix card: lines"| Open["review-round.mjs open &lt;slug&gt; &lt;PNN&gt; &lt;n&gt;"]
-    Open -->|"exit 0"| Fix["Write fix Cards (Pre-fix: sha),<br/>add any regression cases first,<br/>dispatch with no question;<br/>Gate reruns, then Review re-enters"]
+    Open -->|"exit 0"| Fix["Write fix Cards (Pre-fix: sha),<br/>lock every regression case first,<br/>dispatch with no question;<br/>Gate reruns, then Review re-enters"]
     Open -->|"exit 5"| Stall["Review stalled after 5 fix rounds,<br/>blocked; Next: blocked SNN"]
     Fix --> Round
 ```
@@ -60,8 +60,8 @@ flowchart TD
 
 | Output | Action by `/pull-work` |
 | --- | --- |
-| `Fix card:` — one per defect class, after a sweep of sibling copies outside the `Oracle` and `.workflow/` | `fix` Card `## SNN - Review round <r> fix: <defect class>` with `Restores: review - <merged finding>`, `Pre-fix`, and as `Done when` the line [done-when.mjs](../../.github/skills/pull-work/scripts/done-when.mjs) `review` prints: the Gate's suite command scoped to the `Oracle` paths and the unit suites in `Files`, not the full suite; `Tier` is `junior` or `senior` in the `standard` lane and `main` in the `small` lane; dispatched with no question |
-| `Regression:` — one per new case, when the spec or the Card's `Decisions` pin the correct behavior and a black-box test can show the defect | A `test-fix` Card with `Scope: regression` and `Adds` is written first; [Fixture Repair](./03-locked-tests.md#fixture-repair--the-sanctioned-exception) adds the cases to the locked tests before the fix Card is dispatched |
+| `Fix card:` — one per defect class, after a sweep of sibling copies outside the `Oracle` and `.workflow/` | `fix` Card `## SNN - Review round <r> fix: <defect class>` with `Restores: review - <merged finding>`, `Pre-fix`, and as `Done when` the output of [done-when.mjs](../../.github/skills/pull-work/scripts/done-when.mjs) `own`: the Card's regression cases and the test files in its `Files` outside the `Oracle`, or `git diff --check` on its `Files` when it has neither, and never the full suite; `Tier` is `junior` or `senior` in the `standard` lane and `main` in the `small` lane; dispatched with no question, in one parallel batch where Cards that share a path run in Card order |
+| `Regression:` — one per new case, when the spec or the Card's `Decisions` pin the correct behavior and a black-box test can show the defect | A `test-fix` Card with `Scope: regression` and `Adds` is written first; [Fixture Repair](./03-locked-tests.md#fixture-repair--the-sanctioned-exception) adds the cases to the locked tests. Every regression Card of the round is locked, one at a time in Card order, before any fix Card of the round starts. If one is rejected, no fix Card of the round is dispatched and `Next` becomes `phase review PNN` |
 | `Stop: spec-gap` — the spec does not say what correct behavior is, so a fix would invent a requirement | `Review stopped` Card, `Next: blocked SNN`, redirect to `/behavior-spec <slug>` |
 | `Stop: weakened-assertion` — a fix would pass only by loosening or removing a locked assertion in the `Oracle` | `Review stopped` Card, `Next: blocked SNN` |
 | `Stop: adr-candidate` — the fix needs an architecture decision no existing ADR or spec covers | `Review stopped` Card, `Next: blocked SNN` |

@@ -270,7 +270,7 @@ Start a fresh Conversation and type:
 
 1. **Dispatch (automatic):**
    - `main` cards build core structure/types in the main session; `junior` cards run in parallel on the `junior-engineer` subagent.
-   - Each slice runs `npm run typecheck && npm run build && npx vitest run -t "\[(...)\]"`, runs [fixture-leak.mjs](../.github/skills/pull-work/scripts/fixture-leak.mjs) on `junior` and `senior` cards, and commits (`feat(calc-repl): <slice name>`).
+   - Each slice runs only its own tests, for example `npm run typecheck && npm run build && npx vitest run -t "\[(...)\]" tests/acceptance/p01-s02.test.ts`, runs [fixture-leak.mjs](../.github/skills/pull-work/scripts/fixture-leak.mjs) on `junior` and `senior` cards, and commits (`feat(calc-repl): <slice name>`).
 
 2. **Phase Gate & Review (automatic):**
    - Runs all 4 gate checks:

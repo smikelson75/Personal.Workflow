@@ -34,13 +34,13 @@ Write cards in plain, literal sentences. No pronouns pointing at other cards and
 - **Depends on:** card IDs, or `none`
 - **Tier:** `junior` (`junior-engineer` agent; the default) | `senior` (`senior-engineer` agent) | `main` (the `/pull-work` session, inline) - one-line reason; the former value `delegate` runs as `junior`
 - **Scenarios** (`build`, `verify` only): `R3-01: Given <concrete>, when <concrete>, then <concrete>`, one per line. This card owns them. The Given names only the fault; the rest of the fixture is implicitly valid under the whole spec.
-- **Restores** (`fix` and `test-fix` only): scenario IDs owned by other cards, plus the gate finding being addressed; or `review - <finding>` for a defect from Review that no black-box test can express
+- **Restores** (`fix` and `test-fix` only): scenario IDs owned by other cards, plus the gate finding being addressed; or `review - <finding>` for a defect from Review that no black-box test can express. Each entry is `<ID>`, `<ID>` in a backticked path (a sibling `Product`'s test), or a backticked path (a failing test with no scenario ID, run whole).
 - **Acceptance tests** (`build`, `verify`, `test-fix`): repo-relative paths in backticks, with no aliases, written during phase review, including fixtures (a folder ends in `/`). Each card's tests live in files no other card uses. They are locked; implementers never edit them. The locked-test guard hook reads this line during Fixture Repair.
 - **Files:** `create <path>` / `edit <path>`, the complete list (or `none` for `verify` cards). When a mutation Language Add-on is installed, `build` cards that add or edit mutated production code include the matching unit-test file path(s) here.
 - **Patterns:** `<path>:<line> - <what to copy from it>`, at least one per new file
 - **Decisions:** pinned facts such as names, signatures, data shapes, and error categories, stated as facts and not as options
 - **Do not:** out-of-bounds files, behaviors, and dependencies; for engineer kinds this always includes the oracle paths
-- **Done when:** `<command>` exits 0, plus the target tests and expected count. Write it with the placeholder `{regression-exclude}`; the main session fills it in. Each code span on this line is one command; target IDs, regexes, counts, and expected output stay plain text. A command holding a backtick is fenced with one backtick more than its longest backtick run, with one space inside each fence.
+- **Done when:** the output lines of `node .github/skills/pull-work/scripts/done-when.mjs own <slug> <PNN> <SNN>`, written after the Card's other fields, each line one command that exits 0. Each code span on this line is one command. Each command names test files one by one, never an Oracle folder or a glob. A `setup` Card names each suite its change affects by file path, written by hand. Target IDs, regexes, counts, and expected output stay plain text. A command holding a backtick is fenced with one backtick more than its longest backtick run, with one space inside each fence.
 - **Stop and report if:** conditions under which the agent must stop rather than improvise. Always includes needing a file outside `Files`, needing to change a locked test (engineer kinds), and the same failure after 3 attempts.
 - **Outcome** (optional): written once on completion, only if the slice deviated from the card
 - **Diagnosis** (optional): written when the Card is set `blocked`: what stopped, what was tried, and the cause
@@ -71,9 +71,9 @@ Its `Done when` runs only the gate result's `unitSuites`, and its `Do not` holds
 
 ## Materializing Done When
 
-Just before dispatch, the main session replaces `{regression-exclude}` with the scenario IDs owned by cards that are not `completed`, other than this card's own. For this exclusion, a `Scope: regression` card's `Adds` IDs count as owned by the card it serves until that card is `completed`; the card being dispatched still runs its own. This snapshot is taken at dispatch time. The command then runs this card's targets plus every test of completed slices, and never runs another slice's deliberately failing tests. The sent command contains no placeholders. If there is nothing to exclude, remove the exclusion option entirely rather than passing an empty pattern. The main session passes those IDs as `--exclude "<IDs>"` to `node .github/skills/pull-work/scripts/done-when.mjs tap --card <slug> <PNN> <SNN>`, and `done-when.mjs tap --card` drops the option when there are none.
+A newly written `Done when` holds no `{regression-exclude}`, and a Card written earlier that holds one materializes as before. Just before dispatch, the main session replaces `{regression-exclude}` with the scenario IDs owned by cards that are not `completed`, other than this card's own. For this exclusion, a `Scope: regression` card's `Adds` IDs count as owned by the card it serves until that card is `completed`; the card being dispatched still runs its own. This snapshot is taken at dispatch time. The command then runs this card's targets plus every test of completed slices, and never runs another slice's deliberately failing tests. The sent command contains no placeholders. If there is nothing to exclude, remove the exclusion option entirely rather than passing an empty pattern. The main session passes those IDs as `--exclude "<IDs>"` to `node .github/skills/pull-work/scripts/done-when.mjs tap --card <slug> <PNN> <SNN>`, and `done-when.mjs tap --card` drops the option when there are none.
 
-Every materialized command runs through `node .github/skills/pull-work/scripts/done-when.mjs tap --card <slug> <PNN> <SNN> --exclude "<IDs>"`, so a `node --test` command reports TAP only. A mutation fix Card's `Done when` is `done-when.mjs mutation <slug> <PNN> <unitSuites...>` and a review fix Card's is `done-when.mjs review <slug> <PNN> <unit suites in Files>`; neither runs the phase `Gate` suite, which runs once per Gate pass.
+Every materialized command runs through `node .github/skills/pull-work/scripts/done-when.mjs tap --card <slug> <PNN> <SNN> --exclude "<IDs>"`, so a `node --test` command reports TAP only. A mutation fix Card's `Done when` is `done-when.mjs mutation <slug> <PNN> <unitSuites...>` and a review fix Card's is the output of `node .github/skills/pull-work/scripts/done-when.mjs own <slug> <PNN> <SNN>`; neither runs the phase `Gate` suite, which runs once per Gate pass.
 
 ## Pre-Dispatch Check
 
@@ -82,7 +82,11 @@ The main session runs these with plain file and command checks, not reasoning:
 - every `edit` path and every `Patterns` path:line exists
 - every `create` path does not exist yet
 - oracle paths are unchanged since `Tests locked` (`standard` lane only)
-- the materialized `Done when` command runs, selects the expected number of tests, and fails only on the target scenarios: this card's own for `build`, the `Restores` IDs for `fix`. For `verify` cards, the command is expected to exit 0 (a failure sets the slice `blocked` so Revise adds a `fix` card). For `setup` and `review -` fix cards, the command just runs.
+- the test part runs as `node .github/skills/pull-work/scripts/done-when.mjs before <slug> <PNN> <SNN>`, and its result is one of the four bullets below
+- `fails`: the expected number of tests runs and at least one fails: this card's own for `build`, the `Restores` IDs for `fix`
+- `passes`: every test passes, as for `verify` cards; a failure sets the slice `blocked` so Revise adds a `fix` card
+- `runs`: the commands only have to run, as for `setup` cards and `review -` fix cards
+- `none`: the test part passes when the card selects no test
 
 Any miss sets the slice to `blocked`.
 
@@ -91,7 +95,7 @@ Any miss sets the slice to `blocked`.
 The main session runs these with commands, not reasoning, after `test-author` returns a `Scope: fixture` or `Scope: regression` edit. `small` lane: diff against `HEAD` instead of `Tests locked`.
 
 - `node .github/skills/pull-work/scripts/oracle-edit.mjs check <slug> <SNN>` exits 0 (it checks that only this card's paths changed, that a fixture edit adds or removes no assert line, and that a regression edit removes no line and tags each new case with an `Adds` ID)
-- for `fixture`, the gate suite passes except for scenarios owned by cards that are not `completed` (a `Scope: regression` card's `Adds` IDs count as owned by the card it serves until that card is `completed`, the same rule as `Materializing Done When`); the `Restores` tests must pass only when `<SMM>` (the card this card serves) is `completed`, and while `<SMM>` is not `completed`, its scenarios are excluded like those of any unfinished card
+- `node .github/skills/pull-work/scripts/done-when.mjs own <slug> <PNN> <SNN>` runs this card's own tests and passes: for `fixture`, the tests pass, but while `<SMM>` (the card this card serves) is not `completed`, the result of `<SMM>`'s scenarios does not fail the check (a `Scope: regression` card's `Adds` IDs count as owned by the card it serves until that card is `completed`, the same rule as `Materializing Done When`)
 - for `regression`, each `Adds` test fails on the current code with an assertion failure
 
 Any miss fails the repair.
@@ -136,10 +140,10 @@ Any miss fails the repair.
   - R3-01: Given ..., when ..., then ...
   - R3-02: Given ..., when ..., then ... (failure)
 - **Acceptance tests:** `tests/acceptance/p02-s01.test.ts`, `tests/acceptance/fixtures/p02-s01/`
-- **Files:** create `src/...`; edit `src/...`
+- **Files:** create `src/...`; edit `src/...`; create `tests/unit/p02-s01.test.ts`
 - **Patterns:** `src/cli/check.ts:12 - command registration and exit-code handling`
 - **Decisions:** ...
 - **Do not:** edit `tests/acceptance/**`; add dependencies
-- **Done when:** `npx mocha --grep "{regression-exclude}" --invert` exits 0; targets R3-01, R3-02; 2 target tests run
+- **Done when:** `npx mocha --grep "R3-01|R3-02" tests/acceptance/p02-s01.test.ts` and `npx mocha tests/unit/p02-s01.test.ts` exit 0; targets R3-01, R3-02; 2 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
 ```

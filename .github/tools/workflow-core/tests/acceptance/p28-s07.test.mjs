@@ -61,7 +61,7 @@ test('[R152-07] work-planner Setup Build Dispatch passes the Done when through d
 
 test('[R150-08] PHASE-FORMAT documents the scoped and TAP Done when rules and the no-mutation-tool Do not', () => {
   const materializing = section(FORMAT, '## Materializing Done When').join('\n');
-  for (const marker of ['done-when.mjs tap', 'done-when.mjs mutation', 'done-when.mjs review']) {
+  for (const marker of ['done-when.mjs tap', 'done-when.mjs mutation', 'done-when.mjs own']) {
     assert.ok(materializing.includes(marker), `Materializing Done When lacks ${marker}`);
   }
   const fixCard = section(FORMAT, '## Mutation Fix Card').join('\n');

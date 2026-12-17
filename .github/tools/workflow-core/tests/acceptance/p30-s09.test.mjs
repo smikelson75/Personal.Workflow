@@ -48,34 +48,25 @@ function fixCardCommands(gap) {
     repo.commit('fixture');
     return {
       card: repo.run(DONE_WHEN, ['tap', '--card', 'calc', 'P05', 'S08']),
-      review: repo.run(DONE_WHEN, ['review', 'calc', 'P05']),
     };
   } finally {
     repo.cleanup();
   }
 }
 
-test('[R150-20] done-when prints the same fix-Card and review commands when Done when and Oracle lines hold U+2028', () => {
+test('[R150-20] done-when prints the same fix-Card commands when Done when and Oracle lines hold U+2028', () => {
   const card = {
     status: 0,
     stdout:
       'node --test --test-reporter=tap tests/unit/total.test.mjs\nnode --test --test-reporter=tap tests/unit/parser.test.mjs\n',
     stderr: '',
   };
-  const review = {
-    status: 0,
-    stdout:
-      'node --test --test-reporter=tap --test-skip-pattern="{regression-exclude}" "tests/acceptance/**/*.test.mjs" "tests/contract/**/*.test.mjs"\n',
-    stderr: '',
-  };
 
   const plain = fixCardCommands(' ');
   assert.deepEqual(plain.card, card);
-  assert.deepEqual(plain.review, review);
 
   const separated = fixCardCommands(LS);
   assert.deepEqual(separated.card, card);
-  assert.deepEqual(separated.review, review);
 });
 
 function writePhase(repo, mutationLine) {

@@ -1,16 +1,19 @@
-// Scoped `Done when` printer for fix Cards, built from the phase Gate suite line, with TAP as the only node reporter.
-// Read-only: it reads the phase file and the plan, writes nothing, and runs no git.
+// Scoped `Done when` printer for mutation fix Cards and for a Card's own tests, built from the phase Gate suite line, with TAP as the only node reporter.
+// `before` prints `Pre-Dispatch: fails|passes|runs|none` and then what must run before Dispatch.
+// Read-only: it reads the phase files and the plans, writes nothing, and runs no git.
 // Exit 0: the command line(s). Exit 2: usage on stderr. Exit 3: stop line.
-// Usage: node done-when.mjs <mutation|review> <slug> <PNN> [<path>...] | tap <command> | tap --card <slug> <PNN> <SNN> [--exclude "<IDs>"]   (run from the repository root)
-import { readFileSync, statSync } from 'node:fs';
+// Usage: node done-when.mjs mutation <slug> <PNN> <path>... | own <slug> <PNN> <SNN> | before <slug> <PNN> <SNN> | tap <command> | tap --card <slug> <PNN> <SNN> [--exclude "<IDs>"]   (run from the repository root)
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cardDoneWhen, materialize, scopeCommand, withTap } from './gate-core.mjs';
+import { cardDoneWhen, hasNodeRunner, materialize, quoteArg, scopeCommand, withTap } from './gate-core.mjs';
+import { dropCreated, kindStop, oracleEntries, ownTests, parseCards, preDispatch } from './own-tests-core.mjs';
 
 const USAGE =
-  'usage: node done-when.mjs <mutation|review> <slug> <PNN> [<path>...] | tap <command> | tap --card <slug> <PNN> <SNN> [--exclude "<IDs>"]';
+  'usage: node done-when.mjs mutation <slug> <PNN> <path>... | own <slug> <PNN> <SNN> | before <slug> <PNN> <SNN> | tap <command> | tap --card <slug> <PNN> <SNN> [--exclude "<IDs>"]';
 const SUITE_LINE = /^ {2}- suite:\s*`([^`]+)`/m;
 const EXCLUDE_SPAN = /^ {2}- run:.*\bexclude(?: with)? `([^`]+)`/m;
+const SELECT_SPAN = /(?<![^\n]) {2}- run:[^\n]*\bselect(?: with)? `([^`\n]+)`/;
 const CARD_ID = /^S\d{2,}$/;
 const EXCLUDE_IDS = /^[A-Za-z0-9-]+(\|[A-Za-z0-9-]+)*$/;
 
@@ -30,29 +33,107 @@ function isDir(path) {
   }
 }
 
-// The `- Oracle:` entries of a plan: the backticked values, else the comma-split text.
-function oraclePaths(slug) {
-  const line = /^- Oracle:([^\n]*)/m.exec(readText(`.workflow/plans/${slug}/plan.md`));
-  if (line === null) return [];
-  const ticked = [...line[1].matchAll(/`([^`]+)`/g)].map((match) => match[1]);
-  const values = ticked.length > 0 ? ticked : line[1].split(',');
-  return values.map((value) => value.trim()).filter((value) => value !== '');
-}
-
 const UNQUOTABLE = /^cannot quote .+ for both POSIX sh and PowerShell$/;
 
-function scoped(verb, slug, phase, paths) {
-  const file = `.workflow/plans/${slug}/phase-${phase.slice(1)}.md`;
-  const suite = SUITE_LINE.exec(readText(file));
-  if (suite === null) return { code: 3, line: `done-when: no Gate suite line in ${file}` };
-  const review = verb === 'review';
-  const all = review ? [...oraclePaths(slug), ...paths] : paths;
+const stop = (text) => ({ code: 3, line: `done-when: ${text}` });
+
+// Runs `print` and turns a path that cannot be quoted into a stop.
+function quoted(print) {
   try {
-    return { code: 0, line: scopeCommand(withTap(suite[1]), all, { review, isDir }) };
+    return print();
   } catch (error) {
-    if (UNQUOTABLE.test(error.message)) return { code: 3, line: `done-when: ${error.message}` };
+    if (UNQUOTABLE.test(error.message)) return stop(error.message);
     throw error;
   }
+}
+
+const phaseFile = (slug, phase) => `.workflow/plans/${slug}/phase-${phase.slice(1)}.md`;
+
+function mutation(slug, phase, paths) {
+  const file = phaseFile(slug, phase);
+  const suite = SUITE_LINE.exec(readText(file));
+  if (suite === null) return stop(`no Gate suite line in ${file}`);
+  return quoted(() => ({ code: 0, line: scopeCommand(withTap(suite[1]), paths, { isDir }) }));
+}
+
+function names(path) {
+  try {
+    return readdirSync(path).sort();
+  } catch {
+    return [];
+  }
+}
+
+// The select option for the IDs: Node's name pattern, else the form on the Harness run line, or null without one.
+function selectOption(phaseText, suite, ids) {
+  const joined = ids.join('|');
+  if (hasNodeRunner(suite)) return `--test-name-pattern="\\[(${joined})\\]"`;
+  const form = SELECT_SPAN.exec(phaseText)?.[1];
+  return form === undefined ? null : form.replaceAll(/<regex>|<ids>/g, () => joined);
+}
+
+// The phase file, its Cards, and the Card `id`, or the stop when there is no such Card.
+function findCard(slug, phase, id) {
+  const file = phaseFile(slug, phase);
+  const phaseText = readText(file);
+  const cards = parseCards(phaseText);
+  const found = cards.find((other) => other.id === id);
+  if (found === undefined) return { missing: stop(`no Card ${id} in ${file}`) };
+  return { file, phaseText, cards, found };
+}
+
+// The command lines that run the Card's own tests.
+function own(slug, phase, id) {
+  const { missing, file, phaseText, cards, found } = findCard(slug, phase, id);
+  if (missing !== undefined) return missing;
+  const byKind = kindStop(found);
+  if (byKind !== null) return stop(byKind);
+  return ownCommands({ slug, file, phaseText, cards, found });
+}
+
+function ownCommands({ slug, file, phaseText, cards, found }, options) {
+  const suite = SUITE_LINE.exec(phaseText)?.[1];
+  const planDir = `.workflow/plans/${slug}`;
+  const planCards = names(planDir)
+    .filter((name) => /^phase-\d+\.md$/.test(name))
+    .flatMap((name) => parseCards(readText(`${planDir}/${name}`)));
+  const oracles = names('.workflow/plans').flatMap((name) => oracleEntries(readText(`.workflow/plans/${name}/plan.md`)));
+  const selection = ownTests(found, { cards, planCards, oracles }, options);
+  if (selection.stop !== undefined) return stop(selection.stop);
+  return quoted(() => {
+    if (selection.diff !== undefined) {
+      const command = ['git diff --check HEAD --', ...selection.diff.map(quoteArg)].join(' ');
+      return { code: 0, line: withTap(command) };
+    }
+    if (suite === undefined) return stop(`no Gate suite line in ${file}`);
+    const commands = [];
+    for (const { ids, paths } of selection.lines) {
+      const select = ids.length === 0 ? '' : selectOption(phaseText, suite, ids);
+      if (select === null) return stop('no select option on the Harness run line');
+      commands.push(scopeCommand(withTap(suite), paths, { select, isDir }));
+    }
+    return { code: 0, line: commands.join('\n') };
+  });
+}
+
+// The `Pre-Dispatch: <word>` line, then the commands that run before Dispatch.
+function before(slug, phase, id) {
+  const context = findCard(slug, phase, id);
+  if (context.missing !== undefined) return context.missing;
+  const plan = preDispatch(context.found, context.cards);
+  if (plan.stop !== undefined) return stop(plan.stop);
+  let commands = [];
+  if (plan.from === 'own') {
+    const result = ownCommands({ slug, ...context }, { suites: false });
+    if (result.code !== 0) return result;
+    commands = [result.line];
+  } else if (plan.from === 'doneWhen') {
+    const result = card(slug, phase, id, {});
+    if (result.code !== 0) return result;
+    commands = dropCreated(result.line.split('\n'), context.found);
+  }
+  const word = commands.length === 0 ? 'none' : plan.word;
+  return { code: 0, line: [`Pre-Dispatch: ${word}`, ...commands].join('\n') };
 }
 
 // The Card's `Done when` commands, one per line, with {regression-exclude} filled or dropped and TAP applied.
@@ -85,10 +166,12 @@ function run(argv) {
     const ok = common && CARD_ID.test(id ?? '') && options !== null;
     return ok ? card(slug, phase, id, options) : { code: 2 };
   }
-  const [slug, phase, ...paths] = rest;
+  const [slug, phase, ...args] = rest;
   const common = /^[a-z0-9][a-z0-9-]*$/.test(slug ?? '') && /^P\d{2,}$/.test(phase ?? '');
-  const ok = common && ((verb === 'mutation' && paths.length > 0) || verb === 'review');
-  return ok ? scoped(verb, slug, phase, paths) : { code: 2 };
+  if (common && verb === 'mutation' && args.length > 0) return mutation(slug, phase, args);
+  if (common && verb === 'own' && args.length === 1 && CARD_ID.test(args[0])) return own(slug, phase, args[0]);
+  if (common && verb === 'before' && args.length === 1 && CARD_ID.test(args[0])) return before(slug, phase, args[0]);
+  return { code: 2 };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

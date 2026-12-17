@@ -1,6 +1,5 @@
 // Pure command text helpers for fix-Card `Done when` lines: tokenize, scope a suite to paths, force TAP.
 
-const SKIP_OPTION = '--test-skip-pattern="{regression-exclude}"';
 const TAP_OPTION = '--test-reporter=tap';
 const REPORTER_FLAGS = ['--test-reporter', '--test-reporter-destination'];
 const BARE_PATH = /^[A-Za-z0-9._/@+-]+$/;
@@ -106,35 +105,43 @@ const quotePath = (path) => (/[$`]/.test(path) ? `'${path}'` : `"${path}"`);
 // A `"` cannot be quoted in either shell; a `'` cannot be quoted when `$` or a backtick would also need quoting.
 const unquotable = (path) => path.includes('"') || (path.includes("'") && /[$`]/.test(path));
 
-function scopeSegment(segment, paths, { review, isDir }) {
+// `path` as a command argument, quoted only when it needs it. Throws when no quoting works in both shells.
+export function quoteArg(path) {
+  if (unquotable(path)) throw new Error(`cannot quote ${path} for both POSIX sh and PowerShell`);
+  return BARE_PATH.test(path) ? path : quotePath(path);
+}
+
+function scopeSegment(segment, paths, { select, isDir }) {
   const tokens = scan(segment);
   const node = isNodeRunner(tokens);
   const scoped = paths.map((path) =>
-    node && (path.endsWith('/') || isDir(path)) ? `${path.replace(/\/+$/, '')}/**/*.test.mjs` : path,
+    node && (path.endsWith('/') || isDir?.(path)) ? `${path.replace(/\/+$/, '')}/**/*.test.mjs` : path,
   );
-  const printed = [...new Set(scoped)].map((path) => {
-    if (unquotable(path)) throw new Error(`cannot quote ${path} for both POSIX sh and PowerShell`);
-    return BARE_PATH.test(path) ? path : quotePath(path);
-  });
+  const printed = [...new Set(scoped)].map(quoteArg);
   return [
     ...prefixOf(tokens).map((token) => token.raw),
-    ...(review && node ? [SKIP_OPTION] : []),
+    ...(select ? [select] : []),
     ...printed,
   ].join(' ');
 }
 
 // Scopes the last Node-runner segment of a chain, or its last segment when none is a Node runner.
-// Other Node-runner segments are dropped; the rest keep their text.
-export function scopeCommand(suite, paths, { review = false, isDir = () => false } = {}) {
+// Other Node-runner segments are dropped; the rest keep their text. `select` goes right after the runner prefix.
+export function scopeCommand(suite, paths, { select = '', isDir } = {}) {
   const parts = segments(suite);
   const node = parts.map((part) => isNodeRunner(scan(part)));
   const target = node.includes(true) ? node.lastIndexOf(true) : parts.length - 1;
   return parts
     .flatMap((part, index) => {
-      if (index === target) return [scopeSegment(part, paths, { review, isDir })];
+      if (index === target) return [scopeSegment(part, paths, { select, isDir })];
       return node[index] ? [] : [part];
     })
     .join(' && ');
+}
+
+// True when any segment of the chain runs the Node test runner.
+export function hasNodeRunner(command) {
+  return segments(command).some((part) => isNodeRunner(scan(part)));
 }
 
 // Segments of a `a && b` chain; an `&&` inside double quotes does not split.

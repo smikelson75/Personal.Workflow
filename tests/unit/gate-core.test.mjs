@@ -5,7 +5,9 @@ import {
   codeSpan,
   codeSpans,
   foldPath,
+  hasNodeRunner,
   materialize,
+  quoteArg,
   scopeCommand,
   tokenize,
   touchesNested,
@@ -86,12 +88,21 @@ test('scopeCommand expands directories only for the node runner', () => {
   assert.equal(scopeCommand('node run.mjs --test', ['tests/b/']), 'node tests/b/');
 });
 
-test('scopeCommand adds the skip option for review on the node runner only', () => {
-  assert.equal(
-    scopeCommand('node --test', ['a.mjs'], { review: true }),
-    'node --test --test-skip-pattern="{regression-exclude}" a.mjs',
-  );
-  assert.equal(scopeCommand('dotnet test', ['a'], { review: true }), 'dotnet test a');
+test('scopeCommand puts a select option right after the runner prefix of every runner', () => {
+  assert.equal(scopeCommand('node --test t/', ['a.mjs'], { select: '--x="1"' }), 'node --test --x="1" a.mjs');
+  assert.equal(scopeCommand('dotnet test', ['a'], { select: '--filter "A|B"' }), 'dotnet test --filter "A|B" a');
+  assert.equal(scopeCommand('dotnet test', ['a'], { select: '' }), 'dotnet test a');
+});
+
+test('hasNodeRunner finds a Node test runner in any segment of a chain', () => {
+  assert.equal(hasNodeRunner('npm run build && node --test a/'), true);
+  assert.equal(hasNodeRunner('npx mocha "test/**/*.js"'), false);
+});
+
+test('quoteArg quotes only a path that needs it', () => {
+  assert.equal(quoteArg('a/b.mjs'), 'a/b.mjs');
+  assert.equal(quoteArg('a b'), '"a b"');
+  assert.throws(() => quoteArg('a"b'), /cannot quote/);
 });
 
 test('scopeCommand drops duplicates in order and quotes paths with other characters', () => {
@@ -239,8 +250,8 @@ test('without --test only a listed option keeps its value in the prefix', () => 
 
 test('scopeCommand scopes the last node runner of a chain and drops the other runners', () => {
   assert.equal(
-    scopeCommand('node --test a/ && npm  run build && node --test b/ && echo "x && y"', ['c.mjs'], { review: true }),
-    'npm  run build && node --test --test-skip-pattern="{regression-exclude}" c.mjs && echo "x && y"',
+    scopeCommand('node --test a/ && npm  run build && node --test b/ && echo "x && y"', ['c.mjs'], { select: '--only' }),
+    'npm  run build && node --test --only c.mjs && echo "x && y"',
   );
 });
 

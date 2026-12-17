@@ -2,17 +2,6 @@
   "waivers": [
     {
       "file": ".github/skills/pull-work/scripts/gate-core.mjs",
-      "mutator": "ArrowFunction",
-      "source": "export function scopeCommand(suite, paths, { review = false, isDir = () => false } = {}) {",
-      "diff": "() => undefined",
-      "occurrences": [
-        1
-      ],
-      "reason": "the default isDir result only feeds a ternary test, so undefined and false give the same output",
-      "approvedBy": "mutation-reviewer"
-    },
-    {
-      "file": ".github/skills/pull-work/scripts/gate-core.mjs",
       "mutator": "EqualityOperator",
       "source": "    if (index >= testAt) return NODE_VALUE_OPTIONS.includes(text);",
       "diff": "index > testAt",
@@ -31,6 +20,17 @@
         1
       ],
       "reason": "with the s flag and no m flag, the greedy (.*) always reaches the end of the input",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/own-tests-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  const prefix = scopeCommand(kept.join(' '), []).match(WORDS) ?? [];",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "scopeCommand keeps token 0 of a non-empty segment, so match returns null only when kept is empty, and slicing an empty array at 0 or 1 is empty either way",
       "approvedBy": "mutation-reviewer"
     }
   ]
