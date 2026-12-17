@@ -1,12 +1,12 @@
 # Behavior Spec - Workflow Core
 
 ## Sources
-- Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`), `context-2026-12-06-0922.md` (R17 amend, R126-R129; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-07-2004.md` (R23 amend, R133-R137; builds on `context-2026-12-06-0922.md`), `context-2026-12-08-1611.md` (R100 amend, R138-R143; builds on `context-2026-12-07-2004.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`), `context-2026-12-11-0735.md` (R99, R122, R137 amend; R145-R149; builds on `context-2026-12-08-1611.md`, `context-2026-12-07-2004.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-12-2048.md` (R126-R129 amend; `workflow-core` R150-R161, R164; builds on `context-2026-12-11-0735.md`, `context-2026-12-06-0922.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-13-0125.md` (R157 restated; builds on `context-2026-12-12-2048.md`, `context-2026-11-29-0926.md`), `context-2026-12-13-2115.md` (`workflow-core` R168; builds on `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`), `context-2026-12-16-2045.md` (R147, R150 restated; R169-R173; builds on `context-2026-12-13-2115.md`, `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`, `context-2026-12-11-0735.md`)
+- Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`), `context-2026-12-06-0922.md` (R17 amend, R126-R129; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-07-2004.md` (R23 amend, R133-R137; builds on `context-2026-12-06-0922.md`), `context-2026-12-08-1611.md` (R100 amend, R138-R143; builds on `context-2026-12-07-2004.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`), `context-2026-12-11-0735.md` (R99, R122, R137 amend; R145-R149; builds on `context-2026-12-08-1611.md`, `context-2026-12-07-2004.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-12-2048.md` (R126-R129 amend; `workflow-core` R150-R161, R164; builds on `context-2026-12-11-0735.md`, `context-2026-12-06-0922.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-13-0125.md` (R157 restated; builds on `context-2026-12-12-2048.md`, `context-2026-11-29-0926.md`), `context-2026-12-13-2115.md` (`workflow-core` R168; builds on `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`), `context-2026-12-16-2045.md` (R147, R150 restated; R169-R173; builds on `context-2026-12-13-2115.md`, `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`, `context-2026-12-11-0735.md`), `context-2026-12-16-2126.md` (R174-R178; builds on `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`)
 - Language: `.workflow/language.md`
 - Companion specs: [workflow-check-spec.md](workflow-check-spec.md) holds R2, R11, and R18 from the same Session; [home-repo-workflow-spec.md](home-repo-workflow-spec.md) holds the Update Script, agent pins, the `Stack:` statement (R38), and the mutation `Language Add-ons` that implement the `Mutation Contract` (R45, R130-R132); [workflow-core-spec.md](workflow-core-spec.md) holds Glossary input contracts.
 
 ## Target Outcome
-- once v1 is done, brain-storm -> behavior-spec -> `/work-planner` -> `/pull-work` reaches `done` with every stage starting from a clean working tree, keeps active `Phase` work off `main` on a plain Git `Working Branch` across both `Harness`es and coupled `Product`s (landing on `main` only after all modified `Product`s are green and the Developer approves `Branch Landing`), stops only at Checkpoints, takes in spec changes and defect reports without hand edits, stops preventable upstream leaks before they reach `## Carry-forward`, runs three fixed parallel read-only `Review Lens`es after `Gate` passes on every code `Phase` (`main..HEAD` initially, `<pre-fix>..HEAD` on post-fix re-reviews capped at 5 rounds), resolves contract-preserving `senior` snags and post-build `Review` defects autonomously through a read-only strong-model `Phase Lead` and four-way `Oracle` separation (with zero weakened assertions and engineers denied on locked `Oracle` paths), prints an ephemeral scannable `Landing Audit` at `Branch Landing` without writing to `.workflow/`, and reaches `done` only when every spec rule has a passing acceptance test in each capability it governs and `## Carry-forward` is empty (with `work-planner` as its sole clearer). Mutation gating is tool-blind, diffs against `main` (`main..HEAD`) on a `Working Branch`, and runs the same in Home and copy layouts; surviving mutants are fixed inside `/pull-work` by unit-suite-only `fix` Cards that run only the affected unit suites, list their targets compactly, recover in-session from a fix-round `exit 1`, and never re-ask about an equivalent recorded as a `Waiver`; every Card runs only its own suites, the first `Gate` pass runs the full suite, later passes defer sibling `Product` suites until once before the `Phase` completes, `/work-planner` sweeps for known rework causes before `Phase Review`, and `/pull-work` never peeks at background work; the unit suites StrykerJS reruns per mutant never start a process for `landing-audit`, `oracle-edit`, or `review-scope`, whose CLI shells are tested only outside `tests/unit/`. Planning and execution run in separate Conversations, Cards are coded by the cheapest Tier that can do them, `Phase Review` drops redundant `Review` flag approval, and `fixture-leak.mjs` flags only non-contract synthetic literals as a `Review` clue. Routine spec work routes into existing `Product`s and only a second-or-later new `Product` stops for the Developer; locked `Oracle`s hold only machine- and agent-read files while human-facing `Tracked Doc`s refresh once before `Branch Landing`; and `/retire-product` folds or drops a `Product` on a `Working Branch` with no tombstones.
+- once v1 is done, brain-storm -> behavior-spec -> `/work-planner` -> `/pull-work` reaches `done` with every stage starting from a clean working tree, keeps active `Phase` work off `main` on a plain Git `Working Branch` across both `Harness`es and coupled `Product`s (landing on `main` only after all modified `Product`s are green and the Developer approves `Branch Landing`), stops only at Checkpoints, takes in spec changes and defect reports without hand edits, stops preventable upstream leaks before they reach `## Carry-forward`, runs three fixed parallel read-only `Review Lens`es after `Gate` passes on every code `Phase` (`main..HEAD` initially, `<pre-fix>..HEAD` on post-fix re-reviews capped at 5 rounds), resolves contract-preserving `senior` snags and post-build `Review` defects autonomously through a read-only strong-model `Phase Lead` and four-way `Oracle` separation (with zero weakened assertions and engineers denied on locked `Oracle` paths), prints an ephemeral scannable `Landing Audit` at `Branch Landing` without writing to `.workflow/`, and reaches `done` only when every spec rule has a passing acceptance test in each capability it governs and `## Carry-forward` is empty (with `work-planner` as its sole clearer). Mutation gating is tool-blind, diffs against `main` (`main..HEAD`) on a `Working Branch`, and runs the same in Home and copy layouts; surviving mutants are fixed inside `/pull-work` by unit-suite-only `fix` Cards that run only the affected unit suites, list their targets compactly, recover in-session from a fix-round `exit 1`, and never re-ask about an equivalent recorded as a `Waiver`; every Card runs only its own suites, the first `Gate` pass runs the full suite, later passes defer sibling `Product` suites until once before the `Phase` completes, `/work-planner` sweeps for known rework causes and has every Card checked against the spec (`Card Check`) before acceptance cases are written, and `/pull-work` never peeks at background work; the unit suites StrykerJS reruns per mutant never start a process for `landing-audit`, `oracle-edit`, or `review-scope`, whose CLI shells are tested only outside `tests/unit/`. Planning and execution run in separate Conversations, Cards are coded by the cheapest Tier that can do them, `Phase Review` drops redundant `Review` flag approval, and `fixture-leak.mjs` flags only non-contract synthetic literals as a `Review` clue. Routine spec work routes into existing `Product`s and only a second-or-later new `Product` stops for the Developer; locked `Oracle`s hold only machine- and agent-read files while human-facing `Tracked Doc`s refresh once before `Branch Landing`; and `/retire-product` folds or drops a `Product` on a `Working Branch` with no tombstones.
 
 ## Requirements
 
@@ -260,7 +260,7 @@
 - Rules:
   - `/work-planner` runs every planning mode and its Checkpoints: Plan, Setup-Card Approval, setup Card builds (R96), Phase Review, Revise, Reconcile, Defect, and Carry-forward verification/closing (R119, R120). `/pull-work` runs only Dispatch, Fixture Repair, Gate, Review, Triage, and `Branch Landing` (R23, R135), and never loads `work-planner`.
   - `Next` is executable when it is `fixture repair SNN`, or `PNN S..` naming only Cards that are not `setup` Cards.
-  - `/work-planner` runs modes back to back (for example Plan, then setup builds, then Phase Review) until `Next` is executable, `done`, `carry-forward`, `carry-forward PNN`, or a stop in pull-work's Escalate Only list. It never dispatches a `build`, `fix`, `verify`, or `test-fix` Card, and never runs Fixture Repair, Gate, Review, Triage, or `Branch Landing`.
+  - `/work-planner` runs modes back to back (for example Plan, then setup builds, then Phase Review) until `Next` is executable, `done`, `carry-forward`, `carry-forward PNN`, a stop in pull-work's Escalate Only list, or a `Card Check` stop (R174, R175, R177). It never dispatches a `build`, `fix`, `verify`, or `test-fix` Card, and never runs Fixture Repair, Gate, Review, Triage, or `Branch Landing`.
   - When `Next` becomes executable, `/work-planner` commits, gives its brief, and ends with the line `Continue: run /pull-work <slug> in a fresh Conversation.`
   - Invoked with no planning due (`Next` executable, or `running ...`, `gate PNN`, `review PNN`, `triage PNN`) and an unchanged spec, `/work-planner` changes nothing and prints `Nothing to plan for <slug>: Next: <Next line>.` followed by the `/pull-work` Continue line. With `Next: done` and an unchanged spec, it reports the plan complete and changes nothing.
   - When Review, Triage, or a Dispatch stop sets `Next` to `phase review PNN` or `blocked SNN`, `/pull-work` commits and stops with `Continue: run /work-planner <slug> in a fresh Conversation.`
@@ -999,7 +999,7 @@
     - `weakened-assertion`: the fix needs an existing locked assertion, test title, or expected value changed, removed, or loosened.
     - `adr-candidate`: the fix changes a public interface, a persisted format, or another hard-to-reverse decision.
 - Rules:
-  - `/pull-work` dispatches `phase-lead` once per `Review` round that has at least 1 finding (R122, R146), with every lens output, the diff range, the spec path, `.workflow/language.md`, the active `Phase`'s Cards, and the `fixture-leak` clues; and once per `senior` stop (R99).
+  - `/pull-work` dispatches `phase-lead` once per `Review` round that has at least 1 finding (R122, R146), with every lens output, the diff range, the spec path, `.workflow/language.md`, the active `Phase`'s Cards, and the `fixture-leak` clues; and once per `senior` stop (R99). `/work-planner` dispatches it only to rule on Cards that still fail `Card Check` (R177).
   - **Merge**: findings with the same cause, from any lens or line, become one merged finding citing each source finding.
   - **Verify** each merged finding with the proof ladder, stopping at the first step that settles it:
     1. Probe: run the failing input in the OS temp folder. A pass drops it with `checked, holds (probe: <what was run>)`; a reproduction confirms it; a probe that cannot run never counts as a pass.
@@ -1416,8 +1416,103 @@
   - Given S13 also edits `src/parser.mjs`, when `/pull-work calc` runs the round, then S13 is dispatched only after S11 is `completed`.
   - Given S10 is approved and S12 is rejected, when `/pull-work calc` stops, then S11 and S13 were not dispatched, S10's locked test stays, and `Next` is `phase review P04` (failure).
 
+### R174 - `Card Check` compares every Card with the spec before acceptance cases are written
+- Data:
+  - `card-reviewer`: a read-only agent, dispatchable by that name in both Harnesses and layouts, with no edit tool and no tool that runs commands. It asks the Developer nothing.
+  - It receives the spec path, `.workflow/language.md`, `plan.md`, the active phase file, and the IDs of the Cards to check. It receives no explanation or opinion from the session that wrote the Cards.
+  - Its report has these lines. Every quote is exact text from one line of the named file and is never empty.
+    - `Checked: <SNN>[, <SNN>...]`, naming every Card it was given
+    - per fault: `Fault: <SNN> <field> - card: "<quote>" - spec: <R#> line <n> "<quote>" - <what the code would do wrong>`, where `<field>` is `Goal`, `Scenarios`, `Decisions`, `Files`, or `Do not`
+    - per contradiction (R175): `Contradiction: <SNN>[, <SNN>...] - spec: line <n> "<quote>" - spec: line <n> "<quote>" - <why both cannot be true>`
+    - `Faults: none` when it has no fault and no contradiction
+  - The phase file's header holds one `- **Card Check:**` line (R178).
+- Rules:
+  - **When**: in both lanes, `/work-planner` (and the `planner` agent, for `Setup-Card Approval`) runs `Card Check` before it presents `Setup-Card Approval` or `Phase Review`, after the sweeps of R172 where they apply, and before any acceptance case for those Cards is written.
+  - **Which Cards**: every Card that the next of those Checkpoints presents, of any `Kind`, `Tier`, and size, also after Revise, Reconcile, Defect, and `Triage`. A Card is skipped only when it was already checked with the same text in the five fields above and the same spec commit. The text that a `Phase Lead` ruling leaves, including what the repeated sweeps add (R177), counts as checked. A change to another field, such as `Tier` or `Acceptance tests`, makes no new check due.
+  - **Out**: Cards that no Checkpoint presents, such as fix Cards that `/pull-work` adds during `Review`, mutation fix Cards, and a `setup` Card tightened after a stop (R96).
+  - **What is a fault**: an engineer who follows the Card exactly would write code that breaks a spec rule. This includes a dropped condition, wording broader or narrower than the rule, and a rule that governs the Card's change but is missing from the Card. For a missing rule, the report quotes the Card line that should hold it, or the `Goal`.
+  - **What is not a fault**: style, size, `Tier`, or order; a choice the spec leaves open (`Left To Planning`) or does not mention; a rule that another Card of this `Phase`, a completed `Phase`, or a later `Phase` in the roadmap covers, when this Card's code does not break it.
+  - **Which spec rules are read** for a Card: every requirement it names; every requirement those refer to; every other requirement, quality threshold, external constraint, or product interface whose rule governs a file, command, agent, or Glossary term the Card changes. Only the active `Product`'s spec is read, and no Session is read.
+  - The check reports every fault and contradiction in one pass. It never stops at the first one.
+  - A Card changed while a named item is discussed at a Checkpoint (R23) is checked before its acceptance cases are changed and before the changed Card is shown for approval. A stop under R175 or R177 is then shown inside that discussion: the Developer chooses a different change, keeps the earlier Card, or ends the run as that stop describes.
+  - When acceptance cases awaiting approval already exist and no check is recorded for their Cards, the check still runs before `Phase Review`, and the cases of every Card it changes are rewritten.
+  - A slow check runs to its end. There is no time limit that lets an unchecked Card reach the Developer.
+- Failure:
+  - the agent cannot be dispatched, ends with an error, or returns an unusable report (no `Checked:` line, a given Card missing from it, neither a finding nor `Faults: none`, or a quote that is not in the named file) -> one new dispatch for that check. A second failure stops planning: the brief prints `Card Check failed: <cause>`, no Checkpoint is presented, no acceptance case is written, and the header records no result, so the next run checks again. The stop leaves the state that R175's **Stop** describes, with no `/behavior-spec` prompt.
+  - a file changed or an acceptance case run by `card-reviewer` -> violates R174.
+  - a Checkpoint that presents a Card whose current text has no recorded check or `Phase Lead` ruling -> violates R174.
+- Examples:
+  - Given spec line 40 `A refund over 100 needs a manager, except for a damaged item.` and S05's `Decisions` say `A refund over 100 needs a manager.`, when `/work-planner calc` runs `Card Check`, then the report holds a `Fault: S05 Decisions` line that quotes both lines, before any acceptance case of S05 exists.
+  - Given a `small`-lane plan with one `main` Card S01, when `/work-planner calc` runs, then `card-reviewer` checks S01 before its acceptance cases are written.
+  - Given S02 says nothing about a rule of R4 that S03 of the same `Phase` implements, and S02's code does not break that rule, when `card-reviewer` runs, then it reports no fault for S02.
+  - Given S01-S04 passed the check and the Developer changes only S03's `Tier` at `Phase Review`, when the Checkpoint continues, then no new check runs.
+  - Given P02 opens with setup Card S01, when the `planner` agent reaches `Setup-Card Approval`, then S01 was checked first, and S02-S04 are checked later, before their acceptance cases are written.
+  - Given `card-reviewer` returns a report whose spec quote is not in the spec, and a second dispatch returns no `Checked:` line, when `/work-planner calc` continues, then it prints `Card Check failed: ...`, presents no `Phase Review`, writes no acceptance case, and `git status --porcelain` is empty (failure).
+
+### R175 - `Card Check` treats the spec as the authority
+- Rules:
+  - `card-reviewer` reports on the spec in one case only: two spec rules that the checked Cards use cannot both be true for the same input or state. It reports them as a `Contradiction:` line, not as a fault.
+  - An unclear rule, a missing rule, a rule it would write differently, or a difference between the spec and a Session gives no report line.
+  - `/work-planner` first finishes the fix round, the second check, and any `Phase Lead` ruling for the other faults (R176, R177), and then stops for every contradiction and every loose rule together. It never picks one side of a contradiction.
+  - **Stop**: planning ends with no question, no Checkpoint, and no new acceptance case.
+    - Cards stay `planned` with their fixes. `Next` is `plan PNN` when the stop comes before `Setup-Card Approval`, otherwise `phase review PNN`. The header records each stop cause (R178), and `/work-planner` commits `plan.md` and the phase file. Acceptance cases that already awaited approval stay uncommitted.
+    - The brief prints one line per contradiction, `Contradiction: <spec path>:<line> "<quote>" vs <spec path>:<line> "<quote>" - <SNN>[, <SNN>...]`, one line per loose rule (R177), and one black-box `/behavior-spec <slug>` prompt that names every observable behavior to decide. Its last line is `Continue: run /work-planner <slug> in a fresh Conversation.` (in the `planner` agent, the `Continue:` line of R13).
+  - **Resume**: after the spec changes, the next `/work-planner <slug>` run reconciles (R20), removes the recorded stop causes, and checks every Card awaiting approval again. With an unchanged spec, the run prints the recorded stop again, dispatches no agent, and changes nothing.
+- Failure:
+  - a spec edit by any agent during `Card Check`, or a contradiction settled without the Developer -> violates R175.
+- Examples:
+  - Given S02 uses spec line 30 `An empty cart totals 0.` and spec line 88 `An empty cart is rejected as empty-cart.`, when `/work-planner calc` runs, then it stops with one `Contradiction:` line quoting both lines and a `/behavior-spec calc` prompt, `Next` is `phase review P02`, the tree is clean, and 0 questions were asked (failure).
+  - Given the spec does not say how long a name may be and S03 pins 80 characters, when `card-reviewer` runs, then it reports nothing about the length.
+  - Given that contradiction is recorded and the spec is unchanged, when `/work-planner calc` runs again, then it prints the same `Contradiction:` line, dispatches 0 agents, and HEAD is unchanged (failure).
+
+### R176 - One fix round, then one second check
+- Rules:
+  - When the check reports at least 1 fault, `/work-planner` fixes every reported fault in one round and asks the Developer nothing. It may change, add, split, or remove Cards, and it never edits the spec.
+  - A fault that it cannot fix without breaking another spec rule stays in place and counts as still at fault (R177).
+  - The sweeps of R172 run again for the changed Cards inside the fix round, before the second check.
+  - `card-reviewer` then checks every Card changed or added in the round once more, in a fresh context and without the first report. It judges the whole Card, so a fault that the fix introduced is also reported.
+  - A Card with no fault in the second check is done. A Card with any fault, old or new, goes to `Phase Lead` (R177). A contradiction first seen in the second check follows R175.
+  - With 0 faults in the first check, no fix round and no second check run.
+- Failure: a second fix round, or a third check for the same Checkpoint -> violates R176. A check of a Card that the Developer changes in a Checkpoint discussion (R174) starts its own count.
+- Examples:
+  - Given the check reports 2 faults on S02 and 1 on S05, when `/work-planner calc` continues, then it fixes all 3 with 0 questions, checks only S02 and S05 again, and goes on when both pass.
+  - Given the fix for S02 drops a condition that S02 held before, when the second check runs, then it reports the new fault, and S02 goes to `Phase Lead` with no second fix round (failure).
+
+### R177 - `Phase Lead` gives the final ruling on a Card still at fault
+- Rules:
+  - `/work-planner` dispatches `phase-lead` once per Checkpoint, with every Card still at fault, the `Fault:` lines of the second check, any reason a fault was left in place, the spec path, `.workflow/language.md`, `plan.md`, and the phase file. `phase-lead` changes no file and runs no acceptance case.
+  - It returns exactly one ruling per fault:
+    - `correction`: the spec is clear and the Card breaks it. It gives the exact text to replace, add, or remove in one of the Card's five checked fields (R174).
+    - `card stands`: the spec is clear and the Card agrees with it. Nothing changes.
+    - `loose rule`: the spec line allows both readings. It gives the spec line, both readings, and the reading it recommends.
+    - `contradiction`: two spec rules cannot both be true. It follows R175.
+  - The ruling is final. `/work-planner` applies each `correction` as written, does not object, and asks nothing. No check and no second ruling follows. The sweeps of R172 run again for a corrected Card, so that the header stays true.
+  - At least 1 `loose rule` stops planning as R175's **Stop** describes, with one line per loose rule: `Loose rule: <spec path>:<line> "<quote>" - <SNN>[, <SNN>...] - <reading A> | <reading B> - recommended: <A or B>`. Corrections from the same ruling are applied and committed first.
+- Failure:
+  - `phase-lead` cannot be dispatched, ends with an error, leaves a fault without a ruling, or gives a `correction` whose text to replace is not in the Card -> one new dispatch. A second failure stops planning as R174's failure does, with `Card Check failed: Phase Lead - <cause>`.
+  - a Developer question about a `correction` or `card stands` ruling -> violates R177.
+- Examples:
+  - Given S05 still drops `except for a damaged item` after the fix round and the spec line is clear, when `phase-lead` rules `correction`, then S05 holds its exact text, no further check runs, 0 questions are asked, and the acceptance cases are written.
+  - Given spec line 52 `Reports older than 30 days are removed.` does not say whether day 30 counts, and S04 is still at fault for it, when `phase-lead` rules `loose rule`, then planning stops with a `Loose rule:` line that shows both readings and `recommended:`, and a `/behavior-spec calc` prompt, and the spec file is unchanged (failure).
+  - Given S03 is correct and `card-reviewer` misread the rule twice, when `phase-lead` rules `card stands`, then S03 is unchanged and planning continues.
+
+### R178 - `Phase Review` shows the `Card Check` result
+- Data: the phase file's header holds `- **Card Check:** <n> Cards checked (<SNN>[, ...]); <f> faults fixed; <r> rulings`.
+  - `<n>` counts the Cards that the Checkpoint presents, all of them checked or settled by a ruling. `<f>` counts the first check's faults that the second check does not report again. `<r>` counts the `Phase Lead` rulings.
+  - One sub-bullet per ruling: `<SNN>: <correction | card stands | loose rule | contradiction> - <R#> - <what was ruled, in one line>`.
+  - After a stop, one more sub-bullet per cause, starting with `Held:` and followed by the `Contradiction:` or `Loose rule:` line of the brief.
+- Rules:
+  - The line is rewritten for each Checkpoint that presents Cards, and is committed with the phase file. All three counts are always written, also when they are 0.
+  - `Phase Review` shows the line and its ruling sub-bullets with the Cards, and adds no question. `Setup-Card Approval` shows the same for its `setup` Cards.
+  - `Phase Review` shows no fault report, quote, or first-check detail unless the Developer asks.
+- Failure: a missing line, or a `Held:` sub-bullet in the header -> no Checkpoint is presented; the check runs first, or the stop repeats (R175).
+- Examples:
+  - Given 4 Cards with no fault, when `/work-planner calc` presents `Phase Review`, then it shows `Card Check: 4 Cards checked (S01, S02, S03, S04); 0 faults fixed; 0 rulings` and asks one question.
+  - Given 3 faults fixed and one `correction` on S05, when `Phase Review` is presented, then the line ends with `3 faults fixed; 1 rulings`, followed by one `S05: correction - R4 - ...` line.
+  - Given the phase header has no `Card Check:` line, when `/work-planner calc` reaches `Phase Review`, then it runs the check before it presents the Cards (failure).
+
 ## Quality Thresholds
-- Clean handoff -> given a clean tree at its start, `git status --porcelain` is empty when brain-storm, behavior-spec, the `planner` agent, `/work-planner`, `/pull-work`, or `/retire-product` stops, except while `/work-planner`'s Phase Review Checkpoint waits with acceptance tests awaiting approval or while `/work-planner`, `/pull-work`, or `/retire-product` stops on an unresolved `main` merge conflict (R134), and except for paths that the mutation step leaves in place because its rounds did not change them (R126, R127). A nested Git repository left in place after a Card stop (R99) is also excepted.
+- Clean handoff -> given a clean tree at its start, `git status --porcelain` is empty when brain-storm, behavior-spec, the `planner` agent, `/work-planner`, `/pull-work`, or `/retire-product` stops, except while `/work-planner`'s Phase Review Checkpoint waits with acceptance tests awaiting approval, or a `Card Check` stop leaves such tests from an earlier run in place (R175), or while `/work-planner`, `/pull-work`, or `/retire-product` stops on an unresolved `main` merge conflict (R134), and except for paths that the mutation step leaves in place because its rounds did not change them (R126, R127). A nested Git repository left in place after a Card stop (R99) is also excepted.
 - Checkpoint cost -> a Checkpoint where the Developer names no items (or chooses `approve` / `hold` at `Branch Landing`) costs exactly 1 Developer question.
 - Redirect cost -> a planning-due `/pull-work` with a slug, or with one candidate, ends in 1 turn with 0 questions, 0 commits, and 0 subagent dispatches.
 - No cold start on small work -> a `small`-lane Phase and a `standard`-lane one-line `main` fix are executed with 0 `junior-engineer` or `senior-engineer` dispatches.
@@ -1443,6 +1538,9 @@
 - Read-only blast radius -> until `approve`, `/retire-product` leaves `git status --porcelain`, `HEAD`, and the local branch list unchanged.
 - One parallel sweep -> each code `Phase`'s initial `Review` makes exactly 3 lens dispatches in one parallel batch, and 0 `phase-lead` dispatches when every lens returns `none`.
 - Bounded autonomy -> at most 5 fix rounds per `Phase`, at most 2 fresh `senior-engineer` retries per Card per run, and at most 1 `phase-lead` dispatch per `Review` round or `senior` stop.
+- Bounded `Card Check` -> per Checkpoint that presents Cards, at most 2 checks, 1 fix round, and 1 `Phase Lead` ruling, with 0 Developer questions; each check and ruling gets at most 1 new dispatch after a failure (R174, R176, R177).
+- Fast `Card Check` (observational, not a Gate) -> a check that finds no fault adds 30 seconds or less to a plan, from its dispatch to its report, read from Conversation Logs; a slower check still finishes.
+- No spec-breaking Cards (observational, not a Gate) -> 0 `Review` fix Cards per `Phase` are caused by a Card that went against the spec, read from the `Review` findings (baseline: P34 S05, 2 extra fix rounds and 1 extra `Gate` pass).
 - No courier bounce -> a contract-preserving `senior` snag or confirmed `Review` defect is resolved with 0 Developer questions and 0 `/work-planner` redirects; only R145's three triggers, a rejected `Oracle` edit, or a `Stall` stop.
 - Zero weakened assertions -> every autonomous `Oracle` commit leaves every test title, assertion, and expected value at the previous `Tests locked` unchanged.
 - Terse audit -> in a clean `Landing Audit`, the `Review`, `Fixes`, and `Oracle` parts are exactly 1 line each; every item is 1 line; 0 files are written.
@@ -1471,6 +1569,8 @@
 - The other three Stryker add-ons (`stryker-dotnet`, `stryker-javascript`, `stryker-typescript`) are not upgraded; their `Gate` stops on a missing `diff` - `context-2026-12-12-2048.md`.
 - Sequence: R150-R161 and R164 land after Track A and before Tracks B and C, with no parallel worktree - `context-2026-12-12-2048.md`.
 - Sequence: R147, R150, and R169-R173 are the next `workflow-core` work, also before Tracks B and C - `context-2026-12-16-2045.md`.
+- Sequence: R174-R178 are planned together with R172, before Tracks B and C - `context-2026-12-16-2126.md`.
+- Trust boundary: `Card Check` only reads; it changes no file and runs no acceptance case. Only the Developer decides a spec change, and `Phase Review` still presents every Card for approval - `context-2026-12-16-2126.md`.
 - No quality or security control is lowered to save time: the locked `Oracle`, independent verification after each Card, Card checks, mutation testing on every `Gate` pass, three `Review Lens`es, `Phase Lead`, and every suite before landing stay; no existing test is removed or merged for speed - `context-2026-12-16-2045.md`.
 - `--test-reporter=tap` and TAP output - Node.js `node:test`.
 - Zero runtime dependencies in Workflow Core `.mjs` files and every file copied to a Home Repo - `context-2026-12-06-0922.md`.
@@ -1496,7 +1596,7 @@
 
 ## Product Interfaces
 - `/brain-storm <idea>`, `/behavior-spec [<slug>]`, `/work-planner [<slug>] [bug: <description>]`, and `/pull-work [<slug>]` (a `bug:` argument is redirected, R93): the commands the Developer runs; behavior as specified above.
-- The `planner`, `junior-engineer`, `senior-engineer`, `code-review`, `mutation-reviewer`, and `phase-lead` agents: dispatchable by name in both Harnesses and layouts (with Copilot CLI using its built-in `code-review` per `home-repo-workflow-spec.md` R43).
+- The `planner`, `junior-engineer`, `senior-engineer`, `code-review`, `mutation-reviewer`, `phase-lead`, and `card-reviewer` agents: dispatchable by name in both Harnesses and layouts (with Copilot CLI using its built-in `code-review` per `home-repo-workflow-spec.md` R43).
 - `Mutation Config` (`mutation.workflow.json`): the file format in R126, including the Developer-owned `waiverCap` (R160), written by mutation add-ons and by `/work-planner` (`none` only).
 - `Mutation Contract`: the add-on folder shape (including the optional `## Fix-round guardrails` section, R156), gate-script invocation, exit codes, and gate result (required `diff` and `unitSuites`, R161) in R126, implemented by every mutation Language Add-on.
 - `Waiver File` (`.workflow/mutation-waivers.json`): the committed format in R157-R159, written only by `/pull-work`'s mutation step and shape-checked by `workflow-check` (R165).
@@ -1549,10 +1649,26 @@
 - How `/pull-work` remembers across Conversations that a full suite step ran, that a deferred suite run is due, or that `main` was merged (R170); how it removes the sibling suites from the suite line; and the deferred suite run's `Next` value, if it needs one.
 - Where the suite results are kept, and how they tell the active `Product`'s tests from a sibling's (R171).
 - How `/work-planner` finds conflicting locked tests and sibling rules (search terms, `repo-scout`, or a script), and whether a script checks the `Planning sweeps` lines (R172).
+- The `card-reviewer` instruction text and model pins within the Mid tier; how it finds the spec rules that govern a Card; and whether one check runs as one dispatch or as parallel dispatches merged into one report (R174).
+- How `/work-planner` knows that a Card or the spec changed since the last check, also in a later Conversation, and whether a script checks the report's quotes and the `Card Check` line (R174, R178).
+- Exact `phase-lead` output syntax for R177's four rulings, as long as it gives R16 stable markers.
 - The split Card's `Kind` and `Tier`, the new logic file's name and location, and how Plan mode orders dependent Cards behind it (R164).
 - Whether the phase `Gate` `suite` line already matches `tests/cli/` or gains a path for it; how R168 is sliced (one Card per script or one Card); which functions move into each `<name>-core.mjs` and how the shell passes I/O results to them; and how the R168 check finds shell-path references (R168).
 
 ## Assumptions
+- R174, R177: a check or ruling that fails twice stops planning; it never goes on with a warning - the session rejects any path where "Cards could reach the Developer unchecked".
+- R177: `Phase Lead` can also rule `card stands` - the checker can be wrong, and a ruling that must always correct would put a fault into a correct Card.
+- R177: a corrected Card is not checked again, and what the repeated sweeps add to it is not checked either - the session makes the ruling final, and another check would reopen the loop.
+- R176: the second check judges the whole changed Card and does not see the first report - a fix can add a new fault, and the first report would steer the reader.
+- R175, R177: fixes and rulings finish before a stop, and one stop lists every cause - the Developer then makes one `/behavior-spec` trip instead of several.
+- R175: a stopped plan resumes only after a spec change; with the same spec it repeats the stop without new dispatches - `## Carry-forward` spec-gap holds work the same way (R120), and an answer given only in chat would leave the spec loose.
+- R174: `setup` Cards are checked before `Setup-Card Approval` - they await the Developer's approval there and are built before `Phase Review`.
+- R174: a Card changed in a Checkpoint discussion is checked before it is shown for approval, and a stop is shown in that discussion - it is a changed Card awaiting approval, and the Developer is already present.
+- R174: a spec change makes every Card awaiting approval due again - a result against the old spec proves nothing about the new one.
+- R174: a missing rule is a fault only when the Card's own code would break it, not when another Card covers it - a `Phase` may cover a requirement in parts.
+- R174: `card-reviewer` runs on the Mid tier with no command tool - the other read-only reviewers (`code-review`, `test-reviewer`) use that tier, it fits the 30-second target, and `Phase Lead` on the Strongest tier settles what remains.
+- R174: the checker reads only the active `Product`'s spec - Cards are planned from that spec, and sibling conflicts belong to `/behavior-spec` (R117).
+- R178: the result is one fixed header line with all counts written out - the same form as the `Planning sweeps` (R172), and it survives a `Phase Review` resumed in a later Conversation.
 - R155, R161: any contract breach stops the `Gate` even inside a fix round; only a non-breach `exit 1` retries - R161 says a breach "stops the `Gate`", and retrying an add-on fault cannot succeed and would burn rounds before a `/work-planner` hand-off that cannot repair the add-on.
 - R155: the round opened after a reverted `exit 1` keeps the failed round's targets - the rerun produced no new survivor list, so the last known targets are the only valid ones.
 - R158: within-cap confirmed equivalents also persist when the `Gate` run ends in exhaustion (in the `docs(<slug>)` block commit); over the cap at exhaustion nothing persists and no question is asked - "persisted automatically" is not tied to a passing round, the reviewer's confirmation stands alone, and an over-cap batch needs the Developer, whose question belongs only to a passing round (R129).
