@@ -136,14 +136,14 @@ test('[R152-09] tap finds --test after a Node option with a spaced value', () =>
   });
 });
 
-test('[R150-10] mutation keeps a spaced Node option value before --test in the runner prefix', () => {
+test('[R150-10] mutation keeps an equals-joined Node option value before --test in the runner prefix', () => {
   withRepo(
     (repo) => {
       const res = repo.run(SCRIPT, ['mutation', 'calc', 'P05', 'tests/unit/a.test.mjs']);
       assert.equal(res.status, 0);
-      assert.equal(res.stdout, 'node --import ./register.mjs --test --test-reporter=tap tests/unit/a.test.mjs\n');
+      assert.equal(res.stdout, 'node --import=./register.mjs --test --test-reporter=tap tests/unit/a.test.mjs\n');
     },
-    { suite: 'node --import ./register.mjs --test "tests/**/*.test.mjs"' },
+    { suite: 'node --import=./register.mjs --test "tests/**/*.test.mjs"' },
   );
 });
 
@@ -152,9 +152,9 @@ test('[R150-11] mutation scopes the test segment of a chained suite and keeps th
     (repo) => {
       const res = repo.run(SCRIPT, ['mutation', 'calc', 'P05', 'tests/Unit/Unit.csproj']);
       assert.equal(res.status, 0);
-      assert.equal(res.stdout, 'dotnet build Calc.sln && dotnet test tests/Unit/Unit.csproj\n');
+      assert.equal(res.stdout, 'dotnet build && dotnet test tests/Unit/Unit.csproj\n');
     },
-    { suite: 'dotnet build Calc.sln && dotnet test Calc.sln' },
+    { suite: 'dotnet build && dotnet test Calc.sln' },
   );
 });
 

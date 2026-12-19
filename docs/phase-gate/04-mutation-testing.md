@@ -106,7 +106,7 @@ A malformed Waiver File stops the Gate with `Mutation stopped: Waiver File is ma
 
 ## Stage 3 — Handling Incomplete Runs and Survivors
 
-**When the first run is unusable (`exit 1`), or any run breaks the contract:** do not report a score, and do not substitute a passing test suite. Run the add-on skill named in the `Continue:` line to repair the setup, then rerun `/pull-work`. A contract breach during a fix round also reverts the changes the fix rounds made, and no other path. No revert deletes a nested repository or worktree folder.
+**When the first run is unusable (`exit 1`), or any run breaks the contract:** do not report a score, and do not substitute a passing test suite. Run the add-on skill named in the `Continue:` line to repair the setup, then rerun `/pull-work`. A contract breach during a fix round also reverts the changes the fix rounds made, and no other path. No revert deletes a nested repository or worktree folder. The Gate stops the same way when no runner can be read for the round's `Done when`, with `done-when: no usable runner - <reason>`.
 
 **When a fix-round rerun exits `1` without a contract breach:** the round has failed. `mutation-round.mjs check` reverts only that round, keeps the unit-suite changes of earlier rounds, and opens the next fix Card. That Card's `Critique` holds the rerun's `Mutation stopped:` lines, and its `Guardrails` holds the top-level bullets of the add-on `SKILL.md`'s `## Fix-round guardrails` section, when the add-on has one.
 

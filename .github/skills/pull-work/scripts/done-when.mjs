@@ -3,15 +3,15 @@
 // Read-only: it reads the phase files and the plans, writes nothing, and runs no git.
 // Exit 0: the command line(s). Exit 2: usage on stderr. Exit 3: stop line.
 // Usage: node done-when.mjs mutation <slug> <PNN> <path>... | own <slug> <PNN> <SNN> | before <slug> <PNN> <SNN> | tap <command> | tap --card <slug> <PNN> <SNN> [--exclude "<IDs>"]   (run from the repository root)
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cardDoneWhen, hasNodeRunner, materialize, quoteArg, scopeCommand, withTap } from './gate-core.mjs';
+import { cardDoneWhen, materialize, quoteArg, withTap } from './gate-core.mjs';
+import { headerLines, pickRunner, scopeRunner } from './suite-line-core.mjs';
 import { dropCreated, kindStop, oracleEntries, ownTests, parseCards, preDispatch } from './own-tests-core.mjs';
 
 const USAGE =
   'usage: node done-when.mjs mutation <slug> <PNN> <path>... | own <slug> <PNN> <SNN> | before <slug> <PNN> <SNN> | tap <command> | tap --card <slug> <PNN> <SNN> [--exclude "<IDs>"]';
-const SUITE_LINE = /^ {2}- suite:\s*`([^`]+)`/m;
 const EXCLUDE_SPAN = /^ {2}- run:.*\bexclude(?: with)? `([^`]+)`/m;
 const SELECT_SPAN = /(?<![^\n]) {2}- run:[^\n]*\bselect(?: with)? `([^`\n]+)`/;
 const CARD_ID = /^S\d{2,}$/;
@@ -49,11 +49,20 @@ function quoted(print) {
 
 const phaseFile = (slug, phase) => `.workflow/plans/${slug}/phase-${phase.slice(1)}.md`;
 
+// The runner of the phase text, or the stop when the suite line is missing or no runner can be used.
+function runnerOf(phaseText, file) {
+  const { suite, run } = headerLines(phaseText);
+  if (suite === null) return { stopped: stop(`no Gate suite line in ${file}`) };
+  const runner = pickRunner({ suite, run, exists: existsSync });
+  if (runner.stop !== undefined) return { stopped: stop(`no usable runner - ${runner.stop}`) };
+  return { runner };
+}
+
 function mutation(slug, phase, paths) {
   const file = phaseFile(slug, phase);
-  const suite = SUITE_LINE.exec(readText(file));
-  if (suite === null) return stop(`no Gate suite line in ${file}`);
-  return quoted(() => ({ code: 0, line: scopeCommand(withTap(suite[1]), paths, { isDir }) }));
+  const { runner, stopped } = runnerOf(readText(file), file);
+  if (stopped !== undefined) return stopped;
+  return quoted(() => ({ code: 0, line: scopeRunner(runner, paths, { isDir }) }));
 }
 
 function names(path) {
@@ -65,9 +74,9 @@ function names(path) {
 }
 
 // The select option for the IDs: Node's name pattern, else the form on the Harness run line, or null without one.
-function selectOption(phaseText, suite, ids) {
+function selectOption(phaseText, runner, ids) {
   const joined = ids.join('|');
-  if (hasNodeRunner(suite)) return `--test-name-pattern="\\[(${joined})\\]"`;
+  if (runner.node) return `--test-name-pattern="\\[(${joined})\\]"`;
   const form = SELECT_SPAN.exec(phaseText)?.[1];
   return form === undefined ? null : form.replaceAll(/<regex>|<ids>/g, () => joined);
 }
@@ -92,7 +101,6 @@ function own(slug, phase, id) {
 }
 
 function ownCommands({ slug, file, phaseText, cards, found }, options) {
-  const suite = SUITE_LINE.exec(phaseText)?.[1];
   const planDir = `.workflow/plans/${slug}`;
   const planCards = names(planDir)
     .filter((name) => /^phase-\d+\.md$/.test(name))
@@ -105,12 +113,13 @@ function ownCommands({ slug, file, phaseText, cards, found }, options) {
       const command = ['git diff --check HEAD --', ...selection.diff.map(quoteArg)].join(' ');
       return { code: 0, line: withTap(command) };
     }
-    if (suite === undefined) return stop(`no Gate suite line in ${file}`);
+    const { runner, stopped } = runnerOf(phaseText, file);
+    if (stopped !== undefined) return stopped;
     const commands = [];
     for (const { ids, paths } of selection.lines) {
-      const select = ids.length === 0 ? '' : selectOption(phaseText, suite, ids);
+      const select = ids.length === 0 ? '' : selectOption(phaseText, runner, ids);
       if (select === null) return stop('no select option on the Harness run line');
-      commands.push(scopeCommand(withTap(suite), paths, { select, isDir }));
+      commands.push(scopeRunner(runner, paths, { select, isDir }));
     }
     return { code: 0, line: commands.join('\n') };
   });

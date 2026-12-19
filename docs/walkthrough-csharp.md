@@ -277,7 +277,7 @@ Start a fresh Conversation and type:
 
 2. **Phase Gate & Review (automatic):**
    - Runs the phase Gate:
-     1. **Suite & Style:** `dotnet build -c Release && dotnet format --verify-no-changes && dotnet test -c Release`
+     1. **Suite & Style:** `dotnet build -c Release && dotnet format --verify-no-changes && dotnet test -c Release` (it names no test path, so `/work-planner` marks it `deferral: off - no test path or glob` and every pass runs the whole line)
      2. **Traceability:** verifies every owned scenario ID has a passing tagged test
      3. **Lock check:** `git diff --exit-code <Tests locked> -- tests/CalcRepl.AcceptanceTests`
      4. **Mutation:** runs the add-on named in `mutation.workflow.json` (skipped until `/stryker-dotnet` has written it)

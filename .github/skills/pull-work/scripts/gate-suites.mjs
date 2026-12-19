@@ -10,24 +10,26 @@ import { fileURLToPath } from 'node:url';
 import { selectFixCommits } from './fix-commits-core.mjs';
 import { readCommits } from './fix-commits.mjs';
 import {
+  deferralNote,
   deferredDue,
   deferredReport,
   emptyState,
   gateSettings,
   latestCompleted,
+  partCommand,
   passMode,
   readPassFile,
   readState,
   readTap,
   report,
   reverifyLines,
-  segmentCommand,
   splitSuite,
   tracedNames,
   traceIds,
   traceReport,
 } from './gate-suites-core.mjs';
 import { oracleEntries } from './own-tests-core.mjs';
+import { headerLines, readSuite } from './suite-line-core.mjs';
 import { modifiedProducts, phaseRows } from './land.mjs';
 
 const USAGE =
@@ -54,7 +56,11 @@ function planSlugs() {
 
 const oraclesOf = (slug) => oracleEntries(readText(`${PLANS}/${slug}/plan.md`) ?? '');
 
-const expand = fs.globSync && ((glob) => fs.globSync(glob).map((file) => file.replaceAll('\\', '/')).sort());
+// True when a shell start runs cmd.exe: on Windows, unless ComSpec names another shell.
+const startsInCmd =
+  process.platform === 'win32' && /^cmd(?:\.exe)?$/i.test((process.env.ComSpec ?? 'cmd.exe').split(/[\\/]/).pop());
+
+const expand =fs.globSync && ((glob) => fs.globSync(glob).map((file) => file.replaceAll('\\', '/')).sort());
 
 // The trimmed output of a git command, or null when it fails.
 function git(...args) {
@@ -84,18 +90,8 @@ function start(command, folder, name) {
   }
 }
 
-// Runs the commands of one part. `passed`: all of them exited 0. `complete`: every one of them was started.
-function runPart(commands, name, folder, { stopOnFailure }) {
-  let passed = true;
-  for (const [index, command] of commands.entries()) {
-    if (start(command, folder, `${name}-${index + 1}`) === 0) continue;
-    passed = false;
-    if (stopOnFailure) return { passed, complete: index === commands.length - 1 };
-  }
-  return { passed, complete: true };
-}
-
-// The commands of every part, built before anything runs so that a stop starts no test.
+// The commands of every part, built before anything runs so that a stop starts no test. `own` is null when the line
+// was split and no path of it is the active Product's; `steps` is the number of steps of a part.
 function planRun(slug, phase) {
   const file = `${PLANS}/${slug}/phase-${phase.slice(1)}.md`;
   const phaseText = readText(file);
@@ -105,19 +101,25 @@ function planRun(slug, phase) {
   const others = planSlugs()
     .filter((other) => other !== slug)
     .map((other) => ({ slug: other, oracles: oraclesOf(other) }));
-  const split = splitSuite(suite, { active: oraclesOf(slug), others, expand });
-  const nodeSuite = [split.own, ...split.siblings.map((part) => part.segments)].flat().some((segment) => segment.node);
-  const commands = (part) =>
-    part.map((segment) => {
-      const command = segmentCommand(segment, { known, excludeSpan, nodeSuite });
-      if (command.stop !== undefined) throw new Stop(command.stop);
-      return command;
-    });
+  const active = oraclesOf(slug);
+  const marked = headerLines(phaseText).marker !== null;
+  const read = readSuite(suite, { exists: (path) => fs.existsSync(path) });
+  const split = splitSuite(read, { suite, marked, active, others, expand });
+  const commandOf = (part) => {
+    const command = partCommand(part, { known, excludeSpan, cmd: startsInCmd });
+    if (command.stop !== undefined) throw new Stop(command.stop);
+    return { command, steps: part.steps.length };
+  };
   return {
-    own: commands(split.own),
-    siblings: split.siblings.map((part) => ({ slug: part.slug, commands: commands(part.segments) })),
+    whole: split.whole,
+    note: deferralNote(read, { marked, active, others }),
+    own: split.own === null ? null : commandOf(split.own),
+    siblings: split.siblings.map(({ slug: name, part }) => ({ slug: name, ...commandOf(part) })),
   };
 }
+
+// Runs one part as one child; returns its exit status.
+const runPart = (part, name, folder) => start(part.command, folder, `${name}-1`);
 
 // The results folder of a Phase, created when it is missing, with HEAD and the saved pass state.
 function openResults(slug, phase) {
@@ -153,9 +155,13 @@ const isSiblingFile = (name) => !/^own-\d+\./.test(name);
 
 // The slugs of the sibling parts with a failing command.
 const runSiblings = (siblings, folder) =>
-  siblings
-    .filter((part) => !runPart(part.commands, part.slug, folder, { stopOnFailure: false }).passed)
-    .map((part) => part.slug);
+  siblings.filter((part) => runPart(part, part.slug, folder) !== 0).map((part) => part.slug);
+
+// Whether the own part ran to its end: a one-step part always did, a longer one when it exited 0 or its TAP is complete.
+function ownRanToEnd(own, status, folder) {
+  if (own === null || own.steps === 1 || status === 0) return true;
+  return readTap(readText(join(folder, 'own-1.tap')) ?? '').complete;
+}
 
 function runSuites(slug, phase, forced) {
   const plan = planRun(slug, phase);
@@ -169,25 +175,25 @@ function runSuites(slug, phase, forced) {
   const mode = passMode(state, { siblings: plan.siblings, forced, base, headKnown });
   const reduced = mode === 'reduced';
 
-  const own = runPart(plan.own, 'own', folder, { stopOnFailure: true });
+  const ownStatus = plan.own === null ? 0 : runPart(plan.own, 'own', folder);
   const failed = reduced ? [] : runSiblings(plan.siblings, folder);
   const deferred = reduced ? plan.siblings.map((part) => part.slug) : [];
-  const suiteFailed = !own.passed || failed.length > 0;
+  const suiteFailed = ownStatus !== 0 || failed.length > 0;
 
   writeState(
     reduced
-      ? { ...state, last: { mode: 'reduced', head } }
+      ? { ...state, last: { mode: 'reduced', head, whole: plan.whole } }
       : {
           version: 1,
-          full: own.complete ? { head, base, passed: !suiteFailed } : state.full,
-          last: { mode: 'full', head },
+          full: ownRanToEnd(plan.own, ownStatus, folder) ? { head, base, passed: !suiteFailed } : state.full,
+          last: { mode: 'full', head, whole: plan.whole },
           siblings: plan.siblings.length > 0 ? { kind: 'gate', head, failed, lines: [] } : state.siblings,
         },
   );
 
   return {
     code: suiteFailed ? 1 : 0,
-    lines: report({ deferred, results: readResults(folder, () => true), failed: suiteFailed, folder: gitPath }),
+    lines: report({ deferred, results: readResults(folder, () => true), failed: suiteFailed, folder: gitPath, note: plan.note }),
   };
 }
 
@@ -232,6 +238,51 @@ function runDeferred(slug, phase, second) {
   return { code: 5, lines: [...lines, `Stall: deferred suites failed twice - ${failed.join(', ')}`] };
 }
 
+// The files under `entries` (globs expanded, folders walked, skipping node_modules and .git), forward-slashed.
+function filesOf(entries) {
+  const files = new Set();
+  const walk = (path) => {
+    let stat;
+    try {
+      stat = fs.statSync(path);
+    } catch {
+      return;
+    }
+    if (stat.isFile()) {
+      files.add(path);
+      return;
+    }
+    if (!stat.isDirectory()) return;
+    for (const name of fs.readdirSync(path).sort()) {
+      if (name !== 'node_modules' && name !== '.git') walk(`${path}/${name}`);
+    }
+  };
+  for (const entry of entries) {
+    const bareEntry = entry.replace(/^\.\//, '').replace(/\/+$/, '');
+    if (/[*?[{]/.test(bareEntry)) {
+      if (expand !== undefined) expand(bareEntry).forEach(walk);
+    } else {
+      walk(bareEntry);
+    }
+  }
+  return files;
+}
+
+// `isForeign(title)` for a whole pass: true when the title, with every `\` removed, is found in the text of a file
+// under another Plan's Oracle that the active Plan's Oracle does not cover. An unreadable file holds nothing.
+function foreignCheck(slug) {
+  const active = filesOf(oraclesOf(slug));
+  const siblingEntries = planSlugs()
+    .filter((other) => other !== slug)
+    .flatMap((other) => oraclesOf(other));
+  const foreign = [...filesOf(siblingEntries)].filter((file) => !active.has(file));
+  const texts = foreign.map((file) => (readText(file) ?? '').replaceAll('\\', ''));
+  return (title) => {
+    const plain = title.replaceAll('\\', '');
+    return texts.some((text) => text.includes(plain));
+  };
+}
+
 // The sorted `.tap` names of the results folder; none when the folder cannot be read.
 function tapNames(folder) {
   try {
@@ -269,7 +320,8 @@ function traceSuites(slug, phase) {
     if (!pass.complete) return stopped(`${name} is cut off`);
     files.push(pass);
   }
-  return traceReport({ ids, files, known: gateSettings(phaseText, phase).known });
+  const isForeign = last.whole === true ? foreignCheck(slug) : undefined;
+  return traceReport({ ids, files, known: gateSettings(phaseText, phase).known, isForeign });
 }
 
 // The saved pass state of a Phase; the empty state when the folder or its file is missing.

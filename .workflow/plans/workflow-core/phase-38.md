@@ -1,0 +1,802 @@
+# P38 - Split only splittable suite lines
+
+- **Outcome:** Workflow Core never guesses how to read a `Gate` suite line. `/work-planner` checks the line before it commits a phase file, the `Gate` splits only a line that passes the check, and a `Done when` uses the `Harness` `run` command when the suite line does not pass.
+- **Covers:** R170 (splittable suite line, Plan mode check, `Corrected:` line, deferral marker, splitting, `Sibling deferral off:`), R150 (Which runner, `done-when: no usable runner`), R171 (a sibling's test never covers an ID in an unsplit pass)
+- **Invariants:**
+  - ES modules (`.mjs`), zero dependencies, Node built-ins only; scripts run from the Project Repo root.
+  - A `-core.mjs` file is pure: no argv, environment, file, network, process, stdout, stderr, or exit status. Its unit suite starts no process and touches no file. The shell passes file facts in as callbacks.
+  - Text files are split at `\n` with one trailing `\r` removed, so a line that holds U+2028, U+2029, or a lone CR stays whole.
+  - Only `suite-line-core.mjs` decides how a suite line or a `Harness` `run` command is read. No other file guesses which words are options or test paths.
+  - When something is unclear, more suites run, never fewer.
+- **Harness:**
+  - run: `node --test --test-reporter=tap`; select `--test-name-pattern="<regex of IDs>"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R170-27]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R170: that `/work-planner` runs the check in every mode before it commits, rewrites a line at most 2 times, and commits nothing when the `run` command stays unusable, is agent behavior. The skill-line scenarios of S07 check the lines that order it.
+  - R150: that `/pull-work` stops and dispatches no engineer after `done-when: no usable runner` is agent behavior. S07 checks the line that orders it.
+- **Planning sweeps:**
+  - Locked tests: [R150-09] .github/tools/workflow-core/tests/acceptance/p28-s03.test.mjs - S01; [R150-10] .github/tools/workflow-core/tests/acceptance/p28-s02.test.mjs - S01; [R150-11] .github/tools/workflow-core/tests/acceptance/p28-s02.test.mjs - S01; [R150-15] .github/tools/workflow-core/tests/acceptance/p28-s30.test.mjs - S01; [R150-17] .github/tools/workflow-core/tests/acceptance/p28-s30.test.mjs - S01; [R152-21] .github/tools/workflow-core/tests/acceptance/p28-s30.test.mjs - S01
+  - Sibling rules: not applicable - no Card changes a rule about a clean tree, `git status --porcelain`, or reverting changes
+  - Path case: not applicable - no Card compares paths reported by Git
+- **Gate:**
+  - suite: `node --test --test-reporter=tap ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" "tests/integration/*.test.mjs" "tests/cli/*.test.mjs"`
+  - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace workflow-core P38` R170-27 R170-28 R170-29 R170-30 R170-31 R170-32 R170-33 R170-34 R170-35 R170-36 R170-37 R170-38 R170-39 R170-40 R170-41 R170-42 R170-43 R171-12 R171-13 R150-37 R150-38 R150-39 R150-40 R150-41 R150-42 R170-44 R170-45 R170-46 R150-43 R170-47 R170-48 R170-49 R170-50 R170-51 R170-52 R170-53 R170-54 R170-55
+  - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - Retire locked fixtures whose suite line needs guessing
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** Six locked tests stop asserting that a scoped command is built by guessing from a suite line that is not splittable.
+- **Depends on:** none
+- **Tier:** main - the edit is the diff approved at Phase Review
+- **Restores:** R150-09, R150-10, R150-11, R150-15, R150-17, R152-21
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p28-s02.test.mjs`, `.github/tools/workflow-core/tests/acceptance/p28-s03.test.mjs`, `.github/tools/workflow-core/tests/acceptance/p28-s30.test.mjs`
+- **Files:** none
+- **Decisions:**
+  - R150-09: the suite line stays `npm test`, and the fixture's `Harness` `run` command is `node --test`. The expected `Done when` becomes ``- **Done when:** `node --test --test-reporter=tap tests/unit/total.test.mjs` exits 0``. S06 makes it pass; it fails until then.
+  - R150-10: the suite line becomes `node --import=./register.mjs --test "tests/**/*.test.mjs"` and the expected line becomes `node --import=./register.mjs --test --test-reporter=tap tests/unit/a.test.mjs`.
+  - R150-11: the suite line becomes `dotnet build && dotnet test Calc.sln` and the expected line becomes `dotnet build && dotnet test tests/Unit/Unit.csproj`.
+  - R150-15: `--test-name-pattern "R1-0[1-2]"` becomes `--test-name-pattern="R1-0[1-2]"` in the suite line and in the expected line.
+  - R150-17: `--env-file-if-exists .env` becomes `--env-file-if-exists=.env` in the suite line and in the expected line.
+  - R152-21: the `tap` half stays byte-identical. The suite line and the expected line of the `mutation` half use `--test-global-setup=./setup.mjs`.
+  - A title changes only where it says `spaced`: it says `equals-joined`, and the R152-21 title drops the word.
+- **Do not:** change any other test, title ID, or helper
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R150-09|R150-10|R150-11|R150-15|R150-17|R152-21)\]" .github/tools/workflow-core/tests/acceptance/p28-s02.test.mjs .github/tools/workflow-core/tests/acceptance/p28-s03.test.mjs .github/tools/workflow-core/tests/acceptance/p28-s30.test.mjs` exits 0; the Developer approves the diff at Phase Review, and R150-09 passes after S06
+
+## S02 - `suite-line.mjs check` reads a suite line by written rules
+
+- **Kind:** build
+- **Goal:** `suite-line.mjs check <slug> <PNN>` says whether the phase's `Gate` suite line is splittable and its `Harness` `run` command is usable, with the first broken rule and a corrected line when there is one.
+- **Depends on:** S01
+- **Tier:** senior - creates the reader that the `Gate`, `Done when`, and mutation rounds build on
+- **Scenarios:**
+  - R170-27: Given P05's suite line `node --test --test-reporter tap tests/calc/*.test.mjs tests/ledger/*.test.mjs`, when `check calc P05` runs, then it prints `Suite line not splittable: tap is not a test path or glob` and `Corrected: node --test --test-reporter=tap tests/calc/*.test.mjs tests/ledger/*.test.mjs`, and exits 1 (failure).
+  - R170-28: Given the suite line `node --test --import ./setup.mjs tests/calc/*.test.mjs`, when `check calc P05` runs, then it prints `Suite line not splittable: --import value written without =` and `Corrected: node --test --import=./setup.mjs tests/calc/*.test.mjs` (failure).
+  - R170-29: Given the suite line `cd tools && node --test tests/*.test.mjs`, when `check calc P05` runs, then it prints `Suite line not splittable: cd step before the runner step` and no `Corrected:` line; with `node --test tools/tests/*.test.mjs` it exits 0 (failure).
+  - R170-30: Given the suite line `npm test` in a repository with a `test/` folder, when `check calc P05` runs, then it prints `Suite line not splittable: no test path or glob` and no `Corrected:` line (failure).
+  - R170-31: Given the suite line `npm test` with `    - deferral: off - no test path or glob` directly under it, when `check calc P05` runs, then it prints `Sibling deferral off: no test path or glob`, prints no `Suite line not splittable:` line, and exits 0.
+  - R170-32: Given a splittable suite line and the `Harness` `run` command `npx mocha --reporter tap`, when `check calc P05` runs, then it prints `Harness run line not usable: tap is not an option` and `Corrected: npx mocha --reporter=tap`, and exits 1 (failure).
+  - R170-33: Given the suite lines `node --test tests/a.test.mjs > out.txt`, `node --test tests/a.test.mjs; echo done`, and `node --test tests/a.test.mjs && node --test tests/b.test.mjs`, when `check calc P05` runs on each, then the reasons are `only && joins steps`, `only && joins steps`, and `2 runner steps`, with no `Corrected:` line (failure).
+  - R170-34: Given the suite line `node --test tests/calc/*.test.mjs --test-concurrency=1`, when `check calc P05` runs, then it prints `Suite line not splittable: option --test-concurrency=1 after a test path` and `Corrected: node --test --test-concurrency=1 tests/calc/*.test.mjs` (failure).
+  - R170-35: Given the suite line `node -r ./setup.cjs --test tests/calc/*.test.mjs`, when `check calc P05` runs, then it prints `Suite line not splittable: -r value written without =` and `Corrected: node --require=./setup.cjs --test tests/calc/*.test.mjs`, and a phase file with the corrected line exits 0 (failure).
+  - R170-36: Given no `phase-05.md`, when `check calc P05` runs, then it prints `suite-line: no phase file .workflow/plans/calc/phase-05.md` and exits 3; `check calc` exits 2 with the usage line on stderr (failure).
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p38-s02.test.mjs`
+- **Files:** create `.github/skills/pull-work/scripts/suite-line-core.mjs`, `.github/skills/pull-work/scripts/suite-line.mjs`, `tests/unit/suite-line-core.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/done-when.mjs:1 - header comment, usage line, exit codes, and main guard`; `.github/skills/pull-work/scripts/gate-core.mjs:57 - scan and segments, imported and not copied`; `tests/unit/own-tests-core.test.mjs:1 - unit suite of a pure core`
+- **Decisions:**
+  - Usage: `usage: node suite-line.mjs check <slug> <PNN>`. Exit 0 both lines pass (prints `Suite and run lines: ok`, or only the `Sibling deferral off: <reason>` line with a marker), 1 a line fails, 2 usage on stderr, 3 stop (`suite-line: no phase file <file>`, `suite-line: no Gate suite line in <file>`). Suite output comes first, then run output; each `Corrected:` line follows its own failure. Both lines are always checked, and a line that passes prints nothing while the other one fails. Exit 1 and exit 3 lines go to stdout. A missing `  - run:` line fails with the reason `no run line`. It is read-only.
+  - Core exports: `headerLines(phaseText)` returns `{ suite, run, marker }`, each null when absent: the first code span of the first `  - suite:` line and of the first `  - run:` line, and the reason of `    - deferral: off - <reason>` on the line directly under the suite line. `readSuite(line, { exists })` returns `{ ok: true, before, prefix, paths, after, node }` or `{ ok: false, reason, corrected }`. `readRun(line, { exists })` returns `{ ok: true, prefix, node }` or the same failure shape. `before` and `after` are step texts; `prefix` and `paths` are tokens `{ raw, text }`; `corrected` is null when there is none. `exists(path)` is a callback.
+  - Words come from `scan`, steps from `segments`. A word is judged as an option on its text without double quotes, so `"--test"` is an option. A word that starts with `'` counts as quoted, and its `text` drops one surrounding pair of `'`. The first word of a step is always a program word.
+  - Path-shaped: quoted, or holds `/`, `\`, `*`, `?`, `[`, or `{`, or is a file name with an extension (`^[^.].*\.[A-Za-z0-9]+$` or a dot file such as `.env`).
+  - Rules 1 to 6 are checked in the order of R170 and only the first broken rule is reported. Rule 1 also fails an empty step. Rule 2 compares with the first runner step, so with no runner step rule 3 reports. Words in reasons are printed as written.
+  - A step is a `node` step when its first word's base name is `node` or `node.exe`.
+  - Corrected line, one change per check: rules 4 and 5 join the word to the option directly before it with `=`; with no option directly before it, or an option that has `=`, there is none. For a `node` step only an option that takes a value is joined, and `-r`, `-C`, and `-e` are written `--require`, `--conditions`, and `--eval`, because Node refuses `-r=<value>`. Rule 6 moves the first such option to the end of the runner prefix. All other words, spacing between steps, and steps stay as written.
+  - Node options that take a value: `-C`, `-e`, `-r`, `--allow-fs-read`, `--allow-fs-write`, `--build-sea`, `--build-snapshot-config`, `--conditions`, `--cpu-prof-dir`, `--cpu-prof-interval`, `--cpu-prof-name`, `--diagnostic-dir`, `--disable-proto`, `--disable-warning`, `--dns-result-order`, `--env-file`, `--env-file-if-exists`, `--eval`, `--experimental-config-file`, `--experimental-loader`, `--experimental-sea-config`, `--experimental-test-isolation`, `--heap-prof-dir`, `--heap-prof-interval`, `--heap-prof-name`, `--heapsnapshot-near-heap-limit`, `--heapsnapshot-signal`, `--icu-data-dir`, `--import`, `--input-type`, `--loader`, `--localstorage-file`, `--max-http-header-size`, `--max-old-space-size-percentage`, `--network-family-autoselection-attempt-timeout`, `--openssl-config`, `--redirect-warnings`, `--report-dir`, `--report-directory`, `--report-filename`, `--report-signal`, `--require`, `--run`, `--secure-heap`, `--secure-heap-min`, `--snapshot-blob`, `--test-concurrency`, `--test-coverage-branches`, `--test-coverage-exclude`, `--test-coverage-functions`, `--test-coverage-include`, `--test-coverage-lines`, `--test-global-setup`, `--test-isolation`, `--test-name-pattern`, `--test-reporter`, `--test-reporter-destination`, `--test-rerun-failures`, `--test-shard`, `--test-skip-pattern`, `--test-timeout`, `--title`, `--tls-cipher-list`, `--tls-keylog`, `--trace-event-categories`, `--trace-event-file-pattern`, `--trace-require-module`, `--unhandled-rejections`, `--use-largepages`, `--v8-pool-size`, `--watch-kill-signal`, `--watch-path`.
+  - `readRun`: rule 1 as for a suite line; a first step that starts with a rule 2 word gives `<word> step before the runner step`; any other line with more than one step gives `<n> steps`; the first word that is neither a program word nor an option gives `<word> is not an option`. Its corrected line joins as rule 4 does; for a program other than `node`, a path-shaped word gets none.
+- **Do not:** edit `.github/tools/workflow-core/tests/**` or `gate-core.mjs`; add dependencies
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R170-27|R170-28|R170-29|R170-30|R170-31|R170-32|R170-33|R170-34|R170-35|R170-36)\]" .github/tools/workflow-core/tests/acceptance/p38-s02.test.mjs` exits 0 and `node --test --test-reporter=tap tests/unit/suite-line-core.test.mjs` exits 0; 10 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S03 - The `Gate` splits only a splittable line
+
+- **Kind:** build
+- **Goal:** `gate-suites.mjs` splits a suite line only when `readSuite` accepts it and it has no deferral marker; every other line runs whole on every pass.
+- **Depends on:** S02
+- **Tier:** senior - changes how every `Gate` starts its suites
+- **Scenarios:**
+  - R170-37: Given a `ledger` sibling and the unmarked suite line `node --test --test-reporter dot tests/calc/*.test.mjs tests/ledger/*.test.mjs`, when `run calc P04` runs twice, then each run starts every test file once and prints `Gate suites: full` and `Sibling deferral off: dot is not a test path or glob`, and `deferred calc P04` prints `No deferred suite run is due.`.
+  - R170-38: Given the suite line `npm test` with the deferral marker, where `npm test` runs every test file, when `run calc P04` runs twice, then each run starts every test file once, prints `Gate suites: full`, and prints no `Sibling deferral off:` line.
+  - R170-39: Given the splittable line `node --test "tests/calc/*.test.mjs" "tests/ledger/*.test.mjs"` with the deferral marker, when `run calc P04` runs twice, then the second run also starts the `ledger` file and prints `Gate suites: full`.
+  - R170-40: Given the suite line `npm run build && node --test tests/calc/*.test.mjs tests/ledger/*.test.mjs`, when a reduced pass and then `deferred calc P04` run, then each runs `npm run build` before its tests, the pass starts only the `calc` file, and the deferred run starts only the `ledger` file.
+  - R170-41: Given a repository whose only `Plan` is `calc` and the unmarked suite line `npm test`, when `run calc P04` runs, then no `Sibling deferral off:` line is printed.
+  - R170-42: Given the unmarked suite line `cd tools && node --test tests/a.test.mjs` and a passing `tools/tests/a.test.mjs`, when `run calc P04` runs, then that file runs and the run exits 0.
+  - R170-43: Given the suite line of R170-40 and a failing test `old total` that a Known Failure owned by P06 lists, when `run calc P04` runs, then it exits 0 and prints no line `- old total`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p38-s03.test.mjs`
+- **Files:** edit `.github/skills/pull-work/scripts/gate-suites-core.mjs`, `.github/skills/pull-work/scripts/gate-suites.mjs`, `tests/unit/gate-suites-core.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/gate-suites-core.mjs:66 - classify and ownerOf, kept for a splittable line`; `.github/skills/pull-work/scripts/gate-suites.mjs:99 - planRun builds every command before one starts`
+- **Decisions:**
+  - `splitSuite` takes the `readSuite` result. Each part is one command text: `before` steps, then the runner step with the prefix and only that part's paths, then `after` steps, joined by ` && `. A part with no path is left out. The path ownership and glob expansion rules do not change.
+  - A line with a marker, or one `readSuite` refuses, gives one own part with the whole line as written and no sibling part, so every pass is full and `deferred` has nothing to run.
+  - One part starts one child process and writes `own-1.tap` or `<slug>-1.tap`. A part of one step that runs the Node test runner starts with no shell from its token texts, as now, unless `readSuite` refused the line for rule 1. Every other part starts as one shell command, so a `cd` or `export` still reaches the later steps.
+  - Every Node runner step gets TAP through `withTap`. Known Failures: each Node runner step gets `--test-skip-pattern` right after `--test`; with no Node runner step, the `Harness` `exclude` span goes at the end of the runner step, or of the last step of a line that was not split. In a shell command the pattern is in double quotes, and a title holding a `SHELL_UNSAFE` character stops with `cannot exclude a Known Failure`.
+  - `full` is saved when the own part ran to its end: a one-step part always did; a part of several steps did when it exited 0 or its TAP text is complete. Otherwise the next pass is full.
+  - `Sibling deferral off: <reason>` is printed directly after the `Gate suites:` line by `run` only, for an unmarked line that `readSuite` refuses, when another `Plan` has an `Oracle` entry outside the active `Plan`'s `Oracle`.
+  - The saved state's `last` gains `whole: true` when the line was not split and `whole: false` otherwise; `version` stays 1.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`, `gate-core.mjs`, or `suite-line-core.mjs`; change the `trace` or `landing` output; add dependencies
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R170-37|R170-38|R170-39|R170-40|R170-41|R170-42|R170-43)\]" .github/tools/workflow-core/tests/acceptance/p38-s03.test.mjs` exits 0 and `node --test --test-reporter=tap tests/unit/gate-suites-core.test.mjs` exits 0; 7 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S04 - `Traceability` ignores a sibling's test in an unsplit pass
+
+- **Kind:** build
+- **Goal:** After a pass that ran the suite line whole, `gate-suites.mjs trace` still lets only the active `Product`'s tests cover an owned ID.
+- **Depends on:** S03
+- **Tier:** junior - one filter over results that S03 saves
+- **Scenarios:**
+  - R171-12: Given the suite line `npm test` with the deferral marker, `calc` P04 owning `R3-01` and `R3-04`, and the only passing `[R3-04]` test in `tests/ledger/`, when `run calc P04` and then `trace calc P04` run, then `trace` exits 1 and prints `no passing test for: R3-04` (failure).
+  - R171-13: Given the same repository where `tests/calc/` also holds a passing `[R3-04]` test with another title, when `run` and `trace` run, then `trace` prints `Traceability: pass - 2 IDs` and exits 0.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p38-s04.test.mjs`
+- **Files:** edit `.github/skills/pull-work/scripts/gate-suites-core.mjs`, `.github/skills/pull-work/scripts/gate-suites.mjs`, `tests/unit/gate-suites-core.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/gate-suites-core.mjs:223 - traceReport covers an ID only from an own result`
+- **Decisions:**
+  - Applies only when the saved state's `last.whole` is true. A passing result then covers no ID when its title text is found in a file under another `Plan`'s `Oracle` that is not under the active `Plan`'s `Oracle`. Both texts are compared with every `\` removed.
+  - `traceReport` takes an `isForeign(title)` callback that defaults to `() => false`. The shell reads the sibling files once, walks folders recursively, skips `node_modules` and `.git`, and treats an unreadable file as holding nothing.
+  - A title that both `Product`s use in full covers no ID; the report names the ID, which is the safe result.
+  - `trace` starts no test and writes nothing. Unlisted failing tests are reported as before, also from a sibling.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; change the results of a pass that was split; add dependencies
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R171-12|R171-13)\]" .github/tools/workflow-core/tests/acceptance/p38-s04.test.mjs` exits 0 and `node --test --test-reporter=tap tests/unit/gate-suites-core.test.mjs` exits 0; 2 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S05 - `Done when` picks its runner by rule
+
+- **Kind:** build
+- **Goal:** `done-when.mjs` builds scoped commands from the suite line's runner prefix when the line is splittable, from the `Harness` `run` command when it is not, and stops when neither can be used.
+- **Depends on:** S02
+- **Tier:** senior - replaces the runner choice behind every Card's `Done when`
+- **Scenarios:**
+  - R150-37: Given P05's suite line `npm test` with the deferral marker, the `Harness` line `` run: `npx mocha`; select `--grep "<ids>"` ``, and `build` Card S02 owning `R3-01` in `tests/acceptance/p05-s02.test.mjs`, when `own calc P05 S02` runs, then it prints `npx mocha --grep "R3-01" tests/acceptance/p05-s02.test.mjs`.
+  - R150-38: Given the suite line `npm run build && node --test tests/calc/*.test.mjs && npm run report`, when `own calc P05 S02` runs, then the printed command starts with `npm run build && node --test --test-reporter=tap ` and ends with ` && npm run report`.
+  - R150-39: Given the unmarked suite line `node --test --test-reporter dot tests/calc` and the `Harness` `run` command `node --test`, when `own calc P05 S02` runs, then it prints one `node --test --test-reporter=tap` command that selects `R3-01` and holds no `dot`.
+  - R150-40: Given the suite line `npm test` and the `Harness` `run` command `npx mocha --reporter tap`, when `own`, `before`, and `mutation` run, then each prints `done-when: no usable runner - tap is not an option`, exits 3, and leaves the phase file unchanged (failure).
+  - R150-41: Given the suite line `npm test` and the `Harness` `run` command `node --test --test-name-pattern="<regex of IDs>"`, when `own calc P05 S02` runs, then the command holds one `--test-name-pattern` option and no `<`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p38-s05.test.mjs`
+- **Files:** edit `.github/skills/pull-work/scripts/done-when.mjs`, `.github/skills/pull-work/scripts/suite-line-core.mjs`, `.github/skills/pull-work/scripts/own-tests-core.mjs`, `tests/unit/suite-line-core.test.mjs`, `tests/unit/own-tests-core.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/gate-core.mjs:114 - scopeSegment: folder to glob for Node, quoteArg, no repeats, select after the prefix`
+- **Decisions:**
+  - `suite-line-core.mjs` gains `pickRunner({ suite, run, exists })`, which returns `{ before, prefix, after, node }` or `{ stop: <reason> }`, and `scopeRunner(runner, paths, { select, isDir })`, which returns the command text with TAP applied through `withTap`. `<reason>` is the `readRun` reason, or `no run line`.
+  - The deferral marker does not matter here: a splittable line with a marker still gives its runner prefix.
+  - From a `run` command, `before` and `after` are empty, and an option whose text holds `<` is left out, because it is a placeholder.
+  - The select option is Node's `--test-name-pattern` when the picked runner is a `node` step, else the `select` span of the `  - run:` line. A missing span stops with the present text `no select option on the Harness run line`.
+  - A `Review` fix Card that prints `git diff --check` needs no runner and never stops for one. A missing suite line keeps its present stop text.
+  - `own-tests-core.mjs` `withoutPaths` reads the prefix of a Card's command with `prefixOf` in place of `scopeCommand`; its results do not change.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`, `gate-core.mjs`, or `mutation-round.mjs`; change `tap`; add dependencies
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R150-37|R150-38|R150-39|R150-40|R150-41)\]" .github/tools/workflow-core/tests/acceptance/p38-s05.test.mjs` exits 0 and `node --test --test-reporter=tap tests/unit/suite-line-core.test.mjs tests/unit/own-tests-core.test.mjs` exits 0; 5 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S06 - Mutation fix Cards use the same runner choice
+
+- **Kind:** build
+- **Goal:** `mutation-round.mjs` builds a fix Card's `Done when` with `pickRunner`, and the guessing `scopeCommand` is gone.
+- **Depends on:** S05
+- **Tier:** junior - swaps one call for the functions S05 made
+- **Scenarios:**
+  - R150-42: Given the suite line `npm test`, the `Harness` `run` command `npx mocha --reporter tap`, and a first gate run with one survivor, when `mutation-round.mjs open` runs, then it prints `done-when: no usable runner - tap is not an option`, exits 1, and leaves `plan.md` and the phase file unchanged (failure).
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p38-s06.test.mjs`
+- **Files:** edit `.github/skills/pull-work/scripts/mutation-round.mjs`, `.github/skills/pull-work/scripts/gate-core.mjs`, `tests/unit/gate-core.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/mutation-round.mjs:270 - buildCard and its stop for a path that cannot be quoted`; `.github/skills/pull-work/scripts/done-when.mjs:52 - mutation, which prints the same command`
+- **Decisions:**
+  - `buildCard` gets the phase text's `suite` and `run` values from `headerLines` and calls `pickRunner` and `scopeRunner`. A `stop` throws `new Stop(1, ['done-when: no usable runner - <reason>'])` before `open` writes a file.
+  - The locked `[R150-09]` that S01 changed passes after this Card.
+  - Remove `scopeCommand` and `scopeSegment` from `gate-core.mjs`, with their unit cases. Where a removed case covers quoting, folders, or repeats that no case in `tests/unit/suite-line-core.test.mjs` covers, report it. `scan`, `segments`, `prefixOf`, `isNodeRunner`, `withTap`, `quoteArg`, and `tokenize` stay, because `tap` reads Card commands with them.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; change any other text of the Card that `buildCard` writes; add dependencies
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R150-42)\]" .github/tools/workflow-core/tests/acceptance/p38-s06.test.mjs` exits 0 and `node --test --test-reporter=tap tests/unit/gate-core.test.mjs` exits 0; 1 target test runs
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S07 - The skills and formats order the check
+
+- **Kind:** build
+- **Goal:** `/work-planner` runs the check before it commits a phase file, `/pull-work` acts on the new lines, and the format examples pass the check.
+- **Depends on:** S02, S03, S05, S06
+- **Tier:** junior - the line texts and places are pinned
+- **Scenarios:**
+  - R170-44: Given `work-planner/SKILL.md`, when its `## Commits` section is read, then one bullet that starts `- Suite line check:` holds `node .github/skills/pull-work/scripts/suite-line.mjs check <slug> <PNN>`, `Suite line not splittable:`, `Harness run line not usable:`, `Corrected:`, `2 rewrites`, and `    - deferral: off - <reason>`.
+  - R170-45: Given both skills, when `work-planner`'s `### Phase Review` step 2 and `pull-work`'s `## Gate` step 1 are read, then each holds `Sibling deferral off:`.
+  - R170-46: Given the Skeleton in `PHASE-FORMAT.md` saved as a phase file, when `suite-line.mjs check` runs on it, then it exits 0; and the format's `## Phase Header` holds the line `    - deferral: off - <reason>`.
+  - R150-43: Given `pull-work/SKILL.md`, when `## Dispatch` step 2 and the `Exit 1` bullet of `## Mutation Fix Rounds` are read, then each holds `done-when: no usable runner`, and step 2 also holds `Next` and `unchanged`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p38-s07.test.mjs`
+- **Files:** edit `.github/skills/work-planner/SKILL.md`, `.github/skills/work-planner/references/PHASE-FORMAT.md`, `.github/skills/pull-work/SKILL.md`
+- **Patterns:** `.github/skills/pull-work/SKILL.md:115 - one Gate step with its exit codes and Brief line`
+- **Decisions:**
+  - `Suite line check` bullet: run the check before committing a phase file that the mode wrote, or whose suite line or `run` command it changed, in any mode. On exit 1, rewrite the named line, with the corrected line when one is printed, and check again, at most 2 rewrites per line. A suite line that still fails, or that no splittable line can replace while running the same tests, gets the marker directly under it; with no `Corrected:` line the marker may be added without a rewrite. A `run` command that still fails stops the mode with its line, and nothing is committed.
+  - `Phase Review` step 2 shows the check's `Sibling deferral off: <reason>` line with the Cards when the phase has the marker.
+  - Each marker stands on the numbered step's or bullet's own line, not on a line below it.
+  - `pull-work` `## Gate` step 1 copies `Sibling deferral off:` into the Brief with the `Gate suites:` line. `## Dispatch` step 2: when `before` exits 3 with `done-when: no usable runner - <reason>`, print it and stop; the Card is not dispatched, and the phase file and `Next` stay unchanged.
+  - `PHASE-FORMAT.md`: the `run` command is one step of program words and options, with the select and exclude forms in their own code spans and no test path. The suite line is splittable or carries the marker. The Skeleton's suite becomes `npx mocha --reporter=tap "tests/**/*.test.ts"`. The `Materializing Done When` section says which runner is used in one sentence.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; restate the splittable rules in a skill; add a second `  - suite:` or `  - traceability:` line to `## Phase Header`
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R170-44|R170-45|R170-46|R150-43)\]" .github/tools/workflow-core/tests/acceptance/p38-s07.test.mjs` exits 0; 4 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S08 - Kill P38 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `48883b89d976eb71fbdf34a002c629609f5bf94b`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/gate-core.mjs:11:StringLiteral` - `.github/skills/pull-work/scripts/gate-core.mjs:11` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/gate-core.mjs:10:StringLiteral` - `.github/skills/pull-work/scripts/gate-core.mjs:10` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/gate-core.mjs:8:StringLiteral` - `.github/skills/pull-work/scripts/gate-core.mjs:8` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/gate-core.mjs:13:StringLiteral` - `.github/skills/pull-work/scripts/gate-core.mjs:13` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/gate-core.mjs:12:StringLiteral` - `.github/skills/pull-work/scripts/gate-core.mjs:12` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/gate-core.mjs:15:StringLiteral` - `.github/skills/pull-work/scripts/gate-core.mjs:15` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/gate-core.mjs:14:StringLiteral` - `.github/skills/pull-work/scripts/gate-core.mjs:14` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/gate-core.mjs:16:StringLiteral` - `.github/skills/pull-work/scripts/gate-core.mjs:16` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/gate-core.mjs:17:StringLiteral` - `.github/skills/pull-work/scripts/gate-core.mjs:17` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/gate-core.mjs:19:StringLiteral` - `.github/skills/pull-work/scripts/gate-core.mjs:19` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/gate-core.mjs:18:StringLiteral` - `.github/skills/pull-work/scripts/gate-core.mjs:18` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/gate-core.mjs:21:StringLiteral` - `.github/skills/pull-work/scripts/gate-core.mjs:21` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/gate-core.mjs:20:StringLiteral` - `.github/skills/pull-work/scripts/gate-core.mjs:20` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/gate-core.mjs:22:StringLiteral` - `.github/skills/pull-work/scripts/gate-core.mjs:22` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/gate-core.mjs:23:StringLiteral` - `.github/skills/pull-work/scripts/gate-core.mjs:23` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/gate-core.mjs:69:ConditionalExpression#2` - `.github/skills/pull-work/scripts/gate-core.mjs:69` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/gate-core.mjs:69:LogicalOperator#2` - `.github/skills/pull-work/scripts/gate-core.mjs:69` LogicalOperator -> `!text.startsWith('-') || /[/\\*.]/.test(text)`
+  - `.github/skills/pull-work/scripts/gate-core.mjs:69:MethodExpression` - `.github/skills/pull-work/scripts/gate-core.mjs:69` MethodExpression -> `text.endsWith('-')`
+  - `.github/skills/pull-work/scripts/gate-core.mjs:69:Regex` - `.github/skills/pull-work/scripts/gate-core.mjs:69` Regex -> `/[^/\\*.]/`
+  - `.github/skills/pull-work/scripts/gate-core.mjs:71:StringLiteral#2` - `.github/skills/pull-work/scripts/gate-core.mjs:71` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/gate-core.mjs:89:ConditionalExpression` - `.github/skills/pull-work/scripts/gate-core.mjs:89` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-core.mjs:106:LogicalOperator#2` - `.github/skills/pull-work/scripts/gate-core.mjs:106` LogicalOperator -> `` path.includes("'") || /[$`]/.test(path) ``
+  - `.github/skills/pull-work/scripts/gate-core.mjs:106:ConditionalExpression#3` - `.github/skills/pull-work/scripts/gate-core.mjs:106` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-core.mjs:106:StringLiteral#2` - `.github/skills/pull-work/scripts/gate-core.mjs:106` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:4:StringLiteral#3` - `.github/skills/pull-work/scripts/suite-line-core.mjs:4` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:4:StringLiteral#5` - `.github/skills/pull-work/scripts/suite-line-core.mjs:4` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:4:StringLiteral#6` - `.github/skills/pull-work/scripts/suite-line-core.mjs:4` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:4:StringLiteral#4` - `.github/skills/pull-work/scripts/suite-line-core.mjs:4` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:4:StringLiteral#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:4` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:5:StringLiteral#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:5` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:5:StringLiteral#3` - `.github/skills/pull-work/scripts/suite-line-core.mjs:5` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:7:StringLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:7` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:7:StringLiteral#4` - `.github/skills/pull-work/scripts/suite-line-core.mjs:7` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:7:StringLiteral#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:7` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:7:StringLiteral#5` - `.github/skills/pull-work/scripts/suite-line-core.mjs:7` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:7:StringLiteral#6` - `.github/skills/pull-work/scripts/suite-line-core.mjs:7` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:7:StringLiteral#7` - `.github/skills/pull-work/scripts/suite-line-core.mjs:7` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:8:StringLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:8` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:7:StringLiteral#8` - `.github/skills/pull-work/scripts/suite-line-core.mjs:7` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:8:StringLiteral#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:8` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:8:StringLiteral#4` - `.github/skills/pull-work/scripts/suite-line-core.mjs:8` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:8:StringLiteral#5` - `.github/skills/pull-work/scripts/suite-line-core.mjs:8` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:8:StringLiteral#3` - `.github/skills/pull-work/scripts/suite-line-core.mjs:8` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:8:StringLiteral#6` - `.github/skills/pull-work/scripts/suite-line-core.mjs:8` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:9:StringLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:9` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:9:StringLiteral#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:9` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:9:StringLiteral#3` - `.github/skills/pull-work/scripts/suite-line-core.mjs:9` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:9:StringLiteral#4` - `.github/skills/pull-work/scripts/suite-line-core.mjs:9` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:9:StringLiteral#5` - `.github/skills/pull-work/scripts/suite-line-core.mjs:9` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:10:StringLiteral#4` - `.github/skills/pull-work/scripts/suite-line-core.mjs:10` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:10:StringLiteral#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:10` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:10:StringLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:10` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:10:StringLiteral#3` - `.github/skills/pull-work/scripts/suite-line-core.mjs:10` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:11:StringLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:11` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:11:StringLiteral#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:11` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:11:StringLiteral#4` - `.github/skills/pull-work/scripts/suite-line-core.mjs:11` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:12:StringLiteral#4` - `.github/skills/pull-work/scripts/suite-line-core.mjs:12` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:12:StringLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:12` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:11:StringLiteral#3` - `.github/skills/pull-work/scripts/suite-line-core.mjs:11` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:12:StringLiteral#3` - `.github/skills/pull-work/scripts/suite-line-core.mjs:12` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:12:StringLiteral#5` - `.github/skills/pull-work/scripts/suite-line-core.mjs:12` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:12:StringLiteral#6` - `.github/skills/pull-work/scripts/suite-line-core.mjs:12` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:13:StringLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:13` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:14:StringLiteral#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:14` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:14:StringLiteral#3` - `.github/skills/pull-work/scripts/suite-line-core.mjs:14` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:13:StringLiteral#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:13` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:13:StringLiteral#3` - `.github/skills/pull-work/scripts/suite-line-core.mjs:13` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:14:StringLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:14` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:14:StringLiteral#4` - `.github/skills/pull-work/scripts/suite-line-core.mjs:14` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:14:StringLiteral#5` - `.github/skills/pull-work/scripts/suite-line-core.mjs:14` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:14:StringLiteral#6` - `.github/skills/pull-work/scripts/suite-line-core.mjs:14` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:15:StringLiteral#4` - `.github/skills/pull-work/scripts/suite-line-core.mjs:15` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:15:StringLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:15` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:15:StringLiteral#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:15` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:15:StringLiteral#5` - `.github/skills/pull-work/scripts/suite-line-core.mjs:15` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:15:StringLiteral#3` - `.github/skills/pull-work/scripts/suite-line-core.mjs:15` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:15:StringLiteral#6` - `.github/skills/pull-work/scripts/suite-line-core.mjs:15` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:16:StringLiteral#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:16` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:16:StringLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:16` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:16:StringLiteral#4` - `.github/skills/pull-work/scripts/suite-line-core.mjs:16` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:17:StringLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:17` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:17:StringLiteral#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:17` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:17:StringLiteral#3` - `.github/skills/pull-work/scripts/suite-line-core.mjs:17` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:16:StringLiteral#3` - `.github/skills/pull-work/scripts/suite-line-core.mjs:16` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:17:StringLiteral#5` - `.github/skills/pull-work/scripts/suite-line-core.mjs:17` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:18:StringLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:18` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:18:StringLiteral#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:18` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:19:StringLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:19` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:18:StringLiteral#3` - `.github/skills/pull-work/scripts/suite-line-core.mjs:18` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:18:StringLiteral#4` - `.github/skills/pull-work/scripts/suite-line-core.mjs:18` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:18:StringLiteral#6` - `.github/skills/pull-work/scripts/suite-line-core.mjs:18` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:18:StringLiteral#5` - `.github/skills/pull-work/scripts/suite-line-core.mjs:18` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:19:StringLiteral#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:19` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:19:StringLiteral#3` - `.github/skills/pull-work/scripts/suite-line-core.mjs:19` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:19:StringLiteral#4` - `.github/skills/pull-work/scripts/suite-line-core.mjs:19` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:20:StringLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:20` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:20:StringLiteral#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:20` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:20:StringLiteral#5` - `.github/skills/pull-work/scripts/suite-line-core.mjs:20` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:20:StringLiteral#4` - `.github/skills/pull-work/scripts/suite-line-core.mjs:20` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:22:Regex` - `.github/skills/pull-work/scripts/suite-line-core.mjs:22` Regex -> `/[^.].*\.[A-Za-z0-9]+$|^\.[A-Za-z0-9_-]+$/`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:20:StringLiteral#3` - `.github/skills/pull-work/scripts/suite-line-core.mjs:20` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:22:Regex#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:22` Regex -> `/^[.].*\.[A-Za-z0-9]+$|^\.[A-Za-z0-9_-]+$/`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:22:Regex#8` - `.github/skills/pull-work/scripts/suite-line-core.mjs:22` Regex -> `/^[^.].*\.[A-Za-z0-9]+|^\.[A-Za-z0-9_-]+$/`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:22:Regex#10` - `.github/skills/pull-work/scripts/suite-line-core.mjs:22` Regex -> `/^[^.].\.[A-Za-z0-9]+$|^\.[A-Za-z0-9_-]+$/`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:22:Regex#4` - `.github/skills/pull-work/scripts/suite-line-core.mjs:22` Regex -> `/^[^.].*\.[A-Za-z0-9]+$|\.[A-Za-z0-9_-]+$/`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:22:Regex#3` - `.github/skills/pull-work/scripts/suite-line-core.mjs:22` Regex -> `/^[^.].*\.[A-Za-z0-9]$|^\.[A-Za-z0-9_-]+$/`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:22:Regex#9` - `.github/skills/pull-work/scripts/suite-line-core.mjs:22` Regex -> `/^[^.].*\.[^A-Za-z0-9]+$|^\.[A-Za-z0-9_-]+$/`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:22:Regex#5` - `.github/skills/pull-work/scripts/suite-line-core.mjs:22` Regex -> `/^[^.].*\.[A-Za-z0-9]+$|^\.[A-Za-z0-9_-]$/`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:22:Regex#6` - `.github/skills/pull-work/scripts/suite-line-core.mjs:22` Regex -> `/^[^.].*\.[A-Za-z0-9]+$|^\.[A-Za-z0-9_-]+/`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:22:Regex#7` - `.github/skills/pull-work/scripts/suite-line-core.mjs:22` Regex -> `/^[^.].*\.[A-Za-z0-9]+$|^\.[^A-Za-z0-9_-]+$/`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:30:OptionalChaining` - `.github/skills/pull-work/scripts/suite-line-core.mjs:30` OptionalChaining -> `` /`([^`]+)`/.exec(lines[index])[1] ``
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:30:ConditionalExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:30` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:24:Regex#3` - `.github/skills/pull-work/scripts/suite-line-core.mjs:24` Regex -> `/"[^"]*(?:")/g`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:31:Regex` - `.github/skills/pull-work/scripts/suite-line-core.mjs:31` Regex -> `/ {2}- suite:/`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:32:Regex` - `.github/skills/pull-work/scripts/suite-line-core.mjs:32` Regex -> `/ {2}- run:/`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:33:ConditionalExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:33` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:33:UnaryOperator` - `.github/skills/pull-work/scripts/suite-line-core.mjs:33` UnaryOperator -> `+1`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:33:Regex` - `.github/skills/pull-work/scripts/suite-line-core.mjs:33` Regex -> `/ {4}- deferral: off - (.+?)\s*$/`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:39:MethodExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:39` MethodExpression -> `item.raw.endsWith("'")`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:40:ConditionalExpression#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:40` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:40:LogicalOperator#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:40` LogicalOperator -> `single && item.text.length >= 2 || item.text.endsWith("'")`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:40:LogicalOperator` - `.github/skills/pull-work/scripts/suite-line-core.mjs:40` LogicalOperator -> `single || item.text.length >= 2`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:40:ConditionalExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:40` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:41:ConditionalExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:41` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:41:LogicalOperator` - `.github/skills/pull-work/scripts/suite-line-core.mjs:41` LogicalOperator -> `item.quoted && single`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:47:StringLiteral#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:47` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:47:OptionalChaining` - `.github/skills/pull-work/scripts/suite-line-core.mjs:47` OptionalChaining -> `word.text`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:52:ConditionalExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:52` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:52:EqualityOperator#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:52` EqualityOperator -> `index >= 0`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:53:ConditionalExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:53` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:60:ConditionalExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:60` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:67:BooleanLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:67` BooleanLiteral -> `true`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:69:ConditionalExpression#3` - `.github/skills/pull-work/scripts/suite-line-core.mjs:69` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:69:LogicalOperator#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:69` LogicalOperator -> `(index < 1 || !isOption(before)) && before.dq.includes('=')`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:69:ConditionalExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:69` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:69:ConditionalExpression#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:69` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:69:LogicalOperator` - `.github/skills/pull-work/scripts/suite-line-core.mjs:69` LogicalOperator -> `index < 1 && !isOption(before)`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:69:EqualityOperator` - `.github/skills/pull-work/scripts/suite-line-core.mjs:69` EqualityOperator -> `index <= 1`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:70:ConditionalExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:70` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:77:MethodExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:77` MethodExpression -> `step`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:77:StringLiteral#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:77` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:80:ConditionalExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:80` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:80:EqualityOperator#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:80` EqualityOperator -> `list.length >= 0`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:88:ConditionalExpression#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:88` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:89:MethodExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:89` MethodExpression -> `lists`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:98:StringLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:98` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:107:EqualityOperator` - `.github/skills/pull-work/scripts/suite-line-core.mjs:107` EqualityOperator -> `index <= list.length`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:106:ConditionalExpression#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:106` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:111:StringLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:111` StringLiteral -> ``` `` ```
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:111:ConditionalExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:111` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:109:LogicalOperator` - `.github/skills/pull-work/scripts/suite-line-core.mjs:109` LogicalOperator -> `!isOption(before) && before.dq.includes('=')`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:109:ConditionalExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:109` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:114:EqualityOperator#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:114` EqualityOperator -> `index >= at`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:117:StringLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:117` StringLiteral -> ``` `` ```
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:132:MethodExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:132` MethodExpression -> `steps.every(brokenStep)`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:132:ConditionalExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:132` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:121:StringLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:121` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:124:StringLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:124` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:148:ConditionalExpression#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:148` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:148:ConditionalExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:148` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:148:LogicalOperator` - `.github/skills/pull-work/scripts/suite-line-core.mjs:148` LogicalOperator -> `suite === null && suite === undefined`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:148:ConditionalExpression#4` - `.github/skills/pull-work/scripts/suite-line-core.mjs:148` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:148:ObjectLiteral#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:148` ObjectLiteral -> `{}`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:150:ConditionalExpression#4` - `.github/skills/pull-work/scripts/suite-line-core.mjs:150` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:151:ObjectLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:151` ObjectLiteral -> `{}`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:153:StringLiteral#3` - `.github/skills/pull-work/scripts/suite-line-core.mjs:153` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:157:StringLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:157` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:159:MethodExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:159` MethodExpression -> `path.startsWith('/')`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:159:Regex` - `.github/skills/pull-work/scripts/suite-line-core.mjs:159` Regex -> `/\/$/`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:159:StringLiteral#3` - `.github/skills/pull-work/scripts/suite-line-core.mjs:159` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:162:ArrayDeclaration#3` - `.github/skills/pull-work/scripts/suite-line-core.mjs:162` ArrayDeclaration -> `["Stryker was here"]`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:163:MethodExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:163` MethodExpression -> `[runner.before, step, runner.after]`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:163:ConditionalExpression#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:163` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:163:StringLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:163` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:72:BooleanLiteral` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:72` BooleanLiteral -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:108:ConditionalExpression#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:108` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:240:ArrowFunction` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:240` ArrowFunction -> `() => undefined`
+- **No coverage:**
+  - `.github/skills/pull-work/scripts/gate-core.mjs` - 2 no-coverage mutants on lines 103, 106
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs` - 11 no-coverage mutants on lines 33, 40, 132, 148
+- **Waived:** 11
+- **Critique:** none
+- **Confirmed equivalents:** none
+- **Claims:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:72:BooleanLiteral` - the `expanded` property on the token is read nowhere; splitSuite output uses only token.raw
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:240:ArrowFunction` - isForeign is used only as !isForeign(...), so () => undefined and () => false behave the same
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:30:ConditionalExpression` - at index -1, lines[-1] is undefined, exec runs on "undefined" with no backtick match, and ?.[1] ?? null still gives null
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:47:OptionalChaining` - isNodeProgram never receives an undefined word; a step that passes brokenStep always has a token, because trim() and \s cover the same whitespace set
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:67:BooleanLiteral` - joined runs without options only from readSuite, where the word already failed isTestPath, so it is not path-shaped, or node is true; skipPaths never changes the result
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:69:EqualityOperator` - index is at least 1 in every call; at index 1 the word 0 is an option or the word is path-shaped, so the null result is the same either way
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:80:ConditionalExpression` - list.length > 0 is always true for a step that passed brokenStep
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:80:EqualityOperator#2` - list.length >= 0 is true for any list, and list.length > 0 is always true for a step that passed brokenStep
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:109:LogicalOperator` - whenever A or B is true, before is not in NODE_VALUE_OPTIONS, so C is also true and the result is the same
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:111:ConditionalExpression` - fixed is never null at that call; before is an option without = and is in the set, and node is true
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:114:EqualityOperator#2` - list[at] is a test path, and isTestPath requires a non-option, so index at never matches isOption and >= and > agree
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:151:ObjectLiteral` - readRun ignores exists (void exists), so {} behaves the same
+- **Waiver drafts:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:72:BooleanLiteral` - `{"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"BooleanLiteral","source":"      token: { text: file, raw: quoteArg(file), expanded: true },","diff":"false","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:72:BooleanLiteral`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:240:ArrowFunction` - `{"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"ArrowFunction","source":"export function traceReport({ ids, files, known, isForeign = () => false }) {","diff":"() => undefined","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:240:ArrowFunction`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:30:ConditionalExpression` - `` {"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"ConditionalExpression","source":"  const span = (index) => (index === -1 ? null : (/`([^`]+)`/.exec(lines[index])?.[1] ?? null));","diff":"false","occurrences":[1]} `` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:30:ConditionalExpression`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:47:OptionalChaining` - `{"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"OptionalChaining","source":"const isNodeProgram = (word) => ['node', 'node.exe'].includes(word?.text.split(/[/\\\\]/).pop());","diff":"word.text","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:47:OptionalChaining`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:67:BooleanLiteral` - `{"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"BooleanLiteral","source":"function joined(list, index, node, { skipPaths = false } = {}) {","diff":"true","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:67:BooleanLiteral`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:69:EqualityOperator` - `{"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"EqualityOperator","source":"  if (index < 1 || !isOption(before) || before.dq.includes('=')) return null;","diff":"index <= 1","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:69:EqualityOperator`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:80:ConditionalExpression` - `{"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"ConditionalExpression","source":"const startsWithStarter = (list) => list.length > 0 && STEP_STARTERS.includes(list[0].text);","diff":"true","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:80:ConditionalExpression`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:80:EqualityOperator#2` - `{"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"EqualityOperator","source":"const startsWithStarter = (list) => list.length > 0 && STEP_STARTERS.includes(list[0].text);","diff":"list.length >= 0","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:80:EqualityOperator#2`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:109:LogicalOperator` - `{"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"LogicalOperator","source":"      if (!isOption(before) || before.dq.includes('=') || !NODE_VALUE_OPTIONS.has(before.dq) || isOption(list[index])) continue;","diff":"!isOption(before) && before.dq.includes('=')","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:109:LogicalOperator`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:111:ConditionalExpression` - `` {"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"ConditionalExpression","source":"      return failure(`${before.raw} value written without =`, fixed === null ? null : rebuild(fixed));","diff":"false","occurrences":[1]} `` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:111:ConditionalExpression`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:114:EqualityOperator#2` - `{"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"EqualityOperator","source":"  const late = list.findIndex((word, index) => index > at && isOption(word));","diff":"index >= at","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:114:EqualityOperator#2`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:151:ObjectLiteral` - `{"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"ObjectLiteral","source":"  const read = readRun(run, { exists });","diff":"{}","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:151:ObjectLiteral`
+- **Files:** edit `tests/unit/gate-core.test.mjs`; edit `tests/unit/gate-suites-core.test.mjs`; edit `tests/unit/own-tests-core.test.mjs`; edit `tests/unit/suite-line-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/gate-core.test.mjs tests/unit/gate-suites-core.test.mjs tests/unit/own-tests-core.test.mjs tests/unit/suite-line-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/gate-core.mjs:89:ConditionalExpression`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:72:BooleanLiteral`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:240:ArrowFunction`, `.github/skills/pull-work/scripts/suite-line-core.mjs:30:ConditionalExpression`, `.github/skills/pull-work/scripts/suite-line-core.mjs:33:StringLiteral`, `.github/skills/pull-work/scripts/suite-line-core.mjs:40:EqualityOperator#2`, `.github/skills/pull-work/scripts/suite-line-core.mjs:47:OptionalChaining`, `.github/skills/pull-work/scripts/suite-line-core.mjs:67:BooleanLiteral`, `.github/skills/pull-work/scripts/suite-line-core.mjs:69:ConditionalExpression`, `.github/skills/pull-work/scripts/suite-line-core.mjs:69:EqualityOperator`, `.github/skills/pull-work/scripts/suite-line-core.mjs:77:StringLiteral#2`, `.github/skills/pull-work/scripts/suite-line-core.mjs:80:ConditionalExpression`, `.github/skills/pull-work/scripts/suite-line-core.mjs:80:EqualityOperator#2`, `.github/skills/pull-work/scripts/suite-line-core.mjs:111:ConditionalExpression`, `.github/skills/pull-work/scripts/suite-line-core.mjs:109:ConditionalExpression`, `.github/skills/pull-work/scripts/suite-line-core.mjs:109:LogicalOperator`, `.github/skills/pull-work/scripts/suite-line-core.mjs:114:EqualityOperator#2`, `.github/skills/pull-work/scripts/suite-line-core.mjs:148:ObjectLiteral`, `.github/skills/pull-work/scripts/suite-line-core.mjs:151:ObjectLiteral`
+- **Rerun waived:** 11
+- **Rerun summary:** Mutation: stryker-node-esm - 4 files, 1885 killed, 30 survived, 0 no coverage, score 98.4%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 1 failed - survivors remain: .github/skills/pull-work/scripts/gate-core.mjs:89:ConditionalExpression, .github/skills/pull-work/scripts/suite-line-core.mjs:33:StringLiteral, .github/skills/pull-work/scripts/suite-line-core.mjs:40:EqualityOperator#2, .github/skills/pull-work/scripts/suite-line-core.mjs:69:ConditionalExpression, .github/skills/pull-work/scripts/suite-line-core.mjs:77:StringLiteral#2, .github/skills/pull-work/scripts/suite-line-core.mjs:109:ConditionalExpression, .github/skills/pull-work/scripts/suite-line-core.mjs:148:ObjectLiteral
+
+## S09 - Kill P38 mutation survivors, round 2
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 2 of 3
+- **Round base:** `c9ddc8a9e66ca72d2809175f01274c4b5a62a30b`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/gate-core.mjs:89:ConditionalExpression` - `.github/skills/pull-work/scripts/gate-core.mjs:89` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:72:BooleanLiteral` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:72` BooleanLiteral -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:240:ArrowFunction` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:240` ArrowFunction -> `() => undefined`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:30:ConditionalExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:30` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:33:StringLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:33` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:40:EqualityOperator#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:40` EqualityOperator -> `item.text.length > 2`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:47:OptionalChaining` - `.github/skills/pull-work/scripts/suite-line-core.mjs:47` OptionalChaining -> `word.text`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:67:BooleanLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:67` BooleanLiteral -> `true`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:69:ConditionalExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:69` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:69:EqualityOperator` - `.github/skills/pull-work/scripts/suite-line-core.mjs:69` EqualityOperator -> `index <= 1`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:77:StringLiteral#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:77` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:80:ConditionalExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:80` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:80:EqualityOperator#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:80` EqualityOperator -> `list.length >= 0`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:111:ConditionalExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:111` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:109:ConditionalExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:109` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:109:LogicalOperator` - `.github/skills/pull-work/scripts/suite-line-core.mjs:109` LogicalOperator -> `!isOption(before) && before.dq.includes('=')`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:114:EqualityOperator#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:114` EqualityOperator -> `index >= at`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:148:ObjectLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:148` ObjectLiteral -> `{}`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:151:ObjectLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:151` ObjectLiteral -> `{}`
+- **Waived:** 11
+- **Critique:** none
+- **Confirmed equivalents:** none
+- **Files:** edit `tests/unit/gate-core.test.mjs`; edit `tests/unit/gate-suites-core.test.mjs`; edit `tests/unit/own-tests-core.test.mjs`; edit `tests/unit/suite-line-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/gate-core.test.mjs tests/unit/gate-suites-core.test.mjs tests/unit/own-tests-core.test.mjs tests/unit/suite-line-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Outcome:** round 2 failed - changed docs/research/agent-tiering-and-lead-engineer-review.md outside unitSuites
+
+## S10 - Kill P38 mutation survivors, round 3
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 3 of 3
+- **Round base:** `3288024802391a67f8e26956098c6ac65d22d941`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/gate-core.mjs:89:ConditionalExpression` - `.github/skills/pull-work/scripts/gate-core.mjs:89` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:72:BooleanLiteral` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:72` BooleanLiteral -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:240:ArrowFunction` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:240` ArrowFunction -> `() => undefined`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:30:ConditionalExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:30` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:33:StringLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:33` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:40:EqualityOperator#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:40` EqualityOperator -> `item.text.length > 2`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:47:OptionalChaining` - `.github/skills/pull-work/scripts/suite-line-core.mjs:47` OptionalChaining -> `word.text`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:67:BooleanLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:67` BooleanLiteral -> `true`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:69:ConditionalExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:69` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:69:EqualityOperator` - `.github/skills/pull-work/scripts/suite-line-core.mjs:69` EqualityOperator -> `index <= 1`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:77:StringLiteral#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:77` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:80:ConditionalExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:80` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:80:EqualityOperator#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:80` EqualityOperator -> `list.length >= 0`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:111:ConditionalExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:111` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:109:ConditionalExpression` - `.github/skills/pull-work/scripts/suite-line-core.mjs:109` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:109:LogicalOperator` - `.github/skills/pull-work/scripts/suite-line-core.mjs:109` LogicalOperator -> `!isOption(before) && before.dq.includes('=')`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:114:EqualityOperator#2` - `.github/skills/pull-work/scripts/suite-line-core.mjs:114` EqualityOperator -> `index >= at`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:148:ObjectLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:148` ObjectLiteral -> `{}`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:151:ObjectLiteral` - `.github/skills/pull-work/scripts/suite-line-core.mjs:151` ObjectLiteral -> `{}`
+- **Waived:** 11
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:72:BooleanLiteral` - the `expanded` property on the token is read nowhere; splitSuite output uses only token.raw
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:240:ArrowFunction` - isForeign is used only as !isForeign(...), so () => undefined and () => false behave the same
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:30:ConditionalExpression` - at index -1, lines[-1] is undefined, exec runs on "undefined" with no backtick match, and ?.[1] ?? null still gives null
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:47:OptionalChaining` - isNodeProgram never receives an undefined word; a step that passes brokenStep always has a token, because trim() and \s cover the same whitespace set
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:67:BooleanLiteral` - joined runs without options only from readSuite, where the word already failed isTestPath, so it is not path-shaped, or node is true; skipPaths never changes the result
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:69:EqualityOperator` - at index 1 joined is reached only when the word before is an option, which needs a non-node program, and then the word there is path-shaped, so skipPaths gives null either way; for a node program list[0] is not an option, so it is null either way
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:80:ConditionalExpression` - list.length > 0 is always true for a step that passed brokenStep
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:80:EqualityOperator#2` - list.length >= 0 is true for any list, and list.length > 0 is always true for a step that passed brokenStep
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:109:LogicalOperator` - whenever A or B is true, before is not in NODE_VALUE_OPTIONS, so C is also true and the result is the same
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:111:ConditionalExpression` - fixed is never null at that call; before is an option without = and is in the set, and node is true
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:114:EqualityOperator#2` - list[at] is a test path, and isTestPath requires a non-option, so index at never matches isOption and >= and > agree
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:151:ObjectLiteral` - readRun ignores exists (void exists), so {} behaves the same
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:33:StringLiteral` - the ?? '' fallback only applies when no line follows the suite line, and exec on '' and on 'Stryker was here!' both fail to match, so the marker is null either way
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:69:ConditionalExpression` - the index < 1 operand is never true, because every joined call has index at least 1 (a non-blank step gives a non-empty word list, and programEnd and the loops start at 1 or later)
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:77:StringLiteral#2` - the replacement text for removed double-quoted spans only feeds a single-character BREAKERS test, and neither '' nor the mutant text holds a breaker character
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:109:ConditionalExpression` - the surviving mutant replaces (!isOption(before) || before.dq.includes('=')) with false, and !NODE_VALUE_OPTIONS.has(before.dq) already covers both, since set members all start with '-' and none contain '='
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:148:ObjectLiteral` - the { ok: false } to {} mutant leaves split.ok undefined, which is falsy, so the branch and result are the same
+- **Verdict:** approve
+- **Claims:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:72:BooleanLiteral` - the `expanded` property on the token is read nowhere; splitSuite output uses only token.raw
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:240:ArrowFunction` - isForeign is used only as !isForeign(...), so () => undefined and () => false behave the same
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:30:ConditionalExpression` - at index -1, lines[-1] is undefined, exec runs on "undefined" with no backtick match, and ?.[1] ?? null still gives null
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:47:OptionalChaining` - isNodeProgram never receives an undefined word; a step that passes brokenStep always has a token, because trim() and \s cover the same whitespace set
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:67:BooleanLiteral` - joined runs without options only from readSuite, where the word already failed isTestPath, so it is not path-shaped, or node is true; skipPaths never changes the result
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:69:EqualityOperator` - at index 1 joined is reached only when the word before is an option, which needs a non-node program, and then the word there is path-shaped, so skipPaths gives null either way; for a node program list[0] is not an option, so it is null either way
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:80:ConditionalExpression` - list.length > 0 is always true for a step that passed brokenStep
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:80:EqualityOperator#2` - list.length >= 0 is true for any list, and list.length > 0 is always true for a step that passed brokenStep
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:109:LogicalOperator` - whenever A or B is true, before is not in NODE_VALUE_OPTIONS, so C is also true and the result is the same
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:111:ConditionalExpression` - fixed is never null at that call; before is an option without = and is in the set, and node is true
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:114:EqualityOperator#2` - list[at] is a test path, and isTestPath requires a non-option, so index at never matches isOption and >= and > agree
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:151:ObjectLiteral` - readRun ignores exists (void exists), so {} behaves the same
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:33:StringLiteral` - the ?? '' fallback only applies when no line follows the suite line, and exec on '' and on 'Stryker was here!' both fail to match, so the marker is null either way
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:69:ConditionalExpression` - the index < 1 operand is never true, because every joined call has index at least 1 (a non-blank step gives a non-empty word list, and programEnd and the loops start at 1 or later)
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:77:StringLiteral#2` - the replacement text for removed double-quoted spans only feeds a single-character BREAKERS test, and neither '' nor the mutant text holds a breaker character
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:109:ConditionalExpression` - the surviving operands (!isOption(before), before.dq.includes('=')) are implied by !NODE_VALUE_OPTIONS.has(before.dq), since set members all start with '-' and none contain '='
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:148:ObjectLiteral` - the { ok: false } to {} mutant leaves split.ok undefined, which is falsy, so the branch and result are the same
+- **Waiver drafts:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:72:BooleanLiteral` - `{"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"BooleanLiteral","source":"      token: { text: file, raw: quoteArg(file), expanded: true },","diff":"false","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:72:BooleanLiteral`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:240:ArrowFunction` - `{"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"ArrowFunction","source":"export function traceReport({ ids, files, known, isForeign = () => false }) {","diff":"() => undefined","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:240:ArrowFunction`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:30:ConditionalExpression` - `` {"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"ConditionalExpression","source":"  const span = (index) => (index === -1 ? null : (/`([^`]+)`/.exec(lines[index])?.[1] ?? null));","diff":"false","occurrences":[1]} `` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:30:ConditionalExpression`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:47:OptionalChaining` - `{"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"OptionalChaining","source":"const isNodeProgram = (word) => ['node', 'node.exe'].includes(word?.text.split(/[/\\\\]/).pop());","diff":"word.text","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:47:OptionalChaining`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:67:BooleanLiteral` - `{"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"BooleanLiteral","source":"function joined(list, index, node, { skipPaths = false } = {}) {","diff":"true","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:67:BooleanLiteral`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:69:EqualityOperator` - `{"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"EqualityOperator","source":"  if (index < 1 || !isOption(before) || before.dq.includes('=')) return null;","diff":"index <= 1","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:69:EqualityOperator`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:80:ConditionalExpression` - `{"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"ConditionalExpression","source":"const startsWithStarter = (list) => list.length > 0 && STEP_STARTERS.includes(list[0].text);","diff":"true","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:80:ConditionalExpression`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:80:EqualityOperator#2` - `{"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"EqualityOperator","source":"const startsWithStarter = (list) => list.length > 0 && STEP_STARTERS.includes(list[0].text);","diff":"list.length >= 0","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:80:EqualityOperator#2`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:109:LogicalOperator` - `{"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"LogicalOperator","source":"      if (!isOption(before) || before.dq.includes('=') || !NODE_VALUE_OPTIONS.has(before.dq) || isOption(list[index])) continue;","diff":"!isOption(before) && before.dq.includes('=')","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:109:LogicalOperator`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:111:ConditionalExpression` - `` {"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"ConditionalExpression","source":"      return failure(`${before.raw} value written without =`, fixed === null ? null : rebuild(fixed));","diff":"false","occurrences":[1]} `` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:111:ConditionalExpression`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:114:EqualityOperator#2` - `{"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"EqualityOperator","source":"  const late = list.findIndex((word, index) => index > at && isOption(word));","diff":"index >= at","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:114:EqualityOperator#2`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:151:ObjectLiteral` - `{"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"ObjectLiteral","source":"  const read = readRun(run, { exists });","diff":"{}","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:151:ObjectLiteral`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:33:StringLiteral` - `{"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"StringLiteral","source":"  const marker = suiteAt === -1 ? undefined : /^ {4}- deferral: off - (.+?)\\s*$/.exec(lines[suiteAt + 1] ?? '');","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:33:StringLiteral`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:69:ConditionalExpression` - `{"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"ConditionalExpression","source":"  if (index < 1 || !isOption(before) || before.dq.includes('=')) return null;","diff":"false","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:69:ConditionalExpression`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:77:StringLiteral#2` - `{"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"StringLiteral","source":"  return step.trim() === '' || BREAKERS.test(step.replace(OUTSIDE_QUOTES, ''));","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:77:StringLiteral#2`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:109:ConditionalExpression` - `{"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"ConditionalExpression","source":"      if (!isOption(before) || before.dq.includes('=') || !NODE_VALUE_OPTIONS.has(before.dq) || isOption(list[index])) continue;","diff":"false","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:109:ConditionalExpression`
+  - `.github/skills/pull-work/scripts/suite-line-core.mjs:148:ObjectLiteral` - `{"file":".github/skills/pull-work/scripts/suite-line-core.mjs","mutator":"ObjectLiteral","source":"  const split = suite === null || suite === undefined ? { ok: false } : readSuite(suite, { exists });","diff":"{}","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/suite-line-core.mjs:148:ObjectLiteral`
+- **Files:** edit `tests/unit/gate-core.test.mjs`; edit `tests/unit/gate-suites-core.test.mjs`; edit `tests/unit/own-tests-core.test.mjs`; edit `tests/unit/suite-line-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/gate-core.test.mjs tests/unit/gate-suites-core.test.mjs tests/unit/own-tests-core.test.mjs tests/unit/suite-line-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/gate-suites-core.mjs:72:BooleanLiteral`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:240:ArrowFunction`, `.github/skills/pull-work/scripts/suite-line-core.mjs:30:ConditionalExpression`, `.github/skills/pull-work/scripts/suite-line-core.mjs:33:StringLiteral`, `.github/skills/pull-work/scripts/suite-line-core.mjs:47:OptionalChaining`, `.github/skills/pull-work/scripts/suite-line-core.mjs:67:BooleanLiteral`, `.github/skills/pull-work/scripts/suite-line-core.mjs:69:ConditionalExpression`, `.github/skills/pull-work/scripts/suite-line-core.mjs:69:EqualityOperator`, `.github/skills/pull-work/scripts/suite-line-core.mjs:77:StringLiteral#2`, `.github/skills/pull-work/scripts/suite-line-core.mjs:80:ConditionalExpression`, `.github/skills/pull-work/scripts/suite-line-core.mjs:80:EqualityOperator#2`, `.github/skills/pull-work/scripts/suite-line-core.mjs:111:ConditionalExpression`, `.github/skills/pull-work/scripts/suite-line-core.mjs:109:ConditionalExpression`, `.github/skills/pull-work/scripts/suite-line-core.mjs:109:LogicalOperator`, `.github/skills/pull-work/scripts/suite-line-core.mjs:114:EqualityOperator#2`, `.github/skills/pull-work/scripts/suite-line-core.mjs:148:ObjectLiteral`, `.github/skills/pull-work/scripts/suite-line-core.mjs:151:ObjectLiteral`
+- **Rerun waived:** 11
+- **Rerun summary:** Mutation: stryker-node-esm - 4 files, 1887 killed, 28 survived, 0 no coverage, score 98.5%
+- **Rerun log:** `reports/mutation/stryker.log`
+
+## S11 - Regression cases for S12
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R170-47, R170-48, R170-49, R170-50, R170-51, R170-52, R170-53
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p38-s11.test.mjs`
+- **Goal:** `gate-suites.mjs run` starts every test file that the suite line names. Today single quotes reach the test runner as literal characters, so the `Gate` skips test files and still passes. Each failing input uses a `calc` `Plan` with P04 and a `ledger` sibling. Failing input (R170-47): suite `node --test "tests/**/*.test.mjs"` with an added `tests/calc/a$b.test.mjs`; `run calc P04` must start that file once, along with the `calc`, `ledger`, and unit files. Failing input (R170-48): suite `node --test 'tests/calc/*.test.mjs' 'tests/ledger/*.test.mjs'`; the full pass must start the `calc` and `ledger` files once each, and after a commit the reduced pass must start only the `calc` file. Failing input (R170-49): unmarked suite `node --test --test-reporter dot 'tests/calc/*.test.mjs' 'tests/ledger/*.test.mjs'`; `run` must start both files and still print `Sibling deferral off: dot is not a test path or glob`. Failing input (R170-50): suite `node --test --test-name-pattern='sum' tests/calc/*.test.mjs`; `own-1.tap` must hold the passing `[R3-01] sum adds` result. Failing input (R170-51): suite `node --test "tests/**/*.test.mjs"` with an added `tests/calc/a'$b.test.mjs`; `run` must exit 0 and start that file. Failing input (R170-52): suite `npm run build && node --test "tests/**/*.test.mjs"` with an added `tests/calc/a$b.test.mjs`; `run` must start that file (fails on Windows only, a POSIX shell already passes). Failing input (R170-53): suite `npm run build && node --test 'tests/calc/*.test.mjs' 'tests/ledger/*.test.mjs'`; `run` must start both files (fails on Windows only).
+- **Verdict:** approve
+
+## S12 - Review round 1 fix: single quotes reach the test runner as literal characters
+
+- **Kind:** fix
+- **Goal:** `gate-suites.mjs` starts every test file the suite line names, for file names and words in single quotes, with and without a shell, on Windows and POSIX.
+- **Depends on:** S11
+- **Tier:** senior - quoting differs between no shell, cmd.exe, and POSIX sh
+- **Restores:** review - single quotes reach the test runner as literal characters, so the `Gate` skips test files and passes
+- **Pre-fix:** 40d5414da1e79538bc15aa6dd5964cc7c5063c3a
+- **Files:** edit `.github/skills/pull-work/scripts/gate-suites-core.mjs`, `.github/skills/pull-work/scripts/gate-suites.mjs`, `tests/unit/gate-suites-core.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/own-tests-core.mjs:153 - a reader that strips single quotes`
+- **Decisions:**
+  - A one-step Node part starts with no shell. Its argv comes from a reader that honors both `"..."` and `'...'` spans, also after `=` and around spaces. This covers a split part and a whole one-step line, marked or refused.
+  - An unpaired `'`, as in `it's`, stays literal, and so does a `'` inside double quotes.
+  - Expanded file names reach that argv directly and never go through `quoteArg`, so a name such as `a'$b.test.mjs` needs no quoting and does not stop the run.
+  - A part that starts through a shell uses cmd.exe on Windows, which does not strip single quotes. `gate-suites.mjs` tells `partCommand` whether the shell is cmd.exe, so `gate-suites-core.mjs` stays pure. For cmd.exe, quoted words in the runner step of a split part and in each Node runner step use `"..."`; `$` and a backtick are not special there. POSIX sh keeps single quotes. All other steps keep their text as written.
+  - `quoteArg` does not change: locked R150-12, R150-13, and R150-14 pin its output for commands that an agent runs in sh or PowerShell.
+  - Unit cases cover a one-step part of a runner other than Node, and both shell kinds, so the POSIX and cmd.exe forms are checked on any OS.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`, `gate-core.mjs`, or `suite-line-core.mjs`; change the `trace` or `landing` output; add dependencies
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R170-47|R170-48|R170-49|R170-50|R170-51|R170-52|R170-53)\]" .github/tools/workflow-core/tests/acceptance/p38-s11.test.mjs` exits 0 and `node --test --test-reporter=tap tests/unit/gate-suites-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S13 - Kill P38 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `ee6e3fc8a7bcf87f0d6756521d1ac380ea5395b4`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:92:ConditionalExpression#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:92` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:97:ConditionalExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:97` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:97:UnaryOperator` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:97` UnaryOperator -> `+1`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:98:ConditionalExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:98` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:98:UnaryOperator` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:98` UnaryOperator -> `+1`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:120:MethodExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:120` MethodExpression -> `text`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:120:ArithmeticOperator` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:120` ArithmeticOperator -> `index - 1`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:124:ConditionalExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:124` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:124:StringLiteral` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:124` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:137:StringLiteral` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:137` StringLiteral -> ``` `` ```
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:136:BlockStatement` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:136` BlockStatement -> `{}`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:142:BlockStatement` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:142` BlockStatement -> `{}`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:151:CallExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:151` CallExpression -> `;`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:185:ConditionalExpression#4` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:185` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:192:MethodExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:192` MethodExpression -> `[prefixText, ...tokens.map(rawOf)]`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:192:ConditionalExpression#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:192` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:192:StringLiteral` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:192` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:231:ConditionalExpression#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:231` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:248:ConditionalExpression#4` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:248` ConditionalExpression -> `true`
+- **No coverage:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs` - 1 no-coverage mutants on lines 124
+- **Waived:** 27
+- **Critique:** none
+- **Confirmed equivalents:** none
+- **Verdict:** reject
+- **Files:** edit `tests/unit/gate-core.test.mjs`; edit `tests/unit/gate-suites-core.test.mjs`; edit `tests/unit/own-tests-core.test.mjs`; edit `tests/unit/suite-line-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/gate-core.test.mjs tests/unit/gate-suites-core.test.mjs tests/unit/own-tests-core.test.mjs tests/unit/suite-line-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** none
+- **Rerun waived:** 27
+- **Rerun summary:** stryker-node-esm - 4 files, 2018 killed, 27 survived, 0 no coverage, score 98.7%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 1 failed - reviewer rejected: tests/unit/gate-suites-core.test.mjs:741 - hand-built prefix: [] read that readSuite can never produce. It pins a dead '' filter guard that neither S12 nor R170 require. Claim the mutant equivalent or drop the test.; tests/unit/gate-suites-core.test.mjs:699 - pins the exact output --grep="x""ab". S12 does not specify how adjacent spans join, and cmd.exe may read "" as a literal quote. Assert that the ' span became "..." and not the exact joined string.; tests/unit/gate-suites-core.test.mjs:700 - pins that a ' span holding " stays single-quoted under cmd.exe. S12 does not say this, so it pins an incidental cmdQuotes choice.; tests/unit/gate-suites-core.test.mjs:684 - the input ends in an unclosed ", so the expected argv d depends on unspecified unclosed-quote handling. Drop the trailing " so the test checks only what S12 pins.; tests/unit/gate-suites-core.test.mjs:688 - unclosed double quote takes to end of line (lines 689-692) is not in S12's Decisions or R170. S12 pins only that an unpaired ' stays literal. It pins incidental behavior.; tests/unit/gate-suites-core.test.mjs:713 - part.text pins the safeQuote fallback with an unescaped inner ". S12 requires only that the argv gets the name unchanged, which the following partCommand assertion already checks. The text assertion is incidental formatting.
+
+## S14 - Kill P38 mutation survivors, round 2
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 2 of 3
+- **Round base:** `50d57b4163d48e0ee1caefd8c1c73ef6e1f3f427`
+- **Targets:** none
+- **Waived:** 27
+- **Critique:**
+  - tests/unit/gate-suites-core.test.mjs:741 - hand-built prefix: [] read that readSuite can never produce. It pins a dead '' filter guard that neither S12 nor R170 require. Claim the mutant equivalent or drop the test.
+  - tests/unit/gate-suites-core.test.mjs:699 - pins the exact output --grep="x""ab". S12 does not specify how adjacent spans join, and cmd.exe may read "" as a literal quote. Assert that the ' span became "..." and not the exact joined string.
+  - tests/unit/gate-suites-core.test.mjs:700 - pins that a ' span holding " stays single-quoted under cmd.exe. S12 does not say this, so it pins an incidental cmdQuotes choice.
+  - tests/unit/gate-suites-core.test.mjs:684 - the input ends in an unclosed ", so the expected argv d depends on unspecified unclosed-quote handling. Drop the trailing " so the test checks only what S12 pins.
+  - tests/unit/gate-suites-core.test.mjs:688 - unclosed double quote takes to end of line (lines 689-692) is not in S12's Decisions or R170. S12 pins only that an unpaired ' stays literal. It pins incidental behavior.
+  - tests/unit/gate-suites-core.test.mjs:713 - part.text pins the safeQuote fallback with an unescaped inner ". S12 requires only that the argv gets the name unchanged, which the following partCommand assertion already checks. The text assertion is incidental formatting.
+- **Confirmed equivalents:** none
+- **Files:** edit `tests/unit/gate-core.test.mjs`; edit `tests/unit/gate-suites-core.test.mjs`; edit `tests/unit/own-tests-core.test.mjs`; edit `tests/unit/suite-line-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/gate-core.test.mjs tests/unit/gate-suites-core.test.mjs tests/unit/own-tests-core.test.mjs tests/unit/suite-line-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/gate-suites-core.mjs:97:ConditionalExpression`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:137:StringLiteral`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:136:BlockStatement`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:192:ConditionalExpression#2`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:192:MethodExpression`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:192:StringLiteral`
+- **Rerun waived:** 27
+- **Rerun summary:** Mutation: stryker-node-esm - 4 files, 2010 killed, 33 survived, 0 no coverage, score 98.4%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 2 failed - survivors remain: .github/skills/pull-work/scripts/gate-suites-core.mjs:97:ConditionalExpression, .github/skills/pull-work/scripts/gate-suites-core.mjs:137:StringLiteral, .github/skills/pull-work/scripts/gate-suites-core.mjs:136:BlockStatement, .github/skills/pull-work/scripts/gate-suites-core.mjs:192:ConditionalExpression#2, .github/skills/pull-work/scripts/gate-suites-core.mjs:192:MethodExpression, .github/skills/pull-work/scripts/gate-suites-core.mjs:192:StringLiteral
+
+## S15 - Kill P38 mutation survivors, round 3
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 3 of 3
+- **Round base:** `ae83b5a8d85bd45cdbea66d8ab8afa2d7df71255`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:97:ConditionalExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:97` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:137:StringLiteral` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:137` StringLiteral -> ``` `` ```
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:136:BlockStatement` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:136` BlockStatement -> `{}`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:192:ConditionalExpression#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:192` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:192:MethodExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:192` MethodExpression -> `[prefixText, ...tokens.map(rawOf)]`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:192:StringLiteral` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:192` StringLiteral -> `"Stryker was here!"`
+- **Waived:** 27
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:137:StringLiteral` - safeQuote runs only for a direct one-step Node --test part, which partCommand starts from argv built from part.files; the fallback text goes only into step text that is never started or read
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:136:BlockStatement` - safeQuote runs only for a direct one-step Node --test part, which starts from argv built from part.files; the catch result is never started, and gate-suites.mjs reads only steps.length of the part
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:192:ConditionalExpression#2` - readSuite always gives a prefix with a program word at index 0, and every path token and rawOf result is non-empty, so word !== '' is always true
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:192:MethodExpression` - the .filter removes nothing on any input readSuite can produce, so dropping it gives the same array
+- **Verdict:** reject
+- **Claims:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:137:StringLiteral` - safeQuote runs only for a direct one-step Node --test part, which partCommand starts from argv built from part.files; the fallback text goes only into step text that is never started or read
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:136:BlockStatement` - safeQuote runs only for a direct one-step Node --test part, which starts from argv built from part.files; the catch result is never started, and gate-suites.mjs reads only steps.length of the part
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:192:ConditionalExpression#2` - readSuite always gives a prefix with a program word at index 0, and every path token and rawOf result is non-empty, so word !== '' is always true
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:192:MethodExpression` - the .filter removes nothing on any input readSuite can produce, so dropping it gives the same array
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:192:StringLiteral` - the '' in word !== '' is compared with words that are never empty and never equal the mutant text, so every word is kept either way
+- **Waiver drafts:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:137:StringLiteral` - ``` {"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"StringLiteral","source":"    return `\"${path}\"`;","diff":"``","occurrences":[1]} ``` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:137:StringLiteral`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:136:BlockStatement` - `{"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"BlockStatement","source":"  } catch {","diff":"{}","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:136:BlockStatement`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:192:ConditionalExpression#2` - `{"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"ConditionalExpression","source":"    const runner = [prefixText, ...tokens.map(rawOf)].filter((word) => word !== '').join(' ');","diff":"true","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:192:ConditionalExpression#2`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:192:MethodExpression` - `{"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"MethodExpression","source":"    const runner = [prefixText, ...tokens.map(rawOf)].filter((word) => word !== '').join(' ');","diff":"[prefixText, ...tokens.map(rawOf)]","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:192:MethodExpression`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:192:StringLiteral` - `{"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"StringLiteral","source":"    const runner = [prefixText, ...tokens.map(rawOf)].filter((word) => word !== '').join(' ');","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:192:StringLiteral`
+- **Files:** edit `tests/unit/gate-core.test.mjs`; edit `tests/unit/gate-suites-core.test.mjs`; edit `tests/unit/own-tests-core.test.mjs`; edit `tests/unit/suite-line-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/gate-core.test.mjs tests/unit/gate-suites-core.test.mjs tests/unit/own-tests-core.test.mjs tests/unit/suite-line-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/gate-suites-core.mjs:136:BlockStatement`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:137:StringLiteral`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:192:MethodExpression`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:192:ConditionalExpression#2`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:192:StringLiteral`
+- **Rerun waived:** 27
+- **Rerun summary:** Mutation: stryker-node-esm - 4 files, 2011 killed, 32 survived, 0 no coverage, score 98.5%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 3 failed - reviewer rejected: .github/skills/pull-work/scripts/gate-suites-core.mjs:192:StringLiteral - not equivalent: the suite line `Stryker was here! tests/own/a.js` is splittable, and the mutant drops its runner prefix. Add a test that a split part keeps that prefix, or remove the dead filter.
+- **Diagnosis:** remaining survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:192:StringLiteral`; rounds: 3; last critique: none
+
+## S16 - Regression cases for S17
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R170-54, R170-55
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p38-s16.test.mjs`
+- **Goal:** `gate-suites.mjs run` keeps a quoted word of the suite line whole. Both cases use `gateRepo` from `.github/tools/workflow-core/support/gate-repo.mjs` with the `calc` `Plan` at P04 and a `ledger` sibling, in the same way as `.github/tools/workflow-core/tests/acceptance/p38-s11.test.mjs`. Failing input (R170-54): suite `npm run build && node --test --test-name-pattern="s"'um' "tests/calc/*.test.mjs"` with a committed `package.json` that holds a `build` script; `own-1.tap` must hold the passing `[R3-01] sum adds` result. Today cmd.exe gets the pattern `"s""um"`, no test matches, and the pass still exits 0 (fails on Windows only, a POSIX shell already passes). Failing input (R170-55): suite `node --test 'tests/calc/a  b.test.mjs' "tests/ledger/*.test.mjs"`, where the file name holds two spaces and the file is added and committed; `run` must start exactly that file and `tests/ledger/total.test.mjs`. Today the two spaces become one, and the runner does not find the file.
+- **Verdict:** approve
+
+## S17 - Quoted words stay whole, and `gate-suites-core.mjs` holds no dead branch
+
+- **Kind:** fix
+- **Goal:** A quoted word of a suite line reaches the test runner whole, with its spaces and with adjacent quoted spans joined, and the runner step of a split part is built with no branch that no input can reach.
+- **Depends on:** S16
+- **Tier:** senior - `scan` is shared by the `Gate`, `done-when.mjs`, and `mutation-round.mjs`
+- **Restores:** review - on Windows a name pattern in adjacent quoted spans selects no test and the pass still exits 0; two spaces inside single quotes become one; the last mutation round stopped on a filter that never drops a word
+- **Files:** edit `.github/skills/pull-work/scripts/gate-core.mjs`, `.github/skills/pull-work/scripts/gate-suites-core.mjs`, `.github/skills/pull-work/scripts/own-tests-core.mjs`, `tests/unit/gate-core.test.mjs`, `tests/unit/gate-suites-core.test.mjs`, `tests/unit/own-tests-core.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/gate-suites-core.mjs:85 - shellWords already reads a paired single-quoted span as part of one word`
+- **Decisions:**
+  - `gate-core.mjs` `scan`: the word regex becomes `/(?:"[^"]*(?:"|$)|'[^']*'|[^\s"])+/g`. A paired `'...'` span outside double quotes no longer ends a word at a space. An unpaired `'` stays an ordinary character. `raw`, `text`, and `quoted` keep their meaning. Update the comment above it.
+  - `own-tests-core.mjs` `dropCreated`: delete the `WORDS` regex and loop with `for (const { raw: word } of scan(command))`. `scan` is already imported.
+  - `gate-suites-core.mjs` `splitSuite`: `runner` is `[prefixText, ...tokens.map(rawOf)].join(' ')`, with no `.filter`.
+  - `gate-suites-core.mjs` `rawOf`: an expanded token gives `lenient ? token.text : quoteArg(token.text)`. Delete `safeQuote`. The step text of a lenient part is never started, because its argv comes from `part.files`. Say so in the comment.
+  - `gate-suites-core.mjs` `cmdQuotes`: loop over `text.matchAll(/"[^"]*"?|'[^']*'|./gs)`. A span longer than 1 character that starts with `'` and holds no `"` becomes `"..."`; every other span stays as written. When the next span starts with `"` and the output so far ends with `"`, drop both of those characters, so the two spans join: `--grep="x"'ab'` gives `--grep="xab"`, and `'a''b'` gives `"ab"`. Update the comment.
+  - Unit tests start from the saved tests of the last mutation rounds: run `git cat-file blob 5aab09fb39b58b96095958719099029f79e122f8 > tests/unit/gate-suites-core.test.mjs`. It only adds cases at the end of that file. In its test `cmd.exe writes a single-quoted word as a double-quoted one and keeps single quotes inside double quotes`, replace the `after` lines with one assertion that the shell text is `npx mocha --grep="xab" "tests/own/*.js"`. When the blob is missing, write cases for the same behavior.
+  - Add unit cases: `scan` with two spaces inside a single-quoted word, and with an unpaired `'`; a `--test-name-pattern='sum  adds'` that reaches argv with both spaces; for cmd.exe, `'a''b'`, `''`, an unpaired `'` as in `it's.mjs`, a `'...'` span that holds a `"`, and a span with an unclosed `"`.
+  - Add one unit case for `dropCreated`: a created test file written in single quotes, with a space in its name, is dropped from the command.
+  - In `gate-suites-core.test.mjs`, each case you add builds its input with `readSuite` and asserts what the test runner receives (argv, files, or shell text). No case uses a hand-built read result that `readSuite` cannot give.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`, `suite-line-core.mjs`, `gate-suites.mjs`, or `mutation-round.mjs`; change `quoteArg`, `segments`, or `shellWords`; run a mutation tool; add dependencies
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R170-54|R170-55)\]" .github/tools/workflow-core/tests/acceptance/p38-s16.test.mjs` exits 0 and `node --test --test-reporter=tap tests/unit/gate-core.test.mjs tests/unit/gate-suites-core.test.mjs tests/unit/own-tests-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S18 - Kill P38 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `f2d69aa8c8c1eaf85d1d76cabb7897d3f5fa7935`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/gate-core.mjs:171:ConditionalExpression` - `.github/skills/pull-work/scripts/gate-core.mjs:171` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:92:ConditionalExpression#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:92` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:116:Regex#5` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:116` Regex -> `/"[^"]*"|'[^']*'|./gs`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:117:MethodExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:117` MethodExpression -> `span.endsWith("'")`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:117:StringLiteral` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:117` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:118:MethodExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:118` MethodExpression -> `next.endsWith('"')`
+- **Waived:** 27
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:92:ConditionalExpression#2` - the mutant differs only when shellWords sees whitespace while word is null, which needs leading or doubled whitespace outside quotes; every caller passes withTap output or pathWords text, both rejoined from scan tokens with single spaces
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:117:MethodExpression` - length > 1 with no double quote leaves only the paired single-quoted span, which both starts and ends with a single quote, so startsWith and endsWith agree on every input
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:117:StringLiteral` - under the same guard the span is always a paired single-quoted span, so startsWith of the empty string and startsWith of a single quote are both true on every input
+- **Verdict:** approve
+- **Claims:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:92:ConditionalExpression#2` - shellWords gets only text that scan has already normalised: withTap rejoins the tokens with single spaces for a direct Node part, and pathWords joins readSuite tokens, which hold no whitespace outside quotes; the quote branches always leave a non-null word, so a whitespace character never meets a null word and push(null) never runs
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:117:MethodExpression` - the matched spans are a double-quoted span, a paired single-quoted span, or a single character; length > 1 with no double quote leaves only the paired single-quoted span, which both starts and ends with a single quote, so startsWith and endsWith are both true
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:117:StringLiteral` - with length > 1 and no double quote the span is always a paired single-quoted span, so startsWith of the empty string and startsWith of a single quote are both true
+- **Waiver drafts:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:92:ConditionalExpression#2` - `{"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"ConditionalExpression","source":"      if (word !== null) words.push(word);","diff":"true","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:92:ConditionalExpression#2`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:117:MethodExpression` - `` {"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"MethodExpression","source":"    let next = span.length > 1 && span.startsWith(\"'\") && !span.includes('\"') ? `\"${span.slice(1, -1)}\"` : span;","diff":"span.endsWith(\"'\")","occurrences":[1]} `` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:117:MethodExpression`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:117:StringLiteral` - `` {"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"StringLiteral","source":"    let next = span.length > 1 && span.startsWith(\"'\") && !span.includes('\"') ? `\"${span.slice(1, -1)}\"` : span;","diff":"\"\"","occurrences":[1]} `` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:117:StringLiteral`
+- **Files:** edit `tests/unit/gate-core.test.mjs`; edit `tests/unit/gate-suites-core.test.mjs`; edit `tests/unit/own-tests-core.test.mjs`; edit `tests/unit/suite-line-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/gate-core.test.mjs tests/unit/gate-suites-core.test.mjs tests/unit/own-tests-core.test.mjs tests/unit/suite-line-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/gate-suites-core.mjs:92:ConditionalExpression#2`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:117:MethodExpression`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:117:StringLiteral`
+- **Rerun waived:** 27
+- **Rerun summary:** Mutation: stryker-node-esm - 4 files, 2004 killed, 30 survived, 0 no coverage, score 98.5%
+- **Rerun log:** `reports/mutation/stryker.log`

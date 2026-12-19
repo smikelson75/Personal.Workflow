@@ -11,7 +11,6 @@ import {
   prefixOf,
   quoteArg,
   scan,
-  scopeCommand,
   segments,
   tokenize,
   touchesNested,
@@ -71,33 +70,6 @@ test('tokenize splits outside double quotes and removes the quotes', () => {
   assert.deepEqual(tokenize(''), []);
 });
 
-test('scopeCommand keeps the runner prefix and its quoted option values', () => {
-  assert.equal(
-    scopeCommand('node --test --test-name-pattern="a b" "tests/**/*.mjs" extra/', ['x.test.mjs']),
-    'node --test --test-name-pattern="a b" x.test.mjs',
-  );
-});
-
-test('an option of another runner stays in the prefix even when it holds a path', () => {
-  assert.equal(scopeCommand('runner --config=./c.json tests/', ['a']), 'runner --config=./c.json a');
-});
-
-test('scopeCommand expands directories only for the node runner', () => {
-  const isDir = (path) => path === 'tests/a';
-  assert.equal(
-    scopeCommand('node.exe --test t/', ['tests/a', 'tests/b/'], { isDir }),
-    'node.exe --test "tests/a/**/*.test.mjs" "tests/b/**/*.test.mjs"',
-  );
-  assert.equal(scopeCommand('dotnet test A.sln', ['tests/a', 'tests/b/'], { isDir }), 'dotnet test tests/a tests/b/');
-  assert.equal(scopeCommand('node run.mjs --test', ['tests/b/']), 'node tests/b/');
-});
-
-test('scopeCommand puts a select option right after the runner prefix of every runner', () => {
-  assert.equal(scopeCommand('node --test t/', ['a.mjs'], { select: '--x="1"' }), 'node --test --x="1" a.mjs');
-  assert.equal(scopeCommand('dotnet test', ['a'], { select: '--filter "A|B"' }), 'dotnet test --filter "A|B" a');
-  assert.equal(scopeCommand('dotnet test', ['a'], { select: '' }), 'dotnet test a');
-});
-
 test('hasNodeRunner finds a Node test runner in any segment of a chain', () => {
   assert.equal(hasNodeRunner('npm run build && node --test a/'), true);
   assert.equal(hasNodeRunner('npx mocha "test/**/*.js"'), false);
@@ -107,10 +79,6 @@ test('quoteArg quotes only a path that needs it', () => {
   assert.equal(quoteArg('a/b.mjs'), 'a/b.mjs');
   assert.equal(quoteArg('a b'), '"a b"');
   assert.throws(() => quoteArg('a"b'), /cannot quote/);
-});
-
-test('scopeCommand drops duplicates in order and quotes paths with other characters', () => {
-  assert.equal(scopeCommand('dotnet test', ['b', 'a c', 'b', 'd\\e']), 'dotnet test b "a c" "d\\e"');
 });
 
 test('withTap removes every reporter form, including a path destination', () => {
@@ -134,33 +102,9 @@ test('an unterminated quote runs to the end of the command', () => {
   ]);
 });
 
-test('an option holding a path stays in the runner prefix', () => {
-  assert.equal(scopeCommand('node --test --import=./hook.mjs t/', ['a.mjs']), 'node --test --import=./hook.mjs a.mjs');
-});
-
 test('only node programs are treated as the node runner', () => {
   assert.equal(withTap('mytool --test a.mjs'), 'mytool --test a.mjs');
   assert.equal(withTap(''), '');
-});
-
-test('scopeCommand single-quotes a path holding $ or a backtick and keeps others bare or double-quoted', () => {
-  assert.equal(scopeCommand('dotnet test', ['a$b.mjs']), "dotnet test 'a$b.mjs'");
-  assert.equal(scopeCommand('dotnet test', ['a`b.mjs']), "dotnet test 'a`b.mjs'");
-  assert.equal(scopeCommand('dotnet test', ['a.mjs']), 'dotnet test a.mjs');
-  assert.equal(scopeCommand('dotnet test', ['a b.mjs']), 'dotnet test "a b.mjs"');
-});
-
-test('scopeCommand throws for a path no quote protects in both shells', () => {
-  const message = (path) => `cannot quote ${path} for both POSIX sh and PowerShell`;
-  assert.throws(() => scopeCommand('dotnet test', ['a"b']), { message: message('a"b') });
-  assert.throws(() => scopeCommand('dotnet test', ["it's-$id"]), { message: message("it's-$id") });
-  assert.throws(() => scopeCommand('dotnet test', ["it's`x"]), { message: message("it's`x") });
-  assert.equal(scopeCommand('dotnet test', ["it's.mjs"]), `dotnet test "it's.mjs"`);
-  assert.equal(scopeCommand('dotnet test', ['a$b.mjs', "it's"]), `dotnet test 'a$b.mjs' "it's"`);
-});
-
-test('scopeCommand ignores extra trailing slashes on a directory', () => {
-  assert.equal(scopeCommand('node --test', ['tests/b//']), 'node --test "tests/b/**/*.test.mjs"');
 });
 
 test('withTap never splits on && inside a closed or unterminated quote', () => {
@@ -176,16 +120,8 @@ test('withTap keeps the argument that follows a reporter written with =', () => 
 test('a spaced Node option value stays in the runner prefix', () => {
   for (const option of ['--import', '--require', '-r', '--loader', '--experimental-loader', '--env-file']) {
     assert.equal(
-      scopeCommand(`node ${option} ./x.mjs --test t/`, ['a.mjs']),
-      `node ${option} ./x.mjs --test a.mjs`,
-    );
-    assert.equal(
       withTap(`node ${option} "a b.mjs" --test t/`),
       `node ${option} "a b.mjs" --test --test-reporter=tap t/`,
-    );
-    assert.equal(
-      scopeCommand(`node --test ${option} "a b.mjs" t/`, ['a.mjs']),
-      `node --test ${option} "a b.mjs" a.mjs`,
     );
   }
 });
@@ -204,38 +140,19 @@ for (const option of [
 ]) {
   test(`a spaced ${option} value stays in the runner prefix before and after --test`, () => {
     assert.equal(
-      scopeCommand(`node ${option} "R1-0[1-2]" --test t/`, ['a.mjs']),
-      `node ${option} "R1-0[1-2]" --test a.mjs`,
-    );
-    assert.equal(
       withTap(`node --test ${option} "a b" t/`),
       `node --test --test-reporter=tap ${option} "a b" t/`,
-    );
-    assert.equal(
-      scopeCommand(`node --test ${option} "a b" t/`, ['a.mjs']),
-      `node --test ${option} "a b" a.mjs`,
     );
   });
 }
 
-test('a Node option value is not kept for another runner', () => {
-  assert.equal(scopeCommand('runner -r tests/', ['a']), 'runner -r a');
-  assert.equal(scopeCommand('runner --config ./c.json --test t/', ['a']), 'runner --config a');
-});
-
 test('before --test a path after any option written without = is that option value', () => {
   for (const option of ['--unlisted-option', '-C']) {
-    assert.equal(scopeCommand(`node ${option} ./x.json --test t/`, ['a.mjs']), `node ${option} ./x.json --test a.mjs`);
     assert.equal(
       withTap(`node ${option} "a b" --test t/`),
       `node ${option} "a b" --test --test-reporter=tap t/`,
     );
   }
-});
-
-test('a path is not an option value after an = option, or after an unlisted option that follows --test', () => {
-  assert.equal(scopeCommand('node --x=1 run.mjs --test', ['a.mjs']), 'node --x=1 a.mjs');
-  assert.equal(scopeCommand('node --test --unlisted-option t/', ['a.mjs']), 'node --test --unlisted-option a.mjs');
 });
 
 test('a script before --test is not a Node runner', () => {
@@ -246,24 +163,6 @@ test('a script before --test is not a Node runner', () => {
 test('a quoted "--test" after -- is a script name, not a --test flag of the runner', () => {
   const command = 'node -- "--test" run.mjs';
   assert.equal(withTap(command), command);
-});
-
-test('without --test only a listed option keeps its value in the prefix', () => {
-  assert.equal(scopeCommand('node --no-warnings run.mjs', ['a.mjs']), 'node --no-warnings a.mjs');
-});
-
-test('scopeCommand scopes the last node runner of a chain and drops the other runners', () => {
-  assert.equal(
-    scopeCommand('node --test a/ && npm  run build && node --test b/ && echo "x && y"', ['c.mjs'], { select: '--only' }),
-    'npm  run build && node --test --only c.mjs && echo "x && y"',
-  );
-});
-
-test('scopeCommand scopes the last segment of a chain without a node runner', () => {
-  assert.equal(
-    scopeCommand('tool build A.sln && tool test A.sln', ['b/'], { review: true }),
-    'tool build A.sln && tool test b/',
-  );
 });
 
 test('cardDoneWhen returns undefined, null, or the Done when text of the Card', () => {
@@ -425,7 +324,6 @@ test('a token after -- is the script, so a --test after -- is not the runner fla
 
 test('a path after a flag written without a value is the script, not the flag value', () => {
   assert.equal(withTap('node --no-unlisted-flag run.mjs --test'), 'node --no-unlisted-flag run.mjs --test');
-  assert.equal(scopeCommand('node --no-unlisted-flag run.mjs --test', ['a.mjs']), 'node --no-unlisted-flag a.mjs');
 });
 
 test('each listed Node flag that takes no value makes the next path the script', () => {
@@ -471,4 +369,65 @@ test('segments, scan, prefixOf, and isNodeRunner read one segment of a suite', (
   assert.deepEqual(prefixOf(tokens).map((token) => token.raw), ['node', '--test']);
   assert.equal(isNodeRunner(tokens), true);
   assert.equal(isNodeRunner(scan(first)), false);
+});
+
+test('prefixOf keeps the value of each Node option that takes a value in the prefix', () => {
+  const options = [
+    '--import', '--require', '-r', '--loader', '--experimental-loader', '--env-file', '--test-name-pattern',
+    '--test-skip-pattern', '--test-shard', '--test-coverage-include', '--test-coverage-exclude', '--env-file-if-exists',
+    '--test-global-setup', '--experimental-config-file', '--watch-path', '--localstorage-file',
+  ];
+  for (const option of options) {
+    const tokens = tokenize(`node --test ${option} ./value.mjs tests/a.test.mjs`);
+    assert.deepEqual(prefixOf(tokens).map((token) => token.text), ['node', '--test', option, './value.mjs'], option);
+  }
+});
+
+test('prefixOf for a Node program never ends the prefix at an option, even a quoted one', () => {
+  const tokens = tokenize('node "--import=./x.mjs" --test tests/a.test.mjs');
+  assert.deepEqual(prefixOf(tokens).map((token) => token.text), ['node', '--import=./x.mjs', '--test']);
+  assert.equal(isNodeRunner(tokens), true);
+});
+
+test('prefixOf for another program ends at the first path-like word, never at an option or a plain word', () => {
+  const tokens = tokenize('npm --reporter=a.b test run tests/a.test.mjs');
+  assert.deepEqual(prefixOf(tokens).map((token) => token.text), ['npm', '--reporter=a.b', 'test', 'run']);
+});
+
+test('isNodeRunner takes node.exe and a full path to it as the Node program', () => {
+  assert.equal(isNodeRunner(scan('node.exe --test tests/a.test.mjs')), true);
+  assert.equal(isNodeRunner(scan('C:\\tools\\node.exe --test tests/a.test.mjs')), true);
+  assert.equal(isNodeRunner(scan('nodex --test tests/a.test.mjs')), false);
+});
+
+test('quoteArg uses single quotes for a path with a dollar sign or backtick, and double quotes for other paths', () => {
+  assert.equal(quoteArg('a$b'), "'a$b'");
+  assert.equal(quoteArg('a`b c'), "'a`b c'");
+  assert.equal(quoteArg('a b'), '"a b"');
+  assert.equal(quoteArg("it's"), '"it\'s"');
+});
+
+test('quoteArg throws for a double quote, and for a single quote together with a dollar sign or backtick', () => {
+  assert.throws(() => quoteArg('a"b'), { message: 'cannot quote a"b for both POSIX sh and PowerShell' });
+  assert.throws(() => quoteArg("a'$b"), { message: "cannot quote a'$b for both POSIX sh and PowerShell" });
+  assert.throws(() => quoteArg("a'`b"), /cannot quote/);
+});
+
+test('prefixOf for another program ends at a path-like value of a Node option, and keeps a plain word after --', () => {
+  const valued = tokenize('jest --require ./setup.js tests/a.test.js');
+  assert.deepEqual(prefixOf(valued).map((token) => token.text), ['jest', '--require']);
+  const plainAfter = tokenize('runner run -- plain tests/a.test.js');
+  assert.deepEqual(prefixOf(plainAfter).map((token) => token.text), ['runner', 'run', '--', 'plain']);
+});
+
+test('scan keeps a paired single-quoted span whole and reads an unpaired quote as a character', () => {
+  assert.deepEqual(scan("node --test --test-name-pattern='sum  adds' a.mjs").map((token) => token.raw), [
+    'node', '--test', "--test-name-pattern='sum  adds'", 'a.mjs',
+  ]);
+  assert.deepEqual(scan("it's a.mjs").map((token) => token.raw), ["it's", 'a.mjs']);
+});
+
+test('materialize leaves a command with no placeholder as written when no IDs are excluded', () => {
+  assert.deepEqual(materialize('`tool  run   a.mjs`', null), ['tool  run   a.mjs']);
+  assert.deepEqual(materialize('`tool  run   a.mjs`', null, '--grep "<regex>"'), ['tool  run   a.mjs']);
 });

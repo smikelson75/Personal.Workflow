@@ -24,6 +24,28 @@
     },
     {
       "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "ArrowFunction",
+      "source": "export function traceReport({ ids, files, known, isForeign = () => false }) {",
+      "diff": "() => undefined",
+      "occurrences": [
+        1
+      ],
+      "reason": "isForeign is used only as !isForeign(...), so () => undefined and () => false behave the same",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "      if (word !== null) words.push(word);",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "the mutant differs only when shellWords sees whitespace while word is null, which needs leading or doubled whitespace outside quotes; every caller passes withTap output or pathWords text, both rejoined from scan tokens with single spaces",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
       "mutator": "ConditionalExpression",
       "source": "  const sorted = [...others].sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));",
       "diff": "false",
@@ -91,13 +113,13 @@
     {
       "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
       "mutator": "MethodExpression",
-      "source": "    for (const owner of new Set(found.map((slot) => slot.owner).filter(Boolean))) {",
-      "diff": "found.map(slot => slot.owner)",
+      "source": "    let next = span.length > 1 && span.startsWith(\"'\") && !span.includes('\"') ? `\"${span.slice(1, -1)}\"` : span;",
+      "diff": "span.endsWith(\"'\")",
       "occurrences": [
         1
       ],
-      "reason": "the extra `null` or `undefined` map keys are never read, because the result looks up only the real string slugs, and the extra loop passes have no other effect.",
-      "approvedBy": "developer"
+      "reason": "length > 1 with no double quote leaves only the paired single-quoted span, which both starts and ends with a single quote, so startsWith and endsWith agree on every input",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
@@ -122,15 +144,180 @@
       "approvedBy": "developer"
     },
     {
-      "file": ".github/skills/pull-work/scripts/own-tests-core.mjs",
-      "mutator": "ArrayDeclaration",
-      "source": "  const prefix = scopeCommand(kept.join(' '), []).match(WORDS) ?? [];",
-      "diff": "[\"Stryker was here\"]",
+      "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "    let next = span.length > 1 && span.startsWith(\"'\") && !span.includes('\"') ? `\"${span.slice(1, -1)}\"` : span;",
+      "diff": "\"\"",
       "occurrences": [
         1
       ],
-      "reason": "scopeCommand keeps token 0 of a non-empty segment, so match returns null only when kept is empty, and slicing an empty array at 0 or 1 is empty either way",
+      "reason": "under the same guard the span is always a paired single-quoted span, so startsWith of the empty string and startsWith of a single quote are both true on every input",
       "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "BooleanLiteral",
+      "source": "function joined(list, index, node, { skipPaths = false } = {}) {",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "joined runs without options only from readSuite, where the word already failed isTestPath, so it is not path-shaped, or node is true; skipPaths never changes the result",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "      if (!isOption(before) || before.dq.includes('=') || !NODE_VALUE_OPTIONS.has(before.dq) || isOption(list[index])) continue;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "the surviving mutant replaces (!isOption(before) || before.dq.includes('=')) with false, and !NODE_VALUE_OPTIONS.has(before.dq) already covers both, since set members all start with '-' and none contain '='",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "      return failure(`${before.raw} value written without =`, fixed === null ? null : rebuild(fixed));",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "fixed is never null at that call; before is an option without = and is in the set, and node is true",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  const span = (index) => (index === -1 ? null : (/`([^`]+)`/.exec(lines[index])?.[1] ?? null));",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "at index -1, lines[-1] is undefined, exec runs on \"undefined\" with no backtick match, and ?.[1] ?? null still gives null",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (index < 1 || !isOption(before) || before.dq.includes('=')) return null;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "the index < 1 operand is never true, because every joined call has index at least 1 (a non-blank step gives a non-empty word list, and programEnd and the loops start at 1 or later)",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "const startsWithStarter = (list) => list.length > 0 && STEP_STARTERS.includes(list[0].text);",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "list.length > 0 is always true for a step that passed brokenStep",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  const late = list.findIndex((word, index) => index > at && isOption(word));",
+      "diff": "index >= at",
+      "occurrences": [
+        1
+      ],
+      "reason": "list[at] is a test path, and isTestPath requires a non-option, so index at never matches isOption and >= and > agree",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  if (index < 1 || !isOption(before) || before.dq.includes('=')) return null;",
+      "diff": "index <= 1",
+      "occurrences": [
+        1
+      ],
+      "reason": "at index 1 joined is reached only when the word before is an option, which needs a non-node program, and then the word there is path-shaped, so skipPaths gives null either way; for a node program list[0] is not an option, so it is null either way",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "const startsWithStarter = (list) => list.length > 0 && STEP_STARTERS.includes(list[0].text);",
+      "diff": "list.length >= 0",
+      "occurrences": [
+        1
+      ],
+      "reason": "list.length >= 0 is true for any list, and list.length > 0 is always true for a step that passed brokenStep",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "LogicalOperator",
+      "source": "      if (!isOption(before) || before.dq.includes('=') || !NODE_VALUE_OPTIONS.has(before.dq) || isOption(list[index])) continue;",
+      "diff": "!isOption(before) && before.dq.includes('=')",
+      "occurrences": [
+        1
+      ],
+      "reason": "whenever A or B is true, before is not in NODE_VALUE_OPTIONS, so C is also true and the result is the same",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "ObjectLiteral",
+      "source": "  const read = readRun(run, { exists });",
+      "diff": "{}",
+      "occurrences": [
+        1
+      ],
+      "reason": "readRun ignores exists (void exists), so {} behaves the same",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "ObjectLiteral",
+      "source": "  const split = suite === null || suite === undefined ? { ok: false } : readSuite(suite, { exists });",
+      "diff": "{}",
+      "occurrences": [
+        1
+      ],
+      "reason": "the { ok: false } to {} mutant leaves split.ok undefined, which is falsy, so the branch and result are the same",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "OptionalChaining",
+      "source": "const isNodeProgram = (word) => ['node', 'node.exe'].includes(word?.text.split(/[/\\\\]/).pop());",
+      "diff": "word.text",
+      "occurrences": [
+        1
+      ],
+      "reason": "isNodeProgram never receives an undefined word; a step that passes brokenStep always has a token, because trim() and \\s cover the same whitespace set",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  const marker = suiteAt === -1 ? undefined : /^ {4}- deferral: off - (.+?)\\s*$/.exec(lines[suiteAt + 1] ?? '');",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the ?? '' fallback only applies when no line follows the suite line, and exec on '' and on 'Stryker was here!' both fail to match, so the marker is null either way",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  return step.trim() === '' || BREAKERS.test(step.replace(OUTSIDE_QUOTES, ''));",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the replacement text for removed double-quoted spans only feeds a single-character BREAKERS test, and neither '' nor the mutant text holds a breaker character",
+      "approvedBy": "developer"
     }
   ]
 }

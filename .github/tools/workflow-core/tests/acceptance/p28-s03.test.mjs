@@ -290,7 +290,7 @@ test('[R152-08] mutation-round open writes a Done when with the TAP reporter add
 
 test('[R150-09] mutation-round open builds Done when from only the backticked command of the Gate suite line', () => {
   const line = openWithSuiteLine('  - suite: `npm test`, excluding `Known failures`');
-  assert.equal(line, '- **Done when:** `npm test tests/unit/total.test.mjs` exits 0');
+  assert.equal(line, '- **Done when:** `node --test --test-reporter=tap tests/unit/total.test.mjs` exits 0');
 });
 
 test('[R150-18] mutation-round open expands a unit-suite directory in Done when to its test glob', () => {

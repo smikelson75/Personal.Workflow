@@ -1,31 +1,35 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  deferralNote,
   deferredDue,
   deferredReport,
   emptyState,
   gateSettings,
   latestCompleted,
+  partCommand,
   passMode,
   readState,
   readPassFile,
   readTap,
   report,
   reverifyLines,
-  segmentCommand,
   splitSuite,
   tracedNames,
   traceIds,
   traceReport,
 } from '../../.github/skills/pull-work/scripts/gate-suites-core.mjs';
+import { readSuite } from '../../.github/skills/pull-work/scripts/suite-line-core.mjs';
 
 const others = [
   { slug: 'zeta', oracles: ['tests/shared', 'tests/zeta'] },
   { slug: 'beta', oracles: ['tests/shared/', './tests/beta'] },
 ];
-const split = (suite, options = {}) => splitSuite(suite, { active: ['tests/own'], others, ...options });
-const texts = (segment) => segment.tokens.map((token) => token.text);
-const options = { known: [], excludeSpan: null, nodeSuite: true };
+const read = (suite) => readSuite(suite, { exists: () => false });
+const split = (suite, options = {}) =>
+  splitSuite(read(suite), { suite, active: ['tests/own'], others, ...options });
+const options = { known: [], excludeSpan: null };
+const direct = (text) => ({ steps: [text], runnerAt: 0, direct: true });
 
 test('gateSettings reads the suite, the exclude span, and only later-owned header Known Failures', () => {
   const phaseText = [
@@ -50,22 +54,54 @@ test('gateSettings reads the suite, the exclude span, and only later-owned heade
   assert.deepEqual(gateSettings('# P04', 'P04'), { suite: null, excludeSpan: null, known: [] });
 });
 
-test('splitSuite gives each sibling its paths and keeps the rest in the own part', () => {
-  const { own, siblings } = split(
-    'npm run lint && node --test "tests/zeta/*.mjs" "tests/own/*.mjs" tests/other/a.mjs tests/beta && node --test tests/beta/b.mjs',
+test('splitSuite gives each sibling its paths in a command of its own and keeps the rest in the own part', () => {
+  const { whole, own, siblings } = split(
+    'npm run lint && node --test "tests/zeta/*.mjs" "tests/own/*.mjs" tests/other/a.mjs tests/beta && npm run after',
   );
-  assert.deepEqual(own.map(texts), [
-    ['npm', 'run', 'lint'],
-    ['node', '--test', 'tests/own/*.mjs', 'tests/other/a.mjs'],
-  ]);
+  assert.equal(whole, false);
+  assert.equal(own.text, 'npm run lint && node --test "tests/own/*.mjs" tests/other/a.mjs && npm run after');
   assert.deepEqual(
-    siblings.map((part) => [part.slug, part.segments.map(texts)]),
+    siblings.map(({ slug, part }) => [slug, part.text]),
     [
-      ['beta', [['node', '--test', 'tests/beta'], ['node', '--test', 'tests/beta/b.mjs']]],
-      ['zeta', [['node', '--test', 'tests/zeta/*.mjs']]],
+      ['beta', 'npm run lint && node --test tests/beta && npm run after'],
+      ['zeta', 'npm run lint && node --test "tests/zeta/*.mjs" && npm run after'],
     ],
   );
 });
+
+test('splitSuite leaves out a part with no path, and gives a whole line as written when it is marked or refused', () => {
+  const only = split('node --test tests/beta/b.mjs');
+  assert.equal(only.own, null);
+  assert.deepEqual(only.siblings.map((part) => part.slug), ['beta']);
+  const marked = split('node --test tests/beta/b.mjs tests/own/a.mjs', { marked: true });
+  assert.deepEqual(marked.siblings, []);
+  assert.equal(marked.whole, true);
+  assert.equal(marked.own.text, 'node --test tests/beta/b.mjs tests/own/a.mjs');
+  const refused = split('npm test');
+  assert.equal(refused.whole, true);
+  assert.deepEqual([refused.own.text, refused.siblings], ['npm test', []]);
+  assert.deepEqual(partCommand(refused.own, options), { shell: 'npm test' });
+  assert.equal(split('node --test --test-reporter dot tests/beta/b.mjs').own.direct, true);
+  assert.equal(split('node --test tests/own/a.mjs | cat').own.direct, false);
+  assert.equal(split('cd tools && node --test a.test.mjs').own.direct, false);
+});
+
+test('deferralNote names the reason only for an unmarked refused line with an Oracle entry of another Plan', () => {
+  const refused = read('npm test');
+  const input = { marked: false, active: ['tests/own'], others };
+  assert.equal(deferralNote(refused, input), 'Sibling deferral off: no test path or glob');
+  assert.equal(deferralNote(refused, { ...input, marked: true }), null);
+  assert.equal(deferralNote(read('node --test tests/own/a.mjs'), input), null);
+  assert.equal(deferralNote(refused, { ...input, others: [] }), null);
+  assert.equal(deferralNote(refused, { ...input, others: [{ slug: 'beta', oracles: [] }] }), null);
+  assert.equal(deferralNote(refused, { ...input, others: [{ slug: 'beta', oracles: ['tests/own/x'] }] }), null);
+});
+
+test('report puts the note directly after the Gate suites line', () => {
+  const lines = report({ results: [], failed: false, folder: 'f', note: 'Sibling deferral off: x' });
+  assert.deepEqual(lines.slice(0, 2), ['Gate suites: full', 'Sibling deferral off: x']);
+});
+
 
 test('a path under entries of two siblings goes to the first slug, and the active Product wins over both', () => {
   assert.deepEqual(split('node --test tests/shared/a.mjs').siblings.map((part) => part.slug), ['beta']);
@@ -75,47 +111,47 @@ test('a path under entries of two siblings goes to the first slug, and the activ
 test('a glob above an Oracle entry is split by file when it holds a sibling file', () => {
   const expand = () => ['tests/beta/b.mjs', 'tests/own/a.mjs'];
   const { own, siblings } = split('node --test "tests/**/*.mjs"', { expand });
-  assert.deepEqual(own.map(texts), [['node', '--test', 'tests/own/a.mjs']]);
-  assert.deepEqual(siblings[0].segments.map(texts), [['node', '--test', 'tests/beta/b.mjs']]);
+  assert.equal(own.text, 'node --test tests/own/a.mjs');
+  assert.equal(siblings[0].part.text, 'node --test tests/beta/b.mjs');
 });
 
 test('a glob above an Oracle entry stays as written without a sibling file or without expand', () => {
   for (const extra of [{ expand: () => ['tests/own/a.mjs'] }, {}]) {
     const { own, siblings } = split('node --test "tests/**/*.mjs"', extra);
-    assert.deepEqual(own.map((segment) => segment.text), ['node --test "tests/**/*.mjs"']);
+    assert.equal(own.text, 'node --test "tests/**/*.mjs"');
     assert.deepEqual(siblings, []);
   }
 });
 
-test('segmentCommand starts a Node runner from its tokens with TAP and the skip pattern', () => {
-  const [segment] = split('node --test --test-reporter=spec "tests/own/*.mjs"').own;
-  assert.deepEqual(segmentCommand(segment, { ...options, known: ['a (b)', 'c'] }), {
+test('partCommand starts a one-step Node runner from its tokens with TAP and the skip pattern', () => {
+  const { own } = split('node --test --test-reporter=spec "tests/own/*.mjs"');
+  assert.deepEqual(partCommand(own, { ...options, known: ['a (b)', 'c'] }), {
     argv: ['node', '--test', '--test-skip-pattern=^a \\(b\\)$|^c$', '--test-reporter=tap', 'tests/own/*.mjs'],
   });
 });
 
-test('segmentCommand appends the exclude span to another runner, and stops when it cannot', () => {
-  const [segment] = split('npx mocha "tests/own/*.js"').own;
+test('partCommand appends the exclude span to another runner, and stops when it cannot', () => {
+  const { own } = split('npx mocha "tests/own/*.js"');
   const known = ['a.&'];
-  assert.deepEqual(segmentCommand(segment, options), { shell: 'npx mocha "tests/own/*.js"' });
-  assert.deepEqual(segmentCommand(segment, { ...options, known, excludeSpan: '--skip "<regex>"' }), {
+  assert.deepEqual(partCommand(own, options), { shell: 'npx mocha "tests/own/*.js"' });
+  assert.deepEqual(partCommand(own, { ...options, known, excludeSpan: '--skip "<regex>"' }), {
     shell: 'npx mocha "tests/own/*.js" --skip "^a\\.&$"',
   });
   const stop = { stop: 'cannot exclude a Known Failure' };
-  assert.deepEqual(segmentCommand(segment, { ...options, known }), stop);
-  assert.deepEqual(segmentCommand(segment, { ...options, known: ['"a"'], excludeSpan: '--skip <ids>' }), stop);
+  assert.deepEqual(partCommand(own, { ...options, known }), stop);
+  assert.deepEqual(partCommand(own, { ...options, known: ['"a"'], excludeSpan: '--skip <ids>' }), stop);
 });
 
-test('segmentCommand escapes a TAP-escaped title for the Node skip pattern', () => {
-  const [segment] = split('node --test tests/own/a.mjs').own;
-  assert.deepEqual(segmentCommand(segment, { ...options, known: ['legacy \\# parse'] }).argv, [
+test('partCommand escapes a TAP-escaped title for the Node skip pattern', () => {
+  const { own } = split('node --test tests/own/a.mjs');
+  assert.deepEqual(partCommand(own, { ...options, known: ['legacy \\# parse'] }).argv, [
     'node',
     '--test',
     '--test-skip-pattern=^legacy # parse$',
     '--test-reporter=tap',
     'tests/own/a.mjs',
   ]);
-  assert.deepEqual(segmentCommand(segment, { ...options, known: ['a\\\\b'] }).argv, [
+  assert.deepEqual(partCommand(own, { ...options, known: ['a\\\\b'] }).argv, [
     'node',
     '--test',
     '--test-skip-pattern=^a\\\\b$',
@@ -124,18 +160,45 @@ test('segmentCommand escapes a TAP-escaped title for the Node skip pattern', () 
   ]);
 });
 
-test('segmentCommand stops a non-Node segment for each shell-unsafe character of an unescaped title', () => {
-  const [segment] = split('npx mocha tests/own/a.js').own;
+test('partCommand stops a shell part for each shell-unsafe character of an unescaped title', () => {
+  const { own } = split('npx mocha tests/own/a.js');
   const stop = { stop: 'cannot exclude a Known Failure' };
   for (const title of ['a"b', 'a$b', 'a`b', 'a\\\\b', 'a%b']) {
-    assert.deepEqual(segmentCommand(segment, { ...options, known: [title], excludeSpan: '--skip "<regex>"' }), stop);
+    assert.deepEqual(partCommand(own, { ...options, known: [title], excludeSpan: '--skip "<regex>"' }), stop);
   }
 });
 
-test('segmentCommand leaves a step that runs no test beside a Node runner as written', () => {
-  const [lint] = split('npm run lint && node --test').own;
-  assert.deepEqual(segmentCommand(lint, { ...options, known: ['a'] }), { shell: 'npm run lint' });
+test('partCommand puts TAP and a quoted skip pattern into each Node step of a shell part, and leaves other steps', () => {
+  const { own } = split('npm run build && node --test tests/own/*.test.mjs');
+  assert.deepEqual(partCommand(own, options), {
+    shell: 'npm run build && node --test --test-reporter=tap tests/own/*.test.mjs',
+  });
+  assert.deepEqual(partCommand(own, { ...options, known: ['old total'] }), {
+    shell: 'npm run build && node --test --test-skip-pattern="^old total$" --test-reporter=tap tests/own/*.test.mjs',
+  });
+  assert.deepEqual(partCommand(own, { ...options, known: ['a$b'] }), { stop: 'cannot exclude a Known Failure' });
 });
+
+test('partCommand puts the exclude span at the end of the runner step, or of the last step of a whole line', () => {
+  const settings = { known: ['a'], excludeSpan: '--skip <ids>' };
+  const { own } = split('npm run lint && npx mocha tests/own/a.js && npm run after');
+  assert.deepEqual(partCommand(own, settings), { shell: 'npm run lint && npx mocha tests/own/a.js --skip ^a$ && npm run after' });
+  const whole = split('npm run lint && npm test');
+  assert.deepEqual(partCommand(whole.own, settings), { shell: 'npm run lint && npm test --skip ^a$' });
+  assert.deepEqual(partCommand(whole.own, { ...settings, excludeSpan: null }), { stop: 'cannot exclude a Known Failure' });
+  assert.deepEqual(partCommand(whole.own, { ...settings, known: [] }), { shell: 'npm run lint && npm test' });
+});
+
+test('partCommand starts a whole one-step Node runner from tokens, and a part with a cd step in a shell', () => {
+  assert.deepEqual(partCommand(split('node --test --test-reporter dot tests/own/a.mjs').own, options), {
+    argv: ['node', '--test', '--test-reporter=tap', 'tests/own/a.mjs'],
+  });
+  assert.deepEqual(partCommand(split('cd tools && node --test tests/a.test.mjs').own, options), {
+    shell: 'cd tools && node --test --test-reporter=tap tests/a.test.mjs',
+  });
+  assert.deepEqual(partCommand(direct('npm test'), options), { shell: 'npm test' });
+});
+
 
 test('readTap reads results, directives, and escapes, and tells whether the text is complete', () => {
   const tap = [
@@ -332,8 +395,10 @@ test('gateSettings takes a Known Failure only from a whole entry line of the Kno
   assert.deepEqual(gateSettings(noCard, 'P04').known, ['on the last line']);
 });
 
+
 test('splitSuite matches a parent folder path and an Oracle entry with trailing slashes as written', () => {
-  const run = (suite, oracles) => splitSuite(suite, { active: [], others: [{ slug: 'beta', oracles }] });
+  const run = (suite, oracles) =>
+    splitSuite(read(suite), { suite, active: [], others: [{ slug: 'beta', oracles }] });
   assert.deepEqual(run('node --test ../config/a.mjs', ['.config']).siblings, []);
   assert.equal(run('node --test tests/beta/b.mjs', ['tests/beta//']).siblings[0].slug, 'beta');
 });
@@ -343,9 +408,9 @@ test('splitSuite orders siblings by slug from any input order, and the first slu
   for (const order of [slugs, ['gamma', 'alpha', 'beta'], ['beta', 'gamma', 'alpha']]) {
     const many = order.map((slug) => ({ slug, oracles: ['tests/shared', `tests/${slug}`] }));
     const suite = 'node --test tests/gamma tests/beta tests/alpha tests/shared';
-    const { siblings } = splitSuite(suite, { active: [], others: many });
+    const { siblings } = split(suite, { active: [], others: many });
     assert.deepEqual(siblings.map((part) => part.slug), slugs);
-    assert.ok(texts(siblings[0].segments[0]).includes('tests/shared'));
+    assert.ok(siblings[0].part.text.includes('tests/shared'));
   }
 });
 
@@ -353,91 +418,118 @@ test('a glob from the repository root is split by file', () => {
   const expand = () => ['tests/beta/b.mjs'];
   for (const glob of ['**/*.mjs', './././**/*.mjs']) {
     const { siblings } = split(`node --test "${glob}"`, { expand });
-    assert.deepEqual(siblings.map((part) => part.segments.map(texts)), [[['node', '--test', 'tests/beta/b.mjs']]]);
+    assert.deepEqual(siblings.map(({ part }) => part.text), ['node --test tests/beta/b.mjs']);
   }
 });
 
 test('a glob that lies above no Oracle entry stays as written even when its files would have an owner', () => {
   const { own, siblings } = split('node --test "lib/*.mjs"', { expand: () => ['tests/beta/b.mjs'] });
-  assert.deepEqual(own.map((segment) => segment.text), ['node --test "lib/*.mjs"']);
+  assert.equal(own.text, 'node --test "lib/*.mjs"');
   assert.deepEqual(siblings, []);
 });
 
 test('a glob in the folder of a repository-root Oracle entry is not above it and stays as written', () => {
   const suite = 'node --test "/*.mjs"';
-  const { siblings } = splitSuite(suite, {
-    active: [],
-    others: [{ slug: 'beta', oracles: ['./'] }],
-    expand: () => ['/a.mjs'],
-  });
-  assert.deepEqual(siblings.map((part) => part.segments.map((segment) => segment.text)), [[suite]]);
+  const { siblings } = split(suite, { active: [], others: [{ slug: 'beta', oracles: ['./'] }], expand: () => ['/a.mjs'] });
+  assert.deepEqual(siblings.map(({ part }) => part.text), [suite]);
 });
 
 test('a glob above only a sibling Oracle entry is split by file', () => {
-  const { siblings } = split('node --test "tests/**/*.mjs"', {
-    active: ['spec/own'],
-    expand: () => ['tests/beta/b.mjs'],
-  });
+  const { siblings } = split('node --test "tests/**/*.mjs"', { active: ['spec/own'], expand: () => ['tests/beta/b.mjs'] });
   assert.deepEqual(siblings.map((part) => part.slug), ['beta']);
 });
 
-test('a flag that holds a glob is kept as written and never split into files', () => {
-  const { own, siblings } = split('npx mocha tests/own/a.js --ignore=**/x', { expand: () => ['tests/beta/b.js'] });
-  assert.deepEqual(own.map((segment) => segment.text), ['npx mocha tests/own/a.js --ignore=**/x']);
+test('a line with a flag after its paths is refused, so it is kept whole and never split into files', () => {
+  const suite = 'npx mocha tests/own/a.js --ignore=**/x';
+  const { own, siblings } = split(suite, { expand: () => ['tests/beta/b.js'] });
+  assert.equal(own.text, suite);
   assert.deepEqual(siblings, []);
 });
 
-test('a segment keeps its text only when all of it runs in one part', () => {
-  const whole = split('node  --test tests/beta/b.mjs');
-  assert.equal(whole.siblings[0].segments[0].text, 'node  --test tests/beta/b.mjs');
-
-  const mixed = split('node --test tests/own/a.mjs tests/beta/b.mjs tests/zeta/c.mjs');
-  assert.equal(mixed.own[0].text, null);
-  assert.deepEqual(segmentCommand(mixed.own[0], options), {
+test('a part keeps the runner text of the line, and several paths of one owner stay together', () => {
+  const mixed = split('node  --test tests/own/a.mjs tests/beta/b.mjs tests/zeta/c.mjs');
+  assert.deepEqual(partCommand(mixed.own, options), {
     argv: ['node', '--test', '--test-reporter=tap', 'tests/own/a.mjs'],
   });
-  assert.deepEqual(mixed.siblings.map((part) => part.segments[0].text), [null, null]);
+  assert.deepEqual(mixed.siblings.map((part) => part.part.text), ['node --test tests/beta/b.mjs', 'node --test tests/zeta/c.mjs']);
 });
 
 test('a sibling glob expanded to files starts those files, quoted where needed', () => {
   const expand = () => ['tests/beta/b c.mjs', 'tests/beta/d e.mjs'];
-  const [node] = split('node --test "tests/**/*.mjs"', { expand }).siblings[0].segments;
-  assert.equal(node.text, null);
-  assert.deepEqual(segmentCommand(node, options), {
+  const [node] = split('node --test "tests/**/*.mjs"', { expand }).siblings;
+  assert.deepEqual(partCommand(node.part, options), {
     argv: ['node', '--test', '--test-reporter=tap', 'tests/beta/b c.mjs', 'tests/beta/d e.mjs'],
   });
-  const [other] = split('npx mocha "tests/**/*.mjs"', { expand }).siblings[0].segments;
-  assert.equal(other.text, null);
-  assert.deepEqual(segmentCommand(other, options), {
-    shell: 'npx mocha "tests/beta/b c.mjs" "tests/beta/d e.mjs"',
-  });
+  const [other] = split('npx mocha "tests/**/*.mjs"', { expand }).siblings;
+  assert.equal(other.part.text, 'npx mocha "tests/beta/b c.mjs" "tests/beta/d e.mjs"');
 });
 
-test('segmentCommand excludes Known Failures from a segment with test paths, or the last one without a Node runner', () => {
-  const settings = { known: ['a'], excludeSpan: '--skip <ids>', nodeSuite: false };
-  const [first, last] = split('npm run lint && npm test').own;
-  assert.deepEqual(segmentCommand(first, settings), { shell: 'npm run lint' });
-  assert.deepEqual(segmentCommand(last, settings), { shell: 'npm test --skip ^a$' });
-  assert.deepEqual(segmentCommand(last, { ...settings, nodeSuite: true }), { shell: 'npm test' });
-  const [sibling] = split('npx mocha tests/beta/b.js').siblings[0].segments;
-  assert.deepEqual(segmentCommand(sibling, { ...settings, nodeSuite: true }), {
-    shell: 'npx mocha tests/beta/b.js --skip ^a$',
-  });
-});
-
-test('segmentCommand stops when any one Known Failure holds a double quote', () => {
-  const [segment] = split('npx mocha tests/own/a.js').own;
-  assert.deepEqual(segmentCommand(segment, { ...options, known: ['a', '"b"'], excludeSpan: '--skip <ids>' }), {
+test('partCommand stops when any one Known Failure holds a double quote', () => {
+  const { own } = split('npx mocha tests/own/a.js');
+  assert.deepEqual(partCommand(own, { ...options, known: ['a', '"b"'], excludeSpan: '--skip <ids>' }), {
     stop: 'cannot exclude a Known Failure',
   });
 });
 
-test('segmentCommand adds no skip pattern to a Node runner without Known Failures', () => {
-  const [segment] = split('node --test tests/own/a.mjs').own;
-  assert.deepEqual(segmentCommand(segment, options), {
+test('a one-step Node part reads single and double quoted spans into its argv, with a lone quote left literal', () => {
+  const quoted = split("node --test --test-name-pattern='a b' --import=\"./x y.mjs\" 'tests/own/*.mjs' tests/own/it's.mjs");
+  assert.deepEqual(partCommand(quoted.own, options).argv, [
+    'node',
+    '--test',
+    '--test-reporter=tap',
+    '--test-name-pattern=a b',
+    '--import=./x y.mjs',
+    'tests/own/*.mjs',
+    "tests/own/it's.mjs",
+  ]);
+  const whole = partCommand(split('node --test "it\'s" \'a"b\'').own, options);
+  assert.deepEqual(whole.argv.slice(-2), ["it's", 'a"b']);
+});
+
+test('an expanded name with a quote and a dollar sign reaches the argv as it is', () => {
+  const expand = () => ["tests/beta/a'$b.mjs", 'tests/beta/c d.mjs'];
+  const [beta] = split('node --test "tests/**/*.mjs"', { expand }).siblings;
+  assert.deepEqual(partCommand(beta.part, options).argv, [
+    'node',
+    '--test',
+    '--test-reporter=tap',
+    "tests/beta/a'$b.mjs",
+    'tests/beta/c d.mjs',
+  ]);
+  assert.throws(() => split('npx mocha "tests/**/*.mjs"', { expand }), /cannot quote/);
+});
+
+test('a one-step part of another runner keeps single quotes for POSIX sh and double quotes for cmd.exe', () => {
+  const { own } = split("npx mocha --grep='ab' 'tests/own/*.js'");
+  assert.deepEqual(partCommand(own, options), { shell: "npx mocha --grep='ab' 'tests/own/*.js'" });
+  assert.deepEqual(partCommand(own, { ...options, cmd: true }), { shell: 'npx mocha --grep="ab" "tests/own/*.js"' });
+  const known = { known: ['a'], excludeSpan: "--skip '<ids>'" };
+  assert.deepEqual(partCommand(own, { ...known, cmd: true }), {
+    shell: `npx mocha --grep="ab" "tests/own/*.js" --skip '^a$'`,
+  });
+});
+
+test('cmd.exe gets double quotes in a Node step and the runner step of a split part, and no other step', () => {
+  const { own } = split("npm run build 'x' && node --test --test-name-pattern='s' 'tests/own/*.mjs'");
+  assert.deepEqual(partCommand(own, { ...options, cmd: true }), {
+    shell: `npm run build 'x' && node --test --test-reporter=tap --test-name-pattern="s" "tests/own/*.mjs"`,
+  });
+  assert.deepEqual(partCommand(own, options), {
+    shell: "npm run build 'x' && node --test --test-reporter=tap --test-name-pattern='s' 'tests/own/*.mjs'",
+  });
+  const whole = split("npm test 'x'", { marked: true });
+  assert.deepEqual(partCommand(whole.own, { ...options, cmd: true }), { shell: "npm test 'x'" });
+  const mixed = split(`npx mocha 'a' "it's" && echo 'b'`, { marked: true });
+  assert.deepEqual(partCommand(mixed.own, { ...options, cmd: true }), { shell: `npx mocha 'a' "it's" && echo 'b'` });
+});
+
+test('partCommand adds no skip pattern to a Node runner without Known Failures', () => {
+  const { own } = split('node --test tests/own/a.mjs');
+  assert.deepEqual(partCommand(own, options), {
     argv: ['node', '--test', '--test-reporter=tap', 'tests/own/a.mjs'],
   });
 });
+
 
 test('readTap drops the number and dash of a result however they are spaced', () => {
   const { results } = readTap('ok  7 - a\nok 12 - b\nok 13  - c\nok 1 - d\re\r');
@@ -562,4 +654,141 @@ test('tracedNames keeps only the own files after a reduced pass, and every name 
 test('deferredReport separates the failing Products', () => {
   const lines = deferredReport({ slugs: ['a', 'b'], failed: ['a', 'b'], results: [], fixCommits: [], folder: 'f' });
   assert.equal(lines[0], 'Deferred suites: fail - a, b');
+});
+
+test('traceReport covers no ID from a passing own result that isForeign names, and still lists its failures', () => {
+  const pass = (title) => ({ title, passed: true, failed: false, top: true });
+  const fail = (title) => ({ title, passed: false, failed: true, top: true });
+  const isForeign = (title) => title === '[R3-04] shared';
+  const files = [{ own: true, results: [pass('[R3-01] own'), pass('[R3-04] shared'), fail('[R3-04] shared')] }];
+  assert.deepEqual(traceReport({ ids: ['R3-01', 'R3-04'], files, known: [], isForeign }), {
+    code: 1,
+    lines: ['unlisted failing test: [R3-04] shared', 'no passing test for: R3-04'],
+  });
+  assert.deepEqual(traceReport({ ids: ['R3-04'], files: [{ own: true, results: [pass('[R3-04] own')] }], known: [], isForeign }), {
+    code: 0,
+    lines: ['Traceability: pass - 1 IDs'],
+  });
+});
+
+test('a part is direct only when it is the one step of the line', () => {
+  const lone = split('node --test tests/own/a.mjs tests/beta/b.mjs');
+  assert.equal(lone.own.direct, true);
+  assert.equal(lone.siblings[0].part.direct, true);
+  const around = split('npm run lint && node --test tests/own/a.mjs tests/beta/b.mjs');
+  assert.equal(around.own.direct, false);
+  assert.equal(around.siblings[0].part.direct, false);
+});
+
+test('a whole one-step Node line reads a single-quoted span with spaces as one word, and each gap once', () => {
+  const { own } = split("node --test  --test-name-pattern='a b'   tests/own/c.mjs  'tests/own/d e.mjs'", { marked: true });
+  assert.deepEqual(partCommand(own, options).argv, [
+    'node',
+    '--test',
+    '--test-reporter=tap',
+    '--test-name-pattern=a b',
+    'tests/own/c.mjs',
+    'tests/own/d e.mjs',
+  ]);
+});
+
+test('a split Node part still starts the file written after an empty quoted word', () => {
+  const { own } = split('node --test "" tests/own/a.mjs');
+  const argv = partCommand(own, options).argv;
+  assert.deepEqual(argv.slice(0, 3), ['node', '--test', '--test-reporter=tap']);
+  assert.equal(argv.at(-1), 'tests/own/a.mjs');
+  assert.equal(argv.slice(3).some((word) => word.includes('"')), false);
+});
+
+test('a whole one-step Node line reads a single-quoted span that holds a double quote and spaces as one word', () => {
+  const { own } = split("node --test 'a \"b  c'  d", { marked: true });
+  assert.deepEqual(partCommand(own, options).argv, ['node', '--test', '--test-reporter=tap', 'a \"b  c', 'd']);
+});
+
+test('a whole one-step Node line with an unclosed double quote is still read, and the words before it reach the runner', () => {
+  const { own } = split('node --test --test-name-pattern=x "tests/own/a b', { marked: true });
+  assert.deepEqual(partCommand(own, options).argv.slice(0, 4), ['node', '--test', '--test-reporter=tap', '--test-name-pattern=x']);
+});
+
+test('a marked Node line whose last file name follows an unclosed double quote still starts that file name whole', () => {
+  const { own } = split('node --test "tests/own/a.mjs', { marked: true });
+  assert.ok(partCommand(own, options).argv.includes('tests/own/a.mjs'));
+});
+
+test('cmd.exe writes a single-quoted word as a double-quoted one and keeps single quotes inside double quotes', () => {
+  const mocha = (suite) => partCommand(split(suite).own, { ...options, cmd: true });
+  assert.deepEqual(mocha(`npx mocha --grep='ab' "tests/own/*.js"`), { shell: 'npx mocha --grep="ab" "tests/own/*.js"' });
+  assert.deepEqual(mocha(`npx mocha --grep="a 'b' c" "tests/own/*.js"`), { shell: `npx mocha --grep="a 'b' c" "tests/own/*.js"` });
+  assert.equal(mocha(`npx mocha --grep="x"'ab' "tests/own/*.js"`).shell, 'npx mocha --grep="xab" "tests/own/*.js"');
+});
+
+test('cmd.exe changes only the runner step of a split part with other steps around it', () => {
+  const { own } = split("npm run build --mode='x' && npx mocha 'tests/own/*.js' && echo --note='z'");
+  assert.deepEqual(partCommand(own, { ...options, cmd: true }), {
+    shell: `npm run build --mode='x' && npx mocha "tests/own/*.js" && echo --note='z'`,
+  });
+});
+
+test('a name that no quoting fits reaches the argv of a Node part as it is', () => {
+  const expand = () => ["tests/beta/a'$b.mjs", 'tests/beta/c d.mjs', 'tests/beta/e"f.mjs'];
+  const [beta] = split('node --test "tests/**/*.mjs"', { expand }).siblings;
+  assert.deepEqual(partCommand(beta.part, options).argv, [
+    'node',
+    '--test',
+    '--test-reporter=tap',
+    "tests/beta/a'$b.mjs",
+    'tests/beta/c d.mjs',
+    'tests/beta/e"f.mjs',
+  ]);
+});
+
+test('a part keeps the order of written paths and expanded names, and a part with a step after it is not direct', () => {
+  const expand = () => ['tests/beta/a"b.mjs', 'tests/beta/c d.mjs'];
+  const [beta] = split('node --test tests/beta/x.mjs "tests/**/*.mjs" tests/beta/y.mjs', { expand }).siblings;
+  assert.deepEqual(partCommand(beta.part, options).argv, [
+    'node',
+    '--test',
+    '--test-reporter=tap',
+    'tests/beta/x.mjs',
+    'tests/beta/a"b.mjs',
+    'tests/beta/c d.mjs',
+    'tests/beta/y.mjs',
+  ]);
+  const after = split('node --test tests/own/a.mjs tests/beta/b.mjs && npm run after');
+  assert.equal(after.own.direct, false);
+  assert.equal(after.siblings[0].part.direct, false);
+});
+
+test('a single-quoted name pattern with two spaces reaches the argv of a Node part whole', () => {
+  const { own } = split("node --test --test-name-pattern='sum  adds' tests/own/a.mjs");
+  assert.deepEqual(partCommand(own, options).argv, [
+    'node',
+    '--test',
+    '--test-reporter=tap',
+    '--test-name-pattern=sum  adds',
+    'tests/own/a.mjs',
+  ]);
+});
+
+test('cmd.exe joins adjacent quoted spans and leaves an unpaired quote, a quote inside a span, and an open span', () => {
+  const mocha = (word) => partCommand(split(`npx mocha ${word} "tests/own/*.js"`).own, { ...options, cmd: true }).shell;
+  assert.equal(mocha(`--grep='a''b'`), 'npx mocha --grep="ab" "tests/own/*.js"');
+  assert.equal(mocha(`--grep=''`), 'npx mocha --grep="" "tests/own/*.js"');
+  assert.equal(mocha(`it's.mjs`), `npx mocha it's.mjs "tests/own/*.js"`);
+  assert.equal(mocha(`--grep='a"b'`), `npx mocha --grep='a"b' "tests/own/*.js"`);
+  assert.equal(mocha(`--grep="a b`), 'npx mocha --grep="a b "tests/own/*.js"');
+});
+
+test('cmd.exe leaves a single-quoted span inside an open double-quoted span as written', () => {
+  const { own } = split(`npm run x && node --test tests/own/a.mjs --test-name-pattern="x 'y'`);
+  assert.deepEqual(partCommand(own, { ...options, cmd: true }), {
+    shell: `npm run x && node --test --test-reporter=tap tests/own/a.mjs --test-name-pattern="x 'y'`,
+  });
+});
+
+test('cmd.exe joins a double-quoted span to the double-quoted span before it also when the later one is open', () => {
+  const { own } = split(`npm run x && node --test tests/own/a.mjs --test-name-pattern="a""b`);
+  assert.deepEqual(partCommand(own, { ...options, cmd: true }), {
+    shell: `npm run x && node --test --test-reporter=tap tests/own/a.mjs --test-name-pattern="ab`,
+  });
 });

@@ -273,7 +273,7 @@ Start a fresh Conversation and type:
 
 2. **Phase Gate & Review (automatic):**
    - Runs all 4 gate checks:
-     1. **Suite:** `npm run lint && npm run format:check && npx vitest run`, with Vitest set to report TAP
+     1. **Suite:** `npm run lint && npm run format:check && npx vitest run tests/`, with Vitest set to report TAP (the line names its test path, so it passes the suite line check in `/work-planner`)
      2. **Traceability:** `node .github/skills/pull-work/scripts/gate-suites.mjs trace calc-repl P01`, which reads the saved suite results and starts no test
      3. **Lock check:** `git diff --exit-code <Tests locked> -- tests/acceptance`
      4. **Mutation:** runs the add-on named in `mutation.workflow.json` (skipped until `/stryker-javascript` has written it)

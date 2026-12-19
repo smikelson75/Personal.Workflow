@@ -1,6 +1,6 @@
 // Pure logic for `done-when.mjs own` and `before`: Card parsing, the test-file rule, which tests are a Card's own,
 // and what runs before Dispatch.
-import { codeSpans, scopeCommand } from './gate-core.mjs';
+import { codeSpans, prefixOf, scan } from './gate-core.mjs';
 
 const ID = /(?<![\w-])(?:R\d+-\d+|Q-[a-z0-9-]+)(?![\w-])/g;
 const SCENARIO = /^\s+- (R\d+-\d+|Q-[a-z0-9-]+)(?![\w-])/;
@@ -149,7 +149,6 @@ export function preDispatch(card, cards) {
   return { word: card.kind === 'verify' ? 'passes' : 'fails', from: 'own' };
 }
 
-const WORDS = /(?:"[^"]*(?:"|$)|[^\s"])+/g;
 const unquoted = (word) => bare(word.replace(/^'(.*)'$/, '$1').replaceAll('"', ''));
 
 const namesTestFile = (word) => !unquoted(word).startsWith('-') && isTestFile(unquoted(word));
@@ -159,7 +158,7 @@ const namesTestFile = (word) => !unquoted(word).startsWith('-') && isTestFile(un
 function withoutPaths(segment, dropped) {
   const kept = segment.filter((word) => !dropped.has(unquoted(word)));
   if (kept.length === segment.length) return segment.join(' ');
-  const prefix = scopeCommand(kept.join(' '), []).match(WORDS) ?? [];
+  const prefix = prefixOf(scan(kept.join(' ')));
   return kept.slice(prefix.length).some(namesTestFile) ? kept.join(' ') : null;
 }
 
@@ -168,7 +167,7 @@ export function dropCreated(commands, card) {
   const dropped = new Set(card.created.filter(isTestFile).map(bare));
   return commands.flatMap((command) => {
     const segments = [[]];
-    for (const [word] of command.matchAll(WORDS)) {
+    for (const { raw: word } of scan(command)) {
       if (word === '&&') segments.push([]);
       else segments.at(-1).push(word);
     }

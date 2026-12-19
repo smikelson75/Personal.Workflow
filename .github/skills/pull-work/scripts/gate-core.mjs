@@ -52,10 +52,11 @@ const NODE_FLAG_OPTIONS = [
   '--test-update-snapshots',
 ];
 
-// Tokens split on whitespace outside double quotes. `raw` is the original text, `text` has no quotes,
+// Tokens split on whitespace outside double quotes and outside a paired `'...'` span; an unpaired `'` is an ordinary
+// character. `raw` is the original text, `text` has no quotes,
 // and `quoted` marks a token that opens with a quote, so `--name="value"` is still an option.
 export function scan(command) {
-  return (command.match(/(?:"[^"]*(?:"|$)|[^\s"])+/g) ?? []).map((raw) => ({
+  return (command.match(/(?:"[^"]*(?:"|$)|'[^']*'|[^\s"])+/g) ?? []).map((raw) => ({
     raw,
     text: raw.replaceAll('"', ''),
     quoted: raw.startsWith('"'),
@@ -109,34 +110,6 @@ const unquotable = (path) => path.includes('"') || (path.includes("'") && /[$`]/
 export function quoteArg(path) {
   if (unquotable(path)) throw new Error(`cannot quote ${path} for both POSIX sh and PowerShell`);
   return BARE_PATH.test(path) ? path : quotePath(path);
-}
-
-function scopeSegment(segment, paths, { select, isDir }) {
-  const tokens = scan(segment);
-  const node = isNodeRunner(tokens);
-  const scoped = paths.map((path) =>
-    node && (path.endsWith('/') || isDir?.(path)) ? `${path.replace(/\/+$/, '')}/**/*.test.mjs` : path,
-  );
-  const printed = [...new Set(scoped)].map(quoteArg);
-  return [
-    ...prefixOf(tokens).map((token) => token.raw),
-    ...(select ? [select] : []),
-    ...printed,
-  ].join(' ');
-}
-
-// Scopes the last Node-runner segment of a chain, or its last segment when none is a Node runner.
-// Other Node-runner segments are dropped; the rest keep their text. `select` goes right after the runner prefix.
-export function scopeCommand(suite, paths, { select = '', isDir } = {}) {
-  const parts = segments(suite);
-  const node = parts.map((part) => isNodeRunner(scan(part)));
-  const target = node.includes(true) ? node.lastIndexOf(true) : parts.length - 1;
-  return parts
-    .flatMap((part, index) => {
-      if (index === target) return [scopeSegment(part, paths, { select, isDir })];
-      return node[index] ? [] : [part];
-    })
-    .join(' && ');
 }
 
 // True when any segment of the chain runs the Node test runner.

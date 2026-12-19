@@ -10,7 +10,7 @@ A card is the brief. The main session sends a `junior` or `senior` card's sectio
 - **Covers:** requirement IDs and `Q-` threshold IDs; mark partial coverage (`R2 (failure handling only)`). The scenarios owned by this phase's cards are what the gate traces.
 - **Invariants:** rules every slice keeps (naming, error shape, layering). Copy what a card needs into that card.
 - **Harness:**
-  - run: `<command>`, with how to select tests by scenario ID and how to exclude them
+  - run: `<command>`, one step of program words and options with no test path; select by scenario ID in its own code span (for example `--grep "<ids>"`) and exclude in its own code span (for example `--grep "<ids>" --invert`)
   - tag: how a test carries its scenario ID
   - count: how to read the number of tests that ran from the output
   - assert: a regex matching any line that states an expectation or a test title (for example `^\s*(assert|expect)|\btest\(`)
@@ -18,7 +18,8 @@ A card is the brief. The main session sends a `junior` or `senior` card's sectio
   - `<test title>` - owner PNN
 - **Not expressible** (optional): pairs and scenarios no black-box test can express, one sub-bullet each, presented at Phase Review for approval.
 - **Gate:**
-  - suite: `<full test command>`, excluding `Known failures`; a runner other than `node --test` must be written to report TAP on stdout
+  - suite: `<full test command>`, excluding `Known failures`; a runner other than `node --test` must be written to report TAP on stdout. The suite line is splittable, or it is followed by the marker line below, which names why the sibling suites stay off.
+    - deferral: off - <reason>
   - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace <slug> <PNN>` followed by the owned scenario IDs as plain text
   - lock: `git diff --exit-code <Tests locked> -- <oracle paths>`
   - mutation: `<A> (<stack>) | none | skipped - <cause>`, copied from the recorded Current state line. A legacy `unsupported for` line runs as skipped.
@@ -70,6 +71,8 @@ Caps per Gate run: at most 3 fix rounds, and at most `waiverCap` (Mutation Confi
 Its `Done when` runs only the gate result's `unitSuites`, and its `Do not` holds `run the mutation gate or any mutation tool; /pull-work reruns it`.
 
 ## Materializing Done When
+
+The runner is the Gate `suite` line's split when that line is splittable, otherwise the Harness `run` command with its placeholder options removed.
 
 A newly written `Done when` holds no `{regression-exclude}`, and a Card written earlier that holds one materializes as before. Just before dispatch, the main session replaces `{regression-exclude}` with the scenario IDs owned by cards that are not `completed`, other than this card's own. For this exclusion, a `Scope: regression` card's `Adds` IDs count as owned by the card it serves until that card is `completed`; the card being dispatched still runs its own. This snapshot is taken at dispatch time. The command then runs this card's targets plus every test of completed slices, and never runs another slice's deliberately failing tests. The sent command contains no placeholders. If there is nothing to exclude, remove the exclusion option entirely rather than passing an empty pattern. The main session passes those IDs as `--exclude "<IDs>"` to `node .github/skills/pull-work/scripts/done-when.mjs tap --card <slug> <PNN> <SNN>`, and `done-when.mjs tap --card` drops the option when there are none.
 
@@ -125,7 +128,7 @@ Any miss fails the repair.
   - count: `N passing` line
   - assert: `^\s*(assert|expect)|\btest\(`
 - **Gate:**
-  - suite: `npx mocha --reporter tap`
+  - suite: `npx mocha --reporter=tap "tests/**/*.test.ts"`
   - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace <slug> <PNN>` R3-01 R3-02 Q-latency
   - lock: `git diff --exit-code <Tests locked> -- tests/acceptance`
   - mutation: `<A> (<stack>) | none | skipped - <cause>`

@@ -36,7 +36,7 @@ Key mechanics:
 - **Ownership is single and explicit.** Each scenario has exactly one owning `build` Card; `fix` and `test-fix` Cards reference scenarios through `Restores` and never own them. A `Scope: regression` Card instead lists new scenario IDs under `Adds`, which are appended to the phase header's `traceability:` line, so this step traces them too. Ownership makes "which Card must answer for this missing scenario" a lookup, not a judgment call.
 - **Tags make the link machine-checkable.** The Harness `tag` rule (scenario ID in the test title) is what lets a script — not a model — assert the scenario→test link. `gate-suites.mjs trace` exits 1 when an ID has no passing test *or* when a test outside the expected set fails.
 - **Same exclusions as the suite.** Both verbs of `gate-suites.mjs` read the same `Known failures`, so steps 1 and 2 agree on exactly which tests are out of scope.
-- **Only this pass counts.** The saved results must come from the current `HEAD` and be complete. After a reduced pass, only the active `Product`'s results are read. Missing, cut-off, or older results print `Traceability stopped:` with exit 3.
+- **Only this pass counts.** The saved results must come from the current `HEAD` and be complete. After a reduced pass, only the active `Product`'s results are read. After a pass that ran an unsplit suite line, a test found in a sibling `Product`'s `Oracle` files never covers an ID. Missing, cut-off, or older results print `Traceability stopped:` with exit 3.
 - **Two failure shapes, two Triage rows.** An owned ID whose test *exists but fails* becomes a `fix` Card; an owned ID whose test is *missing* goes back to planning as a Revise (see [Triage](./06-triage.md)).
 
 ## Why It Exists

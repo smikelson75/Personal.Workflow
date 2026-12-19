@@ -308,3 +308,8 @@ test('dropCreated keeps a segment that lost a path only when a test file is left
     "npx vitest run 't/old.test.mjs' --coverage",
   ]);
 });
+
+test('dropCreated drops a created test file written in single quotes with a space in its name', () => {
+  const [setup] = parseCards(card('S01', ['- **Kind:** setup', '- **Files:** create `t/two words.test.mjs`']));
+  assert.deepEqual(dropCreated(["node --test 't/two words.test.mjs' t/old.test.mjs"], setup), ['node --test t/old.test.mjs']);
+});

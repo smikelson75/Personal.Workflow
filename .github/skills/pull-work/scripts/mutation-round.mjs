@@ -17,7 +17,8 @@ import {
   sourceLines,
   writeWaivers,
 } from './mutation-contract.mjs';
-import { codeSpan, codeSpans, scopeCommand, touchesNested, withTap } from './gate-core.mjs';
+import { codeSpan, codeSpans, touchesNested } from './gate-core.mjs';
+import { headerLines, pickRunner, scopeRunner } from './suite-line-core.mjs';
 import { MALFORMED_PREFIX, guardrailBullets, isBreach, stoppedLines } from './mutation-round-core.mjs';
 import {
   groupEquivalents,
@@ -222,7 +223,7 @@ function open(slug, phase, number) {
     waived: waivedCount(res.status, stdout),
     crit,
     unitSuites: result.unitSuites,
-    suite,
+    phaseText,
     oracle,
   });
 
@@ -267,10 +268,13 @@ function guardrailsFor(root) {
   return guardrailBullets(readFileSync(join(addon.dir, 'SKILL.md'), 'utf8'));
 }
 
-function buildCard({ phase, id, round, base, targetLines, noCoverage = [], waived = 0, crit, unitSuites, suite, oracle, guardrails = [] }) {
+function buildCard({ phase, id, round, base, targetLines, noCoverage = [], waived = 0, crit, unitSuites, phaseText, oracle, guardrails = [] }) {
+  const { suite, run } = headerLines(phaseText);
+  const runner = pickRunner({ suite, run, exists: existsSync });
+  if (runner.stop !== undefined) throw new Stop(1, [`done-when: no usable runner - ${runner.stop}`]);
   let done;
   try {
-    done = scopeCommand(withTap(firstTick(suite)), unitSuites, { isDir });
+    done = scopeRunner(runner, unitSuites, { isDir });
   } catch (error) {
     if (error instanceof Error && UNQUOTABLE.test(error.message)) throw new Stop(1, [`Mutation stopped: ${error.message}`]);
     throw error;
@@ -541,7 +545,7 @@ function failRound(
     waived,
     crit: critique,
     unitSuites: ticks(doc.field(id, 'Files').line),
-    suite: gateValue(doc.lines.join('\n'), 'suite'),
+    phaseText: doc.lines.join('\n'),
     oracle: ctx.oracles.join('`, `'),
     guardrails,
   };

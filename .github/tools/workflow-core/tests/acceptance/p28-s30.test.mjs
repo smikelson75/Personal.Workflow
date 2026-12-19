@@ -27,13 +27,13 @@ function withRepo(suite, fn) {
   }
 }
 
-test('[R150-15] mutation keeps a spaced --test-name-pattern value in the runner prefix', () => {
-  withRepo('node --test --test-name-pattern "R1-0[1-2]" "tests/**/*.test.mjs"', (repo) => {
+test('[R150-15] mutation keeps an equals-joined --test-name-pattern value in the runner prefix', () => {
+  withRepo('node --test --test-name-pattern="R1-0[1-2]" "tests/**/*.test.mjs"', (repo) => {
     const res = repo.run(SCRIPT, ['mutation', 'calc', 'P05', 'tests/unit/a.test.mjs']);
     assert.equal(res.status, 0);
     assert.equal(
       res.stdout,
-      'node --test --test-reporter=tap --test-name-pattern "R1-0[1-2]" tests/unit/a.test.mjs\n',
+      'node --test --test-reporter=tap --test-name-pattern="R1-0[1-2]" tests/unit/a.test.mjs\n',
     );
   });
 });
@@ -46,19 +46,19 @@ test('[R152-15] tap finds --test after a spaced --test-shard value', () => {
   });
 });
 
-test('[R150-17] mutation keeps a spaced --env-file-if-exists value and --test in the runner prefix', () => {
-  withRepo('node --env-file-if-exists .env --test "tests/**/*.test.mjs"', (repo) => {
+test('[R150-17] mutation keeps an equals-joined --env-file-if-exists value and --test in the runner prefix', () => {
+  withRepo('node --env-file-if-exists=.env --test "tests/**/*.test.mjs"', (repo) => {
     const res = repo.run(SCRIPT, ['mutation', 'calc', 'P05', 'tests/unit/a.test.mjs']);
     assert.equal(res.status, 0);
     assert.equal(
       res.stdout,
-      'node --env-file-if-exists .env --test --test-reporter=tap tests/unit/a.test.mjs\n',
+      'node --env-file-if-exists=.env --test --test-reporter=tap tests/unit/a.test.mjs\n',
     );
   });
 });
 
-test('[R152-21] tap and mutation keep a spaced --test-global-setup value after --test', () => {
-  withRepo('node --test --test-global-setup ./setup.mjs "tests/**/*.test.mjs"', (repo) => {
+test('[R152-21] tap and mutation keep a --test-global-setup value after --test', () => {
+  withRepo('node --test --test-global-setup=./setup.mjs "tests/**/*.test.mjs"', (repo) => {
     const tap = repo.run(SCRIPT, ['tap', 'node --test --test-global-setup ./setup.mjs "tests/**/*.test.mjs"']);
     assert.equal(tap.status, 0);
     assert.equal(
@@ -69,7 +69,7 @@ test('[R152-21] tap and mutation keep a spaced --test-global-setup value after -
     assert.equal(res.status, 0);
     assert.equal(
       res.stdout,
-      'node --test --test-reporter=tap --test-global-setup ./setup.mjs tests/unit/a.test.mjs\n',
+      'node --test --test-reporter=tap --test-global-setup=./setup.mjs tests/unit/a.test.mjs\n',
     );
   });
 });

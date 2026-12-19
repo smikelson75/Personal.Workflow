@@ -6,7 +6,7 @@ This is the hub document. Each step and post-gate stage has its own page:
 
 | # | Step | Page | One-line check |
 | --- | --- | --- | --- |
-| 1 | Full Suite | [01-full-suite.md](./01-full-suite.md) | Every test passes, excluding only `Known failures` owned by a later Phase; later passes defer the sibling suites |
+| 1 | Full Suite | [01-full-suite.md](./01-full-suite.md) | Every test passes, excluding only `Known failures` owned by a later Phase; later passes defer the sibling suites when the suite line can be split |
 | 2 | Traceability | [02-traceability.md](./02-traceability.md) | Every scenario ID owned by this Phase's Cards has a tagged test that ran and passed |
 | 3 | Locked Tests | [03-locked-tests.md](./03-locked-tests.md) | Oracle files are byte-identical to the `Tests locked` commit |
 | 4 | Mutation Testing | [04-mutation-testing.md](./04-mutation-testing.md) | Unit tests kill mutants in the files this Phase changed |
@@ -42,7 +42,7 @@ flowchart TD
 
 Two rules govern every pass:
 
-- **Every step, every time.** The Gate reruns all of its steps on every pass, including after a review-driven `fix` Card. Only the suite step gets smaller: after one full pass it leaves the sibling `Product` suites to one deferred run before the Phase completes. Traceability and the lock check are never skipped. (Source: [pull-work SKILL.md](../../.github/skills/pull-work/SKILL.md), Gate section.)
+- **Every step, every time.** The Gate reruns all of its steps on every pass, including after a review-driven `fix` Card. Only the suite step gets smaller, and only when the suite line can be split: after one full pass it leaves the sibling `Product` suites to one deferred run before the Phase completes. Traceability and the lock check are never skipped. (Source: [pull-work SKILL.md](../../.github/skills/pull-work/SKILL.md), Gate section.)
 - **A passing Gate is the permission to commit.** `/pull-work` commits at the transition without asking; messages follow [conventional-commit](../../.github/skills/conventional-commit/SKILL.md) rules with the plan's slug as scope.
 
 ## Lanes
@@ -54,7 +54,7 @@ Two rules govern every pass:
 
 ## Where Each Gate Command Comes From
 
-The Gate is data, not code: `work-planner` writes the four commands into the phase header when the Phase is planned, and `/pull-work` runs them. The suite and traceability steps go through `gate-suites.mjs`, which reads the suite command, the scenario IDs, and the `Known failures` from the header.
+The Gate is data, not code: `work-planner` writes the four commands into the phase header when the Phase is planned, and `/pull-work` runs them. The suite and traceability steps go through `gate-suites.mjs`, which reads the suite command, the scenario IDs, and the `Known failures` from the header. Before `/work-planner` commits the phase file, [suite-line.mjs](../../.github/skills/pull-work/scripts/suite-line.mjs) `check` tests the suite line and the Harness `run` command. A suite line that cannot be split gets the marker `- deferral: off - <reason>`.
 
 ```mermaid
 flowchart LR
