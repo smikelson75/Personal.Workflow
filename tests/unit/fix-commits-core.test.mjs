@@ -56,6 +56,23 @@ test('a slug with regex characters is matched literally', () => {
   ]);
 });
 
+test('a since sha starts the range after that commit, past any review boundary', () => {
+  const commits = log('docs(calc): start P04', 'fix(calc): a', 'docs(calc): triage P04', 'fix(calc): b');
+  assert.deepEqual(selectFixCommits(commits, 'calc', 'P04', commits[0].sha), [
+    'Fix commit: 1111111 fix(calc): a',
+    'Fix commit: 3333333 fix(calc): b',
+  ]);
+  assert.deepEqual(selectFixCommits(commits, 'calc', 'P04', commits[3].sha), []);
+});
+
+test('a null or unknown since falls back to the first start commit, and to nothing without one', () => {
+  const commits = log('docs(calc): start P04', 'fix(calc): a', 'docs(calc): triage P04', 'docs(calc): start P04');
+  for (const since of [null, 'f'.repeat(40)]) {
+    assert.deepEqual(selectFixCommits(commits, 'calc', 'P04', since), ['Fix commit: 1111111 fix(calc): a']);
+    assert.deepEqual(selectFixCommits(log('docs(calc): triage P04', 'fix(calc): a'), 'calc', 'P04', since), []);
+  }
+});
+
 test('only the fix commits of this product are selected', () => {
   assert.deepEqual(
     select('docs(calc): start P04', 'fix(ledger): x', 'fix(calc-web): x', 'fix(calc):x', 'feat(calc): fix(calc): x'),

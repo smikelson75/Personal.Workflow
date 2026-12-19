@@ -39,7 +39,7 @@ export function modifiedProducts() {
 }
 
 // Map of Phase ID -> status from the `## Phases` table of a plan text.
-function phaseRows(text) {
+export function phaseRows(text) {
   const rows = new Map();
   let inPhases = false;
   for (const line of text.split(/\r?\n/)) {

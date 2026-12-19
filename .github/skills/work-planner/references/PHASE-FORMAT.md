@@ -18,8 +18,8 @@ A card is the brief. The main session sends a `junior` or `senior` card's sectio
   - `<test title>` - owner PNN
 - **Not expressible** (optional): pairs and scenarios no black-box test can express, one sub-bullet each, presented at Phase Review for approval.
 - **Gate:**
-  - suite: `<full test command>`, excluding `Known failures`
-  - traceability: `<command or procedure>` listing scenario IDs with a test that ran and passed
+  - suite: `<full test command>`, excluding `Known failures`; a runner other than `node --test` must be written to report TAP on stdout
+  - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace <slug> <PNN>` followed by the owned scenario IDs as plain text
   - lock: `git diff --exit-code <Tests locked> -- <oracle paths>`
   - mutation: `<A> (<stack>) | none | skipped - <cause>`, copied from the recorded Current state line. A legacy `unsupported for` line runs as skipped.
 
@@ -125,8 +125,8 @@ Any miss fails the repair.
   - count: `N passing` line
   - assert: `^\s*(assert|expect)|\btest\(`
 - **Gate:**
-  - suite: `npx mocha`
-  - traceability: `npx mocha --reporter json | node scripts/trace.js R3 R4 Q-latency`
+  - suite: `npx mocha --reporter tap`
+  - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace <slug> <PNN>` R3-01 R3-02 Q-latency
   - lock: `git diff --exit-code <Tests locked> -- tests/acceptance`
   - mutation: `<A> (<stack>) | none | skipped - <cause>`
 

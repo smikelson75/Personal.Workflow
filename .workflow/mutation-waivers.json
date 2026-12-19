@@ -23,6 +23,105 @@
       "approvedBy": "mutation-reviewer"
     },
     {
+      "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  const sorted = [...others].sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "V8 sort only tests for a negative result; a probe of 3000 random inputs of 1 to 300 slugs gave no order difference on Node 25.9.0.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  const sorted = [...others].sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "same reason: it differs only for equal slugs.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (merges.length === 0 || phases.length === 0 || uncovered.length === 0) return ['Re-verify: none'];",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "the mutant replaces phases.length === 0, and an empty phases already makes uncovered empty, so uncovered.length === 0 returns the same line",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  return { results, complete: planned !== null && planned === results.filter((result) => result.top).length };",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "`null === <number>` is false, so `complete` is the same.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  const sorted = [...others].sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));",
+      "diff": "a.slug <= b.slug",
+      "occurrences": [
+        1
+      ],
+      "reason": "same sign argument and same probe, no difference for distinct slugs.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  const sorted = [...others].sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));",
+      "diff": "a.slug >= b.slug",
+      "occurrences": [
+        1
+      ],
+      "reason": "same reason: it differs only for equal slugs.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "MethodExpression",
+      "source": "    for (const owner of new Set(found.map((slot) => slot.owner).filter(Boolean))) {",
+      "diff": "found.map(slot => slot.owner)",
+      "occurrences": [
+        1
+      ],
+      "reason": "the extra `null` or `undefined` map keys are never read, because the result looks up only the real string slugs, and the extra loop passes have no other effect.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "OptionalChaining",
+      "source": "    return state?.version === 1 ? state : emptyState();",
+      "diff": "state.version",
+      "occurrences": [
+        1
+      ],
+      "reason": "`JSON.parse` never returns `undefined`, and for `null` the TypeError is caught and returns the same `emptyState()`.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "Regex",
+      "source": "const RESULT_LINE = /^(\\s*)(not ok|ok)\\b(?:[ \\t]+\\d+(?!\\w))?(?:[ \\t]+-(?=[ \\t]))?[ \\t]*(.*)$/s;",
+      "diff": "/^(\\s*)(not ok|ok)\\b(?:[ \\t]+\\d+(?!\\w))?(?:[ \\t]+-(?=[ \\t]))?[ \\t]*(.*)/s",
+      "occurrences": [
+        1
+      ],
+      "reason": "there is no `m` flag, and the greedy `(.*)` with `s` always reaches the end of the string, so `$` never fails or changes a capture.",
+      "approvedBy": "developer"
+    },
+    {
       "file": ".github/skills/pull-work/scripts/own-tests-core.mjs",
       "mutator": "ArrayDeclaration",
       "source": "  const prefix = scopeCommand(kept.join(' '), []).match(WORDS) ?? [];",

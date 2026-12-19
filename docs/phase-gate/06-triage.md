@@ -2,7 +2,7 @@
 
 [← Phase Gate hub](./README.md)
 
-Any Gate failure sets `Next: triage PNN`. Triage is a classification step, not a fixing step: every finding becomes a Card, a Revise, a spec redirect, or a user escalation — then the Phase goes back to `in progress` and the normal Dispatch → Gate loop resumes. Nothing is patched ad hoc.
+Any Gate failure, or a failed [deferred suite run](./01-full-suite.md#how-it-works) after Review, sets `Next: triage PNN`. Triage is a classification step, not a fixing step: every finding becomes a Card, a Revise, a spec redirect, or a user escalation — then the Phase goes back to `in progress` and the normal Dispatch → Gate loop resumes. Nothing is patched ad hoc.
 
 ## The Classification Table
 
@@ -38,7 +38,7 @@ Key mechanics:
 - **Root-cause grouping.** Findings that share one cause become one Card, and new Cards continue the existing `S` numbering in dependency order — Triage output is indistinguishable in form from planned work.
 - **The routing rule is mechanical.** When only `Scope: fixture` Cards were added, `Next: fixture repair SNN` and no user contact; anything else — a `fix` Card, a `test-fix` with `Scope: assertion`, a Revise — goes through `Next: phase review PNN`, because new Cards and new or changed expectations are Checkpoint material.
 - **Each transition is committed.** Routing to triage, adding Cards, and blocking Slices each get a `docs(<slug>): …` commit, so the plan state in git always matches reality (pull-work's Commits table).
-- **The Gate always reruns in full.** After Triage's Cards land, the next Gate pass runs all four steps again — suite, traceability, lock, mutation — never just the step that failed.
+- **The Gate always reruns every step.** After Triage's Cards land, the next Gate pass runs all four steps again — suite, traceability, lock, mutation — never just the step that failed. After one full pass, the suite step leaves the sibling suites to the deferred run before completion.
 
 ## Escalate Only — When the User Is Pulled In
 

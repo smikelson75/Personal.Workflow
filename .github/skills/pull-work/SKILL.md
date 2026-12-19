@@ -50,7 +50,7 @@ Commit at every execution transition, without asking: a passing gate or a comple
 | Fixture Repair passed | the card's `Acceptance tests` (without `plan.md`) | `test(<slug>): repair fixtures for <SMM>`, or `test(<slug>): add regression cases for <SMM>` for `Scope: regression` |
 | then | none; `plan.md` records that commit as `Tests locked` | `docs(<slug>): relock tests after <SMM>` |
 | Fixture Repair failed, review routed to triage, slice blocked, phase completed | none | `docs(<slug>): <what changed>` |
-| gate routed to triage | none | `docs(<slug>): triage PNN` |
+| gate or deferred suite run routed to triage | none | `docs(<slug>): triage PNN` |
 | Tracked Doc refresh (before Branch Landing) | matched Tracked Docs | `docs(<slug>): refresh tracked docs` (or `docs: refresh tracked docs` for 2+ Products) |
 | Branch Landing approved (made by `land.mjs`) | none | `feat(<slug>): land PNN` |
 | then (made by `land.mjs`) | `plan.md` refs | `docs(<slug>): sync plan refs after landing` |
@@ -110,17 +110,15 @@ This step runs `Scope: fixture` and `Scope: regression` cards without the user a
 
 ## Gate (`Next: gate PNN`)
 
-Run every step of the phase header's `Gate` commands on every Gate pass (including after a review-driven `fix` card; never skip traceability or lock checks). The `small` lane runs only the first:
+Run every step of the phase header's `Gate` commands on every Gate pass (including after a review-driven `fix` card; never skip traceability or lock checks). The `small` lane runs step 1 and the deferred suite run in `## Review`, and no step 2 or later:
 
-1. full suite passes, excluding only the `Known failures` listed with an owning phase
-2. traceability: every scenario ID owned by this phase's cards has a tagged test that ran and passed; every failing test is a `Known failures` entry of this phase whose owner is a later phase
+1. full suite passes, excluding only the `Known failures` listed with an owning phase: run `node .github/skills/pull-work/scripts/gate-suites.mjs run <slug> <PNN>`, which applies those exclusions and decides whether the pass is full or reduced. Copy its `Gate suites:` line into the Brief. Exit 1 is a failed step. Exit 3 prints its `Gate suites stopped:` line, commits nothing, and leaves `Next: gate PNN`.
+2. traceability: every scenario ID owned by this phase's cards has a tagged test that ran and passed; every failing test is a `Known failures` entry of this phase whose owner is a later phase. Run `node .github/skills/pull-work/scripts/gate-suites.mjs trace <slug> <PNN>` in place of the command on the header's `traceability:` line, also for a header written earlier. It starts no test. Exit 1 is a failed step. Exit 3 prints its `Traceability stopped:` line, commits nothing, starts no test, and leaves `Next: gate PNN`.
 3. locked oracle files are unchanged since the lock ref
 4. mutation: run `node .github/skills/pull-work/scripts/mutation-run.mjs <slug> <PNN>` and act on its exit code: 0 continues and copies the printed `Mutation` lines into the Brief; 1 stops the Gate, commits nothing for this step, leaves `Next: gate PNN`, and prints the script's lines verbatim as the last lines of the Brief (`Mutation stopped:` with the reason); 2 runs Mutation Fix Rounds. A `Mutation stopped: Waiver File is malformed` stop ends with the printed `Continue:` line, and `/pull-work` never edits the Waiver File. `/pull-work` never edits the `Mutation Config` and never classifies an exit 1; only `mutation-round.mjs check` retries a fix-round rerun's exit 1. A mutation line `unsupported for <stack>` is skipped and counts as passed. Paths named by `Changed during the mutation run:` stay in place; never revert, stage, move, or commit them.
 
-For this repository's Gate, `node .github/tools/workflow-core/scripts/trace.mjs --phase-file <phase file> --skip-pattern` prints the pattern for the suite step's `--test-skip-pattern`, so steps 1 and 2 exclude the same tests.
-
 Pass sets `Next: review PNN`. Any failure sets `Next: triage PNN`.
-- Full suite once: step 1 runs the phase `Gate` `suite` command exactly once per Gate pass; no fix Card's `Done when` and no check after a fix Card runs it, and cross-`Product` breakage from a scoped fix surfaces here.
+- Full suite once: step 1 runs the phase `Gate` `suite` command exactly once per Gate pass, and a later pass of the same `Phase` leaves out the sibling suites. No fix Card's `Done when` and no check after a fix Card runs it. Cross-`Product` breakage from a scoped fix surfaces here or in the deferred suite run.
 - Fix commits: when any step fails, run `node .github/skills/pull-work/scripts/fix-commits.mjs <slug> <PNN>` and print its `Fix commit:` lines in the Brief before the Triage outcome.
 
 ## Mutation Fix Rounds
@@ -162,7 +160,7 @@ Act on its output:
 
 - Dropped: print each `Dropped:` line in the Brief; a `Dropped:` line is never written to `## Carry-forward`, `plan.md`, or `phase-NN.md`.
 - Audit: every round ends with one commit whose body ends with git trailers, one per line: `Audit-Review: <PNN> <sweep|refix|merge> contract=<c> trust=<t> sibling=<s> fix=<m> dropped=<d>` (lens lines per lens other than `none`, including notes step 4 drops; `fix=` the `Fix card:` lines; `dropped=` step 4 drops plus `Dropped:` lines), one `Audit-Dropped: <PNN> <path>:<line> - <reason>` per drop, and one `Audit-Sibling: <PNN> <SNN>` per fix Card whose `Files` name a path outside the round's `file:` lines. Trailers are written only in commit messages, never in a file. Each trailer line is at most 100 characters: shorten `<reason>` to fit, and never wrap a trailer.
-- Audit commit: the round's ending commit is `docs(<slug>): plan PNN review round <r>` with fix Cards, `docs(<slug>): block SNN` on a stop or `Stall`, and otherwise the Phase's completion commit; a `review-scope.mjs` exit 4 records zero counts in the completion commit; a `merge` round with 1 or more drops and no fix Card or stop ends with one empty commit that carries its trailers, `docs(<slug>): record PNN merge review` (`git commit --allow-empty`); a `merge` round with 0 findings and 0 drops adds no commit.
+- Audit commit: the round's ending commit is `docs(<slug>): plan PNN review round <r>` with fix Cards, `docs(<slug>): block SNN` on a stop or `Stall`, `docs(<slug>): triage PNN` after a failed deferred suite run, and otherwise the Phase's completion commit; a `review-scope.mjs` exit 4 records zero counts in the completion commit; a `merge` round with 1 or more drops and no fix Card or stop ends with one empty commit that carries its trailers, `docs(<slug>): record PNN merge review` (`git commit --allow-empty`); a `merge` round with 0 findings and 0 drops adds no commit.
 - Stop: on any `Stop:` line (triggers `spec-gap`, `weakened-assertion`, `adr-candidate`), add `## SNN - Review stopped: <trigger>` with `Kind: fix` and a `- **Diagnosis:**` naming the trigger, its finding, and every `Merged:` line; set it `blocked`, set `Next: blocked SNN`, commit `docs(<slug>): block SNN`, and print `Review stopped: <trigger> - <finding>`. A `spec-gap` also prints `/behavior-spec <slug> — <observable gap>`. End with `Continue: run /work-planner <slug> in a fresh Conversation.`
 - With no `Fix card:` line (and no `Stop:`), `Review` completes (last paragraph).
 - Otherwise run `node .github/skills/pull-work/scripts/review-round.mjs open <slug> <PNN> <n>`, where `<n>` is the count of `Confirmed:` lines:
@@ -175,7 +173,9 @@ Act on its output:
 
 After a round's Cards pass `Gate`, `Next: review PNN` re-enters `## Review` at step 1; a `Gate` failure goes to Triage as now. `/pull-work` never parks any `code-review` finding in `## Carry-forward`.
 
-With no actionable finding, record any non-review cross-phase reminders (never a `code-review` finding) under `## Carry-forward` in `plan.md` (not only in the brief), set the phase `completed`, and set the next `Next`. Mid-plan, set `Next: plan PNN+1`. On the final Phase, when `## Carry-forward` is non-empty, set `Next: carry-forward` (the brief then ends with the `/work-planner` Continue line, followed by the skill-review line in Home layout). When `## Carry-forward` is omitted or empty, set `Next: done` directly with no Continue line, once every requirement and quality threshold in the spec has a passing scenario. Then commit. After the completion commit, on a Working Branch, run Branch Landing (`land.mjs status`). `/pull-work` may append staging notes or closing holds to `## Carry-forward` and never deletes entries from it. Before the completion commit, run `node .github/skills/pull-work/scripts/plan-check.mjs <slug> PNN` and fix every line it prints; it checks that `plan.md` shows PNN completed and has no PNN slice table, and lists exactly the uncovered IDs in its gap (`none` when `Next: done`).
+- Deferred suites: when `Review` completes clean, also on `review-scope.mjs` exit 4, and before the `Phase` is set `completed`, run `node .github/skills/pull-work/scripts/gate-suites.mjs deferred <slug> <PNN>` and copy its `Deferred suites:` line into the Brief. It also runs when a sibling `Product` then holds the branch. Pass `--second` on the second deferred run of the same `/pull-work` run. On exit 1 or 5, set the `Phase` `gating` and `Next: triage PNN`, commit `docs(<slug>): triage PNN`, whose body carries the round's `Audit-` trailers, and print the `Fix commit:` lines, with no completion commit and no Branch Landing. Exit 1 then goes to Triage. Exit 5 prints `Stall: deferred suites failed twice - <slug>[, <slug>...]` and stops. Exit 3 prints its line and stops with `Next: review PNN`. Until the run passes or routes to Triage, `Next` stays `review PNN`, so the next `/pull-work` still runs it.
+
+With no actionable finding, record any non-review cross-phase reminders (never a `code-review` finding) under `## Carry-forward` in `plan.md` (not only in the brief), run `gate-suites.mjs deferred` as the `Deferred suites` line says, and only after it passes set the phase `completed`, and set the next `Next`. Mid-plan, set `Next: plan PNN+1`. On the final Phase, when `## Carry-forward` is non-empty, set `Next: carry-forward` (the brief then ends with the `/work-planner` Continue line, followed by the skill-review line in Home layout). When `## Carry-forward` is omitted or empty, set `Next: done` directly with no Continue line, once every requirement and quality threshold in the spec has a passing scenario. Then commit. After the completion commit, on a Working Branch, run Branch Landing (`land.mjs status`). `/pull-work` may append staging notes or closing holds to `## Carry-forward` and never deletes entries from it. Before the completion commit, run `node .github/skills/pull-work/scripts/plan-check.mjs <slug> PNN` and fix every line it prints; it checks that `plan.md` shows PNN completed and has no PNN slice table, and lists exactly the uncovered IDs in its gap (`none` when `Next: done`).
 
 ## Triage (`Next: triage PNN`)
 
@@ -195,11 +195,11 @@ Group findings that share a root cause into one card, and continue the `S` numbe
 
 Runs after a Phase completes on a Working Branch whose Products are all green, or on mode `landing`. Act on each `land.mjs` exit code:
 
-1. Run `node .github/skills/pull-work/scripts/land.mjs sync <slug>`. Exit 3 or 4: print its stdout and stop. A `Merged` line triggers one re-verify: run the Gate commands of each modified Plan's latest completed Phase, then `node .github/skills/pull-work/scripts/review-scope.mjs merge <slug> <merge>` with `<merge>` = `git rev-parse HEAD`. Exit 4 runs no lens; exit 0 runs the three lenses and `## Review` from `- Routing:` on. A failure sets that Phase `gating`, `Next: triage PNN`, and commits.
+1. Run `node .github/skills/pull-work/scripts/land.mjs sync <slug>`. Exit 3 or 4: print its stdout and stop. After exit 0, run `node .github/skills/pull-work/scripts/gate-suites.mjs landing`. `Re-verify: none` continues. Otherwise run the whole Gate of each `Phase` a `Re-verify:` line names, whose suite step is then full by itself, and `node .github/skills/pull-work/scripts/review-scope.mjs merge <slug> <merge>` with `<merge>` set to each `Merge:` sha. The three lenses run once over all files those runs list, followed by `## Review` from `- Routing:` on, and not at all when every run exits 4. A failure sets that Phase `gating`, `Next: triage PNN`, and commits.
 2. Run `node .github/skills/pull-work/scripts/land.mjs status`. Exit 3: print the lines, ask no question, and end the brief as the Brief rules say (R92). Exit 0: run step 2a before printing anything else.
 2a. Tracked Doc refresh, once per Branch Landing, before the Checkpoint is presented. Run `node .github/skills/pull-work/scripts/doc-refresh.mjs list`. If it prints `Tracked Docs: none tagged for ...`, open 0 Markdown files, make 0 commits, and include that `Tracked Docs:` line in the `Branch Landing` summary. Otherwise open only the listed files, check each section (heading to next same-or-higher heading) against `git diff main...HEAD`, rewrite only stale sections keeping every other section and the tag line exact, then run `node .github/skills/pull-work/scripts/doc-refresh.mjs commit`.
    - Exit 0: include its `Tracked Docs:` line in the `Branch Landing` summary; `Gate` and `Review` do not rerun.
-   - Exit 3 (`refresh-gate-failed`, non-doc paths changed): rerun `Gate` for every modified `Product`; on failure stop as `refresh-gate-failed` (set failing Phase `gating`, `Next: triage PNN`, commit; `main` unchanged, `Working Branch` stays open; normal `Triage` follows).
+   - Exit 3 (`refresh-gate-failed`, non-doc paths changed): rerun `Gate` for every modified `Product`, with the suite step as `node .github/skills/pull-work/scripts/gate-suites.mjs run <slug> <PNN> --full`; on failure stop as `refresh-gate-failed` (set failing Phase `gating`, `Next: triage PNN`, commit; `main` unchanged, `Working Branch` stays open; normal `Triage` follows).
    - Exit 5 (`hook-rejected`): fix the commit message and rerun `doc-refresh.mjs commit --subject "<msg>"` at most once; otherwise stop as `hook-rejected` with rewrites left on disk and `Branch Landing` not presented.
 2b. Landing Audit: run `node .github/skills/pull-work/scripts/landing-audit.mjs` (read-only; it writes no file) and keep its lines; exit 3 or 1 prints its line and `Branch Landing` is not presented.
    Then print the Landing Audit lines, then the `land.mjs status` lines and the `Tracked Docs:` line, and ask one question, `approve` or `hold`; with no Developer to answer, `hold`.
@@ -207,7 +207,7 @@ Runs after a Phase completes on a Working Branch whose Products are all green, o
 
 Branch Landing held: main is unchanged and <branch> stays open; rerun /pull-work <slug> to re-offer it.
 
-4. On `approve`, run `land.mjs sync <slug>` once more (a `Merged` line re-verifies once, as in step 1), then `node .github/skills/pull-work/scripts/land.mjs land <slug>`. Exit 5 whose hook output faults the message: rerun once with `--subject`. Exit 6: retry once with `git add` and `git commit -m`. Exit 3: print and stop.
+4. On `approve`, run `land.mjs sync <slug>` once more, with the same `gate-suites.mjs landing` check as step 1, then `node .github/skills/pull-work/scripts/land.mjs land <slug>`. Exit 5 whose hook output faults the message: rerun once with `--subject`. Exit 6: retry once with `git add` and `git commit -m`. Exit 3: print and stop.
 
 Landing adds only `M` and the ref-sync commit after the completion commit.
 
@@ -238,7 +238,7 @@ Setup-Card Approval, Phase Review, and an ADR candidate from Revise are Checkpoi
 
 ## Brief
 
-At every stop, report: slices completed with their commits, fixture repairs, review findings and what became of them, blocked slices with reasons, and the `Next` line. Define any workflow term the user hasn't seen in this session.
+At every stop, report: slices completed with their commits, fixture repairs, review findings and what became of them, blocked slices with reasons, and the `Next` line. Include the `Gate suites:` and `Deferred suites:` lines that `gate-suites.mjs` printed. Define any workflow term the user hasn't seen in this session.
 
 At every Gate stop, include the mutation lines: `Mutation:` holds the result lines `mutation-run.mjs` printed, `Mutation log:` holds the log path it reported, and `Mutation waivers:` holds the Waiver File counts. On exit 1, the `Mutation stopped:` lines come last. Fix rounds add the `Mutation fixes:` and `Equivalent:` lines.
 

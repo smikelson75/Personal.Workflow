@@ -23,9 +23,9 @@ test('[R14-10] pull-work traceability step names Known failures', () => {
   assert.ok(line.includes('Known failures'), 'traceability step must contain "Known failures"');
 });
 
-test('[R14-11] pull-work has a line naming trace.mjs --phase-file and --skip-pattern', () => {
-  const found = lines(PULL_WORK).some(
-    (l) => l.includes('trace.mjs --phase-file') && l.includes('--skip-pattern'),
-  );
-  assert.ok(found, 'one line must contain both "trace.mjs --phase-file" and "--skip-pattern"');
+test('[R14-11] pull-work suite step runs gate-suites.mjs and names Known failures', () => {
+  const line = lineStarting(PULL_WORK, '1. full suite passes');
+  for (const marker of ['gate-suites.mjs run <slug> <PNN>', 'Known failures']) {
+    assert.ok(line.includes(marker), `suite step must contain "${marker}"`);
+  }
 });

@@ -54,7 +54,7 @@ const NODE_FLAG_OPTIONS = [
 
 // Tokens split on whitespace outside double quotes. `raw` is the original text, `text` has no quotes,
 // and `quoted` marks a token that opens with a quote, so `--name="value"` is still an option.
-function scan(command) {
+export function scan(command) {
   return (command.match(/(?:"[^"]*(?:"|$)|[^\s"])+/g) ?? []).map((raw) => ({
     raw,
     text: raw.replaceAll('"', ''),
@@ -76,7 +76,7 @@ const isNoValueFlag = (text) => text.startsWith('--no-') || NODE_FLAG_OPTIONS.in
 // token never ends it, and the token after `--` always does. Otherwise the first path-like token ends it unless
 // it is a Node option's value. Before `--test` any option written without `=` may take a value, except a flag;
 // elsewhere only the listed ones do.
-function prefixOf(tokens) {
+export function prefixOf(tokens) {
   const node = isNodeProgram(tokens[0]);
   const testAt = tokens.findIndex((token) => token.text === '--test');
   const isValue = (index) => {
@@ -95,7 +95,7 @@ function prefixOf(tokens) {
   return end === -1 ? tokens : tokens.slice(0, end);
 }
 
-function isNodeRunner(tokens) {
+export function isNodeRunner(tokens) {
   return isNodeProgram(tokens[0]) && prefixOf(tokens).some((token) => token.text === '--test');
 }
 
@@ -145,7 +145,7 @@ export function hasNodeRunner(command) {
 }
 
 // Segments of a `a && b` chain; an `&&` inside double quotes does not split.
-function segments(command) {
+export function segments(command) {
   const parts = [''];
   for (const piece of command.split(/("[^"]*(?:"|$))/)) {
     const [head, ...rest] = piece.startsWith('"') ? [piece] : piece.split(' && ');

@@ -2,18 +2,18 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: plan P37
-- Tests locked: `fdf9d33`
+- Next: plan P38
+- Tests locked: `4fe03b0`
 - Oracle: `.github/tools/workflow-core/tests`
-- Reconciled: `792d765317fa6a7e60d79b9649c1c39fc4ba674e`
+- Reconciled: `b6ab5fd99a65e4e30f52c558ac28f0dc869014d7`
 
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies); the product is markdown skills and agents under `.github/` plus small Node scripts. `C` = `.github/tools/workflow-core`.
 - harness: `node --test --test-reporter=tap ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"` - drives skill text and scripts through `C/support/harness.mjs`; runs
-- suite baseline: green (2268/2268 on the seven-glob Gate suite at P36 planning)
+- suite baseline: green (2444/2444 on the seven-glob Gate suite at the P37 Gate)
 - mutation: stryker-node-esm (node-esm)
 - in place: six skills (adr-writer, behavior-spec, brain-storm, conventional-commit, pull-work, work-planner), agents `junior-engineer`, `senior-engineer`, `planner`, `repo-scout`, `test-author`, `test-reviewer`, `code-review`, `skill-reviewer` (`coder.agent.md` deleted), locked-tests hook, `.github/user-interaction.md`, `workflow-check`; `pull-work/scripts/` holds `route.mjs` (the one Preflight for `/work-planner` and `/pull-work`: arguments, Glossary, plan selection, planning-due redirect, clean-tree check via `git status --porcelain -z`, mode), `parse-args.mjs --command <work-planner|pull-work>`, `glossary-check.mjs`, `reconcile-check.mjs`, `plan-check.mjs`, `fixture-leak.mjs`, `card-check.mjs <slug> <SNN> [--revert]` (reports a Card's changes outside its `Files` or on the Oracle, counting both paths of a rename, and reverts them without touching other running Cards); `mutation-round.mjs` (P10 Mutation Fix Rounds: open/check/fail/verdict/cap), agent `mutation-reviewer`; `branch.mjs` (P11: `checkHead`, `resumeFromMain`, `syncMain`, `candidates`, `changedPaths`, `folderLines`, `BranchStop`; CLI `cut <slug> <PNN>` and `head <command>`), run by `route.mjs` after the Glossary check and before plan selection, with switch and merge notes on stderr; `behavior-spec` runs `branch.mjs head behavior-spec`; `C/scripts/trace.mjs` honors Known Failures and takes scenario IDs, not requirement IDs; `retire-product/scripts/suite-paths.mjs` (P19: rewrites a moved suite's relative module, `require`, URL, and path references, and `retire-apply.mjs` stops `move-suite-paths` on one that points at something the run drops); `work-planner` runs every planning mode (Plan, Phase Review, Revise, Reconcile, Defect, Setup Build), owns the planning commit rows, builds setup Cards through `senior-engineer` with one retry, and ends with `Continue: run /pull-work <slug> in a fresh Conversation.`; `planner` hands back with `Continue: run /work-planner <slug> in the main session.`; `pull-work` runs only Dispatch, Fixture Repair, Gate, Review, and Triage, dispatches `junior` Cards to `junior-engineer` and `senior` Cards to `senior-engineer`, implements `main` Cards inline, checks every return with `Done when`, the Oracle diff, and `card-check.mjs`, climbs a stop `junior` -> `senior` -> `blocked` (`## Escalation`), and hands planning back with `Continue: run /work-planner <slug> in a fresh Conversation.`; Tier values are `junior`, `senior`, and `main`; the former value `delegate` runs as `junior`; live docs updated to `junior-engineer`/`senior-engineer` and `junior`/`senior`/`main`; P28: `done-when.mjs` (scoped, TAP `Done when` lines and `tap --card`), `fix-commits.mjs`, and CommonMark `codeSpans` in every Card span reader; P29: `mutation-round-core.mjs`, where a fix-round rerun `exit 1` retries in-session and the next Card carries the add-on `## Fix-round guardrails` bullets; P31: `landing-audit-core.mjs`, `oracle-edit-core.mjs`, `blast-radius-core.mjs` pure modules, `tests/cli/` in the Gate suite, and lines holding U+2028, U+2029, or a lone CR read whole by the retire, Oracle-edit, Card-split, and traceability readers
-- gap to spec: R170, R171, R172, R174, R175, R176, R177, R178, Q-one-suite-run-per-gate-pass, Q-manageable-phase-run-observational-not-a-gate, Q-bounded-card-check, Q-fast-card-check-observational-not-a-gate, Q-no-spec-breaking-cards-observational-not-a-gate
+- gap to spec: R172, R174, R175, R176, R178, Q-bounded-card-check, Q-fast-card-check-observational-not-a-gate, Q-no-spec-breaking-cards-observational-not-a-gate
 
 ## Decisions pinned by the plan
 - tests read skill and agent text only through stable markers: paths, commands, commit templates, `- **Label:**` or `Label:` line starts, headings, and the exact `Continue:`, `Planning is due`, and `Nothing to plan` lines the spec pins. Never whole sentences.
@@ -73,8 +73,13 @@
 - an equivalent is one `Waiver` key: the cap, the over-cap question, `Equivalent:` lines, and `new` count keys, not confirmations; one whose source line is blank or unreadable counts by `id` and is not persisted (P33).
 - the mutation step reverts only its fix rounds' own paths (`plan.md`, the phase file, the `Waiver File`, and paths matching the fix Cards' `Files`); `mutation-run.mjs` reverts nothing, and nested repository folders stay out of every `Round base` (P34).
 
-- each Card's own tests (R150, R169) come from `done-when.mjs own` and `done-when.mjs before` over the pure `own-tests-core.mjs`; the `review` verb is retired by P36 S01. For the Node runner, IDs are selected with `--test-name-pattern="\[(<ID>|<ID>)\]"`; another runner needs a `select` code span on the Harness run line. P37 and P38 reuse them.
+- each Card's own tests (R150, R169) come from `done-when.mjs own` and `done-when.mjs before` over the pure `own-tests-core.mjs`; the `review` verb is retired by P36 S01. For the Node runner, IDs are selected with `--test-name-pattern="\[(<ID>|<ID>)\]"`; another runner needs a `select` code span on the Harness run line. P37 and later phases reuse them.
 - P36 Cards already follow R150: their `Done when` names only their own tests and holds no `{regression-exclude}`. A retired locked test whose new assertion a later Card satisfies is judged at the `Gate`.
+- the `Gate` suite step, `Traceability`, and the deferred suite run are `.github/skills/pull-work/scripts/gate-suites.mjs <run|trace|deferred|landing>` over the pure `gate-suites-core.mjs` (P37). Results and `state.json` live in the folder `git rev-parse --git-path workflow-core/gate/<slug>-<PNN>` prints, never in `.workflow/`. Lost state leads to a full pass or a deferred run, never to fewer suites. A `main` merge is seen as a changed `git merge-base main HEAD`.
+- TAP names no file for a passing test, so each sibling `Product`'s suites run as their own process with their own results file. That names the failing `Product` and keeps a sibling's test from covering an owned ID.
+- a pending deferred suite run needs no `Next` value: `Next` stays `review PNN` until it passes, and `docs(<slug>): triage PNN` carries the round's `Audit-` trailers when it fails (P37).
+- P38 replaces P37's guessing split: `gate-suites-core.mjs` `splitSuite` and `classify`, and `gate-core.mjs` `scopeCommand`, read a suite line only by R170's splittable rules, and a line that is not splittable runs whole as one command. P38 starts after P37 lands.
+- P37's own `Gate` runs under the installed Home skill, so its `traceability` line keeps `trace.mjs`. Later phase headers use `gate-suites.mjs trace <slug> <PNN>` followed by the owned IDs once Home has P37.
 
 ## Phases
 
@@ -116,5 +121,10 @@
 | P34 | The mutation step keeps other sessions' work; runner prefix and case-tag fixes | completed | R126, R127, R128 (paths left in place), Q-clean-handoff (mutation-step exception), R152, R150, R147 (defect fixes) | [phase-34](phase-34.md) |
 | P35 | Reverts keep nested Git repositories | completed | R96, R99 (nested repository), Q-clean-handoff (nested repository exception), R127 (defect fix) | [phase-35](phase-35.md) |
 | P36 | Cards run only their own tests; tag retry; Review rounds lock tests first | completed | R150, R169, R147, R173, R145 (scoped, locked-first fix Cards), Q-flat-per-card-test-cost, Q-bounded-tag-retry | [phase-36](phase-36.md) |
-| P37 | Later Gate passes defer sibling suites; Traceability reuses the suite results | planned | R170, R171, R92 (deferred run before completion), R135, R140 (full passes), R151 (deferred-run commit lines), Q-one-suite-run-per-gate-pass, Q-manageable-phase-run-observational-not-a-gate | |
-| P38 | Planning sweeps and Card Check | planned | R172, R174, R175, R176, R177, R178, R145 (Phase Lead rules on Cards), R92 (Card Check stops), Q-clean-handoff (Card Check stop), Q-bounded-card-check, Q-fast-card-check-observational-not-a-gate, Q-no-spec-breaking-cards-observational-not-a-gate | |
+| P37 | Later Gate passes defer sibling suites; Traceability reuses the suite results | completed | R170, R171, R92 (deferred run before completion), R135, R140 (full passes), R151 (deferred-run commit lines), Q-one-suite-run-per-gate-pass, Q-manageable-phase-run-observational-not-a-gate | [phase-37](phase-37.md) |
+| P38 | Split only splittable suite lines; `Done when` picks its runner | planned | R170 (splittable suite line, Plan mode check, `Corrected:` line, deferral marker, splitting, `Sibling deferral off:`), R150 (Which runner, `done-when: no usable runner`) | |
+| P39 | Planning sweeps, Card Check, and agent writing rules | planned | R172, R174, R175, R176, R178, R145 (trigger coverage; no `phase-lead` dispatch by `/work-planner`), R147 (`test-author` writing rules), R92 (Card Check failed twice), Q-clean-handoff (Card Check failed twice), Q-bounded-card-check, Q-fast-card-check-observational-not-a-gate, Q-no-spec-breaking-cards-observational-not-a-gate | |
+
+## Carry-forward
+
+- P37 -> P38: S12 M6 (each `&&` segment runs in its own process, so `cd` and `export` state is lost) and M8 (option values and runner scripts are read as test paths) are settled by R170's splittable suite line rules.

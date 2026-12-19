@@ -1,0 +1,612 @@
+# P37 - Later Gate passes defer sibling suites
+
+- **Outcome:** After one full `Gate` pass, later passes of the same `Phase` skip sibling `Product` suites, and those suites run once before the `Phase` completes. `Traceability` reads the results that the suite step saved and starts no test.
+- **Covers:** R170, R171, R92 (deferred run before completion), R135 (full passes, deferred run before completion), R140 (full passes), R151 (deferred-run commit lines), Q-one-suite-run-per-gate-pass, Q-manageable-phase-run-observational-not-a-gate
+- **Invariants:**
+  - ES modules (`.mjs`), zero dependencies, Node built-ins only; scripts run from the Project Repo root.
+  - A `-core.mjs` file is pure: no argv, environment, file, network, process, stdout, stderr, or exit status. Its unit suite starts no process and touches no file.
+  - Text files are split at `\n` with one trailing `\r` removed, so a line that holds U+2028, U+2029, or a lone CR stays whole.
+  - Gate results and state live only in the folder `git rev-parse --git-path workflow-core/gate/<slug>-<PNN>` prints. Nothing in the working tree or `.workflow/` holds them, so `git status --porcelain` never changes.
+  - Missing or unreadable state always leads to running more suites, never fewer.
+- **Harness:**
+  - run: `node --test --test-reporter=tap --test-name-pattern="<regex of IDs>" ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R170-01]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R170, R171, R92, R135, R140: that `/pull-work` runs these commands at the pinned step, and presents no landing question before the deferred run passed, is agent behavior. The skill-line scenarios of S07 check the lines that order it.
+  - Q-manageable-phase-run-observational-not-a-gate: the threshold is observed on real runs and is not a gate.
+- **Planning sweeps:**
+  - Locked tests: [R14-11] .github/tools/workflow-core/tests/acceptance/p02-s02.test.mjs - S01
+  - Sibling rules: not applicable - no Card changes a rule about a clean tree, `git status --porcelain`, or reverting changes
+  - Path case: not applicable - no Card compares paths reported by Git
+- **Gate:**
+  - suite: `node --test ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" "tests/integration/*.test.mjs" "tests/cli/*.test.mjs"`
+  - traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/workflow-core/phase-37.md R170-01 R170-02 R170-03 R170-04 R170-05 R170-06 R170-07 R170-08 R170-09 R170-10 R170-11 R170-12 R170-13 R170-14 R171-01 R171-02 R171-03 R171-04 R171-05 R171-06 R171-07 R171-08 Q-one-suite-run-per-gate-pass R170-15 R170-16 R170-17 R170-18 R170-19 R170-20 R170-21 R151-07 R151-08 R135-18 R135-19 R135-20 R135-21 R170-22 R170-23 R170-24 R171-09 R171-10 R92-13 R135-22 R140-10 R135-23 R171-11 R135-24 R135-25 R170-25 R170-26`
+  - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - Retire the locked skip-pattern line
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** The locked test stops asserting that `/pull-work` builds the suite step's skip pattern by hand with `trace.mjs --skip-pattern`, because the suite step script applies the exclusions itself.
+- **Depends on:** none
+- **Tier:** main - the edit is the diff approved at Phase Review
+- **Restores:** R14-11
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p02-s02.test.mjs`
+- **Files:** none
+- **Decisions:**
+  - R14-11 now asserts that the `pull-work` line starting `1. full suite passes` contains `gate-suites.mjs run <slug> <PNN>` and `Known failures`. S07 makes it pass; no Card before S07 runs it.
+- **Do not:** change any other test, title ID, or helper
+- **Done when:** the Developer approves the diff at Phase Review
+
+## S02 - `gate-suites.mjs run` runs the suite step and keeps its results
+
+- **Kind:** build
+- **Goal:** `gate-suites.mjs run <slug> <PNN>` runs the phase `Gate` `suite`, with each sibling `Product`'s paths in a run of its own, prints a short result, and saves the results and the pass state in the Git folder.
+- **Depends on:** S01
+- **Tier:** senior - creates the module, the split rule, and the state shape that S03 to S06 build on
+- **Scenarios:**
+  - R170-01: Given `calc` P04 with suite `node --test "tests/calc/*.test.mjs" "tests/unit/*.test.mjs" "tests/ledger/*.test.mjs"`, `calc`'s `Oracle` `tests/calc`, and `ledger`'s `Oracle` `tests/ledger`, when `run calc P04` runs for the first time, then every test file runs once, line 1 is `Gate suites: full`, line 2 is `Suite: pass - 3 tests`, and it exits 0.
+  - R170-02: Given the same repository where `tests/ledger/total.test.mjs` holds the failing test `[R2-02] totals add up`, when `run calc P04` runs, then it exits 1 and prints `Suite: fail - 1 failing` and then `- [R2-02] totals add up` (failure).
+  - R170-03: Given a repository whose only `Plan` is `calc`, when `run calc P04` runs twice, then both runs print `Gate suites: full`.
+  - R170-04: Given phase P04 lists the Known Failures `legacy import keeps BOM` owned by P06 and `old total` owned by P04, and both tests fail, when `run calc P04` runs, then only `old total` is listed as failing (failure).
+  - R171-01: Given a clean repository, when `run calc P04` runs, then `git status --porcelain` stays empty and the folder on the `Suite results:` line holds `own-1.tap` with `[R3-01]` and `ledger-1.tap` with `[R2-01]`, and neither file holds the other's test.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p37-s02.test.mjs`
+- **Files:** create `.github/skills/pull-work/scripts/gate-suites-core.mjs`, `.github/skills/pull-work/scripts/gate-suites.mjs`, `tests/unit/gate-suites-core.test.mjs`; edit `.github/skills/pull-work/scripts/gate-core.mjs`, `tests/unit/gate-core.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/done-when.mjs:1 - header comment, usage line, exit codes, and main guard`; `.github/skills/pull-work/scripts/own-tests-core.mjs:64 - oracleEntries, and the under/bare path rule below it`; `.github/tools/workflow-core/scripts/trace.mjs:35 - Known failures parsing and the owner rule`
+- **Decisions:**
+  - Usage line: `usage: node gate-suites.mjs run <slug> <PNN> [--full] | trace <slug> <PNN> | deferred <slug> <PNN> [--second] | landing`. In this Card only `run` without `--full` works; every other form exits 2 until its Card adds it. Slug `^[a-z0-9][a-z0-9-]*$`, phase `^P\d{2,}$`.
+  - Exit codes: 0 pass, 1 a suite failed, 2 usage on stderr, 3 stop line `Gate suites stopped: <cause>` on stdout (no phase file, no `suite` line, a command that could not start or ended by a signal).
+  - `gate-core.mjs` exports its existing `segments`, `scan`, `prefixOf`, and `isNodeRunner`; their behavior does not change.
+  - Split: a test path is a token after the runner prefix that does not start with `-`. Its static prefix is the folder text before its first segment that holds `*`, `?`, `[`, or `{`, or the whole path when there is none. A path is the active `Product`'s when its static prefix equals or is under one of the active `Plan`'s `Oracle` entries; otherwise it is a sibling's when it equals or is under an entry of another `Plan`, with the first slug in ascending order winning; otherwise it is never deferred and belongs to the own part.
+  - A glob whose static prefix is a folder above an `Oracle` entry of any `Plan` is first expanded to its files (an `expand(glob)` callback; the shell passes `fs.globSync` with `/` separators, sorted) and each file is classed by itself. When no file is a sibling's, or `fs.globSync` does not exist, the glob stays as written.
+  - The own part is the suite's `&&` segments without the sibling paths, in order; a segment that held test paths and has none left is dropped. Each sibling part is the segments that held its paths, with only those paths. A segment with no test path belongs only to the own part.
+  - Run order: the own segments, stopping at the first that fails; then every sibling part in slug order, even after a failure. The child processes run one after another.
+  - A Node runner segment gets `--test-reporter=tap` through `withTap` and is started with no shell from its token texts. Any other segment is started with `shell: true` as written. Every child has `NODE_TEST_CONTEXT` removed from its environment. Its stdout goes straight to the file `own-<n>.tap` or `<slug>-<n>.tap` (`<n>` = 1, 2, ... in that part) and its stderr to the same name with `.err`.
+  - Known Failures are those of the phase header with an owner phase later than the gated phase. A Node runner segment gets one `--test-skip-pattern=<regex>` argument right after `--test`, each title escaped and wrapped in `^` and `$`, joined by `|`. Another runner gets the Harness run line's `exclude` span appended, with the same regex in place of `<regex>` or `<ids>`; with no such span, or a title holding `"`, the script exits 3 with `cannot exclude a Known Failure`.
+  - `readTap(text)` returns the results and whether the text is complete: a result line is `^\s*(not ok|ok)\b`, then an optional number, then an optional ` - `, then the title. ` # SKIP` and ` # TODO` end the title and mark it not passed and not failing. `\#` becomes `#` and `\\` becomes `\`. The text is complete when it has at least one column-0 `1..<N>` line and the sum of the `<N>` equals its column-0 result lines.
+  - stdout, in order: `Gate suites: full` or `Gate suites: deferred <slug>[, <slug>...]`; `Suite: pass - <n> tests` (column-0 results of all parts) or `Suite: fail - <k> failing`; at most 20 lines `- <title>`, then `- <m> more` when there are more; `Suite results: <folder>` with `/` separators. The exit status of each child decides pass or fail, so `<k>` can be 0.
+  - State file `state.json` in the results folder: `{ "version": 1, "full": { "head", "base" } | null, "last": { "mode": "full" | "reduced", "head" } | null, "siblings": { "kind": "gate" | "deferred", "head", "failed": [<slug>...], "lines": [<text>...] } | null }`. `head` is `git rev-parse HEAD`; `base` is `git merge-base main HEAD`, or null without one. A file that does not parse, or has another `version`, counts as no state.
+  - A run first deletes the folder's `.tap` and `.err` files and writes `last: null`, and writes the new state only after it ended. `full` is set when a full run started every segment of every part and each ended by itself, whether tests passed or failed. `siblings` (`kind: "gate"`, `lines: []`) is set when the sibling parts ran.
+- **Do not:** edit `.github/tools/workflow-core/tests/**` or `trace.mjs`; write under `.workflow/` or the working tree; add dependencies
+- **Done when:** `node --test --test-reporter=tap .github/tools/workflow-core/tests/acceptance/p37-s02.test.mjs` exits 0 and `node --test --test-reporter=tap tests/unit/gate-suites-core.test.mjs tests/unit/gate-core.test.mjs` exits 0; targets R170-01 to R170-04 and R171-01; 5 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S03 - Later passes of a Phase skip the sibling suites
+
+- **Kind:** build
+- **Goal:** `run` makes a reduced pass after one full suite step ended in the `Phase`, and a full pass in every case that R170 lists.
+- **Depends on:** S02, S08
+- **Tier:** junior - one pure decision over the state that S02 writes
+- **Scenarios:**
+  - R170-05: Given a first full pass of `calc` P04 that passed and one later `fix(calc):` commit, when `run calc P04` runs again, then no `tests/ledger/` file runs, the `tests/calc/` and `tests/unit/` files run, and line 1 is `Gate suites: deferred ledger`.
+  - R170-06: Given a first full pass in which a test failed, when `run calc P04` runs again, then line 1 is `Gate suites: deferred ledger`.
+  - R170-07: Given sibling `Plan`s `ledger` and `audit` with paths in the suite, when the second pass runs, then line 1 is `Gate suites: deferred audit, ledger`.
+  - R170-08: Given a full pass and then a `main` merge into `workflow/calc-p04`, when `run calc P04` runs twice, then the first run prints `Gate suites: full` and the second prints `Gate suites: deferred ledger`.
+  - R170-09: Given a full pass, when `run calc P04 --full` runs, then it prints `Gate suites: full` and runs every file.
+  - R170-10: Given a full pass whose `state.json` is then deleted, or holds the text `{`, when `run calc P04` runs, then it prints `Gate suites: full`.
+  - R170-11: Given a full pass of P04, when `run calc P05` runs, then it prints `Gate suites: full`.
+  - R170-12: Given a full pass recorded at a commit that a branch reset removed from `HEAD`'s history, when `run calc P04` runs, then it prints `Gate suites: full`.
+  - R170-13: Given the suite names `tests/shared/*.test.mjs`, which no `Plan`'s `Oracle` names, and `tests/both/*.test.mjs`, which both `Plan`s' `Oracle`s name, when the second pass runs, then both run.
+  - R170-14: Given the suite `node --test "tests/**/*.test.mjs"`, when the second pass runs, then no `tests/ledger/` file runs and every other test file runs.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p37-s03.test.mjs`
+- **Files:** edit `.github/skills/pull-work/scripts/gate-suites-core.mjs`, `.github/skills/pull-work/scripts/gate-suites.mjs`, `tests/unit/gate-suites-core.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/review-scope.mjs:49 - git calls that read branch history`
+- **Decisions:**
+  - Pure function `passMode(state, { siblings, forced, base, headKnown })` returns `full` or `reduced`. It returns `full` when there is no sibling part, `forced` is true (`--full`), the state or its `full` is null, `headKnown` is false, `base` is null, or `base` differs from `state.full.base`. Otherwise it returns `reduced`.
+  - `headKnown` is true when `git merge-base --is-ancestor <state.full.head> HEAD` exits 0.
+  - A `main` merge moves `git merge-base main HEAD`, so a changed `base` is how a merge is seen. The full pass then stores the new `base`.
+  - A reduced run starts only the own part, keeps `full` and `siblings` as they were, and sets `last.mode` to `reduced`.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; change the state shape; add dependencies
+- **Done when:** `node --test --test-reporter=tap .github/tools/workflow-core/tests/acceptance/p37-s03.test.mjs` exits 0 and `node --test --test-reporter=tap tests/unit/gate-suites-core.test.mjs` exits 0; targets R170-05 to R170-14; 10 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S04 - `Traceability` reads the saved results
+
+- **Kind:** build
+- **Goal:** `gate-suites.mjs trace <slug> <PNN>` checks the phase header's scenario IDs against the results of the same pass and starts no test.
+- **Depends on:** S03
+- **Tier:** junior - reads files that S02 pinned and applies R14's written rules
+- **Scenarios:**
+  - R171-02: Given P04 owns `R3-01` and `R3-02` and the pass ran and passed both, when `trace calc P04` runs, then it prints `Traceability: pass - 2 IDs`, exits 0, and no test file runs again.
+  - R171-03: Given the results hold no passing `[R3-02]` test because it failed or was skipped, when `trace calc P04` runs, then it exits 1 and prints `no passing test for: R3-02` (failure).
+  - R171-04: Given the only passing `[R3-02]` test is in `tests/ledger/`, when `trace calc P04` runs after a full pass, then it exits 1 and prints `no passing test for: R3-02` (failure).
+  - R171-05: Given an unlisted failing test `old total` in `tests/unit/` and every owned ID passed, when `trace calc P04` runs, then it exits 1 and prints `unlisted failing test: old total` (failure).
+  - R171-06: Given the results folder is gone, or `own-1.tap` is cut off in the middle, when `trace calc P04` runs, then it exits 3, prints one line that starts `Traceability stopped: no suite results - `, and no test file runs (failure).
+  - R171-07: Given a pass and then one more commit, when `trace calc P04` runs with no new pass, then it exits 3 with `Traceability stopped: no suite results - ` and a cause naming both commits (failure).
+  - R171-08: Given a phase header written before this phase, whose line is `` traceability: `node .github/tools/workflow-core/scripts/trace.mjs --phase-file .workflow/plans/calc/phase-04.md R3-01 R3-02` ``, when `trace calc P04` runs, then it checks `R3-01` and `R3-02`.
+  - Q-one-suite-run-per-gate-pass: Given test files that each append their name to a log outside the repository, when `run` and `trace` run for a full pass and then for a reduced pass, then each file is logged once in the full pass, and in the reduced pass each own file once and each `tests/ledger/` file 0 times.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p37-s04.test.mjs`
+- **Files:** edit `.github/skills/pull-work/scripts/gate-suites-core.mjs`, `.github/skills/pull-work/scripts/gate-suites.mjs`, `tests/unit/gate-suites-core.test.mjs`
+- **Patterns:** `.github/tools/workflow-core/scripts/trace.mjs:78 - the pass and fail rules`
+- **Decisions:**
+  - The owned IDs are every match of `(?<![\w-])(?:R\d+-\d+|Q-[a-z0-9-]+)(?![\w-])` on the first `  - traceability:` line after `- **Gate:**`, inside or outside code spans, without repeats. The command on that line is never run. No such line, or no ID on it, exits 3 with `Traceability stopped: no scenario IDs in <phase file>`.
+  - An ID is covered when a passing result of an `own-<n>.tap` file has a title that starts with `[<ID>]`. Files of a sibling never cover an ID.
+  - A failing result of any `.tap` file of the pass that is not a Known Failure of this phase with a later owner is an unlisted failing test. A Known Failure matches by the title with or without its TAP escapes.
+  - An `own-<n>.tap` file with no `TAP version` line, no column-0 `1..<N>` line, and no result line is command output, not results, and is skipped. Any other file that is not complete is cut off, so a file cut before its first result still stops the step.
+  - Stop causes: `no results for this pass` (no state, `last` is null, or no own file holds results), `results are from <sha7> and HEAD is <sha7>` (`last.head` differs from `HEAD`), `<file name> is cut off`, `<file name> cannot be read`.
+  - Output: failing-test lines, then the missing-ID line with IDs joined by `, `, on stdout; or `Traceability: pass - <n> IDs`. Exit 0 pass, 1 finding, 2 usage, 3 stop.
+- **Do not:** edit `.github/tools/workflow-core/tests/**` or `trace.mjs`; start any child process other than `git`; add dependencies
+- **Done when:** `node --test --test-reporter=tap .github/tools/workflow-core/tests/acceptance/p37-s04.test.mjs` exits 0 and `node --test --test-reporter=tap tests/unit/gate-suites-core.test.mjs` exits 0; targets R171-02 to R171-08 and Q-one-suite-run-per-gate-pass; 8 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S05 - `gate-suites.mjs deferred` runs the sibling suites once before completion
+
+- **Kind:** build
+- **Goal:** `gate-suites.mjs deferred <slug> <PNN>` runs only the sibling suites when the last pass was reduced, names the failing `Product`s and the fix commits since those suites last ran, and never reruns them on unchanged code.
+- **Depends on:** S04
+- **Tier:** senior - joins the state, the code comparison, and the commit range
+- **Scenarios:**
+  - R170-15: Given a full pass and then a reduced pass, when `deferred calc P04` runs, then only `tests/ledger/` files run, once each, it prints `Deferred suites: pass - ledger`, and it exits 0.
+  - R170-16: Given the last pass was full, or the repository has no sibling suites, when `deferred calc P04` runs, then no test runs, it prints `No deferred suite run is due.`, and it exits 0.
+  - R170-17: Given siblings `audit` and `ledger` and a fix that broke only `tests/ledger/total.test.mjs`, when `deferred calc P04` runs after a reduced pass, then it exits 1 and prints `Deferred suites: fail - ledger` and the failing title (failure).
+  - R170-18: Given a failed deferred run and then one commit that changes only `.workflow/`, when `deferred calc P04` runs again, then no test runs and it prints the same lines and exits 1 (failure).
+  - R170-19: Given a failed deferred run, a fix commit, and a reduced pass, when `deferred calc P04 --second` runs and `ledger` still fails, then it exits 5 and its last line is `Stall: deferred suites failed twice - ledger` (failure).
+  - R170-20: Given a reduced pass whose `state.json` is then deleted, when `deferred calc P04` runs, then the sibling suites run once.
+  - R170-21: Given a Known Failure of P04 in `tests/ledger/` that is owned by P06, when `deferred calc P04` runs after a reduced pass, then that test is excluded and it prints `Deferred suites: pass - ledger`.
+  - R151-07: Given a full pass, the commits `fix(calc): quote parser path` and `fix(calc): guard empty total` with a reduced pass after each and a `docs(calc): plan P04 review round 2` commit between them, when the deferred run fails, then it prints one `Fix commit: <sha7> <subject>` line for each, oldest first.
+  - R151-08: Given a failed deferred run after `fix(calc): quote parser path`, then `fix(calc): round totals` and a reduced pass, when the next deferred run fails, then it prints a `Fix commit:` line only for `fix(calc): round totals`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p37-s05.test.mjs`
+- **Files:** edit `.github/skills/pull-work/scripts/gate-suites-core.mjs`, `.github/skills/pull-work/scripts/gate-suites.mjs`, `.github/skills/pull-work/scripts/fix-commits-core.mjs`, `.github/skills/pull-work/scripts/fix-commits.mjs`, `tests/unit/gate-suites-core.test.mjs`, `tests/unit/fix-commits-core.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/fix-commits.mjs:12 - readCommits, exported for reuse`; `.github/skills/pull-work/scripts/fix-commits-core.mjs:8 - selectFixCommits`
+- **Decisions:**
+  - A run is due when there is a sibling part and `state.last` is not `full`. Missing state counts as due.
+  - Same code: `git diff --quiet <siblings.head> HEAD -- . ":(exclude).workflow"` exits 0. When `siblings.kind` is `deferred` and the code is the same, the script prints the saved `siblings.lines` again, starts no test, and exits 0 or 1 as that run did.
+  - A run deletes only the sibling `.tap` and `.err` files, runs every sibling part as S02 does, and writes `siblings` with `kind: "deferred"`, the new `head`, the failing slugs, and the printed lines without the `Stall:` line. It never changes `full` or `last`.
+  - `selectFixCommits(commits, slug, phase, since)` takes an optional fourth argument. When `since` is a string, the range starts after the commit with that sha; when no commit has it, or `since` is null, after the `Phase`'s first `docs(<slug>): start <PNN>` commit, and with neither the result is empty. Without the argument nothing changes. The deferred run passes the `head` of the `siblings` state it found, or null.
+  - stdout on failure, in order: `Deferred suites: fail - <failing slugs in ascending order, joined by ", ">`, the failing titles as in `run`, the `Fix commit:` lines, `Suite results: <folder>`, and with `--second` the `Stall:` line last.
+  - Exit codes: 0 pass or none due, 1 failed, 2 usage, 3 `Gate suites stopped: <cause>`, 5 failed with `--second`.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; change the `fix-commits.mjs` usage line or output; run any own-part segment
+- **Done when:** `node --test --test-reporter=tap .github/tools/workflow-core/tests/acceptance/p37-s05.test.mjs` exits 0 and `node --test --test-reporter=tap tests/unit/gate-suites-core.test.mjs tests/unit/fix-commits-core.test.mjs` exits 0; targets R170-15 to R170-21, R151-07, and R151-08; 9 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S06 - `gate-suites.mjs landing` finds a `main` merge that no full pass covers
+
+- **Kind:** build
+- **Goal:** `gate-suites.mjs landing` names the `Phase`s to re-verify with a full pass before `Branch Landing`, also when `route.mjs` made the `main` merge earlier in the run or in another Conversation.
+- **Depends on:** S05
+- **Tier:** junior - reads state and Git history with pinned rules
+- **Scenarios:**
+  - R135-18: Given `workflow/calc-p04` with P04 completed after a full pass and no `main` merge since, when `landing` runs, then it prints `Re-verify: none` and exits 0.
+  - R135-19: Given P04 completed and then `main` was merged by an earlier command, when `landing` runs, then it prints `Re-verify: calc P04` and then `Merge: <full sha of the merge commit>`.
+  - R135-20: Given R135-19's state and then `run calc P04`, when `landing` runs again, then that run printed `Gate suites: full` and `landing` prints `Re-verify: none`.
+  - R135-21: Given the state file is missing, when `landing` runs on a branch with a `main` merge, then it names `calc P04`, and on a branch with no merge it prints `Re-verify: none`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p37-s06.test.mjs`
+- **Files:** edit `.github/skills/pull-work/scripts/gate-suites-core.mjs`, `.github/skills/pull-work/scripts/gate-suites.mjs`, `.github/skills/pull-work/scripts/land.mjs`, `tests/unit/gate-suites-core.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/land.mjs:33 - modifiedProducts and phaseRows`
+- **Decisions:**
+  - `land.mjs` exports its existing `phaseRows`; nothing else in it changes. `gate-suites.mjs` imports `modifiedProducts` and `phaseRows` from it.
+  - The `Phase` of a modified `Product` is the highest-numbered row with status `completed` in its `Plan`; a `Product` with no `Plan` or no such row is skipped.
+  - Merges are `git rev-list --first-parent --merges --reverse main..HEAD`. A re-verify is due when there is at least one merge and no listed `Phase`'s state has `full.base` equal to `git merge-base main HEAD`.
+  - When due, it prints one `Re-verify: <slug> <PNN>` line per `Phase` in slug order, then one `Merge: <sha>` line per merge, oldest first, leaving out merges that are ancestors of any listed `Phase`'s `full.head`. Otherwise it prints `Re-verify: none`. With no listed `Phase` it prints `Re-verify: none`.
+  - Exit 0 in every case above; exit 2 for extra arguments. It starts no test and writes nothing.
+- **Do not:** edit `.github/tools/workflow-core/tests/**` or `route.mjs`; change any `land.mjs` output
+- **Done when:** `node --test --test-reporter=tap .github/tools/workflow-core/tests/acceptance/p37-s06.test.mjs` exits 0 and `node --test --test-reporter=tap tests/unit/gate-suites-core.test.mjs` exits 0; targets R135-18 to R135-21; 4 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S07 - `/pull-work` runs the Gate through `gate-suites.mjs`
+
+- **Kind:** build
+- **Goal:** The `pull-work` skill runs the suite step, `Traceability`, the deferred suite run, and the landing re-verify through `gate-suites.mjs`, and the phase format tells planners how to write the `Gate` lines for it.
+- **Depends on:** S06
+- **Tier:** senior - edits ordering rules across five sections that locked marker tests read
+- **Scenarios:**
+  - R170-22: Given the `pull-work` skill, when its `## Gate` section is read, then the line starting `1. full suite passes` contains `node .github/skills/pull-work/scripts/gate-suites.mjs run <slug> <PNN>`, `Known failures`, and `Gate suites stopped:`.
+  - R170-23: Given the `pull-work` skill, when its `## Review` section is read, then one line starting `- Deferred suites:` contains `gate-suites.mjs deferred <slug> <PNN>`, `--second`, `docs(<slug>): triage PNN`, `Next: triage PNN`, `Audit-`, and `Stall: deferred suites failed twice`.
+  - R170-24: Given the `pull-work` skill, when its `## Brief` section is read, then one line contains `Gate suites:` and `Deferred suites:`.
+  - R171-09: Given the `pull-work` skill, when its `## Gate` section is read, then the line starting `2. traceability` contains `node .github/skills/pull-work/scripts/gate-suites.mjs trace <slug> <PNN>`, `Traceability stopped:`, and `Next: gate PNN`.
+  - R171-10: Given `PHASE-FORMAT.md`, when its `Gate` header lines and its Skeleton are read, then each `- traceability:` line contains `gate-suites.mjs trace`, and the header's `- suite:` line contains `TAP`.
+  - R92-13: Given the `pull-work` skill, when its Review completion paragraph (the line that contains `plan-check.mjs`) is read, then `gate-suites.mjs deferred` comes before `plan-check.mjs` in it.
+  - R135-22: Given the `pull-work` skill, when step 1 of `## Branch Landing` is read, then it contains `gate-suites.mjs landing`, `Re-verify:`, and `Merge:`.
+  - R140-10: Given the `pull-work` skill, when the `refresh-gate-failed` exit 3 line of `## Branch Landing` is read, then it contains `gate-suites.mjs run <slug> <PNN> --full`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p37-s07.test.mjs`
+- **Files:** edit `.github/skills/pull-work/SKILL.md`, `.github/skills/work-planner/references/PHASE-FORMAT.md`
+- **Patterns:** `.github/skills/pull-work/SKILL.md:111 - the Gate section's numbered steps and labeled bullets`
+- **Decisions:**
+  - Gate step 1: run `gate-suites.mjs run <slug> <PNN>`; it applies the `Known failures` exclusions and decides full or reduced. Copy its `Gate suites:` line into the Brief. Exit 1 is a failed step. Exit 3 prints its `Gate suites stopped:` line, commits nothing, and leaves `Next: gate PNN`.
+  - Gate step 2: run `gate-suites.mjs trace <slug> <PNN>` in place of the command on the header's `traceability:` line, also for a header written earlier. It starts no test. Keep the words `Known failures` on this line. Exit 1 is a failed step. Exit 3 prints `Traceability stopped:`, commits nothing, starts no test, and leaves `Next: gate PNN`.
+  - Delete the paragraph that starts `For this repository's Gate,`. Keep `- Full suite once:` with `exactly once per Gate pass` and `Done when`, and say that a later pass leaves out the sibling suites. The `small` lane runs step 1 and the deferred run, and no step 2.
+  - Review gets `- Deferred suites:` directly before the completion paragraph: when `Review` completes clean (also on `review-scope.mjs` exit 4) and before the `Phase` is set `completed`, run `gate-suites.mjs deferred <slug> <PNN>` and copy its `Deferred suites:` line into the Brief. Exit 1 or 5: set the `Phase` `gating` and `Next: triage PNN`, commit `docs(<slug>): triage PNN`, whose body carries the round's `Audit-` trailers, print the `Fix commit:` lines, and go to Triage; no completion commit and no Branch Landing. Pass `--second` on the second deferred run of the same `/pull-work` run; its exit 5 prints `Stall: deferred suites failed twice - <slug>[, <slug>...]` and stops. Exit 3 prints its line and stops with `Next: review PNN`. It also runs when a sibling `Product` then holds the branch. Until it passes, `Next` stays `review PNN`, so the next `/pull-work` still runs it.
+  - The `- Audit commit:` line also names `docs(<slug>): triage PNN` as the round's ending commit after a failed deferred suite run. The Commits row `gate routed to triage` becomes `gate or deferred suite run routed to triage`.
+  - Branch Landing step 1: after `land.mjs sync <slug>` exits 0, run `gate-suites.mjs landing`. `Re-verify: none` continues. Otherwise run the whole Gate of each named `Phase`, whose suite step is then full by itself, and `review-scope.mjs merge <slug> <sha>` for each `Merge:` sha; the three lenses run once over all files it lists, and not at all when every one exits 4. The failure rule of step 1 stays. Step 4's second sync uses the same check.
+  - Branch Landing Exit 3 line: the Gate rerun uses `gate-suites.mjs run <slug> <PNN> --full`.
+  - PHASE-FORMAT: the header `- suite:` line says that a runner other than `node --test` must be written to report TAP on stdout. The `- traceability:` line is `` `node .github/skills/pull-work/scripts/gate-suites.mjs trace <slug> <PNN>` `` followed by the owned scenario IDs as plain text. The Skeleton uses `npx mocha --reporter tap` and the same `traceability` form.
+  - Write in plain sentences at the density of the lines around them.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`, a Tracked Doc under `docs/`, or any other section; remove a marker that a locked test reads
+- **Done when:** `node --test --test-reporter=tap .github/tools/workflow-core/tests/acceptance/p37-s07.test.mjs .github/tools/workflow-core/tests/acceptance/p02-s02.test.mjs` exits 0; targets R170-22 to R170-24, R171-09, R171-10, R92-13, R135-22, and R140-10; 8 target tests and the 3 tests of `p02-s02.test.mjs` run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S08 - Correct the expected file order in the two-sibling test
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** The locked test `[R170-07]` expects the files of the first full pass in the sorted order that the test support returns.
+- **Depends on:** S02
+- **Tier:** main - the edit is the one-line diff approved at Phase Review
+- **Restores:** R170-07
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p37-s03.test.mjs`
+- **Files:** none
+- **Decisions:**
+  - `gate.ran()` in `.github/tools/workflow-core/support/gate-repo.mjs` returns the files sorted, so `tests/audit/total.test.mjs` comes before `tests/calc/sum.test.mjs`.
+  - The first-pass line of `[R170-07]` becomes `firstPass(gate, ['tests/audit/total.test.mjs', CALC, LEDGER, UNIT]);`. The set of files does not change.
+  - `[R170-07]` still fails after this edit until S03 is built.
+- **Do not:** change any other test, title ID, or helper
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R170-07)\]" .github/tools/workflow-core/tests/acceptance/p37-s03.test.mjs` exits 0 once S03 is built; target R170-07; 1 target test runs
+- **Stop and report if:** another line must change
+
+## S09 - Kill P37 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `ff4a7238c4081afdac347f1d8879f60c556e9e39`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:5:Regex` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:5` Regex -> `` / {2}- suite:\s*`([^`]+)`/ ``
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:5:Regex#6` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:5` Regex -> `` /^ {2}- suite:\s`([^`]+)`/ ``
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:6:Regex` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:6` Regex -> `` / {2}- run:.*\bexclude(?: with)? `([^`]+)`/s ``
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:6:Regex#3` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:6` Regex -> `` /^ {2}- run:.*\bexclude(?: with) `([^`]+)`/s ``
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:7:Regex` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:7` Regex -> `` /\s+- `(.+)` - owner P(\d+)\s*$/s ``
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:7:Regex#8` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:7` Regex -> `` /^\s+- `(.+)` - owner P(\d+)\s*/s ``
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:7:Regex#6` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:7` Regex -> `` /^\s+- `(.+)` - owner P(\d+)\S*$/s ``
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:9:Regex` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:9` Regex -> `/1\.\.(\d+)\b/`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:9:Regex#3` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:9` Regex -> `/^1\.\.(\d)\b/`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:10` Regex -> `/^(\s*)(not ok|ok)\b(?:[ \t]+\d+(?!\w))?(?:[ \t]+-(?=[ \t]))?[ \t]*(.*)/s`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#18` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:10` Regex -> `/^(\s*)(not ok|ok)\b(?:[ \t]\d+(?!\w))?(?:[ \t]+-(?=[ \t]))?[ \t]*(.*)$/s`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#5` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:10` Regex -> `/^(\s*)(not ok|ok)\b(?:[ \t]+\d(?!\w))?(?:[ \t]+-(?=[ \t]))?[ \t]*(.*)$/s`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#15` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:10` Regex -> `/^(\s*)(not ok|ok)\b(?:[ \t]+\d+(?!\w))?(?:[ \t]-(?=[ \t]))?[ \t]*(.*)$/s`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:14:Regex` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:14` Regex -> `/\r/`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:22:BooleanLiteral` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:22` BooleanLiteral -> `true`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:23:ConditionalExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:23` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:23:UnaryOperator` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:23` UnaryOperator -> `+1`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:24:StringLiteral#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:24` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:25:ConditionalExpression#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:25` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:27:ConditionalExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:27` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:43:Regex` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:43` Regex -> `/\.\//`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:43:Regex#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:43` Regex -> `/\/$/`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56:ConditionalExpression#3` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56:ConditionalExpression#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56:LogicalOperator` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56` LogicalOperator -> `folder === '' && folder === '.'`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56:ConditionalExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56:EqualityOperator` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56` EqualityOperator -> `folder !== ''`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56:StringLiteral` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56:ConditionalExpression#4` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56:EqualityOperator#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56` EqualityOperator -> `folder !== '.'`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56:StringLiteral#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56:StringLiteral#3` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56` StringLiteral -> ``` `` ```
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:69:ArrowFunction` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:69` ArrowFunction -> `() => undefined`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:70:MethodExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:70` MethodExpression -> `oracles.every(entry => above(prefix, entry))`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:72:BooleanLiteral` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:72` BooleanLiteral -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:ConditionalExpression#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83` EqualityOperator -> `a.slug <= b.slug`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:91:MethodExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:91` MethodExpression -> `token.text.endsWith('-')`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:96:ConditionalExpression#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:96` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:96:EqualityOperator` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:96` EqualityOperator -> `index !== parts.length - 1`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:96:ConditionalExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:96` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:96:ArithmeticOperator` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:96` ArithmeticOperator -> `parts.length + 1`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:97:MethodExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:97` MethodExpression -> `found.every(slot => slot.owner || slot.token.expanded)`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:97:ConditionalExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:97` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:97:ArrowFunction` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:97` ArrowFunction -> `() => undefined`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:97:LogicalOperator` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:97` LogicalOperator -> `slot.owner && slot.token.expanded`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:104:MethodExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:104` MethodExpression -> `found.map(slot => slot.owner)`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:105:MethodExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:105` MethodExpression -> `found.some(slot => slot.owner === undefined || slot.owner === owner)`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:105:ArrowFunction` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:105` ArrowFunction -> `() => undefined`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:105:ConditionalExpression#3` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:105` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:105:ConditionalExpression#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:105` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:105:ConditionalExpression#4` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:105` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:105:LogicalOperator` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:105` LogicalOperator -> `slot.owner === undefined && slot.owner === owner`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:105:ConditionalExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:105` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:105:EqualityOperator` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:105` EqualityOperator -> `slot.owner !== undefined`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:106:ConditionalExpression#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:106` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:105:EqualityOperator#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:105` EqualityOperator -> `slot.owner !== owner`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:106:LogicalOperator` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:106` LogicalOperator -> `whole || !found.some(slot => slot.token.expanded)`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:106:ConditionalExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:106` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:106:MethodExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:106` MethodExpression -> `found.every(slot => slot.token.expanded)`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:106:ArrowFunction` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:106` ArrowFunction -> `() => undefined`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:106:BooleanLiteral` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:106` BooleanLiteral -> `found.some(slot => slot.token.expanded)`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:108:BooleanLiteral` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:108` BooleanLiteral -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:125:LogicalOperator` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:125` LogicalOperator -> `` segment.text && tokens.map(token => token.expanded ? `"${token.text}"` : token.raw).join(' ') ``
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:127:ConditionalExpression#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:127` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:127:EqualityOperator#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:127` EqualityOperator -> `known.length >= 0`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:131:LogicalOperator` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:131` LogicalOperator -> `segment.text && tokens.map(token => token.expanded ? quoteArg(token.text) : token.raw).join(' ')`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:132:LogicalOperator#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:132` LogicalOperator -> `!nodeSuite || segment.last`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:132:ConditionalExpression#3` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:132` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:132:BooleanLiteral` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:132` BooleanLiteral -> `nodeSuite`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:134:MethodExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:134` MethodExpression -> `known.every(title => title.includes('"'))`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:146:LogicalOperator` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:146` LogicalOperator -> `planned && 0`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:159:ConditionalExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:159` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:168:ConditionalExpression#9` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:168` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:178:OptionalChaining` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:178` OptionalChaining -> `state.version`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:184:Regex#10` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:184` Regex -> `/(?<![\w-])(?:R\d-\d+|Q-[a-z0-9-]+)(?![\w-])/g`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:190:MethodExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:190` MethodExpression -> `line.endsWith('- **Gate:**')`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:201:Regex#4` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:201` Regex -> `/own-\d+\.tap$/`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:201:Regex#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:201` Regex -> `/^own-\d+\.tap/`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:201:Regex#3` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:201` Regex -> `/^own-\d\.tap$/`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:202:MethodExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:202` MethodExpression -> `lines.every(line => /^TAP version\b/.test(line))`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:202:Regex` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:202` Regex -> `/TAP version\b/`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:202:ArrowFunction` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:202` ArrowFunction -> `() => undefined`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:203:MethodExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:203` MethodExpression -> `lines.every(line => PLAN_LINE.test(line))`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:203:ArrowFunction` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:203` ArrowFunction -> `() => undefined`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:204:ConditionalExpression#5` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:204` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:214:ConditionalExpression#3` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:214` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:214:ConditionalExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:214` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:214:EqualityOperator` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:214` EqualityOperator -> `entry !== title`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:226:StringLiteral#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:226` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:236:EqualityOperator#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:236` EqualityOperator -> `titles.length >= MAX_TITLES`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:242:ArrayDeclaration` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:242` ArrayDeclaration -> `["Stryker was here"]`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:245:ConditionalExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:245` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:245:StringLiteral` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:245` StringLiteral -> `""`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:269:MethodExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:269` MethodExpression -> `"phases.every(({\n  full\n}) => mergeBase !== null && full?.base === mergeBase)"` (JSON string)
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:269:ConditionalExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:269` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:271:ArrayDeclaration#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:271` ArrayDeclaration -> `["Stryker was here"]`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:284:StringLiteral#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:284` StringLiteral -> `""`
+- **No coverage:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs` - 12 no-coverage mutants on lines 56, 83, 125, 131
+- **Waived:** 2
+- **Critique:** none
+- **Confirmed equivalents:** none
+- **Claims:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11` - with the `s` flag the greedy final `(.*)` always reaches the end of the string, so removing `$` changes no match.
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator` - `<=` differs from `<` only when two siblings have the same slug, and each sibling Product has its own slug.
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:104:MethodExpression` - without `filter(Boolean)` the map only gains `null` or `undefined` keys, and the result reads only the keys that are sibling slugs.
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:159:ConditionalExpression` - when `planned` is null, comparing it with a numeric result count is already false, so the guard changes nothing.
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:178:OptionalChaining` - if the state parses to `null`, `state.version` throws inside the `try` and the `catch` returns the same empty state.
+- **Waiver drafts:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11` - `{"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"Regex","source":"const RESULT_LINE = /^(\\s*)(not ok|ok)\\b(?:[ \\t]+\\d+(?!\\w))?(?:[ \\t]+-(?=[ \\t]))?[ \\t]*(.*)$/s;","diff":"/^(\\s*)(not ok|ok)\\b(?:[ \\t]+\\d+(?!\\w))?(?:[ \\t]+-(?=[ \\t]))?[ \\t]*(.*)/s","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator` - `{"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"EqualityOperator","source":"  const sorted = [...others].sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));","diff":"a.slug <= b.slug","occurrences":[1]}` - 2 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator#3`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:104:MethodExpression` - `{"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"MethodExpression","source":"    for (const owner of new Set(found.map((slot) => slot.owner).filter(Boolean))) {","diff":"found.map(slot => slot.owner)","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:104:MethodExpression`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:159:ConditionalExpression` - `{"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"ConditionalExpression","source":"  return { results, complete: planned !== null && planned === results.filter((result) => result.top).length };","diff":"true","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:159:ConditionalExpression`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:178:OptionalChaining` - `{"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"OptionalChaining","source":"    return state?.version === 1 ? state : emptyState();","diff":"state.version","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:178:OptionalChaining`
+- **Files:** edit `tests/unit/fix-commits-core.test.mjs`; edit `tests/unit/gate-core.test.mjs`; edit `tests/unit/gate-suites-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/fix-commits-core.test.mjs tests/unit/gate-core.test.mjs tests/unit/gate-suites-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:56:ConditionalExpression#6`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:ConditionalExpression#4`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator#4`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:ConditionalExpression#3`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator#3`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:104:MethodExpression`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:159:ConditionalExpression`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:178:OptionalChaining`
+- **Rerun waived:** 2
+- **Rerun summary:** Mutation: stryker-node-esm - 3 files, 1026 killed, 12 survived, 0 no coverage, score 98.9%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 1 failed - survivors remain: .github/skills/pull-work/scripts/gate-suites-core.mjs:56:ConditionalExpression#6, .github/skills/pull-work/scripts/gate-suites-core.mjs:83:ConditionalExpression#4, .github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator#4, .github/skills/pull-work/scripts/gate-suites-core.mjs:83:ConditionalExpression#3
+
+## S10 - Kill P37 mutation survivors, round 2
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 2 of 3
+- **Round base:** `89ca0da410f245ae621c20d9380bcb407738e264`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:10` Regex -> `/^(\s*)(not ok|ok)\b(?:[ \t]+\d+(?!\w))?(?:[ \t]+-(?=[ \t]))?[ \t]*(.*)/s`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56:ConditionalExpression#6` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83` EqualityOperator -> `a.slug <= b.slug`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:ConditionalExpression#4` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator#4` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83` EqualityOperator -> `a.slug >= b.slug`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:ConditionalExpression#3` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator#3` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83` EqualityOperator -> `a.slug <= b.slug`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:104:MethodExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:104` MethodExpression -> `found.map(slot => slot.owner)`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:159:ConditionalExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:159` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:178:OptionalChaining` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:178` OptionalChaining -> `state.version`
+- **Waived:** 2
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11` - there is no `m` flag, and the greedy `(.*)` with `s` always reaches the end of the string, so `$` never fails or changes a capture.
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator` - it differs only for equal slugs, and the only caller takes slugs from directory names.
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:ConditionalExpression#4` - same reason: it differs only for equal slugs.
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator#4` - same reason: it differs only for equal slugs.
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:ConditionalExpression#3` - V8 sort only tests for a negative result; a probe of 3000 random inputs of 1 to 300 slugs gave no order difference on Node 25.9.0.
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator#3` - same sign argument and same probe, no difference for distinct slugs.
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:104:MethodExpression` - the extra `null` or `undefined` map keys are never read, because the result looks up only the real string slugs, and the extra loop passes have no other effect.
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:159:ConditionalExpression` - `null === <number>` is false, so `complete` is the same.
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:178:OptionalChaining` - `JSON.parse` never returns `undefined`, and for `null` the TypeError is caught and returns the same `emptyState()`.
+- **Verdict:** reject
+- **Claims:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11` - with the `s` flag the greedy final `(.*)` always reaches the end of the string, so removing `$` changes no match.
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56:ConditionalExpression#6` - it differs only when every Oracle entry is the repository root itself, which `under` matches against no relative file, so `classify` returns the unchanged token either way.
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator` - `<=` differs from `<` only for two equal slugs, and Plan slugs are distinct.
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:ConditionalExpression#4` - forcing the second condition to true differs only for two equal slugs, and Plan slugs are distinct.
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator#4` - `>=` differs from `>` only for two equal slugs, and Plan slugs are distinct.
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:ConditionalExpression#3` - the comparator returns 0 instead of 1, and V8 sort only tests whether the result is negative, so the order is the same.
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator#3` - `a.slug <= b.slug` in the second condition gives 0 instead of 1 for distinct slugs, and V8 sort only tests whether the result is negative.
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:104:MethodExpression` - without `filter(Boolean)` the loop also stores segments under `null` or `undefined` keys, which the returned `siblings` never reads because it looks up only real slugs.
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:159:ConditionalExpression` - when `planned` is null, `planned === <count>` is already false, so the `planned !== null` check changes no result.
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:178:OptionalChaining` - `state.version` throws only when the parsed value is null, and the `catch` then returns the same `emptyState()`.
+- **Waiver drafts:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11` - `{"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"Regex","source":"const RESULT_LINE = /^(\\s*)(not ok|ok)\\b(?:[ \\t]+\\d+(?!\\w))?(?:[ \\t]+-(?=[ \\t]))?[ \\t]*(.*)$/s;","diff":"/^(\\s*)(not ok|ok)\\b(?:[ \\t]+\\d+(?!\\w))?(?:[ \\t]+-(?=[ \\t]))?[ \\t]*(.*)/s","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56:ConditionalExpression#6` - `` {"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"ConditionalExpression","source":"  folder === '' || folder === '.' ? bare(entry) !== folder : bare(entry).startsWith(`${folder}/`);","diff":"true","occurrences":[1]} `` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:56:ConditionalExpression#6`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator` - `{"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"EqualityOperator","source":"  const sorted = [...others].sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));","diff":"a.slug <= b.slug","occurrences":[1]}` - 2 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator#3`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:ConditionalExpression#4` - `{"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"ConditionalExpression","source":"  const sorted = [...others].sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));","diff":"true","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:ConditionalExpression#4`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator#4` - `{"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"EqualityOperator","source":"  const sorted = [...others].sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));","diff":"a.slug >= b.slug","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator#4`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:ConditionalExpression#3` - `{"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"ConditionalExpression","source":"  const sorted = [...others].sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));","diff":"false","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:ConditionalExpression#3`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:104:MethodExpression` - `{"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"MethodExpression","source":"    for (const owner of new Set(found.map((slot) => slot.owner).filter(Boolean))) {","diff":"found.map(slot => slot.owner)","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:104:MethodExpression`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:159:ConditionalExpression` - `{"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"ConditionalExpression","source":"  return { results, complete: planned !== null && planned === results.filter((result) => result.top).length };","diff":"true","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:159:ConditionalExpression`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:178:OptionalChaining` - `{"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"OptionalChaining","source":"    return state?.version === 1 ? state : emptyState();","diff":"state.version","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:178:OptionalChaining`
+- **Files:** edit `tests/unit/fix-commits-core.test.mjs`; edit `tests/unit/gate-core.test.mjs`; edit `tests/unit/gate-suites-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/fix-commits-core.test.mjs tests/unit/gate-core.test.mjs tests/unit/gate-suites-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:56:ConditionalExpression#6`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator#4`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator#3`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:ConditionalExpression#4`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:ConditionalExpression#3`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:104:MethodExpression`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:159:ConditionalExpression`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:178:OptionalChaining`
+- **Rerun waived:** 2
+- **Rerun summary:** Mutation: stryker-node-esm - 3 files, 1026 killed, 12 survived, 0 no coverage, score 98.9%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 2 failed - reviewer rejected: Rejected: .github/skills/pull-work/scripts/gate-suites-core.mjs:56:ConditionalExpression#6 - input splitSuite('node --test "/*.mjs"', { active: [], others: [{ slug: 'beta', oracles: ['./'] }], expand: () => ['/a.mjs'] }). The original keeps the segment text; the mutant returns text null with the expanded token /a.mjs. A repository-root Oracle entry reduces to an empty string, so it matches any path that starts with /. The spec does not cover absolute globs, so a narrower equivalence reason may be better than an assertion.
+
+## S11 - Kill P37 mutation survivors, round 3
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 3 of 3
+- **Round base:** `4aa65dbf1fae649791390089e1101cebc455e05b`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56:ConditionalExpression#6` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:56` ConditionalExpression -> `true`
+- **Waived:** 2
+- **Critique:**
+  - Rejected: .github/skills/pull-work/scripts/gate-suites-core.mjs:56:ConditionalExpression#6 - input splitSuite('node --test "/*.mjs"', { active: [], others: [{ slug: 'beta', oracles: ['./'] }], expand: () => ['/a.mjs'] }). The original keeps the segment text; the mutant returns text null with the expanded token /a.mjs. A repository-root Oracle entry reduces to an empty string, so it matches any path that starts with /. The spec does not cover absolute globs, so a narrower equivalence reason may be better than an assertion.
+- **Confirmed equivalents:** none
+- **Verdict:** approve
+- **Files:** edit `tests/unit/fix-commits-core.test.mjs`; edit `tests/unit/gate-core.test.mjs`; edit `tests/unit/gate-suites-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/fix-commits-core.test.mjs tests/unit/gate-core.test.mjs tests/unit/gate-suites-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:ConditionalExpression#4`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator#4`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:ConditionalExpression#3`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:83:EqualityOperator#3`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:104:MethodExpression`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:159:ConditionalExpression`, `.github/skills/pull-work/scripts/gate-suites-core.mjs:178:OptionalChaining`
+- **Rerun waived:** 2
+- **Rerun summary:** Mutation: stryker-node-esm - 3 files, 1027 killed, 11 survived, 0 no coverage, score 98.9%
+- **Rerun log:** `reports/mutation/stryker.log`
+
+## S12 - Review stopped: spec-gap
+
+- **Kind:** fix
+- **Diagnosis:** Review round 1 (sweep, pre-fix `06fabed`) stopped on two `spec-gap` triggers, so no fix Card of the round was dispatched.
+  - Stop: spec-gap - M6 - R170 says a full pass "runs the whole `suite` command". The S02 Decision runs each `&&` segment as a separate process, which loses `cd` and `export` state, and it classes paths relative to the repository root. The spec does not say how the suite step keeps shell state across segments, or which folder a path after a `cd` is classed in.
+  - Stop: spec-gap - M8 - R170 defines sibling suites as "test paths" but does not say how to tell a test path from an option value (`--reporter tap` after the paths, `--config jest.config.js`) or from a runner script (`node tools/run.mjs`) for a runner other than `node --test`. The S02 Decision classes every such token as a test path. Keeping unowned tokens in every part would run `tests/unit` twice (R170-01). Dropping them breaks the sibling command. The decision should also cover `scopeCommand` in `.github/skills/pull-work/scripts/gate-core.mjs`.
+  - Merged: M1 - `landing()` runs before the `try` in `gate-suites.mjs`, so its `Stop` is never caught. The script ends with a stack trace and exit 1 instead of exit 3 and a `Gate suites stopped:` line (`gate-suites.mjs:310`).
+  - Merged: M2 - `trace` reads the sibling `.tap` files that a deferred run wrote over a reduced pass on the same `HEAD`, which breaks R171 (`gate-suites.mjs:255`).
+  - Merged: M3 - `landing` treats the re-verify as done when any one listed Phase has `full.base` equal to the merge base. It does not check that this full pass passed, or that every listed Phase was re-verified. This breaks R170 and R135 (`gate-suites-core.mjs:269`).
+  - Merged: M4 - for a non-Node runner, a Known Failure title goes into the double-quoted exclude span with only `"` rejected. In sh a backtick runs a command, and `\$` and `\\` collapse, so the test is not excluded (`gate-suites-core.mjs:137`).
+  - Merged: M5 - `expand` uses `fs.globSync` with no `node_modules` exclusion (`gate-suites.mjs:56`). Checked and dropped: `node --test` skips those paths.
+  - Merged: M6 - each `&&` segment runs in its own process, so a `cd` or `export` in one segment is lost for the next (`gate-suites.mjs:90`).
+  - Merged: M7 - `segmentCommand` builds the skip regex from the raw TAP-escaped Known Failure title, so `legacy \# parse` does not exclude `legacy # parse`, while `traceReport` accepts it (`gate-suites-core.mjs:122`). Sibling copy: `.github/tools/workflow-core/scripts/trace.mjs:60`.
+  - Merged: M8 - the split classes tokens after the runner prefix that are not test paths as own-part test paths and drops them from sibling parts, so the sibling command is malformed (`gate-suites-core.mjs:100`).
+  - Proposed fix: M1 - Tier junior - `gate-suites.mjs`.
+  - Proposed fix: M2 - Tier junior - `gate-suites.mjs`, `gate-suites-core.mjs`, `tests/unit/gate-suites-core.test.mjs`. When `last.mode` is `reduced`, ignore every non-own file.
+  - Proposed fix: M3 - Tier senior - `gate-suites-core.mjs`, `gate-suites.mjs`, `tests/unit/gate-suites-core.test.mjs`. Record the pass outcome with `full`, and require every listed Phase to be covered. This replaces the S06 Decision's "any listed Phase" rule.
+  - Proposed fix: M4, M7 - Tier junior - `gate-suites-core.mjs`, `tests/unit/gate-suites-core.test.mjs`, `trace.mjs`. Unescape `\#` and `\\` before building the regex, and stop with `cannot exclude a Known Failure` for a title holding `$`, a backtick, `\`, or `%`.
+  - Proposed regression: M1 - R135-23 - `p37-s06.test.mjs` - after `git branch -D main`, `landing` expects exit 3 and one stdout line starting `Gate suites stopped:`.
+  - Proposed regression: M2 - R171-11 - `p37-s04.test.mjs` - a reduced pass, then a failing `deferred`, then `trace` on the same `HEAD` expects exit 0 and no `unlisted failing test:` line.
+  - Proposed regression: M3 - R135-24 - `p37-s06.test.mjs` - after a `main` merge, a failing full pass, then `landing` still expects `Re-verify: calc P04`.
+  - Proposed regression: M3 - R135-25 - `p37-s06.test.mjs` - `calc` and `ledger` both modified, only `calc` re-verified, `landing` expects `Re-verify: ledger P02`.
+  - Proposed regression: M4 - R170-25 - `p37-s02.test.mjs` - a non-Node suite with a Known Failure title holding a backtick command expects exit 3 and no file created.
+  - Proposed regression: M7 - R170-26 - `p37-s02.test.mjs` - Known Failure `legacy \# parse` owned by P06 expects `run calc P04` to exit 0.
+- **Resolution:** M1 -> S13; M2 -> S14; M3 -> S15; M4 and M7 -> S16; M5 dropped by the Phase Lead; M6 and M8 -> P38 (`## Carry-forward`).
+
+## S13 - `landing` reports a git failure as a stop line
+
+- **Kind:** build
+- **Goal:** `gate-suites.mjs landing` turns every `Stop` it raises into exit 3 and one `Gate suites stopped: <cause>` line, as `run`, `deferred`, and `trace` do (R135, resolves S12 M1).
+- **Depends on:** none
+- **Tier:** junior - moves one call inside the existing `try` with every value pinned
+- **Scenarios:**
+  - R135-23: Given a `gateRepo()` whose `calc` P04 is completed on the `Working Branch`, after `git branch -D main`, when `landing` runs, then it exits 3, stdout is exactly one line starting `Gate suites stopped: `, and stderr holds no line starting `    at ` (failure).
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p37-s13.test.mjs`
+- **Files:** edit `.github/skills/pull-work/scripts/gate-suites.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/gate-suites.mjs:308 - run and its try/catch`
+- **Decisions:**
+  - In `run`, the `landing` branch keeps its `argv.length === 1` usage check outside the `try`; the call `landing()` moves inside the same `try` as `runSuites` and `runDeferred`, so its `Stop` reaches the existing `catch`.
+  - Keep the `catch` text and every other exit code unchanged.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit any other file
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R135-23)\]" .github/tools/workflow-core/tests/acceptance/p37-s13.test.mjs` exits 0; 1 target test
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Outcome:** `landing` also joins a multi-line git error into one line before it raises `Stop`, because git reports an unknown `main` on three lines and R135-23 needs one stdout line.
+
+## S14 - `trace` after a reduced pass reads only the own results
+
+- **Kind:** build
+- **Goal:** When the last pass was reduced, `gate-suites.mjs trace` reads only `own-<n>.tap` files, so the sibling results a deferred run wrote over the same `HEAD` never reach `Traceability` (R171, resolves S12 M2).
+- **Depends on:** S13 (shares `gate-suites.mjs`)
+- **Tier:** junior - one pure filter and one call site, every value pinned
+- **Scenarios:**
+  - R171-11: Given a `gateRepo()` where pass 1 of `run calc P04` passed, pass 2 printed `Gate suites: deferred ledger`, and then `deferred calc P04` failed on `tests/ledger/total.test.mjs`, with `HEAD` unchanged, when `trace calc P04` runs, then it exits 0 and no stdout line starts `unlisted failing test:`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p37-s14.test.mjs`
+- **Files:** edit `.github/skills/pull-work/scripts/gate-suites-core.mjs`; edit `.github/skills/pull-work/scripts/gate-suites.mjs`; edit `tests/unit/gate-suites-core.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/gate-suites.mjs:151 - isSiblingFile`; `.github/skills/pull-work/scripts/gate-suites.mjs:244 - traceSuites`
+- **Decisions:**
+  - `gate-suites-core.mjs` exports `tracedNames(names, mode)`: when `mode === 'reduced'` it returns the names that match `/^own-\d+\.tap$/`, in their order; otherwise it returns `names` unchanged.
+  - In `traceSuites`, `entries` is built from `tracedNames(tapNames(folder), last?.mode)` in place of `tapNames(folder)`. The `holds`, `HEAD`, cut-off, and unreadable checks stay as they are.
+  - Unit cases in `tests/unit/gate-suites-core.test.mjs`: `reduced` drops `ledger-1.tap` and keeps `own-1.tap` and `own-2.tap`; `full` and `undefined` keep every name.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit any other file
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R171-11)\]" .github/tools/workflow-core/tests/acceptance/p37-s14.test.mjs` exits 0 and `node --test --test-reporter=tap tests/unit/gate-suites-core.test.mjs` exits 0; 1 target test
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S15 - `landing` needs a passing full pass on every listed Phase
+
+- **Kind:** build
+- **Goal:** After a `main` merge, `landing` counts a listed Phase as re-verified only when its full pass ran on the current merge base and passed, and it names every listed Phase that is not (R170, R135, resolves S12 M3).
+- **Depends on:** S14 (shares `gate-suites-core.mjs`, `gate-suites.mjs`, and the unit suite)
+- **Tier:** senior - changes the saved state shape and the S06 coverage rule that later phases read
+- **Scenarios:**
+  - R135-24: Given a `gateRepo()` where `run calc P04` passed, P04 is completed, and `main` was merged, and then `tests/calc/total.test.mjs` fails so the next `run calc P04` prints `Gate suites: full` and exits 1, when `landing` runs, then it exits 0 and its first line is `Re-verify: calc P04` (failure).
+  - R135-25: Given a `gateRepo()` where `calc` P04 and `ledger` P02 are both completed and modified on the `Working Branch` and `main` was merged, and then only `run calc P04` ran and passed, when `landing` runs, then it exits 0, stdout holds `Re-verify: ledger P02`, and no line is `Re-verify: calc P04`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p37-s15.test.mjs`
+- **Files:** edit `.github/skills/pull-work/scripts/gate-suites-core.mjs`; edit `.github/skills/pull-work/scripts/gate-suites.mjs`; edit `tests/unit/gate-suites-core.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/gate-suites.mjs:176 - writeState in runSuites`; `.github/skills/pull-work/scripts/gate-suites-core.mjs:268 - reverifyLines`
+- **Decisions:**
+  - `runSuites` writes `full: own.complete ? { head, base, passed: !suiteFailed } : state.full`. The state `version` stays 1; a saved `full` with no `passed` counts as not passed.
+  - `passMode` is unchanged: a full suite step that ran to its end makes later passes reduced, whether it passed or failed.
+  - `reverifyLines`: a Phase is covered when `mergeBase !== null && full?.base === mergeBase && full?.passed === true`. With no merge or no listed Phase, or every listed Phase covered, it returns `['Re-verify: none']`. Otherwise it returns one `Re-verify: <slug> <phase>` line per listed Phase that is not covered, in input order, then one `Merge: <sha>` line per merge that is not an ancestor of the `head` of any full pass with `passed === true`, oldest first.
+  - Update the unit cases at `tests/unit/gate-suites-core.test.mjs:266` and `:468` to the new rule, adding `passed: true` where a case means a passing pass, and add cases for a failing full pass and for two Phases with one covered.
+  - Change no other output line or exit code.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit any other file
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R135-24|R135-25)\]" .github/tools/workflow-core/tests/acceptance/p37-s15.test.mjs` exits 0 and `node --test --test-reporter=tap tests/unit/gate-suites-core.test.mjs` exits 0; 2 target tests
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S16 - Known Failure titles are unescaped and shell-safe
+
+- **Kind:** build
+- **Goal:** A Known Failure title written with TAP escapes (`\#`, `\\`) excludes the test it names, and a title that a double-quoted shell span would change stops the run before any command starts (R170, R14, resolves S12 M4 and M7).
+- **Depends on:** S15 (shares `gate-suites-core.mjs` and the unit suite)
+- **Tier:** junior - reuses `unescapeTap` and the existing stop, every value pinned
+- **Scenarios:**
+  - R170-25: Given a `gateRepo()` whose P04 suite is `fake-runner "tests/calc/*.test.mjs" "tests/ledger/*.test.mjs"`, whose Harness `run` line has the exclude span `` `--skip "<regex>"` ``, and whose header lists the Known Failure ``old total `touch pwned.txt` `` owned by P06, when `run calc P04` runs, then it exits 3, stdout is exactly `Gate suites stopped: cannot exclude a Known Failure`, and no file `pwned.txt` exists (failure).
+  - R170-26: Given a `gateRepo()` whose `tests/calc/legacy.test.mjs` holds the failing test `legacy # parse` and whose P04 header lists the Known Failure `legacy \# parse` owned by P06, when `run calc P04` runs, then it exits 0.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p37-s16.test.mjs`
+- **Files:** edit `.github/skills/pull-work/scripts/gate-suites-core.mjs`; edit `tests/unit/gate-suites-core.test.mjs`; edit `.github/tools/workflow-core/scripts/trace.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/gate-suites-core.mjs:208 - unescapeTap`; `.github/skills/pull-work/scripts/gate-suites-core.mjs:121 - segmentCommand`
+- **Decisions:**
+  - `segmentCommand` builds its regex from `known.map(unescapeTap)`; move `unescapeTap` above `segmentCommand` if needed. The Node runner argv path keeps every character.
+  - For a runner that is not Node, the stop `cannot exclude a Known Failure` also holds when an unescaped title contains any of `"`, `$`, a backtick, `\`, or `%`. The check runs before any command starts, as now.
+  - `trace.mjs` line 60: replace `title` with `title.replace(/\\([\\#])/g, '$1')` before the regex escape.
+  - Unit cases: `legacy \# parse` gives `^legacy # parse$`; `a\\b` gives `^a\\\\b$` (the escaped `\`); a non-Node segment stops for each of the five characters.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; edit any other file
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R170-25|R170-26)\]" .github/tools/workflow-core/tests/acceptance/p37-s16.test.mjs` exits 0 and `node --test --test-reporter=tap tests/unit/gate-suites-core.test.mjs` exits 0; 2 target tests
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Outcome:** the existing unit case for another runner used the title `a$&`, which is now a stop; its title is `a.&`, and the new stop case covers `$`.
+
+## S17 - Kill P37 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `8f66eaa7e19c16a5acf40120d241fafb5c024051`
+- **Targets:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:217:Regex#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:217` Regex -> `/^own-\d+\.tap/`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:217:Regex#4` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:217` Regex -> `/own-\d+\.tap$/`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:217:Regex#3` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:217` Regex -> `/^own-\d\.tap$/`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:279:ConditionalExpression` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:279` ConditionalExpression -> `true`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:279:OptionalChaining#2` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:279` OptionalChaining -> `full.passed`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:281:ConditionalExpression#5` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:281` ConditionalExpression -> `false`
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:282:ConditionalExpression#4` - `.github/skills/pull-work/scripts/gate-suites-core.mjs:282` ConditionalExpression -> `true`
+- **Waived:** 11
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:281:ConditionalExpression#5` - the mutant replaces phases.length === 0, and an empty phases already makes uncovered empty, so uncovered.length === 0 returns the same line
+- **Verdict:** approve
+- **Claims:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:281:ConditionalExpression#5` - the mutant drops the phases.length === 0 operand, and an empty phases already makes uncovered empty, so uncovered.length === 0 returns the same line
+- **Waiver drafts:**
+  - `.github/skills/pull-work/scripts/gate-suites-core.mjs:281:ConditionalExpression#5` - `{"file":".github/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"ConditionalExpression","source":"  if (merges.length === 0 || phases.length === 0 || uncovered.length === 0) return ['Re-verify: none'];","diff":"false","occurrences":[1]}` - 1 survivors: `.github/skills/pull-work/scripts/gate-suites-core.mjs:281:ConditionalExpression#5`
+- **Files:** edit `tests/unit/fix-commits-core.test.mjs`; edit `tests/unit/gate-core.test.mjs`; edit `tests/unit/gate-suites-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/fix-commits-core.test.mjs tests/unit/gate-core.test.mjs tests/unit/gate-suites-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/pull-work/scripts/gate-suites-core.mjs:281:ConditionalExpression#5`
+- **Rerun waived:** 11
+- **Rerun summary:** Mutation: stryker-node-esm - 3 files, 1052 killed, 12 survived, 0 no coverage, score 98.9%
+- **Rerun log:** `reports/mutation/stryker.log`

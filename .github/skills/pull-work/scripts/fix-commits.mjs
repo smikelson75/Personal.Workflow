@@ -9,7 +9,7 @@ import { selectFixCommits } from './fix-commits-core.mjs';
 
 const USAGE = 'usage: node fix-commits.mjs <slug> <PNN>';
 
-function readCommits() {
+export function readCommits() {
   const out = execFileSync('git', ['log', '--reverse', '--format=%H%x1f%s', 'HEAD'], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],

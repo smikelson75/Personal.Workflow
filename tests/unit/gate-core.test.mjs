@@ -6,9 +6,13 @@ import {
   codeSpans,
   foldPath,
   hasNodeRunner,
+  isNodeRunner,
   materialize,
+  prefixOf,
   quoteArg,
+  scan,
   scopeCommand,
+  segments,
   tokenize,
   touchesNested,
   withTap,
@@ -457,4 +461,14 @@ test('each listed Node flag that takes no value makes the next path the script',
     const command = `node ${flag} run.mjs --test`;
     assert.equal(withTap(command), command, flag);
   }
+});
+
+test('segments, scan, prefixOf, and isNodeRunner read one segment of a suite', () => {
+  const [first, second] = segments('npm run build && node --test "a && b/*.mjs"');
+  assert.equal(first, 'npm run build');
+  const tokens = scan(second);
+  assert.deepEqual(tokens.map((token) => token.text), ['node', '--test', 'a && b/*.mjs']);
+  assert.deepEqual(prefixOf(tokens).map((token) => token.raw), ['node', '--test']);
+  assert.equal(isNodeRunner(tokens), true);
+  assert.equal(isNodeRunner(scan(first)), false);
 });
