@@ -1,12 +1,12 @@
 # Behavior Spec - Workflow Core
 
 ## Sources
-- Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`), `context-2026-12-06-0922.md` (R17 amend, R126-R129; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-07-2004.md` (R23 amend, R133-R137; builds on `context-2026-12-06-0922.md`), `context-2026-12-08-1611.md` (R100 amend, R138-R143; builds on `context-2026-12-07-2004.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`), `context-2026-12-11-0735.md` (R99, R122, R137 amend; R145-R149; builds on `context-2026-12-08-1611.md`, `context-2026-12-07-2004.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-12-2048.md` (R126-R129 amend; `workflow-core` R150-R161, R164; builds on `context-2026-12-11-0735.md`, `context-2026-12-06-0922.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-13-0125.md` (R157 restated; builds on `context-2026-12-12-2048.md`, `context-2026-11-29-0926.md`), `context-2026-12-13-2115.md` (`workflow-core` R168; builds on `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`), `context-2026-12-16-2045.md` (R147, R150 restated; R169-R173; builds on `context-2026-12-13-2115.md`, `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`, `context-2026-12-11-0735.md`), `context-2026-12-16-2126.md` (R174-R178; builds on `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`), `context-2026-12-17-1810.md` (R145, R147, R174-R176, R178 restated; R177 retired; builds on `context-2026-12-16-2126.md`, `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`), `context-2026-12-19-2005.md` (R183, R184; builds on `context-2026-12-17-1810.md`, `context-2026-12-13-2115.md`, `context-2026-12-08-1611.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`, `context-2026-11-25-1955.md`)
+- Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`), `context-2026-12-06-0922.md` (R17 amend, R126-R129; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-07-2004.md` (R23 amend, R133-R137; builds on `context-2026-12-06-0922.md`), `context-2026-12-08-1611.md` (R100 amend, R138-R143; builds on `context-2026-12-07-2004.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`), `context-2026-12-11-0735.md` (R99, R122, R137 amend; R145-R149; builds on `context-2026-12-08-1611.md`, `context-2026-12-07-2004.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-12-2048.md` (R126-R129 amend; `workflow-core` R150-R161, R164; builds on `context-2026-12-11-0735.md`, `context-2026-12-06-0922.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-13-0125.md` (R157 restated; builds on `context-2026-12-12-2048.md`, `context-2026-11-29-0926.md`), `context-2026-12-13-2115.md` (`workflow-core` R168; builds on `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`), `context-2026-12-16-2045.md` (R147, R150 restated; R169-R173; builds on `context-2026-12-13-2115.md`, `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`, `context-2026-12-11-0735.md`), `context-2026-12-16-2126.md` (R174-R178; builds on `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`), `context-2026-12-17-1810.md` (R145, R147, R174-R176, R178 restated; R177 retired; builds on `context-2026-12-16-2126.md`, `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`), `context-2026-12-19-2005.md` (R183, R184; builds on `context-2026-12-17-1810.md`, `context-2026-12-13-2115.md`, `context-2026-12-08-1611.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`, `context-2026-11-25-1955.md`), `context-2026-12-19-2243.md` (R185-R191; builds on `context-2026-12-19-2005.md`)
 - Language: `.workflow/language.md`
 - Companion specs: [workflow-check-spec.md](workflow-check-spec.md) holds R2, R11, and R18 from the same Session; [home-repo-workflow-spec.md](home-repo-workflow-spec.md) holds the Update Script, agent pins, the `Stack:` statement (R38), and the mutation `Language Add-ons` that implement the `Mutation Contract` (R45, R130-R132), and the `core/` source folder with its Workflow source definition (R179); [workflow-core-spec.md](workflow-core-spec.md) holds Glossary input contracts.
 
 ## Target Outcome
-- once v1 is done, brain-storm -> behavior-spec -> `/work-planner` -> `/pull-work` reaches `done` with every stage starting from a clean working tree, keeps active `Phase` work off `main` on a plain Git `Working Branch` across both `Harness`es and coupled `Product`s (landing on `main` only after all modified `Product`s are green and the Developer approves `Branch Landing`), stops only at Checkpoints, takes in spec changes and defect reports without hand edits, stops preventable upstream leaks before they reach `## Carry-forward`, runs three fixed parallel read-only `Review Lens`es after `Gate` passes on every code `Phase` (`main..HEAD` initially, `<pre-fix>..HEAD` on post-fix re-reviews capped at 5 rounds), resolves contract-preserving `senior` snags and post-build `Review` defects autonomously through a read-only strong-model `Phase Lead` and four-way `Oracle` separation (with zero weakened assertions and engineers denied on locked `Oracle` paths), prints an ephemeral scannable `Landing Audit` at `Branch Landing` without writing to `.workflow/`, and reaches `done` only when every spec rule has a passing acceptance test in each capability it governs and `## Carry-forward` is empty (with `work-planner` as its sole clearer). Mutation gating is tool-blind, diffs against `main` (`main..HEAD`) on a `Working Branch`, and runs the same in Home and copy layouts; surviving mutants are fixed inside `/pull-work` by unit-suite-only `fix` Cards that run only the affected unit suites, list their targets compactly, recover in-session from a fix-round `exit 1`, and never re-ask about an equivalent recorded as a `Waiver`; every Card runs only its own suites, the first `Gate` pass runs the full suite, later passes defer sibling `Product` suites until once before the `Phase` completes, splitting only a `Gate` suite line in the splittable form that Plan mode checks and never splitting by guessing, `/work-planner` sweeps for known rework causes and has every Card checked against the spec and the files it edits (`Card Check`) before acceptance cases are written, fixing clear faults once and showing disputed faults and spec contradictions to the Developer at the Checkpoint without stopping planning, and `/pull-work` never peeks at background work; the unit suites StrykerJS reruns per mutant never start a process for `landing-audit`, `oracle-edit`, or `review-scope`, whose CLI shells are tested only outside `tests/unit/`. Planning and execution run in separate Conversations, Cards are coded by the cheapest Tier that can do them, `Phase Review` drops redundant `Review` flag approval, and `fixture-leak.mjs` flags only non-contract synthetic literals as a `Review` clue. Routine spec work routes into existing `Product`s and only a second-or-later new `Product` stops for the Developer; locked `Oracle`s hold only machine- and agent-read files while human-facing `Tracked Doc`s refresh once before `Branch Landing`; and `/retire-product` folds or drops a `Product` on a `Working Branch` with no tombstones. Path rules give `core/` in `Personal.Workflow` the treatment that `.github/` has, and leave a `Project Repo`'s own `core/` folder alone; every live file names the source of `Workflow Core` as `core/`.
+- once v1 is done, brain-storm -> behavior-spec -> `/work-planner` -> `/pull-work` reaches `done` with every stage starting from a clean working tree, keeps active `Phase` work off `main` on a plain Git `Working Branch` across both `Harness`es and coupled `Product`s (landing on `main` only after all modified `Product`s are green and the Developer approves `Branch Landing`), stops only at Checkpoints, takes in spec changes and defect reports without hand edits, stops preventable upstream leaks before they reach `## Carry-forward`, runs three fixed parallel read-only `Review Lens`es after `Gate` passes on every code `Phase` (`main..HEAD` initially, `<pre-fix>..HEAD` on post-fix re-reviews capped at 5 rounds), resolves contract-preserving `senior` snags and post-build `Review` defects autonomously through a read-only strong-model `Phase Lead` and four-way `Oracle` separation (with zero weakened assertions and engineers denied on locked `Oracle` paths), prints an ephemeral scannable `Landing Audit` at `Branch Landing` without writing to `.workflow/`, and reaches `done` only when every spec rule has a passing acceptance test in each capability it governs and `## Carry-forward` is empty (with `work-planner` as its sole clearer). Mutation gating is tool-blind, diffs against `main` (`main..HEAD`) on a `Working Branch`, and runs the same in Home and copy layouts; surviving mutants are fixed inside `/pull-work` by unit-suite-only `fix` Cards that run only the affected unit suites, list their targets compactly, recover in-session from a fix-round `exit 1`, and never re-ask about an equivalent recorded as a `Waiver`; every Card runs only its own suites, the first `Gate` pass runs the full suite, later passes defer sibling `Product` suites until once before the `Phase` completes, splitting only a `Gate` suite line in the splittable form that Plan mode checks and never splitting by guessing, `/work-planner` sweeps for known rework causes and has every Card checked against the spec and the files it edits (`Card Check`) before acceptance cases are written, fixing clear faults once and showing disputed faults and spec contradictions to the Developer at the Checkpoint without stopping planning, and `/pull-work` never peeks at background work; the unit suites StrykerJS reruns per mutant never start a process for `landing-audit`, `oracle-edit`, or `review-scope`, whose CLI shells are tested only outside `tests/unit/`. Planning and execution run in separate Conversations, Cards are coded by the cheapest Tier that can do them, `Phase Review` drops redundant `Review` flag approval, and `fixture-leak.mjs` flags only non-contract synthetic literals as a `Review` clue. Routine spec work routes into existing `Product`s and only a second-or-later new `Product` stops for the Developer; locked `Oracle`s hold only machine- and agent-read files while human-facing `Tracked Doc`s refresh once before `Branch Landing`; and `/retire-product` folds or drops a `Product` on a `Working Branch` with no tombstones. Path rules give `core/` in `Personal.Workflow` the treatment that `.github/` has, and leave a `Project Repo`'s own `core/` folder alone; every live file names the source of `Workflow Core` as `core/`. `/queue` and its status script show, with no model call, the active `Feature`, the live stage of each of its `Product`s, queued work, parked `Incubation`s, and one command to paste next; one urgent `Relief` `Phase` runs at a `Phase` boundary, and the paused `Feature` then resumes by itself.
 
 ## Requirements
 
@@ -134,7 +134,7 @@
   - Form: `/work-planner [<slug>] bug: <description>`. The description is all text after `bug:`, trimmed, and must be non-empty.
   - Preflight (R94) runs first, including any spec reconcile.
   - Planning classifies the report: built behavior that breaks the spec -> fix work whose scenario reproduces the defect, failing before the fix; spec silent or wrong -> redirect to behavior-spec; new behavior -> redirect to brain-storm. A redirect leaves the plan unchanged.
-  - Fix work goes into a new phase `PNN+1` for a `done` plan, otherwise into the active phase. Either way `Next` becomes `phase review PNN`, committed as `docs(<slug>): plan fix PNN`, and the same `/work-planner` run continues into the Phase Review Checkpoint, where the reproducing tests reach the Developer.
+  - Fix work goes into the active phase when the plan has one: a phase that is `in progress` or `gating`, or that `Next: phase review PNN` names. Otherwise it goes into a new phase that holds only the fix: `PNN+1` for a `done` plan; for a plan with phases that are not started, a phase that runs before them, and they keep their intent. Either way `Next` becomes `phase review PNN`, committed as `docs(<slug>): plan fix PNN`, and the same `/work-planner` run continues into the Phase Review Checkpoint, where the reproducing tests reach the Developer.
   - The Developer's description appears verbatim on the fix card.
 - Failure:
   - empty description -> the usage line `/work-planner [<slug>] bug: <description>`; nothing changes; no question.
@@ -143,6 +143,7 @@
   - Given the `done` workflow-check plan, when `/work-planner bug: superseded Sessions get vocabulary warnings` runs, then a new phase holds a card whose scenario is a superseded Session using an Avoid word with no warning expected, HEAD is `docs(workflow-check): plan fix P05`, and the next message is the P05 Phase Review Checkpoint, with no hand edits.
   - Given `/work-planner bug:` with nothing after it, when run, then the usage line is shown and the plan is unchanged (failure).
   - Given `/work-planner bug: add CSV export`, when classified as new behavior, then it redirects to brain-storm and the plan is unchanged.
+  - Given `calc` at `Next: plan P03` with P01 and P02 `completed`, when `/work-planner calc bug: total ignores negative rows` runs, then the fix is in a phase of its own that covers none of the waiting work, and after it completes `Next` is the `plan` line for that waiting work.
 
 ### R22 - User-interaction rules travel with the Workflow Core
 - Rules:
@@ -643,7 +644,7 @@
   - On `exit 2`, `/pull-work` runs fix rounds. Each round adds one new `fix` Card (`Tier: senior`) to the phase file that lists the round's target survivors (R153), the reviewer's critique or the `Mutation stopped:` lines (R155), and guardrails when R156 applies; its `Files` are only paths matching the result's `unitSuites`, and its `Done when` runs only those unit suites (R150). The Card is dispatched once; it may claim a survivor `equivalent` with a reason instead of killing it. A claim covers every survivor in the same run with the same `Waiver` key (R159).
   - After the Card's R98 checks pass, `/pull-work` reruns the gate script (R126) and removes `Waiver`-matched survivors (R158). The round passes when the rerun exits `0`, or exits `2` with every remaining survivor either claimed equivalent this run or already confirmed (R129); then `Mutation Reviewer` runs (R129). Otherwise the round fails.
   - A failed round is any of: the fix Card stops or fails a check (including a changed path outside `unitSuites`, an Oracle path, a tool config, production code, or the `Mutation Config`); the rerun exits `1` without a contract breach (R155); the rerun leaves an unclaimed, unconfirmed survivor; `Mutation Reviewer` rejects the diff or finds a distinguishing input. A Card's own failed changes are reverted; diffs of earlier rounds stay uncommitted and are carried into the next round.
-  - **Stray path while the engineer works**: a path outside the fix Card's `Files` and outside the `Plan`'s own folder that is added or changed between the Card's Dispatch and its checks fails the round and is reverted to the Card's `Round base`, whoever made the change. A file added in that time is deleted, even when another session wrote it and has not committed it, such as a new Session or incubation note. When that session already committed the file, its commit stays. A nested Git repository or worktree folder is never deleted. Paths that appear during the gate run follow R126, and paths that appear while `Mutation Reviewer` works follow R127: both stay in place.
+  - **Stray path while the engineer works**: a path outside the fix Card's `Files` and outside the `Plan`'s own folder that is added or changed between the Card's Dispatch and its checks fails the round and is reverted to the Card's `Round base`, whoever made the change. A file added in that time is deleted, even when another session wrote it and has not committed it, such as a new Session or incubation note. When that session already committed the file, its commit stays. One exception: a committed change to the `Feature Queue` (R191) is not a stray path; it does not fail the round and is not reverted. A nested Git repository or worktree folder is never deleted. Paths that appear during the gate run follow R126, and paths that appear while `Mutation Reviewer` works follow R127: both stay in place.
   - Retry cap: 2, shared by every kind of failed round, global in Workflow Core. The first round is free; each failed round spends 1 and starts a new round; a failed round with 0 retries left ends the loop. At most 3 rounds run per Gate run.
   - Unit-suite changes commit only after `Mutation Reviewer` approves: one commit `test(<slug>): kill PNN mutation survivors` holding the changed unit suites, the `Waiver File` when R158 wrote it, `plan.md`, and the phase file; then the Gate continues to `Review` with R127's summary.
   - Exhaustion: every uncommitted unit-suite change of every round is reverted; the last fix Card is `blocked` with a diagnosis listing the remaining survivor `id`s, the rounds run, and the last critique (the reviewer's, or the `Mutation stopped:` lines, R155); `Next: blocked SNN`; a `docs(<slug>)` commit holds `plan.md`, the phase file, and the `Waiver File` when R158 wrote it; the Brief repeats the survivors, attempts, and critique and ends with `Continue: run /work-planner <slug> in a fresh Conversation.`
@@ -655,6 +656,7 @@
   - Given `exit 2` with survivor `src/total.mjs:12:9:ConditionalExpression`, when fix Card S08 adds a boundary assertion, the rerun exits `0`, and `Mutation Reviewer` approves, then HEAD is `test(calc): kill P03 mutation survivors` and `Review` starts.
   - Given S08 edits `src/total.mjs`, when its checks run, then the edit is reverted, 1 retry is spent, and round 2 starts with a new fix Card (failure).
   - Given round 1's fix Card S08 is with `senior-engineer`, when another session creates the uncommitted file `.workflow/incubations/idea.md` and S08's checks then run, then `.workflow/incubations/idea.md` no longer exists, 1 retry is spent, and round 2 starts with a new fix Card (failure).
+  - Given the same running fix Card, when the Developer approves a `Relief` with `/queue` and its script commits `.workflow/feature-queue.json`, then S08's checks do not fail on that file, no retry is spent for it, and the file keeps the `Relief`.
   - Given three failed rounds in one Gate run, when the third fails, then no fourth Card is dispatched, the third fix Card is `blocked`, `tests/unit/` equals HEAD before the Gate, and the last line is `Continue: run /work-planner calc in a fresh Conversation.` (failure).
 
 ### R129 - `Mutation Reviewer` judges `exit 2` fixes and equivalence claims
@@ -1616,6 +1618,218 @@
   - Given a `Launch Script` session in `Personal.Workflow` after the move, when an agent edits a locked suite under `core/tools/workflow-check/tests/acceptance/`, then the guard denies the edit and the file is unchanged (failure).
   - Given a `Waiver` for `.github/skills/pull-work/scripts/gate-core.mjs` and that file moved to `core/skills/pull-work/scripts/gate-core.mjs`, when the next `Gate` reports the same mutant, then it is not filtered and goes to `Mutation Reviewer` if it is claimed equivalent; when the `Waiver File` is next written, the old `Waiver` is gone.
 
+### R185 - `/queue` and a status script that costs no tokens
+- Data:
+  - Status script: `node .github/skills/queue/scripts/queue.mjs status`, run from the repository root. In the Home layout its path is `$WORKFLOW_HOME/.claude/skills/queue/scripts/queue.mjs`.
+  - Entry: one `Feature` or one `Relief` in the `Feature Queue`.
+  - Output, in this order. A part with nothing to show is left out, except the first and the last line:
+    1. `Feature Queue: <branch>`, where `<branch>` is the branch that was read (R186), or `detached HEAD`; ` - empty` follows when there is no Entry to show
+    2. `Relief: <name> on <slug> (<route>) - <state>`, then its Product line (R186) when it is active. `<state>` is `active`, or `pending until <branch> lands on main`
+    3. `Active: <name>`, or `Paused: <name>` while a `Relief` is active, then one Product line for each of its `Product`s in declared order
+    4. `Queued:`, then `<n>. <name> - <slug>[, <slug>...]` for each queued `Feature`. `<n>` is its position among the `Feature`s that are not done, so the first queued one is 2
+    5. `Parked Incubations: <slug>[, <slug>...]`, sorted by name
+    6. `Mismatch: <text>` and `Warning: <text>` lines
+    7. the `Next:` line (R187), always last and always exactly 1
+- Rules:
+  - The script makes 0 model calls and 0 network calls. It changes no file, branch, index entry, or commit. The same repository state gives byte-identical output in both `Harness`es and both layouts.
+  - `/queue` with no argument runs the status script, shows its output word for word, and ends its turn with 0 questions.
+  - `/queue <text>` starts triage (R188). `/queue` is listed and runs in both `Harness`es and both layouts. It works in any `Project Repo`, with or without `.workflow/incubations/`.
+  - A missing `.workflow/feature-queue.json` is an empty `Feature Queue`, not an error. Status never creates the file.
+  - Exit codes of the script, for every subcommand: 0 success; 1 malformed `Feature Queue` or a failed Git command; 2 usage; 3 a rejected change or a missing precondition. For 1, 2, and 3 the message is on stderr and stdout is empty.
+- Failure:
+  - no `.workflow/` folder -> exit 3, `queue: no-workflow-folder: run /brain-storm to start.`
+  - not a Git repository -> exit 3, `queue: not-a-git-repository`.
+  - no local `main` branch -> exit 3, `queue: missing-main: /queue requires a local 'main' branch.`
+  - unknown subcommand or extra argument -> exit 2 with one usage line.
+  - In each case nothing changes, and a later valid run works.
+- Examples:
+  - Given clean `main`, no `.workflow/feature-queue.json`, and `.workflow/incubations/dark-mode.md` with `Status: incubating`, when the status script runs, then it exits 0, creates no file, and prints exactly `Feature Queue: main - empty`, `Parked Incubations: dark-mode`, and `Next: none - the Feature Queue is empty. Add work with /queue <idea>.`
+  - Given the same repository with no `.workflow/incubations/` folder, when the status script runs, then the output has no `Parked Incubations:` line and the exit code is 0.
+  - Given a folder that is not a Git repository but holds `.workflow/`, when the status script runs, then it exits 3 with `queue: not-a-git-repository` on stderr and nothing on stdout (failure).
+
+### R186 - The `Feature Queue` holds declared intent; stages are computed
+- Data:
+  - `Feature Queue` file: `.workflow/feature-queue.json`, one JSON object, 2-space indent, ending in one line feed:
+    - `features`: an array in priority order. Each `Feature` has:
+      - `name`: lowercase kebab-case, unique among all Entries
+      - `products`: non-empty array of distinct `Product` slugs, in working order. A slug with no `Behavior Spec` yet is allowed
+      - exactly one of `source` (`.workflow/incubations/<slug>.md` or `.workflow/sessions/<file>.md`) or `focus` (one non-empty line of text with no control characters)
+    - `relief`: `null`, or one object with `name`, `product` (one slug), `route` (`defect` or `change`), `focus` (as above), and `phases` (integer `>= 1`; 1 unless extended, R190)
+  - The file holds no stage, status, date, or `Next` value. It may also hold bookkeeping keys that planning names (see Left To Planning). A file without them is valid, and they never carry a stage.
+  - Product line: `- <slug>: <stage>`, with ` (Next: <Next line of the Plan>)` after it when the `Product` has a `Plan`, or ` (new Product)` when it has no `Behavior Spec`.
+  - Stages. The first row that applies wins:
+
+    | Stage | When | Command |
+    |---|---|---|
+    | `landed` | a commit on `main` holds the `Plan` at `Next: done` or `Next: carry-forward`, reconciled with a spec that names every final Session that belongs to the Entry for this `Product` (at least 1) | none |
+    | `draft session` | the newest Session that belongs to the Entry for this `Product` is a `draft` | `/brain-storm` |
+    | `needs session` | no Session belongs to the Entry for this `Product` | `/brain-storm` |
+    | `needs spec` | the spec is missing, or its `## Sources` does not name one of those Sessions | `/behavior-spec` |
+    | `needs plan` | no `Plan`, or the spec changed since the `Plan` last reconciled (R20) | `/work-planner` |
+    | `planning` | planning is due for another reason in R93 | `/work-planner` |
+    | `ready to land` | the `Plan` is green (R135) on a `Working Branch` that has not landed | `/pull-work` |
+    | `building` | any other `Next` | `/pull-work` |
+
+    A green `Plan` on an open `Working Branch` is `ready to land`, not `planning`, whatever its `Next` is.
+- Rules:
+  - **What is read**: on `main` with at least 1 open `Working Branch` (R187), status reads the `.workflow/` files as committed on the leading one, because that is where the open `Phase` lives. In every other case it reads the working tree. `landed` is always judged on `main`.
+  - **Which Entry a Session belongs to** (at most one; the first rule that applies):
+    1. the Entry whose `source` is that Session
+    2. the one Entry whose `source` is an `Incubation` path that the Session's text names
+    3. the Entry that was current when the Session was first committed, or the Entry that is current now for an uncommitted Session. The current Entry is the active `Relief`, else the active `Feature`.
+    - A Session that was committed while no Entry was current belongs to none.
+  - **Which `Product` a Session is for**: the slugs that tag its active `R#` lines (R115). With no tags: the declared `Product`s whose spec names the Session; else the first declared `Product` that has no other Session; else the first declared `Product`.
+  - A superseded Session is ignored.
+  - A `Feature` is done when all of its `Product`s are `landed`. Done is final: later work on the same `Product` never reopens it.
+  - `Next: carry-forward` counts as `landed`, because all of the code is on `main`. Its Product line shows the `Plan`'s `Next`. `carry-forward PNN` does not count.
+  - Done and dropped Entries are in no status output.
+  - A parked `Incubation` is a file directly in `.workflow/incubations/` whose `Status:` starts with `incubating`. Graduated and dropped notes, and files in subfolders, are not shown. A file without a `Status:` line is shown as `<slug> (no Status)`.
+  - A change to a Session, spec, `Plan`, `Incubation`, or Git ref shows in the next status run with no edit to the `Feature Queue`, a `Plan`, or a spec.
+  - `Mismatch:` lines:
+    - `<session file> names <slug>, which <entry> does not list.`
+    - `<entry> lists <slug>, but <session file> has no requirement for it.` This is printed when the Entry has a final Session with tags and none of its Sessions is for that `Product`; `<session file>` is the newest such Session.
+    - `<entry> source <path> is missing.` Status continues.
+- Failure:
+  - malformed `Feature Queue` -> R191; no partial status is printed.
+- Examples:
+  - Given `Feature` `feature-queue` with `products` `["workflow-core"]` and `source` `.workflow/incubations/feature-queue.md`, the untagged final Session `context-2026-12-19-2243.md` that names that path, and a `workflow-core` spec that does not name the Session, when status runs, then it prints `- workflow-core: needs spec (Next: done)` and `Next: /behavior-spec workflow-core`.
+  - Given the same repository after `/behavior-spec workflow-core` commits a spec that names the Session, when status runs again, then it prints `- workflow-core: needs plan (Next: done)` and the `Feature Queue` file is unchanged.
+  - Given active `Feature` `export` with `products` `["calc", "report"]` and one final Session `context-2026-12-21-0900.md` whose requirements all have the tag `calc`, when status runs, then it prints `Mismatch: export lists report, but context-2026-12-21-0900.md has no requirement for it.`
+  - Given `Feature` `a` on `calc` that is done, and the next `Feature` `b` on `calc` whose new Session is in `calc-spec.md` but not planned, when status runs before any write to the `Feature Queue`, then `Active: b` shows `calc` at `needs plan` and `a` is not shown.
+  - Given `report` at `Next: carry-forward` on `main` with the active `Feature`'s Session in its reconciled spec, when status runs, then its line is `- report: landed (Next: carry-forward)` and it does not keep the `Feature` open.
+
+### R187 - One active `Feature` and one `Next:` command
+- Data:
+  - Open `Working Branch`: the checked-out branch when it is not `main`, or, on `main`, each local `workflow/*` branch, in both cases only when `main...<branch>` changes a file under `.workflow/plans/<slug>/` or a `.workflow/specs/<slug>-spec.md`. A `workflow/retire-*` branch is always open. A branch that changes only other files is not open `Phase` work.
+  - Leading `Working Branch`: the checked-out one if it is open. On `main`: the first by name that changes a `Product` of the active `Feature` or `Relief`, else the first by name.
+  - `Next:` line forms:
+    - `Next: /brain-storm <lead> - Feature <name>, Products: <slug>[, <slug>...]`, or `Next: /brain-storm <lead> - Relief <name>, Product: <slug>, one Phase only`. A `Feature`'s line lists only the `Product`s at that stage. `<lead>` is `finish the draft <path>` at `draft session`, else `from <source path>` for a `source`, else the `focus` text.
+    - `Next: /behavior-spec <slug>`
+    - `Next: /work-planner <slug>`, or `Next: /work-planner <slug> bug: <focus>` (R190)
+    - `Next: /pull-work <slug>`
+    - `Next: /retire-product <slug>` on a `workflow/retire-<slug>` branch
+    - `Next: none - <reason>` when there is nothing to run
+- Rules:
+  - The active `Feature` is the first one in the `Feature Queue` that is not done. It is `paused` while a `Relief` is active. All later ones are queued. So the next `Feature` becomes active without a write when the one before it is done.
+  - `Next:` is chosen in this order:
+    1. HEAD is detached, or a merge is in progress -> `none`, with the reason and what to do
+    2. an open `Working Branch` -> finish the leading one. Take its modified `Product`s (R135) in the declared order of the active `Feature`, then by name. The first that is mid-`Phase` gets `/work-planner` when planning is due (R93), else `/pull-work`. When none is mid-`Phase`, the first one with a `Plan` gets `/pull-work`, which offers `Branch Landing`. When none has a `Plan`, the first one gets `/work-planner`
+    3. an active `Relief` -> R190
+    4. the active `Feature`: the earliest stage goes first across all of its `Product`s, in the order `draft session`, `needs session`, `needs spec`, `needs plan`, `planning`, `ready to land`, `building`. Within a stage, the declared order decides
+    5. nothing is left -> `none`
+  - With 2 or more open `Working Branch`es, a `Warning: open Working Branches: <a>, <b>` line lists them all.
+  - The text after `Next: ` runs the right skill, `Product`, and scope when it is pasted unchanged. It never needs an edit and holds no placeholder except in a `none` reason.
+  - Status only prints a command. No part of `/queue` runs a delivery skill.
+- Failure:
+  - detached HEAD -> exit 0, `Next: none - HEAD is detached: switch to main or a Working Branch.`
+  - merge in progress -> exit 0, `Next: none - a merge is in progress: resolve the conflicts and commit the merge.`
+  - every `Feature` is done -> `Next: none - every Feature is done. Add work with /queue <idea>.`
+- Examples:
+  - Given active `Feature` `export` with `products` `["calc", "report"]`, `calc` at `needs plan` and `report` at `needs spec`, and no open `Working Branch`, when status runs, then the last line is `Next: /behavior-spec report`.
+  - Given the same `Feature` and open `workflow/calc-p02` with `calc` at `Next: P02 S03`, when status runs on `main`, then the first line is `Feature Queue: workflow/calc-p02` and the last line is `Next: /pull-work calc`.
+  - Given `workflow/calc-p02` with `calc` green at `Next: plan P03` and not landed, when status runs, then the last line is `Next: /pull-work calc`.
+  - Given `main` and a local `workflow/notes` branch that changes only `.workflow/incubations/notes.md` and `docs/notes.md`, when status runs, then that branch changes nothing in the output.
+  - Given `Feature` `export` with `source` `.workflow/incubations/export.md`, `products` `["calc", "report"]`, and no Session, when status runs, then the last line is `Next: /brain-storm from .workflow/incubations/export.md - Feature export, Products: calc, report`.
+  - Given a detached HEAD, when status runs, then the last line is `Next: none - HEAD is detached: switch to main or a Working Branch.` and nothing changes (failure).
+
+### R188 - `/queue` triages work into the `Feature Queue`
+- Data:
+  - Changes that triage can propose: add a `Feature` (at the end, or at a given position); amend a `Feature`'s `products`, `source`, or `focus`; move a `Feature`; drop an Entry; add a `Relief`; amend a `Relief`'s `route`, `focus`, or `phases`.
+- Rules:
+  - `/queue <text>` runs in this order:
+    1. run status
+    2. work out the changes that the text asks for, from a graduated `Incubation`, a Session in flight, or the text itself
+    3. propose the `Product`s: match the request's touchpoints (files, commands, skills, formats, terms) against `## Product Interfaces` and by search over `.workflow/specs/*.md`, and open only the matching sections. Give the matched touchpoint for each proposed `Product`. With no match, say so and ask which `Product`, or whether it is a new one
+    4. show the preview (R191) with each change in plain words, any `Product` that has no spec marked `new Product`, and each `Mismatch:`
+    5. ask one question with the choices `approve`, `change`, and `cancel`. `change` goes back to step 2 with the Developer's correction. Only `approve` writes
+  - Urgent need: `/queue` proposes a `Relief` when the text describes harm that happens now and one minimal `Phase` on one `Product` stops it. Broader work that remains becomes a separate queued `Feature` in the same proposal. Otherwise it proposes a `Feature`. It gives its reason in one line, and the Developer decides.
+  - A queued `Feature` stays out of every spec until it is active: `/queue` never writes a Session, a spec, or a `Plan`, and status never prints a command for a queued `Feature`.
+  - A drop removes only the Entry. Its Sessions, specs, `Plan`s, and branches stay, and the preview says so when any exist.
+  - Nothing goes ahead of a `Feature` in flight. A `Feature` is in flight when it is active or paused and any of its `Product`s is past `needs session`. Before that, another `Feature` can be added or moved ahead of it.
+- Failure (exit 3; the `Feature Queue` and HEAD stay unchanged):
+  - move or add ahead of a `Feature` in flight -> `queue: feature-in-flight: <name> is in progress; add a Relief, or drop it first.`
+  - a name that is already used -> `queue: duplicate-name: <name>`
+  - an unknown name in amend, move, or drop -> `queue: unknown-entry: <name>`
+  - an `Incubation` source that is not `graduated` -> `queue: not-graduated: <path>: finish it with /incubate, or add the work with a focus.`
+  - a source file that does not exist when it is added -> `queue: source-missing: <path>`
+  - a `Feature` whose `Product`s are all `landed` already -> `queue: already-landed: <name>`
+  - `cancel`, or no Developer to answer -> nothing is written.
+- Examples:
+  - Given `calc-spec.md` with the Product Interface `calc export --csv`, when `/queue csv export drops the last row for every user, stop it now; also redesign export later` runs, then it proposes a `Relief` on `calc` and a queued `Feature` on `calc`, names `calc export --csv` as the match, asks 1 question, and has written nothing.
+  - Given active `Feature` `export` with `calc` at `building` and `dark-mode` at position 2, when a change moves `dark-mode` to position 1, then it exits 3 with `queue: feature-in-flight: export is in progress; add a Relief, or drop it first.` and the file is unchanged (failure).
+  - Given `.workflow/incubations/idea.md` with `Status: incubating`, when a `Feature` with that source is added, then it exits 3 with `queue: not-graduated: .workflow/incubations/idea.md: finish it with /incubate, or add the work with a focus.` and nothing is written (failure).
+  - Given the Developer answers `cancel`, when `/queue` stops, then HEAD and `git status --porcelain` are unchanged (failure).
+
+### R189 - A `Relief` waits for the `Phase` boundary
+- Data:
+  - States: `pending` -> `active` -> done; a `Relief` can be dropped from `pending` or `active`. All are computed and none is stored.
+- Rules:
+  - A `Relief` is `active` when `main` holds it in the `Feature Queue` and every open `Working Branch` was cut from a `main` commit that already held it, because such a branch holds its own `Phase`. Otherwise it is `pending`.
+  - A `Relief` that is added on an open `Working Branch` is committed there and reaches `main` with that branch's `Branch Landing`. That landing is the `Phase` boundary, so the `Phase` that lands with it never counts as the `Relief`'s own.
+  - While a `Relief` is `pending`, `Next:` is the command that finishes the open `Working Branch` (R187), and the `Feature` shows as `Active:`. Nothing about the open `Phase` changes: not its Cards, `Next`, tests, or branch.
+  - While a `Relief` is `active`, the `Feature` shows as `Paused:` with its live Product lines. Its `Product`s and position stay.
+  - At most one `Relief` exists that is not done. A `Relief` can exist with no `Feature`; it then pauses nothing.
+- Failure:
+  - a second `Relief` -> exit 3, `queue: relief-exists: <name> is <pending or active>; finish or drop it first.`; nothing changes.
+- Examples:
+  - Given `workflow/calc-p02` checked out with `calc` at `Next: P02 S03`, when the Developer approves `defect` `Relief` `fix-total` on `calc`, then the commit is on `workflow/calc-p02`, status prints `Relief: fix-total on calc (defect) - pending until workflow/calc-p02 lands on main`, and the last line is `Next: /pull-work calc`.
+  - Given that branch then lands P02 on `main` and the `Relief`'s `focus` is `total ignores negative rows`, when status runs with no other change, then it prints `Relief: fix-total on calc (defect) - active` and `Paused: export`, and the last line is `Next: /work-planner calc bug: total ignores negative rows`.
+  - Given clean `main` with no open `Working Branch`, when a `Relief` is approved, then the next status shows it as `active`.
+  - Given `Relief` `fix-total` is `pending`, when a second `Relief` is added, then it exits 3 with `queue: relief-exists: fix-total is pending; finish or drop it first.` (failure).
+
+### R190 - `Relief` routes, completion, and resume
+- Rules:
+  - Route `defect`: `Next:` is `/work-planner <slug> bug: <focus>` until its `Phase` is planned on a `Working Branch`. Then R187's open-branch rule applies.
+  - Route `change`: the `Product` goes through R186's stages with the Sessions that belong to the `Relief`, and `Next:` is that stage's command.
+  - R21 redirect on a `defect`:
+    - to `/behavior-spec`: the Developer amends the spec. `Next:` stays the same `bug:` command, which reconciles first (R94).
+    - to `/brain-storm`: as soon as a Session belongs to the `Relief`, status follows the `change` stages whatever `route` says. Before that, `/queue` can change the `route`, and `Next:` is then the `/brain-storm` command.
+  - Own `Phase`: a `Relief`'s `Phase` holds only the `Relief`'s work, also when the same `Product` has `Phase`s of the paused `Feature` still to plan.
+    - `defect`: R21 gives the fix its own `Phase`, because no `Phase` is active at the boundary.
+    - `change`: while a `Relief` is active on `<slug>`, `/work-planner <slug>` puts the requirements of the `Relief`'s Sessions into one `Phase` of their own and plans it before any other planned `Phase`. When they do not fit in one `Phase`, it plans the first one only, leaves the rest in the gap to spec, and adds to its brief `Relief <name> does not fit in one Phase: extend it or queue the rest with /queue.`
+  - Completion: the `Relief` is done when `main` holds at least `phases` `completed` `Phase`s for its `Product` that were not `completed` in the `main` commit that first held this `Relief`. The `Plan` does not have to be at `Next: done`.
+  - Resume: when the `Relief` is done, the next status shows the `Feature` as `Active:` again, with its `Next:` command, and no write is needed. This also holds when the `Relief` and the `Feature` are on the same `Product`.
+  - Overflow: before or after the first `Phase` lands, `/queue` can raise `phases` by 1 per approval, or put the rest in a queued `Feature`. Raising `phases` on a done `Relief` that is still in the file makes it active again.
+- Failure:
+  - the `Relief`'s `Phase` is held, blocked, or not landed -> the `Relief` stays active and the `Feature` stays paused. Status shows the live `Next:`.
+- Examples:
+  - Given `calc` at `Next: plan P03` for paused `Feature` `export` and active `defect` `Relief` `fix-total` on `calc`, when its own `Phase` lands on `main` and `calc` again waits to plan the `Feature`'s `Phase`, then status shows no `Relief`, prints `Active: export`, and the last line is `Next: /work-planner calc`.
+  - Given the same `Relief` and its fix on an open `Working Branch` whose `Phase` is `completed` but held at `Branch Landing`, when status runs, then the `Relief` is still `active` and the last line is `Next: /pull-work calc` (failure).
+  - Given active `change` `Relief` `cap-rows` on `calc` with final Session S1, and the paused `Feature`'s requirement R7 specified but not planned, when `/work-planner calc` runs, then the next planned `Phase` covers only S1's requirements, and R7 stays in a later `Phase` or the gap to spec.
+  - Given a `Relief` with `phases` 2 and one new `completed` `Phase` on `main`, when status runs, then the `Relief` is still `active`.
+
+### R191 - Only the script writes the `Feature Queue`, after approval
+- Data:
+  - `queue.mjs preview` and `queue.mjs apply` read a JSON array of changes from stdin. Each change is one object with `op` and its fields:
+    - `add-feature`: `name`, `products`, `source` or `focus`, optional `position` (the end when absent)
+    - `amend-feature`: `name`, and 1 or more of `products`, `source`, `focus`; a new `source` replaces `focus`, and the reverse
+    - `move-feature`: `name`, `position`
+    - `drop`: `name`
+    - `add-relief`: `name`, `product`, `route`, `focus`
+    - `amend-relief`: `name`, and 1 or more of `route`, `focus`, `phases`
+  - `position` counts from 1 among the `Feature`s that are not done, as status numbers them (R185). A value past the end means the end.
+  - Commit subject: `docs(workflow): update feature queue`.
+- Rules:
+  - No skill, agent, or other script writes `.workflow/feature-queue.json`. `/queue` runs `apply` only after the Developer answers `approve` to the preview of the same changes.
+  - `preview` checks the changes like `apply`, prints `Preview: nothing is written.` and then the status that the changes would give, and changes nothing.
+  - `apply` reads the file as it is at that moment, applies all of the changes in order or none, removes every Entry that is done after the changes, writes the file, and commits only that file on the checked-out branch. It prints `Committed <short sha> on <branch>.` and then the status. An empty array only removes done Entries; with nothing to remove it makes no commit and prints only the status.
+  - Every read and write checks the whole file against R186's Data rules. `apply` also checks the result before it writes.
+  - On `main`, `apply` writes only when there is no open `Working Branch`. With one open, it writes only on the checked-out open `Working Branch`, so the file does not change on both sides of a landing.
+  - Other changes, staged or not, stay exactly as they were and are not in the commit. It never uses `git add -A` or `--no-verify`, and never pushes, stashes, or switches a branch.
+- Failure (HEAD, the index, and every file stay unchanged):
+  - the file breaks a Data rule, is not JSON, or holds conflict markers -> `status`, `preview`, and `apply` exit 1 with `queue: malformed: <detail>` and `Repair .workflow/feature-queue.json by hand or restore it from git, then rerun.` The file stays byte-identical.
+  - a change with an unknown `op`, a missing or extra field, or a bad value, or stdin that is not a JSON array -> exit 3, `queue: invalid-change: <detail>`.
+  - the file has uncommitted changes -> exit 3, `queue: queue-uncommitted: commit or restore .workflow/feature-queue.json first.`
+  - on `main` with an open `Working Branch` -> exit 3, `queue: open-working-branch: switch to <branch>, then rerun.`, naming the leading one.
+  - detached HEAD or a merge in progress -> exit 3, `queue: detached-head` or `queue: merge-in-progress`.
+  - a hook rejects the commit, or Git fails -> exit 1, `queue: commit-failed` and the output of the hook or Git. The file is put back as it was before, or removed when it is new. `/queue` shows the output and stops; it does not retry.
+- Examples:
+  - Given `src/app.mjs` staged and `notes.txt` modified, when an approved `add-feature` is applied, then HEAD is `docs(workflow): update feature queue` and holds only `.workflow/feature-queue.json`, `src/app.mjs` is still staged, and `notes.txt` is still modified and unstaged.
+  - Given a `Feature Queue` whose second `Feature` has `"products": []`, when `apply` runs with a valid change, then it exits 1 with `queue: malformed: features[1].products is empty`, and the file and HEAD are unchanged (failure).
+  - Given a pre-commit hook that rejects every commit and a repository with no `Feature Queue`, when `apply` runs, then it exits 1 with the hook output, `.workflow/feature-queue.json` does not exist, and `git status --porcelain` is as before (failure).
+  - Given `main` checked out and open `workflow/calc-p02`, when `apply` runs, then it exits 3 with `queue: open-working-branch: switch to workflow/calc-p02, then rerun.` (failure).
+  - Given two changes of which the second names an unknown Entry, when `apply` runs, then neither change is written (failure).
+
 ## Quality Thresholds
 - Clean handoff -> given a clean tree at its start, `git status --porcelain` is empty when brain-storm, behavior-spec, the `planner` agent, `/work-planner`, `/pull-work`, or `/retire-product` stops, except while `/work-planner`'s Phase Review Checkpoint waits with acceptance tests awaiting approval, or a `Card Check` that failed twice leaves such tests from an earlier run in place (R174), or while `/work-planner`, `/pull-work`, or `/retire-product` stops on an unresolved `main` merge conflict (R134), and except for paths that the mutation step leaves in place because its rounds did not change them (R126, R127). A nested Git repository left in place after a Card stop (R99) is also excepted.
 - Checkpoint cost -> a Checkpoint where the Developer names no items (or chooses `approve` / `hold` at `Branch Landing`) costs exactly 1 Developer question.
@@ -1652,6 +1866,10 @@
 - Contract-string precision -> `fixture-leak` reports 0 hits for literals in R148's exclusion classes.
 - Spawn-free mutated suites -> after R168, 0 suites under `tests/unit/` import `node:child_process` for `landing-audit`, `oracle-edit`, or `review-scope`, and 0 test titles of their six suites are lost (pre-split baseline: 3 spawning suites).
 - No lost checks in the move -> comparing the last commit before the move with the first commit on `main` after it, 0 scenario IDs are lost apart from tests that check only `locked-tests.json` (1 test at commit `307ed3a`: `[R35-16]`) (R184).
+- Zero-token status -> a status run makes 0 model calls, 0 network calls, 0 file changes, and 0 commits (R185).
+- Instant status (observational, not a Gate) -> on this repository (165 `main` commits to the largest `Plan`), a status run ends in 3 seconds or less on a normal dev machine.
+- Cheap triage -> `/queue` full-reads 0 `Behavior Spec`s, and a proposal approved as shown costs 1 Developer question when at least one `Product` matches (R188).
+- Zero bookkeeping -> 0 writes to the `Feature Queue` are needed for a stage change, a `Relief` start, a resume, or the start of the next `Feature` (R186, R189, R190).
 
 ## External Constraints
 - Session and Glossary formats - owner: brain-storm.
@@ -1701,6 +1919,8 @@
 - StrykerJS's TAP runner starts a separate `node` process for every unit suite on every mutant - StrykerJS.
 - The source folder is `core/`, and the Workflow source definition and the `core/` layout belong to home-repo-workflow R179 - `context-2026-12-19-2005.md`.
 - The move edits the header lines of the `workflow-check` and `workflow-core` `plan.md`; this is the one exception to zero manual edits on in-flight Plans and to other `Products` never editing this `Product`'s `plan.md` - `context-2026-12-19-2005.md` (R184).
+- The `Feature Queue` is additive: `/queue` changes no `plan.md` or `*-spec.md` body format, no `skill-review`, `workflow-check`, or `onboard-project` behavior, and no `Branch Landing` step - `context-2026-12-19-2243.md`.
+- Trust boundary: status never writes or commits; only an approved `/queue` change does. The `/queue` approval is one more exception to no user steps beyond existing Checkpoints, and it is not a Checkpoint - `context-2026-12-19-2243.md` (R191).
 
 ## Product Interfaces
 - `/brain-storm <idea>`, `/behavior-spec [<slug>]`, `/work-planner [<slug>] [bug: <description>]`, and `/pull-work [<slug>]` (a `bug:` argument is redirected, R93): the commands the Developer runs; behavior as specified above.
@@ -1710,6 +1930,9 @@
 - `Waiver File` (`.workflow/mutation-waivers.json`): the committed format in R157-R159, written only by `/pull-work`'s mutation step and shape-checked by `workflow-check` (R165).
 - `/retire-product <slug> [into <target>[, <target>...]]`: the on-demand command in R141-R143.
 - `Tracked Doc` tag line (`<!-- tracked-doc: <slug>[, <slug>...] -->`): the format in R139, written by every `Product`'s Cards and read by R140's refresh and R141's Keep rows.
+- `/queue [<text>]`: status with no argument, triage with text (R185, R188).
+- `queue.mjs status`, `queue.mjs preview`, and `queue.mjs apply` under `.github/skills/queue/scripts/`: the status output, exit codes, and change format in R185-R191.
+- `Feature Queue` (`.workflow/feature-queue.json`): the committed file format in R186, written only by `queue.mjs apply`.
 
 ## Left To Planning
 - How skills refer to the user-interaction rules file.
@@ -1767,8 +1990,29 @@
 - How the three path rules share one Workflow source check, and where it lives (R183).
 - How locked suites are unlocked, changed to `core/` paths, and locked again, and how the `Tests locked` reference of both `Plan`s moves with them (R184).
 - How the removed and kept tests are compared before and after the move, and in what order the files, tests, and docs are changed on the `Working Branch` (R184).
+- How status finds which Entry was current when a Session was committed, and that a `Product` landed earlier: from Git history, or from bookkeeping keys that `apply` writes when it removes a done Entry. Those keys' names and shape are free; R186's results must also hold when no write happened in between (R186, R190).
+- Which existing scripts the status script reuses for R20, R93, and R135 facts, and the exact wording of `<detail>` texts beyond the pinned examples (R185-R191).
+- Which number the `Phase` of a `Relief` or of a defect gets when later `Phase` rows are already planned, and how `/work-planner` learns that a `Relief` is active (R21, R190).
+- How `mutation-round.mjs` recognizes a committed `Feature Queue` change (R128).
 
 ## Assumptions
+- R128: a `Feature Queue` change that its script committed does not count as a stray path - R189 lets the Developer add a `Relief` during a `Phase`, and without this exception a fix round would fail and undo it. Uncommitted changes to the file still count, so the Developer's rule on stray edits stays.
+- R21: with no active `Phase`, a defect gets its own `Phase` even when the `Plan` is not `done` - R21 named only `done` Plans and active `Phase`s, and R190 needs the gap closed so a `Relief` on the paused `Feature`'s `Product` stays a single `Phase`.
+- R190: `/work-planner` plans an active `change` `Relief` in its own `Phase`, before the `Feature`'s other work - without this, the next `Phase` could hold the `Feature`'s work, and the `Relief` would count as done while the harm goes on.
+- R191: writes are refused on `main` while a `Working Branch` is open - the file would change on both sides and cause a merge conflict at landing, and R189 depends on the `Relief` reaching `main` with that landing.
+- R186: `Next: carry-forward` counts as `landed` - `skill-review` stays at `carry-forward` after P17 with only Developer actions and notes left, and that would keep every `Feature` on it open.
+- R186: a done `Feature` stays done when a later one changes the same `Product` - the live `Plan` would otherwise show the old `Feature` as unplanned again and make it active.
+- R186: Sessions are matched by `source`, by the `Incubation` path in their text, then by the Entry that was current - real Sessions name their `Incubation` under Existing Solution (`context-2026-12-19-2243.md`, `context-2026-12-19-2005.md`), and no Session format change is in scope.
+- R186: a spec covers a Session when its `## Sources` names the file - every `Product` tagged in `context-2026-12-13-2115.md` and `context-2026-12-19-2005.md` has a spec that does.
+- R187: a `workflow/*` branch counts as open work only when it changes a `Plan` or a spec - on 2026-12-20 this repository had two such branches with no `Phase` work, and they would otherwise take over `Next:`.
+- R187: "stage-first" means the earliest stage across all `Product`s goes first - the incubation's live miss was a `Product` that still needed `/behavior-spec` while the others had moved on.
+- R188: a `Feature` in flight cannot be passed - the session allows one `Feature` in flight, and `Relief` is the settled way to go first.
+- R188: an `incubating` note cannot be a source - the Glossary keeps `Incubation` outside delivery until it graduates, and a `focus` gives a direct way in.
+- R191: the file is JSON at `.workflow/feature-queue.json` with a fixed shape - the `Waiver File` is the same kind of script-only record (R157).
+- R191: a failed commit puts the file back, unlike R19, which leaves files on disk - a left-over change would block the next write as `queue-uncommitted`, and the change is cheap to apply again.
+- R191: the locked-tests guard hook is not extended to the `Feature Queue` - the shape check and `queue-uncommitted` catch a hand edit, and the session keeps this work additive.
+- R185: status exits 0 and prints `Next: none` for a detached HEAD or a merge in progress - the rest of the status is still useful there, and status writes nothing.
+- Q-instant-status: 3 seconds - reading all 165 versions of the largest `Plan` from Git took 0.3 seconds here, and a status run reads a few such histories.
 - R184: `Waiver`s for moved files expire, and their mutants are judged again - the session bars agents from editing the `Waiver File`, `context-2026-11-21-1442.md` bars user steps beyond the Checkpoints, and following a rename would be new behavior. At commit `307ed3a` this affects all 29 `Waiver`s, 23 of them Developer-approved. The Developer may still change the 29 `file` values to `core/` by hand; the `Waiver`s then match again under R159.
 - R184: the moved suites and the `Plan` header lines reach `main` in one landing - the lock works by path, so a gap between them would leave locked suites unprotected.
 - R184: `docs/research/` is historical, like `.workflow/incubations/` - the incubation that the session takes as settled input leaves research docs untouched, and R141 already treats them as records.
