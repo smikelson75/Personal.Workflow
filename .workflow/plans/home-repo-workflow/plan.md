@@ -3,7 +3,7 @@
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
 - Next: plan P17
-- Tests locked: `64adddd`
+- Tests locked: `ae6958a`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `007c02b`
 - Reconciled: `3474ae2b29e8b067a84dc669e32cd7161eb09be1`
