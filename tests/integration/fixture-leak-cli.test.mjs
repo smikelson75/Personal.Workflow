@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const SCRIPT_URL = new URL('../../.github/skills/pull-work/scripts/fixture-leak.mjs', import.meta.url).href;
+const SCRIPT_URL = new URL('../../core/skills/pull-work/scripts/fixture-leak.mjs', import.meta.url).href;
 const SCRIPT_PATH = fileURLToPath(SCRIPT_URL);
 const slash = (p) => p.split('\\').join('/');
 

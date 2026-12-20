@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DROPPED, formatAudit, parseCards, REVIEW, SCOPE, SIBLING } from '../../.github/skills/pull-work/scripts/landing-audit-core.mjs';
+import { DROPPED, formatAudit, parseCards, REVIEW, SCOPE, SIBLING } from '../../core/skills/pull-work/scripts/landing-audit-core.mjs';
 
 const card = (id, title, body = '') => ({ id, title, body });
 const review = (order, counts = {}, kind = 'sweep') => ({

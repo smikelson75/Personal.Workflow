@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { isTestFile, literals, scanPath } from '../../.github/skills/pull-work/scripts/fixture-leak.mjs';
+import { isTestFile, literals, scanPath } from '../../core/skills/pull-work/scripts/fixture-leak.mjs';
 
 test('literals keeps quoted strings of code files and whole trimmed lines of other files', () => {
   const dir = mkdtempSync(join(tmpdir(), 'fixture-leak-unit-'));

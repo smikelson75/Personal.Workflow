@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { listExistingSpecs } from '../../behavior-spec/scripts/placement.mjs';
 import { BranchStop, candidates, changedPaths, checkHead, folderLines, git } from '../../pull-work/scripts/branch.mjs';
 import { findTagged, TAG_RE } from '../../pull-work/scripts/tracked-docs.mjs';
+import { asRuntimePath, isWorkflowSource } from '../../pull-work/scripts/workflow-source.mjs';
 import {
   addFindings,
   approvalRefusal,
@@ -187,10 +188,12 @@ function classifyRequirements(slug, targets) {
   const targetTokens = new Map(
     targets.map((t) => [t, new Set(backticked(readIfExists(`.workflow/specs/${t}-spec.md`) ?? ''))]),
   );
+  const workflowSource = isWorkflowSource();
 
   return reqs.map((req) => {
-    const hasHumanProse = req.tokens.some(isHumanFacingProse);
-    const hasMachine = req.tokens.some(isMachineOrCommand) || /(?:^|\s)\/[a-z][a-z0-9-]*/i.test(req.body);
+    const runtimeTokens = req.tokens.map((tok) => asRuntimePath(tok, workflowSource));
+    const hasHumanProse = runtimeTokens.some(isHumanFacingProse);
+    const hasMachine = runtimeTokens.some(isMachineOrCommand) || /(?:^|\s)\/[a-z][a-z0-9-]*/i.test(req.body);
     if (hasHumanProse && !hasMachine) {
       return { id: req.id, title: req.title, action: 'drop', target: null };
     }
@@ -469,6 +472,7 @@ function finalizePlan(plan, readText) {
     specTextOf: (target) => readText(`.workflow/specs/${target}-spec.md`),
     readText,
     refsOf,
+    workflowSource: isWorkflowSource(),
   });
   plan.untested = untestedAfterFold({ requirements: plan.requirements, suites: plan.suites, readText });
   return plan;

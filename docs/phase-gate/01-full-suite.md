@@ -8,11 +8,11 @@ The first Gate step runs the phase header's `suite:` command — the full test s
 
 | Piece | Where | What it contributes |
 | --- | --- | --- |
-| `Gate: suite:` line | [phase-NN.md header](../../.github/skills/work-planner/references/PHASE-FORMAT.md) | The full test command, written by `work-planner` at planning time. A runner other than `node --test` must be written to report TAP on stdout. The line is splittable, or the marker `- deferral: off - <reason>` stands directly under it |
-| [suite-line.mjs](../../.github/skills/pull-work/scripts/suite-line.mjs) `check` | pull-work script, run by `/work-planner` before it commits a phase file | Says whether the suite line is splittable and the Harness `run` command is usable. A failing line prints the reason and, when there is one fix, a `Corrected:` line |
+| `Gate: suite:` line | [phase-NN.md header](../../core/skills/work-planner/references/PHASE-FORMAT.md) | The full test command, written by `work-planner` at planning time. A runner other than `node --test` must be written to report TAP on stdout. The line is splittable, or the marker `- deferral: off - <reason>` stands directly under it |
+| [suite-line.mjs](../../core/skills/pull-work/scripts/suite-line.mjs) `check` | pull-work script, run by `/work-planner` before it commits a phase file | Says whether the suite line is splittable and the Harness `run` command is usable. A failing line prints the reason and, when there is one fix, a `Corrected:` line |
 | `Harness:` lines | phase-NN.md header | `run` (how to run and select/exclude tests), `tag` (how a test carries its scenario ID), `count` (how to read how many ran), `assert` (regex matching expectation lines) |
 | `Known failures` | phase-NN.md header | Pre-existing failing tests, each `` `<test title>` - owner PNN `` where `PNN` is a later Phase |
-| [gate-suites.mjs](../../.github/skills/pull-work/scripts/gate-suites.mjs) | pull-work script | `run <slug> <PNN> [--full]` runs the suite step, applies the `Known failures` exclusions, and saves the results that [Traceability](./02-traceability.md) reads; `deferred` runs the sibling suites that later passes left out; `landing` names the Phases to re-verify after a `main` merge |
+| [gate-suites.mjs](../../core/skills/pull-work/scripts/gate-suites.mjs) | pull-work script | `run <slug> <PNN> [--full]` runs the suite step, applies the `Known failures` exclusions, and saves the results that [Traceability](./02-traceability.md) reads; `deferred` runs the sibling suites that later passes left out; `landing` names the Phases to re-verify after a `main` merge |
 | Language Add-on harness | e.g. [vitest-typescript](../../language-addons/node-typescript/vitest-typescript/SKILL.md) | Standardizes the unit vs. black-box acceptance test layout the suite command runs against |
 
 ## How It Works

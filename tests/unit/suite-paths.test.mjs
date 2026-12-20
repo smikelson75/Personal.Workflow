@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rewriteSuitePaths, SuitePathError } from '../../.github/skills/retire-product/scripts/suite-paths.mjs';
+import { rewriteSuitePaths, SuitePathError } from '../../core/skills/retire-product/scripts/suite-paths.mjs';
 
 const OPTIONS = {
   fromPath: 'old/suite/a.test.mjs',

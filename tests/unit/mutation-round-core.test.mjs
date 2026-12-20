@@ -6,7 +6,7 @@ import {
   guardrailBullets,
   isBreach,
   stoppedLines,
-} from '../../.github/skills/pull-work/scripts/mutation-round-core.mjs';
+} from '../../core/skills/pull-work/scripts/mutation-round-core.mjs';
 
 test('a malformed Waiver File line is a breach, only at the start of a line', () => {
   assert.equal(MALFORMED_PREFIX, 'Mutation stopped: Waiver File is malformed - ');

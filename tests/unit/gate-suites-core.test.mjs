@@ -18,8 +18,8 @@ import {
   tracedNames,
   traceIds,
   traceReport,
-} from '../../.github/skills/pull-work/scripts/gate-suites-core.mjs';
-import { readSuite } from '../../.github/skills/pull-work/scripts/suite-line-core.mjs';
+} from '../../core/skills/pull-work/scripts/gate-suites-core.mjs';
+import { readSuite } from '../../core/skills/pull-work/scripts/suite-line-core.mjs';
 
 const others = [
   { slug: 'zeta', oracles: ['tests/shared', 'tests/zeta'] },

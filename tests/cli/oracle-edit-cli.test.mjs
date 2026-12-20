@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const SCRIPT_URL = new URL('../../.github/skills/pull-work/scripts/oracle-edit.mjs', import.meta.url).href;
+const SCRIPT_URL = new URL('../../core/skills/pull-work/scripts/oracle-edit.mjs', import.meta.url).href;
 const SCRIPT_PATH = fileURLToPath(SCRIPT_URL);
 const USAGE = 'usage: node oracle-edit.mjs check <slug> <SNN>\n';
 const PLAN_DIR = '.workflow/plans/calc';

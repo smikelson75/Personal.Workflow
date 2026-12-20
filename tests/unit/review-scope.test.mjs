@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { codePhase, excluded, oraclePaths } from '../../.github/skills/pull-work/scripts/review-scope-core.mjs';
+import { codePhase, excluded, oraclePaths } from '../../core/skills/pull-work/scripts/review-scope-core.mjs';
 
 const ORACLE = ['spec/locked'];
 

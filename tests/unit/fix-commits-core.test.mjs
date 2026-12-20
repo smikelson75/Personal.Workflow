@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { selectFixCommits } from '../../.github/skills/pull-work/scripts/fix-commits-core.mjs';
+import { selectFixCommits } from '../../core/skills/pull-work/scripts/fix-commits-core.mjs';
 
 const log = (...subjects) => subjects.map((subject, i) => ({ sha: `${i}`.repeat(40), subject }));
 const select = (...subjects) => selectFixCommits(log(...subjects), 'calc', 'P04');

@@ -46,20 +46,29 @@ npm install --save-dev typescript@~6.0.3
 
 ### 1.3 Copy the Workflow Core and TypeScript Language Add-ons
 
-This copies the portable Workflow Core (`.github/agents`, `.github/hooks`, `.github/skills`, `.github/tools/workflow-check`, and `.github/user-interaction.md`) and only this stack's own Language Add-on skill folders from `language-addons\node-typescript\` ([eslint-typescript](../language-addons/node-typescript/eslint-typescript/SKILL.md), [vitest-typescript](../language-addons/node-typescript/vitest-typescript/SKILL.md), [stryker-typescript](../language-addons/node-typescript/stryker-typescript/SKILL.md)).
+This copies the portable Workflow Core (`core/agents`, `core/hooks`, `core/skills`, `core/tools/workflow-check`, `core/user-interaction.md`, and `core/claude-settings.json`) and only this stack's own Language Add-on skill folders from `language-addons\node-typescript\` ([eslint-typescript](../language-addons/node-typescript/eslint-typescript/SKILL.md), [vitest-typescript](../language-addons/node-typescript/vitest-typescript/SKILL.md), [stryker-typescript](../language-addons/node-typescript/stryker-typescript/SKILL.md)).
 
 ```powershell
 $workflowSrc = "C:\Projects\Personal.Workflow"
 
-# Create .github folders
-New-Item -ItemType Directory -Path .github\tools, .github\skills -Force | Out-Null
+New-Item -ItemType Directory -Path .github\agents, .github\hooks, .github\skills, .github\tools, .claude\skills, .claude\agents -Force | Out-Null
 
-# Copy Workflow Core
-Copy-Item -Recurse "$workflowSrc\.github\agents"                ".github\agents"
-Copy-Item -Recurse "$workflowSrc\.github\hooks"                 ".github\hooks"
-Copy-Item -Recurse "$workflowSrc\.github\skills\*"              ".github\skills"
-Copy-Item -Recurse "$workflowSrc\.github\tools\workflow-check"  ".github\tools\workflow-check"
-Copy-Item          "$workflowSrc\.github\user-interaction.md"   ".github\user-interaction.md"
+Copy-Item -Recurse -Force "$workflowSrc\core\agents\*"             ".github\agents"
+Copy-Item -Recurse -Force "$workflowSrc\core\hooks\*"              ".github\hooks"
+Copy-Item -Recurse -Force "$workflowSrc\core\skills\*"             ".github\skills"
+Copy-Item -Recurse -Force "$workflowSrc\core\tools\workflow-check" ".github\tools"
+Copy-Item -Force          "$workflowSrc\core\user-interaction.md"  ".github\user-interaction.md"
+Copy-Item -Recurse -Force "$workflowSrc\core\skills\*"             ".claude\skills"
+Copy-Item -Force          "$workflowSrc\core\agents\*.agent.md"    ".claude\agents"
+
+# An older copy registered the guard here; a second registration would run it twice.
+if (Test-Path ".github\hooks\locked-tests.json") { Remove-Item ".github\hooks\locked-tests.json" }
+
+if (Test-Path ".claude\settings.json") {
+  Write-Warning "Kept the existing .claude\settings.json; merge core\claude-settings.json into it by hand."
+} else {
+  Copy-Item "$workflowSrc\core\claude-settings.json" ".claude\settings.json"
+}
 
 # Copy this stack's Language Add-ons (its own skill folders only)
 Copy-Item -Recurse "$workflowSrc\language-addons\node-typescript\eslint-typescript"  ".github\skills\eslint-typescript"
@@ -258,7 +267,7 @@ Start a fresh Conversation in your Harness and type:
      approve all
      ```
 
-   - `/work-planner` commits and locks the acceptance tests (`test(calc-repl): lock P01 acceptance tests` + `docs(calc-repl): start P01`). The pre-tool hook in [locked-tests.json](../.github/hooks/locked-tests.json) now blocks edits to locked acceptance tests.
+   - `/work-planner` commits and locks the acceptance tests (`test(calc-repl): lock P01 acceptance tests` + `docs(calc-repl): start P01`). The pre-tool hook in [guard-locked-tests.mjs](../core/hooks/scripts/guard-locked-tests.mjs) now blocks edits to locked acceptance tests.
 
 It ends by printing `Continue: run /pull-work calc-repl in a fresh Conversation.`
 
@@ -272,7 +281,7 @@ Start a fresh Conversation and type:
 
 1. **Dispatch (automatic):**
    - `main` cards build core structure/types in the main session; `junior` cards run in parallel on the `junior-engineer` subagent.
-   - Each slice runs only its own tests, for example `npm run typecheck && npm run lint && npm run format:check && npm run build && npx vitest run -t "\[(...)\]" tests/acceptance/p01-s02.test.ts`, runs [fixture-leak.mjs](../.github/skills/pull-work/scripts/fixture-leak.mjs) on `junior` and `senior` cards, and commits (`feat(calc-repl): <slice name>`).
+   - Each slice runs only its own tests, for example `npm run typecheck && npm run lint && npm run format:check && npm run build && npx vitest run -t "\[(...)\]" tests/acceptance/p01-s02.test.ts`, runs [fixture-leak.mjs](../core/skills/pull-work/scripts/fixture-leak.mjs) on `junior` and `senior` cards, and commits (`feat(calc-repl): <slice name>`).
 
 2. **Phase Gate & Review (automatic):**
    - Runs all 4 gate checks:

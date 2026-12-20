@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { codeSpans } from './gate-core.mjs';
+import { asRuntimePath, isWorkflowSource } from './workflow-source.mjs';
 
 export const TAG_RE =
   /^<!-- tracked-doc: ([a-z0-9]+(?:-[a-z0-9]+)*(?:, [a-z0-9]+(?:-[a-z0-9]+)*)*) -->$/;
@@ -53,10 +54,11 @@ export function findTagged(slugs) {
   return found.sort((a, b) => byText(a.path, b.path));
 }
 
-function humanFacing(path) {
-  if (!path.endsWith('.md')) return false;
-  if (path.startsWith('.github/skills/') || path.startsWith('.workflow/')) return false;
-  return path.startsWith('docs/') || posix.basename(path) === 'README.md';
+function humanFacing(path, workflowSource) {
+  const runtime = asRuntimePath(path, workflowSource);
+  if (!runtime.endsWith('.md')) return false;
+  if (runtime.startsWith('.github/skills/') || runtime.startsWith('.workflow/')) return false;
+  return runtime.startsWith('docs/') || posix.basename(runtime) === 'README.md';
 }
 
 function humanFolder(path) {
@@ -67,14 +69,14 @@ function backticked(text) {
   return codeSpans(text);
 }
 
-function planFindings(file, marker, label) {
+function planFindings(file, marker, label, workflowSource) {
   const findings = [];
   readFileSync(file, 'utf8')
     .split(/\r?\n/)
     .forEach((text, i) => {
       if (!text.startsWith(marker)) return;
       for (const path of backticked(text)) {
-        if (humanFacing(path) || humanFolder(path)) {
+        if (humanFacing(path, workflowSource) || humanFolder(path)) {
           findings.push({ path: file, line: i + 1, msg: `${label} human-facing doc ${path}` });
         }
       }
@@ -84,6 +86,7 @@ function planFindings(file, marker, label) {
 
 export function checkRepo() {
   const findings = [];
+  const workflowSource = isWorkflowSource();
   for (const [path, lines] of byPath(tagLines())) {
     lines.slice(1).forEach((t) => findings.push({ path, line: t.line, msg: 'more than one tag line' }));
     const first = lines[0];
@@ -106,11 +109,11 @@ export function checkRepo() {
       if (!dir.isDirectory()) continue;
       const base = `.workflow/plans/${dir.name}`;
       if (existsSync(`${base}/plan.md`)) {
-        findings.push(...planFindings(`${base}/plan.md`, '- Oracle:', 'Oracle names'));
+        findings.push(...planFindings(`${base}/plan.md`, '- Oracle:', 'Oracle names', workflowSource));
       }
       for (const f of readdirSync(base)) {
         if (/^phase-.*\.md$/.test(f)) {
-          findings.push(...planFindings(`${base}/${f}`, '- **Acceptance tests:**', 'Acceptance tests name'));
+          findings.push(...planFindings(`${base}/${f}`, '- **Acceptance tests:**', 'Acceptance tests name', workflowSource));
         }
       }
     }

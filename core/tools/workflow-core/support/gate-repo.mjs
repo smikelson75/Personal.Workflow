@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { repoRoot, tempRepo } from './harness.mjs';
 
-export const SCRIPT = '.github/skills/pull-work/scripts/gate-suites.mjs';
+export const SCRIPT = 'core/skills/pull-work/scripts/gate-suites.mjs';
 export const SUITE = 'node --test "tests/calc/*.test.mjs" "tests/unit/*.test.mjs" "tests/ledger/*.test.mjs"';
 
 // Builds ID text without spelling a literal tag in the calling test file: id('R3', '01') is `R3-01`.

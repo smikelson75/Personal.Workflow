@@ -384,6 +384,116 @@
       ],
       "reason": "with the literal changed the guard is never true, so the empty cb case falls through to the same false result.",
       "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/fold-rules.mjs",
+      "mutator": "ArithmeticOperator",
+      "source": "    (a, b) => a.lines[0] - b.lines[0] || RULE_ORDER.indexOf(a.rule) - RULE_ORDER.indexOf(b.rule),",
+      "diff": "RULE_ORDER.indexOf(a.rule) + RULE_ORDER.indexOf(b.rule)",
+      "occurrences": [
+        1
+      ],
+      "reason": "the line term decides unequal lines, and on equal lines the sum of two indexOf values is never negative, so the order is kept. Probed with no difference.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/fold-rules.mjs",
+      "mutator": "ArithmeticOperator",
+      "source": "    (a, b) => a.lines[0] - b.lines[0] || RULE_ORDER.indexOf(a.rule) - RULE_ORDER.indexOf(b.rule),",
+      "diff": "a.lines[0] + b.lines[0]",
+      "occurrences": [
+        1
+      ],
+      "reason": "lines + lines is always positive (line numbers are 1 or more), so the order is kept. Probed with no difference.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/fold-rules.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "const RULE_ORDER = ['R139', 'R126', 'scenario'];",
+      "diff": "[]",
+      "occurrences": [
+        1
+      ],
+      "reason": "an empty RULE_ORDER makes every comparison tie, and a stable sort keeps the already-sorted insertion order. Probed with no difference.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/fold-rules.mjs",
+      "mutator": "ArrowFunction",
+      "source": "    (a, b) => a.lines[0] - b.lines[0] || RULE_ORDER.indexOf(a.rule) - RULE_ORDER.indexOf(b.rule),",
+      "diff": "() => undefined",
+      "occurrences": [
+        1
+      ],
+      "reason": "a comparator returning undefined counts as 0, so the stable sort keeps insertion order. Probed with no difference.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/fold-rules.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    (a, b) => a.lines[0] - b.lines[0] || RULE_ORDER.indexOf(a.rule) - RULE_ORDER.indexOf(b.rule),",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "the comparator body becomes false, which ties everywhere and keeps the already-sorted order. Probed with no difference.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/fold-rules.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    (a, b) => a.lines[0] - b.lines[0] || RULE_ORDER.indexOf(a.rule) - RULE_ORDER.indexOf(b.rule),",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "the comparator body becomes true, which is always positive, and V8 keeps the order. Probed with no difference on 300 random inputs.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/fold-rules.mjs",
+      "mutator": "MethodExpression",
+      "source": "  return [...found.values()].sort(",
+      "diff": "[...found.values()]",
+      "occurrences": [
+        1
+      ],
+      "reason": "dropping the sort leaves the same order, because insertion order is already sorted. Probed with no difference.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/fold-rules.mjs",
+      "mutator": "OptionalChaining",
+      "source": "  const moveTargetOf = (rid) => (byId.get(rid)?.action === 'move' ? byId.get(rid).target : null);",
+      "diff": "byId.get(rid).action",
+      "occurrences": [
+        1
+      ],
+      "reason": "moveTargetOf is only reached through fate() for ids in outgoingRids, which equals byId.keys(), so byId.get(rid) is always defined.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/fold-rules.mjs",
+      "mutator": "StringLiteral",
+      "source": "const RULE_ORDER = ['R139', 'R126', 'scenario'];",
+      "diff": "\"\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the empty string gives R139 index -1, so it still sorts first and still matches the insertion order. Probed with no difference.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/fold-rules.mjs",
+      "mutator": "StringLiteral",
+      "source": "const headingIds = (text) => new Set([...(text ?? '').matchAll(/^### (R\\d+)\\b/gm)].map((m) => m[1]));",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the replacement text contains no R heading, so headingIds returns the same empty set as for the empty string.",
+      "approvedBy": "developer"
     }
   ]
 }

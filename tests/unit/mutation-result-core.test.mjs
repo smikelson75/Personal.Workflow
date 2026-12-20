@@ -16,7 +16,7 @@ import {
   waiverFileText,
   waiverKey,
   waiversLine,
-} from '../../.github/skills/pull-work/scripts/mutation-result-core.mjs';
+} from '../../core/skills/pull-work/scripts/mutation-result-core.mjs';
 
 const wv = (extra = {}) => ({
   file: 'src/a.mjs',

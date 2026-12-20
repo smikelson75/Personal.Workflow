@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findMisses, parseCard, parseDiff } from '../../.github/skills/pull-work/scripts/oracle-edit-core.mjs';
+import { findMisses, parseCard, parseDiff } from '../../core/skills/pull-work/scripts/oracle-edit-core.mjs';
 
 const PHASE = [
   '# Phase',

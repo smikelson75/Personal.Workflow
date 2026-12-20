@@ -1,6 +1,6 @@
 # Workflow Agents
 
-The `.github/agents/` folder defines the custom subagents used by `work-planner` and `pull-work`. Subagents are introduced only where isolation or a cheaper model saves more tokens than doing the work inline in the main session.
+The `core/agents/` folder defines the custom subagents used by `work-planner` and `pull-work`. Subagents are introduced only where isolation or a cheaper model saves more tokens than doing the work inline in the main session.
 
 ## Agent Roster
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bodyOf, newestFirst, sameSkillText } from '../../.github/tools/skill-review/src/version-match-core.mjs';
+import { bodyOf, newestFirst, sameSkillText } from '../../core/tools/skill-review/src/version-match-core.mjs';
 
 test('bodyOf removes CRLF, the base-directory line and frontmatter', () => {
   assert.equal(bodyOf('---\r\nname: x\r\n---\r\n\r\nbody\r\nmore\r\n'), 'body\nmore');

@@ -6,7 +6,7 @@ Any Gate failure, or a failed [deferred suite run](./01-full-suite.md#how-it-wor
 
 ## The Classification Table
 
-From [pull-work SKILL.md](../../.github/skills/pull-work/SKILL.md), Triage:
+From [pull-work SKILL.md](../../core/skills/pull-work/SKILL.md), Triage:
 
 | Gate finding | Action |
 | --- | --- |
@@ -14,7 +14,7 @@ From [pull-work SKILL.md](../../.github/skills/pull-work/SKILL.md), Triage:
 | Any other failing test of a completed Slice | `fix` Card; `Restores` that scenario ID |
 | Owned scenario ID with no test that ran and passed | `fix` Card if the test exists but fails; Revise if the test is missing |
 | Oracle file changed since the lock | **Report to the user; never write a Card that accepts the change** |
-| Wrong Slice boundary, missing behavior, or spec gap | Revise, or redirect to [behavior-spec](../../.github/skills/behavior-spec/README.md) |
+| Wrong Slice boundary, missing behavior, or spec gap | Revise, or redirect to [behavior-spec](../../core/skills/behavior-spec/README.md) |
 
 ## How Findings Flow Back Into the Loop
 

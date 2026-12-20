@@ -52,7 +52,7 @@ One Home Repo per machine holds the Workflow Core, every Language Add-on, and th
 ```mermaid
 flowchart TB
     subgraph Source["Personal.Workflow (source repo)"]
-        Core[".github/ Workflow Core<br/>skills, agents, hooks, tools"]
+        Core["core/ Workflow Core<br/>skills, agents, hooks, tools"]
         Addons["language-addons/<br/>csharp, node-javascript, node-typescript"]
         Update["scripts/update-home.mjs"]
     end
@@ -81,7 +81,7 @@ flowchart TB
     Harness --> Src
 ```
 
-Alternative (copy layout): copy `.github/` directly into one repository; the skills then read their paths as written instead of through `WORKFLOW_HOME`.
+Alternative (copy layout): copy `core/` into the `.github/` and `.claude/` folders of one repository, with the steps in the top-level `README.md`; the skills then read their paths as written instead of through `WORKFLOW_HOME`.
 
 ---
 
@@ -320,4 +320,6 @@ flowchart LR
 | `skill-reviewer` | `/skill-review` | Blind Deep Review of one Conversation → `report.json` | Strongest, `high` |
 | `card-reviewer` | `work-planner` | Read-only check that every Card agrees with the Behavior Spec and the files it edits, run before acceptance cases are written. | Mid, `medium` |
 
-For details, see [the agents README](../.github/agents/README.md), the per-skill READMEs under [.github/skills/](../.github/skills), and the top-level [README](../README.md).
+For details, see [the agents README](../core/agents/README.md), the per-skill READMEs under [core/skills/](../core/skills), and the top-level [README](../README.md).
+
+<!-- tracked-doc: workflow-core -->

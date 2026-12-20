@@ -7,7 +7,7 @@ import {
   isContractLiteral,
   isTestFile,
   scanPath,
-} from '../../.github/skills/pull-work/scripts/fixture-leak.mjs';
+} from '../../core/skills/pull-work/scripts/fixture-leak.mjs';
 
 test('a literal with a flag token, a path separator, a file name, an identifier or a labelled prefix is a contract string', () => {
   for (const lit of [

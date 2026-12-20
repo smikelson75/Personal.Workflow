@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const SCRIPT_URL = new URL('../../.github/skills/pull-work/scripts/landing-audit.mjs', import.meta.url).href;
+const SCRIPT_URL = new URL('../../core/skills/pull-work/scripts/landing-audit.mjs', import.meta.url).href;
 const SCRIPT_PATH = fileURLToPath(SCRIPT_URL);
 
 let runs = 0;

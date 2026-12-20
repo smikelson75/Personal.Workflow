@@ -8,12 +8,12 @@ The third Gate step proves the oracle was not weakened: `git diff --exit-code <T
 
 | Piece | Where | What it contributes |
 | --- | --- | --- |
-| `Tests locked:` ref | [plan.md](../../.github/skills/work-planner/references/PLAN-FORMAT.md) | One plan-wide git ref: the commit the approved tests were locked at (`none (small lane)` for small plans) |
+| `Tests locked:` ref | [plan.md](../../core/skills/work-planner/references/PLAN-FORMAT.md) | One plan-wide git ref: the commit the approved tests were locked at (`none (small lane)` for small plans) |
 | `Oracle:` line | plan.md | Repo-relative paths whose union holds every Card's `Acceptance tests`, fixtures, and test configuration |
-| `Gate: lock:` | [phase-NN.md header](../../.github/skills/work-planner/references/PHASE-FORMAT.md) | `git diff --exit-code <Tests locked> -- <oracle paths>` |
-| [guard-locked-tests.mjs](../../.github/hooks/scripts/guard-locked-tests.mjs) + [locked-tests.json](../../.github/hooks/locked-tests.json) | Pre-tool hook | Denies edit/create/write/patch tool calls that target locked paths, in real time |
-| Fixture Repair pipeline | [pull-work SKILL.md](../../.github/skills/pull-work/SKILL.md) + `test-author` + `test-reviewer` | The only sanctioned way a locked file changes mid-Phase without the user: fixture or harness-environment repairs and added regression cases, never a changed expectation |
-| [oracle-edit.mjs](../../.github/skills/pull-work/scripts/oracle-edit.mjs) | pull-work script | Read-only check that the uncommitted repair stays in the Card's `Acceptance tests` paths and keeps every locked assertion |
+| `Gate: lock:` | [phase-NN.md header](../../core/skills/work-planner/references/PHASE-FORMAT.md) | `git diff --exit-code <Tests locked> -- <oracle paths>` |
+| [guard-locked-tests.mjs](../../core/hooks/scripts/guard-locked-tests.mjs) + [claude-settings.json](../../core/claude-settings.json) | Pre-tool hook | Denies edit/create/write/patch tool calls that target locked paths, in real time |
+| Fixture Repair pipeline | [pull-work SKILL.md](../../core/skills/pull-work/SKILL.md) + `test-author` + `test-reviewer` | The only sanctioned way a locked file changes mid-Phase without the user: fixture or harness-environment repairs and added regression cases, never a changed expectation |
+| [oracle-edit.mjs](../../core/skills/pull-work/scripts/oracle-edit.mjs) | pull-work script | Read-only check that the uncommitted repair stays in the Card's `Acceptance tests` paths and keeps every locked assertion |
 | Two-commit relock | pull-work Commits table | `test(<slug>): repair fixtures for <SMM>` (or `add regression cases for <SMM>`), then `docs(<slug>): relock tests after <SMM>`, where `<SMM>` is the Card served — a commit cannot record its own hash |
 
 ## Defense in Depth
@@ -25,7 +25,7 @@ flowchart TD
     end
 
     subgraph T1["Layer 1 — real time, during implementation"]
-        Hook["preToolUse hook:<br/>guard-locked-tests.mjs"]
+        Hook["PreToolUse hook:<br/>guard-locked-tests.mjs"]
     end
 
     subgraph T2["Layer 2 — at the Gate"]
@@ -42,7 +42,7 @@ flowchart TD
 
 ### How the guard hook decides
 
-[guard-locked-tests.mjs](../../.github/hooks/scripts/guard-locked-tests.mjs) runs before every tool call ([locked-tests.json](../../.github/hooks/locked-tests.json) wires it as a `preToolUse` command hook, 10s timeout):
+[guard-locked-tests.mjs](../../core/hooks/scripts/guard-locked-tests.mjs) runs before every tool call ([claude-settings.json](../../core/claude-settings.json) wires it as a `PreToolUse` command hook, 10s timeout):
 
 1. Ignore non-edit tools (`edit|create|write|patch|replace|insert`), then extract every target path from the tool arguments (including patch-format `*** Update File:` and `*** Move to:` lines).
 2. For each path, find its repository root. Deny any edit of the Waiver File `.workflow/mutation-waivers.json`, with or without a plan; only [Gate Step 4](./04-mutation-testing.md) writes it. Then read every `.workflow/plans/*/plan.md` there: collect `Tests locked`, `Oracle`, and `Next`.

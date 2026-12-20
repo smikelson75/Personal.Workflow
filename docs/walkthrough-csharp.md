@@ -12,7 +12,7 @@ Each of these cleanly separates a pure-logic class library (`*.Core`, targeted b
 2. **`env-check`** — Validates a `.env` file against a `.env.example` template (missing keys, empty values, extra keys, `--strict`, `--json`, distinct exit codes).
 3. **`csv-stats`** — Reads a CSV file and computes row count plus `min`, `max`, and `avg` for a chosen numeric column (`--column`, `--delimiter`, `--json`).
 4. **`todo-cli`** — Local JSON-backed task manager (`add`, `list`, `done`, `remove`, `--file`, `--status`). Great for practicing clean Core/CLI separation, file persistence, corrupted-file error handling, and multi-phase growth.
-5. **`slug-rename`** — Batch-renames files in a folder to lowercase kebab-case (`--dry-run` default, `--apply` to rename, refuses on collisions). Great for practicing destructive-action escalations in [behavior-spec](../.github/skills/behavior-spec/SKILL.md) and the `Trust, OS & Resource Safety` Review Lens that `/pull-work` runs on every code Phase.
+5. **`slug-rename`** — Batch-renames files in a folder to lowercase kebab-case (`--dry-run` default, `--apply` to rename, refuses on collisions). Great for practicing destructive-action escalations in [behavior-spec](../core/skills/behavior-spec/SKILL.md) and the `Trust, OS & Resource Safety` Review Lens that `/pull-work` runs on every code Phase.
 
 ---
 
@@ -68,20 +68,29 @@ dotnet test
 
 ### 1.3 Copy the Workflow Core and C# Language Add-ons
 
-This copies the portable Workflow Core (`.github/agents`, `.github/hooks`, `.github/skills`, `.github/tools/workflow-check`, and `.github/user-interaction.md`) and only this stack's own Language Add-on skill folders from `language-addons\csharp\` ([dotnet-editorconfig](../language-addons/csharp/dotnet-editorconfig/SKILL.md), [stryker-dotnet](../language-addons/csharp/stryker-dotnet/SKILL.md)).
+This copies the portable Workflow Core (`core/agents`, `core/hooks`, `core/skills`, `core/tools/workflow-check`, `core/user-interaction.md`, and `core/claude-settings.json`) and only this stack's own Language Add-on skill folders from `language-addons\csharp\` ([dotnet-editorconfig](../language-addons/csharp/dotnet-editorconfig/SKILL.md), [stryker-dotnet](../language-addons/csharp/stryker-dotnet/SKILL.md)).
 
 ```powershell
 $workflowSrc = "C:\Projects\Personal.Workflow"
 
-# Create .github folders
-New-Item -ItemType Directory -Path .github\tools, .github\skills -Force | Out-Null
+New-Item -ItemType Directory -Path .github\agents, .github\hooks, .github\skills, .github\tools, .claude\skills, .claude\agents -Force | Out-Null
 
-# Copy Workflow Core
-Copy-Item -Recurse "$workflowSrc\.github\agents"                ".github\agents"
-Copy-Item -Recurse "$workflowSrc\.github\hooks"                 ".github\hooks"
-Copy-Item -Recurse "$workflowSrc\.github\skills\*"              ".github\skills"
-Copy-Item -Recurse "$workflowSrc\.github\tools\workflow-check"  ".github\tools\workflow-check"
-Copy-Item          "$workflowSrc\.github\user-interaction.md"   ".github\user-interaction.md"
+Copy-Item -Recurse -Force "$workflowSrc\core\agents\*"             ".github\agents"
+Copy-Item -Recurse -Force "$workflowSrc\core\hooks\*"              ".github\hooks"
+Copy-Item -Recurse -Force "$workflowSrc\core\skills\*"             ".github\skills"
+Copy-Item -Recurse -Force "$workflowSrc\core\tools\workflow-check" ".github\tools"
+Copy-Item -Force          "$workflowSrc\core\user-interaction.md"  ".github\user-interaction.md"
+Copy-Item -Recurse -Force "$workflowSrc\core\skills\*"             ".claude\skills"
+Copy-Item -Force          "$workflowSrc\core\agents\*.agent.md"    ".claude\agents"
+
+# An older copy registered the guard here; a second registration would run it twice.
+if (Test-Path ".github\hooks\locked-tests.json") { Remove-Item ".github\hooks\locked-tests.json" }
+
+if (Test-Path ".claude\settings.json") {
+  Write-Warning "Kept the existing .claude\settings.json; merge core\claude-settings.json into it by hand."
+} else {
+  Copy-Item "$workflowSrc\core\claude-settings.json" ".claude\settings.json"
+}
 
 # Copy this stack's Language Add-ons (its own skill folders only)
 Copy-Item -Recurse "$workflowSrc\language-addons\csharp\dotnet-editorconfig" ".github\skills\dotnet-editorconfig"
@@ -261,7 +270,7 @@ Start a fresh Conversation in your Harness and type:
      approve all
      ```
 
-   - `/work-planner` commits and locks the acceptance tests (`test(calc-repl): lock P01 acceptance tests` + `docs(calc-repl): start P01`). From this point on, the pre-tool hook in [locked-tests.json](../.github/hooks/locked-tests.json) blocks edits to locked acceptance tests.
+   - `/work-planner` commits and locks the acceptance tests (`test(calc-repl): lock P01 acceptance tests` + `docs(calc-repl): start P01`). From this point on, the pre-tool hook in [guard-locked-tests.mjs](../core/hooks/scripts/guard-locked-tests.mjs) blocks edits to locked acceptance tests.
 
 It ends by printing `Continue: run /pull-work calc-repl in a fresh Conversation.`
 

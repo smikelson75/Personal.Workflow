@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cardFields, cardLines, checkProblems, checkedText, headerCheck, isDue, mergeState, namedIds, namedPaths, plannedCards, readReport, readState, sweepProblems } from '../../.github/skills/work-planner/scripts/card-review-core.mjs';
+import { cardFields, cardLines, checkProblems, checkedText, headerCheck, isDue, mergeState, namedIds, namedPaths, plannedCards, readReport, readState, sweepProblems } from '../../core/skills/work-planner/scripts/card-review-core.mjs';
 
 const phase = [
   '# P01',
@@ -92,7 +92,7 @@ const sweepPhase = (sub) =>
 const WHOLE = ['  - Locked tests: none', '  - Sibling rules: none', '  - Path case: none'];
 
 test('sweepProblems reads whole, missing, misplaced, and unreadable sweeps', async () => {
-  const { sweepProblems } = await import('../../.github/skills/work-planner/scripts/card-review-core.mjs');
+  const { sweepProblems } = await import('../../core/skills/work-planner/scripts/card-review-core.mjs');
   assert.deepEqual(sweepProblems(sweepPhase(WHOLE)), []);
   assert.deepEqual(sweepProblems(sweepPhase(WHOLE.slice(0, 2))), ['Planning sweeps: Path case: is missing or empty']);
   assert.deepEqual(sweepProblems(sweepPhase([WHOLE[1], WHOLE[0], WHOLE[2]])), ['Planning sweeps: sub-bullets must be Locked tests, Sibling rules, Path case']);
@@ -105,7 +105,7 @@ test('sweepProblems reads whole, missing, misplaced, and unreadable sweeps', asy
 });
 
 test('checkProblems reads the line, sub-bullets, and unchecked Cards', async () => {
-  const { checkProblems } = await import('../../.github/skills/work-planner/scripts/card-review-core.mjs');
+  const { checkProblems } = await import('../../core/skills/work-planner/scripts/card-review-core.mjs');
   const text = (...l) => ['# P01', ...l, '## S01 - One'].join('\n');
   const args = { presented: ['S01'], unchecked: [], lineAt: (p, n) => (p === 'f.md' && n === 2 ? 'a b c' : null) };
   const ok = '- **Card Check:** 1 Cards checked (S01); 0 faults fixed (none); 0 unresolved';

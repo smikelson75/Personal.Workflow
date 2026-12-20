@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { headerLines, pickRunner, readRun, readSuite, scopeRunner } from '../../.github/skills/pull-work/scripts/suite-line-core.mjs';
+import { headerLines, pickRunner, readRun, readSuite, scopeRunner } from '../../core/skills/pull-work/scripts/suite-line-core.mjs';
 
 const exists = (path) => path === 'tests' || path === 'tests/calc';
 const suite = (line) => readSuite(line, { exists });

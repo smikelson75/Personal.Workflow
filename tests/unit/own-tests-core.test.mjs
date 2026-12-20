@@ -8,7 +8,7 @@ import {
   parseCards,
   preDispatch,
   restoreEntries,
-} from '../../.github/skills/pull-work/scripts/own-tests-core.mjs';
+} from '../../core/skills/pull-work/scripts/own-tests-core.mjs';
 
 const card = (id, lines) => [`## ${id} - Card`, '', ...lines, ''].join('\n');
 const select = (text, id, { planText = text, oracles = [] } = {}) => {

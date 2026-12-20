@@ -3,10 +3,10 @@
 - Spec: [workflow-check-spec.md](../../specs/workflow-check-spec.md)
 - Lane: standard
 - Next: done
-- Tests locked: `050d725`
-- Oracle: `.github/tools/workflow-check/tests`
+- Tests locked: `bcbc731`
+- Oracle: `core/tools/workflow-check/tests`
 - Phase base: `050d725`
-- Reconciled: `e13a668cb56910ff41a79dffbead592d3e98bc20`
+- Reconciled: `92818726b7d822b76cfc79d86f78c9ad777e1e86`
 
 ## Current state
 - stack: Node ES modules under `.github/tools/workflow-check/` (`R`); runtimes on the machine: node 25.9, python 3.13, dotnet 10, pwsh 7.6.

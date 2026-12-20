@@ -11,8 +11,8 @@ import {
   uniqueDests,
   untestedAfterFold,
   untestedFromFold,
-} from '../../.github/skills/retire-product/scripts/fold-rules.mjs';
-import { listReferences } from '../../.github/skills/retire-product/scripts/suite-paths.mjs';
+} from '../../core/skills/retire-product/scripts/fold-rules.mjs';
+import { listReferences } from '../../core/skills/retire-product/scripts/suite-paths.mjs';
 
 const TARGETS = ['one', 'two'];
 const move = (id, target) => ({ id, action: 'move', target });
@@ -129,6 +129,23 @@ test('R126 applies only to a destination under .github/ and keeps the word as wr
     ['R126', lower, [1]],
   ]);
   assert.deepEqual(check(text, { destPath: 'tests/.github/x' }), []);
+});
+
+test('R126 under a Workflow source also applies to a destination under core/', () => {
+  const upper = 'Grem' + 'lins';
+  const findingsFor = (destPath, workflowSource) =>
+    checkTargetRules({
+      entry: { kind: 'support', destPath },
+      text: `// ${upper}`,
+      targetRids: new Set(),
+      outgoingRids: new Set(),
+      moveTargetOf: () => null,
+      workflowSource,
+    }).map((f) => [f.rule, f.evidence, f.lines]);
+  assert.deepEqual(findingsFor('core/x', true), findingsFor('.github/x', true));
+  assert.deepEqual(findingsFor('core/x', true), [['R126', upper, [1]]]);
+  assert.deepEqual(findingsFor('tests/core/x', true), []);
+  assert.deepEqual(findingsFor('core/x', false), []);
 });
 
 test('scenario findings name why the R# is absent from the target, in suites only', () => {
@@ -460,4 +477,15 @@ test('a dropped suite does not carry its support files to the target it names', 
     pinned: new Map(),
   });
   assert.deepEqual(entries, [{ path: 'h', oraclePath: 'old', kind: 'support', action: 'drop', target: null }]);
+});
+
+test('R126 does not apply to a destination under core/ unless the source is a Workflow source', () => {
+  const word = 'Grem' + 'lins';
+  assert.deepEqual(check(`// ${word}`, { kind: 'support', destPath: 'core/x' }), []);
+  const found = findingsOf({
+    entries: [{ ...planEntry('a', 'support', 'one'), destPath: 'core/a' }],
+    requirements: [],
+    texts: { a: `// ${word}` },
+  });
+  assert.deepEqual(found.a, []);
 });

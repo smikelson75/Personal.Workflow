@@ -8,12 +8,12 @@ The second Gate step proves coverage, not just passing: **every scenario ID owne
 
 | Piece | Where | What it contributes |
 | --- | --- | --- |
-| `Scenarios:` lines | Each `build` / `verify` Card in [phase-NN.md](../../.github/skills/work-planner/references/PHASE-FORMAT.md) | `R3-01: Given …, when …, then …` — each scenario ID has exactly one owning Card |
+| `Scenarios:` lines | Each `build` / `verify` Card in [phase-NN.md](../../core/skills/work-planner/references/PHASE-FORMAT.md) | `R3-01: Given …, when …, then …` — each scenario ID has exactly one owning Card |
 | `Covers:` line | phase-NN.md header | The requirement IDs and `Q-` threshold IDs the Phase claims; the Cards' scenarios are what the Gate traces |
 | `Harness: tag:` | phase-NN.md header | How a test carries its scenario ID (e.g. test title starts with `[R3-01]`) |
 | `Gate: traceability:` | phase-NN.md header | `gate-suites.mjs trace <slug> <PNN>` followed by the owned scenario IDs as plain text. `/pull-work` runs that command also for a header written earlier with another one |
-| [gate-suites.mjs](../../.github/skills/pull-work/scripts/gate-suites.mjs) `trace` | pull-work script | Reads the TAP results saved by the last suite pass; exits 0 only when every ID has a passing test and no unlisted test fails |
-| [plan-check.mjs](../../.github/skills/pull-work/scripts/plan-check.mjs) | pull-work script | At Phase completion, verifies `plan.md`'s gap line lists exactly the IDs still uncovered (`none` when `Next: done`) |
+| [gate-suites.mjs](../../core/skills/pull-work/scripts/gate-suites.mjs) `trace` | pull-work script | Reads the TAP results saved by the last suite pass; exits 0 only when every ID has a passing test and no unlisted test fails |
+| [plan-check.mjs](../../core/skills/pull-work/scripts/plan-check.mjs) | pull-work script | At Phase completion, verifies `plan.md`'s gap line lists exactly the IDs still uncovered (`none` when `Next: done`) |
 
 ## How It Works
 
@@ -41,6 +41,6 @@ Key mechanics:
 
 ## Why It Exists
 
-Traceability is the anti-drift check between spec and code: the Behavior Spec's requirements flow into `Covers`, `Covers` flows into Card scenarios, scenarios flow into tagged tests, and this step closes the loop by confirming the tests ran and passed. Without it, a Phase could go green while silently dropping a requirement. At plan completion, `Next: done` is only legal once every requirement and quality threshold in the spec has a passing scenario — checked by [plan-check.mjs](../../.github/skills/pull-work/scripts/plan-check.mjs) before the completion commit.
+Traceability is the anti-drift check between spec and code: the Behavior Spec's requirements flow into `Covers`, `Covers` flows into Card scenarios, scenarios flow into tagged tests, and this step closes the loop by confirming the tests ran and passed. Without it, a Phase could go green while silently dropping a requirement. At plan completion, `Next: done` is only legal once every requirement and quality threshold in the spec has a passing scenario — checked by [plan-check.mjs](../../core/skills/pull-work/scripts/plan-check.mjs) before the completion commit.
 
 <!-- tracked-doc: workflow-core -->

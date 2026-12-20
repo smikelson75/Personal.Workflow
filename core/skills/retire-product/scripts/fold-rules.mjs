@@ -78,7 +78,7 @@ function reachedSupport(suitePath, supportPaths, refsOf) {
 }
 
 const QUOTED_RE = /'(?:\\.|[^'\\\r\n])*'|"(?:\\.|[^"\\\r\n])*"/g;
-// Built from parts: no file under .github/ may spell a mutation tool name.
+// Built from parts: no file under core/ may spell a mutation tool name.
 const MUTATION_TOOL_RE = new RegExp(['stry' + 'ker', 'grem' + 'lins', 'cargo-' + 'mutants'].join('|'), 'gi');
 const HEADING_RE = /^### (R\d+)\b/gm;
 const RULE_ORDER = ['R139', 'R126', 'scenario'];
@@ -87,7 +87,7 @@ const isHumanDocPath = (value) =>
   value === 'docs' || value.startsWith('docs/') || value === 'README.md' || value.endsWith('/README.md');
 
 // What one Move entry holds that its target's rules reject, one finding per rule and evidence.
-export function checkTargetRules({ entry, text, targetRids, outgoingRids, moveTargetOf }) {
+export function checkTargetRules({ entry, text, targetRids, outgoingRids, moveTargetOf, workflowSource = false }) {
   const found = new Map();
   const add = (rule, evidence, line) => {
     const key = `${rule}\n${evidence}`;
@@ -100,7 +100,7 @@ export function checkTargetRules({ entry, text, targetRids, outgoingRids, moveTa
     const to = moveTargetOf(rid);
     return to ? `moves to ${to}` : 'drop';
   };
-  const underGithub = entry.destPath.startsWith('.github/');
+  const underGithub = entry.destPath.startsWith('.github/') || (workflowSource && entry.destPath.startsWith('core/'));
 
   text.split(/\r?\n/).forEach((lineText, i) => {
     for (const [quoted] of lineText.matchAll(QUOTED_RE)) {
@@ -126,7 +126,7 @@ export function checkTargetRules({ entry, text, targetRids, outgoingRids, moveTa
 const findingText = ({ rule, evidence, lines }) => `${rule} ${evidence} line ${lines.join(', ')}`;
 
 // Returns the entries with `findings` strings on every Move entry and on no other entry.
-export function addFindings({ entries, requirements, specTextOf, readText, refsOf }) {
+export function addFindings({ entries, requirements, specTextOf, readText, refsOf, workflowSource = false }) {
   const byId = new Map(requirements.map((r) => [r.id, r]));
   const outgoingRids = new Set(byId.keys());
   const moveTargetOf = (rid) => (byId.get(rid)?.action === 'move' ? byId.get(rid).target : null);
@@ -144,6 +144,7 @@ export function addFindings({ entries, requirements, specTextOf, readText, refsO
       targetRids: targetRids(entry.target),
       outgoingRids,
       moveTargetOf,
+      workflowSource,
     });
     return { ...entry, findings: findings.map(findingText) };
   });

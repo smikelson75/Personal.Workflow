@@ -12,7 +12,7 @@ Each of these uses zero external runtime dependencies, has clear black-box CLI b
 2. **`env-check`** — Validates a `.env` file against a `.env.example` template (reports missing keys, empty values, and optionally extra undocumented keys; supports `--strict` and `--json`; returns distinct exit codes). Great for practicing validation rules, exit codes, and pure parser/validator unit tests.
 3. **`csv-stats`** — Reads a CSV file and prints row count plus `min`, `max`, and `avg` for a chosen numeric column (`--column`, `--delimiter`, `--json`). Great for seeing StrykerJS catch boundary-condition bugs (`<` vs `<=`, empty rows, non-numeric cells).
 4. **`todo-cli`** — Local JSON-backed task list (`add`, `list`, `done`, `remove`, `--file`). Great for practicing multi-phase planning and corrupted-file error handling.
-5. **`slug-rename`** — Batch-renames files in a folder to lowercase kebab-case (`--dry-run` default, `--apply` to rename, refuses on filename collisions). Great for practicing destructive-action escalations in [behavior-spec](../.github/skills/behavior-spec/SKILL.md) and the `Trust, OS & Resource Safety` Review Lens that `/pull-work` runs on every code Phase.
+5. **`slug-rename`** — Batch-renames files in a folder to lowercase kebab-case (`--dry-run` default, `--apply` to rename, refuses on filename collisions). Great for practicing destructive-action escalations in [behavior-spec](../core/skills/behavior-spec/SKILL.md) and the `Trust, OS & Resource Safety` Review Lens that `/pull-work` runs on every code Phase.
 
 ---
 
@@ -43,20 +43,29 @@ npm pkg set name="calc-repl" version="0.1.0" type="module" engines.node=">=22.12
 
 ### 1.3 Copy the Workflow Core and Node.js Language Add-ons
 
-This copies the portable Workflow Core (`.github/agents`, `.github/hooks`, `.github/skills`, `.github/tools/workflow-check`, and `.github/user-interaction.md`) and only this stack's own Language Add-on skill folders from `language-addons\node-javascript\` ([eslint-javascript](../language-addons/node-javascript/eslint-javascript/SKILL.md), [vitest-javascript](../language-addons/node-javascript/vitest-javascript/SKILL.md), [stryker-javascript](../language-addons/node-javascript/stryker-javascript/SKILL.md)).
+This copies the portable Workflow Core (`core/agents`, `core/hooks`, `core/skills`, `core/tools/workflow-check`, `core/user-interaction.md`, and `core/claude-settings.json`) and only this stack's own Language Add-on skill folders from `language-addons\node-javascript\` ([eslint-javascript](../language-addons/node-javascript/eslint-javascript/SKILL.md), [vitest-javascript](../language-addons/node-javascript/vitest-javascript/SKILL.md), [stryker-javascript](../language-addons/node-javascript/stryker-javascript/SKILL.md)).
 
 ```powershell
 $workflowSrc = "C:\Projects\Personal.Workflow"
 
-# Create .github folders
-New-Item -ItemType Directory -Path .github\tools, .github\skills -Force | Out-Null
+New-Item -ItemType Directory -Path .github\agents, .github\hooks, .github\skills, .github\tools, .claude\skills, .claude\agents -Force | Out-Null
 
-# Copy Workflow Core
-Copy-Item -Recurse "$workflowSrc\.github\agents"                ".github\agents"
-Copy-Item -Recurse "$workflowSrc\.github\hooks"                 ".github\hooks"
-Copy-Item -Recurse "$workflowSrc\.github\skills\*"              ".github\skills"
-Copy-Item -Recurse "$workflowSrc\.github\tools\workflow-check"  ".github\tools\workflow-check"
-Copy-Item          "$workflowSrc\.github\user-interaction.md"   ".github\user-interaction.md"
+Copy-Item -Recurse -Force "$workflowSrc\core\agents\*"             ".github\agents"
+Copy-Item -Recurse -Force "$workflowSrc\core\hooks\*"              ".github\hooks"
+Copy-Item -Recurse -Force "$workflowSrc\core\skills\*"             ".github\skills"
+Copy-Item -Recurse -Force "$workflowSrc\core\tools\workflow-check" ".github\tools"
+Copy-Item -Force          "$workflowSrc\core\user-interaction.md"  ".github\user-interaction.md"
+Copy-Item -Recurse -Force "$workflowSrc\core\skills\*"             ".claude\skills"
+Copy-Item -Force          "$workflowSrc\core\agents\*.agent.md"    ".claude\agents"
+
+# An older copy registered the guard here; a second registration would run it twice.
+if (Test-Path ".github\hooks\locked-tests.json") { Remove-Item ".github\hooks\locked-tests.json" }
+
+if (Test-Path ".claude\settings.json") {
+  Write-Warning "Kept the existing .claude\settings.json; merge core\claude-settings.json into it by hand."
+} else {
+  Copy-Item "$workflowSrc\core\claude-settings.json" ".claude\settings.json"
+}
 
 # Copy this stack's Language Add-ons (its own skill folders only)
 Copy-Item -Recurse "$workflowSrc\language-addons\node-javascript\eslint-javascript"  ".github\skills\eslint-javascript"
@@ -256,7 +265,7 @@ Start a fresh Conversation in your Harness and type:
      approve all
      ```
 
-   - `/work-planner` commits and **locks** the acceptance tests (`test(calc-repl): lock P01 acceptance tests` + `docs(calc-repl): start P01`). From this point on, the pre-tool hook in [locked-tests.json](../.github/hooks/locked-tests.json) blocks any agent from editing locked acceptance tests.
+   - `/work-planner` commits and **locks** the acceptance tests (`test(calc-repl): lock P01 acceptance tests` + `docs(calc-repl): start P01`). From this point on, the pre-tool hook in [guard-locked-tests.mjs](../core/hooks/scripts/guard-locked-tests.mjs) blocks any agent from editing locked acceptance tests.
 
 It ends by printing `Continue: run /pull-work calc-repl in a fresh Conversation.`
 
@@ -271,7 +280,7 @@ Start a fresh Conversation and type:
 1. **Dispatch (automatic, no prompts unless blocked):**
    - `main` cards (e.g., core parser/module structure) are built in the main session.
    - `junior` cards (independent slices following an established pattern) are dispatched to the `junior-engineer` subagent—in parallel when their `Files` don't overlap.
-   - After each card passes its `Done when` command, `/pull-work` runs [fixture-leak.mjs](../.github/skills/pull-work/scripts/fixture-leak.mjs) on `junior` and `senior` cards and commits the slice (`feat(calc-repl): <slice name>`).
+   - After each card passes its `Done when` command, `/pull-work` runs [fixture-leak.mjs](../core/skills/pull-work/scripts/fixture-leak.mjs) on `junior` and `senior` cards and commits the slice (`feat(calc-repl): <slice name>`).
 
 2. **Phase Gate & Review (automatic):**
    - Runs all 4 gate checks:

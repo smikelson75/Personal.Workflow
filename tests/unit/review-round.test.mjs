@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_ROUNDS, parseCards, roundState } from '../../.github/skills/pull-work/scripts/review-round.mjs';
+import { MAX_ROUNDS, parseCards, roundState } from '../../core/skills/pull-work/scripts/review-round.mjs';
 
 const fix = (id, n, sha) => `## ${id} - Review round ${n} fix: x\n\n${sha ? `- **Pre-fix:** ${sha}\n` : ''}`;
 

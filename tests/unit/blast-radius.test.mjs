@@ -10,7 +10,7 @@ import {
   oracleRefPattern,
   parseOverrideExpr,
   parseRequirements,
-} from '../../.github/skills/retire-product/scripts/blast-radius-core.mjs';
+} from '../../core/skills/retire-product/scripts/blast-radius-core.mjs';
 
 const SEPARATORS = [' ', ' ', '\r'];
 

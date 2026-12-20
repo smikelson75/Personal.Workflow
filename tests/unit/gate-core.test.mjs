@@ -15,7 +15,7 @@ import {
   tokenize,
   touchesNested,
   withTap,
-} from '../../.github/skills/pull-work/scripts/gate-core.mjs';
+} from '../../core/skills/pull-work/scripts/gate-core.mjs';
 
 test('touchesNested matches a nested path, a path under it, and a folder above it', () => {
   assert.equal(touchesNested('nested/fix', ['nested/fix']), true);
