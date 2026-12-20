@@ -15,7 +15,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const SETTINGS_SOURCE = 'core/claude-settings.json';
 const SETTINGS_HOME = '.workflow-core/claude-settings.json';
@@ -32,11 +32,11 @@ function settingsText(prefs = PREFS, withHooks = true) {
 }
 
 const SOURCE_FILES = {
-  '.github/skills/demo/SKILL.md': 'line one\nline two\n',
-  '.github/agents/demo.agent.md': '---\nname: demo\n---\nDemo agent\n',
-  '.github/hooks/h.mjs': 'export const hook = 1;\n',
-  '.github/tools/t/run.mjs': 'export const run = 1;\n',
-  '.github/user-interaction.md': '# user interaction\n',
+  'core/skills/demo/SKILL.md': 'line one\nline two\n',
+  'core/agents/demo.agent.md': '---\nname: demo\n---\nDemo agent\n',
+  'core/hooks/h.mjs': 'export const hook = 1;\n',
+  'core/tools/t/run.mjs': 'export const run = 1;\n',
+  'core/user-interaction.md': '# user interaction\n',
   'language-addons/stk/ad/SKILL.md': '# add-on skill\n',
   'home/launch.mjs': 'export const launch = 1;\n',
 };
@@ -242,6 +242,6 @@ test('[R36-22] an invalid agent is reported before a malformed settings file', (
   withFixture(({ src, home }) => {
     const res = update(src, home);
     assert.equal(res.status, 1, res.stdout);
-    assert.deepEqual(res.lines, ['update failed: invalid-agent: .github/agents/bad.agent.md']);
-  }, { overrides: { '.github/agents/bad.agent.md': 'no frontmatter here\n', [SETTINGS_SOURCE]: 'not json\n' } });
+    assert.deepEqual(res.lines, ['update failed: invalid-agent: core/agents/bad.agent.md']);
+  }, { overrides: { 'core/agents/bad.agent.md': 'no frontmatter here\n', [SETTINGS_SOURCE]: 'not json\n' } });
 });

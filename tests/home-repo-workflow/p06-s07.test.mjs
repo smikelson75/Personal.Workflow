@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
-const AGENTS_DIR = join(repoRoot, '.github', 'agents');
-const SKILLS_DIR = join(repoRoot, '.github', 'skills');
+const AGENTS_DIR = join(repoRoot, 'core', 'agents');
+const SKILLS_DIR = join(repoRoot, 'core', 'skills');
 
 function agentFiles() {
   return readdirSync(AGENTS_DIR)

@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
-const TOOL = '.github/skills/pull-work/scripts/tracked-docs.mjs';
+const TOOL = 'core/skills/pull-work/scripts/tracked-docs.mjs';
 const TAG = '<!-- tracked-doc: home-repo-workflow -->';
 const DOCS = ['README.md', 'language-addons/README.md'];
 

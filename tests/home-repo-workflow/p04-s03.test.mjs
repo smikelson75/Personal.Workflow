@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import { files, repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { files, repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const SPEC = '# demo spec\n\n- R1: the demo works\n';
 const PLAN = '# demo plan\n\n- Spec: [demo-spec.md](../../specs/demo-spec.md)\n- Next: phase review P01\n';
@@ -69,8 +69,8 @@ test('[R42-04] every Workflow Core path a skill or agent names exists in the Hom
   const home = homeRepo();
   try {
     const sources = [
-      ...files('.github/skills'),
-      ...files('.github/agents').filter((f) => f.endsWith('.agent.md')),
+      ...files('core/skills'),
+      ...files('core/agents').filter((f) => f.endsWith('.agent.md')),
     ];
     assert.ok(sources.length > 0, 'no skill or agent files found');
     const missing = [];

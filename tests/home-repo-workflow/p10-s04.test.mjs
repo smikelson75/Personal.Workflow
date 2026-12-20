@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { read, repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { read, repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const GATE_SCRIPT = join(
   repoRoot,
@@ -96,7 +96,7 @@ test('[R130-11] copy layout runs stryker-typescript through mutation-run.mjs and
     mkdirSync(join(repo.dir, '.github', 'skills', 'pull-work', 'scripts'), { recursive: true });
     for (const file of ['mutation-run.mjs', 'mutation-contract.mjs', 'mutation-result-core.mjs', 'gate-core.mjs']) {
       cpSync(
-        join(repoRoot, '.github', 'skills', 'pull-work', 'scripts', file),
+        join(repoRoot, 'core', 'skills', 'pull-work', 'scripts', file),
         join(repo.dir, '.github', 'skills', 'pull-work', 'scripts', file),
       );
     }

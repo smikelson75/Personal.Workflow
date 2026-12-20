@@ -13,9 +13,9 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
-import { repoRoot } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot } from '../../core/tools/workflow-core/support/harness.mjs';
 
-const SCRIPT = join(repoRoot, '.github/skills/agents-md/scripts/stack-check.mjs');
+const SCRIPT = join(repoRoot, 'core/skills/agents-md/scripts/stack-check.mjs');
 
 function put(root, rel, text) {
   const target = join(root, rel);

@@ -8,7 +8,15 @@ const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SKIPPED_DIRS = new Set(['tests', 'node_modules', '.git', 'reports', '.stryker-tmp']);
 const SKIPPED_FILES = new Set(['package.json', 'package-lock.json', 'mutation.workflow.json', 'stryker-config.json']);
 const USAGE = 'usage: node scripts/update-home.mjs <home-repo-path>';
-const REQUIRED_SOURCE = ['.github/skills', '.github/agents', '.github/hooks', '.github/tools', 'language-addons'];
+const REQUIRED_SOURCE = [
+  'core/skills',
+  'core/agents',
+  'core/hooks',
+  'core/tools',
+  'core/user-interaction.md',
+  'core/claude-settings.json',
+  'language-addons',
+];
 const SETTINGS_SOURCE = 'core/claude-settings.json';
 const SETTINGS_HOME = '.workflow-core/claude-settings.json';
 const PROJECT_STACK_LINE = /^\s*(?:[-*]\s+)?Stack:/m;
@@ -163,20 +171,18 @@ function planInstall() {
     for (const rel of walk(sourceDir)) plan.set(`${homeDir}${rel.slice(sourceDir.length)}`, rel);
   };
 
-  mapTree('.github/skills', '.claude/skills');
-  for (const rel of walk('.github/agents')) {
-    const name = rel.slice('.github/agents/'.length);
+  mapTree('core/skills', '.claude/skills');
+  for (const rel of walk('core/agents')) {
+    const name = rel.slice('core/agents/'.length);
     if (!name.includes('/') && name.endsWith('.agent.md')) {
       plan.set(`.claude/agents/${name}`, rel);
       plan.set(`.github/agents/${name}`, rel);
     }
   }
-  mapTree('.github/hooks', '.workflow-core/hooks');
-  mapTree('.github/tools', '.workflow-core/tools');
-  if (existsSync(join(sourceRoot, '.github/user-interaction.md'))) {
-    plan.set('.workflow-core/user-interaction.md', '.github/user-interaction.md');
-  }
-  if (existsSync(join(sourceRoot, SETTINGS_SOURCE))) plan.set(SETTINGS_HOME, SETTINGS_SOURCE);
+  mapTree('core/hooks', '.workflow-core/hooks');
+  mapTree('core/tools', '.workflow-core/tools');
+  plan.set('.workflow-core/user-interaction.md', 'core/user-interaction.md');
+  plan.set(SETTINGS_HOME, SETTINGS_SOURCE);
   mapTree('language-addons', '.workflow-core/language-addons');
   mapTree('home', '');
 
@@ -185,7 +191,7 @@ function planInstall() {
 
 // Agent name: the source file name without `.agent.md`.
 function agentName(sourcePath) {
-  return sourcePath.slice('.github/agents/'.length).replace(/\.agent\.md$/, '');
+  return sourcePath.slice('core/agents/'.length).replace(/\.agent\.md$/, '');
 }
 
 // Bytes installed at homePath plus the notices for that file. Claude Code reads `.claude/agents/`, so those files
@@ -198,7 +204,7 @@ function contentFor(homePath, sourcePath) {
     delete prefs.hooks;
     return { content: Buffer.from(JSON.stringify(prefs, null, 2) + '\n', 'utf8'), notices: [] };
   }
-  if (homePath.startsWith('.claude/agents/') && sourcePath.startsWith('.github/agents/')) {
+  if (homePath.startsWith('.claude/agents/') && sourcePath.startsWith('core/agents/')) {
     const rendered = renderClaudeForm(raw.toString('utf8'), agentName(sourcePath));
     return { content: Buffer.from(rendered.text, 'utf8'), notices: rendered.notices };
   }
@@ -469,15 +475,15 @@ function checkHome(arg) {
     if (!existsSync(join(sourceRoot, rel))) return { category: 'incomplete-source', detail: rel };
   }
 
-  for (const rel of walk('.github/agents').sort()) {
-    const name = rel.slice('.github/agents/'.length);
+  for (const rel of walk('core/agents').sort()) {
+    const name = rel.slice('core/agents/'.length);
     if (name.includes('/') || !name.endsWith('.agent.md')) continue;
     if (validateAgent(readFileSync(join(sourceRoot, rel), 'utf8')) !== null) {
       return { category: 'invalid-agent', detail: rel };
     }
   }
 
-  if (existsSync(join(sourceRoot, SETTINGS_SOURCE)) && !isValidSettings(readFileSync(join(sourceRoot, SETTINGS_SOURCE), 'utf8'))) {
+  if (!isValidSettings(readFileSync(join(sourceRoot, SETTINGS_SOURCE), 'utf8'))) {
     return { category: 'invalid-settings', detail: SETTINGS_SOURCE };
   }
 

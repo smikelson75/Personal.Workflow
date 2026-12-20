@@ -16,7 +16,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join, sep } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const WIN = process.platform === 'win32';
 const OPTS = { skip: WIN ? false : 'needs win32 (.cmd stubs)' };
@@ -74,7 +74,7 @@ function makeHome() {
   put(dir, '.workflow-core/language-addons/mutation-testing/protocol.md', '# mutation protocol\n');
   put(dir, '.workflow-core/claude-settings.json', SETTINGS);
   mkdirSync(join(dir, '.workflow-core/hooks/scripts'), { recursive: true });
-  copyFileSync(join(repoRoot, '.github/hooks/scripts/guard-locked-tests.mjs'), join(dir, '.workflow-core/hooks/scripts/guard-locked-tests.mjs'));
+  copyFileSync(join(repoRoot, 'core/hooks/scripts/guard-locked-tests.mjs'), join(dir, '.workflow-core/hooks/scripts/guard-locked-tests.mjs'));
   return { repo, dir };
 }
 

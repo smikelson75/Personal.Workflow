@@ -2,17 +2,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { repoRoot } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const FILES = [
-  '.github/skills/adr-writer/SKILL.md',
-  '.github/skills/behavior-spec/SKILL.md',
-  '.github/skills/brain-storm/SKILL.md',
-  '.github/skills/conventional-commit/SKILL.md',
-  '.github/skills/incubate/SKILL.md',
-  '.github/skills/pull-work/SKILL.md',
-  '.github/skills/work-planner/SKILL.md',
-  '.github/agents/planner.agent.md',
+  'core/skills/adr-writer/SKILL.md',
+  'core/skills/behavior-spec/SKILL.md',
+  'core/skills/brain-storm/SKILL.md',
+  'core/skills/conventional-commit/SKILL.md',
+  'core/skills/incubate/SKILL.md',
+  'core/skills/pull-work/SKILL.md',
+  'core/skills/work-planner/SKILL.md',
+  'core/agents/planner.agent.md',
 ];
 
 const MAPPINGS = [

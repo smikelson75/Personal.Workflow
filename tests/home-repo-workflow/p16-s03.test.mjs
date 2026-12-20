@@ -13,7 +13,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, isAbsolute, join } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const WIN = process.platform === 'win32';
 const opts = { skip: !WIN && 'needs Windows .cmd stubs' };
@@ -26,13 +26,13 @@ const SHIPPED = {
 };
 const INSTALLED = { permissions: { deny: ['acme-mut'] }, alwaysThinkingEnabled: true, includeCoAuthoredBy: false };
 
-const MUTATION_REVIEWER = readFileSync(join(repoRoot, '.github', 'agents', 'mutation-reviewer.agent.md'), 'utf8');
+const MUTATION_REVIEWER = readFileSync(join(repoRoot, 'core', 'agents', 'mutation-reviewer.agent.md'), 'utf8');
 const BASE_SOURCE = {
-  '.github/skills/demo/SKILL.md': '# demo\n',
-  '.github/agents/mutation-reviewer.agent.md': MUTATION_REVIEWER,
-  '.github/hooks/scripts/guard-locked-tests.mjs': 'export const guard = 1;\n',
-  '.github/tools/t/run.mjs': 'export const run = 1;\n',
-  '.github/user-interaction.md': '# user interaction\n',
+  'core/skills/demo/SKILL.md': '# demo\n',
+  'core/agents/mutation-reviewer.agent.md': MUTATION_REVIEWER,
+  'core/hooks/scripts/guard-locked-tests.mjs': 'export const guard = 1;\n',
+  'core/tools/t/run.mjs': 'export const run = 1;\n',
+  'core/user-interaction.md': '# user interaction\n',
   'language-addons/node-esm/stryker-node-esm/SKILL.md': '---\nname: stryker-node-esm\n---\n',
   'home/launch.mjs': readFileSync(join(repoRoot, 'home', 'launch.mjs'), 'utf8'),
   'core/claude-settings.json': JSON.stringify(SHIPPED, null, 2) + '\n',

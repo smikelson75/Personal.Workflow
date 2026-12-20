@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const ADDON_DIR = 'language-addons/node-esm/stryker-node-esm';
 const GATE_SCRIPT = `${ADDON_DIR}/scripts/mutation-gate.mjs`;
-const MUTATION_RUN = '.github/skills/pull-work/scripts/mutation-run.mjs';
+const MUTATION_RUN = 'core/skills/pull-work/scripts/mutation-run.mjs';
 const AGENTS_FILE = ['AGENTS', 'md'].join('.');
-const GLOSSARY = '.github/tools/workflow-check/src/glossary-model.mjs';
+const GLOSSARY = 'core/tools/workflow-check/src/glossary-model.mjs';
 const GLOSSARY_SUITE = 'tests/unit/glossary-model.test.mjs';
 const INSTALL_CAUSE = '@stryker-mutator/core is not installed - run npm install';
 
@@ -74,7 +74,7 @@ function setupRepo({ withStryker = true, extra = {} } = {}) {
     GLOSSARY_SUITE,
     [
       "import { test } from 'node:test';",
-      "import { parseGlossary } from '../../.github/tools/workflow-check/src/glossary-model.mjs';",
+      "import { parseGlossary } from '../../core/tools/workflow-check/src/glossary-model.mjs';",
       "test('x', () => parseGlossary({}));",
       '',
     ].join('\n'),

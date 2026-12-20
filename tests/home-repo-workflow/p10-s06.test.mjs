@@ -15,7 +15,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, relative, sep } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const WIN = process.platform === 'win32';
 const OPTS = { skip: WIN ? false : 'needs win32 (.cmd stubs)' };
@@ -48,7 +48,7 @@ function put(root, rel, text) {
 
 function makeSource() {
   const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'wfsrc-')));
-  for (const folder of ['.github', 'core', 'language-addons', 'home', 'scripts']) {
+  for (const folder of ['core', 'language-addons', 'home', 'scripts']) {
     cpSync(join(repoRoot, folder), join(dir, folder), {
       recursive: true,
       filter: (src) => {

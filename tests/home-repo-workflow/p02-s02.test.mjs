@@ -14,7 +14,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const USAGE = 'usage: node scripts/update-home.mjs <home-repo-path>';
 
@@ -24,6 +24,7 @@ const INSTALLED = [
   '.github/agents/demo.agent.md',
   '.workflow-core/hooks/h.mjs',
   '.workflow-core/tools/t/run.mjs',
+  '.workflow-core/claude-settings.json',
   '.workflow-core/user-interaction.md',
   '.workflow-core/language-addons/stk/ad/SKILL.md',
   'launch.mjs',
@@ -44,13 +45,14 @@ function makeSource({ omit = [] } = {}) {
     copyFileSync(real, join(src, 'scripts', 'update-home.mjs'));
   }
   const content = {
-    '.github/skills/demo/SKILL.md': '# demo skill\n',
-    '.github/agents/demo.agent.md': '---\nname: demo\n---\nDemo agent\n',
-    '.github/agents/README.md': '# agents readme\n',
-    '.github/hooks/h.mjs': 'export const h = 1;\n',
-    '.github/tools/t/run.mjs': 'export const run = 1;\n',
-    '.github/tools/t/tests/x.test.mjs': "import 'node:test';\n",
-    '.github/user-interaction.md': '# user interaction\n',
+    'core/skills/demo/SKILL.md': '# demo skill\n',
+    'core/agents/demo.agent.md': '---\nname: demo\n---\nDemo agent\n',
+    'core/agents/README.md': '# agents readme\n',
+    'core/hooks/h.mjs': 'export const h = 1;\n',
+    'core/tools/t/run.mjs': 'export const run = 1;\n',
+    'core/tools/t/tests/x.test.mjs': "import 'node:test';\n",
+    'core/user-interaction.md': '# user interaction\n',
+    'core/claude-settings.json': '{\n  "permissions": {\n    "deny": [\n      "PowerShell"\n    ]\n  }\n}\n',
     'language-addons/stk/ad/SKILL.md': '# addon\n',
     'home/launch.mjs': 'export const launch = 1;\n',
   };
@@ -206,7 +208,7 @@ test('[R36-13] the source root, or a folder inside it, prints home-is-source and
     const srcStatus = porcelain(src);
     const homeBefore = snapshot(dir);
     const homeStatus = porcelain(dir);
-    const inside = join(src, '.github', 'skills');
+    const inside = join(src, 'core', 'skills');
     assertFailure(update(src, [src], dir), `update failed: home-is-source: ${src}`);
     assertFailure(update(src, [inside], dir), `update failed: home-is-source: ${inside}`);
     assert.equal(porcelain(src), srcStatus);
@@ -237,7 +239,7 @@ test('[R36-14] a Home AGENTS.md with a Stack line prints home-is-project; withou
     clean.repo.commit('notes');
     const ok = update(src, [clean.dir], clean.dir);
     assert.equal(ok.status, 0, ok.stdout);
-    assert.ok(outLines(ok).includes('Files: 8 installed, 0 replaced, 0 removed'), ok.stdout);
+    assert.ok(outLines(ok).includes('Files: 9 installed, 0 replaced, 0 removed'), ok.stdout);
     for (const rel of INSTALLED) assert.equal(existsSync(join(clean.dir, rel)), true, `${rel} must exist`);
   } finally {
     repo.cleanup();
@@ -246,17 +248,17 @@ test('[R36-14] a Home AGENTS.md with a Stack line prints home-is-project; withou
   }
 });
 
-test('[R36-15] a source without language-addons or .github/skills prints incomplete-source and writes nothing', () => {
+test('[R36-15] a source without language-addons or core/skills prints incomplete-source and writes nothing', () => {
   const { repo, dir } = makeHome();
   const noAddons = makeSource({ omit: ['language-addons'] });
-  const noSkills = makeSource({ omit: ['.github/skills'] });
+  const noSkills = makeSource({ omit: ['core/skills'] });
   try {
     const before = snapshot(dir);
     const status = porcelain(dir);
     assertFailure(update(noAddons, [dir], dir), 'update failed: incomplete-source: language-addons');
     assertNothingChanged(dir, before, status);
     assertNoInstalledPaths(dir);
-    assertFailure(update(noSkills, [dir], dir), 'update failed: incomplete-source: .github/skills');
+    assertFailure(update(noSkills, [dir], dir), 'update failed: incomplete-source: core/skills');
     assertNothingChanged(dir, before, status);
     assertNoInstalledPaths(dir);
   } finally {

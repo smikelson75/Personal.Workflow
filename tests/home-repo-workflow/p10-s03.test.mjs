@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const GATE_SCRIPT = 'language-addons/node-javascript/stryker-javascript/scripts/mutation-gate.mjs';
 const SKILL_PATH = 'language-addons/node-javascript/stryker-javascript/SKILL.md';

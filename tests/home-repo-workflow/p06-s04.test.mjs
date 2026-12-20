@@ -14,13 +14,14 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const BASE_FILES = {
-  '.github/skills/demo/SKILL.md': 'line one\nline two\n',
-  '.github/hooks/h.mjs': 'export const hook = 1;\n',
-  '.github/tools/t/run.mjs': 'export const run = 1;\n',
-  '.github/user-interaction.md': '# user interaction\n',
+  'core/skills/demo/SKILL.md': 'line one\nline two\n',
+  'core/hooks/h.mjs': 'export const hook = 1;\n',
+  'core/tools/t/run.mjs': 'export const run = 1;\n',
+  'core/user-interaction.md': '# user interaction\n',
+  'core/claude-settings.json': '{\n  "permissions": {\n    "deny": [\n      "PowerShell"\n    ]\n  }\n}\n',
   'language-addons/stk/ad/SKILL.md': '# add-on skill\n',
   'home/launch.mjs': 'export const launch = 1;\n',
 };
@@ -52,7 +53,7 @@ function makeSource(agents) {
   }
   for (const [rel, text] of Object.entries(BASE_FILES)) put(src, rel, text);
   for (const [name, [models, effort]] of Object.entries(agents)) {
-    put(src, `.github/agents/${name}.agent.md`, agentSource(name, models, effort));
+    put(src, `core/agents/${name}.agent.md`, agentSource(name, models, effort));
   }
   return src;
 }

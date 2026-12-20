@@ -14,7 +14,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
-import { repoRoot } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const WIN = process.platform === 'win32';
 const SETTINGS = '{"permissions":{"deny":["PowerShell"]}}\n';
@@ -77,7 +77,7 @@ function makeHome(manifest) {
   put(home, '.workflow-core/language-addons/mutation-testing/protocol.md', '# protocol\n');
   put(home, '.workflow-core/claude-settings.json', SETTINGS);
   copyFileSync(
-    join(repoRoot, '.github/hooks/scripts/guard-locked-tests.mjs'),
+    join(repoRoot, 'core/hooks/scripts/guard-locked-tests.mjs'),
     (mkdirSync(join(home, '.workflow-core/hooks/scripts'), { recursive: true }),
     join(home, '.workflow-core/hooks/scripts/guard-locked-tests.mjs')),
   );

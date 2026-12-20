@@ -13,14 +13,15 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const BASE_SOURCE = {
-  '.github/skills/demo/SKILL.md': '# demo\n',
-  '.github/agents/demo.agent.md': '---\nname: demo\nmodel:\n  - Claude Sonnet 5.5 (copilot)\nreasoning-effort: medium\n---\nDemo\n',
-  '.github/hooks/h.mjs': "import { join } from 'node:path';\nexport const h = join('a', 'b');\n",
-  '.github/tools/t/helper.mjs': 'export const h = 1;\n',
-  '.github/user-interaction.md': '# user interaction\n',
+  'core/skills/demo/SKILL.md': '# demo\n',
+  'core/agents/demo.agent.md': '---\nname: demo\nmodel:\n  - Claude Sonnet 5.5 (copilot)\nreasoning-effort: medium\n---\nDemo\n',
+  'core/hooks/h.mjs': "import { join } from 'node:path';\nexport const h = join('a', 'b');\n",
+  'core/tools/t/helper.mjs': 'export const h = 1;\n',
+  'core/user-interaction.md': '# user interaction\n',
+  'core/claude-settings.json': '{\n  "permissions": {\n    "deny": [\n      "PowerShell"\n    ]\n  }\n}\n',
   'language-addons/node-esm/stryker-node-esm/SKILL.md': '# stryker-node-esm\n',
   'home/launch.mjs': 'export const launch = 1;\n',
 };
@@ -77,20 +78,20 @@ function assertRejected(rel, code) {
 
 test('[R132-07] finds a package import after a division that follows await (...)', () => {
   assertRejected(
-    '.github/tools/t/await-div.mjs',
+    'core/tools/t/await-div.mjs',
     "const a = 4;\nconst n = await (a) / 2; const m = await import('lodash'); const k = n / 2;\nexport { m, k };\n",
   );
 });
 
 test('[R132-08] finds a package import after a division that follows a .with(...) call', () => {
   assertRejected(
-    '.github/tools/t/with-div.mjs',
+    'core/tools/t/with-div.mjs',
     "const a = [1, 2];\nconst n = a.with(0, 1) / 2; const m = await import('lodash'); const k = n / 2;\nexport { m, k };\n",
   );
 });
 
 test('[R132-09] still reads a regex literal after a for await (...) head', () => {
-  const rel = '.github/tools/t/for-await-regex.mjs';
+  const rel = 'core/tools/t/for-await-regex.mjs';
   const src = makeSource({
     [rel]: "const xs = ['a'];\nfor await (const x of xs) /import 'fake-pkg'/.test(x);\nexport { xs };\n",
   });

@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
-const GUARD = '.github/hooks/scripts/guard-locked-tests.mjs';
+const GUARD = 'core/hooks/scripts/guard-locked-tests.mjs';
 
 function fixture({ next = 'P01 S02', lockLine = true, oracleLine = true, tracked = {}, after = {}, phase } = {}) {
   const repo = tempRepo();

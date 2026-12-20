@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
-const SKILL_DIR = join(repoRoot, '.github', 'skills', 'onboard-project');
+const SKILL_DIR = join(repoRoot, 'core', 'skills', 'onboard-project');
 const PLAYBOOK = join(SKILL_DIR, 'references', 'COORDINATION-PLAYBOOK.md');
 
 function readText(path) {
@@ -123,7 +123,7 @@ test('[R46-02] the Coordination Playbook names the three Project Pointer roles a
 
 test('[R46-03] every skill the Coordination Playbook names is a real skill folder, and it names nothing else', () => {
   const text = playbook();
-  const skills = readdirSync(join(repoRoot, '.github', 'skills'), { withFileTypes: true })
+  const skills = readdirSync(join(repoRoot, 'core', 'skills'), { withFileTypes: true })
     .filter((d) => d.isDirectory())
     .map((d) => d.name);
   const roles = ['co-changed', 'read-only reference', 'peer-impact'];
@@ -136,7 +136,7 @@ test('[R46-03] every skill the Coordination Playbook names is a real skill folde
   assert.deepEqual(unknown, [], `names skills or commands that are not folders: ${unknown.join(', ')}`);
 
   for (const name of ['brain-storm', 'behavior-spec', 'work-planner', 'pull-work']) {
-    assert.ok(skills.includes(name), `${name} is not a folder under .github/skills`);
+    assert.ok(skills.includes(name), `${name} is not a folder under core/skills`);
     assert.ok(tokens.includes(name), `playbook does not name \`${name}\``);
   }
 });

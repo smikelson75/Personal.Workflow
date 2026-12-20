@@ -15,12 +15,12 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const WIN = process.platform === 'win32';
 const SKIP_WIN = WIN ? false : 'needs Windows .cmd stubs';
 
-const SCAFFOLD = '.github/skills/addon-author/scripts/scaffold.mjs';
+const SCAFFOLD = 'core/skills/addon-author/scripts/scaffold.mjs';
 const SQL_ARGS = ['--id', 'sql-schema', '--code-style', 'sqlfluff|sqlfluff lint .'];
 
 function put(root, rel, text) {
@@ -38,7 +38,7 @@ function git(cwd, ...args) {
 // Temp source: copy of the real source folders (no tests, no .git), committed.
 function makeSource() {
   const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'wfsrc-')));
-  for (const folder of ['.github', 'core', 'language-addons', 'home', 'scripts']) {
+  for (const folder of ['core', 'language-addons', 'home', 'scripts']) {
     cpSync(join(repoRoot, folder), join(dir, folder), {
       recursive: true,
       filter: (src) => {
@@ -195,7 +195,7 @@ const NOT_SOURCE =
   'addon-author failed: not-a-workflow-source: run it in a Personal.Workflow source (Workflow Core plus language-addons/)';
 
 test('[R45-05] a cwd without the source markers fails with not-a-workflow-source and writes nothing', () => {
-  for (const missing of ['.github/skills/pull-work/SKILL.md', 'language-addons/README.md']) {
+  for (const missing of ['core/skills/pull-work/SKILL.md', 'language-addons/README.md']) {
     withSource((dir) => {
       const script = join(dir, SCAFFOLD);
       // Run the script from a copy-safe location: keep the script, remove the marker under test.

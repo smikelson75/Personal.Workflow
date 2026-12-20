@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const BLOCKED = '.workflow-core/user-interaction.md';
 
@@ -22,13 +22,14 @@ function makeSource() {
     mkdirSync(join(src, 'scripts'), { recursive: true });
     copyFileSync(script, join(src, 'scripts', 'update-home.mjs'));
   }
-  put(src, '.github/skills/demo/SKILL.md', '# demo skill\n');
-  put(src, '.github/agents/demo.agent.md', '---\nname: demo\n---\nDemo agent\n');
-  put(src, '.github/agents/README.md', '# agents readme\n');
-  put(src, '.github/hooks/h.mjs', 'export const h = 1;\n');
-  put(src, '.github/tools/t/run.mjs', 'export const run = 1;\n');
-  put(src, '.github/tools/t/tests/x.test.mjs', "// not installed\n");
-  put(src, '.github/user-interaction.md', '# user interaction\n');
+  put(src, 'core/skills/demo/SKILL.md', '# demo skill\n');
+  put(src, 'core/agents/demo.agent.md', '---\nname: demo\n---\nDemo agent\n');
+  put(src, 'core/agents/README.md', '# agents readme\n');
+  put(src, 'core/hooks/h.mjs', 'export const h = 1;\n');
+  put(src, 'core/tools/t/run.mjs', 'export const run = 1;\n');
+  put(src, 'core/tools/t/tests/x.test.mjs', "// not installed\n");
+  put(src, 'core/user-interaction.md', '# user interaction\n');
+  put(src, 'core/claude-settings.json', '{\n  "permissions": {\n    "deny": [\n      "PowerShell"\n    ]\n  }\n}\n');
   put(src, 'language-addons/stk/ad/SKILL.md', '# addon\n');
   put(src, 'home/launch.mjs', 'export const launch = 1;\n');
   return src;
@@ -140,7 +141,7 @@ test('[R36-20] a failed run keeps the previous version and the next success repo
     const v = versionOf(first);
     assert.equal(manifest(home).status, 'complete');
 
-    put(src, '.github/skills/demo/SKILL.md', '# demo skill changed\n');
+    put(src, 'core/skills/demo/SKILL.md', '# demo skill changed\n');
     rmSync(join(home, BLOCKED), { force: true });
     block(home);
     const failed = update(src, home, home);

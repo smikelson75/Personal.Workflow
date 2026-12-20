@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseGlossary, retiredBy } from '../../.github/tools/workflow-check/src/glossary-model.mjs';
+import { parseGlossary, retiredBy } from '../../core/tools/workflow-check/src/glossary-model.mjs';
 
 const doc = (...lines) => ({ lines });
 const terms = (...lines) => parseGlossary(doc('## Terms', ...lines)).terms;

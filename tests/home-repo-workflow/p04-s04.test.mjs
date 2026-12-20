@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const AGENTS = ['junior-engineer', 'senior-engineer', 'planner', 'repo-scout', 'test-author', 'test-reviewer', 'code-review', 'skill-reviewer'];
 
@@ -27,7 +27,7 @@ const COPILOT_NAMES = {
   'skill-reviewer': ['read', 'search', 'edit'],
 };
 
-const agentPath = (name) => join(repoRoot, '.github', 'agents', `${name}.agent.md`);
+const agentPath = (name) => join(repoRoot, 'core', 'agents', `${name}.agent.md`);
 
 function readText(path) {
   return readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
@@ -95,7 +95,7 @@ test('[R43-03] the Update Script installs one agent file per source agent per fo
     assert.equal(res.status, 0, `${res.stdout}\n${res.stderr}`);
     const dir = join(home, '.claude', 'agents');
     assert.ok(existsSync(dir), '.claude/agents missing');
-    const expected = readdirSync(join(repoRoot, '.github', 'agents'))
+    const expected = readdirSync(join(repoRoot, 'core', 'agents'))
       .filter((f) => f.endsWith('.agent.md'))
       .sort();
     for (const name of AGENTS) {

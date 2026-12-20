@@ -94,7 +94,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .github/hooks/scripts/guard-locked-tests.mjs",
+            "command": "node -e \"import(require('node:url').pathToFileURL(require('node:path').resolve(process.env.CLAUDE_PROJECT_DIR||'.','.github/hooks/scripts/guard-locked-tests.mjs')))\"",
             "timeout": 10
           }
         ]

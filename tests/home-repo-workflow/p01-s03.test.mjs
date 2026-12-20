@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import { tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
-const GUARD = '.github/hooks/scripts/guard-locked-tests.mjs';
+const GUARD = 'core/hooks/scripts/guard-locked-tests.mjs';
 
 test('[R35-19] a case-variant path to a locked test is denied on a case-insensitive file system', (t) => {
   const repo = tempRepo();

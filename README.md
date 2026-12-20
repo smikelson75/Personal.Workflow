@@ -9,7 +9,7 @@ This repository consolidates skills, agents, hooks, and tooling into a single re
 1. **Consistent delivery:** one structured process for building and evolving personal projects.
 2. **Proportional rigor:** adapts automatically to the size and risk of a change (a lightweight `small` lane for 1–2 slice changes; a `standard` lane with locked tests and mutation gates for everything else).
 3. **Token efficiency:** maximizes value delivered to production by spending tokens on decisions that land in kept artifacts, avoiding evidence no decision uses, and catching wrong decisions before they reach specs, tests, and code. Frontier-model reasoning goes to requirements, specs, and architecture; well-pinned implementation Slices go to cheaper (or local) models.
-4. **Portability:** copy `.github/` (the **Workflow Core**) into any new or existing repository, and add only the stack-specific **Language Add-ons** you need.
+4. **Portability:** copy the **Workflow Core** from `core/` into any new or existing repository, and add only the stack-specific **Language Add-ons** you need.
 5. **Agent autonomy with clear escalation:** agents advance the Plan on their own and stop only at planned Checkpoints or genuine Stalls, communicating state and reasoning transparently.
 
 ## Problems This Workflow Solves
@@ -18,7 +18,7 @@ This repository consolidates skills, agents, hooks, and tooling into a single re
 | --- | --- |
 | **Requirement drift across sessions** | `/brain-storm` captures numbered `R#` Requirements in an append-only Session Chain and maintains a shared Glossary (`.workflow/language.md`) checked by `workflow-check`. |
 | **Specs leaking implementation details** | `/behavior-spec` produces a black-box behavioral contract (rules, failure outcomes, examples, thresholds) with explicit boundary checks—leaving architecture to planning. |
-| **Agents weakening tests to make code pass** | Acceptance tests are authored beforehand from Scenarios, committed, and locked. A pre-tool hook (`.github/hooks/locked-tests.json`) blocks edits to locked tests during implementation, and the Gate verifies the lock and Traceability. |
+| **Agents weakening tests to make code pass** | Acceptance tests are authored beforehand from Scenarios, committed, and locked. A pre-tool hook (`guard-locked-tests.mjs`) blocks edits to locked tests during implementation, and the Gate verifies the lock and Traceability. |
 | **Expensive models wasted on routine coding** | `work-planner` breaks work into closed-world Cards. Routine `junior` Cards run on the cheap `junior-engineer` agent against locked tests; only structural or judgment-heavy `main` Cards run in the main session. |
 | **Constant "go ahead / run next" prompting** | `/pull-work` reads the Plan's `Next` state and executes planning, test authoring, coding, commits, Gates, and targeted code review continuously until a Checkpoint or Phase completion. |
 | **Forgotten architectural reasoning** | Hard-to-reverse decisions are surfaced as ADR candidates during planning and recorded in `.workflow/adr/` via `adr-writer` so later Phases do not silently undo them. |
@@ -56,7 +56,7 @@ It prints `Workflow version: <old> -> <new>`. The version is a content fingerpri
 
 ### Agent models and effort
 
-To change an agent's `model` or `reasoning-effort`, edit `.github/agents/<n>.agent.md` in the `Personal.Workflow` source, then run the Update Script again: `node scripts\update-home.mjs <home>`.
+To change an agent's `model` or `reasoning-effort`, edit `core/agents/<n>.agent.md` in the `Personal.Workflow` source, then run the Update Script again: `node scripts\update-home.mjs <home>`.
 
 - **Copilot CLI** uses the `model` list as written.
 - **Claude Code** uses the first Claude entry whose family is `Opus`, `Sonnet`, `Haiku`, or `Fable`.
@@ -127,7 +127,7 @@ copilot --add-dir $wfHome
 
 ### Changes across several repositories
 
-When one change spans an API repository and a database repository, follow the [Coordination Playbook](./.github/skills/onboard-project/references/COORDINATION-PLAYBOOK.md): needs-first ordering with the existing skills.
+When one change spans an API repository and a database repository, follow the [Coordination Playbook](./core/skills/onboard-project/references/COORDINATION-PLAYBOOK.md): needs-first ordering with the existing skills.
 
 ## Quick Start
 
@@ -145,19 +145,34 @@ From your target repository root (PowerShell):
 ```powershell
 $workflowSrc = "C:\Projects\Personal.Workflow"
 
-New-Item -ItemType Directory -Path .github\tools, .github\skills, .claude\skills, .claude\agents -Force | Out-Null
+New-Item -ItemType Directory -Path .github\agents, .github\hooks, .github\skills, .github\tools, .claude\skills, .claude\agents -Force | Out-Null
 
-Copy-Item -Recurse "$workflowSrc\.github\agents"               ".github\agents"
-Copy-Item -Recurse "$workflowSrc\.github\hooks"                ".github\hooks"
-Copy-Item -Recurse "$workflowSrc\.github\skills\*"             ".github\skills"
-Copy-Item -Recurse "$workflowSrc\.github\tools\workflow-check" ".github\tools\workflow-check"
-Copy-Item          "$workflowSrc\.github\user-interaction.md"  ".github\user-interaction.md"
-Copy-Item -Recurse "$workflowSrc\.github\skills\*"             ".claude\skills"
-Copy-Item          "$workflowSrc\.github\agents\*.agent.md"    ".claude\agents"
-Copy-Item          "$workflowSrc\.claude\settings.json"        ".claude\settings.json"
+Copy-Item -Recurse -Force "$workflowSrc\core\agents\*"             ".github\agents"
+Copy-Item -Recurse -Force "$workflowSrc\core\hooks\*"              ".github\hooks"
+Copy-Item -Recurse -Force "$workflowSrc\core\skills\*"             ".github\skills"
+Copy-Item -Recurse -Force "$workflowSrc\core\tools\workflow-check" ".github\tools"
+Copy-Item -Force          "$workflowSrc\core\user-interaction.md"  ".github\user-interaction.md"
+Copy-Item -Recurse -Force "$workflowSrc\core\skills\*"             ".claude\skills"
+Copy-Item -Force          "$workflowSrc\core\agents\*.agent.md"    ".claude\agents"
+
+# An older copy registered the guard here; a second registration would run it twice.
+if (Test-Path ".github\hooks\locked-tests.json") { Remove-Item ".github\hooks\locked-tests.json" }
+
+if (Test-Path ".claude\settings.json") {
+  Write-Warning "Kept the existing .claude\settings.json; merge core\claude-settings.json into it by hand."
+} else {
+  Copy-Item "$workflowSrc\core\claude-settings.json" ".claude\settings.json"
+}
 ```
 
-Claude Code reads skills and agents only from `.claude\`, Copilot CLI prefers `.github\agents` over `.claude\agents`, and the skills keep their `.github\` copy because their helper commands name `.github\` paths. If the repository already has .claude\settings.json, merge the hooks.PreToolUse entry into it instead of overwriting.
+Claude Code reads skills and agents only from `.claude\`, Copilot CLI prefers `.github\agents` over `.claude\agents`, and the skills keep their `.github\` copy because their helper commands name `.github\` paths.
+
+`.claude\settings.json` holds the only registration of the locked-tests guard, and both Harnesses read it. It also holds the shipped Claude Code preferences. If the repository already has that file, the steps keep it, and you merge `core\claude-settings.json` into it by hand:
+
+- **Guard:** copy the `hooks.PreToolUse` entry. If an older copy registered `node .github/hooks/scripts/guard-locked-tests.mjs`, replace that entry, so that the guard runs once per tool call.
+- **Preferences:** add the other keys, and keep your own entries in `permissions.deny`, `env`, and `skillOverrides`.
+
+If `.github/hooks/scripts/guard-locked-tests.mjs` is missing, Copilot CLI denies every tool call, and Claude Code shows a hook error and lets the call through. Copy the script again to repair both.
 
 Copilot CLI runs the locked-tests guard only in a trusted folder; trust the repository when asked. The Gate still verifies locked tests.
 
@@ -203,14 +218,14 @@ Every skill below lists recommended models from **Anthropic**, **OpenAI**, and *
 
 | Skill | Anthropic | OpenAI | Google | Default Effort | Raise Effort When |
 | --- | --- | --- | --- | --- | --- |
-| [`incubate`](./.github/skills/incubate/README.md) | `claude-opus-5.5` | `gpt-6.2-sol` | not recommended | `medium` | Cross-cutting architectural shifts or multi-stack workflow redesigns (`high`) |
-| [`brain-storm`](./.github/skills/brain-storm/README.md) | `claude-opus-5.5` | `gpt-6.2-sol` | `gemini-4-neon` | `medium` | `large` ideas, deeper pushback, or conflict resolution (`high`) |
-| [`behavior-spec`](./.github/skills/behavior-spec/README.md) | `claude-opus-5.5` | `gpt-6.2-sol` | `gemini-4-neon` | `medium` | Many requirements, security/destructive rules, or long Session Chains (`high`) |
-| [`work-planner`](./.github/skills/work-planner/README.md) | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `medium` | Large or architecture-heavy first plan — use the `planner` agent (`claude-opus-5.5` / `gpt-6.1-sol` / `gemini-4-neon`) at `high` |
-| [`pull-work`](./.github/skills/pull-work/README.md) | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `medium` | Complex `main`-tier Cards or multi-failure Gate triage (`high`) |
-| [`skill-review`](./.github/skills/skill-review/README.md) | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `medium` | Many Causes to match, or a long Observation Review (`high`) |
-| [`adr-writer`](./.github/skills/adr-writer/README.md) | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `medium` | Inherits calling session during planning; use `high` for standalone high-impact architecture decisions |
-| [`conventional-commit`](./.github/skills/conventional-commit/README.md) | `claude-haiku-5.5` | `gpt-6-luna` | `gemini-3.8-flash` | `low` | Large, mixed working trees that need careful commit splitting (`medium`) |
+| [`incubate`](./core/skills/incubate/README.md) | `claude-opus-5.5` | `gpt-6.2-sol` | not recommended | `medium` | Cross-cutting architectural shifts or multi-stack workflow redesigns (`high`) |
+| [`brain-storm`](./core/skills/brain-storm/README.md) | `claude-opus-5.5` | `gpt-6.2-sol` | `gemini-4-neon` | `medium` | `large` ideas, deeper pushback, or conflict resolution (`high`) |
+| [`behavior-spec`](./core/skills/behavior-spec/README.md) | `claude-opus-5.5` | `gpt-6.2-sol` | `gemini-4-neon` | `medium` | Many requirements, security/destructive rules, or long Session Chains (`high`) |
+| [`work-planner`](./core/skills/work-planner/README.md) | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `medium` | Large or architecture-heavy first plan — use the `planner` agent (`claude-opus-5.5` / `gpt-6.1-sol` / `gemini-4-neon`) at `high` |
+| [`pull-work`](./core/skills/pull-work/README.md) | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `medium` | Complex `main`-tier Cards or multi-failure Gate triage (`high`) |
+| [`skill-review`](./core/skills/skill-review/README.md) | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `medium` | Many Causes to match, or a long Observation Review (`high`) |
+| [`adr-writer`](./core/skills/adr-writer/README.md) | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `medium` | Inherits calling session during planning; use `high` for standalone high-impact architecture decisions |
+| [`conventional-commit`](./core/skills/conventional-commit/README.md) | `claude-haiku-5.5` | `gpt-6-luna` | `gemini-3.8-flash` | `low` | Large, mixed working trees that need careful commit splitting (`medium`) |
 
 ### Language Add-on Skills
 
@@ -232,27 +247,27 @@ See [`language-addons/README.md`](./language-addons/README.md) for stack details
 
 ### Core Skills
 
-- **[Incubate](./.github/skills/incubate/README.md)** — exploratory sense-making with plain-text ASCII visuals, comparison tables, web research, and living notes.
-- **[Brain Storm](./.github/skills/brain-storm/README.md)** — guided requirements discovery, Session Chain, and Glossary maintenance.
-- **[Behavior Spec](./.github/skills/behavior-spec/README.md)** — black-box behavioral contract generation and assumption review.
-- **[Work Planner](./.github/skills/work-planner/README.md)** — Phase planning, vertical Slices, Cards, Tiers, Lanes, and Gate structure.
-- **[Pull Work](./.github/skills/pull-work/README.md)** — single-command execution loop, automated commits, and locked-test safety nets.
-- **[Skill Review](./.github/skills/skill-review/README.md)** — post-phase Deep Review of one Conversation per run, with its findings settled by the Developer, in the Home layout; also finds a Conversation by a statement and runs the one-time setup from the hand reviews.
-- **[ADR Writer](./.github/skills/adr-writer/README.md)** — capturing approved, hard-to-reverse architecture decisions.
-- **[Conventional Commit](./.github/skills/conventional-commit/README.md)** — commitlint-compatible Conventional Commits 1.0.0.
-- **[Agents Md](./.github/skills/agents-md/SKILL.md)** (`/agents-md`) — writes or amends a Project Repo's `AGENTS.md`, always with one `Stack:` line.
-- **[Addon Author](./.github/skills/addon-author/SKILL.md)** (`/addon-author`) — scaffolds a new Language Add-on in a `Personal.Workflow` clone.
+- **[Incubate](./core/skills/incubate/README.md)** — exploratory sense-making with plain-text ASCII visuals, comparison tables, web research, and living notes.
+- **[Brain Storm](./core/skills/brain-storm/README.md)** — guided requirements discovery, Session Chain, and Glossary maintenance.
+- **[Behavior Spec](./core/skills/behavior-spec/README.md)** — black-box behavioral contract generation and assumption review.
+- **[Work Planner](./core/skills/work-planner/README.md)** — Phase planning, vertical Slices, Cards, Tiers, Lanes, and Gate structure.
+- **[Pull Work](./core/skills/pull-work/README.md)** — single-command execution loop, automated commits, and locked-test safety nets.
+- **[Skill Review](./core/skills/skill-review/README.md)** — post-phase Deep Review of one Conversation per run, with its findings settled by the Developer, in the Home layout; also finds a Conversation by a statement and runs the one-time setup from the hand reviews.
+- **[ADR Writer](./core/skills/adr-writer/README.md)** — capturing approved, hard-to-reverse architecture decisions.
+- **[Conventional Commit](./core/skills/conventional-commit/README.md)** — commitlint-compatible Conventional Commits 1.0.0.
+- **[Agents Md](./core/skills/agents-md/SKILL.md)** (`/agents-md`) — writes or amends a Project Repo's `AGENTS.md`, always with one `Stack:` line.
+- **[Addon Author](./core/skills/addon-author/SKILL.md)** (`/addon-author`) — scaffolds a new Language Add-on in a `Personal.Workflow` clone.
 
 ### Supporting Components
 
-- **[Workflow Agents](./.github/agents/README.md)** — custom subagents (`repo-scout`, `junior-engineer`, `senior-engineer`, `test-author`, `test-reviewer`, `planner`), model pins, and local-model configuration.
-- **[workflow-check](./.github/tools/workflow-check/README.md)** — zero-dependency CLI for checking `.workflow/` structure, chains, vocabulary, and boundaries.
+- **[Workflow Agents](./core/agents/README.md)** — custom subagents (`repo-scout`, `junior-engineer`, `senior-engineer`, `test-author`, `test-reviewer`, `planner`), model pins, and local-model configuration.
+- **[workflow-check](./core/tools/workflow-check/README.md)** — zero-dependency CLI for checking `.workflow/` structure, chains, vocabulary, and boundaries.
 - **[Language Add-ons](./language-addons/README.md)** — stack-specific style, test harness, and Stryker mutation-testing skills.
 
 ### Core Reference Files
 
 - **[AGENTS.md](./AGENTS.md)** — repository Purpose, Development Contract, and Mission.
 - **[.workflow/language.md](./.workflow/language.md)** — canonical Glossary of workflow terms.
-- **[.github/user-interaction.md](./.github/user-interaction.md)** — user-interaction rules: question formatting, turn discipline, and Checkpoint bundling.
+- **[core/user-interaction.md](./core/user-interaction.md)** — user-interaction rules: question formatting, turn discipline, and Checkpoint bundling.
 
 <!-- tracked-doc: workflow-core, home-repo-workflow, skill-review -->

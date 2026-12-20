@@ -4,13 +4,13 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, posix } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const WIN = process.platform === 'win32';
 const AGENTS_FILE = ['AGENTS', 'md'].join('.');
-const GLOSSARY = '.github/tools/workflow-check/src/glossary-model.mjs';
+const GLOSSARY = 'core/tools/workflow-check/src/glossary-model.mjs';
 const UNIT_SUITE = 'tests/unit/glossary-model.test.mjs';
-const MUTATION_CHECK = '.github/skills/work-planner/scripts/mutation-check.mjs';
+const MUTATION_CHECK = 'core/skills/work-planner/scripts/mutation-check.mjs';
 
 function readJson(rel) {
   return JSON.parse(readFileSync(join(repoRoot, rel), 'utf8'));

@@ -13,15 +13,16 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const BASE_SOURCE = {
-  '.github/skills/demo/SKILL.md': '# demo\n',
-  '.github/agents/demo.agent.md': '---\nname: demo\nmodel:\n  - Claude Sonnet 5.5 (copilot)\nreasoning-effort: medium\n---\nDemo\n',
-  '.github/hooks/h.mjs': "import { join } from 'node:path';\nexport const h = join('a', 'b');\n",
-  '.github/tools/t/run.mjs': "import { h } from './helper.mjs';\nexport const run = h;\n",
-  '.github/tools/t/helper.mjs': 'export const h = 1;\n',
-  '.github/user-interaction.md': '# user interaction\n',
+  'core/skills/demo/SKILL.md': '# demo\n',
+  'core/agents/demo.agent.md': '---\nname: demo\nmodel:\n  - Claude Sonnet 5.5 (copilot)\nreasoning-effort: medium\n---\nDemo\n',
+  'core/hooks/h.mjs': "import { join } from 'node:path';\nexport const h = join('a', 'b');\n",
+  'core/tools/t/run.mjs': "import { h } from './helper.mjs';\nexport const run = h;\n",
+  'core/tools/t/helper.mjs': 'export const h = 1;\n',
+  'core/user-interaction.md': '# user interaction\n',
+  'core/claude-settings.json': '{\n  "permissions": {\n    "deny": [\n      "PowerShell"\n    ]\n  }\n}\n',
   'language-addons/node-esm/stryker-node-esm/SKILL.md': '# stryker-node-esm\n',
   'home/launch.mjs': 'export const launch = 1;\n',
 };
@@ -80,17 +81,17 @@ test('[R132-04] rejects static third-party import before writing anything to the
 test('[R132-05] rejects dynamic import, side-effect import, and re-export of package specifiers', () => {
   const cases = [
     {
-      rel: '.github/tools/t/dyn.mjs',
+      rel: 'core/tools/t/dyn.mjs',
       code: "export async function load() { return await import('lodash'); }\n",
       specifier: 'lodash',
     },
     {
-      rel: '.github/tools/t/side.mjs',
+      rel: 'core/tools/t/side.mjs',
       code: "import 'chalk';\nexport const ok = true;\n",
       specifier: 'chalk',
     },
     {
-      rel: '.github/tools/t/reexp.mjs',
+      rel: 'core/tools/t/reexp.mjs',
       code: "export { x } from 'pkg/sub';\n",
       specifier: 'pkg/sub',
     },
@@ -128,7 +129,7 @@ test('[R132-06] allows node: and relative imports, ignores comments/strings/rege
   ].join('\n');
 
   const src = makeSource({
-    '.github/tools/t/valid.mjs': validMjs,
+    'core/tools/t/valid.mjs': validMjs,
     'language-addons/node-esm/stryker.config.mjs': "import pkg from 'stryker-pkg';\nexport default pkg;\n",
     'language-addons/node-esm/node_modules/pkg/index.mjs': "import other from 'other-pkg';\nexport default other;\n",
   });

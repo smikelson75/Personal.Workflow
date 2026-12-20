@@ -13,7 +13,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const AGENTS = '# Home\n\n- Pointer: see notes\n';
 
@@ -44,13 +44,14 @@ function makeSource(agents) {
   }
   const agentsAgent = realScript && existsSync(join(repoRoot, 'scripts', 'agent-pins.mjs'));
   if (agentsAgent) copyFileSync(join(repoRoot, 'scripts', 'agent-pins.mjs'), join(src, 'scripts', 'agent-pins.mjs'));
-  put(src, '.github/skills/demo/SKILL.md', 'line one\nline two\n');
-  put(src, '.github/hooks/h.mjs', 'export const hook = 1;\n');
-  put(src, '.github/tools/t/run.mjs', 'export const run = 1;\n');
-  put(src, '.github/user-interaction.md', '# user interaction\n');
+  put(src, 'core/skills/demo/SKILL.md', 'line one\nline two\n');
+  put(src, 'core/hooks/h.mjs', 'export const hook = 1;\n');
+  put(src, 'core/tools/t/run.mjs', 'export const run = 1;\n');
+  put(src, 'core/user-interaction.md', '# user interaction\n');
+  put(src, 'core/claude-settings.json', '{\n  "permissions": {\n    "deny": [\n      "PowerShell"\n    ]\n  }\n}\n');
   put(src, 'language-addons/stk/ad/SKILL.md', '# add-on skill\n');
   put(src, 'home/launch.mjs', 'export const launch = 1;\n');
-  for (const [name, text] of Object.entries(agents)) put(src, `.github/agents/${name}.agent.md`, text);
+  for (const [name, text] of Object.entries(agents)) put(src, `core/agents/${name}.agent.md`, text);
   return src;
 }
 
@@ -188,7 +189,7 @@ test('[R51-01] a source edit to the Claude entry changes both forms', () => {
     const r1 = update(src, home);
     assert.equal(r1.status, 0, r1.stdout + r1.stderr);
     assert.equal(readClaude(home, 'coder'), claudeForm('coder', 'haiku', 'medium'));
-    put(src, '.github/agents/coder.agent.md', edited);
+    put(src, 'core/agents/coder.agent.md', edited);
     const r2 = update(src, home);
     assert.equal(r2.status, 0, r2.stdout + r2.stderr);
     assert.ok(readClaude(home, 'coder').split('\n').includes('model: sonnet'));
@@ -205,7 +206,7 @@ test('[R51-02] reordering a non-Claude entry replaces only the Copilot form', ()
     const r1 = update(src, home);
     assert.equal(r1.status, 0, r1.stdout + r1.stderr);
     const before = readFileSync(join(home, '.claude/agents/coder.agent.md'));
-    put(src, '.github/agents/coder.agent.md', edited);
+    put(src, 'core/agents/coder.agent.md', edited);
     const r2 = update(src, home);
     assert.equal(r2.status, 0, r2.stdout + r2.stderr);
     assert.ok(readFileSync(join(home, '.claude/agents/coder.agent.md')).equals(before));
@@ -222,7 +223,7 @@ test('[R51-03] a Haiku version bump leaves the Claude form unchanged', () => {
     const r1 = update(src, home);
     assert.equal(r1.status, 0, r1.stdout + r1.stderr);
     const before = readFileSync(join(home, '.claude/agents/coder.agent.md'));
-    put(src, '.github/agents/coder.agent.md', edited);
+    put(src, 'core/agents/coder.agent.md', edited);
     const r2 = update(src, home);
     assert.equal(r2.status, 0, r2.stdout + r2.stderr);
     const after = readFileSync(join(home, '.claude/agents/coder.agent.md'));

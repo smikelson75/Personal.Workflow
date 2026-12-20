@@ -66,7 +66,7 @@ function homeFixture() {
   put(join(home, '.workflow-core', 'language-addons', 'csharp', 'dotnet-editorconfig', 'references', 'BASELINE.md'), '# baseline\n');
   put(join(home, '.workflow-core', 'language-addons', 'mutation-testing', 'protocol.md'), '# protocol\n');
   copyFileSync(
-    join(REPO, '.github', 'hooks', 'scripts', 'guard-locked-tests.mjs'),
+    join(REPO, 'core', 'hooks', 'scripts', 'guard-locked-tests.mjs'),
     (mkdirSync(join(home, '.workflow-core', 'hooks', 'scripts'), { recursive: true }),
     join(home, '.workflow-core', 'hooks', 'scripts', 'guard-locked-tests.mjs')),
   );

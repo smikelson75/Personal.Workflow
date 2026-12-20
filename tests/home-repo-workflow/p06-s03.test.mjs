@@ -13,7 +13,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const AGENTS = '# Home\n\n- Pointer: see notes\n';
 
@@ -39,13 +39,14 @@ function makeSource(agents) {
   if (existsSync(agentsModule)) {
     copyFileSync(agentsModule, join(src, 'scripts', 'agent-pins.mjs'));
   }
-  put(src, '.github/skills/demo/SKILL.md', 'line one\nline two\n');
-  put(src, '.github/hooks/h.mjs', 'export const hook = 1;\n');
-  put(src, '.github/tools/t/run.mjs', 'export const run = 1;\n');
-  put(src, '.github/user-interaction.md', '# user interaction\n');
+  put(src, 'core/skills/demo/SKILL.md', 'line one\nline two\n');
+  put(src, 'core/hooks/h.mjs', 'export const hook = 1;\n');
+  put(src, 'core/tools/t/run.mjs', 'export const run = 1;\n');
+  put(src, 'core/user-interaction.md', '# user interaction\n');
+  put(src, 'core/claude-settings.json', '{\n  "permissions": {\n    "deny": [\n      "PowerShell"\n    ]\n  }\n}\n');
   put(src, 'language-addons/stk/ad/SKILL.md', '# add-on skill\n');
   put(src, 'home/launch.mjs', 'export const launch = 1;\n');
-  for (const [name, text] of Object.entries(agents)) put(src, `.github/agents/${name}.agent.md`, text);
+  for (const [name, text] of Object.entries(agents)) put(src, `core/agents/${name}.agent.md`, text);
   return src;
 }
 

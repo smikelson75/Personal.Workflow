@@ -13,20 +13,20 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const WIN = process.platform === 'win32';
 const MUTATION_REVIEWER = readFileSync(
-  join(repoRoot, '.github', 'agents', 'mutation-reviewer.agent.md'),
+  join(repoRoot, 'core', 'agents', 'mutation-reviewer.agent.md'),
   'utf8',
 );
 
 const BASE_SOURCE = {
-  '.github/skills/demo/SKILL.md': '# demo\n',
-  '.github/agents/mutation-reviewer.agent.md': MUTATION_REVIEWER,
-  '.github/hooks/scripts/guard-locked-tests.mjs': 'export const guard = 1;\n',
-  '.github/tools/t/run.mjs': 'export const run = 1;\n',
-  '.github/user-interaction.md': '# user interaction\n',
+  'core/skills/demo/SKILL.md': '# demo\n',
+  'core/agents/mutation-reviewer.agent.md': MUTATION_REVIEWER,
+  'core/hooks/scripts/guard-locked-tests.mjs': 'export const guard = 1;\n',
+  'core/tools/t/run.mjs': 'export const run = 1;\n',
+  'core/user-interaction.md': '# user interaction\n',
   'language-addons/node-esm/stryker-node-esm/SKILL.md': '# stryker-node-esm\n',
   'core/claude-settings.json': '{"permissions":{"deny":["PowerShell"]}}\n',
   'home/launch.mjs': readFileSync(join(repoRoot, 'home', 'launch.mjs'), 'utf8'),
@@ -95,9 +95,9 @@ test('[R132-01] skips dev-setup files and folders at any depth while installing 
     'language-addons/node-esm/node_modules/pkg/index.js': 'export {};\n',
     'language-addons/node-esm/reports/run.log': 'log\n',
     'language-addons/node-esm/.stryker-tmp/a.js': 'tmp\n',
-    '.github/tools/t/stryker.config.mjs': 'export default {};\n',
-    '.github/tools/t/reports/out.log': 'log\n',
-    '.github/tools/t/.stryker-tmp/cache.json': '{}\n',
+    'core/tools/t/stryker.config.mjs': 'export default {};\n',
+    'core/tools/t/reports/out.log': 'log\n',
+    'core/tools/t/.stryker-tmp/cache.json': '{}\n',
   };
   const src = makeSource(excludedInSource);
   const { repo, dir: home } = makeHome();

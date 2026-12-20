@@ -5,12 +5,12 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileS
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const ADDON_DIR = 'language-addons/node-esm/stryker-node-esm';
 const GATE_SCRIPT = `${ADDON_DIR}/scripts/mutation-gate.mjs`;
 const SKILL_PATH = `${ADDON_DIR}/SKILL.md`;
-const GLOSSARY = '.github/tools/workflow-check/src/glossary-model.mjs';
+const GLOSSARY = 'core/tools/workflow-check/src/glossary-model.mjs';
 const UNIT_SUITE = 'tests/unit/glossary-model.test.mjs';
 const INSTALL_CAUSE = '@stryker-mutator/core is not installed - run npm install';
 const NO_CONCURRENCY = Symbol('no concurrency key');
@@ -80,7 +80,7 @@ function setupRepo({ withStryker = true, concurrency = NO_CONCURRENCY } = {}) {
     UNIT_SUITE,
     [
       "import { test } from 'node:test';",
-      "import { parseGlossary } from '../../.github/tools/workflow-check/src/glossary-model.mjs';",
+      "import { parseGlossary } from '../../core/tools/workflow-check/src/glossary-model.mjs';",
       "test('x', () => parseGlossary({}));",
       '',
     ].join('\n'),

@@ -2,16 +2,16 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: plan P17
-- Tests locked: `ae6958a`
+- Next: plan P18
+- Tests locked: `1d3829e`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `007c02b`
 - Reconciled: `3474ae2b29e8b067a84dc669e32cd7161eb09be1`
 
 ## Current state
-- stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies, ADR 0001); the product is Workflow Core under `.github/`, `language-addons/`, `README.md`, and small Node scripts.
-- harness: `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs"` - drives scripts through `.github/tools/workflow-core/support/harness.mjs` (`tempRepo().run`) and reads files through its `read`/`lines`; runs
-- suite baseline: 2638 of 2638 pass on the seven-glob Gate suite (P16 planning)
+- stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies, ADR 0001); the product is Workflow Core under `core/` (the `.github/`, `.claude/`, and `.codex/` copies are frozen until P18), `language-addons/`, `README.md`, and small Node scripts.
+- harness: `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs"` - drives scripts through `core/tools/workflow-core/support/harness.mjs` (`tempRepo().run`) and reads files through its `read`/`lines`; runs
+- suite baseline: 2736 of 2736 pass on the seven-glob Gate suite (P17 completion)
 - mutation: stryker-node-esm (node-esm)
 - `README.md` and `language-addons/README.md` are Tracked Docs of `home-repo-workflow` (refreshed before Branch Landing); no locked test of this plan reads their prose
 - in place: locked-tests guard `.github/hooks/scripts/guard-locked-tests.mjs` finds the repository from the edited file (on-disk spelling) and denies with top-level and `hookSpecificOutput` fields; registered for Copilot CLI (`.github/hooks/locked-tests.json`) and Claude Code (`.claude/settings.json`, command `node .github/hooks/scripts/guard-locked-tests.mjs`, no matcher); `README.md` copy steps install both and note the trusted-folder rule; live-probed in both Harnesses (copy layout); Update Script `scripts/update-home.mjs` (install map, `manifest.json` under `git rev-parse --git-path personal-workflow`, `.git/info/exclude` managed block, no network); Launch Script `home/launch.mjs` + `home/launch.cmd` (session plugin `workflow-stack` with add-on skills and the guard hook, passed via `--add-dir`/`--plugin-dir`); Home layout parity (P04): the Launch Script sets `WORKFLOW_HOME`; seven skills and `planner` carry a `Core paths:` line mapping `.github/...` to the Home install (ADR 0002); all seven agents (`coder`, `planner`, `repo-scout`, `test-author`, `test-reviewer`, `code-review`, and skill-review's `skill-reviewer`) list Copilot and Claude Code tool names and install to `.claude/agents/`; README copy block also fills `.claude\skills` and `.claude\agents` (Claude Code sees only `.claude/`); live-probed in Home layout: Claude Code dispatches `repo-scout` and `code-review` by name
@@ -20,7 +20,8 @@
 - mutation add-ons today: `stryker-dotnet`, `stryker-javascript`, `stryker-typescript`, and `stryker-node-esm` each ship a self-contained `scripts/mutation-gate.mjs` under the Mutation Contract; `Personal.Workflow` declares `Stack: node-esm` and holds a dev-only `package.json`, `stryker.config.json`, `mutation.workflow.json` (addon `stryker-node-esm`), and a pilot suite `tests/unit/glossary-model.test.mjs`
 - `stryker-node-esm` add-on (P14): the gate result carries each survivor's `diff` and `unitSuites` names only the unit suites that import a mutated file; StrykerJS runs at most 8 workers (`concurrency`, log line 1 records it); `scripts/mutation-config.mjs` writes `mutation.workflow.json` setting only `addon` and `args`; `SKILL.md` ships a `## Fix-round guardrails` section; pure modules `mutation-gate-core.mjs` and `mutation-config-core.mjs` have unit suites under `tests/unit/`
 - Update Script install set: skips folders `tests`, `node_modules`, `.git`, `reports`, `.stryker-tmp` and the dev-setup files `package.json`, `package-lock.json`, `mutation.workflow.json`, `stryker-config.json`, `stryker.config.*` at any depth; any installed `.mjs` importing a non-`node:`, non-relative specifier fails with `third-party-import` before any write
-- gap to spec: R179, Q-one-guard-run
+- copy-layout guard registration (P17): `core/claude-settings.json` holds the one registration; `.github/hooks/locked-tests.json` has no copy in `core/`, and the Update Script installs Workflow Core only from `core/`
+- gap to spec: R179 partial, Q-one-guard-run
 - probed (Copilot CLI 1.0.116, Claude Code 2.1.332, `--add-dir`): Claude Code loads agents only from `<home>/.claude/agents` and accepts a list-form `model`; Copilot CLI loads both `<home>/.github/agents` and `<home>/.claude/agents` and, for the same agent name, uses the `.github/agents` file
 - live-probed in both Harnesses (`-p` mode, Claude Code and Copilot CLI 1.0.116): `--add-dir <home>` lists the Home Repo's `.claude/skills` unprefixed; `--plugin-dir <dir>` (Claude plugin layout) lists plugin skills; Claude Code runs plugin `hooks/hooks.json` hooks; Copilot CLI runs plugin `hooks/hooks.json` hooks only in a trusted folder (`--trust-folder`; the guard denied a locked-test edit, and an untrusted folder skipped it); `WORKFLOW_HOME` is visible in the shell tool of both; Copilot CLI finds the Home Repo's `.claude/agents` under `--add-dir`; `/pull-work` completed a Card end to end in the Home layout (Launch Script, `delegate` Card, Gate, completion)
 
@@ -32,10 +33,15 @@
 - P10 (R130, R45) runs after workflow-core P09 (its gate scripts are run by `mutation-run.mjs`) and before workflow-core P18, which deletes `mutation-addon.mjs` and `tests/mutation-addon.test.mjs` only after this plan rewrites locked `[R45-03]`; P10 leaves two `tests/mutation-addon.test.mjs` titles failing (Known failures, owner workflow-core P18), so workflow-core P18 lands on the same Working Branch before Branch Landing.
 - `coder.agent.md` is deleted by workflow-core P07, not this plan; `[R43-03]` derives its expected install listing from the source `.github/agents/`, so it passes before and after that deletion.
 - P16 delivers R180 before the move: `core/claude-settings.json` is the first file in `core/`, and every other source path stays in `.github/` until P17. In P16 a source without `core/claude-settings.json` still installs; P17 adds that file and the other `core/` paths to `incomplete-source`, because P17 rewrites the same synthetic source fixtures.
-- `.claude/settings.json` stays in this repository until P17 deletes it. Until then, changes to the shipped preferences go to `core/claude-settings.json`.
+- `.claude/settings.json` stays in this repository until P18 deletes it. Until then, changes to the shipped preferences go to `core/claude-settings.json`.
 - The Update Script records the installed preferences file in `manifest.json` as `claudeSettings` (SHA-256 of the installed bytes), and the Launch Script compares the file with it.
 - The `README.md` refresh before P16's Branch Landing makes the direct Claude Code command pass the guard and the shipped preferences in one `--settings` file, because `launch failed: settings-argument` sends the Developer there.
-- P17 moves the source in one Working Branch together with the sibling phases for R181-R184. About 270 sibling test files name `.github/`, and this plan never edits a sibling's locked tests.
+- The move has two steps, because this plan never edits a sibling's locked tests and about 300 of them read `.github/`. P17 copies the source to `core/` and switches this plan's scripts and suites to it. `workflow-core` (R183, R184) and `skill-review` then switch their own suites in their own Phases. P18 deletes `.github/`, `.claude/`, and `.codex/`.
+- From P17 on, every Workflow Core change goes to `core/`. The `.github/` copy is frozen: nobody edits it, and the Update Script does not install it.
+- P17 leaves the suites of `workflow-check` and `workflow-core` in `.github/tools/*/tests/`. `workflow-core` moves them together with both `Oracle` header lines (R184). Until then, `/fix-cause` stops with `missing-test-folder`.
+- P17 changes one unit suite, `tests/unit/glossary-model.test.mjs`, because R131 names its module under `core/`. The other unit suites change with R184, so their modules are mutated once and not in every Phase.
+- The `README.md` refresh before P17's Branch Landing takes the copy steps from `core/`, copies `core/claude-settings.json` to `.claude/settings.json`, deletes an older `.github/hooks/locked-tests.json`, and says how to merge the registration and the preferences by hand.
+- P18 keeps the `.claude/worktrees/` line in `.gitignore`, because Claude Code still writes worktrees there and R179 covers tracked files only.
 
 ## Phases
 
@@ -57,7 +63,9 @@
 | P14 | stryker-node-esm diffs, importing suites, worker cap, kept config keys, guardrails | completed | R162, R163, R166, R167, R131 (`unitSuites`) | [phase-14](phase-14.md) |
 | P15 | Restore the [R130-11] copy-layout fixture | completed | R130 (restores R130-11) | [phase-15](phase-15.md) |
 | P16 | Shipped Claude Code preferences reach launched sessions | completed | R180, R36 (`invalid-settings`), R38 (`settings-argument`, `settings-invalid`) | [phase-16](phase-16.md) |
-| P17 | Workflow Core source moves to `core/` with one copy-layout guard | planned | R179, R35 (one registration), R36 (`core/` only, `incomplete-source`), R45, R47, R48, R131, R162 (new paths), Q-one-guard-run | |
+| P17 | Workflow Core source lives in `core/` | completed | R179 (source in `core/`), R35 (one registration), R36 (`core/` only, `incomplete-source`), R45, R47 (copy steps), R48, R131, R162 (new paths) | [phase-17](phase-17.md) |
+| P18 | Old source folders are deleted; one guard run proved in both Harnesses | planned | R179 (no tracked `.github/`, `.claude/`, `.codex/`; one copy of each skill and agent), R47 (no workflow without the Launch Script), Q-one-guard-run | |
 
 ## Carry-forward
-- Spec-gap hold: P17 moves every Workflow Core source file and needs R181 and R182 in `skill-review-spec.md` and R183 and R184 in `workflow-core-spec.md` (Session `context-2026-12-19-2005.md`). Neither spec holds them at `3474ae2`. Needs `/behavior-spec skill-review` and `/behavior-spec workflow-core`; resolved by a later commit of each spec.
+- P17 -> P18: P18 can start only when no suite of `workflow-core`, `workflow-check`, or `skill-review`, and no file under `tests/unit/`, `tests/integration/`, or `tests/cli/`, reads a source path under `.github/`, `.claude/`, or `.codex/`. Needs `/work-planner workflow-core` (R183, R184) and a `skill-review` Phase for its suites.
+- P17 -> P18: the copy steps in `docs/walkthrough-csharp.md`, `docs/walkthrough-node.md`, `docs/walkthrough-typescript.md` still copy from `.github\`. They are not Tracked Docs. P18 must switch them to `core\` as in `README.md`, or they break when `.github/` is deleted.

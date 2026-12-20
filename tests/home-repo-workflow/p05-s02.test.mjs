@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { repoRoot } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot } from '../../core/tools/workflow-core/support/harness.mjs';
 
-const SKILL = '.github/skills/agents-md/SKILL.md';
-const PULL_WORK = '.github/skills/pull-work/SKILL.md';
+const SKILL = 'core/skills/agents-md/SKILL.md';
+const PULL_WORK = 'core/skills/pull-work/SKILL.md';
 
 function read(rel) {
   return readFileSync(join(repoRoot, rel), 'utf8');

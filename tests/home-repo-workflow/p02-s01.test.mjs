@@ -14,29 +14,31 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const SKILL = 'line one\nline two\n';
 
 const SOURCE_FILES = {
-  '.github/skills/demo/SKILL.md': SKILL,
-  '.github/agents/demo.agent.md': '---\nname: demo\n---\nDemo agent\n',
-  '.github/agents/README.md': '# agents readme (never installed)\n',
-  '.github/hooks/h.mjs': 'export const hook = 1;\n',
-  '.github/tools/t/run.mjs': 'export const run = 1;\n',
-  '.github/tools/t/tests/x.test.mjs': "// never installed\n",
-  '.github/user-interaction.md': '# user interaction\n',
+  'core/skills/demo/SKILL.md': SKILL,
+  'core/agents/demo.agent.md': '---\nname: demo\n---\nDemo agent\n',
+  'core/agents/README.md': '# agents readme (never installed)\n',
+  'core/hooks/h.mjs': 'export const hook = 1;\n',
+  'core/tools/t/run.mjs': 'export const run = 1;\n',
+  'core/tools/t/tests/x.test.mjs': "// never installed\n",
+  'core/user-interaction.md': '# user interaction\n',
+  'core/claude-settings.json': '{\n  "permissions": {\n    "deny": [\n      "PowerShell"\n    ]\n  }\n}\n',
   'language-addons/stk/ad/SKILL.md': '# add-on skill\n',
   'home/launch.mjs': 'export const launch = 1;\n',
 };
 
 const INSTALLED = {
-  '.claude/skills/demo/SKILL.md': '.github/skills/demo/SKILL.md',
-  '.claude/agents/demo.agent.md': '.github/agents/demo.agent.md',
-  '.github/agents/demo.agent.md': '.github/agents/demo.agent.md',
-  '.workflow-core/hooks/h.mjs': '.github/hooks/h.mjs',
-  '.workflow-core/tools/t/run.mjs': '.github/tools/t/run.mjs',
-  '.workflow-core/user-interaction.md': '.github/user-interaction.md',
+  '.claude/skills/demo/SKILL.md': 'core/skills/demo/SKILL.md',
+  '.claude/agents/demo.agent.md': 'core/agents/demo.agent.md',
+  '.github/agents/demo.agent.md': 'core/agents/demo.agent.md',
+  '.workflow-core/hooks/h.mjs': 'core/hooks/h.mjs',
+  '.workflow-core/tools/t/run.mjs': 'core/tools/t/run.mjs',
+  '.workflow-core/claude-settings.json': 'core/claude-settings.json',
+  '.workflow-core/user-interaction.md': 'core/user-interaction.md',
   '.workflow-core/language-addons/stk/ad/SKILL.md': 'language-addons/stk/ad/SKILL.md',
   'launch.mjs': 'home/launch.mjs',
 };
@@ -116,7 +118,7 @@ test('[R36-01] update prints the Home Repo, the version change, and the file cou
     assert.equal(res.lines.length, 5, res.stdout);
     assert.equal(res.lines[0], `Home Repo: ${home}`);
     assert.match(res.lines[1], /^Workflow version: none -> [0-9a-f]{7}$/);
-    assert.equal(res.lines[2], 'Files: 8 installed, 0 replaced, 0 removed');
+    assert.equal(res.lines[2], 'Files: 9 installed, 0 replaced, 0 removed');
     assert.deepEqual(res.lines.slice(3), NOTICES);
   });
 });
@@ -179,7 +181,7 @@ test('[R36-06] a changed source file is replaced and changes the version', () =>
     assert.equal(first.status, 0, first.stdout);
     const v = version(first).next;
     assert.match(v, /^[0-9a-f]{7}$/);
-    put(src, '.github/skills/demo/SKILL.md', 'changed content\n');
+    put(src, 'core/skills/demo/SKILL.md', 'changed content\n');
     const second = update(src, home);
     assert.equal(second.status, 0, second.stdout);
     const w = version(second);
@@ -197,7 +199,7 @@ test('[R36-07] a file the source dropped is deleted and a user file stays', () =
     assert.equal(first.status, 0, first.stdout);
     const mine = '# my own skill\n';
     put(home, '.claude/skills/my-own/SKILL.md', mine);
-    rmSync(join(src, '.github/agents/demo.agent.md'));
+    rmSync(join(src, 'core/agents/demo.agent.md'));
     const second = update(src, home);
     assert.equal(second.status, 0, second.stdout);
     assert.equal(existsSync(join(home, '.claude/agents/demo.agent.md')), false);
@@ -208,8 +210,8 @@ test('[R36-07] a file the source dropped is deleted and a user file stays', () =
 });
 
 test('[R36-08] CRLF and LF sources print the same version', () => {
-  const crlf = makeSource({ '.github/skills/demo/SKILL.md': SKILL.replace(/\n/g, '\r\n') });
-  const lf = makeSource({ '.github/skills/demo/SKILL.md': SKILL });
+  const crlf = makeSource({ 'core/skills/demo/SKILL.md': SKILL.replace(/\n/g, '\r\n') });
+  const lf = makeSource({ 'core/skills/demo/SKILL.md': SKILL });
   const a = makeHome();
   const b = makeHome();
   try {
@@ -235,7 +237,7 @@ test('[R36-09] the script finds its source itself when run from another working 
     assert.equal(res.lines.length, 5, res.stdout);
     assert.equal(res.lines[0], `Home Repo: ${home}`);
     assert.match(res.lines[1], /^Workflow version: none -> [0-9a-f]{7}$/);
-    assert.equal(res.lines[2], 'Files: 8 installed, 0 replaced, 0 removed');
+    assert.equal(res.lines[2], 'Files: 9 installed, 0 replaced, 0 removed');
     assert.deepEqual(res.lines.slice(3), NOTICES);
     for (const homeRel of Object.keys(INSTALLED)) {
       assert.equal(readFileSync(join(home, homeRel), 'utf8'), installedContent(homeRel), homeRel);

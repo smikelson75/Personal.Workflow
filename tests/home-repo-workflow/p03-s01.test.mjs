@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const WIN = process.platform === 'win32';
 
@@ -52,7 +52,7 @@ function makeHome(manifest) {
   }
   put(dir, '.workflow-core/language-addons/mutation-testing/protocol.md', '# protocol\n');
   copyIfPresent(
-    join(repoRoot, '.github', 'hooks', 'scripts', 'guard-locked-tests.mjs'),
+    join(repoRoot, 'core', 'hooks', 'scripts', 'guard-locked-tests.mjs'),
     join(dir, '.workflow-core', 'hooks', 'scripts', 'guard-locked-tests.mjs'),
   );
   repo.write('README.md', '# home\n');

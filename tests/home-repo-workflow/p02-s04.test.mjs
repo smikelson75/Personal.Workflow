@@ -4,16 +4,17 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const SOURCE_FILES = {
-  '.github/skills/demo/SKILL.md': '# demo skill\n',
-  '.github/agents/demo.agent.md': '---\nname: demo\n---\nDemo agent\n',
-  '.github/agents/README.md': '# agents readme\n',
-  '.github/hooks/h.mjs': 'export const h = 1;\n',
-  '.github/tools/t/run.mjs': 'export const run = 1;\n',
-  '.github/tools/t/tests/x.test.mjs': "import 'node:test';\n",
-  '.github/user-interaction.md': '# user interaction\n',
+  'core/skills/demo/SKILL.md': '# demo skill\n',
+  'core/agents/demo.agent.md': '---\nname: demo\n---\nDemo agent\n',
+  'core/agents/README.md': '# agents readme\n',
+  'core/hooks/h.mjs': 'export const h = 1;\n',
+  'core/tools/t/run.mjs': 'export const run = 1;\n',
+  'core/tools/t/tests/x.test.mjs': "import 'node:test';\n",
+  'core/user-interaction.md': '# user interaction\n',
+  'core/claude-settings.json': '{\n  "permissions": {\n    "deny": [\n      "PowerShell"\n    ]\n  }\n}\n',
   'language-addons/stk/ad/SKILL.md': '# addon\n',
   'home/launch.mjs': 'export const launch = 1;\n',
 };
@@ -22,6 +23,7 @@ const INSTALLED = [
   '.claude/agents/demo.agent.md',
   '.claude/skills/demo/SKILL.md',
   '.github/agents/demo.agent.md',
+  '.workflow-core/claude-settings.json',
   '.workflow-core/hooks/h.mjs',
   '.workflow-core/language-addons/stk/ad/SKILL.md',
   '.workflow-core/tools/t/run.mjs',
@@ -156,7 +158,7 @@ test('[R37-05] a path dropped from the source no longer appears in .git/info/exc
   try {
     ok(update(f.src, f.home));
     assert.ok(readFileSync(excludePath(f.home), 'utf8').includes('/.claude/agents/demo.agent.md'));
-    rmSync(join(f.src, '.github/agents/demo.agent.md'));
+    rmSync(join(f.src, 'core/agents/demo.agent.md'));
     ok(update(f.src, f.home));
     const text = readFileSync(excludePath(f.home), 'utf8');
     assert.ok(!text.includes('demo.agent.md'), text);

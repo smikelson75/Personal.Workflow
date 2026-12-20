@@ -4,16 +4,16 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
 const WIN = process.platform === 'win32';
 const ADDON_DIR = 'language-addons/node-esm/stryker-node-esm';
 const GATE_SCRIPT = `${ADDON_DIR}/scripts/mutation-gate.mjs`;
 const SKILL_PATH = `${ADDON_DIR}/SKILL.md`;
-const MUTATION_CHECK = '.github/skills/work-planner/scripts/mutation-check.mjs';
-const MUTATION_RUN = '.github/skills/pull-work/scripts/mutation-run.mjs';
+const MUTATION_CHECK = 'core/skills/work-planner/scripts/mutation-check.mjs';
+const MUTATION_RUN = 'core/skills/pull-work/scripts/mutation-run.mjs';
 const AGENTS_FILE = ['AGENTS', 'md'].join('.');
-const GLOSSARY = '.github/tools/workflow-check/src/glossary-model.mjs';
+const GLOSSARY = 'core/tools/workflow-check/src/glossary-model.mjs';
 const UNIT_SUITE = 'tests/unit/glossary-model.test.mjs';
 const INSTALL_CAUSE = '@stryker-mutator/core is not installed - run npm install';
 
@@ -61,7 +61,7 @@ function setupRepo({ withStryker = true, extra = {} } = {}) {
     UNIT_SUITE,
     [
       "import { test } from 'node:test';",
-      "import { parseGlossary } from '../../.github/tools/workflow-check/src/glossary-model.mjs';",
+      "import { parseGlossary } from '../../core/tools/workflow-check/src/glossary-model.mjs';",
       "test('x', () => parseGlossary({}));",
       '',
     ].join('\n'),
@@ -261,12 +261,12 @@ test('[R131-04] skips tests folders, *.test.mjs, dynamic, transitive, and commen
       'lib/dyn.mjs': 'export const d = 1;\n',
       'lib/c.test.mjs': 'export const c = 1;\n',
       'lib/commented.mjs': 'export const k = 1;\n',
-      '.github/tools/t/tests/helper.mjs': 'export const h = 1;\n',
+      'core/tools/t/tests/helper.mjs': 'export const h = 1;\n',
       'tests/unit/lib.test.mjs': [
         "import { test } from 'node:test';",
         "import { a } from '../../lib/a.mjs';",
         "import '../../lib/c.test.mjs';",
-        "import { h } from '../../.github/tools/t/tests/helper.mjs';",
+        "import { h } from '../../core/tools/t/tests/helper.mjs';",
         "// import { k } from '../../lib/commented.mjs';",
         "/* import { k } from '../../lib/commented.mjs'; */",
         "test('x', async () => { await import('../../lib/dyn.mjs'); return a + h; });",
@@ -280,7 +280,7 @@ test('[R131-04] skips tests folders, *.test.mjs, dynamic, transitive, and commen
     repo.write('lib/dyn.mjs', 'export const d = 2;\n');
     repo.write('lib/c.test.mjs', 'export const c = 2;\n');
     repo.write('lib/commented.mjs', 'export const k = 2;\n');
-    repo.write('.github/tools/t/tests/helper.mjs', 'export const h = 2;\n');
+    repo.write('core/tools/t/tests/helper.mjs', 'export const h = 2;\n');
     repo.commit('change all');
     const { status, json } = runGate(repo, {
       sinceRef: baseRef,

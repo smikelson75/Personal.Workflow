@@ -11,9 +11,9 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
-const SCAFFOLD = '.github/skills/addon-author/scripts/scaffold.mjs';
+const SCAFFOLD = 'core/skills/addon-author/scripts/scaffold.mjs';
 const GO_ARGS = ['--id', 'go', '--mutation', 'gremlins|gremlins unleash'];
 
 function git(cwd, ...args) {
@@ -24,7 +24,7 @@ function git(cwd, ...args) {
 
 function makeSource() {
   const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'wfsrc-')));
-  for (const folder of ['.github', 'language-addons', 'home', 'scripts']) {
+  for (const folder of ['core', 'language-addons', 'home', 'scripts']) {
     cpSync(join(repoRoot, folder), join(dir, folder), {
       recursive: true,
       filter: (src) => {
