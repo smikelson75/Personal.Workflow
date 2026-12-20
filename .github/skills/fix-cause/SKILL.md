@@ -26,6 +26,8 @@ Rewrite a failing statement at most 3 times, then show the `STE check failed` li
 
 On any `fix-cause failed:` line, show the output and stop. Do not ask the Developer anything.
 
+`missing-test-folder` names each expected test folder that does not exist or holds no suite.
+
 ## Apply Mode (`/fix-cause`)
 
 1. Run `fix-list` to list the offered Causes:
@@ -38,7 +40,10 @@ On any `fix-cause failed:` line, show the output and stop. Do not ask the Develo
    ```json
    {"picks":[{"cause","files","change","confidence","other","canGoWrong":[{"behavior","impact","outcome"}],"canGoRight","type","subject"}]}
    ```
-   - `cause` is the Cause ID (`C<nn>`), `files` lists the paths to edit in the Part, and `change` is one sentence.
+   - `cause` is the Cause ID (`C<nn>`), and `change` is one sentence.
+   - `files` lists the source files to edit: under `core/` for a Workflow Core Part, under `language-addons/` for a Language Add-on.
+   - Never plan or edit a path under `.github/`, `.claude/`, or `.codex/`, or a file in the Home Repo.
+   - A `.github/` path in a Part's text is a runtime path; its source is the same path under `core/`.
    - `confidence` is the whole percent that the named Step causes the Observations.
    - `other` names at least one other source: model habit, Harness limit, the Developer's input, or another Part.
    - A question gap pick has no `confidence` or `other`.

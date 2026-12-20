@@ -10,10 +10,10 @@ const CLI = join(repoRoot, '.github', 'tools', 'skill-review', 'bin', 'skill-rev
 const NOW = '2026-11-30T15:00:00Z';
 const SECRET = 'sk-test-9f8e7d6c5b4a';
 
-const PULL_WORK = '.github/skills/pull-work/SKILL.md';
-const COMMIT_SKILL = '.github/skills/conventional-commit/SKILL.md';
-const BRAIN_STORM = '.github/skills/brain-storm/SKILL.md';
-const INTERACTION = '.github/user-interaction.md';
+const PULL_WORK = 'core/skills/pull-work/SKILL.md';
+const COMMIT_SKILL = 'core/skills/conventional-commit/SKILL.md';
+const BRAIN_STORM = 'core/skills/brain-storm/SKILL.md';
+const INTERACTION = 'core/user-interaction.md';
 
 function put(file, text) {
   mkdirSync(dirname(file), { recursive: true });
@@ -86,7 +86,9 @@ function fixture(t, record) {
   init(pw);
   put(join(pw, 'scripts', 'update-home.mjs'), '// stub Update Script\n');
   put(join(pw, 'language-addons', 'README.md'), '# Language Add-ons\n');
-  put(join(pw, '.github', 'tools', 'workflow-check', 'bin', 'workflow-check.mjs'), '// stub workflow-check\n');
+  put(join(pw, 'core', 'tools', 'workflow-check', 'bin', 'workflow-check.mjs'), '// stub workflow-check\n');
+  put(join(pw, 'core', 'tools', 'workflow-check', 'tests', 'stub.test.mjs'), "import test from 'node:test';\n\ntest('stub', () => {});\n");
+  put(join(pw, 'core', 'tools', 'workflow-core', 'tests', 'stub.test.mjs'), "import test from 'node:test';\n\ntest('stub', () => {});\n");
   put(join(pw, 'tests', 'stub.test.mjs'), "import test from 'node:test';\n\ntest('stub', () => {});\n");
   for (const file of [PULL_WORK, COMMIT_SKILL, BRAIN_STORM, INTERACTION]) put(join(pw, file), `# ${file}\n`);
   commitAll(pw, 'init workflow');

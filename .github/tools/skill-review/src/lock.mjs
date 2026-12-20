@@ -16,6 +16,10 @@ const CAUSE_ID = /\bC\d{2,}\b/;
 const TIME = /^\d{2}:\d{2}:\d{2}$/;
 const CLAUDE_NOT_CHECKED = 'The Conversation Log holds no Harness instructions, so a finding may come from the Harness.';
 const UNKNOWN_VERSION_NOT_CHECKED = 'The skill version was not found, so the review used the skill text from the Conversation Log.';
+const UNKNOWN_VERSION_NO_TEXT_NOT_CHECKED = 'The skill version was not found, and the Conversation Log holds no skill text.';
+const RULES_INSTALLED_NOT_CHECKED = 'The question rules at that version were not found, so the review used the installed question rules.';
+const SKILL_TEXT_VERSION_NOT_CHECKED = 'No install record matches this Conversation. Its version was found by its skill text, so the question rules may be newer.';
+const NO_RULES_NOT_CHECKED = 'This version holds no question rules, so none were checked.';
 
 function fail(category, detail) {
   return { lines: [`skill-review failed: ${category}: ${detail}`], code: 1 };
@@ -218,7 +222,13 @@ export function lockCommand(args, env) {
   }));
   const notChecked = report.notChecked.map((n) => mask(n));
   if (meta.harness === 'Claude Code') notChecked.push(CLAUDE_NOT_CHECKED);
-  if (meta.skillVersion === null || meta.skillVersion === undefined) notChecked.push(UNKNOWN_VERSION_NOT_CHECKED);
+  if (meta.skillVersion === null || meta.skillVersion === undefined) {
+    notChecked.push(meta.skillText === 'none' ? UNKNOWN_VERSION_NO_TEXT_NOT_CHECKED : UNKNOWN_VERSION_NOT_CHECKED);
+    notChecked.push(RULES_INSTALLED_NOT_CHECKED);
+  } else {
+    if (meta.versionFrom === 'skill-text') notChecked.push(SKILL_TEXT_VERSION_NOT_CHECKED);
+    if (meta.questionRules === 'none') notChecked.push(NO_RULES_NOT_CHECKED);
+  }
   if (env.WORKFLOW_HOME) {
     let record;
     try {

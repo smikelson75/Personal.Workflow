@@ -11,9 +11,9 @@ const NOW = '2026-11-30T12:00:00.000Z';
 const FIXED_AT = '2026-11-29T09:00:00.000Z';
 const NOT_HERE = 'fix-cause failed: not-personal-workflow: run it in Personal.Workflow';
 
-const PULL_WORK = '.github/skills/pull-work/SKILL.md';
-const PULL_NOTES = '.github/skills/pull-work/notes.md';
-const BRAIN_STORM = '.github/skills/brain-storm/SKILL.md';
+const PULL_WORK = 'core/skills/pull-work/SKILL.md';
+const PULL_NOTES = 'core/skills/pull-work/notes.md';
+const BRAIN_STORM = 'core/skills/brain-storm/SKILL.md';
 const RECORD = 'skill-review/review-record.json';
 const VIEW = 'skill-review/ledger.md';
 
@@ -130,8 +130,10 @@ function makeFixture(t, { languageAddons = true } = {}) {
     ].join('\n'),
   );
   if (languageAddons) put(join(f.repo, 'language-addons', 'node', 'SKILL.md'), '# node\n');
-  put(join(f.repo, '.github', 'tools', 'workflow-check', 'bin', 'workflow-check.mjs'), 'process.exitCode = 0;\n');
+  put(join(f.repo, 'core', 'tools', 'workflow-check', 'bin', 'workflow-check.mjs'), 'process.exitCode = 0;\n');
   put(join(f.repo, 'tests', 'stub.test.mjs'), "import test from 'node:test';\ntest('stub', () => {});\n");
+  put(join(f.repo, 'core', 'tools', 'workflow-check', 'tests', 'stub.test.mjs'), "import test from 'node:test';\ntest('stub', () => {});\n");
+  put(join(f.repo, 'core', 'tools', 'workflow-core', 'tests', 'stub.test.mjs'), "import test from 'node:test';\ntest('stub', () => {});\n");
   put(join(f.repo, PULL_WORK), skillText('pull-work'));
   put(join(f.repo, PULL_NOTES), 'Notes for pull-work.\n');
   put(join(f.repo, BRAIN_STORM), skillText('brain-storm'));

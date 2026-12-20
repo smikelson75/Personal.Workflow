@@ -255,4 +255,4 @@ See [`language-addons/README.md`](./language-addons/README.md) for stack details
 - **[.workflow/language.md](./.workflow/language.md)** — canonical Glossary of workflow terms.
 - **[.github/user-interaction.md](./.github/user-interaction.md)** — user-interaction rules: question formatting, turn discipline, and Checkpoint bundling.
 
-<!-- tracked-doc: workflow-core, home-repo-workflow -->
+<!-- tracked-doc: workflow-core, home-repo-workflow, skill-review -->

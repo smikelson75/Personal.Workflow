@@ -101,9 +101,13 @@ function filesUnder(dir) {
 
 test('[R68-16] fix-cause replaces apply-observation and no file under .github names it', () => {
   assert.equal(existsSync(join(REPO, OLD_SKILL)), false, `${OLD_SKILL} must not exist`);
-  const naming = filesUnder(join(REPO, '.github'))
-    .filter((path) => readFileSync(path, 'utf8').includes('apply-observation'))
+  const docs = ['.github', 'core'].flatMap((d) => [`${d}/agents/README.md`, `${d}/skills/skill-review/README.md`]);
+  const naming = [join(REPO, '.github'), join(REPO, 'core')]
+    .filter((dir) => existsSync(dir))
+    .flatMap((dir) => filesUnder(dir))
     .map((path) => relative(REPO, path).replaceAll('\\', '/'))
+    .filter((rel) => !docs.includes(rel))
+    .filter((rel) => readFileSync(join(REPO, rel), 'utf8').includes('apply-observation'))
     .sort();
   assert.deepEqual(naming, [], `files under .github/ still hold apply-observation: ${naming.join(', ')}`);
 

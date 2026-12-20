@@ -7,7 +7,6 @@ const REPO = resolve(import.meta.dirname, '..', '..');
 const read = (rel) => readFileSync(join(REPO, rel), 'utf8').replace(/\r\n/g, '\n');
 
 const SKILL = '.github/skills/skill-review/SKILL.md';
-const SKILL_README = '.github/skills/skill-review/README.md';
 
 const FRONTMATTER = /^---\n([\s\S]*?)\n---\n/;
 const SETUP_COMMANDS = ['setup-input', 'setup-draft', 'setup-approve'];
@@ -110,10 +109,4 @@ test('[R79-16] the skill drops the not-built-yet text and its argument-hint hold
 
 test('[R80-04] the skill holds that a deep candidate cannot be reviewed again', () => {
   assertHoldsPhrase('it cannot be reviewed again');
-});
-
-test('[R79-17] the skill README names setup and <statement>', () => {
-  const own = read(SKILL_README);
-  assert.match(own, /(?<![\w-])setup(?![\w-])/, `${SKILL_README} does not name setup`);
-  assertHolds(own, '<statement>', SKILL_README);
 });

@@ -32,3 +32,5 @@ A run that stops before `approve all` writes nothing.
 | Google    | `gemini-4-neon`     | `medium`       | Many Causes to match, or a long Observation Review |
 
 The `skill-reviewer` agent names its own, stronger models.
+
+<!-- tracked-doc: skill-review -->

@@ -52,12 +52,14 @@ function subagentFiles(conv) {
     .sort();
 }
 
-// The skill text the Conversation Log holds, or null.
-export function skillTextFromLog(conv, skill) {
+// The skill text the Conversation Log holds and the time of the record that holds it, or null.
+export function loggedSkill(conv, skill) {
   if (conv.harness === 'Copilot CLI') {
     for (const line of conv.lines) {
       const rec = parseLine(line);
-      if (rec?.type === 'skill.invoked' && rec.data?.name === skill && typeof rec.data.content === 'string') return rec.data.content;
+      if (rec?.type === 'skill.invoked' && rec.data?.name === skill && typeof rec.data.content === 'string') {
+        return { text: rec.data.content, at: rec.timestamp };
+      }
     }
     return null;
   }
@@ -71,7 +73,7 @@ export function skillTextFromLog(conv, skill) {
     if (at < 0) continue;
     const rest = text.slice(at);
     const nl = rest.search(/\r?\n/);
-    return nl < 0 ? '' : rest.slice(nl).trim();
+    return { text: nl < 0 ? '' : rest.slice(nl).trim(), at: rec.timestamp };
   }
   return null;
 }
@@ -81,7 +83,8 @@ function handoffAreas({ root, record, home, handoffs }) {
   const homeFile = join(home, '.claude', 'skills', 'brain-storm', 'SKILL.md');
   const sections = [];
   for (const h of handoffs) {
-    const at = skillAtVersion({ root, record, skill: 'brain-storm', home, start: h.writtenStart });
+    const logged = h.writtenBy ? loggedSkill(h.writtenBy, 'brain-storm') : null;
+    const at = skillAtVersion({ root, record, skill: 'brain-storm', home, start: h.writtenStart, logged });
     let text = null;
     if (at) text = at.skillText;
     else if (existsSync(homeFile)) text = readFileSync(homeFile, 'utf8');
@@ -158,19 +161,21 @@ export function reviewInputCommand(args, env, cwd) {
   const { text, records } = renderTranscript(logFiles, harness);
   const start = firstTimestamp(conv.lines);
   const root = sourceRoot({ env, record, projectRoot });
+  const logged = loggedSkill(conv, skill);
   const versioned = skillAtVersion({
     root,
     record,
     skill,
     home,
     start,
+    logged,
   });
-  let skillText = skillTextFromLog(conv, skill) ?? NO_SKILL_TEXT;
+  let skillText = logged ? logged.text : NO_SKILL_TEXT;
   const uiFile = join(home, '.workflow-core', 'user-interaction.md');
   let uiText = existsSync(uiFile) ? readFileSync(uiFile, 'utf8') : '';
   if (versioned) {
     skillText = versioned.skillText;
-    uiText = versioned.uiText;
+    uiText = versioned.uiText ?? '';
   }
   const handoffs = handoffsReadBy({ projectRoot, groups, conv, skill });
   const areaSections = handoffAreas({ root, record, home, handoffs });
@@ -181,6 +186,9 @@ export function reviewInputCommand(args, env, cwd) {
     projectRoot,
     start,
     skillVersion: versioned ? versioned.version : null,
+    versionFrom: versioned ? versioned.from : null,
+    questionRules: versioned ? (versioned.uiText === null ? 'none' : 'version') : 'installed',
+    skillText: versioned ? 'version' : logged ? 'log' : 'none',
     logFiles,
     handoffs: handoffs.map(({ writingSkill, artifact, commit }) => ({ writingSkill, artifact, commit })),
     createdAt: new Date(env.SKILL_REVIEW_NOW || Date.now()).toISOString(),

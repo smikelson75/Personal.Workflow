@@ -7,8 +7,6 @@ const REPO = resolve(import.meta.dirname, '..', '..');
 const read = (rel) => readFileSync(join(REPO, rel), 'utf8').replace(/\r\n/g, '\n');
 
 const SKILL = '.github/skills/skill-review/SKILL.md';
-const SKILL_README = '.github/skills/skill-review/README.md';
-const README = 'README.md';
 
 const COMMANDS = ['pool', 'pick', 'review-input', 'lock', 'recheck', 'recheck-lock', 'observation-review', 'approve'];
 const RETIRED = ['prepare', 'slice', 'finish'];
@@ -119,15 +117,4 @@ test('[R75-25] the skill never gives the reviewer the lists, the reason, or the 
 test('[R77-27] the skill limits STE rewrites to 3 and writes nothing on a stop', () => {
   assertHoldsPhrase('at most 3 STE rewrites');
   assertHoldsPhrase('stopping writes nothing');
-});
-
-test('[R77-26] the READMEs describe approve and ledger.md and drop the flag-review design', () => {
-  const own = read(SKILL_README);
-  assert.match(own, /(?<![\w-])approve(?![\w-])/, `${SKILL_README} does not name approve`);
-  assertHolds(own, 'ledger.md', SKILL_README);
-  for (const [file, text] of [[SKILL_README, own], [README, read(README)]]) {
-    for (const marker of ['prepare', 'Depth 0', 'flagged slices']) {
-      assert.ok(!text.includes(marker), `${file} still holds: ${marker}`);
-    }
-  }
 });

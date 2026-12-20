@@ -41,6 +41,9 @@ function pathProblem(file) {
   if (file.split('/').some((part) => part === '' || part === '.' || part === '..')) {
     return 'must not contain an empty, ., or .. folder name';
   }
+  if (['.github', '.claude', '.codex'].includes(file.split('/')[0].toLowerCase())) {
+    return 'must not be under .github/, .claude/, or .codex/; Workflow Core source is in core/';
+  }
   return null;
 }
 

@@ -12,10 +12,10 @@ const NOT_PERSONAL = 'fix-cause failed: not-personal-workflow: run it in Persona
 
 // The file each pick edits.
 const FILE = {
-  C03: '.github/skills/pull-work/SKILL.md',
-  C05: '.github/skills/incubate/SKILL.md',
-  C06: '.github/skills/brain-storm/SKILL.md',
-  C07: '.github/user-interaction.md',
+  C03: 'core/skills/pull-work/SKILL.md',
+  C05: 'core/skills/incubate/SKILL.md',
+  C06: 'core/skills/brain-storm/SKILL.md',
+  C07: 'core/user-interaction.md',
 };
 
 function put(file, text) {
@@ -159,10 +159,10 @@ function pick(id, files = [FILE[id]]) {
   };
 }
 
-// A stub body: true when any Markdown file under the fake repo's `.github/` holds `marker`.
+// A stub body: true when any Markdown file under the fake repo's `core/` holds `marker`.
 const markedSource = (pw) => `
 const ROOT = ${JSON.stringify(pw)};
-function marked(marker, dir = join(ROOT, '.github')) {
+function marked(marker, dir = join(ROOT, 'core')) {
   return readdirSync(dir, { withFileTypes: true }).some((e) => (e.isDirectory()
     ? marked(marker, join(dir, e.name))
     : e.name.endsWith('.md') && readFileSync(join(dir, e.name), 'utf8').includes(marker)));
@@ -250,8 +250,10 @@ function fixture(t, { record = reviewRecord(), picks = [pick('C05')], guardDir =
   init(pw);
   put(join(pw, 'scripts', 'update-home.mjs'), `import { appendFileSync } from 'node:fs';\nappendFileSync(${JSON.stringify(log)}, 'update-home\\n');\n`);
   if (addons) put(join(pw, 'language-addons', 'README.md'), '# Language Add-ons\n');
-  put(join(pw, '.github', 'tools', 'workflow-check', 'bin', 'workflow-check.mjs'), workflowCheckStub(pw, log));
-  if (guardDir !== 'tests') put(join(pw, 'tests', 'passing.test.mjs'), PASSING_STUB);
+  put(join(pw, 'core', 'tools', 'workflow-check', 'bin', 'workflow-check.mjs'), workflowCheckStub(pw, log));
+  for (const dir of ['tests', 'core/tools/workflow-check/tests', 'core/tools/workflow-core/tests']) {
+    if (!(guardDir === dir || guardDir.startsWith(`${dir}/`))) put(join(pw, ...dir.split('/'), 'passing.test.mjs'), PASSING_STUB);
+  }
   put(join(pw, ...guardDir.split('/'), 'guard.test.mjs'), guardStub(pw, log));
   for (const [id, file] of Object.entries(FILE)) put(join(pw, file), `# ${id} part\n\nShape the work.\n`);
   commitAll(pw, 'chore: init workflow');
@@ -383,7 +385,7 @@ test('[R70-07] picks C05, C03, C07 run in turn from one plan make three commits'
 });
 
 test('[R70-08] a failing test suite restores the edit and C05 stays confirmed', async (t) => {
-  const folders = ['tests/skill-review', '.github/tools/workflow-check/tests/acceptance', '.github/tools/workflow-core/tests/acceptance'];
+  const folders = ['tests/skill-review', 'core/tools/workflow-check/tests/acceptance', 'core/tools/workflow-core/tests/acceptance'];
   for (const guardDir of folders) {
     await t.test(`failing suite in ${guardDir}`, (s) => {
       const f = fixture(s, { guardDir });
@@ -410,7 +412,7 @@ test('[R70-09] a failing workflow-check restores the edit and C05 stays confirme
 });
 
 test('[R70-10] a failing check removes a new planned file', async (t) => {
-  const added = '.github/skills/incubate/references/questions.md';
+  const added = 'core/skills/incubate/references/questions.md';
   for (const staged of [false, true]) {
     await t.test(staged ? 'the new file is staged' : 'the new file is untracked', (s) => {
       const f = fixture(s, { picks: [pick('C05', [added])] });
@@ -540,7 +542,7 @@ test('[R61-12] a passing pick records the source repo root and the applied commi
   f.edit(FILE.C05);
 
   // Run from a subfolder: the source is the repository root, not the current folder.
-  const res = f.run('C05', f.abs('.github/skills'));
+  const res = f.run('C05', f.abs('core/skills'));
 
   const sha = assertFixed(f, res, 'C05');
   assert.deepEqual(f.pathsOf('HEAD'), [FILE.C05]);

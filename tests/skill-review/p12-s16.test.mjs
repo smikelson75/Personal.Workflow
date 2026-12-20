@@ -8,7 +8,7 @@ import { repoRoot } from '../../.github/tools/workflow-core/support/harness.mjs'
 
 const CLI = join(repoRoot, '.github', 'tools', 'skill-review', 'bin', 'skill-review.mjs');
 const NOW = '2026-11-30T15:00:00Z';
-const PART_FILE = '.github/skills/incubate/SKILL.md';
+const PART_FILE = 'core/skills/incubate/SKILL.md';
 const SUBJECT = 'fix(incubate): ask before rewriting a note (C05)';
 
 function put(file, text) {
@@ -188,8 +188,10 @@ function fixture(t, during, { by = 'suite' } = {}) {
   init(pw);
   put(join(pw, 'scripts', 'update-home.mjs'), '// The Update Script stub: fix-commit does not run it.\n');
   put(join(pw, 'language-addons', 'README.md'), '# Language Add-ons\n');
-  put(join(pw, '.github', 'tools', 'workflow-check', 'bin', 'workflow-check.mjs'), 'process.exit(0);\n');
+  put(join(pw, 'core', 'tools', 'workflow-check', 'bin', 'workflow-check.mjs'), 'process.exit(0);\n');
   put(join(pw, 'tests', 'record-writer.test.mjs'), by === 'suite' ? recordWriterStub(recordFile, written, log) : PASSING_STUB);
+  put(join(pw, 'core', 'tools', 'workflow-check', 'tests', 'passing.test.mjs'), PASSING_STUB);
+  put(join(pw, 'core', 'tools', 'workflow-core', 'tests', 'passing.test.mjs'), PASSING_STUB);
   put(join(pw, PART_FILE), '# C05 part\n\nShape the work.\n');
   commitAll(pw, 'chore: init workflow');
   if (by === 'hook') {

@@ -8,7 +8,7 @@ import { repoRoot } from '../../.github/tools/workflow-core/support/harness.mjs'
 
 const CLI = join(repoRoot, '.github', 'tools', 'skill-review', 'bin', 'skill-review.mjs');
 const NOW = '2026-11-30T15:00:00Z';
-const SKILL = '.github/skills/incubate/SKILL.md';
+const SKILL = 'core/skills/incubate/SKILL.md';
 
 function put(file, text) {
   mkdirSync(dirname(file), { recursive: true });
@@ -151,7 +151,10 @@ function fixture(t) {
   init(pw);
   put(join(pw, 'scripts', 'update-home.mjs'), '// stub Update Script\n');
   put(join(pw, 'language-addons', 'README.md'), '# Language Add-ons\n');
-  put(join(pw, '.github', 'tools', 'workflow-check', 'bin', 'workflow-check.mjs'), 'process.exit(0);\n');
+  put(join(pw, 'core', 'tools', 'workflow-check', 'bin', 'workflow-check.mjs'), 'process.exit(0);\n');
+  put(join(pw, 'tests', 'stub.test.mjs'), "import test from 'node:test';\ntest('stub', () => {});\n");
+  put(join(pw, 'core', 'tools', 'workflow-check', 'tests', 'stub.test.mjs'), "import test from 'node:test';\ntest('stub', () => {});\n");
+  put(join(pw, 'core', 'tools', 'workflow-core', 'tests', 'stub.test.mjs'), "import test from 'node:test';\ntest('stub', () => {});\n");
   put(join(pw, SKILL), '# incubate\n\nShape the work.\n');
   put(join(pw, 'a.txt'), 'a\n');
   commitAll(pw, 'chore: init workflow');

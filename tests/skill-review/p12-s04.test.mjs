@@ -115,7 +115,9 @@ function sandbox(t, { recordText, omit = null }) {
     'README.md': '# Personal.Workflow\n',
     'scripts/update-home.mjs': 'process.exit(0);\n',
     'language-addons/node/harness/SKILL.md': '---\nname: harness\ndescription: Node harness.\n---\n\n# Harness\n',
-    '.github/tools/workflow-check/bin/workflow-check.mjs': 'process.exit(0);\n',
+    'core/tools/workflow-check/bin/workflow-check.mjs': 'process.exit(0);\n',
+    'core/tools/workflow-check/tests/stub.test.mjs': "import test from 'node:test';\n\ntest('stub', () => {});\n",
+    'core/tools/workflow-core/tests/stub.test.mjs': "import test from 'node:test';\n\ntest('stub', () => {});\n",
     'tests/stub.test.mjs': "import test from 'node:test';\n\ntest('stub', () => {});\n",
   };
   if (omit) delete pwFiles[omit];

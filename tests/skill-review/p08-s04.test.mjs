@@ -12,7 +12,6 @@ const read = (rel) => {
 
 const AGENT = '.github/agents/skill-reviewer.agent.md';
 const PLANNER = '.github/agents/planner.agent.md';
-const README = '.github/agents/README.md';
 
 function frontmatter(text) {
   const m = /^---\n([\s\S]*?)\n---\n/.exec(text);
@@ -37,18 +36,6 @@ function list(lines, key) {
     items.push(m[1].trim());
   }
   return items;
-}
-// Table lines under a heading, up to the next heading.
-function tableRows(text, heading) {
-  const lines = text.split('\n');
-  const start = lines.findIndex((l) => l.trim() === heading);
-  assert.notEqual(start, -1, `heading not found: ${heading}`);
-  const rows = [];
-  for (let i = start + 1; i < lines.length; i++) {
-    if (/^#+\s/.test(lines[i])) break;
-    if (lines[i].trim().startsWith('|')) rows.push(lines[i].trim());
-  }
-  return rows;
 }
 
 test('[R75-11] skill-reviewer frontmatter: name, planner model list, reasoning-effort, tools', () => {
@@ -112,13 +99,4 @@ test('[R75-13] skill-reviewer first json block parses to the report schema', () 
   keysOf(first(w.quotes, 'quotes'), ['time', 'text'], 'quotes[0]');
   keysOf(w.rule, ['file', 'rule'], 'rule');
   keysOf(first(w.causes, 'causes'), ['part', 'step', 'sentence'], 'causes[0]');
-});
-
-test('[R75-14] README Agent Roster and Pinned Model Lists each hold a skill-reviewer row', () => {
-  const text = read(README);
-  for (const heading of ['## Agent Roster', '## Pinned Model Lists']) {
-    const rows = tableRows(text, heading);
-    const row = rows.find((r) => r.split('|')[1]?.trim() === '`skill-reviewer`');
-    assert.ok(row, `${heading} has no skill-reviewer row`);
-  }
 });

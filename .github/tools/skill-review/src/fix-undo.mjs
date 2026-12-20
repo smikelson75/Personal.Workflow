@@ -6,6 +6,7 @@ import { fixFail, fixPreflight } from './fix.mjs';
 import { installAndCommit } from './fix-finish.mjs';
 import { compareIds } from './ids.mjs';
 import { writeRecord } from './home.mjs';
+import { revertMoved } from './revert-moved.mjs';
 import { maskLines } from './secrets.mjs';
 
 const USAGE = 'fix-undo-check <C<nn>>';
@@ -67,7 +68,7 @@ export function fixUndoCheckCommand(args, env, cwd) {
   const [id] = args;
   if (!id) return fixFail('usage', USAGE);
 
-  const pre = fixPreflight(env, cwd);
+  const pre = fixPreflight(env, cwd, { checkTestFolders: true });
   if (pre.failure) return pre.failure;
   const { root, record } = pre;
 
@@ -80,7 +81,7 @@ export function fixUndoCommand(args, env, cwd) {
   const [id] = args;
   if (!id) return fixFail('usage', 'fix-undo <C<nn>>');
 
-  const pre = fixPreflight(env, cwd);
+  const pre = fixPreflight(env, cwd, { checkTestFolders: true });
   if (pre.failure) return pre.failure;
   const { home, root, record } = pre;
 
@@ -88,11 +89,23 @@ export function fixUndoCommand(args, env, cwd) {
   if (target.failure) return target.failure;
   const { cause, sha } = target;
 
-  const reverted = git(root, env, ['revert', '--no-commit', sha]);
-  if (reverted.status !== 0) {
-    const files = git(root, env, ['diff', '--name-only', '--diff-filter=U']).stdout.split(/\r?\n/).filter(Boolean);
-    git(root, env, ['reset', '-q', '--hard', 'HEAD']);
-    return fixFail('revert-conflict', files.join(', '));
+  const tree = git(root, env, ['ls-tree', '-r', '--name-only', sha]).stdout.split(/\r?\n/);
+  if (tree.some((p) => p.startsWith('core/skills'))) {
+    const reverted = git(root, env, ['revert', '--no-commit', sha]);
+    if (reverted.status !== 0) {
+      const files = git(root, env, ['diff', '--name-only', '--diff-filter=U']).stdout.split(/\r?\n/).filter(Boolean);
+      git(root, env, ['reset', '-q', '--hard', 'HEAD']);
+      return fixFail('revert-conflict', files.join(', '));
+    }
+  } else {
+    let moved;
+    try {
+      moved = revertMoved({ root, env, sha });
+    } catch (err) {
+      git(root, env, ['reset', '-q', '--hard', 'HEAD']);
+      return fixFail('revert-conflict', err.message);
+    }
+    if (moved.conflicts.length) return fixFail('revert-conflict', moved.conflicts.join(', '));
   }
 
   const part = cause.part.replaceAll(' ', '-');

@@ -1,0 +1,370 @@
+# P16 - Rules at the version that ran, and `/fix-cause` on `core/`
+
+- **Outcome:** a Deep Review gets the skill text and question rules of the version its Conversation ran with, found by install record or by the logged skill text, from before or after the move. `/fix-cause` edits, tests, and undoes Workflow Core source under `core/` and stops when an expected test folder is missing. The three human-facing docs are `Tracked Doc`s off the locked `Oracle`.
+- **Covers:** R144, R181, R182, R63 (source of the version), R67 (removed prompt), R68 (failure order), R69 (`Part:` source path), R70 (checks from `core/`), R72 (undo of a commit from before the move), R73 (undo failure order), R75 (version and `## Not checked`), R83 (Area version), Q-version-found
+- **Invariants:**
+  - ES modules (`.mjs`), Node built-ins only, zero dependencies, no network modules and no `fetch`.
+  - Code in `.github/tools/skill-review/src/`; `cli.mjs` `main(argv, env, cwd)` returns `{lines, code}`.
+  - The move of the source to `core/` is home-repo-workflow P17 and is not part of this Phase. Every file this Phase edits stays at its present path. A path that a fixture builds for a fake `Personal.Workflow` is under `core/`; a fixture that needs history from before the move commits `.github/` paths first and moves them in a later commit.
+  - "From after the move" means: the commit's tree holds the folder `core/skills`. Every other commit is from before the move.
+  - Only `approve`, `setup-approve`, `record-install`, `fix-commit`, `fix-finish`, and `fix-undo` write the Home Repo. `review-input` writes only its own input folder.
+  - Only a commit hash (`^[0-9a-f]{7,40}$`) reaches a Git revision argument.
+  - Tests pass `TZ=UTC`, a temporary `WORKFLOW_HOME`, `SKILL_REVIEW_COPILOT_HOME`, and `SKILL_REVIEW_CLAUDE_HOME`, and `SKILL_REVIEW_NOW`. A fixture whose commit times matter sets `GIT_AUTHOR_DATE` and `GIT_COMMITTER_DATE`.
+- **Harness:**
+  - run: `node --test --test-reporter=tap`; select `--test-name-pattern="<regex of IDs>"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R181-01]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R144 "0 assertions on the text of those three docs": a suite that searches suites for such reads would be a guess. S01's test diff removes every read that the survey found, for approval at Phase Review.
+  - R182 "a pick for a Workflow Core Part edits its source file under `core/`": the model writes the edit. S07 refuses a pick under `.github/`, `.claude/`, or `.codex/`, and S09 checks the skill lines that order it.
+  - Q-version-found on the real logs: no suite reads the Developer's logs. A planning probe on 2026-12-19 matched all 60 logged skill uses of both Harnesses to a commit on `main`; S04 tests the same rule on fixtures.
+- **Planning sweeps:**
+  - Locked tests: [R67-04] tests/skill-review/p05-s09.test.mjs - S01; [R75-14] tests/skill-review/p08-s04.test.mjs - S01; [R77-26] tests/skill-review/p10-s14.test.mjs - S01; [R79-17] tests/skill-review/p11-s10.test.mjs - S01; [R68-16] tests/skill-review/p12-s10.test.mjs - S01; [R68-08] tests/skill-review/p12-s04.test.mjs - S03; [R69-02] tests/skill-review/p12-s05.test.mjs - S03; [R70-08] tests/skill-review/p12-s06.test.mjs - S03; [R72-07] tests/skill-review/p12-s08.test.mjs - S03; [Q-single-critical-path-01] tests/skill-review/p12-s11.test.mjs - S03; [R70-17] tests/skill-review/p12-s15.test.mjs - S03; [R61-14] tests/skill-review/p12-s16.test.mjs - S03; [R70-22] tests/skill-review/p12-s17.test.mjs - S03; [R69-17] tests/skill-review/p12-s18.test.mjs - S03; [R106-06] tests/skill-review/p13-s06.test.mjs - S03
+  - Sibling rules: none
+  - Path case: S08
+- **Card Check:** 9 Cards checked (S01, S02, S03, S04, S05, S06, S07, S08, S09); 0 faults fixed (none); 0 unresolved
+- **Gate:**
+  - suite: `node --test --test-reporter=tap ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" "tests/integration/*.test.mjs" "tests/cli/*.test.mjs"`
+  - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace skill-review P16` R144-01 R144-02 R181-01 R181-02 R181-03 R181-04 R181-05 R181-06 R181-07 R181-08 R181-09 R181-10 R181-11 R181-12 R181-13 R181-14 Q-version-found R181-15 R181-16 R181-17 R181-18 R181-19 R83-23 R83-24 R83-25 R182-01 R182-02 R182-03 R182-04 R182-05 R182-06 R182-07 R182-08 R182-09 R182-10 R182-11 R182-12 R68-20 R73-07 R72-23 R72-24 R72-25 R72-26 R72-27 R72-28 R72-29 R72-30 R72-31 R72-32 R182-13 R182-14
+  - lock: `git diff --exit-code <Tests locked> -- tests/skill-review`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - Take the three docs off the locked suites
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** no locked suite of `skill-review` reads the text of `README.md`, the agents `README.md`, or the skill-review `README.md`.
+- **Depends on:** none
+- **Tier:** main - test-fix cards are never dispatched to an engineer agent
+- **Restores:** R67-03, R67-04, R68-16, R75-14, R77-26, R79-17
+- **Acceptance tests:** `tests/skill-review/p05-s09.test.mjs`, `tests/skill-review/p08-s04.test.mjs`, `tests/skill-review/p10-s14.test.mjs`, `tests/skill-review/p11-s10.test.mjs`, `tests/skill-review/p12-s10.test.mjs`
+- **Files:** none
+- **Patterns:** `tests/skill-review/p05-s09.test.mjs:35 - the folder walk that stays`
+- **Decisions:**
+  - Remove the whole tests `[R75-14]` (`p08-s04`), `[R77-26]` (`p10-s14`), and `[R79-17]` (`p11-s10`): each checks only doc text. Remove helpers and constants that nothing else uses after that.
+  - `[R67-03]`: no path that `git ls-files` lists in the repository ends in `review-incubate.prompt.md`. The needle stays built from pieces.
+  - `[R67-04]`: walk `.github`, `core`, `home`, `scripts`, and `language-addons`, and leave out `agents/README.md` and `skills/skill-review/README.md` below both `.github` and `core`. The root `README.md` is no longer read.
+  - `[R68-16]`: leave out the same two docs from its walk. Every other assertion stays.
+- **Do not:** change any other test or assertion; add a scenario ID; edit product files.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R67-03|R67-04|R68-16|R75-14|R77-26|R79-17)\]" tests/skill-review/p05-s09.test.mjs tests/skill-review/p08-s04.test.mjs tests/skill-review/p10-s14.test.mjs tests/skill-review/p11-s10.test.mjs tests/skill-review/p12-s10.test.mjs`
+- **Stop and report if:** another suite file must change
+
+## S02 - Tag the three docs
+
+- **Kind:** build
+- **Goal:** `README.md`, the agents `README.md`, and the skill-review `README.md` each carry one tag line that names `skill-review`.
+- **Depends on:** S01
+- **Tier:** junior - three runs of an existing command
+- **Scenarios:**
+  - R144-01: Given this repository, when `tracked-docs.mjs find skill-review` and `tracked-docs.mjs check` run, then `find` lists `README.md` with `workflow-core`, `home-repo-workflow`, and `skill-review`, the agents `README.md` with `workflow-core` and `skill-review`, and the skill-review `README.md` with `skill-review`, and `check` names none of the three.
+  - R144-02: Given a temporary repository with the three docs where the skill-review `README.md` has no tag line, and a second one where it has two tag lines that name `skill-review`, when the same doc check runs on each, then it reports that file by its path (failure).
+- **Acceptance tests:** `tests/skill-review/p16-s02.test.mjs`
+- **Files:** edit `README.md`, `.github/agents/README.md`, `.github/skills/skill-review/README.md`
+- **Patterns:** `README.md:258 - the one tag line`
+- **Decisions:**
+  - Run `node .github/skills/pull-work/scripts/tracked-docs.mjs tag <path> skill-review` once for each of the three paths. Make no other edit.
+  - The suite looks for the two Workflow Core docs under `core/` when `core/skills/skill-review/` exists, and under `.github/` otherwise, so the move needs no change to this suite. It reads `find` and `check` output only.
+  - Slugs that other Products add later do not fail `R144-01`.
+- **Do not:** edit `tests/skill-review/**`; change any other line of the three docs; edit `tracked-docs.mjs`
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R144-01|R144-02)\]" tests/skill-review/p16-s02.test.mjs`
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S03 - Move the P12 fixtures to `core/`
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** the locked `/fix-cause` suites build a fake `Personal.Workflow` as it is after the move, with the three expected test folders.
+- **Depends on:** none
+- **Tier:** main - test-fix cards are never dispatched to an engineer agent
+- **Restores:** R68-08, R68-09, R68-10, R68-11, R68-12, R68-13, R68-14, R68-17, R68-18, R64-42, R69-02, R69-11, R70-08, R70-10, R72-07, R72-08, Q-single-critical-path-01, R69-15, R70-17, R70-21, R61-14, R70-22, R69-17, R106-06, R70-06, R70-07, R70-11, R70-13, R70-16, R70-19, R70-20, R70-23, R69-09, R61-12, R61-15
+- **Acceptance tests:** `tests/skill-review/p12-s04.test.mjs`, `tests/skill-review/p12-s05.test.mjs`, `tests/skill-review/p12-s06.test.mjs`, `tests/skill-review/p12-s08.test.mjs`, `tests/skill-review/p12-s11.test.mjs`, `tests/skill-review/p12-s15.test.mjs`, `tests/skill-review/p12-s16.test.mjs`, `tests/skill-review/p12-s17.test.mjs`, `tests/skill-review/p12-s18.test.mjs`, `tests/skill-review/p13-s06.test.mjs`
+- **Files:** none
+- **Patterns:** `tests/skill-review/p12-s06.test.mjs:388 - the folders of the failing-suite cases`
+- **Decisions:**
+  - In each fake `Personal.Workflow`, every `.github/` path becomes the same path under `core/`: part files, the `workflow-check` stub, the walk of `markedSource`, and the `R70-08` folders. Expected lines that print those paths change with them.
+  - Each fake `Personal.Workflow` holds one passing `.test.mjs` file in `tests/`, `core/tools/workflow-check/tests/`, and `core/tools/workflow-core/tests/`. In `p12-s06` the failing guard suite stays in the one folder that `guardDir` names, and the other two folders hold a passing suite.
+  - A fixture that leaves out `scripts/update-home.mjs` or `language-addons/` for a `not-personal-workflow` case still holds the test folders.
+  - The path of the real CLI (`.github/tools/skill-review/bin/skill-review.mjs`) and imports from the real repository stay as they are.
+  - Titles, scenario IDs, output lines, and exit codes stay as they are, apart from the paths above.
+- **Do not:** change `p12-s07`, `p12-s10`, `p12-s13`, or `p12-s14`; add or remove a test.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R68-08|R68-09|R68-10|R68-11|R68-12|R68-13|R68-14|R68-17|R68-18|R64-42|R69-02|R69-11|R70-08|R70-10|R72-07|R72-08|Q-single-critical-path-01|R69-15|R70-17|R70-21|R61-14|R70-22|R69-17|R106-06|R70-06|R70-07|R70-11|R70-13|R70-16|R70-19|R70-20|R70-23|R69-09|R61-12|R61-15)\]" tests/skill-review/p12-s04.test.mjs tests/skill-review/p12-s05.test.mjs tests/skill-review/p12-s06.test.mjs tests/skill-review/p12-s08.test.mjs tests/skill-review/p12-s11.test.mjs tests/skill-review/p12-s15.test.mjs tests/skill-review/p12-s16.test.mjs tests/skill-review/p12-s17.test.mjs tests/skill-review/p12-s18.test.mjs tests/skill-review/p13-s06.test.mjs`
+- **Stop and report if:** an expectation other than a source path must change
+
+## S04 - Find the version the Conversation ran with
+
+- **Kind:** build
+- **Goal:** `review-input` gives the reviewer the skill text and question rules of one `Personal.Workflow` commit, found by install record or by the logged skill text, from `core/` or `.github/` by that commit's own layout.
+- **Depends on:** none
+- **Tier:** senior - creates the version rules that S05 and S06 build on
+- **Scenarios:** `review-input <skill> <copilot|claude> <ID>`, reading `skill.md`, `user-interaction.md`, `meta.json`, and the `skill version:` line. Unless a scenario says otherwise, `main` holds the named commits, and the logged text equals the text of the named version.
+  - R181-01: Given an install record from a commit before the move, a later commit on `main` that moves the source to `core/` and changes both files, and a Conversation that started after that install, then both files are those of `.github/` at the install's commit, and the version is its first 7 characters.
+  - R181-02: Given an install record from a commit after the move, then both files are those of `core/` at that commit.
+  - R181-03: Given no install records and a logged text that equals the skill text of one older commit, then the version is that commit, and the question rules are those of that commit.
+  - R181-04: Given an install record from commit A, and a logged text that equals commit B and not commit A, then the version is B, and both files are those of B.
+  - R181-05: Given a version that holds the skill under both `core/skills/` and `.github/skills/` with different text, and `user-interaction.md` in both places with different text, then both files are the `core/` ones (boundary).
+  - R181-06: Given an install record whose commit holds the skill at neither place, and a logged text that equals no commit, then the version is `unknown`, `skill.md` holds the logged text, `user-interaction.md` holds the installed question rules, and it exits 0 (failure).
+  - R181-07: Given no install records and three commits with the same skill text and different question rules, the last of them made after the time of the logged skill text, then the version is the second commit (boundary).
+  - R181-08: Given a Claude Code log whose record holds `Base directory for this skill: <path>`, a blank line, the body without frontmatter, and a last line `ARGUMENTS: calc add tax`, and a commit whose `SKILL.md` has frontmatter and CRLF line endings with the same body, then the version is that commit.
+  - R181-09: Given an install record whose commit is not in the history, and a logged text that equals a commit on `main`, then the version is the commit on `main` (failure).
+  - R181-10: Given a Language Add-on skill and no install records, with a commit after the move whose `language-addons/<stack>/<skill>/SKILL.md` equals the logged text, then the version is that commit, `skill.md` is that file, and the question rules come from `core/`.
+  - R181-11: Given a log that holds no skill text, with an install record in effect, then the version is the install's commit; with no install record, then the version is `unknown` and `skill.md` holds only `Skill text not found in the Conversation Log.`
+  - R181-12: Given no install records and a logged text that equals only a commit on another branch than `main`, then the version is `unknown` (failure).
+  - R181-13: Given a version that holds the skill but no `user-interaction.md` at its place, although the other place holds one, then `user-interaction.md` in the input folder is empty (failure).
+  - R181-14: Given no install records and a logged text that is a commit's text with one more paragraph, then the version is `unknown` (failure).
+  - Q-version-found: Given no install records and five Conversations, three of Claude Code (two by slash command, one by the `Skill` tool) and two of Copilot CLI, each logged with the text of a different commit on `main`, then each shows its commit as the version.
+- **Acceptance tests:** `tests/skill-review/p16-s04.test.mjs`
+- **Files:** create `.github/tools/skill-review/src/version-match-core.mjs`, `tests/unit/version-match-core.test.mjs`; edit `.github/tools/skill-review/src/skill-version.mjs`, `.github/tools/skill-review/src/review-input.mjs`
+- **Patterns:** `.github/tools/skill-review/src/skill-version.mjs:15 - git show through spawnSync`; `.github/tools/skill-review/src/review-input.mjs:56 - the logged skill text in each Harness`; `tests/unit/gate-core.test.mjs:1 - unit suite of a pure core`
+- **Decisions:**
+  - `version-match-core.mjs` is pure (no argv, environment, file, network, process, stdout, stderr, or exit status) and exports three functions. `bodyOf(text)`: CRLF to LF, one leading `Base directory for this skill:` line removed, one leading frontmatter block (`---` line to the next `---` line) removed, trimmed. `sameSkillText(logged, committed)`: true when the two bodies are equal, or when the logged body starts with the committed body and the rest matches `^\n+ARGUMENTS: `; an empty committed body equals only an empty logged body. `newestFirst(commits, atMs)`: the commits whose `timeMs` is at or before `atMs`, newest `timeMs` first, equal times in the given order; `[]` when `atMs` is not a number.
+  - `skillTextFromLog(conv, skill)` is replaced by `loggedSkill(conv, skill)`, exported from `review-input.mjs`, which returns `{text, at}` or null. `at` is the `timestamp` of the record that holds the text: the `skill.invoked` record in Copilot CLI, the record with the base-directory line in Claude Code. The text is found as it is today.
+  - `skillAtVersion({ root, record, skill, home, start, logged })` returns null or `{ version, from, skillText, uiText }`. `from` is `install` or `skill-text`; `uiText` is null when the version holds no `user-interaction.md` at its place. `logged` is the result of `loggedSkill`.
+  - Step 1: the install record in effect at `start`, as `installAt` picks it today. It applies when its commit holds the skill at its place and `logged` is null or `sameSkillText` holds.
+  - Step 2: only with `logged`. Candidates are the commits of `git log refs/heads/main --format=%H%x09%ct`, put through `newestFirst` with the time of `logged.at`. The first one whose skill text equals the logged text is the version.
+  - Place: for each commit, `core/` when `<commit>:core/skills` is a tree, otherwise `.github/`. The skill path is `<place>skills/<skill>/SKILL.md`, or `language-addons/<stack>/<skill>/SKILL.md` for a skill that the Home Repo holds as a Language Add-on, found as `skillRepoPath` finds it today. The question rules are `<place>user-interaction.md` in both cases.
+  - Speed: read the object names of all candidates with one `git cat-file --batch-check` process, and read each distinct skill blob at most once. Pass `maxBuffer` of 64 MiB to both.
+  - With no source repository, or no branch `main`, or a failing Git command, the step does not apply. No error is printed.
+  - `meta.json` gains `versionFrom` (`install`, `skill-text`, or null), `questionRules` (`version`, `installed`, or `none`), and `skillText` (`version`, `log`, or `none`). `questionRules` is `none` only when the version holds no question rules; `user-interaction.md` is then written empty. Every other key stays.
+  - `handoffAreas` passes `logged: null` in this Card, which keeps its present result.
+- **Do not:** edit `tests/skill-review/**`, `lock.mjs`, or `handoffs.mjs`; change the output lines; add dependencies; run the mutation gate
+- **Done when:**
+  - `node --test --test-reporter=tap --test-name-pattern="\[(R181-01|R181-02|R181-03|R181-04|R181-05|R181-06|R181-07|R181-08|R181-09|R181-10|R181-11|R181-12|R181-13|R181-14|Q-version-found)\]" tests/skill-review/p16-s04.test.mjs`
+  - `node --test --test-reporter=tap tests/unit/version-match-core.test.mjs`
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S05 - Say in `## Not checked` how the version was found
+
+- **Kind:** build
+- **Goal:** the locked report says when the version came from the skill text, was not found, or holds no question rules.
+- **Depends on:** S04
+- **Tier:** junior - four fixed lines chosen by three `meta.json` keys
+- **Scenarios:** `review-input`, then a valid clean `report.json`, then `lock`, reading `## Not checked` of `locked-report.md`
+  - R181-15: Given no install records and a logged text that equals a commit, then it holds `No install record matches this Conversation. Its version was found by its skill text, so the question rules may be newer.` and no other line about the version or the question rules.
+  - R181-16: Given an unknown version and a logged skill text, then it holds `The skill version was not found, so the review used the skill text from the Conversation Log.` and then `The question rules at that version were not found, so the review used the installed question rules.` (failure)
+  - R181-17: Given an unknown version and a log with no skill text, then it holds `The skill version was not found, and the Conversation Log holds no skill text.` and then the same question rules line, and not the line of R181-16 that names the skill text from the Conversation Log (failure).
+  - R181-18: Given a version that holds no question rules, then it holds `This version holds no question rules, so none were checked.` (failure)
+  - R181-19: Given an install record whose skill text equals the logged text, and question rules at that version, then it holds none of these lines.
+- **Acceptance tests:** `tests/skill-review/p16-s05.test.mjs`
+- **Files:** edit `.github/tools/skill-review/src/lock.mjs`
+- **Patterns:** `.github/tools/skill-review/src/lock.mjs:221 - a line added by the skillVersion of meta.json`
+- **Decisions:**
+  - The lines go where the unknown-version line goes today: after the Claude Code line and before the `Not asked at the Recheck:` line.
+  - `skillVersion` null or missing: the first line is the one of R181-17 when `skillText` is `none`, and otherwise the present unknown-version line; the question rules line always follows it.
+  - `skillVersion` set: the R181-15 line when `versionFrom` is `skill-text`, then the R181-18 line when `questionRules` is `none`. Both can show.
+  - A `meta.json` without the three keys gives the lines of a logged skill text when `skillVersion` is null, and no line when it is set.
+- **Do not:** edit `tests/skill-review/**` or `review-input.mjs`; change any other line of the locked report; add dependencies
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R181-15|R181-16|R181-17|R181-18|R181-19)\]" tests/skill-review/p16-s05.test.mjs`
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S06 - Area values at the version the asking Conversation ran with
+
+- **Kind:** build
+- **Goal:** `areas.md` lists the `brain-storm` Area values of the version that the writing Conversation of the Handoff ran with, also when no install record names it.
+- **Depends on:** S04
+- **Tier:** junior - passes one more value to the function that S04 builds
+- **Scenarios:** `review-input behavior-spec copilot <ID>` with a Session as its Handoff, reading `areas.md`
+  - R83-23: Given no install records, and a writing Conversation whose logged `brain-storm` text equals an older commit with the item `harbors` in a root branch that newer commits and the installed skill do not have, then `areas.md` lists `harbors` for that Handoff.
+  - R83-24: Given an install record from before the move with other Area values than the logged `brain-storm` text, which equals a commit after the move, then `areas.md` lists the values of the commit after the move.
+  - R83-25: Given a writing Conversation whose logged `brain-storm` text equals no commit, and an install record in effect with other text, then `areas.md` lists the values of the installed `brain-storm` (failure).
+- **Acceptance tests:** `tests/skill-review/p16-s06.test.mjs`
+- **Files:** edit `.github/tools/skill-review/src/handoffs.mjs`, `.github/tools/skill-review/src/review-input.mjs`
+- **Patterns:** `.github/tools/skill-review/src/review-input.mjs:80 - handoffAreas`
+- **Decisions:**
+  - `writtenStartOf` in `handoffs.mjs` picks the writing Conversation. Each entry of `handoffsReadBy` gains `writtenBy`: the Conversation object (`{file, id, harness, lines}`) whose start `writtenStart` is, or null when `writtenStart` falls back to the using start. No other key changes.
+  - `handoffAreas` calls `skillAtVersion` with `logged: h.writtenBy ? loggedSkill(h.writtenBy, 'brain-storm') : null`. With no version it reads the installed `brain-storm`, as today.
+  - `meta.json` `handoffs` entries keep their three keys.
+- **Do not:** edit `tests/skill-review/**`; change which Handoffs are given or the re-read counts; add dependencies
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R83-23|R83-24|R83-25)\]" tests/skill-review/p16-s06.test.mjs`
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S07 - `/fix-cause` works on `core/` and stops on a missing test folder
+
+- **Kind:** build
+- **Goal:** the `/fix-cause` commands take Workflow Core source only from `core/`, run every suite of `tests/` and of each tool, and never skip a missing test folder.
+- **Depends on:** S03
+- **Tier:** senior - one rule across four commands, with a fixed failure order
+- **Scenarios:** commands run in a fake `Personal.Workflow` as it is after the move, with a Home Repo
+  - R182-01: Given C02 confirmed for `pull-work` "Branch Landing" and its edit in `core/skills/pull-work/SKILL.md`, when `fix-commit` runs and all checks pass, then one new commit changes only that file, its subject ends in `(C02)`, and C02 is `changed`.
+  - R182-02: Given a plan with that pick, when `fix-plan` runs, then the block holds `Part: core/skills/pull-work/SKILL.md - Step "Branch Landing"`.
+  - R182-03: Given a pick whose `files` holds `.github/skills/pull-work/SKILL.md`, `.claude/settings.json`, `.codex/hooks.json`, or `.GitHub/skills/pull-work/SKILL.md`, when `fix-plan` runs on one plan for each, then it prints a `fix-cause: plan-invalid:` line that names the entry, prints no `Part:` line, and exits 1 (failure).
+  - R182-04: Given a failing suite in `core/tools/workflow-core/tests/acceptance/`, when `fix-commit` runs for C02, then it prints `check-failed: C02: test suite failed`, the edited file is as before the run, and there is no new commit (failure).
+  - R182-05: Given a failing suite in `core/tools/acme-tool/tests/`, when `fix-commit` runs for C02, then it prints `check-failed: C02: test suite failed` (failure).
+  - R182-06: Given `core/tools/workflow-core/tests/` renamed in an earlier commit, when `fix-list` runs, then it prints only `fix-cause failed: missing-test-folder: core/tools/workflow-core/tests/`, exits 1, and both repos are unchanged (failure).
+  - R182-07: Given `core/tools/workflow-check/tests/` that holds only `support/helper.mjs`, when `fix-list` runs, then it prints `fix-cause failed: missing-test-folder: core/tools/workflow-check/tests/` (failure).
+  - R182-08: Given a checkout from before the move, with `tests/` and the source in `.github/`, when `fix-list`, `fix-undo-check C03`, and `fix-undo C03` run, then each prints `fix-cause failed: missing-test-folder: core/tools/workflow-check/tests/, core/tools/workflow-core/tests/`, and both repos are unchanged (failure).
+  - R182-09: Given approved picks C02, whose edit deletes the only suite of `core/tools/workflow-check/tests/`, and C05, when `fix-commit` runs for each, then the first prints `check-failed: C02: missing-test-folder: core/tools/workflow-check/tests/` before any check starts, the deleted suite is back, C02 is `confirmed`, and C05 is then committed (failure).
+  - R182-10: Given none of the three folders, when `fix-list` runs, then the detail is `tests/, core/tools/workflow-check/tests/, core/tools/workflow-core/tests/` (failure).
+  - R182-11: Given `tests/` whose only suite is `tests/a/b/deep.test.mjs`, when `fix-list` runs, then it lists the confirmed Cause (boundary).
+  - R182-12: Given a pick for a Language Add-on with its edit in `language-addons/node/harness/SKILL.md`, when `fix-plan` and `fix-commit` run, then the `Part:` line names that path, and one commit changes only that file.
+  - R68-20: Given a missing test folder and an uncommitted change, when `fix-list` runs, then it stops with `missing-test-folder`; given a missing test folder and a Review Record that is not JSON, then it stops with `records-unreadable`; given a repository without `language-addons/` and a missing test folder, then it stops with `not-personal-workflow` (failure).
+  - R73-07: Given a missing test folder, when `fix-undo-check C99` and `fix-undo C99` run for an unknown Cause, then each stops with `missing-test-folder`; given the folders and an uncommitted change, then each stops with `dirty-tree` (failure).
+- **Acceptance tests:** `tests/skill-review/p16-s07.test.mjs`
+- **Files:** create `.github/tools/skill-review/src/suites.mjs`; edit `.github/tools/skill-review/src/fix.mjs`, `.github/tools/skill-review/src/fix-commit.mjs`, `.github/tools/skill-review/src/fix-plan.mjs`, `.github/tools/skill-review/src/fix-undo.mjs`
+- **Patterns:** `.github/tools/skill-review/src/fix.mjs:37 - fixPreflight and its order`; `.github/tools/skill-review/src/fix-commit.mjs:57 - testFilesIn`; `.github/tools/skill-review/src/fix-plan.mjs:36 - pathProblem`
+- **Decisions:**
+  - `suites.mjs` exports `missingTestFolders(root)`, which returns the missing ones of `tests/`, `core/tools/workflow-check/tests/`, and `core/tools/workflow-core/tests/` in that order, and `suiteFiles(root)`, which returns every `.test.mjs` file under `tests/` and under each `core/tools/<tool>/tests/`, tools in name order, as repo-relative paths with `/`. `testFilesIn` moves there. A folder is missing when it does not exist, is not a folder, or holds no `.test.mjs` file at any depth.
+  - `fixPreflight(env, cwd, { checkDirty = true, checkTestFolders = false })`. The test-folder check runs after the Review Record is read and before the dirty-tree check: `fixFail('missing-test-folder', folders.join(', '))`. `fix-list`, `fix-undo-check`, and `fix-undo` pass `checkTestFolders: true`. `fix-plan`, `fix-commit`, and `fix-finish` do not.
+  - In `fix-commit`, the folder check runs after the `no edit` check and before `workflow-check`. Its reason is `missing-test-folder: <folder>[, <folder>...]`, through `refuse`, so the planned edit is restored.
+  - `fix-commit` runs `core/tools/workflow-check/bin/workflow-check.mjs` and one `node --test` with all of `suiteFiles(root)`. The environment, working folder, and reasons `workflow-check failed` and `test suite failed` stay.
+  - `pathProblem` in `fix-plan.mjs` refuses a path whose first folder, in lower case, is `.github`, `.claude`, or `.codex`, with `must not be under .github/, .claude/, or .codex/; Workflow Core source is in core/`.
+- **Do not:** edit `tests/skill-review/**` or `fix-finish.mjs`; change how an undo reverts; keep a fallback to `.github/`; add dependencies
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R182-01|R182-02|R182-03|R182-04|R182-05|R182-06|R182-07|R182-08|R182-09|R182-10|R182-11|R182-12|R68-20|R73-07)\]" tests/skill-review/p16-s07.test.mjs`
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; `node --test tests/skill-review/p12-s06.test.mjs tests/skill-review/p12-s15.test.mjs tests/skill-review/p12-s16.test.mjs tests/skill-review/p12-s17.test.mjs` still fails after the change; same failure after 3 attempts
+
+## S08 - Undo a fix from before the move
+
+- **Kind:** build
+- **Goal:** `fix-undo` takes a change commit from before the move out of the file at its present path under `core/`, keeps later edits, and gives the same result with every Git setting.
+- **Depends on:** S07
+- **Tier:** senior - changes history by its own merge and must leave both repos unchanged on a conflict
+- **Scenarios:** `fix-undo <C<nn>>` in a fake `Personal.Workflow` whose history commits `.github/`, then the change commit of the Cause, then the move to `core/`
+  - R72-23: Given C03's commit changed line 40 of `.github/skills/pull-work/SKILL.md`, and a commit after the move changed line 90 of `core/skills/pull-work/SKILL.md`, then line 40 is as before the fix, line 90 keeps its edit, the one new commit has the subject `revert(pull-work): undo C03`, no `.github/` folder exists, C03 is `confirmed`, and the tree is clean.
+  - R72-24: Given C07's commit added `.github/skills/pull-work/references/WAIT.md`, then it prints `fix-cause failed: revert-conflict: core/skills/pull-work/references/WAIT.md`, and both repos are unchanged (failure).
+  - R72-25: Given a change commit that deleted `.github/skills/pull-work/OLD.md`, and another that renamed `.github/skills/pull-work/A.md` to `.github/skills/pull-work/B.md`, then the undo of the first names `core/skills/pull-work/OLD.md`, the undo of the second names `core/skills/pull-work/A.md, core/skills/pull-work/B.md`, and both repos are unchanged (failure).
+  - R72-26: Given a commit after the move that changed the same line 40, then it prints `fix-cause failed: revert-conflict: core/skills/pull-work/SKILL.md`, and both repos are unchanged (failure).
+  - R72-27: Given a change commit that edited two skills, of which only one has a later edit on the same lines, then the detail names only that file, and the other file is unchanged too (failure).
+  - R72-28: Given the fixture of R72-23 and the Git settings `merge.renames=false`, `diff.renames=false`, and `merge.directoryRenames=true`, then the result is that of R72-23; given the fixture of R72-25 with the deleted file and the same settings, then the result is that of R72-25, and no `.github/`, `.claude/`, or `.codex/` folder exists.
+  - R72-29: Given a commit after the move that deleted `core/skills/pull-work/SKILL.md`, then it prints `fix-cause failed: revert-conflict: core/skills/pull-work/SKILL.md`, and both repos are unchanged (failure).
+  - R72-30: Given a change commit from before the move that edited `.github/skills/pull-work/SKILL.md` and `language-addons/node/harness/SKILL.md`, then both edits are taken out in one commit, the second one at its own path.
+  - R72-31: Given `core.ignorecase` is `true` and the moved file is tracked as `core/skills/Pull-Work/SKILL.md`, then the change is taken out of that file, and no second file is added (boundary).
+  - R72-32: Given a commit after the move that replaced 80 of the 100 lines, none of them next to line 40, then line 40 is as before the fix, and the other lines stay (boundary).
+- **Acceptance tests:** `tests/skill-review/p16-s08.test.mjs`
+- **Files:** create `.github/tools/skill-review/src/revert-moved.mjs`; edit `.github/tools/skill-review/src/fix-undo.mjs`
+- **Patterns:** `.github/tools/skill-review/src/fix-undo.mjs:91 - the revert, its conflict, and the reset`; `.github/tools/skill-review/src/fix-commit.mjs:82 - paths compared with core.ignorecase`
+- **Decisions:**
+  - `fix-undo` uses `revertMoved` when the change commit's tree holds no `core/skills`. A commit from after the move keeps the present `git revert --no-commit` path unchanged.
+  - `revertMoved({ root, env, sha })` returns `{ conflicts }`, a sorted list of present paths. With an empty list, the index and the working tree hold the reverted files, and `fix-undo` makes the commit as it does today. With any entry, nothing was written, and `fix-undo` fails with `revert-conflict` and the list joined by `, `.
+  - Changed files come from `git diff-tree --root -r -z --no-renames --no-commit-id <sha>`. The present path of `.github/<rest>` is `core/<rest>`; every other path stays.
+  - The path in `HEAD` is found in `git ls-tree -r -z --name-only HEAD`. Paths that differ only in letter case are the same path when Git's `core.ignorecase` is `true`; the spelling in `HEAD` is used.
+  - Every file whose status is not `M` is a conflict. A file that `HEAD` does not hold is a conflict.
+  - Each other file is merged by `git merge-file --object-id <HEAD blob> <blob at sha> <blob at the parent of sha>`. Exit 0 prints the name of the merged blob. Exit 1 to 127 is a conflict. Any other exit throws an `Error` with Git's message.
+  - Only after every file merged: for each, `git update-index --cacheinfo <mode in HEAD>,<blob>,<path>`, then `git checkout-index -f -- <path>`. No path from before the move is ever written.
+- **Do not:** edit `tests/skill-review/**`; change `fix-undo-check` output, the failure order, the commit message, or the records; write a Git setting; add dependencies
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R72-23|R72-24|R72-25|R72-26|R72-27|R72-28|R72-29|R72-30|R72-31|R72-32)\]" tests/skill-review/p16-s08.test.mjs`
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S09 - The `fix-cause` skill names the source under `core/`
+
+- **Kind:** build
+- **Goal:** the `fix-cause` skill tells the model to plan and edit source files under `core/` or `language-addons/` only.
+- **Depends on:** S07
+- **Tier:** junior - three short additions in one skill file
+- **Scenarios:**
+  - R182-13: Given `fix-cause/SKILL.md`, when its Apply Mode section is read, then the `files` item names `core/` and `language-addons/` as the places of source files, and one sentence of the section holds `never` in any letter case, `.github/`, `.claude/`, and `.codex/`.
+  - R182-14: Given the same file, then one sentence says that a `.github/` path in a Part's text is a runtime path with its source at the same path under `core/`, and its Failures section names `missing-test-folder`.
+- **Acceptance tests:** `tests/skill-review/p16-s09.test.mjs`
+- **Files:** edit `.github/skills/fix-cause/SKILL.md`
+- **Patterns:** `.github/skills/fix-cause/SKILL.md:41 - the list that explains the plan file`
+- **Decisions:**
+  - In the list of step 3, the line "`cause` is the Cause ID (`C<nn>`), `files` lists the paths to edit in the Part, and `change` is one sentence." becomes "`cause` is the Cause ID (`C<nn>`), and `change` is one sentence.", followed by a new item: "`files` lists the source files to edit: under `core/` for a Workflow Core Part, under `language-addons/` for a Language Add-on."
+  - Two more items end that list: "Never plan or edit a path under `.github/`, `.claude/`, or `.codex/`, or a file in the Home Repo." and "A `.github/` path in a Part's text is a runtime path; its source is the same path under `core/`."
+  - In Failures, after the present sentences: "`missing-test-folder` names each expected test folder that does not exist or holds no suite."
+  - The `Question rules:` and `Core paths:` lines and every command stay as they are.
+- **Do not:** edit `tests/skill-review/**`; change another section; add a question
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R182-13|R182-14)\]" tests/skill-review/p16-s09.test.mjs`
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S10 - Kill P16 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `9abe3ab8b9c1f168affd9cebf1dba7faed8cdbf5`
+- **Targets:**
+  - `.github/tools/skill-review/src/version-match-core.mjs:6:MethodExpression` - `.github/tools/skill-review/src/version-match-core.mjs:6` MethodExpression -> `s.trimEnd()`
+  - `.github/tools/skill-review/src/version-match-core.mjs:9:ConditionalExpression` - `.github/tools/skill-review/src/version-match-core.mjs:9` ConditionalExpression -> `false`
+  - `.github/tools/skill-review/src/version-match-core.mjs:9:EqualityOperator` - `.github/tools/skill-review/src/version-match-core.mjs:9` EqualityOperator -> `nl <= 0`
+  - `.github/tools/skill-review/src/version-match-core.mjs:12:ConditionalExpression#2` - `.github/tools/skill-review/src/version-match-core.mjs:12` ConditionalExpression -> `true`
+  - `.github/tools/skill-review/src/version-match-core.mjs:11:MethodExpression` - `.github/tools/skill-review/src/version-match-core.mjs:11` MethodExpression -> `s.trimEnd()`
+  - `.github/tools/skill-review/src/version-match-core.mjs:12:Regex` - `.github/tools/skill-review/src/version-match-core.mjs:12` Regex -> `/---[ \t]*(\n|$)/`
+  - `.github/tools/skill-review/src/version-match-core.mjs:12:Regex#3` - `.github/tools/skill-review/src/version-match-core.mjs:12` Regex -> `/^---[ \t]*(\n)/`
+  - `.github/tools/skill-review/src/version-match-core.mjs:12:Regex#4` - `.github/tools/skill-review/src/version-match-core.mjs:12` Regex -> `/^---[^ \t]*(\n|$)/`
+  - `.github/tools/skill-review/src/version-match-core.mjs:13:Regex` - `.github/tools/skill-review/src/version-match-core.mjs:13` Regex -> `/---[ \t]*\n?/`
+  - `.github/tools/skill-review/src/version-match-core.mjs:13:Regex#4` - `.github/tools/skill-review/src/version-match-core.mjs:13` Regex -> `/^---[^ \t]*\n?/`
+  - `.github/tools/skill-review/src/version-match-core.mjs:14:Regex` - `.github/tools/skill-review/src/version-match-core.mjs:14` Regex -> `/---[ \t]*$/m`
+  - `.github/tools/skill-review/src/version-match-core.mjs:13:Regex#2` - `.github/tools/skill-review/src/version-match-core.mjs:13` Regex -> `/^---[ \t]*\n/`
+  - `.github/tools/skill-review/src/version-match-core.mjs:13:StringLiteral` - `.github/tools/skill-review/src/version-match-core.mjs:13` StringLiteral -> `"Stryker was here!"`
+  - `.github/tools/skill-review/src/version-match-core.mjs:14:Regex#3` - `.github/tools/skill-review/src/version-match-core.mjs:14` Regex -> `/^---[ \t]*/m`
+  - `.github/tools/skill-review/src/version-match-core.mjs:25:StringLiteral` - `.github/tools/skill-review/src/version-match-core.mjs:25` StringLiteral -> `"Stryker was here!"`
+  - `.github/tools/skill-review/src/version-match-core.mjs:25:ConditionalExpression` - `.github/tools/skill-review/src/version-match-core.mjs:25` ConditionalExpression -> `false`
+  - `.github/tools/skill-review/src/version-match-core.mjs:26:Regex` - `.github/tools/skill-review/src/version-match-core.mjs:26` Regex -> `/\n+ARGUMENTS: /`
+  - `.github/tools/skill-review/src/version-match-core.mjs:35:ArithmeticOperator#2` - `.github/tools/skill-review/src/version-match-core.mjs:35` ArithmeticOperator -> `a.i + b.i`
+- **No coverage:**
+  - `.github/tools/skill-review/src/version-match-core.mjs` - 2 no-coverage mutants on lines 5, 9
+- **Critique:** none
+- **Confirmed equivalents:** none
+- **Claims:**
+  - `.github/tools/skill-review/src/version-match-core.mjs:9:EqualityOperator` - nl is never 0, because lead begins with the non-newline text "Base directory", so nl <= 0 behaves like nl < 0.
+  - `.github/tools/skill-review/src/version-match-core.mjs:12:Regex#3` - a bare --- at the end of the text gives the same result either way: rest is empty, so there is no closing line and s is unchanged.
+  - `.github/tools/skill-review/src/version-match-core.mjs:13:Regex` - front already starts with ---, so the leftmost match of the unanchored regex is the same as the anchored one.
+  - `.github/tools/skill-review/src/version-match-core.mjs:25:ConditionalExpression` - lb is trimmed and so never starts with a newline, which means the ARGUMENTS regex fails when cb is empty.
+  - `.github/tools/skill-review/src/version-match-core.mjs:25:StringLiteral` - cb is never "Stryker was here!" here, and the empty-cb case is already rejected by the ARGUMENTS regex.
+- **Waiver drafts:**
+  - `.github/tools/skill-review/src/version-match-core.mjs:9:EqualityOperator` - `{"file":".github/tools/skill-review/src/version-match-core.mjs","mutator":"EqualityOperator","source":"    s = nl < 0 ? '' : lead.slice(nl + 1);","diff":"nl <= 0","occurrences":[1]}` - 1 survivors: `.github/tools/skill-review/src/version-match-core.mjs:9:EqualityOperator`
+  - `.github/tools/skill-review/src/version-match-core.mjs:12:Regex#3` - `{"file":".github/tools/skill-review/src/version-match-core.mjs","mutator":"Regex","source":"  if (/^---[ \\t]*(\\n|$)/.test(front)) {","diff":"/^---[ \\t]*(\\n)/","occurrences":[1]}` - 1 survivors: `.github/tools/skill-review/src/version-match-core.mjs:12:Regex#3`
+  - `.github/tools/skill-review/src/version-match-core.mjs:13:Regex` - `{"file":".github/tools/skill-review/src/version-match-core.mjs","mutator":"Regex","source":"    const rest = front.replace(/^---[ \\t]*\\n?/, '');","diff":"/---[ \\t]*\\n?/","occurrences":[1]}` - 1 survivors: `.github/tools/skill-review/src/version-match-core.mjs:13:Regex`
+  - `.github/tools/skill-review/src/version-match-core.mjs:25:ConditionalExpression` - `{"file":".github/tools/skill-review/src/version-match-core.mjs","mutator":"ConditionalExpression","source":"  if (cb === '') return false;","diff":"false","occurrences":[1]}` - 1 survivors: `.github/tools/skill-review/src/version-match-core.mjs:25:ConditionalExpression`
+  - `.github/tools/skill-review/src/version-match-core.mjs:25:StringLiteral` - `{"file":".github/tools/skill-review/src/version-match-core.mjs","mutator":"StringLiteral","source":"  if (cb === '') return false;","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `.github/tools/skill-review/src/version-match-core.mjs:25:StringLiteral`
+- **Files:** edit `tests/unit/version-match-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `tests/skill-review`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/version-match-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/tools/skill-review/src/version-match-core.mjs:9:EqualityOperator`, `.github/tools/skill-review/src/version-match-core.mjs:12:Regex#3`, `.github/tools/skill-review/src/version-match-core.mjs:13:Regex`, `.github/tools/skill-review/src/version-match-core.mjs:25:ConditionalExpression`, `.github/tools/skill-review/src/version-match-core.mjs:25:StringLiteral`, `.github/tools/skill-review/src/version-match-core.mjs:35:ArithmeticOperator#2`
+- **Rerun summary:** Mutation: stryker-node-esm - 1 files, 75 killed, 6 survived, 0 no coverage, score 92.6%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 1 failed - survivors remain: .github/tools/skill-review/src/version-match-core.mjs:35:ArithmeticOperator#2
+
+## S11 - Kill P16 mutation survivors, round 2
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 2 of 3
+- **Round base:** `c59dbba15f6a56c7d2718d17aa46da417845f435`
+- **Targets:**
+  - `.github/tools/skill-review/src/version-match-core.mjs:9:EqualityOperator` - `.github/tools/skill-review/src/version-match-core.mjs:9` EqualityOperator -> `nl <= 0`
+  - `.github/tools/skill-review/src/version-match-core.mjs:12:Regex#3` - `.github/tools/skill-review/src/version-match-core.mjs:12` Regex -> `/^---[ \t]*(\n)/`
+  - `.github/tools/skill-review/src/version-match-core.mjs:13:Regex` - `.github/tools/skill-review/src/version-match-core.mjs:13` Regex -> `/---[ \t]*\n?/`
+  - `.github/tools/skill-review/src/version-match-core.mjs:25:ConditionalExpression` - `.github/tools/skill-review/src/version-match-core.mjs:25` ConditionalExpression -> `false`
+  - `.github/tools/skill-review/src/version-match-core.mjs:25:StringLiteral` - `.github/tools/skill-review/src/version-match-core.mjs:25` StringLiteral -> `"Stryker was here!"`
+  - `.github/tools/skill-review/src/version-match-core.mjs:35:ArithmeticOperator#2` - `.github/tools/skill-review/src/version-match-core.mjs:35` ArithmeticOperator -> `a.i + b.i`
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `.github/tools/skill-review/src/version-match-core.mjs:9:EqualityOperator` - lead is trimmed and starts with the base-directory text, so indexOf of a newline is -1 or greater than 0, never 0.
+  - `.github/tools/skill-review/src/version-match-core.mjs:12:Regex#3` - the end-of-text alternative only matches when front is exactly --- plus spaces or tabs; then rest is empty, close is null, and s is unchanged either way.
+  - `.github/tools/skill-review/src/version-match-core.mjs:13:Regex` - the regex runs only on a front that already starts with ---, so the first unanchored match is at index 0.
+  - `.github/tools/skill-review/src/version-match-core.mjs:25:ConditionalExpression` - with an empty cb, lb is trimmed and cannot start with a newline, so the ARGUMENTS test fails and the result is false either way.
+  - `.github/tools/skill-review/src/version-match-core.mjs:25:StringLiteral` - with the literal changed the guard is never true, so the empty cb case falls through to the same false result.
+  - `.github/tools/skill-review/src/version-match-core.mjs:35:ArithmeticOperator#2` - for equal times both comparators are positive when the earlier item is the second argument; 24,060 arrays up to 400 items gave the same order on Node v25.9.0. It rests on the V8 sort.
+- **Verdict:** approve
+- **Claims:**
+  - `.github/tools/skill-review/src/version-match-core.mjs:9:EqualityOperator` - the base-directory line is at the start of lead, so the newline index is never 0.
+  - `.github/tools/skill-review/src/version-match-core.mjs:12:Regex#3` - a lone --- with no closing line leaves s unchanged whether or not the regex matches.
+  - `.github/tools/skill-review/src/version-match-core.mjs:13:Regex` - front already starts with ---, so the unanchored match is at index 0.
+  - `.github/tools/skill-review/src/version-match-core.mjs:25:ConditionalExpression` - with an empty committed body, a trimmed logged body cannot match the ARGUMENTS regex, so it returns false anyway.
+  - `.github/tools/skill-review/src/version-match-core.mjs:25:StringLiteral` - a committed body is never the Stryker string when empty, so the check is false and falls through to the same false result.
+  - `.github/tools/skill-review/src/version-match-core.mjs:35:ArithmeticOperator#2` - a positive result for equal times matches a.i - b.i in V8's stable sort, so the order is the same.
+- **Waiver drafts:**
+  - `.github/tools/skill-review/src/version-match-core.mjs:9:EqualityOperator` - `{"file":".github/tools/skill-review/src/version-match-core.mjs","mutator":"EqualityOperator","source":"    s = nl < 0 ? '' : lead.slice(nl + 1);","diff":"nl <= 0","occurrences":[1]}` - 1 survivors: `.github/tools/skill-review/src/version-match-core.mjs:9:EqualityOperator`
+  - `.github/tools/skill-review/src/version-match-core.mjs:12:Regex#3` - `{"file":".github/tools/skill-review/src/version-match-core.mjs","mutator":"Regex","source":"  if (/^---[ \\t]*(\\n|$)/.test(front)) {","diff":"/^---[ \\t]*(\\n)/","occurrences":[1]}` - 1 survivors: `.github/tools/skill-review/src/version-match-core.mjs:12:Regex#3`
+  - `.github/tools/skill-review/src/version-match-core.mjs:13:Regex` - `{"file":".github/tools/skill-review/src/version-match-core.mjs","mutator":"Regex","source":"    const rest = front.replace(/^---[ \\t]*\\n?/, '');","diff":"/---[ \\t]*\\n?/","occurrences":[1]}` - 1 survivors: `.github/tools/skill-review/src/version-match-core.mjs:13:Regex`
+  - `.github/tools/skill-review/src/version-match-core.mjs:25:ConditionalExpression` - `{"file":".github/tools/skill-review/src/version-match-core.mjs","mutator":"ConditionalExpression","source":"  if (cb === '') return false;","diff":"false","occurrences":[1]}` - 1 survivors: `.github/tools/skill-review/src/version-match-core.mjs:25:ConditionalExpression`
+  - `.github/tools/skill-review/src/version-match-core.mjs:25:StringLiteral` - `{"file":".github/tools/skill-review/src/version-match-core.mjs","mutator":"StringLiteral","source":"  if (cb === '') return false;","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `.github/tools/skill-review/src/version-match-core.mjs:25:StringLiteral`
+  - `.github/tools/skill-review/src/version-match-core.mjs:35:ArithmeticOperator#2` - `{"file":".github/tools/skill-review/src/version-match-core.mjs","mutator":"ArithmeticOperator","source":"    .sort((a, b) => b.c.timeMs - a.c.timeMs || a.i - b.i)","diff":"a.i + b.i","occurrences":[1]}` - 1 survivors: `.github/tools/skill-review/src/version-match-core.mjs:35:ArithmeticOperator#2`
+- **Files:** edit `tests/unit/version-match-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `tests/skill-review`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/version-match-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/tools/skill-review/src/version-match-core.mjs:9:EqualityOperator`, `.github/tools/skill-review/src/version-match-core.mjs:13:Regex`, `.github/tools/skill-review/src/version-match-core.mjs:12:Regex#3`, `.github/tools/skill-review/src/version-match-core.mjs:25:StringLiteral`, `.github/tools/skill-review/src/version-match-core.mjs:25:ConditionalExpression`, `.github/tools/skill-review/src/version-match-core.mjs:35:ArithmeticOperator#2`
+- **Rerun summary:** Mutation: stryker-node-esm - 1 files, 75 killed, 6 survived, 0 no coverage, score 92.6%
+- **Rerun log:** `reports/mutation/stryker.log`

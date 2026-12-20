@@ -9,9 +9,9 @@ import { repoRoot } from '../../.github/tools/workflow-core/support/harness.mjs'
 const CLI = join(repoRoot, '.github', 'tools', 'skill-review', 'bin', 'skill-review.mjs');
 const NOW = '2026-11-30T15:00:00Z';
 const PARTS = {
-  C05: '.github/skills/incubate/SKILL.md',
-  C03: '.github/skills/pull-work/SKILL.md',
-  C07: '.github/skills/brain-storm/SKILL.md',
+  C05: 'core/skills/incubate/SKILL.md',
+  C03: 'core/skills/pull-work/SKILL.md',
+  C07: 'core/skills/brain-storm/SKILL.md',
 };
 
 function put(file, text) {
@@ -180,8 +180,10 @@ function fixture(t, during) {
   init(pw);
   put(join(pw, 'scripts', 'update-home.mjs'), '// The Update Script stub: fix-commit does not run it.\n');
   put(join(pw, 'language-addons', 'README.md'), '# Language Add-ons\n');
-  put(join(pw, '.github', 'tools', 'workflow-check', 'bin', 'workflow-check.mjs'), 'process.exit(0);\n');
+  put(join(pw, 'core', 'tools', 'workflow-check', 'bin', 'workflow-check.mjs'), 'process.exit(0);\n');
   put(join(pw, 'tests', 'record-writer.test.mjs'), recordWriterStub(source, recordFile));
+  put(join(pw, 'core', 'tools', 'workflow-check', 'tests', 'passing.test.mjs'), "import test from 'node:test';\ntest('stub', () => {});\n");
+  put(join(pw, 'core', 'tools', 'workflow-core', 'tests', 'passing.test.mjs'), "import test from 'node:test';\ntest('stub', () => {});\n");
   for (const [id, file] of Object.entries(PARTS)) put(join(pw, file), `# ${id} part\n\nShape the work.\n`);
   commitAll(pw, 'chore: init workflow');
 

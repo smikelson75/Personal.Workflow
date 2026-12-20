@@ -7,6 +7,7 @@ import { compareIds } from './ids.mjs';
 import { gitToplevel } from './pool.mjs';
 import { readReviewRecord } from './review-record.mjs';
 import { maskLines } from './secrets.mjs';
+import { missingTestFolders } from './suites.mjs';
 
 const IMPACTS = ['Critical', 'High', 'Medium', 'Low'];
 
@@ -34,7 +35,7 @@ function dirtyPaths(root, env) {
 // The checks every /fix-cause command shares, in order: the Home layout, the Personal.Workflow repo, a readable
 // Review Record, and (unless `checkDirty` is false) a clean tree. Returns {home, root, record}, or {failure}
 // holding the lines and exit code that end the command.
-export function fixPreflight(env, cwd, { checkDirty = true } = {}) {
+export function fixPreflight(env, cwd, { checkDirty = true, checkTestFolders = false } = {}) {
   const home = homeFor(env);
   if (!home) return { failure: fixFail('home-layout-required', 'start the Harness with the Launch Script') };
 
@@ -49,6 +50,11 @@ export function fixPreflight(env, cwd, { checkDirty = true } = {}) {
   } catch (err) {
     if (err.category) return { failure: fixFail(err.category, err.detail) };
     throw err;
+  }
+
+  if (checkTestFolders) {
+    const folders = missingTestFolders(root);
+    if (folders.length) return { failure: fixFail('missing-test-folder', folders.join(', ')) };
   }
 
   if (checkDirty) {
@@ -84,7 +90,7 @@ function newestChange(record, cause) {
 
 // `fix-list`: two lines for each offered Cause, or that there is nothing to fix.
 export function fixListCommand(args, env, cwd) {
-  const { record, failure } = fixPreflight(env, cwd);
+  const { record, failure } = fixPreflight(env, cwd, { checkTestFolders: true });
   if (failure) return failure;
 
   const lines = offeredCauses(record).flatMap((c) => [

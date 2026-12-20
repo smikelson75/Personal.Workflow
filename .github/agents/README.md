@@ -44,4 +44,4 @@ Each agent file lists models in priority order in its YAML frontmatter; the host
 - To run `junior` Cards on a local model, place your local model ID first in [junior-engineer.agent.md](./junior-engineer.agent.md).
 - If `junior-engineer` repeatedly stops on the same type of Card, tighten the Card's `Decisions` and `Patterns` rather than upgrading `junior-engineer`'s model.
 
-<!-- tracked-doc: workflow-core -->
+<!-- tracked-doc: workflow-core, skill-review -->

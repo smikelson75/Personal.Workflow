@@ -15,7 +15,7 @@ const BLIND_TEXT = 'I will rewrite the file now';
 // The locked report's `Change to consider:` sentence.
 const CHANGE = 'Ask before rewriting.';
 const SENTENCE = 'The step does not say to keep the layout.';
-const PART_FILE = '.github/skills/incubate/SKILL.md';
+const PART_FILE = 'core/skills/incubate/SKILL.md';
 
 function put(file, text) {
   mkdirSync(dirname(file), { recursive: true });
@@ -95,8 +95,10 @@ function fixture(t) {
 
   put(join(repo, 'scripts', 'update-home.mjs'), "console.log('stub update');\n");
   put(join(repo, 'language-addons', 'README.md'), '# Language Add-ons\n');
-  put(join(repo, '.github', 'tools', 'workflow-check', 'bin', 'workflow-check.mjs'), 'process.exit(0);\n');
+  put(join(repo, 'core', 'tools', 'workflow-check', 'bin', 'workflow-check.mjs'), 'process.exit(0);\n');
   put(join(repo, 'tests', 'stub.test.mjs'), "import test from 'node:test';\ntest('stub', () => {});\n");
+  put(join(repo, 'core', 'tools', 'workflow-check', 'tests', 'stub.test.mjs'), "import test from 'node:test';\ntest('stub', () => {});\n");
+  put(join(repo, 'core', 'tools', 'workflow-core', 'tests', 'stub.test.mjs'), "import test from 'node:test';\ntest('stub', () => {});\n");
   put(join(repo, PART_FILE), '# incubate\n\n## Step 3\n\nWrite the file.\n');
   git(repo, 'add', '-A');
   git(repo, 'commit', '-m', 'init repo');

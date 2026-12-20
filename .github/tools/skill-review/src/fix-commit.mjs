@@ -2,7 +2,7 @@
 // Personal.Workflow only when every check passes; otherwise the planned edit is restored. Only the Home Repo's
 // Review Record is written, and only after the commit exists.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, rmSync } from 'node:fs';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { commitPaths } from './approve.mjs';
 import { fixFail, fixPreflight } from './fix.mjs';
@@ -10,9 +10,9 @@ import { readFixPlan, subjectOf } from './fix-plan.mjs';
 import { recordPath, writeRecord } from './home.mjs';
 import { readReviewRecord } from './review-record.mjs';
 import { maskLines } from './secrets.mjs';
+import { missingTestFolders, suiteFiles } from './suites.mjs';
 
-const WORKFLOW_CHECK = '.github/tools/workflow-check/bin/workflow-check.mjs';
-const TEST_FOLDERS = ['tests', '.github/tools/workflow-check/tests', '.github/tools/workflow-core/tests'];
+const WORKFLOW_CHECK = 'core/tools/workflow-check/bin/workflow-check.mjs';
 const CHILD_ENV_DROP = ['NODE_TEST_CONTEXT', 'WORKFLOW_HOME'];
 const USAGE = 'fix-commit <plan file> <C<nn>>';
 
@@ -53,16 +53,6 @@ function restore(root, env, paths) {
   }
 }
 
-// The `.test.mjs` files under `dir`, as repo-relative paths with / separators.
-function testFilesIn(dir, rel) {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const child = `${rel}/${entry.name}`;
-    if (entry.isDirectory()) return testFilesIn(join(dir, entry.name), child);
-    return entry.name.endsWith('.test.mjs') ? [child] : [];
-  });
-}
-
 // Runs workflow-check and then the test suites; returns the failing check's name, or null when all pass.
 function runChecks(root, env) {
   const childEnv = { ...env };
@@ -71,8 +61,8 @@ function runChecks(root, env) {
 
   if (spawnSync(process.execPath, [join(root, WORKFLOW_CHECK)], opts).status !== 0) return 'workflow-check failed';
 
-  const files = TEST_FOLDERS.flatMap((folder) => testFilesIn(join(root, ...folder.split('/')), folder));
-  if (files.length && spawnSync(process.execPath, ['--test', ...files], { ...opts, cwd: root }).status !== 0) {
+  const files = suiteFiles(root);
+  if (files.length &&spawnSync(process.execPath, ['--test', ...files], { ...opts, cwd: root }).status !== 0) {
     return 'test suite failed';
   }
   return null;
@@ -122,6 +112,9 @@ export function fixCommitCommand(args, env, cwd) {
   const isPlanned = plannedMatcher(root, env, pick.files);
   const edited = changedPaths(root, env).filter(isPlanned);
   if (edited.length === 0) return checkFailed(id, 'no edit');
+
+  const missing = missingTestFolders(root);
+  if (missing.length) return refuse(root, env, id, isPlanned, `missing-test-folder: ${missing.join(', ')}`);
 
   const failed = runChecks(root, env);
   if (failed) return refuse(root, env, id, isPlanned, failed);

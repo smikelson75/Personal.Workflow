@@ -9,7 +9,7 @@ import { repoRoot } from '../../.github/tools/workflow-core/support/harness.mjs'
 const CLI = join(repoRoot, '.github', 'tools', 'skill-review', 'bin', 'skill-review.mjs');
 const NOW = '2026-11-30T15:00:00Z';
 
-const SKILL_DIR = '.github/skills/incubate';
+const SKILL_DIR = 'core/skills/incubate';
 const SKILL = `${SKILL_DIR}/SKILL.md`;
 // SKILL with only the letter case of its file name changed.
 const SKILL_OTHER_CASE = `${SKILL_DIR}/skill.md`;
@@ -182,7 +182,9 @@ function fixture(t) {
   init(pw);
   put(abs('scripts/update-home.mjs'), '// stub Update Script\n');
   put(abs('language-addons/README.md'), '# Language Add-ons\n');
-  put(abs('.github/tools/workflow-check/bin/workflow-check.mjs'), workflowCheckStub(log));
+  put(abs('core/tools/workflow-check/bin/workflow-check.mjs'), workflowCheckStub(log));
+  put(abs('core/tools/workflow-check/tests/stub.test.mjs'), "import test from 'node:test';\ntest('stub', () => {});\n");
+  put(abs('core/tools/workflow-core/tests/stub.test.mjs'), "import test from 'node:test';\ntest('stub', () => {});\n");
   put(abs('tests/guard.test.mjs'), suiteStub(abs(SKILL), log));
   put(abs(SKILL), '# incubate\n\nShape the work.\n');
   put(abs('a.txt'), 'a\n');

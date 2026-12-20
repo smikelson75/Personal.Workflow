@@ -318,6 +318,72 @@
       ],
       "reason": "the replacement text for removed double-quoted spans only feeds a single-character BREAKERS test, and neither '' nor the mutant text holds a breaker character",
       "approvedBy": "developer"
+    },
+    {
+      "file": ".github/tools/skill-review/src/version-match-core.mjs",
+      "mutator": "ArithmeticOperator",
+      "source": "    .sort((a, b) => b.c.timeMs - a.c.timeMs || a.i - b.i)",
+      "diff": "a.i + b.i",
+      "occurrences": [
+        1
+      ],
+      "reason": "for equal times both comparators are positive when the earlier item is the second argument; 24,060 arrays up to 400 items gave the same order on Node v25.9.0. It rests on the V8 sort.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/tools/skill-review/src/version-match-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (cb === '') return false;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "with an empty cb, lb is trimmed and cannot start with a newline, so the ARGUMENTS test fails and the result is false either way.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/tools/skill-review/src/version-match-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "    s = nl < 0 ? '' : lead.slice(nl + 1);",
+      "diff": "nl <= 0",
+      "occurrences": [
+        1
+      ],
+      "reason": "lead is trimmed and starts with the base-directory text, so indexOf of a newline is -1 or greater than 0, never 0.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/tools/skill-review/src/version-match-core.mjs",
+      "mutator": "Regex",
+      "source": "    const rest = front.replace(/^---[ \\t]*\\n?/, '');",
+      "diff": "/---[ \\t]*\\n?/",
+      "occurrences": [
+        1
+      ],
+      "reason": "the regex runs only on a front that already starts with ---, so the first unanchored match is at index 0.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/tools/skill-review/src/version-match-core.mjs",
+      "mutator": "Regex",
+      "source": "  if (/^---[ \\t]*(\\n|$)/.test(front)) {",
+      "diff": "/^---[ \\t]*(\\n)/",
+      "occurrences": [
+        1
+      ],
+      "reason": "the end-of-text alternative only matches when front is exactly --- plus spaces or tabs; then rest is empty, close is null, and s is unchanged either way.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": ".github/tools/skill-review/src/version-match-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  if (cb === '') return false;",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "with the literal changed the guard is never true, so the empty cb case falls through to the same false result.",
+      "approvedBy": "developer"
     }
   ]
 }

@@ -250,20 +250,24 @@ function firstStart(conv) {
 }
 
 // The latest start, at or before the using start, of a Conversation that wrote the artifact; the using start when none.
+// Returns {start, key}: key is the `harness\nconversation` of the picked writer, or null when start falls back.
 function writtenStartOf(writes, usingStart, startOf) {
   const usingMs = Date.parse(usingStart);
   let best = null;
+  let bestKey = null;
   let bestMs = -Infinity;
   for (const w of writes) {
-    const s = startOf.get(`${w.harness}\n${w.conversation}`);
+    const key = `${w.harness}\n${w.conversation}`;
+    const s = startOf.get(key);
     const ms = s ? Date.parse(s) : NaN;
     if (Number.isNaN(ms) || ms > usingMs) continue;
     if (ms > bestMs) {
       best = s;
+      bestKey = key;
       bestMs = ms;
     }
   }
-  return best ?? usingStart;
+  return best === null ? { start: usingStart, key: null } : { start: best, key: bestKey };
 }
 
 const REREAD_MIN = 3;
@@ -357,8 +361,12 @@ export function handoffsReadBy({ projectRoot, groups, conv, skill }) {
   }
   const ownUses = uses.filter(({ conv: c }) => c.harness === conv.harness && c.id === conv.id);
   const startOf = new Map();
+  const convOf = new Map();
   for (const group of groups) {
-    for (const c of group.convs) startOf.set(`${c.harness}\n${c.id}`, firstStart(c));
+    for (const c of group.convs) {
+      startOf.set(`${c.harness}\n${c.id}`, firstStart(c));
+      convOf.set(`${c.harness}\n${c.id}`, c);
+    }
   }
 
   const out = [];
@@ -366,7 +374,9 @@ export function handoffsReadBy({ projectRoot, groups, conv, skill }) {
     if (!touchesIn({ projectRoot, uses: ownUses, skill, art, write: false }).length) continue;
     const writes = touchesIn({ projectRoot, uses, skill: art.writingSkill, art, write: true });
     if (!writes.length) continue;
-    const writtenStart = writtenStartOf(writes, start, startOf);
+    const picked = writtenStartOf(writes, start, startOf);
+    const writtenStart = picked.start;
+    const writtenBy = picked.key === null ? null : convOf.get(picked.key);
 
     const rel = art.artifact.replace(/\/$/, '');
     const commit = (gitOut(projectRoot, ['log', '-1', '--format=%H', `--before=${start}`, '--', rel]) ?? '').trim();
@@ -386,7 +396,7 @@ export function handoffsReadBy({ projectRoot, groups, conv, skill }) {
     }
     if (!files.length) continue;
     const { reread } = rereadOf({ projectRoot, uses, ownUses, skill, art });
-    out.push({ writingSkill: art.writingSkill, artifact: art.artifact, commit, name, isFolder: art.isFolder, files, writtenStart, reread });
+    out.push({ writingSkill: art.writingSkill, artifact: art.artifact, commit, name, isFolder: art.isFolder, files, writtenStart, writtenBy, reread });
   }
   out.sort((a, b) => (a.artifact < b.artifact ? -1 : a.artifact > b.artifact ? 1 : 0));
   return out;
