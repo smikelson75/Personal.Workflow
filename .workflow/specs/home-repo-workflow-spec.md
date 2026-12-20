@@ -1,41 +1,57 @@
 # Behavior Spec - Home Repo Workflow
 
 ## Sources
-- Sessions: `context-2026-11-25-1955.md` (builds on `context-2026-11-21-1859.md`), `context-2026-11-26-1201.md` (R48-R51), `context-2026-11-29-1756.md` (agent roster, workflow-core R97 and R101), `context-2026-12-06-0922.md` (R45 amend, R130-R132; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-08-1611.md` (R47 amend), `context-2026-12-12-2048.md` (R162, R163), `context-2026-12-13-0125.md` (R167), `context-2026-12-13-2115.md` (R166 as restated)
+- Sessions: `context-2026-11-25-1955.md` (builds on `context-2026-11-21-1859.md`), `context-2026-11-26-1201.md` (R48-R51), `context-2026-11-29-1756.md` (agent roster, workflow-core R97 and R101), `context-2026-12-06-0922.md` (R45 amend, R130-R132; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-08-1611.md` (R47 amend), `context-2026-12-12-2048.md` (R162, R163), `context-2026-12-13-0125.md` (R167), `context-2026-12-13-2115.md` (R166 as restated), `context-2026-12-19-2005.md` (R179, R180; R35, R36, R45, R47 amend)
 - Background: `.workflow/incubations/mutation-timeouts-and-fix-rounds.md` (guardrail content, worker oversubscription)
 - Background: `.workflow/incubations/home-repo-workflow.md` (probe results), `.workflow/incubations/esm-mutation-testing.md` (`node-esm` runner choice)
+- Background: `.workflow/incubations/workflow-core-source.md` and `.workflow/incubations/guard-hook-registration.md` (source move, hook probes)
 - Language: `.workflow/language.md`
-- Companion specs: [workflow-core-spec.md](workflow-core-spec.md), [workflow-check-spec.md](workflow-check-spec.md), [workflow-core-spec.md](workflow-core-spec.md)
+- Companion specs: [workflow-core-spec.md](workflow-core-spec.md), [workflow-check-spec.md](workflow-check-spec.md), [skill-review-spec.md](skill-review-spec.md)
 
 ## Target Outcome
-- once v1 is done, each machine has one Home Repo filled by one Update Script run from a `Personal.Workflow` clone or zip. The Launch Script starts Claude Code or Copilot CLI in any Project Repo with Workflow Core, the locked-tests guard, and only that repository's Language Add-on, and prints one visible workflow version. Both Harnesses deny edits to locked Oracle paths in both layouts. New `AGENTS.md` and add-on authoring skills, the Coordination Playbook, and `README.md` (maintained as a `Tracked Doc` off the locked `Oracle` alongside `language-addons/README.md`) cover setup, stacks, and cross-repo ordering. In the Home layout, each Workflow Core agent runs in Claude Code on the Claude family and effort pinned in its one agent file, while Copilot CLI keeps reading the same pins as written. Every mutation Language Add-on (`csharp`, `node-javascript`, `node-typescript`, `node-esm`, and any `/addon-author` scaffolds) implements workflow-core's `Mutation Contract` on its own, with no shared protocol file, and `Personal.Workflow` gates its own unit-covered `.mjs` files with `node-esm` while every file installed in a Home Repo stays free of third-party imports. `stryker-node-esm` gives each survivor its `diff` and names only the unit suites that import the mutated files, never runs more than 8 workers, ships a structurally complete `## Fix-round guardrails` section, and keeps every Developer-owned key of `mutation.workflow.json` when its setup or repair rewrites it.
+- once v1 is done, each machine has one Home Repo filled by one Update Script run from a `Personal.Workflow` clone or zip. The Launch Script starts Claude Code or Copilot CLI in any Project Repo with Workflow Core, the locked-tests guard, and only that repository's Language Add-on, and prints one visible workflow version. Both Harnesses deny edits to locked Oracle paths in both layouts. New `AGENTS.md` and add-on authoring skills, the Coordination Playbook, and `README.md` (maintained as a `Tracked Doc` off the locked `Oracle` alongside `language-addons/README.md`) cover setup, stacks, and cross-repo ordering. In the Home layout, each Workflow Core agent runs in Claude Code on the Claude family and effort pinned in its one agent file, while Copilot CLI keeps reading the same pins as written. Every mutation Language Add-on (`csharp`, `node-javascript`, `node-typescript`, `node-esm`, and any `/addon-author` scaffolds) implements workflow-core's `Mutation Contract` on its own, with no shared protocol file, and `Personal.Workflow` gates its own unit-covered `.mjs` files with `node-esm` while every file installed in a Home Repo stays free of third-party imports. `stryker-node-esm` gives each survivor its `diff` and names only the unit suites that import the mutated files, never runs more than 8 workers, ships a structurally complete `## Fix-round guardrails` section, and keeps every Developer-owned key of `mutation.workflow.json` when its setup or repair rewrites it. All Workflow Core source lives in `core/`, which no Harness loads automatically, so a session in `Personal.Workflow` has one copy of each skill and agent and one guard run per tool call. The shipped Claude Code preferences apply in every Claude Code session the Launch Script starts.
 
 ## Terms Used Here
 - **Home layout**: Workflow Core attached from a Home Repo while the Harness runs in a Project Repo.
 - **Copy layout**: Workflow Core copied into the Project Repo (the backup path).
 - **Installed file**: a file a previous Update Script run wrote into the Home Repo. Only installed files are workflow-owned.
 - **Workflow version**: a 7-character lowercase hex fingerprint of the content the Update Script installs (see R36).
+- **Workflow source**: a repository root that holds both `core/skills/pull-work/SKILL.md` and `language-addons/README.md`. A root with only one of them, or with Workflow Core under `.github/`, is not a Workflow source.
+- **Shipped settings file**: `core/claude-settings.json`, the one source file for Claude Code settings. It holds the copy-layout guard registration (`hooks`) and the shipped preferences.
+- **Shipped preferences**: every top-level key of the shipped settings file except `hooks`.
 
 ## Requirements
 
 ### R35 - Both Harnesses guard locked paths in the copy layout
 - Rules:
   - With Workflow Core copied into a Project Repo per `README.md`, Claude Code and Copilot CLI (in a trusted folder) both deny a file edit, create, or write to a path under a plan's `Oracle` that is tracked at its `Tests locked` reference.
+  - The copy layout takes these files from `core/`:
+    - `core/agents/`, `core/hooks/`, `core/skills/`, `core/tools/workflow-check/`, and `core/user-interaction.md` go to the same names under `.github/`.
+    - `core/skills/` also goes to `.claude/skills/`, and `core/agents/*.agent.md` also goes to `.claude/agents/`.
+    - `core/claude-settings.json` becomes `.claude/settings.json`.
+  - `hooks.PreToolUse` in `.claude/settings.json` holds the only guard registration, and both Harnesses read it. `locked-tests.json` does not exist in `core/`, in a Home Repo after an Update Script run, or in a Project Repo after the `README.md` copy steps, including a repository that held an older copy.
+  - In a session started in the Project Repo root, the guard runs exactly once per tool call in each Harness, whatever folder the session has moved to with `cd`.
   - Existing guard semantics are preserved: Phase Review (`Next: phase review ...`) allows all Oracle edits; Fixture Repair `S##` allows only that Card's `Acceptance tests` paths; plans without `Tests locked` or `Oracle` lock nothing; paths outside the Oracle, untracked at the lock reference, or outside the repository are allowed.
   - The repository whose plans are consulted is the one containing the edited file, regardless of the working folder the Harness reports.
   - A denied edit leaves the file byte-identical, and the Harness shows a reason naming the path, the plan slug, the `Tests locked` reference, and which mode may change it.
   - An internal guard error allows the edit (the Gate's lock verification is the backstop).
   - Shell commands that write files are not guarded.
 - Failure: Copilot CLI in an untrusted folder skips repository hooks and the edit succeeds. This is the accepted risk; the Gate's lock verification catches it.
+- Failure: `.github/hooks/scripts/guard-locked-tests.mjs` is missing. Copilot CLI denies every tool call. Claude Code reports a hook error on each tool call and lets the call through. Restoring the script ends both effects.
+- Failure: in a Claude Code worktree of a copy-layout repository, the guard script of the main checkout runs, even when the worktree's branch changes that script.
 - Examples:
   - Given plan `calc` with `Tests locked: abc1234` and Oracle `tests/acceptance/`, and `tests/acceptance/add.test.mjs` tracked at `abc1234`, when Claude Code's `Edit` tool targets that file, then the edit is denied and the file is unchanged. (failure)
   - Given the same plan, when Copilot CLI in a trusted folder edits that file, then it is denied with the same reason. (failure)
   - Given the same plan, when either Harness edits `src/add.mjs`, then the edit is allowed.
   - Given `Next: fixture repair S03` and S03's `Acceptance tests` list only `tests/acceptance/s03.test.mjs`, when either Harness edits `tests/acceptance/s04.test.mjs`, then it is denied with "Fixture Repair S03 may change only its own Acceptance tests." (failure)
+  - Given the same copy-layout repository and a session that ran `cd src/app`, when either Harness edits `tests/acceptance/add.test.mjs`, then the edit is denied, the guard ran once for that call, and no hook error shows. (failure)
+  - Given a repository with an older copy that holds `.github/hooks/locked-tests.json`, when the Developer follows the copy steps, then that file is gone and the guard runs once per tool call in Copilot CLI.
 
 ### R36 - Update Script fills a Home Repo offline
 - Rules:
   - Run from a `Personal.Workflow` clone or an extracted zip with the Home Repo path as its one required argument. It installs Workflow Core in the discovery locations both Harnesses read, all Language Add-ons, the Launch Script, and the version record.
+  - Workflow Core comes only from `core/`. A `.github/`, `.claude/`, or `.codex/` folder in the source is never read.
+  - The move to `core/` changes no installed location. The first run over a Home Repo installed before the move deletes `.workflow-core/hooks/locked-tests.json`, adds `.workflow-core/claude-settings.json` (R180), and leaves one complete copy of everything else at its earlier path.
   - Mirror: every installed file is overwritten with the source content. Installed files the new version no longer ships are deleted. A file the Update Script did not install is never created, modified, or deleted, even inside the same folders.
   - Needs no network access, and never creates, modifies, or deletes `AGENTS.md`, `CLAUDE.md`, `.gitignore`, or any committed Home Repo file.
   - Workflow version: the first 7 lowercase hex characters of a fingerprint over the relative paths and line-ending-normalized content of every file it installs. The same source content gives the same version from a clone or a zip, and any change to shipped content gives a different version.
@@ -51,8 +67,9 @@
   - `home-not-git` - the path is not the root of a git repository.
   - `home-is-source` - the path is the `Personal.Workflow` source, or is inside it.
   - `home-is-project` - the path's `AGENTS.md` has a `Stack:` line (it is a Project Repo).
-  - `incomplete-source` - the source lacks Workflow Core or `language-addons/`.
+  - `incomplete-source` - the source lacks `core/skills`, `core/agents`, `core/hooks`, `core/tools`, `core/user-interaction.md`, `core/claude-settings.json`, or `language-addons`; names the first one missing, in this order.
   - `invalid-agent` - a Workflow Core agent file has no frontmatter or frontmatter that does not parse; names the file.
+  - `invalid-settings` - `core/claude-settings.json` is not a JSON object, or its `permissions.deny` is not a non-empty list of strings; names the file.
   - `tracked-workflow-files` - files at installed-file paths are committed in the Home Repo; lists them.
   - `third-party-import` - a `.mjs` file to be installed imports a package (R132); names the file and the specifier.
   - `copy-failed` - a write failed; names the path. The version record is marked incomplete, so the Launch Script refuses (R38) until a rerun succeeds.
@@ -62,6 +79,9 @@
   - Given a clone and a zip of the same commit, when each is run against a separate Home Repo, then both print the same new version.
   - Given `C:\nope` does not exist, when the Update Script runs against it, then it prints `update failed: home-not-found: C:\nope` and nothing is written. (failure)
   - Given the path is `C:\Projects\Personal.Workflow`, when the Update Script runs, then it fails with `home-is-source` and nothing is written. (failure)
+  - Given a Home Repo installed before the move, when the Update Script runs from a source with `core/`, then `.workflow-core/hooks/locked-tests.json` is deleted and counted among `removed`, `.claude/skills/pull-work/SKILL.md` is present once, the version changes, and `AGENTS.md` is byte-identical.
+  - Given a source that still holds Workflow Core under `.github/` and has no `core/`, when the Update Script runs, then it prints `update failed: incomplete-source: core/skills` and the Home Repo is unchanged. (failure)
+  - Given `core/claude-settings.json` with `"deny": "PowerShell"` in place of a list, when the Update Script runs, then it prints `update failed: invalid-settings: core/claude-settings.json` and the Home Repo is unchanged. (failure)
 
 ### R37 - Installed files stay out of Home Repo history
 - Rules:
@@ -76,7 +96,7 @@
 - Rules:
   - Invoked as `<Launch Script> <harness> [harness arguments...]`, with `<harness>` being `claude` or `copilot` (case-insensitive), from the Project Repo folder. The Launch Script lives in the Home Repo and finds the Home Repo from its own location.
   - Starts the Harness in the current folder with Workflow Core from the Home Repo, the locked-tests guard active, and only the Language Add-ons named by the stack statement (R44). Other add-ons' skills are not listed in either Harness.
-  - Any arguments after `<harness>` are passed to the Harness unchanged (for example `--continue`), and the Harness's exit code is returned.
+  - Any arguments after `<harness>` are passed to the Harness unchanged (for example `--continue`), and the Harness's exit code is returned. The one exception is `--settings` for `claude`, which R180 rejects.
   - Stack statement: in the current folder's `AGENTS.md`, the first line matching `Stack: <ids>` (an optional leading `- ` is allowed, key case-insensitive). `<ids>` is a comma-separated list of kebab-case stack IDs. A stack has an add-on when `language-addons/<id>/` was installed (today `csharp`, `node-esm`, `node-javascript`, `node-typescript`).
   - Several stack IDs: every ID with an add-on loads; each ID without one gets the R39 warning for that ID.
   - Each loaded add-on is self-contained: only skill folders under `language-addons/<id>/` for a named `<id>` are exposed, and no shared folder outside them (such as a former `mutation-testing/`) is loaded or listed (R130).
@@ -95,6 +115,7 @@
   - `harness-not-installed` - the Harness command is not on `PATH`; names it.
   - `workflow-not-installed` - no version record in the Home Repo; says to run the Update Script.
   - `update-incomplete` - the last Update Script run failed; says to rerun it.
+  - `settings-argument` and `settings-invalid` - `claude` only, see R180.
 - Examples:
   - Given a Project Repo whose `AGENTS.md` contains `- Stack: csharp`, when `launch claude` runs, then output shows `Stack: csharp` and `Language Add-on: csharp (dotnet-editorconfig, stryker-dotnet)`, Claude Code lists `dotnet-editorconfig` but not `eslint-javascript`, and a locked-path edit is denied.
   - Given the same repo, when `launch copilot` runs, then the same stack and add-on lines print, the trust note prints, and Copilot CLI lists only the C# add-on skills.
@@ -159,7 +180,7 @@
 
 ### R45 - `addon-author` skill builds a Language Add-on
 - Rules:
-  - Skill name `addon-author`, run as `/addon-author`. Runs only in a `Personal.Workflow` source (Workflow Core plus `language-addons/` present), and writes only under `language-addons/<id>/` and the `Available Stacks` section of `language-addons/README.md`.
+  - Skill name `addon-author`, run as `/addon-author`. Runs only from the root of a Workflow source, and writes only under `language-addons/<id>/` and the `Available Stacks` section of `language-addons/README.md`.
   - The Developer answers only what cannot be derived: the stack ID (kebab-case), which roles apply (code style, test harness, mutation testing), and the tool and native command per role. Everything else follows the shape of the existing add-ons: one skill folder per role named `<tool>-<id>`, each with `SKILL.md`; code-style and test-harness roles carry a Gate suite line.
   - A mutation role produces a mutation add-on that conforms to the `Mutation Contract` (workflow-core R126) as written:
     - its `SKILL.md` has exactly one `- **Mutation stack:** <id>` line, and its folder holds `scripts/mutation-gate.mjs`;
@@ -168,7 +189,7 @@
   - Non-code stacks such as database schemas or PowerShell may skip roles. At least one role is required. Each skipped role appears in the README row as `not applicable: <reason>`.
   - The produced add-on needs no hand edit to be installed by the Update Script (R36), loaded by the Launch Script for `Stack: <id>` (R38), and, for a mutation role, resolved and run at the `/pull-work` Gate in both layouts (workflow-core R126).
 - Failure: every failure writes nothing.
-  - Not in a `Personal.Workflow` source -> `not-a-workflow-source`; stops and says where it must run.
+  - Not at the root of a Workflow source -> `not-a-workflow-source`; stops and says where it must run. This covers a Project Repo with its own `core/` folder, a copy-layout Project Repo, a Home Repo, and a `Personal.Workflow` checkout from before the move.
   - `language-addons/<id>/` already exists -> `addon-exists`; stops and names it.
   - ID not kebab-case -> `invalid-id`; asks again. No role kept -> `no-roles`; asks for one. Each repeats until the Developer gives a valid answer or stops; stopping ends the run with nothing written.
 - Examples:
@@ -176,6 +197,7 @@
   - Given `/addon-author` with stack `go` and only a mutation role (tool `gremlins`, command `gremlins unleash`), when it finishes, then `language-addons/go/gremlins-go/SKILL.md` contains `- **Mutation stack:** go`, `language-addons/go/gremlins-go/scripts/mutation-gate.mjs` exists, and neither file contains `protocol.md` or `.github/skills/`.
   - Given that add-on installed by the Update Script and a Project Repo with `Stack: go` and `mutation.workflow.json` `{"addon": "gremlins-go"}`, when the `/pull-work` Gate runs in the Home layout, then the installed gate script runs, and `/pull-work` prints `Mutation stopped: gremlins-go gate script is a scaffold - implement the gremlins run` and `Continue: run /gremlins-go in a fresh Conversation.` (failure)
   - Given stack ID `Go_Lang`, when `/addon-author` runs, then it asks again for a kebab-case ID; if the Developer stops, `language-addons/` is unchanged. (failure)
+  - Given a Project Repo with its own `core/index.ts` and no `language-addons/`, when `/addon-author` runs there, then it stops with `not-a-workflow-source` and no file changes. (failure)
 
 ### R46 - Coordination Playbook
 - Rules: one Workflow Core document, installed with Workflow Core. It describes, in this order:
@@ -190,8 +212,11 @@
     - Home Repo setup: create a git repo, commit `AGENTS.md` with Project Pointers and a one-line `CLAUDE.md` (`@AGENTS.md`), then run the Update Script.
     - The Update Script from a clone and from a downloaded zip.
     - The Launch Script by path, `version`, and the `wf` short command.
-    - Equivalent direct Harness commands for both Harnesses, including a warning that Claude Code started without the Home Repo settings option is unguarded, and that Copilot CLI needs a trusted folder.
-    - The copy-into-repository path, with steps that make R35 hold in both Harnesses.
+    - Equivalent direct Harness commands for both Harnesses. The Claude Code command passes the guard and the shipped preferences in one `--settings` value, because a second `--settings` replaces the first. A session started with it denies locked-path edits and offers no denied tool.
+    - A warning that Claude Code started directly without that option has neither the guard nor the shipped preferences, and that Copilot CLI needs a trusted folder.
+    - The copy-into-repository path from `core/`, with steps that make R35 hold in both Harnesses. The steps delete an older `.github/hooks/locked-tests.json`.
+    - For a repository that already has `.claude/settings.json`: merge the guard registration and the shipped preferences into it by hand, and do not overwrite the file.
+    - That `Personal.Workflow` opened without the Launch Script loads no workflow skill, agent, or hook (R179).
   - `README.md` and `language-addons/README.md` are `Tracked Doc`s off `home-repo-workflow`'s locked `Oracle`: each carries at most 1 hidden tag line (`<!-- tracked-doc: <slug>[, <slug>...] -->`, per workflow-core R139) naming `home-repo-workflow` while preserving any sibling slugs on that line, and neither path appears in `home-repo-workflow`'s `Oracle:`.
   - `home-repo-workflow`'s locked acceptance suites contain 0 assertions that read the prose of `README.md`, `language-addons/README.md`, or any other human-facing prose doc; an acceptance test may read only the `Tracked Doc` tag line. A locked scenario that only asserted on human-facing prose is removed, and a mixed scenario keeps its non-prose assertions under the same scenario ID; both go through `test-fix` Cards with `Scope: assertion`, approved at Phase Review.
   - Stale sections of `README.md` and `language-addons/README.md` are refreshed once before `Branch Landing` by `/pull-work` (workflow-core R140), not enforced by locked prose assertions.
@@ -218,7 +243,7 @@
   - Given the main session on Opus and `repo-scout` listing `Claude Haiku 5.5 (copilot)` with `reasoning-effort: low`, when Claude Code dispatches `repo-scout`, then `/tasks` shows Haiku at `low`.
   - Given the same session, when Claude Code dispatches `planner` (`Claude Opus 5.5 (copilot)`, `high`), then it runs on Opus at `high`.
   - Given `junior-engineer` lists `GPT-6 Luna (copilot)`, `Claude Nova 1 (copilot)`, `Claude Sonnet 5 (copilot)`, when the Update Script runs, then it prints `Agent pin: junior-engineer: skipped "Claude Nova 1 (copilot)" (not a Claude Code model family)`, and Claude Code runs `junior-engineer` on `sonnet`.
-  - Given `test-author.agent.md` has a frontmatter line that is not valid YAML, when the Update Script runs, then it prints `update failed: invalid-agent: .github/agents/test-author.agent.md`, exits non-zero, and the Home Repo is unchanged. (failure)
+  - Given `test-author.agent.md` has a frontmatter line that is not valid YAML, when the Update Script runs, then it prints `update failed: invalid-agent: core/agents/test-author.agent.md`, exits non-zero, and the Home Repo is unchanged. (failure)
 
 ### R49 - Copilot CLI pins stay as written
 - Rules:
@@ -285,7 +310,7 @@
     - root `AGENTS.md` holds `Stack: node-esm`;
     - root `package.json` has `"private": true` and only `devDependencies` (StrykerJS core and its TAP runner), with no `dependencies`, `peerDependencies`, or `optionalDependencies`;
     - root `mutation.workflow.json` is `{"addon": "stryker-node-esm", ...}`, written by the add-on's setup;
-    - `tests/unit/` holds a unit suite for the pilot module `.github/tools/workflow-check/src/glossary-model.mjs`, and `tests/unit/` is inside no plan's `Oracle`;
+    - `tests/unit/` holds a unit suite for the pilot module `core/tools/workflow-check/src/glossary-model.mjs`, and `tests/unit/` is inside no plan's `Oracle`;
     - `node_modules/`, `reports/`, and `.stryker-tmp/` are git-ignored;
     - no `.mjs` file outside `tests/` imports a specifier that is neither `node:`-prefixed nor relative, and every existing `node --test` acceptance suite has the same pass or fail result as before adoption.
 - Failure:
@@ -293,7 +318,7 @@
 - Examples:
   - Given `Personal.Workflow` with `Stack: node-esm`, when `launch claude` runs there, then `Stack: node-esm` and `Language Add-on: node-esm (stryker-node-esm)` print.
   - Given `Stack: node-esm` and `mutation.workflow.json` `{"addon": "stryker-node-esm"}` in the Home layout, when `/work-planner` Plan mode runs, then no mutation warning prints and the phase Gate's mutation line is enabled (workflow-core R17).
-  - Given a Phase that changed `.github/tools/workflow-check/src/glossary-model.mjs` (imported by a `tests/unit/` suite) and `scripts/update-home.mjs` (imported by none), when the Gate runs, then the result's `files` is `[".github/tools/workflow-check/src/glossary-model.mjs"]` and `unitSuites` is `["tests/unit/glossary-model.test.mjs"]`.
+  - Given a Phase that changed `core/tools/workflow-check/src/glossary-model.mjs` (imported by a `tests/unit/` suite) and `scripts/update-home.mjs` (imported by none), when the Gate runs, then the result's `files` is `["core/tools/workflow-check/src/glossary-model.mjs"]` and `unitSuites` is `["tests/unit/glossary-model.test.mjs"]`.
   - Given a Phase that changed only `scripts/update-home.mjs`, when the Gate runs, then the gate script exits `0` with `files: []` and the Brief prints `Mutation: stryker-node-esm - nothing to mutate`.
   - Given a fresh clone with no `node_modules/`, when the Gate runs, then `/pull-work` prints `Mutation stopped: @stryker-mutator/core is not installed - run npm install` and `Continue: run /stryker-node-esm in a fresh Conversation.` (failure)
 
@@ -320,7 +345,7 @@
 - Failure:
   - a survivor whose report entry has no `replacement` or an empty one -> exit `1` with cause `survivor <id> has no replacement in the mutation report`, naming the first such survivor in `survivors` order; the result lists no `survivors`, and no file outside `reports/` changes.
 - Examples:
-  - Given a Phase that changed `.github/tools/workflow-check/src/glossary-model.mjs`, imported only by `tests/unit/glossary-model.test.mjs`, and one `ConditionalExpression` mutant on line 12 replacing `a > b` with `true` survives, when the gate script finishes, then it exits `2` and the survivor carries `"diff": "true"` and the result `"unitSuites": ["tests/unit/glossary-model.test.mjs"]`.
+  - Given a Phase that changed `core/tools/workflow-check/src/glossary-model.mjs`, imported only by `tests/unit/glossary-model.test.mjs`, and one `ConditionalExpression` mutant on line 12 replacing `a > b` with `true` survives, when the gate script finishes, then it exits `2` and the survivor carries `"diff": "true"` and the result `"unitSuites": ["tests/unit/glossary-model.test.mjs"]`.
   - Given changed `src/a.mjs`, imported by `tests/unit/z.test.mjs` and `tests/unit/a.test.mjs`, and changed `src/b.mjs`, imported by `tests/unit/a.test.mjs`, when the gate script finishes with any exit code after starting StrykerJS, then `unitSuites` is `["tests/unit/a.test.mjs", "tests/unit/z.test.mjs"]`.
   - Given a `BlockStatement` survivor whose replacement is `{}` spanning a 3-line body, when the gate script finishes, then that survivor's `diff` is `{}`.
   - Given a survivor whose report entry has no `replacement`, when the gate script finishes, then it exits `1` with cause `survivor src/a.mjs:4:StringLiteral has no replacement in the mutation report`, and `/pull-work` stops with `Continue: run /stryker-node-esm in a fresh Conversation.` (failure)
@@ -376,8 +401,48 @@
   - Given the same broken file, when the Developer answers `keep it and stop`, then the file is byte-identical, nothing is committed, and the stop line names the hand fix. (failure)
   - Given `[1, 2]` as the file and no Developer to answer, when repair runs, then it stops with the file byte-identical. (failure)
 
+### R179 - Workflow Core source lives in `core/`, outside every Harness's discovery
+- Rules:
+  - `core/` at the root of `Personal.Workflow` holds all Workflow Core source: `agents/`, `hooks/`, `skills/`, `tools/`, `user-interaction.md`, and `claude-settings.json`. `language-addons/`, `home/`, `scripts/`, and the root `tests/` stay where they are.
+  - Git tracks no file under `.github/`, `.claude/`, or `.codex/` at the root of `Personal.Workflow`. An untracked file that a Harness writes there itself, such as `.claude/settings.local.json`, does not break this rule.
+  - Nothing in `core/` is loaded automatically by a Harness. At any depth, `core/` holds no folder named `.github`, `.claude`, `.codex`, or `.agents`, and no file named `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`, `copilot-instructions.md`, or `.mcp.json`.
+  - In a Launch Script session in `Personal.Workflow`, each Harness lists every Workflow Core skill and agent once, loaded from the Home Repo, and the guard runs once per tool call. A Harness's own built-in with the same name, such as Copilot CLI's `code-review`, is not counted.
+  - A Harness opened in `Personal.Workflow` without the Launch Script loads no Workflow Core skill, agent, or hook. An edit to a locked path then succeeds, and the Gate's lock verification catches it. The same holds for a Codex session.
+- Failure:
+  - a tracked file under `.github/`, `.claude/`, or `.codex/`, or a forbidden name inside `core/` -> R179 fails, naming the path.
+- Examples:
+  - Given `Personal.Workflow` in a trusted folder and an up-to-date Home Repo, when `launch claude` and then `launch copilot` run there, then each lists `pull-work` once with its path in the Home Repo, and one `Read` or view call runs the guard once.
+  - Given plan `workflow-core` with a locked suite, when a Launch Script session in `Personal.Workflow` edits a file of that suite, then the edit is denied and the file is unchanged. (failure)
+  - Given `claude` started in `Personal.Workflow` without the Launch Script, when the skills are listed, then `pull-work` is absent.
+  - Given a commit that adds `core/skills/pull-work/CLAUDE.md`, when R179 is checked, then it fails naming that path. (failure)
+
+### R180 - Shipped Claude Code preferences reach every Claude Code session
+- Rules:
+  - At the move, the shipped preferences equal those in `.claude/settings.json` at commit `d92e55e`: memory, artifacts, connectors, and scheduling off, 31 denied tools, 40 skill overrides, and the worktree setting. Later, the Developer changes them by editing `core/claude-settings.json` and running the Update Script. The list itself is data and is not part of this contract.
+  - The Update Script installs the shipped preferences, without `hooks`, as `.workflow-core/claude-settings.json` in the Home Repo. The file counts in `Files:` and in the workflow version. The Update Script never creates or changes `.claude/settings.json` or `.claude/settings.local.json` in the Home Repo.
+  - `launch claude` applies the installed preferences to the whole session, subagents included, in every folder, the Home Repo included. It prints no extra line for them. R38's no-write rule holds, so `git status --porcelain` in both repositories is unchanged.
+  - `launch copilot` and `launch version` do not read or check the installed preferences.
+  - In the copy layout, Claude Code reads the preferences from the copied `.claude/settings.json` (R35). The Launch Script has no part in it.
+- Combination with the Project Repo's and the Developer's own Claude Code settings files:
+  - A tool denied by either side is denied. No `allow` rule and no Harness argument such as `--allowedTools` makes a denied tool available again. Every MCP server's tools are denied.
+  - For `skillOverrides` and `env`, entries from both sides apply. When both sides set the same entry, the shipped value wins.
+  - For a key with a single value, such as `autoMemoryEnabled`, the shipped value wins.
+  - A key that only the other side sets keeps its value, `hooks` included.
+  - There is no project exception. Settings managed by an organization rank above the shipped preferences.
+- Failure: one `launch failed: <category>: <detail>` line with a non-zero exit. No Harness starts and nothing is written. These checks run after R38's checks and before any other output, in this order:
+  - `settings-argument` - an argument before any `--` is `--settings` or starts with `--settings=`. The line is `launch failed: settings-argument: --settings would replace the shipped preferences; use the direct command in README.md`.
+  - `settings-invalid` - the installed file is missing, or its content differs from what the last Update Script run installed. The line is `launch failed: settings-invalid: <absolute path>; rerun the Update Script`. A rerun repairs it.
+- Examples:
+  - Given a Project Repo with no `.claude/` folder, when `launch claude` runs, then the session does not offer `PowerShell`, `NotebookEdit`, or any `mcp__` tool, `.claude/` still does not exist, and `git status --porcelain` is unchanged.
+  - Given a Project Repo whose `.claude/settings.json` allows `NotebookEdit` and denies `WebSearch`, when `launch claude` runs, then neither tool is offered. (failure)
+  - Given a Project Repo whose `.claude/settings.json` sets `skillOverrides` `{"dataviz": "on", "my-skill": "off"}`, when `launch claude` runs, then `dataviz` stays off and `my-skill` is off.
+  - Given `launch claude --allowedTools PowerShell`, when the session starts, then `PowerShell` is not offered. (failure)
+  - Given `launch claude --settings my.json`, then it prints the `settings-argument` line and Claude Code does not start. (failure)
+  - Given `.workflow-core/claude-settings.json` was edited by hand so that `dataviz` is `"nope"`, when `launch claude` runs, then it prints the `settings-invalid` line and Claude Code does not start, while `launch copilot` starts. After an Update Script run, `launch claude` starts. (failure)
+
 ## Quality Thresholds
-- Ordering -> R35 holds before any other requirement in this spec is delivered, so Claude Code is guarded while v1 is built.
+- Ordering -> R35 holds before any other requirement in this spec is delivered, so Claude Code is guarded while v1 is built. This orders R35's first delivery only, not the move to `core/` (R179) or the single registration.
+- One guard run -> in a Launch Script session in `Personal.Workflow` and in a copy-layout session, 1 guard process starts per tool call in each Harness.
 - Seamless relay -> switching Harness mid-Card takes exactly one Launch Script call with the other Harness name. No handoff file is written, and `git status --porcelain` in the Project Repo is unchanged by the switch.
 - Version identity -> the same `Personal.Workflow` content yields the same workflow version on both machines (clone vs zip), 100% of runs.
 - Offline -> the Update Script and the Launch Script succeed with network access disabled (Harness sign-in excluded).
@@ -390,6 +455,13 @@
   - Copilot CLI reports the Home Repo as `cwd` under `--add-dir`.
   - Copilot CLI prefers `.github/agents` over `.claude/agents` and its built-in `code-review` over ours.
   - Copilot CLI skips repository hooks in untrusted folders.
+- Harness hook and settings behavior that R35 and R180 rely on - Anthropic and GitHub. Hooks probed on Claude Code 2.1.337 and Copilot CLI 1.0.121, settings probed on Claude Code 2.1.353:
+  - Copilot CLI also runs the hooks in a repository's `.claude/settings.json`, and it denies the tool call when a hook command errors. Claude Code lets the call through.
+  - Both Harnesses set `CLAUDE_PROJECT_DIR` for hook commands. Copilot CLI errors on a `${CLAUDE_PROJECT_DIR}` placeholder in the command text. In a Claude Code worktree the variable names the main checkout.
+  - Claude Code accepts every shipped preference through `--settings`. These settings rank above user, project, and local files, and below managed settings.
+  - When `--settings` is given twice, only the last one applies.
+  - When one known key in the `--settings` file has an invalid value, or the file is not valid JSON, a headless session drops the whole file and reports nothing. An unknown key does no harm.
+- Platform: Windows only for the move, the copy-layout registration, and the shipped preferences - the Developer.
 - Work machine: the only update path is a downloaded zip plus the Update Script against a Home Repo the Developer names, with no network, touching only workflow-owned files - the Developer's employer.
 - Prerequisites stay Git, Node.js LTS (`22.12+` or `24`), and the two Harnesses - existing `README.md`.
 - `agents-md` adapts `agent-instructions` from the Developer's `AI.Workflows` repository (`.github/skills/agent-instructions/SKILL.md`) - the Developer.
@@ -411,7 +483,9 @@
 
 ## Product Interfaces
 - Update Script CLI: argument, output lines, and failure categories in R36, and agent pin notices in R48 and R50.
-- Launch Script CLI: `claude|copilot [args...]`, `version`, output lines, warnings, and failure categories in R38-R40.
+- Shipped settings file `core/claude-settings.json` and its installed form `.workflow-core/claude-settings.json`: the Claude Code settings format, owned by Anthropic (R35, R180).
+- `core/` folder layout: read by the Update Script, `/addon-author`, and the `README.md` copy steps (R179).
+- Launch Script CLI: `claude|copilot [args...]`, `version`, output lines, warnings, and failure categories in R38-R40 and R180.
 - `AGENTS.md` stack statement: `Stack: <id>[, <id>...]` in R38, written by R44.
 - `/addon-author`: the questions, files written, and failure categories in R45.
 - Mutation add-on skills `/stryker-dotnet`, `/stryker-javascript`, `/stryker-typescript`, and `/stryker-node-esm`: setup and repair in R130 and R131.
@@ -425,7 +499,9 @@
 - How only the stack's add-ons are exposed to each Harness, and the folder layout of installed files in the Home Repo.
 - How installed files are recorded for mirroring and hidden from git without a committed change.
 - Fingerprint algorithm behind the workflow version.
-- Where the guard is registered for each Harness and layout, and how it finds the edited file's repository.
+- Where the guard is registered in the Home layout, the exact copy-layout hook command, and how the guard finds the edited file's repository.
+- How the Launch Script hands the installed preferences to Claude Code, and how it knows what the last Update Script run installed (R180).
+- The order of commits for the move, and what happens to the `.claude/worktrees/` line in `.gitignore` (R179).
 - How skills and agents resolve Workflow Core paths in both layouts.
 - How installed agent files carry Copilot's list and effort alongside Claude Code's alias and effort, so each Harness reads only its own pins in the Home layout (R48, R49).
 - Path of the Coordination Playbook.
@@ -440,6 +516,20 @@
 - Formatting of the rewritten `mutation.workflow.json` (one line or indented); only parsed values and key order are pinned (R167).
 
 ## Assumptions
+- R180: `launch claude --settings ...` is refused. Reason: Claude Code applies only the last `--settings`, so passing it on would remove every denied tool, and the session requires them in every Claude Code session. The direct command in `README.md` stays available for a session with other settings.
+- R180: a missing or changed installed preferences file stops `launch claude` and is not a warning. Reason: a probe showed that one invalid value makes a headless session drop the whole file without a message.
+- R180: the Project Repo's own settings add to the shipped preferences, and the shipped value wins for the same entry. Reason: this is how Claude Code 2.1.353 combined them in a probe, and it fits the session's "one list, no project exceptions".
+- R180: the shipped preferences are every key except `hooks`, which includes the worktree setting. Reason: the copy-layout registration names a path that does not exist in a Home layout Project Repo, and the Launch Script already registers the guard.
+- R180: the installed file is not the Home Repo's `.claude/settings.json`. Reason: that file belongs to the Developer and may be committed.
+- R179/R35/R180: the source file is `core/claude-settings.json`. Reason: a `.claude/` folder inside `core/` could be loaded automatically, and the name says which Harness reads it.
+- R179: the rule covers tracked files. Reason: Claude Code writes `.claude/settings.local.json` itself when the Developer saves a permission.
+- R179: the list of names forbidden inside `core/`. Reason: these are the folders and files the Harnesses look for, and no source file uses one today.
+- R35: a missing guard script makes Copilot CLI deny every tool call. Reason: the session removes `locked-tests.json`, whose fallback allowed the call, and the remaining behavior is Copilot CLI's own.
+- R35: a copy-layout repository opened through the Launch Script may run the guard twice with the same answer. Reason: the session asks for one run per layout, and mixing both layouts is not a described workflow.
+- R35/R47: the copy steps delete an older `locked-tests.json`. Reason: leaving it would run the guard twice in Copilot CLI.
+- R36: a source without `core/` fails as `incomplete-source`, with no fallback to `.github/`. Reason: each source ships its own Update Script, so an older source is installed by its own script.
+- R36: a malformed shipped settings file fails as `invalid-settings` before any write. Reason: it follows `invalid-agent`, and Claude Code would drop the file without a message.
+- R45: a Workflow source is recognized by two files, not by a `core/` folder alone. Reason: these are the two files `/addon-author` checks today, at their new path, and many Project Repos have their own `core/`.
 - R36: Workflow version is a 7-character content fingerprint, not a hand-bumped number. Reason: the Users line asks for no manual upkeep, and a zip has no git history to derive one from.
 - R36: `home-is-source`, `home-is-project`, and `tracked-workflow-files` reject without changing anything. Reason: the Session rejects `Personal.Workflow` as Home Repo and copies in Project Repos, and committed files must stay unchanged.
 - R36: `copy-failed` leaves an incomplete marker that blocks launches until a rerun. Reason: a half-copied Home Repo would mix versions silently.
@@ -461,10 +551,10 @@
 - R130: add-on setup and repair end with their changes committed. Reason: `/pull-work` needs a clean tree to rerun the Gate after the hand-off.
 - R131: the add-on is named `stryker-node-esm`. Reason: `/addon-author` names folders `<tool>-<id>`; the stack ID is fixed by the session.
 - R131: only `.mjs` files imported directly by a `tests/unit/` suite are mutated. Reason: the session gates "unit-covered" files and parks legacy unit backfill; mutating uncovered files would force that backfill.
-- R131: pilot module `.github/tools/workflow-check/src/glossary-model.mjs`. Reason: 62 lines, 5 exports, no file or process I/O, used by three `workflow-check` rules that every stage runs.
+- R131: pilot module `core/tools/workflow-check/src/glossary-model.mjs`. Reason: 62 lines, 5 exports, no file or process I/O, used by three `workflow-check` rules that every stage runs.
 - R131: code style and test harness are `not applicable` for `node-esm`. Reason: `node:test` needs no setup and the session adds only a mutation add-on.
 - R131/R44: `agents-md` still proposes `node-javascript` for a lone `package.json`, so `Personal.Workflow`'s `Stack: node-esm` is written directly and kept by R44's agreement rule. Reason: R44 is not amended by this session.
-- R132: excluded names apply at any depth of the install set, but the existing `.github/tools/*/tests/` folders keep installing. Reason: the session excludes the source's own `tests/`; the tool test folders ship today and hold no package imports.
+- R132: excluded names apply at any depth of the install set, and so does `tests/`: `core/tools/*/tests/` is not installed. Reason: the Update Script already skips every `tests/` folder, and the locked suites check it.
 - R132: a package import rejects the whole run instead of skipping the file. Reason: matches `invalid-agent`'s validate-before-write rule; a skipped file would break the add-on silently.
 - R132: excluded files are skipped without a notice. Reason: they are dev-only by design, and a notice would print on every run.
 - R46: the database Phase completes before the consuming API Phase starts. Reason: needs-first ordering was the Session's root-cause fix.
