@@ -86,6 +86,8 @@ Harness arguments pass through (`<home>\launch claude --resume`). The Launch Scr
 
 `launch copilot` does not use these preferences.
 
+Start work on `Personal.Workflow` itself with the Launch Script too. Its workflow source is in `core/`, where no Harness looks for skills, agents, or hooks. A Harness opened there without the Launch Script loads no workflow skill, agent, or hook. It does not deny edits to locked tests, but the Gate still catches them.
+
 Optional per-machine short command `wf` (add to your PowerShell profile):
 
 ```powershell

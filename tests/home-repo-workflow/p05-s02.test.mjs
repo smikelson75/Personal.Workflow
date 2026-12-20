@@ -56,7 +56,7 @@ test('[R44-09] agents-md skill stops in the Home Repo, resolves competing files,
   matches(text, /`docs`|type docs|docs\(|docs:/, 'commit type docs');
 });
 
-test('[R42-07] agents-md skill has Question rules then exactly the pull-work Core paths line, and its .github paths exist', () => {
+test('[R42-07] agents-md skill has Question rules then exactly the pull-work Core paths line, and its .github paths exist in core/', () => {
   const text = read(SKILL);
   const lines = text.split(/\r?\n/);
   const core = lines.map((l, i) => [l, i]).filter(([l]) => l.startsWith('Core paths:'));
@@ -68,6 +68,7 @@ test('[R42-07] agents-md skill has Question rules then exactly the pull-work Cor
   assert.equal(line, ref[0], `${SKILL}: Core paths line differs from the one in ${PULL_WORK}`);
   const paths = new Set(text.match(/\.github\/[A-Za-z0-9_.\/-]*[A-Za-z0-9_\/-]/g) ?? []);
   for (const p of paths) {
-    assert.ok(existsSync(join(repoRoot, p)), `${SKILL}: names ${p}, which does not exist`);
+    const source = p.replace(/^\.github\//, 'core/');
+    assert.ok(existsSync(join(repoRoot, source)), `${SKILL}: names ${p}, but its source ${source} does not exist`);
   }
 });
