@@ -26,13 +26,13 @@ This repository consolidates skills, agents, hooks, and tooling into a single re
 
 ## Home Repo (Recommended)
 
-One **Home Repo** per machine holds the Workflow Core, every Language Add-on, and your Project Pointers. The **Launch Script** starts Claude Code or Copilot CLI in any Project Repo with the Workflow Core, the locked-tests guard, and only that repository's Language Add-on. Nothing is copied into Project Repos.
+One **Home Repo** per machine holds the Workflow Core, every Language Add-on, and your Project Pointers. The **Launch Script** starts Claude Code or Copilot CLI in any Project Repo with the Workflow Core, the locked-tests guard, and only that repository's Language Add-on. Claude Code sessions also get the shipped Claude Code preferences. Nothing is copied into Project Repos.
 
 ### Set up the Home Repo
 
 1. Create a git repository for it (for example `C:\work-home`) with `git init`.
 2. Commit an `AGENTS.md` that holds only your Project Pointers (one line per Project Repo: its path and its role, `co-changed`, `read-only reference`, or `peer-impact`), and a one-line `CLAUDE.md` containing `@AGENTS.md`.
-3. Run the Update Script against it (below). It copies Workflow Core and Language Add-ons into the Home Repo, hides them from git (`.git/info/exclude`), changes no committed file, and needs no network.
+3. Run the Update Script against it (below). It copies Workflow Core, Language Add-ons, and the shipped Claude Code preferences into the Home Repo, hides them from git (`.git/info/exclude`), changes no committed file, and needs no network.
 
 ### Run the Update Script
 
@@ -78,6 +78,14 @@ cd C:\Projects\MyApp
 
 Harness arguments pass through (`<home>\launch claude --resume`). The Launch Script reads the `Stack:` line of the Project Repo's `AGENTS.md`: a `Stack:` line in `AGENTS.md` selects the Language Add-on (`csharp`, `node-javascript`, `node-typescript`, `node-esm`, or one you add). Run `/agents-md` to write it, and `/addon-author` in a `Personal.Workflow` clone to add a stack.
 
+`launch claude` applies the shipped Claude Code preferences (denied tools, skill overrides, and switched-off features) to the whole session, in every folder. Your own and the Project Repo's Claude Code settings still add to them, but the shipped value wins for the same entry.
+
+- **Change them:** edit `core/claude-settings.json` in the `Personal.Workflow` source, then run the Update Script again. It never touches the Home Repo's own `.claude/settings.json`.
+- **`launch failed: settings-argument`:** `launch claude` refuses `--settings`, because Claude Code applies only the last one and would drop the shipped preferences. For a session with other settings, use the direct command below.
+- **`launch failed: settings-invalid`:** the installed `.workflow-core/claude-settings.json` is missing or was changed. Run the Update Script again to repair it.
+
+`launch copilot` does not use these preferences.
+
 Optional per-machine short command `wf` (add to your PowerShell profile):
 
 ```powershell
@@ -90,7 +98,7 @@ Optional per-machine short command `wf` (add to your PowerShell profile):
 
 To continue a local Claude Code session from `claude.ai/code` or the Claude mobile app with the Home Repo workflow loaded:
 
-- **Start with Remote Control enabled:** `<home>\launch claude --remote-control` (or `--rc`, optionally followed by a session name such as `"Incubate workflow"`). Because extra arguments pass through after `--add-dir` and `--plugin-dir`, Workflow Core, Language Add-ons, and the locked-tests guard load as usual.
+- **Start with Remote Control enabled:** `<home>\launch claude --remote-control` (or `--rc`, optionally followed by a session name such as `"Incubate workflow"`). Because extra arguments pass through after `--add-dir`, `--plugin-dir`, and `--settings`, Workflow Core, Language Add-ons, the locked-tests guard, and the shipped preferences load as usual.
 - **Turn it on mid-session:** run `/remote-control` (or `/rc`) inside a running Claude Code session.
 - **Auto-connect every interactive session:** run `/config` inside Claude Code and turn on **Enable Remote Control for all sessions**.
 - **Server mode (`claude remote-control`) is not supported via the Launch Script:** Claude Code rejects `--add-dir` and `--plugin-dir` with the `remote-control` subcommand; use interactive `--remote-control` or `/remote-control` instead.
@@ -102,15 +110,18 @@ These start the same session as the Launch Script, minus its printed lines, warn
 ```powershell
 $wfHome = "<home>"
 $guard  = "$wfHome/.workflow-core/hooks/scripts/guard-locked-tests.mjs"
-$settings = Join-Path $env:TEMP 'wf-guard-settings.json'
-@{ hooks = @{ PreToolUse = @(@{ hooks = @(@{ type = 'command'; command = "node `"$guard`""; timeout = 10 }) }) } } |
-  ConvertTo-Json -Depth 8 | Set-Content $settings
+$hooks  = @{ PreToolUse = @(@{ hooks = @(@{ type = 'command'; command = "node `"$guard`""; timeout = 10 }) }) }
+$prefs  = Get-Content -Raw "$wfHome/.workflow-core/claude-settings.json" | ConvertFrom-Json
+$prefs | Add-Member -NotePropertyName hooks -NotePropertyValue $hooks
+$settings = Join-Path $env:TEMP 'wf-claude-settings.json'
+$prefs | ConvertTo-Json -Depth 8 | Set-Content $settings
 
 claude --add-dir $wfHome --settings $settings
 copilot --add-dir $wfHome
 ```
 
-- Claude Code started without `--settings` carrying the guard hook is unguarded: it does not deny edits to locked tests. The Gate still catches them.
+- The settings file holds both the guard hook and the shipped preferences, because a second `--settings` replaces the first. For a session with other settings, change that file before you start Claude Code.
+- Claude Code started without this `--settings` file has neither the guard nor the shipped preferences: it does not deny edits to locked tests, and it offers the denied tools. The Gate still catches the edits.
 - Copilot CLI needs a trusted folder: it runs the guard only there, so trust the folder when asked.
 - Both Harnesses see `WORKFLOW_HOME` only when the Launch Script sets it. For the direct commands, set `$env:WORKFLOW_HOME = $wfHome` first.
 

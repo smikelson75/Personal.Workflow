@@ -46,6 +46,9 @@ const ADDONS = {
   'node-typescript': ['eslint-typescript', 'stryker-typescript', 'vitest-typescript'],
 };
 
+const SETTINGS = '{"permissions":{"deny":["PowerShell"]}}\n';
+const SETTINGS_SHA = createHash('sha256').update(SETTINGS).digest('hex');
+
 // A Home Repo fixture holding the launcher, a complete manifest, add-ons, and the guard.
 function homeFixture() {
   const home = tmp('p03s05-home-');
@@ -67,10 +70,11 @@ function homeFixture() {
     (mkdirSync(join(home, '.workflow-core', 'hooks', 'scripts'), { recursive: true }),
     join(home, '.workflow-core', 'hooks', 'scripts', 'guard-locked-tests.mjs')),
   );
+  put(join(home, '.workflow-core', 'claude-settings.json'), SETTINGS);
   commitAll(home, 'home');
   put(
     join(home, '.git', 'personal-workflow', 'manifest.json'),
-    '{"version":"3f9a2c1","status":"complete","files":[]}',
+    JSON.stringify({ version: '3f9a2c1', status: 'complete', files: [], claudeSettings: SETTINGS_SHA }),
   );
   return home;
 }

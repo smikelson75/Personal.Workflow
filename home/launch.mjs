@@ -1,4 +1,5 @@
 import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
@@ -20,7 +21,7 @@ function manifestPath() {
   return join(resolve(home, gitPath), 'manifest.json');
 }
 
-// Returns { version } when the last Update Script run completed, otherwise prints the failure and returns null.
+// Returns { version, claudeSettings } when the last Update Script run completed, otherwise prints the failure and returns null.
 function checkInstall() {
   let manifest = null;
   try {
@@ -37,7 +38,39 @@ function checkInstall() {
     fail('update-incomplete', 'rerun scripts/update-home.mjs');
     return null;
   }
-  return { version: manifest.version };
+  return { version: manifest.version, claudeSettings: manifest.claudeSettings };
+}
+
+const SETTINGS_FILE = join('.workflow-core', 'claude-settings.json');
+
+// True when a --settings argument appears before the first "--" and would replace the shipped preferences.
+function hasSettingsArgument(args) {
+  const end = args.indexOf('--');
+  const scope = end === -1 ? args : args.slice(0, end);
+  return scope.some((a) => a === '--settings' || a.startsWith('--settings='));
+}
+
+// Prints the first claude-only failure and returns false, or returns true when the installed preferences match the manifest.
+function checkClaudeSettings(claudeSettings, userArgs) {
+  if (hasSettingsArgument(userArgs)) {
+    fail(
+      'settings-argument',
+      '--settings would replace the shipped preferences; use the direct command in README.md',
+    );
+    return false;
+  }
+  const path = join(home, SETTINGS_FILE);
+  let digest = null;
+  try {
+    digest = createHash('sha256').update(readFileSync(path)).digest('hex');
+  } catch {
+    digest = null;
+  }
+  if (typeof claudeSettings !== 'string' || digest === null || digest !== claudeSettings) {
+    fail('settings-invalid', `${path}; rerun the Update Script`);
+    return false;
+  }
+  return true;
 }
 
 function resolveCommand(name) {
@@ -214,8 +247,11 @@ if (mode === undefined) {
   const install = checkInstall();
   if (install) {
     const file = resolveCommand(harness);
+    const userArgs = process.argv.slice(3);
     if (file === null) fail('harness-not-installed', harness);
-    else {
+    else if (harness === 'claude' && !checkClaudeSettings(install.claudeSettings, userArgs)) {
+      // checkClaudeSettings has printed the failure line.
+    } else {
       const loaded = announce(harness, install.version);
       let plugin = null;
       try {
@@ -224,7 +260,9 @@ if (mode === undefined) {
         if (pluginDir) removePlugin(pluginDir);
         fail('launch-failed', error.message);
       }
-      if (plugin) startHarness(file, ['--add-dir', home, '--plugin-dir', plugin, ...process.argv.slice(3)], plugin);
+      const settingsArgs = harness === 'claude' ? ['--settings', join(home, SETTINGS_FILE)] : [];
+      if (plugin)
+        startHarness(file, ['--add-dir', home, '--plugin-dir', plugin, ...settingsArgs, ...userArgs], plugin);
     }
   }
 } else {

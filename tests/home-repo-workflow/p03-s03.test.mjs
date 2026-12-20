@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   copyFileSync,
   existsSync,
@@ -44,6 +45,9 @@ function put(root, rel, text) {
   writeFileSync(target, text);
 }
 
+const SETTINGS = '{"permissions":{"deny":["PowerShell"]}}\n';
+const SETTINGS_SHA = createHash('sha256').update(SETTINGS).digest('hex');
+
 function makeHome() {
   const repo = tempRepo();
   const dir = realpathSync.native(repo.dir);
@@ -51,7 +55,7 @@ function makeHome() {
     const from = join(repoRoot, 'home', f);
     if (existsSync(from)) copyFileSync(from, join(dir, f));
   }
-  put(dir, '.git/personal-workflow/manifest.json', JSON.stringify({ version: VERSION, status: 'complete', files: [] }));
+  put(dir, '.git/personal-workflow/manifest.json', JSON.stringify({ version: VERSION, status: 'complete', files: [], claudeSettings: SETTINGS_SHA }));
   for (const [id, skills] of Object.entries(ADDONS)) {
     for (const skill of skills) {
       const link = skill.startsWith('stryker-') ? '\nSee [protocol](../mutation-testing/protocol.md)\n' : '\n';
@@ -59,6 +63,7 @@ function makeHome() {
     }
   }
   put(dir, '.workflow-core/language-addons/mutation-testing/protocol.md', '# protocol\n');
+  put(dir, '.workflow-core/claude-settings.json', SETTINGS);
   const guard = join(repoRoot, '.github/hooks/scripts/guard-locked-tests.mjs');
   if (existsSync(guard)) {
     mkdirSync(join(dir, '.workflow-core/hooks/scripts'), { recursive: true });

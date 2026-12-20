@@ -48,7 +48,7 @@ function put(root, rel, text) {
 
 function makeSource() {
   const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'wfsrc-')));
-  for (const folder of ['.github', 'language-addons', 'home', 'scripts']) {
+  for (const folder of ['.github', 'core', 'language-addons', 'home', 'scripts']) {
     cpSync(join(repoRoot, folder), join(dir, folder), {
       recursive: true,
       filter: (src) => {

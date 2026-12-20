@@ -38,7 +38,7 @@ function git(cwd, ...args) {
 // Temp source: copy of the real source folders (no tests, no .git), committed.
 function makeSource() {
   const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'wfsrc-')));
-  for (const folder of ['.github', 'language-addons', 'home', 'scripts']) {
+  for (const folder of ['.github', 'core', 'language-addons', 'home', 'scripts']) {
     cpSync(join(repoRoot, folder), join(dir, folder), {
       recursive: true,
       filter: (src) => {

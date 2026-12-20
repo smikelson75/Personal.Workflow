@@ -9,6 +9,8 @@ const SKIPPED_DIRS = new Set(['tests', 'node_modules', '.git', 'reports', '.stry
 const SKIPPED_FILES = new Set(['package.json', 'package-lock.json', 'mutation.workflow.json', 'stryker-config.json']);
 const USAGE = 'usage: node scripts/update-home.mjs <home-repo-path>';
 const REQUIRED_SOURCE = ['.github/skills', '.github/agents', '.github/hooks', '.github/tools', 'language-addons'];
+const SETTINGS_SOURCE = 'core/claude-settings.json';
+const SETTINGS_HOME = '.workflow-core/claude-settings.json';
 const PROJECT_STACK_LINE = /^\s*(?:[-*]\s+)?Stack:/m;
 const CASE_INSENSITIVE = process.platform === 'win32';
 
@@ -174,6 +176,7 @@ function planInstall() {
   if (existsSync(join(sourceRoot, '.github/user-interaction.md'))) {
     plan.set('.workflow-core/user-interaction.md', '.github/user-interaction.md');
   }
+  if (existsSync(join(sourceRoot, SETTINGS_SOURCE))) plan.set(SETTINGS_HOME, SETTINGS_SOURCE);
   mapTree('language-addons', '.workflow-core/language-addons');
   mapTree('home', '');
 
@@ -189,6 +192,12 @@ function agentName(sourcePath) {
 // get the Claude form; every other path is the source file as it is.
 function contentFor(homePath, sourcePath) {
   const raw = readFileSync(join(sourceRoot, sourcePath));
+  if (homePath === SETTINGS_HOME) {
+    // Installed preferences are the source settings without the hooks key; the hooks stay in the source only.
+    const prefs = JSON.parse(raw.toString('utf8'));
+    delete prefs.hooks;
+    return { content: Buffer.from(JSON.stringify(prefs, null, 2) + '\n', 'utf8'), notices: [] };
+  }
   if (homePath.startsWith('.claude/agents/') && sourcePath.startsWith('.github/agents/')) {
     const rendered = renderClaudeForm(raw.toString('utf8'), agentName(sourcePath));
     return { content: Buffer.from(rendered.text, 'utf8'), notices: rendered.notices };
@@ -414,6 +423,19 @@ function findThirdPartyImport(sourceText) {
   return null;
 }
 
+// True when the shipped settings file is a JSON object whose permissions.deny is a non-empty list of strings.
+function isValidSettings(text) {
+  let settings;
+  try {
+    settings = JSON.parse(text);
+  } catch {
+    return false;
+  }
+  if (settings === null || typeof settings !== 'object' || Array.isArray(settings)) return false;
+  const deny = settings.permissions?.deny;
+  return Array.isArray(deny) && deny.length > 0 && deny.every((rule) => typeof rule === 'string');
+}
+
 // Validation step: returns null when the Home Repo target is safe, else { category, detail }.
 // Runs before any write. Order matters: the first failing check wins.
 function checkHome(arg) {
@@ -453,6 +475,10 @@ function checkHome(arg) {
     if (validateAgent(readFileSync(join(sourceRoot, rel), 'utf8')) !== null) {
       return { category: 'invalid-agent', detail: rel };
     }
+  }
+
+  if (existsSync(join(sourceRoot, SETTINGS_SOURCE)) && !isValidSettings(readFileSync(join(sourceRoot, SETTINGS_SOURCE), 'utf8'))) {
+    return { category: 'invalid-settings', detail: SETTINGS_SOURCE };
   }
 
   const plan = planInstall();
@@ -538,7 +564,11 @@ function main() {
     return;
   }
 
-  writeFileSync(manifestPath, JSON.stringify({ version, status: 'complete', files: [...plan.keys()] }, null, 2) + '\n');
+  const completed = { version, status: 'complete', files: [...plan.keys()] };
+  if (plan.has(SETTINGS_HOME)) {
+    completed.claudeSettings = createHash('sha256').update(contentFor(SETTINGS_HOME, plan.get(SETTINGS_HOME)).content).digest('hex');
+  }
+  writeFileSync(manifestPath, JSON.stringify(completed, null, 2) + '\n');
   writeExcludeBlock(home, [...plan.keys()]);
 
   console.log(`Home Repo: ${home}`);

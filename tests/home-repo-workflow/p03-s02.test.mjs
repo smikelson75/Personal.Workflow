@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   copyFileSync,
   existsSync,
@@ -17,7 +18,9 @@ import { repoRoot } from '../../.github/tools/workflow-core/support/harness.mjs'
 
 const WIN = process.platform === 'win32';
 const USAGE = 'usage: launch claude|copilot [args...] | version';
-const MANIFEST = '{"version":"3f9a2c1","status":"complete","files":[]}';
+const SETTINGS = '{"permissions":{"deny":["PowerShell"]}}\n';
+const SETTINGS_SHA = createHash('sha256').update(SETTINGS).digest('hex');
+const MANIFEST = `{"version":"3f9a2c1","status":"complete","files":[],"claudeSettings":"${SETTINGS_SHA}"}`;
 const INCOMPLETE = '{"version":"3f9a2c1","status":"incomplete","files":[]}';
 
 const ADDONS = {
@@ -73,6 +76,7 @@ function makeHome(manifest) {
     }
   }
   put(home, '.workflow-core/language-addons/mutation-testing/protocol.md', '# protocol\n');
+  put(home, '.workflow-core/claude-settings.json', SETTINGS);
   copyFileSync(
     join(repoRoot, '.github/hooks/scripts/guard-locked-tests.mjs'),
     (mkdirSync(join(home, '.workflow-core/hooks/scripts'), { recursive: true }),

@@ -28,6 +28,7 @@ const BASE_SOURCE = {
   '.github/tools/t/run.mjs': 'export const run = 1;\n',
   '.github/user-interaction.md': '# user interaction\n',
   'language-addons/node-esm/stryker-node-esm/SKILL.md': '# stryker-node-esm\n',
+  'core/claude-settings.json': '{"permissions":{"deny":["PowerShell"]}}\n',
   'home/launch.mjs': readFileSync(join(repoRoot, 'home', 'launch.mjs'), 'utf8'),
 };
 
@@ -106,8 +107,8 @@ test('[R132-01] skips dev-setup files and folders at any depth while installing 
     const res = runUpdate(src, home);
     assert.equal(res.status, 0, `${res.stdout}${res.stderr}`);
 
-    // Exactly 8 runtime files installed (7 BASE_SOURCE files, with mutation-reviewer in both agent folders)
-    assert.equal(res.lines[2], 'Files: 8 installed, 0 replaced, 0 removed');
+    // Exactly 9 runtime files installed (8 BASE_SOURCE files, with mutation-reviewer in both agent folders)
+    assert.equal(res.lines[2], 'Files: 9 installed, 0 replaced, 0 removed');
 
     const forbiddenInHome = [
       'package.json',

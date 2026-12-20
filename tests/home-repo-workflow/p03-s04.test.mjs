@@ -53,6 +53,9 @@ function put(root, rel, text) {
   writeFileSync(target, text);
 }
 
+const SETTINGS = '{"permissions":{"deny":["PowerShell"]}}\n';
+const SETTINGS_SHA = createHash('sha256').update(SETTINGS).digest('hex');
+
 function makeHome() {
   const repo = tempRepo();
   const dir = realpathSync.native(repo.dir);
@@ -60,7 +63,7 @@ function makeHome() {
     const src = join(repoRoot, 'home', f);
     if (existsSync(src)) copyFileSync(src, join(dir, f));
   }
-  put(dir, '.git/personal-workflow/manifest.json', '{"version":"3f9a2c1","status":"complete","files":[]}');
+  put(dir, '.git/personal-workflow/manifest.json', JSON.stringify({ version: '3f9a2c1', status: 'complete', files: [], claudeSettings: SETTINGS_SHA }));
   for (const [id, skills] of Object.entries(ADDONS)) {
     for (const skill of skills) {
       const link = skill.startsWith('stryker-') ? '\nSee [protocol](../mutation-testing/protocol.md)\n' : '\n\n';
@@ -69,6 +72,7 @@ function makeHome() {
   }
   put(dir, '.workflow-core/language-addons/csharp/dotnet-editorconfig/references/BASELINE.md', '# baseline for csharp\n');
   put(dir, '.workflow-core/language-addons/mutation-testing/protocol.md', '# mutation protocol\n');
+  put(dir, '.workflow-core/claude-settings.json', SETTINGS);
   mkdirSync(join(dir, '.workflow-core/hooks/scripts'), { recursive: true });
   copyFileSync(join(repoRoot, '.github/hooks/scripts/guard-locked-tests.mjs'), join(dir, '.workflow-core/hooks/scripts/guard-locked-tests.mjs'));
   return { repo, dir };
@@ -187,7 +191,7 @@ test('[R38-14] launch claude hands the Harness --add-dir, a temp --plugin-dir, a
   const env = setup('csharp');
   try {
     const { record } = launch(env, 'claude', ['--continue']);
-    assertSession(env, record, ['--continue']);
+    assertSession(env, record, ['--settings', join(env.home.dir, '.workflow-core', 'claude-settings.json'), '--continue']);
   } finally {
     env.cleanup();
   }
