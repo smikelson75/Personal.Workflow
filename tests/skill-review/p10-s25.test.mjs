@@ -4,9 +4,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import test from 'node:test';
-import { repoRoot } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot } from '../../core/tools/workflow-core/support/harness.mjs';
 
-const CLI = join(repoRoot, '.github', 'tools', 'skill-review', 'bin', 'skill-review.mjs');
+const CLI = join(repoRoot, 'core', 'tools', 'skill-review', 'bin', 'skill-review.mjs');
 const NOW = '2026-11-30T14:05:00Z';
 const ASSISTANT_TEXT = 'I will rewrite the file now';
 // `<N>`: a sentence in the Conversation Log; `<R>`: 8 consecutive words of it.

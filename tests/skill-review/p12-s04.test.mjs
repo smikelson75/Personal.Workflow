@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 
-const CLI = resolve(import.meta.dirname, '..', '..', '.github', 'tools', 'skill-review', 'bin', 'skill-review.mjs');
+const CLI = resolve(import.meta.dirname, '..', '..', 'core', 'tools', 'skill-review', 'bin', 'skill-review.mjs');
 const NOW = '2026-11-30T12:00:00Z';
 const SECRET = 'sk-test-9f8e7d6c5b4a';
 

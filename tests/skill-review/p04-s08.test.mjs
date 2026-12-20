@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { repoRoot } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot } from '../../core/tools/workflow-core/support/harness.mjs';
 
-const TOOL_DIR = join(repoRoot, '.github', 'tools', 'skill-review');
+const TOOL_DIR = join(repoRoot, 'core', 'tools', 'skill-review');
 
 function listFiles(dir) {
   const out = [];

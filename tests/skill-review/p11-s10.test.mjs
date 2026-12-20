@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 const REPO = resolve(import.meta.dirname, '..', '..');
 const read = (rel) => readFileSync(join(REPO, rel), 'utf8').replace(/\r\n/g, '\n');
 
-const SKILL = '.github/skills/skill-review/SKILL.md';
+const SKILL = 'core/skills/skill-review/SKILL.md';
 
 const FRONTMATTER = /^---\n([\s\S]*?)\n---\n/;
 const SETUP_COMMANDS = ['setup-input', 'setup-draft', 'setup-approve'];

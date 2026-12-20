@@ -6,9 +6,9 @@ import { join, relative, resolve } from 'node:path';
 const REPO = resolve(import.meta.dirname, '..', '..');
 const read = (rel) => readFileSync(join(REPO, rel), 'utf8').replace(/\r\n/g, '\n');
 
-const SKILL = '.github/skills/fix-cause/SKILL.md';
-const OLD_SKILL = '.github/skills/apply-observation/SKILL.md';
-const PULL_WORK = '.github/skills/pull-work/SKILL.md';
+const SKILL = 'core/skills/fix-cause/SKILL.md';
+const OLD_SKILL = 'core/skills/apply-observation/SKILL.md';
+const PULL_WORK = 'core/skills/pull-work/SKILL.md';
 const RUN = 'node "$WORKFLOW_HOME/.workflow-core/tools/skill-review/bin/skill-review.mjs"';
 
 const FRONTMATTER = /^---\n([\s\S]*?)\n---\n/;
@@ -101,15 +101,13 @@ function filesUnder(dir) {
 
 test('[R68-16] fix-cause replaces apply-observation and no file under .github names it', () => {
   assert.equal(existsSync(join(REPO, OLD_SKILL)), false, `${OLD_SKILL} must not exist`);
-  const docs = ['.github', 'core'].flatMap((d) => [`${d}/agents/README.md`, `${d}/skills/skill-review/README.md`]);
-  const naming = [join(REPO, '.github'), join(REPO, 'core')]
-    .filter((dir) => existsSync(dir))
-    .flatMap((dir) => filesUnder(dir))
+  const docs = ['core/agents/README.md', 'core/skills/skill-review/README.md'];
+  const naming = filesUnder(join(REPO, 'core'))
     .map((path) => relative(REPO, path).replaceAll('\\', '/'))
     .filter((rel) => !docs.includes(rel))
     .filter((rel) => readFileSync(join(REPO, rel), 'utf8').includes('apply-observation'))
     .sort();
-  assert.deepEqual(naming, [], `files under .github/ still hold apply-observation: ${naming.join(', ')}`);
+  assert.deepEqual(naming, [], `files under core/ still hold apply-observation: ${naming.join(', ')}`);
 
   const frontmatter = FRONTMATTER.exec(readSkill())?.[1] ?? '';
   assert.match(frontmatter, /^name: fix-cause[ \t]*$/m, `${SKILL} frontmatter does not hold: name: fix-cause`);

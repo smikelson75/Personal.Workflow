@@ -4,9 +4,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
-import { repoRoot } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot } from '../../core/tools/workflow-core/support/harness.mjs';
 
-const CLI = join(repoRoot, '.github', 'tools', 'skill-review', 'bin', 'skill-review.mjs');
+const CLI = join(repoRoot, 'core', 'tools', 'skill-review', 'bin', 'skill-review.mjs');
 const NOW = '2026-11-30T12:00:00.000Z';
 const FIXED_AT = '2026-11-29T09:00:00.000Z';
 const NOT_HERE = 'fix-cause failed: not-personal-workflow: run it in Personal.Workflow';

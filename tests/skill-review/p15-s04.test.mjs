@@ -4,9 +4,9 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-import { repoRoot } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot } from '../../core/tools/workflow-core/support/harness.mjs';
 
-const CLI = join(repoRoot, '.github', 'tools', 'skill-review', 'bin', 'skill-review.mjs');
+const CLI = join(repoRoot, 'core', 'tools', 'skill-review', 'bin', 'skill-review.mjs');
 const NOW = '2026-11-29T12:00:00Z';
 const WRITER_START = '2026-11-10T09:00:00Z';
 const V1_DATE = '2026-11-12T09:00:00Z';
@@ -335,7 +335,7 @@ test('[R112-17] a plan folder Handoff read 3 times in one use is named by its fo
 });
 
 test('[R112-18] the reviewer agent names handoff-rereads.md and restated or re-verified', () => {
-  const text = readFileSync(join(repoRoot, '.github', 'agents', 'skill-reviewer.agent.md'), 'utf8');
+  const text = readFileSync(join(repoRoot, 'core', 'agents', 'skill-reviewer.agent.md'), 'utf8');
   assert.ok(text.includes('handoff-rereads.md'), 'names handoff-rereads.md');
   assert.ok(text.includes('restated or re-verified'), 'names restated or re-verified');
 });

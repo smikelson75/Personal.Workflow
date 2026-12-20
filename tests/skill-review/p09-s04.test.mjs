@@ -4,9 +4,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { repoRoot } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot } from '../../core/tools/workflow-core/support/harness.mjs';
 
-const CLI = join(repoRoot, '.github', 'tools', 'skill-review', 'bin', 'skill-review.mjs');
+const CLI = join(repoRoot, 'core', 'tools', 'skill-review', 'bin', 'skill-review.mjs');
 const HOME_REQUIRED = 'skill-review failed: home-layout-required: start the Harness with the Launch Script';
 
 // every quote used below is present in this log at its time

@@ -10,8 +10,8 @@ const read = (rel) => {
   return readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
 };
 
-const AGENT = '.github/agents/skill-reviewer.agent.md';
-const PLANNER = '.github/agents/planner.agent.md';
+const AGENT = 'core/agents/skill-reviewer.agent.md';
+const PLANNER = 'core/agents/planner.agent.md';
 
 function frontmatter(text) {
   const m = /^---\n([\s\S]*?)\n---\n/.exec(text);

@@ -4,10 +4,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-import { repoRoot } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot } from '../../core/tools/workflow-core/support/harness.mjs';
 
-const CLI = join(repoRoot, '.github', 'tools', 'skill-review', 'bin', 'skill-review.mjs');
-const AGENT = join(repoRoot, '.github', 'agents', 'skill-reviewer.agent.md');
+const CLI = join(repoRoot, 'core', 'tools', 'skill-review', 'bin', 'skill-review.mjs');
+const AGENT = join(repoRoot, 'core', 'agents', 'skill-reviewer.agent.md');
 const NOW = '2026-11-29T12:00:00Z';
 const START = '2026-11-26T10:00:00Z';
 const RULE = 'In `autopilot` mode, not stopping to ask the Developer is not a rule break by itself.';

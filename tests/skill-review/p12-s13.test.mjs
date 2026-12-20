@@ -4,10 +4,10 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-import { read, repoRoot } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { read, repoRoot } from '../../core/tools/workflow-core/support/harness.mjs';
 
-const CLI = join(repoRoot, '.github', 'tools', 'skill-review', 'bin', 'skill-review.mjs');
-const SKILL = '.github/skills/skill-review/SKILL.md';
+const CLI = join(repoRoot, 'core', 'tools', 'skill-review', 'bin', 'skill-review.mjs');
+const SKILL = 'core/skills/skill-review/SKILL.md';
 const NOW = '2026-11-30T15:00:00Z';
 const DOCUMENT = 'docs/research/incubate-session-review.md';
 

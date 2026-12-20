@@ -10,7 +10,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const needle = ['review', 'incubate'].join('-');
 
 // The two docs that the tracked-doc refresh keeps current, not this suite.
-const DOCS = ['.github', 'core'].flatMap((d) => [`${d}/agents/README.md`, `${d}/skills/skill-review/README.md`]);
+const DOCS = ['core/agents/README.md', 'core/skills/skill-review/README.md'];
 
 function walk(dir, out) {
   if (!existsSync(dir)) return out;
@@ -32,7 +32,7 @@ test('[R67-03] the review-incubate prompt file does not exist', () => {
 
 test('[R67-04] no Workflow Core file names the removed prompt', () => {
   const files = [];
-  for (const d of ['.github', 'core', 'home', 'scripts', 'language-addons']) walk(join(root, d), files);
+  for (const d of ['core', 'home', 'scripts', 'language-addons']) walk(join(root, d), files);
   const hits = files
     .map((f) => f.slice(root.length + 1).replaceAll('\\', '/'))
     .filter((f) => !DOCS.includes(f))

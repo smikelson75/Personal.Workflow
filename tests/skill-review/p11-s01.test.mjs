@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 
-const CLI = resolve(import.meta.dirname, '..', '..', '.github', 'tools', 'skill-review', 'bin', 'skill-review.mjs');
+const CLI = resolve(import.meta.dirname, '..', '..', 'core', 'tools', 'skill-review', 'bin', 'skill-review.mjs');
 const HAND_REVIEWS = 'docs/research/incubate-session-review.md';
 const HOME_LAYOUT = 'skill-review failed: home-layout-required: start the Harness with the Launch Script';
 const NOW = '2026-11-29T12:00:00Z';

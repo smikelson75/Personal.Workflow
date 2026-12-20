@@ -23,7 +23,7 @@ function section(text, heading) {
   return lines.slice(start + 1, end).join('\n');
 }
 
-const SKILL = '.github/skills/pull-work/SKILL.md';
+const SKILL = 'core/skills/pull-work/SKILL.md';
 const SUGGESTION = "Next: run /skill-review to review this Phase's Conversations.";
 
 test('[R66-01] the Brief section has the review suggestion as its own line', () => {

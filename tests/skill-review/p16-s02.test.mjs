@@ -1,22 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { repoRoot, tempRepo } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot, tempRepo } from '../../core/tools/workflow-core/support/harness.mjs';
 
-const TOOL = join(repoRoot, '.github/skills/pull-work/scripts/tracked-docs.mjs');
+const TOOL = join(repoRoot, 'core/skills/pull-work/scripts/tracked-docs.mjs');
 const SLUG = 'skill-review';
 
-// The Workflow Core docs live under core/ once core/skills/skill-review/ exists, and under .github/ before.
-function docPaths(root) {
-  const moved = existsSync(join(root, 'core/skills/skill-review'));
-  return {
-    readme: 'README.md',
-    agents: moved ? 'core/agents/README.md' : '.github/agents/README.md',
-    review: moved ? 'core/skills/skill-review/README.md' : '.github/skills/skill-review/README.md',
-  };
-}
+const DOCS = {
+  readme: 'README.md',
+  agents: 'core/agents/README.md',
+  review: 'core/skills/skill-review/README.md',
+};
 
 function tool(root, ...args) {
   const res = spawnSync(process.execPath, [TOOL, ...args], { cwd: root, encoding: 'utf8' });
@@ -35,7 +30,7 @@ function slugsByPath(stdout) {
 
 // The one doc check: returns the paths of the three docs that fail, and the find map.
 function docCheck(root) {
-  const docs = Object.values(docPaths(root));
+  const docs = Object.values(DOCS);
   const found = tool(root, 'find', SLUG);
   assert.equal(found.status, 0, found.stderr);
   const map = slugsByPath(found.stdout);
@@ -56,7 +51,7 @@ function stubSpecs(repo) {
 
 test('[R144-01] the three docs are tracked under skill-review and check names none of them', () => {
   const { failing, map } = docCheck(repoRoot);
-  const p = docPaths(repoRoot);
+  const p = DOCS;
   assert.deepEqual(failing, [], `docs failing the doc check: ${failing.join(', ')}`);
   for (const s of ['workflow-core', 'home-repo-workflow', SLUG]) {
     assert.ok((map.get(p.readme) ?? []).includes(s), `${p.readme} lists ${s}`);
@@ -70,7 +65,7 @@ test('[R144-01] the three docs are tracked under skill-review and check names no
 function fixture(reviewBody) {
   const repo = tempRepo();
   stubSpecs(repo);
-  const p = docPaths(repo.dir);
+  const p = DOCS;
   repo.write(p.readme, '# Title\n\n<!-- tracked-doc: workflow-core, home-repo-workflow, skill-review -->\n');
   repo.write(p.agents, '# Agents\n\n<!-- tracked-doc: workflow-core, skill-review -->\n');
   repo.write(p.review, reviewBody);

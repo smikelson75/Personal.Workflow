@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const REPO = resolve(import.meta.dirname, '..', '..');
-const NAME = '.github/skills/fix-cause/SKILL.md';
+const NAME = 'core/skills/fix-cause/SKILL.md';
 const SKILL = join(REPO, NAME);
 
 const FRONTMATTER = /^---\n([\s\S]*?)\n---\n/;

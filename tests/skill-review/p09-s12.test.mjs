@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const REPO = resolve(import.meta.dirname, '..', '..');
-const AGENT = '.github/agents/skill-reviewer.agent.md';
+const AGENT = 'core/agents/skill-reviewer.agent.md';
 
 const HEALTH_KINDS = ['rule adherence', 'Developer contribution', 'growth without payoff', 'token cost'];
 const MISS_LABELS = ['capture miss', 'decomposition miss', 'translation miss', 'requirements miss'];

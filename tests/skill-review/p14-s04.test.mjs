@@ -7,10 +7,10 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-import { repoRoot } from '../../.github/tools/workflow-core/support/harness.mjs';
+import { repoRoot } from '../../core/tools/workflow-core/support/harness.mjs';
 
-const CLI = join(repoRoot, '.github', 'tools', 'skill-review', 'bin', 'skill-review.mjs');
-const SKILL = join(repoRoot, '.github', 'skills', 'skill-review', 'SKILL.md');
+const CLI = join(repoRoot, 'core', 'tools', 'skill-review', 'bin', 'skill-review.mjs');
+const SKILL = join(repoRoot, 'core', 'skills', 'skill-review', 'SKILL.md');
 const POOL_NOW = '2026-11-30T14:00:00Z';
 const DRAFT_NOW = '2026-11-30T14:05:00Z';
 const APPROVE_NOW = '2026-11-30T14:20:00Z';
