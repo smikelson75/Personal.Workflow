@@ -236,6 +236,7 @@ Start a fresh Conversation in your Harness and type:
    - Commits `docs(calc-repl): plan P01`.
 
 2. **Setup-Card Approval (if the phase needs harness setup, e.g., `tests/support/cli.js`):**
+   - One `Card Check` compares the setup card(s) with the Behavior Spec and the files they edit before you see them.
    - Shows the setup card(s) and any ADR candidates in one bundled question.
    - Reply in your **Harness**:
 
@@ -246,6 +247,7 @@ Start a fresh Conversation in your Harness and type:
      *(Or name a specific card ID like `S01` to discuss or adjust it first.)*
 
 3. **Phase Review:**
+   - Runs the planning sweeps, then one `Card Check`: the read-only `card-reviewer` compares the Cards with the Behavior Spec and the files they edit. Clear faults are fixed without a question; anything unresolved is shown at this checkpoint.
    - Authors failing black-box acceptance tests (`tests/acceptance/p01-s02.test.js`, etc.) with `[R1-01]` scenario tags—leaving them uncommitted so you can inspect the diff.
    - Presents all cards, tests, `junior`/`senior`/`main` tiers, and any ADR candidates in one bundled checkpoint.
    - Reply in your **Harness**:

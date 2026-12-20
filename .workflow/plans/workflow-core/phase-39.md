@@ -1,0 +1,725 @@
+# P39 - Planning sweeps, Card Check, and agent writing rules
+
+- **Outcome:** Before the Developer sees a Card, `/work-planner` has swept it for known rework causes, and a read-only `card-reviewer` has compared it with the spec and the files it edits. A script decides which Cards are due, refuses an unusable report, and refuses a Checkpoint whose header lines are missing.
+- **Covers:** R172, R174, R175, R176, R178, R145 (trigger coverage; no `phase-lead` dispatch by `/work-planner`), R147 (`test-author` writing rules), R92 (Card Check failed twice), Q-clean-handoff (Card Check failed twice), Q-bounded-card-check, Q-fast-card-check-observational-not-a-gate, Q-no-spec-breaking-cards-observational-not-a-gate
+- **Invariants:**
+  - ES modules (`.mjs`), zero dependencies, Node built-ins only; scripts run from the Project Repo root.
+  - A `-core.mjs` file is pure: no argv, environment, file, network, process, stdout, stderr, or exit status. Its unit suite starts no process and touches no file. The shell passes file facts in.
+  - Text files are split at `\n` with one trailing `\r` removed, so a line that holds U+2028, U+2029, or a lone CR stays whole.
+  - `card-review.mjs` writes no file in the working tree. Its state is one JSON file in the Git folder. Lost or unreadable state makes more Cards due, never fewer.
+  - Skill and agent text is tested only through stable markers: commands, labels, paths, and line starts.
+- **Harness:**
+  - run: `node --test --test-reporter=tap`; select `--test-name-pattern="<regex of IDs>"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R174-01]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R172: that the sweeps find every conflicting test and line is agent judgment. S03 checks the lines' shape, and S05 checks the skill lines that order the sweeps.
+  - R174: that `card-reviewer` reports each spec fault and file fault, reads the named files whole, and reports nothing for a choice the spec leaves open is agent judgment. S04 checks its instruction markers and its tools.
+  - R175, R176: that `/work-planner` never picks a side of a contradiction, runs one fix pass, and discusses a disputed Card alone is agent behavior. S06 checks the skill lines that order it.
+  - Q-fast-card-check-observational-not-a-gate and Q-no-spec-breaking-cards-observational-not-a-gate: both are read from Conversation Logs and are not a Gate.
+- **Planning sweeps:**
+  - Locked tests: none
+  - Sibling rules: .github/skills/work-planner/SKILL.md:202 - S06
+  - Path case: not applicable - no Card compares paths reported by Git
+- **Gate:**
+  - suite: `node --test --test-reporter=tap ".github/tools/workflow-check/tests/acceptance/*.test.mjs" ".github/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" "tests/integration/*.test.mjs" "tests/cli/*.test.mjs"`
+  - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace workflow-core P39` R174-01 R174-02 R174-03 R174-04 R174-05 R174-06 R174-07 R174-08 R174-09 R174-10 R175-01 R176-01 R174-11 R174-12 R174-13 R174-14 R174-15 R174-16 R174-17 R175-02 R176-02 R176-03 R176-04 R178-01 R178-02 R178-03 R178-04 R178-05 R178-06 R178-07 R172-01 R172-02 R172-03 R172-04 R174-18 R174-19 R174-20 R175-03 R172-05 R172-06 R174-21 R174-22 R174-23 R174-24 R175-04 R175-05 R176-05 R176-06 R178-08 R178-09 R92-14 R145-10 Q-bounded-card-check Q-clean-handoff-card-check R145-11 R147-33 R147-34 R178-10 R178-11
+  - lock: `git diff --exit-code <Tests locked> -- .github/tools/workflow-core/tests`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - `card-review.mjs report` refuses an unusable report
+
+- **Kind:** build
+- **Goal:** `card-review.mjs report <slug> <PNN> <report-file> <SNN>...` prints the findings of a usable `card-reviewer` report with correct line numbers, saves which Cards were checked, and refuses an unusable report.
+- **Depends on:** none
+- **Tier:** senior - creates the script, the core file, and the saved state that S02 and S03 build on
+- **Scenarios:**
+  - R174-01: Given spec line 40 `A refund over 100 needs a manager, except for a damaged item.`, Card S05 whose `Decisions` hold `A refund over 100 needs a manager.`, and a report with `Checked: S05` and `Fault: S05 Decisions - card: "A refund over 100 needs a manager." - spec: R3 line 40 "A refund over 100 needs a manager, except for a damaged item." - a damaged item is refused`, when `report calc P02 <file> S05` runs, then it prints that `Fault:` line unchanged and exits 0.
+  - R174-02: Given a report with `Checked: S01, S02` and `Faults: none`, when `report calc P02 <file> S01 S02` runs, then it prints `Faults: none` and exits 0, and `git status --porcelain` is empty.
+  - R174-03: Given `docs/rules.md` line 58 `Revert every leftover path before the next Card.` and a file fault that names it as `docs/rules.md:57`, when `report` runs, then the printed `Fault:` line holds `file: docs/rules.md:58` and exits 0.
+  - R174-04: Given a report with no `Checked:` line, when `report` runs, then it prints `Card Check report unusable: no Checked: line` and exits 1 (failure).
+  - R174-05: Given `Checked: S01, S02` and given Cards S01, S02, and S03, when `report` runs, then it prints `Card Check report unusable: Checked: does not name S03` and exits 1 (failure).
+  - R174-06: Given a report with a `Checked:` line, no finding, and no `Faults: none`, when `report` runs, then it prints `Card Check report unusable: no finding and no Faults: none` and exits 1 (failure).
+  - R174-07: Given a spec quote `Refunds are free.` that is not in the spec, a card quote `Ship it.` that is not in Card S05, and a file quote `Old rule.` from `docs/gone.md`, which does not exist, when `report` runs on one report for each, then it exits 1 with `Card Check report unusable: quote not in .workflow/specs/calc-spec.md: "Refunds are free."`, `Card Check report unusable: quote not in S05: "Ship it."`, and `Card Check report unusable: quote not in docs/gone.md: "Old rule."` (failure).
+  - R174-08: Given a `Fault:` line with an empty spec quote, and a `Fault:` line that names the field `Tier`, when `report` runs on one report for each, then each exits 1 with a line that starts `Card Check report unusable: cannot read ` and holds the whole `Fault:` line (failure).
+  - R174-09: Given spec line 12 `Print "total" - then stop.` quoted exactly inside a `Fault:` line, when `report` runs, then it prints the line unchanged and exits 0.
+  - R174-10: Given no `phase-02.md`, when `report calc P02 <file> S01` runs, then it prints `card-review: no phase file .workflow/plans/calc/phase-02.md` and exits 3; with a report path that does not exist it prints `card-review: no report file <path>` and exits 3; `report calc` exits 2 with the usage line on stderr (failure).
+  - R175-01: Given spec line 30 `An empty cart totals 0.`, spec line 88 `An empty cart is rejected as empty-cart.`, and a report with `Contradiction: S02 - spec: line 29 "An empty cart totals 0." - spec: line 88 "An empty cart is rejected as empty-cart." - an empty cart cannot do both`, when `report calc P02 <file> S02` runs, then the printed line holds `spec: line 30` and `spec: line 88` and it exits 0.
+  - R176-01: Given a usable report for S04 with one fault, when `report calc P02 <file> S04 --recheck` runs, then it prints `Recheck: S04 - ` followed by the `Fault:` line; with `Faults: none` it prints `Recheck: S04 - no fault`; with two Card IDs and `--recheck` it exits 2.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p39-s01.test.mjs`
+- **Files:** create `.github/skills/work-planner/scripts/card-review-core.mjs`, `.github/skills/work-planner/scripts/card-review.mjs`, `tests/unit/card-review-core.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/suite-line.mjs:1 - header comment, usage line, exit codes, and main guard`; `.github/skills/work-planner/scripts/mutation-check.mjs:7 - import from ../../pull-work/scripts/`; `.github/skills/pull-work/scripts/gate-suites.mjs:126 - Git folder path from git rev-parse --git-path`; `tests/unit/suite-line-core.test.mjs:1 - unit suite of a pure core`
+- **Decisions:**
+  - Usage, the whole text for all verbs from this Card on: `usage: node card-review.mjs <report <slug> <PNN> <report-file> <SNN>... [--recheck]|due <slug> <PNN> [--setup]|record <slug> <PNN> <SNN>...|ready <slug> <PNN> [--setup]>`. `due`, `record`, and `ready` exit 2 until S02 and S03 build them.
+  - Exit 0 usable, 1 unusable, 2 usage on stderr, 3 stop on stdout as `card-review: <cause>`. All other output goes to stdout. `slug` matches `^[a-z0-9][a-z0-9-]*$`, `PNN` matches `^P\d{2,}$`, `SNN` matches `^S\d{2,}$`.
+  - Read order: usage, phase file, spec file (`card-review: no spec file <path>`), each given Card (`card-review: no Card <SNN> in <phase file>`), report file, then the report. The first unusable cause found is the only one printed, in this order: no `Checked:` line, a given Card missing from it, then each finding line top to bottom (cannot read, then its quotes left to right), then neither a finding nor `Faults: none`.
+  - A report line is read after leading spaces and one leading `- ` are removed. Lines that start with none of `Checked:`, `Fault:`, `Contradiction:`, `Faults: none` are skipped. `Faults: none` beside a finding is ignored, so a finding is never lost.
+  - Fault line: `Fault: <SNN> <field> - card: "<quote>" - spec: <source> line <n> "<quote>" - <why>` or `Fault: <SNN> <field> - card: "<quote>" - file: <path>:<n> "<quote>" - <why>`. `<field>` is one of `Goal`, `Scenarios`, `Restores`, `Files`, `Patterns`, `Decisions`, `Do not`. `<source>` is any text without a double quote, because a rule can stand outside a requirement. Contradiction line: `Contradiction: <SNN>[, <SNN>...] - spec: line <n> "<quote>" - spec: line <n> "<quote>" - <why>`. Any other `Fault:` or `Contradiction:` line is `cannot read "<the line>"`.
+  - A quote may hold `"` and ` - `. The core tries every possible split of a line, longest quotes first, and the first split whose quotes are all in their files wins. With no such split, the cause names the first missing quote of the shortest split.
+  - A quote is in a file when one line of the file contains it. The card quote is looked up only in the lines of the named Card, from its `## <SNN> - ` heading to the next `## ` heading. A backslash in a file path is read as `/`. A file that cannot be read holds no quote.
+  - Line numbers: when the stated line does not contain the quote, the printed number is the first line that does.
+  - A `Fault:` that names a Card outside the given IDs is printed as `Ignored: <SNN> was not given`, its quotes are not looked up, and it counts as no finding; `Faults: none` is then printed when nothing else is left. A `Contradiction:` is ignored the same way only when it names no given Card.
+  - State file: the path that `git rev-parse --git-path workflow-core/card-check/<slug>-<PNN>.json` prints, with its folder created when missing: `{ "version": 1, "cards": { "<SNN>": { "text": "<sha256>", "spec": "<commit>", "files": { "<path>": "<sha256>" | null } } }, "findings": ["<printed line>", ...] }`. A usable report replaces the entries of the given Cards and leaves the others. `findings` drops the earlier lines that name only given Cards and gains the new `Fault:` and `Contradiction:` lines without the `Recheck:` prefix. An unusable report writes nothing. State that is missing, unreadable, or of another version is read as empty.
+  - `text` is the hash of the seven checked fields. A field runs from its `- **<Field>:**` line to the next line that starts `- **` or `## `, with trailing spaces of each line removed. `spec` is `git log -1 --format=%H -- .workflow/specs/<slug>-spec.md`. `files` holds every path in the code spans of `Files`, and the path before `:<line>` at the start of each code span of `Patterns`; a file that does not exist is `null`.
+  - Core exports: `cardFields(phaseText, id)` returns the fields as a map, or null with no such Card; `checkedText(fields)`; `namedPaths(fields)`; `readReport(reportText, { ids, linesOf })` returns `{ ok: true, findings }` or `{ ok: false, cause }`, where `linesOf(source)` is a callback that returns the lines of `{ card }`, `{ spec: true }`, or `{ path }`; `mergeState(state, update)`; `readState(text)`. Hashing is in the shell.
+- **Do not:** edit `.github/tools/workflow-core/tests/**` or any file in `.github/skills/pull-work/scripts/`; write a file in the working tree; add dependencies; run the mutation gate
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R174-01|R174-02|R174-03|R174-04|R174-05|R174-06|R174-07|R174-08|R174-09|R174-10|R175-01|R176-01)\]" .github/tools/workflow-core/tests/acceptance/p39-s01.test.mjs` exits 0 and `node --test --test-reporter=tap tests/unit/card-review-core.test.mjs` exits 0; 12 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Outcome:** `readReport` also takes `specPath` and returns `ignored`; the core also exports `cardLines` and `namedIds`; `mergeState` takes `{ ids, cards, findings }`.
+
+## S02 - `card-review.mjs due` names the Cards that need a check
+
+- **Kind:** build
+- **Goal:** `card-review.mjs due <slug> <PNN> [--setup]` names each `planned` Card with no saved check of its current text, spec commit, and named files, and repeats the unresolved items of the phase header.
+- **Depends on:** S01
+- **Tier:** senior - decides when a check is skipped, so a mistake lets an unchecked Card through
+- **Scenarios:**
+  - R174-11: Given `planned` Cards S01, S02, S03, a `ready` Card S04, and no saved check, when `due calc P02` runs, then it prints `Check due: S01, S02, S03`, exits 0, and `git status --porcelain` is empty.
+  - R174-12: Given a usable report for S01-S03, when `due calc P02` runs, then it prints `Check due: none`; after S03's `Tier` and `Acceptance tests` change it prints `Check due: none`; after S02's `Decisions` change it prints `Check due: S02`.
+  - R174-13: Given a usable report for S01-S03, when the file that S01 edits changes, then `due` prints `Check due: S01`; when instead the file that only S03's `Patterns` names changes, then `due` prints `Check due: S03`.
+  - R174-14: Given a usable report for S01-S03, when a commit changes the spec, then `due` prints `Check due: S01, S02, S03`.
+  - R174-15: Given `planned` setup Card S01 and `planned` build Cards S02 and S03, when `due calc P02 --setup` runs, then it prints `Check due: S01`.
+  - R174-16: Given an unusable report for S01, when `due` runs, then it still names S01 (failure).
+  - R174-17: Given no `## P02 slices` table, when `due calc P02` runs, then it prints `card-review: no P02 slices in .workflow/plans/calc/plan.md` and exits 3; given a `planned` row S03 with no Card, then it prints `card-review: no Card S03 in .workflow/plans/calc/phase-02.md` and exits 3 (failure).
+  - R175-02: Given a usable report for S01-S03 with a contradiction on S02, and the header sub-bullet `S02: contradiction - .workflow/specs/calc-spec.md:30 "An empty cart totals 0." vs .workflow/specs/calc-spec.md:88 "An empty cart is rejected as empty-cart."`, when `due` runs with an unchanged spec, then it prints `Check due: none` and `Unresolved: ` followed by the sub-bullet text; after a commit changes the spec, the `Check due:` line names S02.
+  - R176-02: Given a usable report with a fault on S04, and the header sub-bullet `S04: disputed - spec: R4 line 12 "Names are trimmed." - the Card trims names`, when `due` runs, then it prints `Unresolved: ` followed by the sub-bullet text and, directly after it, the saved `Fault: S04` line.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p39-s02.test.mjs`
+- **Files:** edit `.github/skills/work-planner/scripts/card-review-core.mjs`, `.github/skills/work-planner/scripts/card-review.mjs`, `tests/unit/card-review-core.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/card-check.mjs:103 - slice rows of plan.md read by status`
+- **Decisions:**
+  - Presented Cards: the rows of the `## <PNN> slices` table of `plan.md` with status `planned`, in table order. With `--setup`, only those whose Card has `Kind: setup`.
+  - A Card is due when it has no saved entry, or its `text`, `spec`, or any `files` value differs from now, or the set of named paths differs. `due` writes nothing.
+  - Output order: the `Check due:` line, then for each sub-bullet of the header's `- **Card Check:**` line one `Unresolved: <sub-bullet text>` line. Each `disputed` sub-bullet is followed by the saved `Fault:` lines of its Card.
+  - The header is the text before the first `## ` line. A sub-bullet is a line that starts `  - ` directly below the `Card Check` line.
+  - Core exports: `plannedCards(planText, phase)` returns the IDs, or null with no table; `isDue(saved, now)`; `headerCheck(phaseText)` returns `{ line, subs }` or null.
+- **Do not:** edit `.github/tools/workflow-core/tests/**` or any file in `.github/skills/pull-work/scripts/`; change the `report` output; add dependencies; run the mutation gate
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R174-11|R174-12|R174-13|R174-14|R174-15|R174-16|R174-17|R175-02|R176-02)\]" .github/tools/workflow-core/tests/acceptance/p39-s02.test.mjs` exits 0 and `node --test --test-reporter=tap tests/unit/card-review-core.test.mjs` exits 0; 9 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S03 - `card-review.mjs ready` refuses a Checkpoint with a missing sweep or check
+
+- **Kind:** build
+- **Goal:** `card-review.mjs record` counts a fixed Card as checked, and `card-review.mjs ready` exits 0 only when the header's `Planning sweeps` and `Card Check` lines are whole and every presented Card has a saved check.
+- **Depends on:** S02
+- **Tier:** senior - it is the last barrier before a Checkpoint and reads two header formats
+- **Scenarios:**
+  - R176-03: Given a usable report for every `planned` Card with a fault on S02, and S02's `Decisions` then fixed, when `record calc P02 S02` runs, then it prints `Recorded: S02` and exits 0, and `due calc P02` prints `Check due: none`.
+  - R176-04: Given no saved check, when `record calc P02 S02` runs, then it prints `card-review: no usable report for calc P02`, exits 3, and `due calc P02` still names S02 (failure).
+  - R178-01: Given 4 checked Cards, three sweep lines with `none`, and the header line `- **Card Check:** 4 Cards checked (S01, S02, S03, S04); 0 faults fixed (none); 0 unresolved`, when `ready calc P02` runs, then it prints `Checkpoint ready: S01, S02, S03, S04` and exits 0.
+  - R178-02: Given the same header without the `Card Check` line, when `ready calc P02` runs, then it prints `Card Check: line is missing` and exits 1 (failure).
+  - R178-03: Given a line that names 3 of the 4 presented Cards, and a line that says `1 unresolved` with no sub-bullet, when `ready` runs on each, then it prints `Card Check: Cards checked must be S01, S02, S03, S04` and `Card Check: 1 unresolved but 0 sub-bullets`, and exits 1 (failure).
+  - R178-04: Given 6 checked Cards and `- **Card Check:** 6 Cards checked (S01, S02, S03, S04, S05, S06); 3 faults fixed (S02, S05); 2 unresolved` with one whole `S04: disputed - ` and one whole `S06: contradiction - ` sub-bullet, when `ready` runs, then it prints `Checkpoint ready: S01, S02, S03, S04, S05, S06` and exits 0.
+  - R178-05: Given the header of R178-01 and S03's `Decisions` changed after the check, when `ready` runs, then it prints `Card Check: S03 has no saved check of its current text` and exits 1 (failure).
+  - R178-06: Given a `contradiction` sub-bullet whose second quote is not on the spec line 88 that it names, when `ready` runs, then it prints `Card Check: quote not at .workflow/specs/calc-spec.md:88` and exits 1 (failure).
+  - R178-07: Given setup Card S01 checked, a whole `Card Check` line for S01, and no `Planning sweeps` line, when `ready calc P02 --setup` runs, then it prints `Checkpoint ready: S01` and exits 0.
+  - R172-01: Given a header with no `Path case:` sub-bullet, and one with an empty `Locked tests:`, when `ready` runs on each, then it prints `Planning sweeps: Path case: is missing or empty` and `Planning sweeps: Locked tests: is missing or empty`, and exits 1 (failure).
+  - R172-02: Given `Locked tests: [R2-04] tests/acceptance/p02-s02.test.mjs - S01` where S01 is a `build` Card, when `ready` runs, then it prints `Planning sweeps: S01 is not a test-fix Card with Scope: assertion` and exits 1; with S01 a `test-fix` Card with `Scope: assertion`, or with the hit `[R2-04] tests/ledger/a.test.mjs - owned by ledger`, it exits 0 (failure).
+  - R172-03: Given `Sibling rules: .github/skills/pull-work/SKILL.md:58 - S03` and S03 whose `Files` does not list that file, when `ready` runs, then it prints `Planning sweeps: S03 does not list .github/skills/pull-work/SKILL.md in Files` and exits 1 (failure).
+  - R172-04: Given `Sibling rules: not applicable - no SKILL.md` and `Path case: S03`, when `ready` runs, then it exits 0; with `Path case: not applicable` and no reason it prints `Planning sweeps: cannot read Path case: not applicable` and exits 1.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p39-s03.test.mjs`
+- **Files:** edit `.github/skills/work-planner/scripts/card-review-core.mjs`, `.github/skills/work-planner/scripts/card-review.mjs`, `tests/unit/card-review-core.test.mjs`
+- **Patterns:** `.github/skills/pull-work/scripts/suite-line.mjs:17 - every failed rule printed in a fixed order with one exit code`
+- **Decisions:**
+  - `record` saves the current `text`, `spec`, and `files` of the named Cards, also of Cards that the fix pass added. It needs a saved state with at least one Card, otherwise the exit 3 stop of R176-04. It leaves `findings` as they are.
+  - `ready` prints every problem, one per line, sweeps first and then `Card Check`, and exits 1. With no problem it prints only `Checkpoint ready: <SNN>[, ...]`. With no presented Card it prints `card-review: no planned Card in <slug> <PNN>` and exits 3. It writes nothing.
+  - Sweeps (not with `--setup`): `- **Planning sweeps:**` has exactly the sub-bullets `Locked tests:`, `Sibling rules:`, and `Path case:` in that order; a fourth or misplaced one prints `Planning sweeps: sub-bullets must be Locked tests, Sibling rules, Path case`. A missing or empty one prints only its own `is missing or empty` line, and with no `Planning sweeps` line each of the three prints it. Each value is `none`, `not applicable - <reason>`, or hits separated by `; `.
+  - Hit forms: Locked tests `[<ID>] <path> - <SNN>` or `[<ID>] <path> - owned by <slug>`; Sibling rules `<path>:<line> - <SNN>`; Path case `<SNN>`. Any other value prints `Planning sweeps: cannot read <label>: <hit>`. A hit that names a Card the phase file does not have prints `Planning sweeps: no Card <SNN>`.
+  - `Card Check` line: `<n> Cards checked (<SNN>[, ...]); <f> faults fixed (<SNN>[, ...]|none); <u> unresolved`. Any other shape prints `Card Check: cannot read the line`. `<n>` equals the number of listed Cards, the list equals the presented Cards in any order, and `0 faults fixed` goes with `(none)` and only with it. `1 Cards checked` is the fixed wording for one Card. `<f>` counts faults, so it is not compared with the number of fixed Cards.
+  - Sub-bullets: `<SNN>: disputed - <text>` and `<SNN>[, <SNN>...]: contradiction - <path>:<n> "<quote>" vs <path>:<n> "<quote>"`. Any other shape prints `Card Check: cannot read sub-bullet <text>`. Both quotes of a contradiction must be on the lines they name.
+  - Core exports: `sweepProblems(phaseText)` and `checkProblems(phaseText, { presented, unchecked, lineAt })` return lists of problem lines; `lineAt(path, n)` is a callback.
+- **Do not:** edit `.github/tools/workflow-core/tests/**` or any file in `.github/skills/pull-work/scripts/`; change the `report` or `due` output; add dependencies; run the mutation gate
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R176-03|R176-04|R178-01|R178-02|R178-03|R178-04|R178-05|R178-06|R178-07|R172-01|R172-02|R172-03|R172-04)\]" .github/tools/workflow-core/tests/acceptance/p39-s03.test.mjs` exits 0 and `node --test --test-reporter=tap tests/unit/card-review-core.test.mjs` exits 0; 13 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S04 - The `card-reviewer` agent
+
+- **Kind:** build
+- **Goal:** A read-only `card-reviewer` agent can be dispatched by name in both Harnesses, and its instructions order one complete pass with the report format that `card-review.mjs report` reads.
+- **Depends on:** none
+- **Tier:** junior - the frontmatter, the sections, and the report lines are pinned
+- **Scenarios:**
+  - R174-18: Given `.github/agents/card-reviewer.agent.md`, when its frontmatter is read, then `name` is `card-reviewer`, `tools` holds `Read`, `Grep`, and `Glob` and none of `edit`, `Edit`, `Write`, `execute`, `Bash`, `agent`, `Agent`, `user-invocable` is `false`, and `reasoning-effort` is `medium`.
+  - R174-19: Given the agent file, when its `## Output` fenced block is read, then it has lines that start `Checked: `, `Fault: <SNN> <field> - card: `, `Contradiction: `, and `Faults: none`, one `Fault:` line holds ` - spec: ` and one holds ` - file: `.
+  - R174-20: Given the agent file, when its body is read, then it holds the line `Asks the Developer: never - stop and report to the caller.`, and its `## Input` section names `.workflow/language.md`, `plan.md`, `spec path`, `phase file`, and `IDs`.
+  - R175-03: Given the agent file, when its `## Rules` section is read, then it has one bullet that starts `- Contradiction:` and one that starts `- Not a fault:`, and the second names `Left To Planning`, `Tier`, and `Session`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p39-s04.test.mjs`
+- **Files:** create `.github/agents/card-reviewer.agent.md`; edit `.github/agents/README.md`, `docs/workflow-process.md`
+- **Patterns:** `.github/agents/mutation-reviewer.agent.md:1 - frontmatter, never-asks line, Input, Rules, and Output sections`; `.github/agents/README.md:17 - roster row`; `.github/agents/README.md:35 - model row`; `docs/workflow-process.md:320 - roster row`
+- **Decisions:**
+  - Frontmatter: `tools: ['read', 'search', 'Read', 'Grep', 'Glob']`; the `model` list and `reasoning-effort: medium` equal those of `mutation-reviewer.agent.md`; description `Compare the given Cards with the Behavior Spec and the files they edit, and report every fault in one pass.`
+  - `## Input`: the spec path, `.workflow/language.md`, `plan.md`, the active phase file, and the IDs of the Cards to check. It asks for no reason behind a Card.
+  - `## Rules`, one bullet each, with these starts:
+    - `- Read-only:` change no file and run no command or test.
+    - `- Spec reading:` read in full every requirement a Card names and every requirement those refer to; then search the spec for each file, command, agent, and Glossary term the Card changes, and read every requirement, quality threshold, external constraint, and product interface that governs it. Read no Session and no other Product's spec.
+    - `- File reading:` read every `edit` path in `Files` whole, in parts when it is long, and the line each `Patterns` entry names. Do not read a `create` path.
+    - `- Fields:` judge only `Goal`, `Scenarios`, `Restores`, `Files`, `Patterns`, `Decisions`, and `Do not`.
+    - `- Spec fault:` an engineer who follows the Card exactly would write code that breaks a spec rule, also through a dropped condition, broader or narrower wording, a governing rule missing from the Card, or copied `Patterns` code. For a missing rule, quote the Card line that should hold it, or the `Goal`.
+    - `- File fault:` following `Decisions` would remove, reorder, skip, or contradict a step or rule in a file the Card edits, and the Card does not name that line as one it replaces. When `Decisions` quote the line and state its replacement, there is no file fault for it, and the replacement is still judged against the spec.
+    - `- Contradiction:` two spec rules the checked Cards use cannot both be true for the same input or state. Report it once, and never as a fault.
+    - `- Not a fault:` style, size, `Tier`, or order; a choice under `Left To Planning` or one the spec does not mention; an unclear or missing spec rule; a difference between the spec and a `Session`; a rule that another Card, a completed Phase, or a later Phase covers when this Card's code does not break it.
+    - `- One pass:` check every given Card and report every finding; never stop at the first.
+    - `- Quotes:` every quote is exact text from one line of the named file, never shortened with dots, never joined from two lines, and never empty. For a rule outside a requirement, write its section name in place of `<R#>`.
+  - `## Output`, the fenced block, in this order:
+    - `Checked: <SNN>[, <SNN>...]`
+    - `Fault: <SNN> <field> - card: "<quote>" - spec: <R#> line <n> "<quote>" - <what the code would do wrong>`
+    - `Fault: <SNN> <field> - card: "<quote>" - file: <path>:<n> "<quote>" - <what the code would do wrong>`
+    - `Contradiction: <SNN>[, <SNN>...] - spec: line <n> "<quote>" - spec: line <n> "<quote>" - <why both cannot be true>`
+    - `Faults: none`
+  - Below the block: name every given Card on `Checked:`, write `Faults: none` only with no fault and no contradiction, and write nothing after the last line.
+  - README rows: Mid tier, `medium`, not user-invocable, role `Read-only check that every Card agrees with the Behavior Spec and the files it edits, run before acceptance cases are written.` `docs/workflow-process.md` says it is dispatched by `work-planner`.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; use the words that `[R32-01]` bans in `.github/` text, such as `validation step` or `dictionary`; add a `Question rules:` or `Core paths:` line to the agent
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R174-18|R174-19|R174-20|R175-03)\]" .github/tools/workflow-core/tests/acceptance/p39-s04.test.mjs` exits 0; 4 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Outcome:** the `Read-only` bullet omits "or test", which "run no command" already covers, and the `One pass` bullet says "judge" in place of "check".
+
+## S05 - `/work-planner` runs the planning sweeps
+
+- **Kind:** build
+- **Goal:** `/work-planner` runs three sweeps before every `Phase Review` and writes their result into the phase header, whose format names the three lines.
+- **Depends on:** S03
+- **Tier:** junior - the section, its bullets, and their places are pinned
+- **Scenarios:**
+  - R172-05: Given `work-planner/SKILL.md`, when `### Phase Review` is read, then a line that starts `0. Planning sweeps:` stands before the first line that starts `1. `, and names `## Planning Sweeps`; and `## Planning Sweeps` has one bullet each that starts `- Locked tests:`, `- Sibling rules:`, and `- Path case:`, in that order, where the first holds `Scope: assertion` and `owned by <slug>`, the second holds `git status --porcelain`, `SKILL.md`, and `not applicable - <reason>`, and the third holds `core.ignorecase` and `not applicable - <reason>`.
+  - R172-06: Given `PHASE-FORMAT.md`, when `## Phase Header` and the `## Skeleton` block are read, then each has a line that starts `- **Planning sweeps:**` followed directly by lines that start `  - Locked tests:`, `  - Sibling rules:`, and `  - Path case:`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p39-s05.test.mjs`
+- **Files:** edit `.github/skills/work-planner/SKILL.md`, `.github/skills/work-planner/references/PHASE-FORMAT.md`
+- **Patterns:** `.github/skills/work-planner/SKILL.md:118 - labelled bullets that give a command, its outcomes, and the next action`; `.github/skills/work-planner/references/PHASE-FORMAT.md:20 - header bullet with sub-bullets`
+- **Decisions:**
+  - `0. Planning sweeps:` line: run `## Planning Sweeps` for every `planned` Card before any acceptance case is written, in both lanes, and also after Revise, Reconcile, Defect, and Triage.
+  - New section `## Planning Sweeps` directly after `## Slicing`. Opening line: write the result to the phase header's `- **Planning sweeps:**` sub-bullets; each value is its hits separated by `; `, or `none`, or `not applicable - <reason>`. The sweeps add no question, and `/pull-work`'s Review rounds do not run them.
+  - `- Locked tests:` for each spec rule that the Cards change or retire, search every Plan's `Oracle` for its scenario IDs and its old wording, and judge which tests assert the old behavior. Hit `[<ID>] <path> - <SNN>` gets a `test-fix` Card with `Scope: assertion` in this Phase, and every Card whose change breaks that test depends on it. A sibling Product's test is written `[<ID>] <path> - owned by <slug>` and gets no Card and no edit.
+  - `- Sibling rules:` when a Card adds or changes a rule about `git status --porcelain`, a clean tree, or reverting changes, read every `SKILL.md` for a line that states the same kind of rule. Hit `<path>:<line> - <SNN>`: each file with a contradicting line goes into that Card's `Files`, and no `Do not` forbids it. With no such Card, or no `SKILL.md`, write `not applicable - <reason>`.
+  - `- Path case:` each Card that compares paths reported by Git pins in `Decisions` that paths differing only in letter case are the same path when Git's `core.ignorecase` is `true`, and has a scenario or a unit case for it. Hit `<SNN>`; otherwise `not applicable - <reason>`.
+  - `PHASE-FORMAT.md`: the header bullet stands directly after `Not expressible` and before `Gate`, with one explanation per sub-bullet. The Skeleton uses the values `none`, `not applicable - no Card changes such a rule`, and `not applicable - no Card compares Git paths`.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; move the lines that start `1a.` or `2.` in `### Phase Review`; add a second line that starts `- Mixed files:` or `4a.`; use the words that `[R32-01]` bans in `.github/` text
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R172-05|R172-06)\]" .github/tools/workflow-core/tests/acceptance/p39-s05.test.mjs` exits 0; 2 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S06 - `/work-planner` runs `Card Check` before every Card Checkpoint
+
+- **Kind:** build
+- **Goal:** The skills order one `Card Check` before `Setup-Card Approval` and `Phase Review`, with one fix pass, disputed and held Cards, one recheck, and a stop after two failed checks.
+- **Depends on:** S03, S04, S05
+- **Tier:** senior - it changes the order of every planning mode across five instruction files
+- **Scenarios:**
+  - R174-21: Given `work-planner/SKILL.md`, when `### Phase Review` is read, then a line that starts `0a. Card Check:` stands after the line that starts `0. Planning sweeps:` and before the first line that starts `1. `, and names `## Card Check`.
+  - R174-22: Given the skill, when the line that starts `5. ` in `### Plan` is read, then it names `## Card Check` and `--setup`.
+  - R174-23: Given the skill's `## Card Check` section, when its bullets are read, then `- Due:` holds `node .github/skills/work-planner/scripts/card-review.mjs due <slug> <PNN>`, `- Dispatch:` holds `card-reviewer` and `.workflow/language.md`, and `- Report:` holds `card-review.mjs report <slug> <PNN> <report-file> <SNN>...` and `Card Check report unusable:`.
+  - R174-24: Given `planner.agent.md`, when it is read, then its `- Checkpoint:` line holds `Card Check`, `card-reviewer`, and `--setup`.
+  - R175-04: Given the `## Card Check` section, when its `- Contradiction:` bullet is read, then it holds `held`, `planned`, `/behavior-spec <slug>`, and `no acceptance case`.
+  - R175-05: Given `pull-work/SKILL.md`, when the line that holds ``other `planned` cards remain`` and `Next: phase review PNN` is read, then it also holds `held by a contradiction`.
+  - R176-05: Given the `## Card Check` section, when its `- Fix pass:`, `- Disputed:`, and `- Developer change:` bullets are read, then the first holds `one pass`, `card-review.mjs record <slug> <PNN> <SNN>...`, and `not checked again`, the second holds `Disputed: <SNN> <field> - ` and `no acceptance case`, and the third holds `--recheck` and `Recheck: <SNN> - `.
+  - R176-06: Given `.github/user-interaction.md`, when `## Checkpoint` is read, then one bullet starts `- **Unresolved Cards:**` and holds `disputed`, `named item`, and `contradiction`.
+  - R178-08: Given the `## Card Check` section, when its `- Ready:` bullet is read, then it holds `card-review.mjs ready <slug> <PNN>` and `Checkpoint ready:`; and the line that starts `2. ` in `### Phase Review` holds `Card Check` and `Planning sweeps`.
+  - R178-09: Given `PHASE-FORMAT.md`, when `## Phase Header` and the `## Skeleton` block are read, then the first has a line that starts `- **Card Check:** <n> Cards checked (<SNN>[, ...]); <f> faults fixed (<SNN>[, ...]); <u> unresolved` and lines that hold `<SNN>: disputed - ` and `<SNN>[, <SNN>...]: contradiction - `, and the Skeleton has the line `- **Card Check:** 2 Cards checked (S01, S02); 0 faults fixed (none); 0 unresolved`.
+  - R92-14: Given the `## Card Check` section, when its `- Failed twice:` bullet is read, then it holds `Card Check failed: <cause>`, `Next`, `unchanged`, and `Continue: run /work-planner <slug> in a fresh Conversation.`
+  - R145-10: Given the `## Card Check` section, when its `- Bounds:` bullet is read, then it holds `never` and `phase-lead`.
+  - Q-bounded-card-check: Given the `## Card Check` section, when its `- Bounds:` bullet is read, then it holds `1 check`, `at most 1 fix pass`, `at most 1 recheck`, and `1 new dispatch`.
+  - Q-clean-handoff-card-check: Given the skill, when its `Clean handoff:` line is read, then it holds `Card Check` and `failed twice`, and still holds `git status --porcelain`, `R134`, and `R99`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p39-s06.test.mjs`
+- **Files:** edit `.github/skills/work-planner/SKILL.md`, `.github/skills/work-planner/references/PHASE-FORMAT.md`, `.github/skills/pull-work/SKILL.md`, `.github/agents/planner.agent.md`, `.github/user-interaction.md`
+- **Patterns:** `.github/skills/work-planner/SKILL.md:118 - labelled bullets that give a command, its outcomes, and the next action`
+- **Decisions:**
+  - New section `## Card Check` directly after `## Planning Sweeps`. The main session, or the `planner` agent for `Setup-Card Approval`, runs it. Each marker of a scenario stands on the bullet's own line.
+  - `- Due:` run `due` (with `--setup` before `Setup-Card Approval`). `Check due: none` starts no check. Each `Unresolved:` line is shown at the Checkpoint again; a held Card that is not due gets no check, no fix, and no acceptance case. When acceptance cases awaiting approval already exist for a due Card, the check still runs first, and the cases of every Card the fix pass changes are rewritten.
+  - `- Dispatch:` one `card-reviewer` dispatch for all due Cards, with the spec path, `.workflow/language.md`, `plan.md`, the phase file, and the Card IDs, and with no explanation or opinion. Let a slow check finish.
+  - `- Report:` save the agent's final text unchanged to a file in the OS temp folder, and run `report`. Exit 0 prints the findings. Exit 1 prints `Card Check report unusable:`, and the check failed. An agent that cannot be dispatched or ends with an error is a failed check too.
+  - `- Fix pass:` a clear fault has a quoted line with one reading, and a change to the Card's own text alone makes the Card follow it. Fix every clear fault in one pass with no question; Cards may be changed, added, split, or removed, and the spec is never edited. Run `## Planning Sweeps` again for the changed Cards, then `record` them. They are not checked again. With 0 faults there is no fix pass.
+  - `- Disputed:` the Card already follows the quoted line, or the line does not govern its change. Write `Disputed: <SNN> <field> - <spec: R# line n | file: path:n> "<quote>" - <reason in one line, quoting the line that supports the Card>`. The Card gets no acceptance case until the Developer decides. The Checkpoint shows its `Fault:` and `Disputed:` lines and discusses it as a named item, also after approve all: approve as written, change, or reject. After an approve or a change, write its acceptance cases and show them in the same discussion.
+  - `- Contradiction:` also a fault whose only fix breaks another spec rule. Never pick a side. Every Card it names is held: it stays `planned`, gets no fix for it and no acceptance case, and approve all does not approve it. Show both spec lines, the held Cards, and one black-box `/behavior-spec <slug>` prompt, with no extra question. After the Checkpoint, `Next` follows the approved Cards; when none is approved it stays as it was. Reconcile makes held Cards due again.
+  - `- Header:` write the phase header's `- **Card Check:**` line and its sub-bullets (PHASE-FORMAT) before the Checkpoint. When the Checkpoint completes, rewrite it: decided items leave it, and only contradictions that still hold Cards stay.
+  - `- Ready:` run `ready` directly before the Checkpoint's commit. Exit 1 names each missing part: run that sweep or check, then run `ready` again. Present no Checkpoint before it prints `Checkpoint ready:`.
+  - `- Developer change:` when the Developer changes a checked field (`Goal`, `Scenarios`, `Restores`, `Files`, `Patterns`, `Decisions`, `Do not`) of any Card at a Checkpoint, check that Card once more before its acceptance cases are written or changed, with `report ... <SNN> --recheck`. Show each `Recheck: <SNN> - ` line in the discussion and in the brief. A finding gets no fix pass and no further check, and does not hold the Card. A change to `Tier` alone starts no recheck.
+  - `- Failed twice:` a failed check or recheck gets one new dispatch. When that also fails, print `Card Check failed: <cause>`, present no Checkpoint, write no acceptance case, write no `Card Check` result, commit `plan.md` and the phase file when they changed, leave `Next` unchanged, and end with the `/work-planner` Continue line (in the `planner` agent, its own Continue line). Cards stay `planned`, acceptance cases from an earlier run stay on disk, and after a failed recheck the Cards already approved stay approved.
+  - `- Bounds:` per Checkpoint 1 check, at most 1 fix pass, at most 1 recheck per Card the Developer changes, and 1 new dispatch per failed check or recheck; ask nothing outside the Checkpoint and never dispatch `phase-lead`.
+  - `### Plan` step 5: before presenting setup cards, run `## Card Check` with `--setup`. `### Phase Review` step 1 writes no acceptance case for a held or disputed Card. Step 2 shows the `Planning sweeps` and `Card Check` lines with their sub-bullets. Step 3 sets only approved cards `ready` and leaves held cards `planned`.
+  - `## Roles` table: row `card-reviewer`, `agent, mid`, `checks due Cards against the spec and the files they edit`, `nothing`. The sentence `Run modes back to back until` near the top and the `Clean handoff:` line each name a `Card Check` that failed twice as a stop. The `Clean handoff:` line then also excepts acceptance cases from an earlier run, and keeps every exception it has.
+  - `planner.agent.md` `- Checkpoint:` runs `Card Check` with `--setup` through `card-reviewer` before `Setup-Card Approval`.
+  - `pull-work/SKILL.md`: in the line that sets `Next: phase review PNN` when other `planned` cards remain, add `, also a card held by a contradiction on the header's Card Check line`.
+  - `user-interaction.md` `- **Unresolved Cards:**` a Card with a `disputed` fault is discussed as a named item even after approve all; a Card held by a `contradiction` is shown and not approved. All other bullets stay.
+  - `PHASE-FORMAT.md`: the `Card Check` bullet stands directly after `Planning sweeps`; `(none)` replaces the list when 0 faults were fixed.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; change an exception on `pull-work`'s own `Clean handoff:` line; move the lines that start `1a.` or `2.` in `### Phase Review`; use the words that `[R32-01]` bans in `.github/` text; add a second `Core paths:` line to `planner.agent.md`
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R174-21|R174-22|R174-23|R174-24|R175-04|R175-05|R176-05|R176-06|R178-08|R178-09|R92-14|R145-10|Q-bounded-card-check|Q-clean-handoff-card-check)\]" .github/tools/workflow-core/tests/acceptance/p39-s06.test.mjs` exits 0; 14 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S07 - `test-author` and `phase-lead` follow the new writing rules
+
+- **Kind:** build
+- **Goal:** `test-author` uses synthetic tool names and reads a shared helper before it asserts on it, and a confirmed Review finding names every place its trigger reaches.
+- **Depends on:** S06
+- **Tier:** junior - the bullets and their places are pinned
+- **Scenarios:**
+  - R145-11: Given `phase-lead.agent.md`, when `## Review round` is read, then one bullet starts `- Trigger coverage:` and holds `Kind`, `lane`, `edge-case`, `Restores`, `Goal`, and `Regression:`; the `## Output` block's `Confirmed: ` line holds `reaches: `; and in `pull-work/SKILL.md` the line that holds ``write one `fix` Card per `Fix card:` line`` holds `reaches`.
+  - R147-33: Given `test-author.agent.md`, when it is read, then one bullet starts `- Synthetic tool names:` and holds `acme-mut`, `manifest`, and `Stack:`.
+  - R147-34: Given `test-author.agent.md`, when it is read, then one bullet starts `- Real helper shape:` and holds `read`, `field names`, and `order`.
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p39-s07.test.mjs`
+- **Files:** edit `.github/agents/test-author.agent.md`, `.github/agents/phase-lead.agent.md`, `.github/skills/pull-work/SKILL.md`
+- **Patterns:** `.github/agents/test-author.agent.md:27 - labelled bullet that states one writing rule`
+- **Decisions:**
+  - `- Synthetic tool names:` every tool name that a fixture writes as data for the code under test (a config, a manifest, a `Stack:` line, or a command line the code reads) is a name that is no real tool, package, or command, such as `acme-mut`. It applies to every Card kind.
+  - `- Real helper shape:` before a case asserts on what a shared helper returns (one that other tests or the product code also call), read that helper, and assert only the return shape, field names, and order it returns.
+  - Both bullets stand directly after the `- One fault per fixture:` bullet.
+  - `- Trigger coverage:` for each confirmed finding, name the trigger, and every Card `Kind`, every lane or run mode, and every edge-case input in which it reaches the defect, not only the one the lens reported. The fix Card's `Restores` and `Goal` name all of them, and there is one `Regression:` line for each one that a black-box test can show. It stands directly after the proof ladder.
+  - Output line: `Confirmed: M<n> - <how settled> - reaches: <Card Kinds; lanes or run modes; edge-case inputs>`.
+  - `pull-work/SKILL.md`: `Restores: review - <merged finding>` gains `; reaches <the Confirmed line's reaches text>`, and the fix Card's `Goal` names the same list.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`; write a real mutation tool name in an instruction file; put `Scope: regression` in a line above the existing `Scope: regression` bullet of `test-author.agent.md`; change the `model` lists
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R145-11|R147-33|R147-34)\]" .github/tools/workflow-core/tests/acceptance/p39-s07.test.mjs` exits 0; 3 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S08 - Kill P39 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `809afd5e4a2d9c42e5f2398fce0f73fa947bead5`
+- **Targets:**
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:4:StringLiteral#3` - `.github/skills/work-planner/scripts/card-review-core.mjs:4` StringLiteral -> `""`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:4:StringLiteral#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:4` StringLiteral -> `""`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:4:StringLiteral#7` - `.github/skills/work-planner/scripts/card-review-core.mjs:4` StringLiteral -> `""`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:11:StringLiteral#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:11` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:11:Regex` - `.github/skills/work-planner/scripts/card-review-core.mjs:11` Regex -> `/\r/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:28:ArrayDeclaration` - `.github/skills/work-planner/scripts/card-review-core.mjs:28` ArrayDeclaration -> `[]`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:30:ArrayDeclaration` - `.github/skills/work-planner/scripts/card-review-core.mjs:30` ArrayDeclaration -> `["Stryker was here"]`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:32:ConditionalExpression#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:32` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:28:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:28` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:34:MethodExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:34` MethodExpression -> `lines`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:32:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:32` StringLiteral -> `""`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:35:Regex` - `.github/skills/work-planner/scripts/card-review-core.mjs:35` Regex -> `/- \*\*([^*]+):\*\*/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:36:MethodExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:36` MethodExpression -> `line.endsWith('- **')`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:36:LogicalOperator` - `.github/skills/work-planner/scripts/card-review-core.mjs:36` LogicalOperator -> `head && line.startsWith('- **')`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:38:ConditionalExpression#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:38` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:38:LogicalOperator` - `.github/skills/work-planner/scripts/card-review-core.mjs:38` LogicalOperator -> `head || FIELDS.includes(head[1])`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:40:ConditionalExpression#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:40` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:42:CallExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:42` CallExpression -> `;`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:48:ArrowFunction` - `.github/skills/work-planner/scripts/card-review-core.mjs:48` ArrowFunction -> `() => undefined`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:48:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:48` StringLiteral -> ``` `` ```
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:48:LogicalOperator` - `.github/skills/work-planner/scripts/card-review-core.mjs:48` LogicalOperator -> `fields[f] && ''`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:48:StringLiteral#3` - `.github/skills/work-planner/scripts/card-review-core.mjs:48` StringLiteral -> `""`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:55:ConditionalExpression#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:55` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:55:LogicalOperator` - `.github/skills/work-planner/scripts/card-review-core.mjs:55` LogicalOperator -> `p || !out.includes(p)`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:57:MethodExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:57` MethodExpression -> `m[1]`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:59:MethodExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:59` MethodExpression -> `m[1]`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:60:Regex` - `.github/skills/work-planner/scripts/card-review-core.mjs:60` Regex -> `/(\S+?):\d+/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:60:Regex#4` - `.github/skills/work-planner/scripts/card-review-core.mjs:60` Regex -> `/^(\S+?):\d/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:66:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:66` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:66:Regex#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:66` Regex -> `/^ /`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:66:StringLiteral#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:66` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:67:StringLiteral#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:67` StringLiteral -> `""`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:71:ArrayDeclaration` - `.github/skills/work-planner/scripts/card-review-core.mjs:71` ArrayDeclaration -> `["Stryker was here"]`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:82:StringLiteral#4` - `.github/skills/work-planner/scripts/card-review-core.mjs:82` StringLiteral -> `""`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:85:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:85` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:85:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:85` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:87:Regex` - `.github/skills/work-planner/scripts/card-review-core.mjs:87` Regex -> `/([^"]+) line (\d+) "/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:87:Regex#5` - `.github/skills/work-planner/scripts/card-review-core.mjs:87` Regex -> `/^([^"]+) line (\d) "/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:87:Regex#11` - `.github/skills/work-planner/scripts/card-review-core.mjs:87` Regex -> `/^([^"\s]+):(\d) "/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:87:Regex#6` - `.github/skills/work-planner/scripts/card-review-core.mjs:87` Regex -> `/([^"\s]+):(\d+) "/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:88:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:88` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:93:ConditionalExpression#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:93` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:93:LogicalOperator` - `.github/skills/work-planner/scripts/card-review-core.mjs:93` LogicalOperator -> `q2 === '' && why === ''`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:93:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:93` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:93:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:93` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:93:ConditionalExpression#4` - `.github/skills/work-planner/scripts/card-review-core.mjs:93` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:93:StringLiteral#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:93` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:125:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:125` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:127:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:127` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:127:UnaryOperator` - `.github/skills/work-planner/scripts/card-review-core.mjs:127` UnaryOperator -> `+1`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:130:ArrowFunction` - `.github/skills/work-planner/scripts/card-review-core.mjs:130` ArrowFunction -> `() => undefined`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:130:ArithmeticOperator` - `.github/skills/work-planner/scripts/card-review-core.mjs:130` ArithmeticOperator -> `b.q1.length + a.q1.length`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:130:ConditionalExpression#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:130` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:130:LogicalOperator` - `.github/skills/work-planner/scripts/card-review-core.mjs:130` LogicalOperator -> `b.q1.length - a.q1.length && b.q2.length - a.q2.length`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:130:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:130` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:130:ArithmeticOperator#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:130` ArithmeticOperator -> `b.q2.length + a.q2.length`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:131:ArrowFunction` - `.github/skills/work-planner/scripts/card-review-core.mjs:131` ArrowFunction -> `() => undefined`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:136:MethodExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:136` MethodExpression -> `[...splits]`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:142:MethodExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:142` MethodExpression -> `[...splits]`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:150:Regex` - `.github/skills/work-planner/scripts/card-review-core.mjs:150` Regex -> `/\r/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:150:StringLiteral#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:150` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:153:MethodExpression#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:153` MethodExpression -> `checked.slice('Checked:'.length).split(/[,\s]+/)`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:153:MethodExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:153` MethodExpression -> `checked`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:153:Regex#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:153` Regex -> `/[,\s]/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:153:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:153` StringLiteral -> `""`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:155:BooleanLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:155` BooleanLiteral -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:161:ConditionalExpression#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:161` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:164:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:164` StringLiteral -> `""`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:166:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:166` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:166:MethodExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:166` MethodExpression -> `line.endsWith('Faults: none')`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:169:Regex` - `.github/skills/work-planner/scripts/card-review-core.mjs:169` Regex -> `/Fault: (S\d{2,}) /`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:175:BooleanLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:175` BooleanLiteral -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:179:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:179` StringLiteral -> ``` `` ```
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:182:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:182` StringLiteral -> ``` `` ```
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:182:ObjectLiteral#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:182` ObjectLiteral -> `{}`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:185:ConditionalExpression#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:185` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:189:BooleanLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:189` BooleanLiteral -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:191:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:191` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:191:MethodExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:191` MethodExpression -> `line.endsWith('Contradiction:')`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:212:BooleanLiteral#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:212` BooleanLiteral -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:218:Regex` - `.github/skills/work-planner/scripts/card-review-core.mjs:218` Regex -> `/(?:Fault: (S\d{2,})|Contradiction: (S\d{2,}(?:, S\d{2,})*)) /`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:218:Regex#8` - `.github/skills/work-planner/scripts/card-review-core.mjs:218` Regex -> `/^(?:Fault: (S\d{2,})|Contradiction: (S\d{2,}(?:, S\d{2,}))) /`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:218:Regex#5` - `.github/skills/work-planner/scripts/card-review-core.mjs:218` Regex -> `/^(?:Fault: (S\d{2,})|Contradiction: (S\d(?:, S\d{2,})*)) /`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:218:Regex#4` - `.github/skills/work-planner/scripts/card-review-core.mjs:218` Regex -> `/^(?:Fault: (S\d{2,})|Contradiction: (S\D{2,}(?:, S\d{2,})*)) /`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:218:Regex#7` - `.github/skills/work-planner/scripts/card-review-core.mjs:218` Regex -> `/^(?:Fault: (S\d{2,})|Contradiction: (S\d{2,}(?:, S\d)*)) /`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:218:Regex#6` - `.github/skills/work-planner/scripts/card-review-core.mjs:218` Regex -> `/^(?:Fault: (S\d{2,})|Contradiction: (S\d{2,}(?:, S\D{2,})*)) /`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:219:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:219` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:229:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:229` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:229:MethodExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:229` MethodExpression -> `named.some(id => update.ids.includes(id))`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:229:EqualityOperator#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:229` EqualityOperator -> `named.length >= 0`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:242:LogicalOperator#4` - `.github/skills/work-planner/scripts/card-review-core.mjs:242` LogicalOperator -> `data && data.version === 1 && data.cards && typeof data.cards === 'object' || Array.isArray(data.findings)`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:242:ConditionalExpression#4` - `.github/skills/work-planner/scripts/card-review-core.mjs:242` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:240:BlockStatement` - `.github/skills/work-planner/scripts/card-review-core.mjs:240` BlockStatement -> `{}`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:242:ConditionalExpression#3` - `.github/skills/work-planner/scripts/card-review-core.mjs:242` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:242:LogicalOperator#3` - `.github/skills/work-planner/scripts/card-review-core.mjs:242` LogicalOperator -> `data && data.version === 1 && data.cards || typeof data.cards === 'object'`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:242:ConditionalExpression#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:242` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:242:LogicalOperator#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:242` LogicalOperator -> `data && data.version === 1 || data.cards`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:242:EqualityOperator` - `.github/skills/work-planner/scripts/card-review-core.mjs:242` EqualityOperator -> `data.version !== 1`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:242:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:242` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:242:ConditionalExpression#6` - `.github/skills/work-planner/scripts/card-review-core.mjs:242` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:242:LogicalOperator` - `.github/skills/work-planner/scripts/card-review-core.mjs:242` LogicalOperator -> `data || data.version === 1`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:253:Regex` - `.github/skills/work-planner/scripts/card-review-core.mjs:253` Regex -> `/\r/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:253:StringLiteral#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:253` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:254:MethodExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:254` MethodExpression -> `l`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:259:Regex` - `.github/skills/work-planner/scripts/card-review-core.mjs:259` Regex -> `/\|\s*(S\d+)\s*\|.*\|\s*planned\s*\|\s*$/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:259:Regex#3` - `.github/skills/work-planner/scripts/card-review-core.mjs:259` Regex -> `/^\|\s(S\d+)\s*\|.*\|\s*planned\s*\|\s*$/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:259:Regex#11` - `.github/skills/work-planner/scripts/card-review-core.mjs:259` Regex -> `/^\|\s*(S\d+)\s*\|.*\|\s*planned\s*\|\s*/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:259:Regex#15` - `.github/skills/work-planner/scripts/card-review-core.mjs:259` Regex -> `/^\|\s*(S\d+)\s\|.*\|\s*planned\s*\|\s*$/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:259:Regex#13` - `.github/skills/work-planner/scripts/card-review-core.mjs:259` Regex -> `/^\|\s*(S\d+)\s*\|.*\|\splanned\s*\|\s*$/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:259:Regex#12` - `.github/skills/work-planner/scripts/card-review-core.mjs:259` Regex -> `/^\|\s*(S\d+)\s*\|.*\|\s*planned\s\|\s*$/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:259:Regex#9` - `.github/skills/work-planner/scripts/card-review-core.mjs:259` Regex -> `/^\|\s*(S\d+)\s*\|.*\|\s*planned\s*\|\S*$/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:267:LogicalOperator` - `.github/skills/work-planner/scripts/card-review-core.mjs:267` LogicalOperator -> `!saved && typeof saved !== 'object'`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:267:ConditionalExpression#3` - `.github/skills/work-planner/scripts/card-review-core.mjs:267` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:269:ConditionalExpression#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:269` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:269:ConditionalExpression#3` - `.github/skills/work-planner/scripts/card-review-core.mjs:269` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:269:LogicalOperator` - `.github/skills/work-planner/scripts/card-review-core.mjs:269` LogicalOperator -> `saved.files || typeof saved.files === 'object'`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:271:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:271` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:277:Regex` - `.github/skills/work-planner/scripts/card-review-core.mjs:277` Regex -> `/\r/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:277:StringLiteral#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:277` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:279:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:279` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:291:StringLiteral#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:291` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:291:Regex` - `.github/skills/work-planner/scripts/card-review-core.mjs:291` Regex -> `/\r/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:292:ArrowFunction` - `.github/skills/work-planner/scripts/card-review-core.mjs:292` ArrowFunction -> `() => undefined`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:292:MethodExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:292` MethodExpression -> `l.endsWith('## ')`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:293:ConditionalExpression#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:293` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:293:EqualityOperator` - `.github/skills/work-planner/scripts/card-review-core.mjs:293` EqualityOperator -> `end !== -1`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:293:UnaryOperator` - `.github/skills/work-planner/scripts/card-review-core.mjs:293` UnaryOperator -> `+1`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:293:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:293` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:293:MethodExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:293` MethodExpression -> `lines`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:309:StringLiteral#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:309` StringLiteral -> ``` `` ```
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:309:MethodExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:309` MethodExpression -> `line`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:309:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:309` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:309:MethodExpression#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:309` MethodExpression -> `` line.slice(`- **${name}:**`.length) ``
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:315:MethodExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:315` MethodExpression -> `l.endsWith('- **Planning sweeps:**')`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:316:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:316` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:318:Regex` - `.github/skills/work-planner/scripts/card-review-core.mjs:318` Regex -> `/([^:]+):(.*)$/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:319:MethodExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:319` MethodExpression -> `m[1]`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:318:Regex#5` - `.github/skills/work-planner/scripts/card-review-core.mjs:318` Regex -> `/^([^:]+):(.*)/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:324:EqualityOperator#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:324` EqualityOperator -> `i >= 0`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:324:ConditionalExpression#3` - `.github/skills/work-planner/scripts/card-review-core.mjs:324` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:324:EqualityOperator#3` - `.github/skills/work-planner/scripts/card-review-core.mjs:324` EqualityOperator -> `o < order[i - 1]`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:331:BooleanLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:331` BooleanLiteral -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:335:ConditionalExpression#3` - `.github/skills/work-planner/scripts/card-review-core.mjs:335` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:335:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:335` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:339:Regex#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:339` Regex -> `/not applicable - \S/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:339:Regex` - `.github/skills/work-planner/scripts/card-review-core.mjs:339` Regex -> `/^not applicable - \s/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:341:ArrowFunction` - `.github/skills/work-planner/scripts/card-review-core.mjs:341` ArrowFunction -> `() => undefined`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:342:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:342` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:342:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:342` StringLiteral -> `""`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:350:Regex` - `.github/skills/work-planner/scripts/card-review-core.mjs:350` Regex -> `/(\S+?):(\d+) - (S\d{2,})$/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:350:Regex#7` - `.github/skills/work-planner/scripts/card-review-core.mjs:350` Regex -> `/^(\S+?):(\d+) - (S\d{2,})/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:350:Regex#4` - `.github/skills/work-planner/scripts/card-review-core.mjs:350` Regex -> `/^(\S+?):(\d) - (S\d{2,})$/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:351:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:351` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:352:ConditionalExpression#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:352` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:353:MethodExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:353` MethodExpression -> `x[1]`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:356:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:356` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:356:Regex` - `.github/skills/work-planner/scripts/card-review-core.mjs:356` Regex -> `/S\d{2,}$/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:356:Regex#4` - `.github/skills/work-planner/scripts/card-review-core.mjs:356` Regex -> `/^S\d{2,}/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:377:ConditionalExpression#4` - `.github/skills/work-planner/scripts/card-review-core.mjs:377` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:377:LogicalOperator#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:377` LogicalOperator -> `listed.length === presented.length && presented.every(id => listed.includes(id)) || new Set(listed).size === listed.length`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:377:ConditionalExpression#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:377` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:377:MethodExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:377` MethodExpression -> `presented.some(id => listed.includes(id))`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:377:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:377` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:377:LogicalOperator` - `.github/skills/work-planner/scripts/card-review-core.mjs:377` LogicalOperator -> `listed.length === presented.length || presented.every(id => listed.includes(id))`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:377:ConditionalExpression#5` - `.github/skills/work-planner/scripts/card-review-core.mjs:377` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:378:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:378` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:378:LogicalOperator` - `.github/skills/work-planner/scripts/card-review-core.mjs:378` LogicalOperator -> `!same && Number(m[1]) !== listed.length`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:378:ConditionalExpression#3` - `.github/skills/work-planner/scripts/card-review-core.mjs:378` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:379:ConditionalExpression#4` - `.github/skills/work-planner/scripts/card-review-core.mjs:379` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:381:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:381` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:390:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:390` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:395:Regex` - `.github/skills/work-planner/scripts/card-review-core.mjs:395` Regex -> `/(\S+?):(\d+) "(.+)$/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:395:Regex#6` - `.github/skills/work-planner/scripts/card-review-core.mjs:395` Regex -> `/^(\S+?):(\d+) "(.+)/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:395:Regex#4` - `.github/skills/work-planner/scripts/card-review-core.mjs:395` Regex -> `/^(\S+?):(\d) "(.+)$/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:396:Regex` - `.github/skills/work-planner/scripts/card-review-core.mjs:396` Regex -> `/(\S+?):(\d+) "(.+)$/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:396:Regex#6` - `.github/skills/work-planner/scripts/card-review-core.mjs:396` Regex -> `/^(\S+?):(\d+) "(.+)/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:396:Regex#4` - `.github/skills/work-planner/scripts/card-review-core.mjs:396` Regex -> `/^(\S+?):(\d) "(.+)$/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:397:ConditionalExpression#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:397` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:397:LogicalOperator` - `.github/skills/work-planner/scripts/card-review-core.mjs:397` LogicalOperator -> `b || b[3].endsWith('"')`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:397:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:397` StringLiteral -> `""`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:397:UnaryOperator` - `.github/skills/work-planner/scripts/card-review-core.mjs:397` UnaryOperator -> `+1`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:398:ConditionalExpression#3` - `.github/skills/work-planner/scripts/card-review-core.mjs:398` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:398:LogicalOperator#4` - `.github/skills/work-planner/scripts/card-review-core.mjs:398` LogicalOperator -> `(!a || !b || bq === null || a[3] === '') && bq === ''`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:398:ConditionalExpression#4` - `.github/skills/work-planner/scripts/card-review-core.mjs:398` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:398:LogicalOperator#3` - `.github/skills/work-planner/scripts/card-review-core.mjs:398` LogicalOperator -> `(!a || !b || bq === null) && a[3] === ''`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:398:ConditionalExpression#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:398` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:398:LogicalOperator#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:398` LogicalOperator -> `(!a || !b) && bq === null`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:398:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:398` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:398:LogicalOperator` - `.github/skills/work-planner/scripts/card-review-core.mjs:398` LogicalOperator -> `!a && !b`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:398:ConditionalExpression#6` - `.github/skills/work-planner/scripts/card-review-core.mjs:398` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:398:ConditionalExpression#7` - `.github/skills/work-planner/scripts/card-review-core.mjs:398` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:398:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:398` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:398:StringLiteral#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:398` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:398:ConditionalExpression#8` - `.github/skills/work-planner/scripts/card-review-core.mjs:398` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:401:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:401` StringLiteral -> `"Stryker was here!"`
+- **No coverage:**
+  - `.github/skills/work-planner/scripts/card-review-core.mjs` - 149 no-coverage mutants on lines 48, 57-58, 61, 101-117, 131, 149, 166-167, 187, 191-197, 202-204, 206, 208-209, 219-220, 242-243, 308-309, 319, 341-347, 351, 356, 378, 381, 390
+- **Critique:** none
+- **Confirmed equivalents:** none
+- **Claims:**
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:30:ArrayDeclaration` - buffer is reset to [line] at every head before use
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:34:MethodExpression` - the first line is the ## heading, which never matches a head and is dropped while current is null
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:40:ConditionalExpression#2` - lines pushed while current is null are never flushed, because flush is guarded and buffer is reset at the next head
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:60:Regex#4` - \d and \d+ give the same lazy (\S+?) capture
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:71:ArrayDeclaration` - the extra string index makes slice return an empty string, so both callers skip it on their empty-string checks
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:153:Regex#2` - the empty strings from the split are removed by filter(Boolean)
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:153:MethodExpression#2` - an extra empty string in named never matches an id
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:153:StringLiteral` - slice(0) only leaves the Checked: token in named, and no id equals it
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:164:StringLiteral` - the empty cache key is still unique among card: and path: keys
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:318:Regex#5` - .* already runs to the end of the line, so dropping $ changes nothing
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:324:EqualityOperator#2` - at i = 0, o <= undefined is false
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:324:ConditionalExpression#3` - i > 0 replaced by true hits the same undefined comparison at i = 0, which is false
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:395:Regex#6` - (.+) already runs to the end, so dropping $ changes nothing
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:396:Regex#6` - (.+) already runs to the end, so dropping $ changes nothing
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:398:StringLiteral` - this is the a[3] empty-string check, and (.+) needs at least one character, so it can never be true
+- **Waiver drafts:**
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:30:ArrayDeclaration` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"ArrayDeclaration","source":"  let buffer = [];","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:30:ArrayDeclaration`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:34:MethodExpression` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"MethodExpression","source":"  for (const line of lines.slice(1)) {","diff":"lines","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:34:MethodExpression`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:40:ConditionalExpression#2` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"ConditionalExpression","source":"    } else if (current !== null) buffer.push(line);","diff":"true","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:40:ConditionalExpression#2`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:60:Regex#4` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"Regex","source":"    const at = /^(\\S+?):\\d+/.exec(span);","diff":"/^(\\S+?):\\d/","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:60:Regex#4`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:71:ArrayDeclaration` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"ArrayDeclaration","source":"  const out = [];","diff":"[\"Stryker was here\"]","occurrences":[2]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:71:ArrayDeclaration`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:153:Regex#2` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"Regex","source":"  const named = checked.slice('Checked:'.length).split(/[,\\s]+/).filter(Boolean);","diff":"/[,\\s]/","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:153:Regex#2`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:153:MethodExpression#2` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"MethodExpression","source":"  const named = checked.slice('Checked:'.length).split(/[,\\s]+/).filter(Boolean);","diff":"checked.slice('Checked:'.length).split(/[,\\s]+/)","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:153:MethodExpression#2`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:153:StringLiteral` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"StringLiteral","source":"  const named = checked.slice('Checked:'.length).split(/[,\\s]+/).filter(Boolean);","diff":"\"\"","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:153:StringLiteral`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:164:StringLiteral` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"StringLiteral","source":"  const specLines = () => get('spec', { spec: true });","diff":"\"\"","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:164:StringLiteral`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:318:Regex#5` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"Regex","source":"    const m = /^([^:]+):(.*)$/.exec(s);","diff":"/^([^:]+):(.*)/","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:318:Regex#5`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:324:EqualityOperator#2` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"EqualityOperator","source":"  if (order.includes(-1) || order.some((o, i) => i > 0 && o <= order[i - 1])) {","diff":"i >= 0","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:324:EqualityOperator#2`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:324:ConditionalExpression#3` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"ConditionalExpression","source":"  if (order.includes(-1) || order.some((o, i) => i > 0 && o <= order[i - 1])) {","diff":"true","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:324:ConditionalExpression#3`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:395:Regex#6` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"Regex","source":"      const a = /^(\\S+?):(\\d+) \"(.+)$/.exec(rest.slice(0, i));","diff":"/^(\\S+?):(\\d+) \"(.+)/","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:395:Regex#6`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:396:Regex#6` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"Regex","source":"      const b = /^(\\S+?):(\\d+) \"(.+)$/.exec(rest.slice(i + 5));","diff":"/^(\\S+?):(\\d+) \"(.+)/","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:396:Regex#6`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:398:StringLiteral` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"StringLiteral","source":"      if (!a || !b || bq === null || a[3] === '' || bq === '') continue;","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:398:StringLiteral`
+- **Files:** edit `tests/unit/card-review-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/card-review-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/work-planner/scripts/card-review-core.mjs:30:ArrayDeclaration`, `.github/skills/work-planner/scripts/card-review-core.mjs:34:MethodExpression`, `.github/skills/work-planner/scripts/card-review-core.mjs:40:ConditionalExpression#2`, `.github/skills/work-planner/scripts/card-review-core.mjs:57:StringLiteral`, `.github/skills/work-planner/scripts/card-review-core.mjs:58:StringLiteral`, `.github/skills/work-planner/scripts/card-review-core.mjs:60:Regex#4`, `.github/skills/work-planner/scripts/card-review-core.mjs:61:Regex#2`, `.github/skills/work-planner/scripts/card-review-core.mjs:71:ArrayDeclaration`, `.github/skills/work-planner/scripts/card-review-core.mjs:82:StringLiteral#4`, `.github/skills/work-planner/scripts/card-review-core.mjs:102:Regex`, `.github/skills/work-planner/scripts/card-review-core.mjs:102:Regex#8`, `.github/skills/work-planner/scripts/card-review-core.mjs:103:ConditionalExpression`, `.github/skills/work-planner/scripts/card-review-core.mjs:110:Regex`, `.github/skills/work-planner/scripts/card-review-core.mjs:110:Regex#3`, `.github/skills/work-planner/scripts/card-review-core.mjs:130:ArithmeticOperator#2`, `.github/skills/work-planner/scripts/card-review-core.mjs:131:ArithmeticOperator#2`, `.github/skills/work-planner/scripts/card-review-core.mjs:153:MethodExpression#2`, `.github/skills/work-planner/scripts/card-review-core.mjs:153:MethodExpression`, `.github/skills/work-planner/scripts/card-review-core.mjs:153:StringLiteral`, `.github/skills/work-planner/scripts/card-review-core.mjs:153:Regex#2`, `.github/skills/work-planner/scripts/card-review-core.mjs:164:StringLiteral`, `.github/skills/work-planner/scripts/card-review-core.mjs:192:Regex`, `.github/skills/work-planner/scripts/card-review-core.mjs:242:ConditionalExpression#6`, `.github/skills/work-planner/scripts/card-review-core.mjs:242:LogicalOperator`, `.github/skills/work-planner/scripts/card-review-core.mjs:242:ConditionalExpression`, `.github/skills/work-planner/scripts/card-review-core.mjs:309:StringLiteral`, `.github/skills/work-planner/scripts/card-review-core.mjs:318:Regex#5`, `.github/skills/work-planner/scripts/card-review-core.mjs:319:StringLiteral`, `.github/skills/work-planner/scripts/card-review-core.mjs:319:ObjectLiteral#2`, `.github/skills/work-planner/scripts/card-review-core.mjs:324:ConditionalExpression#3`, `.github/skills/work-planner/scripts/card-review-core.mjs:324:EqualityOperator#2`, `.github/skills/work-planner/scripts/card-review-core.mjs:343:Regex`, `.github/skills/work-planner/scripts/card-review-core.mjs:343:Regex#9`, `.github/skills/work-planner/scripts/card-review-core.mjs:395:Regex#6`, `.github/skills/work-planner/scripts/card-review-core.mjs:396:Regex#6`, `.github/skills/work-planner/scripts/card-review-core.mjs:398:ConditionalExpression#7`, `.github/skills/work-planner/scripts/card-review-core.mjs:398:StringLiteral`
+- **Rerun no coverage:**
+  - `.github/skills/work-planner/scripts/card-review-core.mjs` - 2 no-coverage mutants on lines 103, 308
+- **Rerun summary:** Mutation: stryker-node-esm - 1 files, 855 killed, 37 survived, 2 no coverage, score 95.7%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 1 failed - survivors remain: .github/skills/work-planner/scripts/card-review-core.mjs:57:StringLiteral, .github/skills/work-planner/scripts/card-review-core.mjs:58:StringLiteral, .github/skills/work-planner/scripts/card-review-core.mjs:61:Regex#2, .github/skills/work-planner/scripts/card-review-core.mjs:82:StringLiteral#4, .github/skills/work-planner/scripts/card-review-core.mjs:102:Regex, .github/skills/work-planner/scripts/card-review-core.mjs:102:Regex#8, .github/skills/work-planner/scripts/card-review-core.mjs:103:ConditionalExpression, .github/skills/work-planner/scripts/card-review-core.mjs:110:Regex, .github/skills/work-planner/scripts/card-review-core.mjs:110:Regex#3, .github/skills/work-planner/scripts/card-review-core.mjs:130:ArithmeticOperator#2, .github/skills/work-planner/scripts/card-review-core.mjs:131:ArithmeticOperator#2, .github/skills/work-planner/scripts/card-review-core.mjs:153:MethodExpression, .github/skills/work-planner/scripts/card-review-core.mjs:192:Regex, .github/skills/work-planner/scripts/card-review-core.mjs:242:ConditionalExpression#6, .github/skills/work-planner/scripts/card-review-core.mjs:242:LogicalOperator, .github/skills/work-planner/scripts/card-review-core.mjs:242:ConditionalExpression, .github/skills/work-planner/scripts/card-review-core.mjs:309:StringLiteral, .github/skills/work-planner/scripts/card-review-core.mjs:319:StringLiteral, .github/skills/work-planner/scripts/card-review-core.mjs:319:ObjectLiteral#2, .github/skills/work-planner/scripts/card-review-core.mjs:343:Regex, .github/skills/work-planner/scripts/card-review-core.mjs:343:Regex#9, .github/skills/work-planner/scripts/card-review-core.mjs:398:ConditionalExpression#7; .github/skills/work-planner/scripts/card-review-core.mjs - 2 no-coverage mutants on lines 103, 308
+
+## S09 - Kill P39 mutation survivors, round 2
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 2 of 3
+- **Round base:** `707d820a5312ff51bbe58dc9dc721bb22621443f`
+- **Targets:**
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:30:ArrayDeclaration` - `.github/skills/work-planner/scripts/card-review-core.mjs:30` ArrayDeclaration -> `["Stryker was here"]`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:34:MethodExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:34` MethodExpression -> `lines`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:40:ConditionalExpression#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:40` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:57:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:57` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:58:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:58` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:60:Regex#4` - `.github/skills/work-planner/scripts/card-review-core.mjs:60` Regex -> `/^(\S+?):\d/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:61:Regex#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:61` Regex -> `/\s/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:71:ArrayDeclaration` - `.github/skills/work-planner/scripts/card-review-core.mjs:71` ArrayDeclaration -> `["Stryker was here"]`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:82:StringLiteral#4` - `.github/skills/work-planner/scripts/card-review-core.mjs:82` StringLiteral -> `""`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:102:Regex` - `.github/skills/work-planner/scripts/card-review-core.mjs:102` Regex -> `/Contradiction: (S\d{2,}(?:, S\d{2,})*) - spec: line (\d+) "/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:102:Regex#8` - `.github/skills/work-planner/scripts/card-review-core.mjs:102` Regex -> `/^Contradiction: (S\d{2,}(?:, S\d{2,})*) - spec: line (\d) "/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:103:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:103` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:110:Regex` - `.github/skills/work-planner/scripts/card-review-core.mjs:110` Regex -> `/(\d+) "/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:110:Regex#3` - `.github/skills/work-planner/scripts/card-review-core.mjs:110` Regex -> `/^(\d) "/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:130:ArithmeticOperator#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:130` ArithmeticOperator -> `b.q2.length + a.q2.length`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:131:ArithmeticOperator#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:131` ArithmeticOperator -> `a.q2.length + b.q2.length`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:153:MethodExpression#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:153` MethodExpression -> `checked.slice('Checked:'.length).split(/[,\s]+/)`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:153:MethodExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:153` MethodExpression -> `checked`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:153:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:153` StringLiteral -> `""`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:153:Regex#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:153` Regex -> `/[,\s]/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:164:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:164` StringLiteral -> `""`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:192:Regex` - `.github/skills/work-planner/scripts/card-review-core.mjs:192` Regex -> `/Contradiction: (S\d{2,}(?:, S\d{2,})*) - /`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:242:ConditionalExpression#6` - `.github/skills/work-planner/scripts/card-review-core.mjs:242` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:242:LogicalOperator` - `.github/skills/work-planner/scripts/card-review-core.mjs:242` LogicalOperator -> `data || data.version === 1`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:242:ConditionalExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:242` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:309:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:309` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:318:Regex#5` - `.github/skills/work-planner/scripts/card-review-core.mjs:318` Regex -> `/^([^:]+):(.*)/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:319:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:319` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:319:ObjectLiteral#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:319` ObjectLiteral -> `{}`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:324:ConditionalExpression#3` - `.github/skills/work-planner/scripts/card-review-core.mjs:324` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:324:EqualityOperator#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:324` EqualityOperator -> `i >= 0`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:343:Regex` - `.github/skills/work-planner/scripts/card-review-core.mjs:343` Regex -> `/\[([^\]\s]+)\] (\S+) - (?:owned by (\S+)|(S\d{2,}))$/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:343:Regex#9` - `.github/skills/work-planner/scripts/card-review-core.mjs:343` Regex -> `/^\[([^\]\s]+)\] (\S+) - (?:owned by (\S+)|(S\d{2,}))/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:395:Regex#6` - `.github/skills/work-planner/scripts/card-review-core.mjs:395` Regex -> `/^(\S+?):(\d+) "(.+)/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:396:Regex#6` - `.github/skills/work-planner/scripts/card-review-core.mjs:396` Regex -> `/^(\S+?):(\d+) "(.+)/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:398:ConditionalExpression#7` - `.github/skills/work-planner/scripts/card-review-core.mjs:398` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:398:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:398` StringLiteral -> `"Stryker was here!"`
+- **No coverage:**
+  - `.github/skills/work-planner/scripts/card-review-core.mjs` - 2 no-coverage mutants on lines 103, 308
+- **Critique:** none
+- **Confirmed equivalents:** none
+- **Claims:**
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:30:ArrayDeclaration` - buffer is reset to [line] at every head, and flush is skipped while current is null
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:34:MethodExpression` - line 0 is the "## id" heading, which matches no head and is dropped while current is null
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:40:ConditionalExpression#2` - lines pushed while current is null are never flushed, because the next head resets buffer and flush is guarded
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:57:StringLiteral` - the replacement for the missing Files text holds no backtick span, so the result is the same
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:58:StringLiteral` - the replacement for the missing Patterns text holds no backtick span, so the result is the same
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:60:Regex#4` - \d and \d+ give the same lazy (\S+?) capture
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:61:Regex#2` - the span is trimmed, so split(/\s/)[0] and split(/\s+/)[0] give the same first token
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:71:ArrayDeclaration` - the extra string index makes slice(0, NaN) return an empty string, and all three callers skip empty strings (q1, q2 and a)
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:82:StringLiteral#4` - kind is only compared with 'spec', so '' and 'file' take the same branch
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:131:ArithmeticOperator#2` - q1 lengths tie only for the same marker index, where splits are generated by ascending q2 length, and an always-positive comparator keeps that order in a stable sort
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:153:Regex#2` - the empty strings from the split are removed by filter(Boolean)
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:164:StringLiteral` - the empty cache key is still unique among the card: and path: keys
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:192:Regex` - splitting runs only when the anchored regex at line 102 matches at position 0, so the unanchored regex finds the same match
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:309:StringLiteral` - the value for an absent field is only compared with 'test-fix' and 'assertion' and scanned for code spans, so neither value matters
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:324:ConditionalExpression#3` - at i = 0 the test is o <= undefined, which is false
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:324:EqualityOperator#2` - at i = 0 the test is o <= undefined, which is false
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:398:ConditionalExpression#7` - the a[3] === '' operand: a[3] comes from (.+), so it is never empty
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:398:StringLiteral` - this is the a[3] === '' check, and (.+) needs at least one character, so it can never be true
+- **Waiver drafts:**
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:30:ArrayDeclaration` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"ArrayDeclaration","source":"  let buffer = [];","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:30:ArrayDeclaration`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:34:MethodExpression` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"MethodExpression","source":"  for (const line of lines.slice(1)) {","diff":"lines","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:34:MethodExpression`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:40:ConditionalExpression#2` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"ConditionalExpression","source":"    } else if (current !== null) buffer.push(line);","diff":"true","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:40:ConditionalExpression#2`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:57:StringLiteral` - `` {"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"StringLiteral","source":"  for (const m of (fields.Files ?? '').matchAll(/`([^`]+)`/g)) add(m[1].trim());","diff":"\"Stryker was here!\"","occurrences":[1]} `` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:57:StringLiteral`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:58:StringLiteral` - `` {"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"StringLiteral","source":"  for (const m of (fields.Patterns ?? '').matchAll(/`([^`]+)`/g)) {","diff":"\"Stryker was here!\"","occurrences":[1]} `` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:58:StringLiteral`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:60:Regex#4` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"Regex","source":"    const at = /^(\\S+?):\\d+/.exec(span);","diff":"/^(\\S+?):\\d/","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:60:Regex#4`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:61:Regex#2` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"Regex","source":"    add(at ? at[1] : span.split(/\\s+/)[0]);","diff":"/\\s/","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:61:Regex#2`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:71:ArrayDeclaration` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"ArrayDeclaration","source":"  const out = [];","diff":"[\"Stryker was here\"]","occurrences":[2]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:71:ArrayDeclaration`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:82:StringLiteral#4` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"StringLiteral","source":"  for (const [marker, kind] of [['\" - spec: ', 'spec'], ['\" - file: ', 'file']]) {","diff":"\"\"","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:82:StringLiteral#4`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:131:ArithmeticOperator#2` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"ArithmeticOperator","source":"const byShortest = (a, b) => a.q1.length - b.q1.length || a.q2.length - b.q2.length;","diff":"a.q2.length + b.q2.length","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:131:ArithmeticOperator#2`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:153:Regex#2` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"Regex","source":"  const named = checked.slice('Checked:'.length).split(/[,\\s]+/).filter(Boolean);","diff":"/[,\\s]/","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:153:Regex#2`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:164:StringLiteral` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"StringLiteral","source":"  const specLines = () => get('spec', { spec: true });","diff":"\"\"","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:164:StringLiteral`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:192:Regex` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"Regex","source":"      const who = /^Contradiction: (S\\d{2,}(?:, S\\d{2,})*) - /.exec(line);","diff":"/Contradiction: (S\\d{2,}(?:, S\\d{2,})*) - /","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:192:Regex`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:309:StringLiteral` - `` {"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"StringLiteral","source":"  return line === undefined ? '' : line.slice(`- **${name}:**`.length).trim();","diff":"\"Stryker was here!\"","occurrences":[1]} `` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:309:StringLiteral`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:324:ConditionalExpression#3` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"ConditionalExpression","source":"  if (order.includes(-1) || order.some((o, i) => i > 0 && o <= order[i - 1])) {","diff":"true","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:324:ConditionalExpression#3`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:324:EqualityOperator#2` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"EqualityOperator","source":"  if (order.includes(-1) || order.some((o, i) => i > 0 && o <= order[i - 1])) {","diff":"i >= 0","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:324:EqualityOperator#2`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:398:ConditionalExpression#7` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"ConditionalExpression","source":"      if (!a || !b || bq === null || a[3] === '' || bq === '') continue;","diff":"false","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:398:ConditionalExpression#7`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:398:StringLiteral` - `{"file":".github/skills/work-planner/scripts/card-review-core.mjs","mutator":"StringLiteral","source":"      if (!a || !b || bq === null || a[3] === '' || bq === '') continue;","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:398:StringLiteral`
+- **Files:** edit `tests/unit/card-review-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/card-review-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `.github/skills/work-planner/scripts/card-review-core.mjs:30:ArrayDeclaration`, `.github/skills/work-planner/scripts/card-review-core.mjs:34:MethodExpression`, `.github/skills/work-planner/scripts/card-review-core.mjs:40:ConditionalExpression#2`, `.github/skills/work-planner/scripts/card-review-core.mjs:57:StringLiteral`, `.github/skills/work-planner/scripts/card-review-core.mjs:58:StringLiteral`, `.github/skills/work-planner/scripts/card-review-core.mjs:60:Regex#4`, `.github/skills/work-planner/scripts/card-review-core.mjs:61:Regex#2`, `.github/skills/work-planner/scripts/card-review-core.mjs:71:ArrayDeclaration`, `.github/skills/work-planner/scripts/card-review-core.mjs:82:StringLiteral#4`, `.github/skills/work-planner/scripts/card-review-core.mjs:131:ArithmeticOperator#2`, `.github/skills/work-planner/scripts/card-review-core.mjs:153:Regex#2`, `.github/skills/work-planner/scripts/card-review-core.mjs:164:StringLiteral`, `.github/skills/work-planner/scripts/card-review-core.mjs:192:Regex`, `.github/skills/work-planner/scripts/card-review-core.mjs:309:StringLiteral`, `.github/skills/work-planner/scripts/card-review-core.mjs:324:ConditionalExpression#3`, `.github/skills/work-planner/scripts/card-review-core.mjs:324:EqualityOperator#2`, `.github/skills/work-planner/scripts/card-review-core.mjs:398:ConditionalExpression#7`, `.github/skills/work-planner/scripts/card-review-core.mjs:398:StringLiteral`
+- **Rerun no coverage:**
+  - `.github/skills/work-planner/scripts/card-review-core.mjs` - 1 no-coverage mutants on lines 308
+- **Rerun summary:** Mutation: stryker-node-esm - 1 files, 875 killed, 18 survived, 1 no coverage, score 97.9%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 2 failed - survivors remain: .github/skills/work-planner/scripts/card-review-core.mjs - 1 no-coverage mutants on lines 308
+
+## S10 - Kill P39 mutation survivors, round 3
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 3 of 3
+- **Round base:** `af6924248bd6aa4687739f52038e535cbd9742dd`
+- **Targets:**
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:30:ArrayDeclaration` - `.github/skills/work-planner/scripts/card-review-core.mjs:30` ArrayDeclaration -> `["Stryker was here"]`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:34:MethodExpression` - `.github/skills/work-planner/scripts/card-review-core.mjs:34` MethodExpression -> `lines`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:40:ConditionalExpression#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:40` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:57:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:57` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:58:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:58` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:60:Regex#4` - `.github/skills/work-planner/scripts/card-review-core.mjs:60` Regex -> `/^(\S+?):\d/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:61:Regex#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:61` Regex -> `/\s/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:71:ArrayDeclaration` - `.github/skills/work-planner/scripts/card-review-core.mjs:71` ArrayDeclaration -> `["Stryker was here"]`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:82:StringLiteral#4` - `.github/skills/work-planner/scripts/card-review-core.mjs:82` StringLiteral -> `""`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:131:ArithmeticOperator#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:131` ArithmeticOperator -> `a.q2.length + b.q2.length`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:153:Regex#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:153` Regex -> `/[,\s]/`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:164:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:164` StringLiteral -> `""`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:192:Regex` - `.github/skills/work-planner/scripts/card-review-core.mjs:192` Regex -> `/Contradiction: (S\d{2,}(?:, S\d{2,})*) - /`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:309:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:309` StringLiteral -> `"Stryker was here!"`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:324:ConditionalExpression#3` - `.github/skills/work-planner/scripts/card-review-core.mjs:324` ConditionalExpression -> `true`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:324:EqualityOperator#2` - `.github/skills/work-planner/scripts/card-review-core.mjs:324` EqualityOperator -> `i >= 0`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:398:ConditionalExpression#7` - `.github/skills/work-planner/scripts/card-review-core.mjs:398` ConditionalExpression -> `false`
+  - `.github/skills/work-planner/scripts/card-review-core.mjs:398:StringLiteral` - `.github/skills/work-planner/scripts/card-review-core.mjs:398` StringLiteral -> `"Stryker was here!"`
+- **No coverage:**
+  - `.github/skills/work-planner/scripts/card-review-core.mjs` - 1 no-coverage mutants on lines 308
+- **Critique:** none
+- **Confirmed equivalents:** none
+- **Files:** edit `tests/unit/card-review-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `.github/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/card-review-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Outcome:** round 3 failed - engineer stopped: the uncovered '?? []' fallback on line 308 of card-review-core.mjs is unreachable, because both sweepProblems callers of cardField run missingCard on the same id first; clearing it needs a production edit, which the Card forbids
+- **Diagnosis:** remaining survivors: `.github/skills/work-planner/scripts/card-review-core.mjs:30:ArrayDeclaration`, `.github/skills/work-planner/scripts/card-review-core.mjs:34:MethodExpression`, `.github/skills/work-planner/scripts/card-review-core.mjs:40:ConditionalExpression#2`, `.github/skills/work-planner/scripts/card-review-core.mjs:57:StringLiteral`, `.github/skills/work-planner/scripts/card-review-core.mjs:58:StringLiteral`, `.github/skills/work-planner/scripts/card-review-core.mjs:60:Regex#4`, `.github/skills/work-planner/scripts/card-review-core.mjs:61:Regex#2`, `.github/skills/work-planner/scripts/card-review-core.mjs:71:ArrayDeclaration`, `.github/skills/work-planner/scripts/card-review-core.mjs:82:StringLiteral#4`, `.github/skills/work-planner/scripts/card-review-core.mjs:131:ArithmeticOperator#2`, `.github/skills/work-planner/scripts/card-review-core.mjs:153:Regex#2`, `.github/skills/work-planner/scripts/card-review-core.mjs:164:StringLiteral`, `.github/skills/work-planner/scripts/card-review-core.mjs:192:Regex`, `.github/skills/work-planner/scripts/card-review-core.mjs:309:StringLiteral`, `.github/skills/work-planner/scripts/card-review-core.mjs:324:ConditionalExpression#3`, `.github/skills/work-planner/scripts/card-review-core.mjs:324:EqualityOperator#2`, `.github/skills/work-planner/scripts/card-review-core.mjs:398:ConditionalExpression#7`, `.github/skills/work-planner/scripts/card-review-core.mjs:398:StringLiteral`; .github/skills/work-planner/scripts/card-review-core.mjs - 1 no-coverage mutants on lines 308; rounds: 3; last critique: none
+
+## S11 - Remove the dead branches in `card-review-core.mjs` that no test can reach
+
+- **Kind:** fix
+- **Goal:** `card-review-core.mjs` holds no unreachable fallback and no code whose change nothing can observe, so the Gate's mutation step can pass without a new `Waiver`. Every output stays the same, except that a `Sibling rules` hit now also finds a path that its Card lists in a sub-bullet of `Files`.
+- **Depends on:** none
+- **Tier:** junior - every edit is pinned
+- **Restores:** review - the mutation step of the P39 Gate stopped after S08, S09, and S10: the `?? []` fallback on `card-review-core.mjs` line 308 is dead code, and 18 more survivors were claimed as equivalent mutants, which is over the cap of 3
+- **Files:** edit `.github/skills/work-planner/scripts/card-review-core.mjs`; edit `tests/unit/card-review-core.test.mjs`
+- **Patterns:** `.github/skills/work-planner/scripts/card-review-core.mjs:25 - cardFields gives every field a string, so no caller needs a fallback`; `.github/skills/work-planner/scripts/card-review-core.mjs:307 - cardField, which fieldIs replaces`
+- **Decisions:**
+  - First write the checked unit tests: `git cat-file blob 841bbfb14f1b9a4da24928054f6ca39a7db5c65f > tests/unit/card-review-core.test.mjs`. They are the tests of the stopped rounds with three changes: two added assertions for `Sibling rules` hits, one of them on a `Files` line that holds sub-bullets; the `namedPaths({})` assertion now passes the fields of an empty Card; and the assertion with the empty Card ID `ids: ['']` is gone. Keep every one of those tests unchanged.
+  - Line numbers below are those of `.github/skills/work-planner/scripts/card-review-core.mjs` before any edit. Make exactly these edits.
+  - Line 30: `let buffer;`
+  - Line 34: `for (const line of lines) {` The Card heading matches no field and is skipped, because `current` is still null.
+  - Lines 57 and 58: `(fields.Files ?? '')` becomes `fields.Files`, and `(fields.Patterns ?? '')` becomes `fields.Patterns`.
+  - Line 60: the regex is `/^(\S+?):\d/`. Line 61: the regex is `/\s/`.
+  - Lines 70 to 74: `indexesOf` becomes a generator, `function* indexesOf(text, marker)`. Its body is the same `for` loop with `yield i;` in place of `out.push(i);`, and holds no `out`.
+  - Line 82 becomes two lines: `for (const kind of ['spec', 'file']) {` and `` const marker = `" - ${kind}: `; ``
+  - Line 131: `const byShortest = (a, b) => a.q1.length - b.q1.length;` Splits with the same `q1` are already in order of `q2` length, and the sort is stable.
+  - Line 153: `const named = checked.slice('Checked:'.length).split(/[,\s]/);`
+  - Lines 160 to 163: `get` takes only `source`, and its first line is `const key = JSON.stringify(source);`. The calls on lines 164, 179, and 182 become `get({ spec: true })`, `get({ card: s.id })`, and `get({ path: normPath(s.source) })`.
+  - Lines 192 and 193 become one line: `const splits = contradictionSplits(line);`. Line 195: `const list = splits[0].ids.split(', ');`
+  - Lines 307 to 310: delete `cardField`. In its place put the comment `` // True when the Card's line for the field `name` holds exactly `value`. `` and `const fieldIs = (lines, name, value) => {`, with two body lines: `` const label = `- **${name}:**`; `` and `return lines.some((l) => l.startsWith(label) && l.slice(label.length).trim() === value);`
+  - Line 324: `order.some((o, i) => o <= order[i - 1])`. The `i > 0 &&` test goes.
+  - Line 346 becomes two lines: `const card = cardLines(phaseText, m[4]);` and `const isFix = fieldIs(card, 'Kind', 'test-fix') && fieldIs(card, 'Scope', 'assertion');`
+  - Line 353: `cardField(phaseText, m[3], 'Files').matchAll` becomes `cardFields(phaseText, m[3]).Files.matchAll`.
+  - Line 398: delete `a[3] === '' || `.
+  - Check: `git hash-object .github/skills/work-planner/scripts/card-review-core.mjs` prints `c344b65d8ac04391ff9439be93d7c1f4f9adeda0`. When it prints another value, compare your edits with this list again.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`, `card-review.mjs`, a tool config, `mutation.workflow.json`, or `.workflow/mutation-waivers.json`; change any other production line; run the mutation gate or any mutation tool; add dependencies; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/card-review-core.test.mjs` exits 0; 44 tests pass
+- **Stop and report if:** the blob does not exist; a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S12 - Regression cases for S13
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R178-10, R178-11
+- **Acceptance tests:** `.github/tools/workflow-core/tests/acceptance/p39-s12.test.mjs`
+- **Goal:** The planner instructions state the exact `card-review.mjs ready` argument and the exact header sub-bullet that the script accepts. Both cases read the real skill files through stable markers, in the same way as `.github/tools/workflow-core/tests/acceptance/p39-s06.test.mjs`. Failing input (R178-10): the `- Ready:` bullet in `## Card Check` of `.github/skills/work-planner/SKILL.md` must hold `--setup` and `Setup-Card Approval`; today it holds neither, so `ready` before `Setup-Card Approval` also demands checks of the non-setup Cards and the planning sweeps, and never prints `Checkpoint ready:`. Failing input (R178-11): one line in `## Phase Header` of `.github/skills/work-planner/references/PHASE-FORMAT.md` must hold `<SNN>[, <SNN>...]: contradiction - <spec path>:<line> "<quote>" vs <spec path>:<line> "<quote>"`, with no text after the last quote; today it reads `contradiction - both spec lines`, and a sub-bullet written from that makes `ready` exit 1 with `Card Check: cannot read sub-bullet`.
+- **Verdict:** approve
+
+## S13 - Review round 1 fix: planner instructions do not state what `card-review.mjs ready` accepts
+
+- **Kind:** fix
+- **Goal:** A planner who follows `work-planner` and PHASE-FORMAT word for word runs `ready` with the right argument before `Setup-Card Approval`, and writes a contradiction sub-bullet that `ready` can read.
+- **Depends on:** S12
+- **Tier:** junior - both edits are pinned
+- **Restores:** review - planner instructions do not state the exact `card-review.mjs ready` argument and header shape that the script accepts
+- **Pre-fix:** ce8f41d325ce0fa8bc80b98a686d09b29fc2af65
+- **Files:** edit `.github/skills/work-planner/SKILL.md`, `.github/skills/work-planner/references/PHASE-FORMAT.md`
+- **Patterns:** `.github/skills/work-planner/SKILL.md:186 - the Due bullet, which already names --setup`; `.github/skills/work-planner/references/PHASE-FORMAT.md:26 - the contradiction sub-bullet`
+- **Decisions:**
+  - `SKILL.md`, the `- Ready:` bullet of `## Card Check`: directly after `` `node .github/skills/work-planner/scripts/card-review.mjs ready <slug> <PNN>` `` insert `` (add `--setup` before `Setup-Card Approval`) ``, as the `- Due:` bullet does. Change nothing else in the bullet; locked R178-08 reads the command and `Checkpoint ready:`.
+  - `PHASE-FORMAT.md`, the contradiction sub-bullet becomes exactly `- <SNN>[, <SNN>...]: contradiction - <spec path>:<line> "<quote>" vs <spec path>:<line> "<quote>"`, with its indent kept and no text after the last quote, because `ready` cannot read a sub-bullet with more text.
+  - `PHASE-FORMAT.md`, the `- **Card Check:**` line: append the sentence `Each Card that a contradiction names is held.` at its end, which replaces `each named Card is held`. Keep the start of the line; locked R178-09 reads it.
+- **Do not:** edit `.github/tools/workflow-core/tests/**`, `card-review.mjs`, or `card-review-core.mjs`; both scripts match the spec; change any other line; add dependencies; commit
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R178-10|R178-11)\]" .github/tools/workflow-core/tests/acceptance/p39-s12.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts

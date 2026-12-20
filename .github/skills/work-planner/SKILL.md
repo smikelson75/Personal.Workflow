@@ -14,7 +14,7 @@ After `behavior-spec`, plan the gap between the repo as it is and the spec's tar
 
 Formats: [references/PLAN-FORMAT.md](references/PLAN-FORMAT.md) and [references/PHASE-FORMAT.md](references/PHASE-FORMAT.md). Artifacts live in `.workflow/plans/<artifact-slug>/`; the slug matches the spec's.
 
-`/work-planner` owns every planning mode (Plan, Phase Review, Revise, Reconcile, Defect, Setup Build) and every planning commit. Execution (Dispatch, Fixture Repair, Gate, Review, Triage) and the list of times the user is asked (Escalate Only) live in [pull-work](../pull-work/SKILL.md). Run modes back to back until `Next` is executable, `done`, or an Escalate Only stop; then commit, give the brief (Exit), and end with the Continue line.
+`/work-planner` owns every planning mode (Plan, Phase Review, Revise, Reconcile, Defect, Setup Build) and every planning commit. Execution (Dispatch, Fixture Repair, Gate, Review, Triage) and the list of times the user is asked (Escalate Only) live in [pull-work](../pull-work/SKILL.md). Run modes back to back until `Next` is executable, `done`, an Escalate Only stop, or a `Card Check` that failed twice; then commit, give the brief (Exit), and end with the Continue line.
 
 ## Preflight
 
@@ -38,6 +38,7 @@ Run this skill in the main session. The main session holds the conversation and 
 | `junior-engineer` | agent, cheap | makes one `junior` card's tests pass | product code |
 | `senior-engineer` | agent, mid | makes one `senior`, setup, or escalated card's tests pass | product code |
 | `code-review` | built-in agent | runs the three Review Lenses on every code Phase | nothing |
+| `card-reviewer` | agent, mid | checks due Cards against the spec and the files they edit | nothing |
 | `planner` | agent, strongest; optional | Plan mode for a large or architecture-heavy first plan | `plan.md`, `phase-NN.md` |
 
 The main session never reads the repo broadly. It asks `repo-scout` specific questions and plans from the fact sheet, opening a file only to pin a decision the fact sheet leaves ambiguous or to implement a `main` card.
@@ -90,7 +91,7 @@ Preflight's `mode` picks the mode. After each mode, re-read `Next` and continue 
 4. Write the active `phase-NN.md`: header, then every card (see Slicing).
 4a. Mixed-file check: only when the recorded line is `mutation: <A> (<stack>)`; with `mutation: none` or `skipped` skip it. For each file a Card would edit that is mixed (judgment against the Slicing rule; no detector script runs), print `warning: mixed file <path> - unit-tested logic and CLI or I/O in one file; S<NN> splits it first` and add one split Card `## SNN - Split <path> into logic and shell` (`Kind: setup`, `Tier: senior`; `Files`: the mixed file, a new logic file `<base>-core.mjs` beside it, and their unit suites; `Done when`: the file's existing unit and acceptance suites, passing unchanged) ahead of every Card that edits that file or its unit suites in the slice table.
 4b. Done when: a `setup` Card's `Done when` is written by hand in Plan mode, naming each suite its change affects by file path. Each other new Card's `Done when` is written at Phase Review step 1, after its test paths are recorded, as the output of `node .github/skills/pull-work/scripts/done-when.mjs own <slug> <PNN> <SNN>`.
-5. If the harness or the suite baseline needs work, the phase opens with setup cards, which run before any test authoring. Present them, their tiers, and any `ADR candidates` to the user. On approval, record approved candidates (see ADR Gate), set the setup cards `ready`, the phase `in progress`, and `Next: PNN S01`, then run Setup Build. Otherwise set `Next: phase review PNN`.
+5. If the harness or the suite baseline needs work, the phase opens with setup cards, which run before any test authoring. Run `## Card Check` with `--setup` first. Present them, their tiers, and any `ADR candidates` to the user. On approval, record approved candidates (see ADR Gate), set the setup cards `ready`, the phase `in progress`, and `Next: PNN S01`, then run Setup Build. Otherwise set `Next: phase review PNN`.
 6. Commit `plan.md` and the phase file, then continue straight into Phase Review when `Next` says so; don't ask whether to start it.
 
 ### Carry-forward (`Next: carry-forward PNN`, or `Next: carry-forward`)
@@ -104,14 +105,16 @@ Preflight's `mode` picks the mode. After each mode, re-read `Next` and continue 
 
 ### Phase Review (`Next: phase review PNN`)
 
-1. Get failing acceptance tests for every `planned` card with scenarios, and the test diff for every `planned` `test-fix` card with `Scope: assertion`. Give each card its own test file paths, and pass the spec path and `.workflow/language.md` with each card.
+0. Planning sweeps: run `## Planning Sweeps` for every `planned` Card before any acceptance case is written, in both lanes, and again after Revise, Reconcile, Defect, and Triage. Write the result to the phase header's `- **Planning sweeps:**` sub-bullets.
+0a. Card Check: run `## Card Check` after the planning sweeps and before any acceptance case is written, in both lanes.
+1. Get failing acceptance tests for every `planned` card with scenarios, except a held or disputed Card, which gets no acceptance case, and the test diff for every `planned` `test-fix` card with `Scope: assertion`. Give each card its own test file paths, and pass the spec path and `.workflow/language.md` with each card.
    - `small` lane, or at most 2 such cards: write them yourself, following the rules in `.github/agents/test-author.agent.md`.
    - Otherwise: dispatch `test-author` once per card, in parallel.
 
    Record the test paths in each card's `Acceptance tests`. Then write the `Done when` of each `planned` `build`, `verify`, `fix`, and `test-fix` Card as the output of `node .github/skills/pull-work/scripts/done-when.mjs own <slug> <PNN> <SNN>`.
 1a. Run `node .github/skills/pull-work/scripts/tracked-docs.mjs check`. Before the Checkpoint, redraft any card or test it names, and any test that reads human-facing prose, as a tag-line check; never present them.
-2. Commit `plan.md` and the phase file (the tests stay uncommitted), then present to the user in one checkpoint: the cards, the tests (or the test diff for test-fix cards), proposed tiers with their one-line reasons, any `ADR candidates`, and any scenario that could not be expressed as a black-box test, and when the phase has the deferral marker, the check's `Sibling deferral off: <reason>` line with the Cards. Define `junior`, `senior`, and `main` in plain words the first time they appear in a session.
-3. On approval, record approved ADR candidates (see ADR Gate), set the phase to `in progress`, reviewed `test-fix` cards with `Scope: assertion` to `completed` (their work is the approved diff), and the other reviewed cards to `ready`. `Scope: fixture` cards stay `planned` for Fixture Repair. In the `standard` lane, commit the tests, then move the lock ref (see PLAN-FORMAT and Commits). In the `small` lane, commit the tests with `plan.md` and the phase file in one commit `test(<slug>): add PNN acceptance tests`; there is no lock. Set `Next` (a pending `Scope: fixture` card comes first) and commit; `Next` is now executable, so end the run with the Continue line.
+2. Run `node .github/skills/work-planner/scripts/card-review.mjs ready <slug> <PNN>` (see `## Card Check`), commit `plan.md` and the phase file (the tests stay uncommitted), then present to the user in one checkpoint: the `Planning sweeps` and `Card Check` lines with their sub-bullets, the cards, the tests (or the test diff for test-fix cards), proposed tiers with their one-line reasons, any `ADR candidates`, and any scenario that could not be expressed as a black-box test, and when the phase has the deferral marker, the check's `Sibling deferral off: <reason>` line with the Cards. Define `junior`, `senior`, and `main` in plain words the first time they appear in a session.
+3. On approval, record approved ADR candidates (see ADR Gate), set the phase to `in progress`, reviewed `test-fix` cards with `Scope: assertion` to `completed` (their work is the approved diff), and the other reviewed cards to `ready`; only approved cards are set `ready`, and a held card stays `planned`. `Scope: fixture` cards stay `planned` for Fixture Repair. In the `standard` lane, commit the tests, then move the lock ref (see PLAN-FORMAT and Commits). In the `small` lane, commit the tests with `plan.md` and the phase file in one commit `test(<slug>): add PNN acceptance tests`; there is no lock. Set `Next` (a pending `Scope: fixture` card comes first) and commit; `Next` is now executable, so end the run with the Continue line.
 
 ### Setup Build (`Next` names a setup Card)
 
@@ -168,6 +171,30 @@ Commit the revision (Commits), then continue from `Next`.
 - `main` is implemented inline by `/pull-work`: propose it only for every non-setup card of a `small`-lane plan and, in the `standard` lane, a `fix` card whose planned change is one line in one product file.
 - Waiver File: no Card lists `.workflow/mutation-waivers.json` in `Files`; only the Gate's mutation step writes it.
 
+## Planning Sweeps
+
+Write the result to the phase header's `- **Planning sweeps:**` sub-bullets; each value is its hits separated by `; `, or `none`, or `not applicable - <reason>`. The sweeps add no question, and `/pull-work`'s Review rounds do not run them.
+
+- Locked tests: for each spec rule that the Cards change or retire, search every Plan's `Oracle` for its scenario IDs and its old wording, and judge which tests assert the old behavior. Hit `[<ID>] <path> - <SNN>` gets a `test-fix` Card with `Scope: assertion` in this Phase, and every Card whose change breaks that test depends on it. A sibling Product's test is written `[<ID>] <path> - owned by <slug>` and gets no Card and no edit.
+- Sibling rules: when a Card adds or changes a rule about `git status --porcelain`, a clean tree, or reverting changes, read every `SKILL.md` for a line that states the same kind of rule. Hit `<path>:<line> - <SNN>`: each file with a contradicting line goes into that Card's `Files`, and no `Do not` forbids it. With no such Card, or no `SKILL.md`, write `not applicable - <reason>`.
+- Path case: each Card that compares paths reported by Git pins in `Decisions` that paths differing only in letter case are the same path when Git's `core.ignorecase` is `true`, and has a scenario or a unit case for it. Hit `<SNN>`; otherwise `not applicable - <reason>`.
+
+## Card Check
+
+One `Card Check` runs before every Card Checkpoint: before `Setup-Card Approval` (with `--setup`) and before `Phase Review`. The main session runs it, or the `planner` agent for `Setup-Card Approval`.
+
+- Due: run `node .github/skills/work-planner/scripts/card-review.mjs due <slug> <PNN>` (add `--setup` before `Setup-Card Approval`). `Check due: none` starts no check. Show each `Unresolved:` line again at the Checkpoint. A held Card that is not due gets no check, no fix, and no acceptance case. When acceptance cases awaiting approval already exist for a due Card, the check still runs first, and the cases of every Card the fix pass changes are rewritten.
+- Dispatch: one `card-reviewer` dispatch for all due Cards, with the spec path, `.workflow/language.md`, `plan.md`, the phase file, and the Card IDs, and with no explanation or opinion. Let a slow check finish.
+- Report: save the agent's final text unchanged to a file in the OS temp folder, then run `node .github/skills/work-planner/scripts/card-review.mjs report <slug> <PNN> <report-file> <SNN>...`. Exit 0 prints the findings. Exit 1 prints `Card Check report unusable:` and the check failed. An agent that cannot be dispatched or ends with an error is a failed check too.
+- Fix pass: a clear fault has a quoted line with one reading, and a change to the Card's own text alone makes the Card follow it. Fix every clear fault in one pass with no question. Cards may be changed, added, split, or removed, and the spec is never edited. Run `## Planning Sweeps` again for the changed Cards, then run `card-review.mjs record <slug> <PNN> <SNN>...` for them. They are not checked again. With 0 faults there is no fix pass.
+- Disputed: the Card already follows the quoted line, or the line does not govern its change. Write `Disputed: <SNN> <field> - <spec: R# line n | file: path:n> "<quote>" - <reason in one line, quoting the line that supports the Card>`. The Card gets no acceptance case until the Developer decides. The Checkpoint shows its `Fault:` and `Disputed:` lines and discusses it as a named item, also after approve all: approve as written, change, or reject. After an approve or a change, write its acceptance cases and show them in the same discussion.
+- Contradiction: also a fault whose only fix breaks another spec rule. Never pick a side. Every Card it names is held: it stays `planned`, gets no fix for it and no acceptance case, and approve all does not approve it. Show both spec lines, the held Cards, and one black-box `/behavior-spec <slug>` prompt, with no extra question. After the Checkpoint, `Next` follows the approved Cards; when none is approved it stays as it was. Reconcile makes held Cards due again.
+- Header: write the phase header's `- **Card Check:**` line and its sub-bullets (PHASE-FORMAT) before the Checkpoint. When the Checkpoint completes, rewrite it: decided items leave it, and only contradictions that still hold Cards stay.
+- Ready: run `node .github/skills/work-planner/scripts/card-review.mjs ready <slug> <PNN>` (add `--setup` before `Setup-Card Approval`) directly before the Checkpoint's commit. Exit 1 names each missing part: run that sweep or check, then run `ready` again. Present no Checkpoint before it prints `Checkpoint ready:`.
+- Developer change: when the Developer changes a checked field (`Goal`, `Scenarios`, `Restores`, `Files`, `Patterns`, `Decisions`, `Do not`) of any Card at a Checkpoint, check that Card once more before its acceptance cases are written or changed, with `report ... <SNN> --recheck`. Show each `Recheck: <SNN> - ` line in the discussion and in the brief. A finding gets no fix pass and no further check, and does not hold the Card. A change to `Tier` alone starts no recheck.
+- Failed twice: a failed check or recheck gets one new dispatch. When that also fails, print `Card Check failed: <cause>`, present no Checkpoint, write no acceptance case, write no `Card Check` result, commit `plan.md` and the phase file when they changed, leave `Next` unchanged, and end with `Continue: run /work-planner <slug> in a fresh Conversation.` (in the `planner` agent, its own Continue line). Cards stay `planned`, acceptance cases from an earlier run stay on disk, and after a failed recheck the Cards already approved stay approved.
+- Bounds: per Checkpoint 1 check, at most 1 fix pass, at most 1 recheck per Card the Developer changes, and 1 new dispatch per failed check or recheck. Ask nothing outside the Checkpoint and never dispatch `phase-lead`.
+
 ## ADR Gate
 
 Before finishing Plan or Revise, test each newly settled sequencing or architecture decision: hard to reverse, surprising without context, and a real trade-off among genuine alternatives. If all three hold, add it to `plan.md`'s `ADR candidates` (PLAN-FORMAT). Otherwise skip silently. A plan choice that reverses an `Accepted` ADR is always a candidate and names the ADR it supersedes.
@@ -199,7 +226,7 @@ Commit at every transition, without asking: an approval or a completed mode is t
 
 Moving the lock takes two commits because a commit cannot record its own hash.
 
-Clean handoff: every stop leaves `git status --porcelain` empty, except the tests awaiting approval at Phase Review, or while a stop leaves an unresolved `main` merge conflict in progress (R134). A nested Git repository named by a `Left in place:` line is also excepted (R99).
+Clean handoff: every stop leaves `git status --porcelain` empty, except the tests awaiting approval at Phase Review, acceptance cases from an earlier run when a `Card Check` failed twice, or while a stop leaves an unresolved `main` merge conflict in progress (R134). A nested Git repository named by a `Left in place:` line is also excepted (R99).
 
 ## Exit
 

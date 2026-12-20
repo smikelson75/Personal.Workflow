@@ -318,5 +318,6 @@ flowchart LR
 | `senior-engineer` | `pull-work` / `work-planner` | One `senior`, setup, or escalated Card within its `Files`; never asks | Mid, `medium` |
 | `code-review` | `pull-work` (once per Phase, after the Gate) | High-confidence defects in every code `Phase`, through three Review Lenses | Mid, `medium` |
 | `skill-reviewer` | `/skill-review` | Blind Deep Review of one Conversation → `report.json` | Strongest, `high` |
+| `card-reviewer` | `work-planner` | Read-only check that every Card agrees with the Behavior Spec and the files it edits, run before acceptance cases are written. | Mid, `medium` |
 
 For details, see [the agents README](../.github/agents/README.md), the per-skill READMEs under [.github/skills/](../.github/skills), and the top-level [README](../README.md).

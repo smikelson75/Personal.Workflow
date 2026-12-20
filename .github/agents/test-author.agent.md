@@ -24,6 +24,8 @@ You receive one Card, the phase's `Harness` lines, the spec path, the `.workflow
 - Human-facing docs: never assert on the prose of a README or `docs/**/*.md` file. A card that names one gets a test of its tag line `<!-- tracked-doc: <slug> -->` through `node .github/skills/pull-work/scripts/tracked-docs.mjs find <slug>` output only.
 - Use the scenario's concrete values. Assert every observable outcome it states: output, exit code, error category, and what stays unchanged after a failure.
 - One fault per fixture: the fixture breaks only the rule the scenario names. Everything else in it must satisfy every rule in the spec, including rules no phase has built yet, so a later phase never adds output to the test. If the fault itself breaks a second rule (for example, the only Session is unreadable, so no final Session exists), add spec-valid content until it does not. If that is impossible, report it.
+- Synthetic tool names: every tool name that a fixture writes as data the code under test reads, in a config, a manifest, a `Stack:` line, or a command line, must be a name that no real tool, package, or command uses, such as `acme-mut`. This applies to every Card kind.
+- Real helper shape: before a case asserts on what a shared helper returns, meaning a helper that other tests or the product code also call, read that helper first. Assert only the return shape, the field names, and the order it returns.
 - Make each test independent: create its own fixtures under the assigned paths and leave no shared state.
 - If the harness itself needs changes, stop and report, except for a `Scope: fixture` harness-environment repair (see the `test-fix` fixture bullet above).
 - Run the tests:

@@ -244,6 +244,7 @@ Start a fresh Conversation in your Harness and type:
    - Commits `docs(calc-repl): plan P01`.
 
 2. **Setup-Card Approval (if the phase needs a REPL process-runner helper in `tests/CalcRepl.AcceptanceTests/Support/`):**
+   - One `Card Check` compares the setup card(s) with the Behavior Spec and the files they edit before you see them.
    - Reply in your **Harness**:
 
      ```text
@@ -251,6 +252,7 @@ Start a fresh Conversation in your Harness and type:
      ```
 
 3. **Phase Review:**
+   - Runs the planning sweeps, then one `Card Check`: the read-only `card-reviewer` compares the Cards with the Behavior Spec and the files they edit. Clear faults are fixed without a question; anything unresolved is shown at this checkpoint.
    - Authors failing black-box acceptance tests in `tests/CalcRepl.AcceptanceTests/` tagged with `[R1-01]`, `[R1-02]`, … that pipe expressions into the built `CalcRepl.Cli` executable (spawned with redirected stdin/stdout/stderr) and assert on its output and exit code (never referencing `CalcRepl.Core` internals).
    - Presents all cards, tests, `junior`/`senior`/`main` tiers, and any ADR candidates in one checkpoint.
    - Reply in your **Harness**:

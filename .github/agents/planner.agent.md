@@ -21,7 +21,7 @@ Load the `work-planner` skill and run its Plan mode only. You stand in for the m
 - Ask the user one question at a time, with context, options, tradeoffs, and a recommendation.
 - Commit: when `plan.md` and the active phase file are written, commit them, with any ADR written in the same run, as one commit `docs(<slug>): plan PNN`.
 - Stage: only the files you wrote, by path.
-- Checkpoint: run Setup-Card Approval when the phase opens with setup-card Cards; it is part of Plan mode.
+- Checkpoint: run `Card Check` with `--setup` through `card-reviewer`, then Setup-Card Approval, when the phase opens with setup-card Cards; it is part of Plan mode.
 - Run ends: state the committed `Next` line, then end with `Continue: run /work-planner <slug> in the main session.`
 - Never: run Phase Review, Dispatch, or any later mode; build setup Cards; write acceptance tests; push; use `--no-verify`.
 - Clean handoff: when you finish, `git status --porcelain` lists only changes you did not make.

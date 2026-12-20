@@ -17,6 +17,13 @@ A card is the brief. The main session sends a `junior` or `senior` card's sectio
 - **Known failures** (optional): pre-existing failing tests, each written as a sub-bullet `<test title>` - owner PNN, where `<test title>` is the title as the harness reports it and `PNN` is a later phase. Excluded only from the gates of phases before `PNN`.
   - `<test title>` - owner PNN
 - **Not expressible** (optional): pairs and scenarios no black-box test can express, one sub-bullet each, presented at Phase Review for approval.
+- **Planning sweeps:** one value per sweep, written by `/work-planner` at Phase Review step 0.
+  - Locked tests: `none`, or each hit `[<ID>] <path> - <SNN>` or `[<ID>] <path> - owned by <slug>`, separated by `; `.
+  - Sibling rules: `none`, `not applicable - <reason>`, or each hit `<path>:<line> - <SNN>`, separated by `; `.
+  - Path case: `none`, `not applicable - <reason>`, or each hit `<SNN>`, separated by `; `.
+- **Card Check:** <n> Cards checked (<SNN>[, ...]); <f> faults fixed (<SNN>[, ...]); <u> unresolved. Written by `/work-planner` before the Checkpoint; `(none)` replaces the list when 0 faults were fixed. Each Card that a contradiction names is held.
+  - <SNN>: disputed - the field, the quoted line, and the reason.
+  - <SNN>[, <SNN>...]: contradiction - <spec path>:<line> "<quote>" vs <spec path>:<line> "<quote>"
 - **Gate:**
   - suite: `<full test command>`, excluding `Known failures`; a runner other than `node --test` must be written to report TAP on stdout. The suite line is splittable, or it is followed by the marker line below, which names why the sibling suites stay off.
     - deferral: off - <reason>
@@ -127,6 +134,11 @@ Any miss fails the repair.
   - tag: test title starts with `[R3-01]`
   - count: `N passing` line
   - assert: `^\s*(assert|expect)|\btest\(`
+- **Planning sweeps:** one value per sweep, from `## Planning Sweeps`.
+  - Locked tests: none
+  - Sibling rules: not applicable - no Card changes such a rule
+  - Path case: not applicable - no Card compares Git paths
+- **Card Check:** 2 Cards checked (S01, S02); 0 faults fixed (none); 0 unresolved
 - **Gate:**
   - suite: `npx mocha --reporter=tap "tests/**/*.test.ts"`
   - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace <slug> <PNN>` R3-01 R3-02 Q-latency
