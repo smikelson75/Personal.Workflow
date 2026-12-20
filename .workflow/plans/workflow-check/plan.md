@@ -3,7 +3,7 @@
 - Spec: [workflow-check-spec.md](../../specs/workflow-check-spec.md)
 - Lane: standard
 - Next: done
-- Tests locked: `bcbc731`
+- Tests locked: `33a56d0`
 - Oracle: `core/tools/workflow-check/tests`
 - Phase base: `050d725`
 - Reconciled: `92818726b7d822b76cfc79d86f78c9ad777e1e86`
