@@ -11,7 +11,7 @@
 - `Requirement` - a numbered `R#` observable behavior with an Accept signal; ID unique across the Session Chain. States: active -> retired.
 - `Glossary` - the single shared list of canonical terms. Avoid: dictionary, language file. Code: `.workflow/language.md`
 - `Workflow Folder` - the `.workflow/` directory a run reads. Code: `.workflow/`
-- `Workflow Core` - the `.github/` skills, agents, hooks, and tools copied into a Project Repo or a Home Repo; workflow-check is one tool inside it. Excludes this repository's AGENTS.md and Language Add-ons. Avoid: toolkit, target repository. Code: `.github/`
+- `Workflow Core` - the skills, agents, hooks, tools, question rules, and Claude Code settings kept in `core/` of `Personal.Workflow` and installed into a Home Repo, or copied into a Project Repo's `.github/` and `.claude/`; workflow-check is one tool inside it. Excludes this repository's AGENTS.md and Language Add-ons. Avoid: toolkit, target repository. Code: `core/`
 - `Language Add-on` - an optional stack-specific skill (harness, lint, mutation) the Developer copies into `.github/skills/` per project. Avoid: language skill, adapter. Code: `language-addons/`
 - `Stall` - an unplanned stop that needs a hand fix to workflow files before the run can continue. Avoid: blocker, hang.
 - `Checkpoint` - a planned stop where the Developer reviews or approves, answered as one bundled question; distinct from the Gate, which runs without the Developer. Avoid: approval step.
