@@ -3,7 +3,7 @@
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
 - Next: carry-forward
-- Tests locked: `12d6989`
+- Tests locked: `ac4f7df`
 - Oracle: `tests/skill-review`
 - Phase base: `9cdeafb`
 - Reconciled: `50cd16142b0e86e451296d735a3762ae1821f10a`
