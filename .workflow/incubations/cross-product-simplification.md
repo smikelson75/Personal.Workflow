@@ -2,7 +2,7 @@
 
 Status: incubating
 Started: 2026-12-07
-Updated: 2026-12-09
+Updated: 2026-12-19
 
 ## Spark
 - While delivering `home-repo-workflow` P10 (Mutation Testing) on 2026-12-07, Claude Code sessions bounced repeatedly across multiple `Product`s inside `Personal.Workflow` (`home-repo-workflow`, `glossary-alignment`, `calc-repl-walkthroughs`, plus unbuilt `workflow-core` P10 tests).
@@ -29,25 +29,45 @@ Updated: 2026-12-09
          |
          v
   Increment 2: Product boundaries + human docs off Oracle + clean Fold/Retire
-               [BUILT on main -> workflow-core P13–P17; 6 -> 4 cleanup pending]
+               [DONE -> 6 -> 4 permanent Products live on disk]
     - Permanent Product = independent live interface + low day-to-day coupling
     - Exception-only /behavior-spec guardrail (route existing silently;
       standalone pre-write stop only when proposing a new Product)
     - Tracked Docs off the Oracle; refreshed before Branch Landing
     - Independent on-demand /retire-product skill (0 everyday tokens, clean
       drop, no tombstones, residual-reference sweep + green check)
-    - Next live step (after home-repo-workflow P12/P13 + workflow-core P18):
-      dogfood /retire-product to clean up Personal.Workflow (6 -> 4 Products)
          |
          v
-  [Sequenced ahead of Increment 3: Track A (Execution Engine,
-   autonomous-execution-and-feature-slicing.md) -> Track B (workflow-core-source.md)]
+  [Track A (Execution Engine, shipped through workflow-core P39) ->
+   Track B (workflow-core-source.md, in flight)]
          |
          v
-  Increment 3 (Track C): Coherent multi-spec alignment + AI-era vertical feature slicing
+  Bridge Step 1 (Real 80/20)  [GRADUATED -> feature-queue.md]
+    - Additive, program-readable Feature Queue above individual Products:
+      "what Feature is in flight, where does each touched Product stand,
+      what is parked, what is next, and what exact command/prompt to run?"
+    - Phase-boundary preemption ("bandaid now on green main, resume paused
+      Feature, queue Broad Fix behind it and out of Behavior Specs until active")
+    - Keeps existing plan.md (31 readers) and Behavior Spec bodies untouched
+      while dogfooding the coordinator
+         |
+         v
+  Bridge Follow-up (Steered by Feature Queue): Fast Git-Backed Archival
+    - Delete completed phase-NN.md on Branch Landing (77 files / 2.70 MB
+      observed with 0 live readers) and finished/dropped Incubations once
+      their Feature lands across all touched Products (or drops)
+    - Pair with one shared Git-history retrieval path (code-level inside
+      skill-review/src/handoffs.mjs + tiny on-demand retrieval skill)
+         |
+         v
+  Increment 3 (Track C): Coherent multi-spec alignment + AI-era vertical
+                         feature slicing + selective living-spec access
     - Absorbed Feature Slicing from autonomous-execution-and-feature-slicing.md
       so /brain-storm -> /behavior-spec -> /work-planner are reshaped once, not twice
-    - Update touched domain specs together up front (loading only touched specs)
+    - Attack the real 3M-14.8M token burn observed in large living specs
+      (workflow-core-spec.md grew to 318.5 KB) and 28 active Sessions right
+      when multi-spec updates multiply that cost
+    - Update touched domain specs together up front (loading only touched slices)
     - Slice work by the 3-part vertical-slice test (user-visible, user-valuable,
       full-stack) and walking-skeleton mindset: widen implementation completeness
       (skip toy slices), keep unproven bets narrow (dogfood one real workflow
@@ -56,10 +76,10 @@ Updated: 2026-12-09
       at a time (agent proposes steel-thread -> hardening -> migration cuts)
          |
          v
-  Increment 4: Repo-level / Workstream vertical Phases across domain specs
-    - Only as heavy as post-Increment-2/3 dogfooding data proves necessary
-    - Lets one Phase combine thin slivers of multiple domain specs under
-      one Oracle lock and one Gate
+  Increment 4: Deeper cross-spec Phases + plan.md / Session history cleanup
+    - Only as heavy as post-Feature-Queue and Track C dogfooding proves needed
+    - Consolidate remaining plan.md history rows / Session Chain coupling once
+      real multi-Product workflows show where friction still remains
 ```
 
 ## What Fits vs. What Clashes
@@ -95,13 +115,18 @@ Updated: 2026-12-09
   - `.github/skills/brain-storm/SKILL.md`, `.github/skills/behavior-spec/SKILL.md`, `.github/skills/work-planner/SKILL.md`, `.github/skills/pull-work/SKILL.md`, `.github/skills/work-planner/references/PLAN-FORMAT.md`, `.github/tools/workflow-check/`
   - Completed Increment 1 note: [phase-branch-until-green.md](phase-branch-until-green.md)
   - Graduated Increment 2 note: [product-boundaries-and-doc-ownership.md](product-boundaries-and-doc-ownership.md)
+  - Graduated Bridge Step 1 note: [feature-queue.md](feature-queue.md) — additive Feature Queue, phase-boundary preemption, and 2026-12-19 `.workflow/` footprint + Track B session audit.
   - [Feature slicing — Tech Lead Handbook](https://techleadhandbook.org/ways-of-working/feature-slicing/) — vertical-slice test (user-visible, user-valuable, full-stack), walking skeletons, narrowing questions, and learning-value curves; absorbed here from `autonomous-execution-and-feature-slicing.md` for Increment 3.
 
 ## Open Threads
+- **Selective access to large living `Behavior Spec`s & 28 `Session`s (Track C):** Observed on 2026-12-19 that `workflow-core-spec.md` grew from ~135 KB to 318.5 KB and single `/behavior-spec` / `/work-planner` runs burned 3.1M–14.8M cache-read tokens using ad-hoc `sed`/`tail`/`grep` surgery—Track C must avoid multiplying that cost when aligning multiple specs together.
 - **Where the "Increment 1 (dogfoodable unproven bet)" boundary belongs** across `/brain-storm`, `/behavior-spec`, and `/work-planner` so `Phase`s stop fragmenting into invisible plumbing (like P11) or specifying full multi-stack breadth upfront before dogfooding one real route.
 - **Coarse requirements in vertical specing (Increment 3)** (how to handle an `R#` spanning two vertical slices, and coherent multi-spec alignment across `workflow-core` and `home-repo-workflow`).
-- **Whether Increment 4 is still needed** after dogfooding Increment 2 (`/retire-product`), Track A (Execution Engine), and Track B (`workflow-core-source`).
+- **Whether Increment 4 (plus deep `plan.md` / `Session` history cleanup) is still needed** after dogfooding Track B, `feature-queue.md`, fast Git-backed archival/retrieval, and Track C.
 - **Future multi-repo validation:** Picking one small real two-repo change to test `R46 - Coordination Playbook`.
 
 ## Pick Up Here
-- Resume here as **Track C** after: (1) closing `home-repo-workflow` P12/P13 + `workflow-core` P18 and dogfooding `/retire-product` (6 → 4 `Product`s), (2) delivering **Track A** (`autonomous-execution-and-feature-slicing.md` — Execution Engine), and (3) delivering **Track B** (`workflow-core-source.md`). Walk through **Increment 3** (coherent multi-spec alignment + AI-era vertical feature slicing) grounded in how Track A and Track B felt live across the 4 permanent `Product`s.
+- After finishing **Track B** (`workflow-core-source.md`):
+  1. **Next (graduated & ready):** Deliver the Real 80/20 Feature Queue via `/brain-storm from .workflow/incubations/feature-queue.md`.
+  2. **Follow-up (steered by the Feature Queue):** Add fast Git-backed deletion of completed `phase-NN.md` and finished/dropped `Incubation`s paired with one shared Git-history retrieval path (`skill-review/src/handoffs.mjs` + tiny on-demand retrieval skill).
+  3. **Then resume here as Track C:** Walk through **Increment 3** (coherent multi-spec alignment + AI-era vertical feature slicing + selective living-spec access to tame 300 KB+ spec token burn) grounded in live dogfooding of Track A, Track B, and `feature-queue.md`.
