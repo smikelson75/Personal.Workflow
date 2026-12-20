@@ -5,7 +5,7 @@
 - Next: carry-forward
 - Tests locked: `33a56d0`
 - Oracle: `core/tools/workflow-core/tests`
-- Reconciled: `defcaad3e17f48f0d70c3b0728d652f507dc1dda`
+- Reconciled: `bb82a0bd739bb1a43b144399ecf108eefa33ba8a`
 
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies); the product is markdown skills and agents under `core/` plus small Node scripts. `C` = `core/tools/workflow-core`.
