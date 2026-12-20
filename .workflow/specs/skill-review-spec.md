@@ -1,13 +1,13 @@
 # Behavior Spec - Skill Review
 
 ## Sources
-- Sessions: `context-2026-12-01-0907.md` (amends `context-2026-11-30-2123.md`), `context-2026-11-30-2123.md` (amends `context-2026-11-28-2052.md`), `context-2026-11-28-2052.md` (amends `context-2026-11-28-1748.md`, which amends `context-2026-11-26-1519.md`)
+- Sessions: `context-2026-12-19-2005.md` (R181, R182), `context-2026-12-08-1611.md` (R144), `context-2026-12-01-0907.md` (amends `context-2026-11-30-2123.md`), `context-2026-11-30-2123.md` (amends `context-2026-11-28-2052.md`), `context-2026-11-28-2052.md` (amends `context-2026-11-28-1748.md`, which amends `context-2026-11-26-1519.md`)
 - Background: `.workflow/incubations/skill-review-depth.md`, `.workflow/incubations/session-review.md`, `.workflow/incubations/skill-review-log-record-drift.md` (all graduated)
 - Language: `.workflow/language.md`
-- Companion specs: [home-repo-workflow-spec.md](home-repo-workflow-spec.md) (Home layout, Update Script, workflow version), [workflow-check-spec.md](workflow-check-spec.md), [workflow-core-spec.md](workflow-core-spec.md)
+- Companion specs: [home-repo-workflow-spec.md](home-repo-workflow-spec.md) (Home layout, Update Script, workflow version, the `core/` source folder of R179), [workflow-check-spec.md](workflow-check-spec.md), [workflow-core-spec.md](workflow-core-spec.md)
 
 ## Target Outcome
-- once v1 is done, the Developer runs `/skill-review <skill>` in any Home-layout Project Repo, picks one Conversation from two short readable lists, a random option, or a targeted search, and a fresh reviewer reads that whole Conversation against the skill's rules at its version. The reviewer records each behavior that likely leads to a bad outcome as an `Observation`, rates each bad outcome with an `Impact`, and traces it to one or more `Cause` records. After a bundled Recheck and the Observation Review, the run writes a new dated STE Executive Summary, updates the Review Record and its readable view, and marks the Conversation `deep`. A `Cause` is confirmed at its first Critical `Observation` or at 2 `Observation` records. In `Personal.Workflow`, `/fix-cause` offers the confirmed `Cause` records highest `Impact` first, each with a confidence score and tradeoffs, applies the ones the Developer picks, one commit each, installs them, and can undo one. Later Deep Reviews report each fixed `Cause` as improved or unchanged through their Recheck. Each pick list and Executive Summary shows the Model Settings the Conversation ran on, so the Developer can weigh each `Observation` against them; the reviewer never sees them. The reviewer also sees the Developer's form answers and interrupts, compactions, and Copilot CLI mode changes. No notice prints during a run: notices and one table of unknown Record Types, with a new flag, end the Executive Summary.
+- once v1 is done, the Developer runs `/skill-review <skill>` in any Home-layout Project Repo, picks one Conversation from two short readable lists, a random option, or a targeted search, and a fresh reviewer reads that whole Conversation against the skill's rules at its version, whether that version is from before or after the move to `core/`. The reviewer records each behavior that likely leads to a bad outcome as an `Observation`, rates each bad outcome with an `Impact`, and traces it to one or more `Cause` records. After a bundled Recheck and the Observation Review, the run writes a new dated STE Executive Summary, updates the Review Record and its readable view, and marks the Conversation `deep`. A `Cause` is confirmed at its first Critical `Observation` or at 2 `Observation` records. In `Personal.Workflow`, `/fix-cause` offers the confirmed `Cause` records highest `Impact` first, each with a confidence score and tradeoffs, applies the ones the Developer picks, one commit each, installs them, and can undo one. Later Deep Reviews report each fixed `Cause` as improved or unchanged through their Recheck. Each pick list and Executive Summary shows the Model Settings the Conversation ran on, so the Developer can weigh each `Observation` against them; the reviewer never sees them. The reviewer also sees the Developer's form answers and interrupts, compactions, and Copilot CLI mode changes. No notice prints during a run: notices and one table of unknown Record Types, with a new flag, end the Executive Summary.
 
 ## Terms Used Here
 - **Home layout**: the run's Harness has `WORKFLOW_HOME` set (started by the Launch Script); otherwise the run is in the copy layout.
@@ -21,6 +21,8 @@
 - **AIU**: one Copilot AI credit, as a Copilot CLI Conversation Log reports it (`totalNanoAiu` / 1e9).
 - **Extra spend**: the AIU a bad outcome cost beyond what the work needed: wasted calls, repeated reads, rework, and the subagents they started.
 - **Idle gap**: a gap of more than 15 minutes between two consecutive records of one Conversation Log.
+- **The move**: the change that puts the Workflow Core source in `core/` of `Personal.Workflow` (home-repo-workflow R179). Before it, the source was in `.github/`.
+- **Logged skill text**: the reviewed skill's text as the Conversation Log holds it at the skill's first use in that Conversation, with the time of that record.
 - **Running Conversation**: the Conversation that runs `/skill-review`, and any Conversation whose last record is less than 15 minutes old when the run starts.
 - **Quote**: text copied from a Conversation Log, at most 25 words, cut with `...` when longer, always shown with its time (`HH:mm:ss`).
 - **Records**: the Executive Summary files, the Review Record, the Review Record view (`ledger.md`), and the seen-types file (R109) in the Home Repo.
@@ -191,7 +193,7 @@
 
 ### R63 - Local, read-only for the Project Repo
 - Rules:
-  - `/skill-review` reads only local Conversation Logs, the Project Repo's `.workflow/` folder and git history, and the local `Personal.Workflow` git history for skill and rule text at a version (R75).
+  - `/skill-review` reads only local Conversation Logs, the Project Repo's `.workflow/` folder and git history, and the local `Personal.Workflow` git history for skill and rule text at a version (R75, R181).
   - Its tools make no network calls; only the Harness's own model traffic uses the network.
   - It writes only the records (Executive Summary, Review Record, view, seen-types file) in the Home Repo, and it commits only those paths there with `docs(skill-review): review <skill> in <Project Repo folder name>`.
   - It never changes the Project Repo, any Part, or any other Home Repo file.
@@ -234,7 +236,7 @@
 
 ### R67 - `/review-incubate` removed; Home layout only
 - Rules:
-  - `.github/prompts/review-incubate.prompt.md` does not exist, and no Workflow Core file or `README.md` names `/review-incubate`.
+  - No `review-incubate.prompt.md` file exists in `Personal.Workflow`, and no Workflow Core file, Language Add-on, or script names `/review-incubate`. The R144 docs are kept current by the `Tracked Doc` refresh, not by a locked suite.
   - `incubate` Conversations are reviewed like any other skill's.
   - In the copy layout, `/skill-review` stops.
 - Failure: copy layout -> `skill-review failed: home-layout-required: start the Harness with the Launch Script`; nothing is written.
@@ -252,8 +254,11 @@
   - When nothing is offered, it prints `fix-cause: nothing to fix` and writes nothing.
 - Failure: `fix-cause failed: <category>: <detail>`; nothing is written.
   - `home-layout-required` - no Home Repo is attached.
-  - `dirty-tree` - `Personal.Workflow` has uncommitted changes; lists them.
+  - `not-personal-workflow` - as in R73.
   - `records-unreadable` - as in R52.
+  - `missing-test-folder` - as in R182; lists the folders.
+  - `dirty-tree` - `Personal.Workflow` has uncommitted changes; lists them.
+  - When several apply, the first in this order is shown.
 - Examples:
   - Given C02 confirmed Low, C05 confirmed Critical, and C07 watching, when `/fix-cause` runs, then it lists C05 first, then C02, and C07 is absent.
   - Given C05 with O14 from a blind report and the newer O21 from a Recheck, when `/fix-cause` lists C05, then its `Change to consider:` line holds the sentence of O14.
@@ -262,7 +267,7 @@
 ### R69 - One Checkpoint before any change, with confidence and tradeoffs
 - Rules:
   - Before any file changes, one Checkpoint shows, per pick and in plain STE:
-    - `Part:` the file to change, and the Step.
+    - `Part:` the source file to change (R182), and the Step.
     - `Change:` a summary of the change.
     - `Cause:` the `Cause` ID, its `Impact`, its description, and its `Observation` count.
     - `Confidence: <n>% that <skill> step "<Step>" causes this. The other <100-n>%: <what else can explain the Observation records>.` `<n>` is a whole number from 0 to 100. The other share names at least one other source, such as a model habit, a Harness limit, the Developer's input, or another Part.
@@ -270,7 +275,7 @@
     - `Can go wrong:` each new behavior the change can bring, with its likely bad outcome and `Impact`.
     - `Can go right:` what the change can make go right.
   - A `question gap` pick states `Correlation:` in place of `Confidence:`: `<k> requirements misses in Area <Area> followed questions from <skill>; the questions may not cause them.`
-  - The Checkpoint follows the Checkpoint rules in `.github/user-interaction.md`.
+  - The Checkpoint follows the Checkpoint rules in `core/user-interaction.md`.
   - A pick the Developer rejects is not applied and stays confirmed.
   - The confidence score shown is stored with the change commit (R61). When the `Cause` later becomes improved or unchanged, the Executive Summary's `## Review Record changes` line for it ends `(offered at <n>%)`.
 - Examples:
@@ -282,11 +287,11 @@
 
 ### R70 - Apply, check, and commit each pick
 - Rules:
-  - For each approved pick, in the R68 order: write the edit, run `workflow-check` and every acceptance and unit suite in `Personal.Workflow`, then commit only the edited paths.
+  - For each approved pick, in the R68 order: write the edit, run `workflow-check` and every acceptance and unit suite in `Personal.Workflow` (R182), then commit only the edited paths.
   - The commit follows the `conventional-commit` skill with the Part name as scope and a subject ending in `(C<nn>)`.
   - After the commit, the `Cause` is changed and records that commit.
   - The Home Repo records are rewritten and committed once at the end with `docs(skill-review): fix C<nn>[, C<nn>...]`.
-- Failure: a `workflow-check` error or a failing suite -> the edit is restored, nothing is committed for that pick, it stays confirmed, and the run prints `check-failed: C<nn>: <reason>`. The other picks continue.
+- Failure: a `workflow-check` error, a failing suite, or a missing test folder (R182) -> the edit is restored, nothing is committed for that pick, it stays confirmed, and the run prints `check-failed: C<nn>: <reason>`. The other picks continue.
 - Examples:
   - Given three approved picks, when all pass, then `Personal.Workflow` has three new commits whose subjects end in `(C05)`, `(C03)`, `(C07)`.
   - Given C03's edit makes a suite fail, when the run ends, then C03 is confirmed, its files are unchanged from before the run, and C05 and C07 are committed. (failure)
@@ -307,16 +312,20 @@
   - It first states in plain STE the Part, the commit it will revert, and the `Cause`, then waits for the Developer's approval.
   - On approval it reverts that commit with a commit whose subject is `revert(<part>): undo C<nn>`, sets the `Cause` confirmed, runs the Update Script once, adds the install record, and commits the Home Repo records with `docs(skill-review): undo C<nn>`.
   - Other `Cause` records and their commits are untouched.
+  - A change commit from before the move is undone in the same way. The revert takes the change out of the file at its present path under `core/` and keeps every later edit of that file.
+  - An undo never adds a file under `.github/`, `.claude/`, or `.codex/`, whatever the Developer's Git settings.
 - Failure: `fix-cause failed: <category>: <detail>`; nothing changes in either repo.
   - `unknown-cause` - no such ID.
   - `not-applied` - the `Cause` has no unreverted change commit.
   - `shared-commit` - the latest change commit is shared; the detail is `<commit> is shared with C<nn>[, C<nn>...]`, IDs in order. It is reported in place of `revert-conflict` when both apply.
-  - `revert-conflict` - a later commit changed the same lines; names the files.
-  - `dirty-tree` - as in R68.
+  - `revert-conflict` - a later commit changed the same lines or deleted the file, or the change commit is from before the move and added, deleted, or renamed a file; names the files, each by its path under `core/` when it is a Workflow Core file. The whole undo stops, also when only one file of the commit conflicts.
+  - `home-layout-required`, `not-personal-workflow`, `records-unreadable`, `missing-test-folder`, and `dirty-tree` - as in R68, checked first and in that order.
   - The Developer declines -> nothing changes.
 - Examples:
   - Given C03 and C05 fixed, when `undo C03` is approved, then C03 is confirmed, C05 is unchanged, and `Personal.Workflow` has one new `revert(...)` commit.
   - Given a later commit edited the same lines as C03's commit, when `undo C03` is approved, then it prints `fix-cause failed: revert-conflict: <files>` and both repos are unchanged. (failure)
+  - Given C03's commit changed line 40 of `.github/skills/pull-work/SKILL.md` before the move, and a commit after the move changed line 90 of `core/skills/pull-work/SKILL.md`, when `undo C03` is approved, then line 40 of `core/skills/pull-work/SKILL.md` is as before the fix, the line 90 edit stays, no `.github/` folder exists, and C03 is confirmed.
+  - Given C07's commit added `.github/skills/pull-work/references/WAIT.md` before the move, when `undo C07` is approved, then it prints `fix-cause failed: revert-conflict: core/skills/pull-work/references/WAIT.md`, and both repos are unchanged. (failure)
   - Given setup recorded `5bba79e` for C01, C02, and C04, when `/fix-cause undo C02` runs, then it prints `fix-cause failed: shared-commit: 5bba79e is shared with C01, C04`, asks for no approval, and both repos are unchanged. (failure)
 
 ### R73 - `/fix-cause` only in `Personal.Workflow`
@@ -348,12 +357,12 @@
 
 ### R75 - The Deep Review
 - Rules:
-  - A fresh reviewer, with nothing else in its context, receives: every record of the picked Conversation and of its subagents, except `ignore` and `unknown` records (R108, R65), compaction summary text (R112), and Model Settings (R105), with `use` records shown per R110-R113; the skill's text and `.github/user-interaction.md` at the version the Conversation started with; each Handoff artifact per R55, with its `Handoff re-read:` line when it has the `artifact-reread` flag (R112); the R81 and R82 `Impact` rules; and the Harness name.
+  - A fresh reviewer, with nothing else in its context, receives: every record of the picked Conversation and of its subagents, except `ignore` and `unknown` records (R108, R65), compaction summary text (R112), and Model Settings (R105), with `use` records shown per R110-R113; the skill's text and the question rules at the version the Conversation ran with (R181); each Handoff artifact per R55, with its `Handoff re-read:` line when it has the `artifact-reread` flag (R112); the R81 and R82 `Impact` rules; and the Harness name.
   - The reviewer does not receive the Review Record, the view, any Executive Summary, any hand review, the list or reason it was picked from, an R79 statement, or any Model Setting (R105).
   - The reviewer reads every record, including records of more than 2,000 characters, in full.
   - Each proposed `Observation` records one behavior, its bad outcomes with `Impact` and reason (R81), and one or more `Cause` records, each named by Part, Step, and one STE sentence. A requirements miss names Area values in place of a `Cause` (R83). No `Observation` says its `Cause` is not visible.
   - The reviewer names `Cause` records in workflow parts only; it never names an existing `C<nn>` ID. Matching to existing `Cause` records happens at the Observation Review (R77).
-  - When the skill version cannot be found, the reviewer uses the skill text the Conversation Log holds, the header shows `Skill version: unknown`, and `## Not checked` names the missing version.
+  - When the skill version cannot be found, R181 sets what the reviewer receives, the header shows `Skill version: unknown`, and `## Not checked` says so.
   - The run reports spend as the tokens (input, including cache reads and writes, plus output) and minutes of the reviewer, its Recheck, and every follow-up answer, together.
 - Failure: the reviewer stops before its report is complete -> `review-failed` (R52); nothing is written and the Conversation stays in the Pool.
 - Examples:
@@ -377,7 +386,7 @@
 
 ### R77 - Observation Review
 - Rules:
-  - After the Recheck, before the records change, one Checkpoint shows the draft Executive Summary, each Recheck answer and what it does to its `Cause`, and each proposed `Observation` with: its bad outcomes, each `Impact` and reason; its `Impact`; its traced `Cause` records, each with a proposed match (an existing `C<nn>` or `new` with its description); its side, Miss Label or kind, or Area; and the state change each traced `Cause` would make on approval (such as `C03 watching -> confirmed (Critical)`). It follows the Checkpoint rules in `.github/user-interaction.md`.
+  - After the Recheck, before the records change, one Checkpoint shows the draft Executive Summary, each Recheck answer and what it does to its `Cause`, and each proposed `Observation` with: its bad outcomes, each `Impact` and reason; its `Impact`; its traced `Cause` records, each with a proposed match (an existing `C<nn>` or `new` with its description); its side, Miss Label or kind, or Area; and the state change each traced `Cause` would make on approval (such as `C03 watching -> confirmed (Critical)`). It follows the Checkpoint rules in `core/user-interaction.md`.
   - For each proposed `Observation`, the Developer can: change an `Impact` of a bad outcome; change a `Cause` (match a different `C<nn>`, `new`, edit a new `Cause`'s description, add or remove a traced `Cause`); change its side; change its Area values; `dismiss` a traced `Cause` with `model habit` or `Harness limit` and the model or Harness, which records it dismissed; or `reject` the `Observation`, which records nothing for it and lists it under `## Review Record changes` as rejected by the Developer. For each Recheck answer, the Developer can change it to `seen` or `no`.
   - Every change re-applies R58 and R81 at once, and the shown state changes update before approval.
   - The Developer can ask follow-up questions. The same reviewer answers each one on screen, with a quote and its time for each claim about the Conversation. Follow-up answers never change the locked report.
@@ -467,7 +476,7 @@
 
 ### R83 - Requirements misses and question gaps
 - Rules:
-  - A requirements miss is an `Observation` with no `Cause`. It is tagged with one or more Area values: `<branch number>: <item>`, using the root branches and their listed items in `brain-storm` at the version the asking Conversation ran with (such as `5: inputs`, `4: non-goals`, `2: user context`).
+  - A requirements miss is an `Observation` with no `Cause`. It is tagged with one or more Area values: `<branch number>: <item>`, using the root branches and their listed items in `brain-storm` at the version the asking Conversation ran with (such as `5: inputs`, `4: non-goals`, `2: user context`). R181 finds that version; when it is unknown, the installed `brain-storm` gives the values.
   - The asking skill is the writing skill of the Handoff where the miss was found.
   - When 2 requirements misses with the same asking skill share one Area value, a confirmed `question gap` `Cause` is created against the asking skill for that Area, stated as a correlation, and both misses are traced to it. Two Area values on one miss never pair with each other.
   - A later requirements miss with that Area is traced to the existing `question gap` `Cause` for it.
@@ -665,6 +674,65 @@
   - Given a workflow version with no install record, when the run shows its lists, then no `unrecorded-install` line shows; the written Executive Summary lists it under `## Notices`.
   - Given no Claude Code Conversation Log and an empty `incubate` Pool, when `/skill-review incubate` runs, then it prints `No Claude Code Conversation Log for this Project Repo.` and then `skill-review: nothing to review for incubate`.
 
+### R144 - Human-facing docs are `Tracked Doc`s off the locked `Oracle`
+- Rules:
+  - `README.md`, `core/agents/README.md`, and `core/skills/skill-review/README.md` each have exactly one tag line (workflow-core R139), and it names `skill-review`. Slugs already on that line stay.
+  - `skill-review`'s locked suites hold 0 assertions on the text of those three docs. A suite may read only the tag line.
+  - A locked scenario that checked only such text is removed. A mixed scenario keeps its other assertions under the same scenario ID.
+- Failure: one of the three docs has no tag line that names `skill-review`, or has 2 or more tag lines -> the locked suite fails and names the doc.
+- Examples:
+  - Given `README.md` with `<!-- tracked-doc: workflow-core, home-repo-workflow -->`, when R144 is delivered, then that one line reads `<!-- tracked-doc: workflow-core, home-repo-workflow, skill-review -->`.
+  - Given the agent table in `core/agents/README.md` is reworded, when the `skill-review` locked suites run, then they pass.
+  - Given `core/skills/skill-review/README.md` has no tag line, when the `skill-review` locked suites run, then they fail and name that file. (failure)
+
+### R181 - Rules are read at the version the Conversation ran with
+- Data:
+  - A version is one `Personal.Workflow` commit, shown as 7 lowercase hex characters.
+  - The rules at a version are the skill's `SKILL.md` and `user-interaction.md`, both as that commit holds them.
+- Rules:
+  - Place: a commit that holds `core/skills/` is from after the move, and both files are read from `core/`. In every other commit both files are read from `.github/`. One version never mixes the two places.
+  - A Language Add-on skill's `SKILL.md` is read from `language-addons/` in every commit. Its question rules follow the place rule.
+  - The version is the first of these that applies:
+    1. The install record in effect at the Conversation's start, when its skill text equals the logged skill text, or when the Conversation Log holds no skill text.
+    2. The newest commit on `main`, made at or before the time of the logged skill text, whose skill text equals it.
+    3. None: the version is unknown.
+  - Two skill texts are equal when they differ only in line endings, in frontmatter, or in text that the Harness adds around the skill's text (such as the base-directory line and `ARGUMENTS:`).
+  - When step 2 gave the version, `## Not checked` holds `No install record matches this Conversation. Its version was found by its skill text, so the question rules may be newer.`
+  - The reviewer never receives question rules from another version without a line in `## Not checked` that says so.
+- Failure: the run continues in each case, and nothing else changes.
+  - a version holds the skill's file at neither place, or its commit is no longer in the history -> that version does not apply, and the next step is tried.
+  - the version is unknown -> the reviewer receives the logged skill text and the installed question rules. `## Not checked` holds `The skill version was not found, so the review used the skill text from the Conversation Log.` and `The question rules at that version were not found, so the review used the installed question rules.`
+  - the version is unknown and the Conversation Log holds no skill text -> the reviewer receives no skill text, and the first of those two lines is `The skill version was not found, and the Conversation Log holds no skill text.`
+  - the version holds the skill but no `user-interaction.md` at its place -> the reviewer receives no question rules, and `## Not checked` holds `This version holds no question rules, so none were checked.`
+- Examples:
+  - Given an install record from `a1b2c3d`, a commit from before the move, and a `pull-work` Conversation that started after that install, when its Deep Review runs after the move, then the reviewer receives `.github/skills/pull-work/SKILL.md` and `.github/user-interaction.md` as `a1b2c3d` holds them, and the header shows `Skill version: a1b2c3d`.
+  - Given an install record from `b2c3d4e`, a commit from after the move, and a Conversation that started after that install, when its Deep Review runs, then both files come from `core/` at `b2c3d4e`.
+  - Given a Review Record with no install records and a logged `incubate` text that equals the one in `c3d4e5f`, when its Deep Review runs, then the header shows `Skill version: c3d4e5f`, the question rules are those of `c3d4e5f`, and `## Not checked` holds the step 2 line.
+  - Given an install record from `a1b2c3d`, a later hand-run Update Script with no install record, and a logged skill text that equals `d4e5f6a` and not `a1b2c3d`, when the Deep Review runs, then the header shows `Skill version: d4e5f6a`.
+  - Given a commit that holds `incubate` under both `core/skills/` and `.github/skills/` with different text, when that commit is the version, then the reviewer receives the `core/` text. (boundary)
+  - Given an install record whose commit holds `pull-work` at neither place, and a logged skill text that equals no commit, when the Deep Review runs, then the header shows `Skill version: unknown`, `## Not checked` holds both unknown-version lines, and the run completes. (failure)
+
+### R182 - `/fix-cause` edits and tests the source under `core/`
+- Data:
+  - Expected test folders, in this order: `tests/`, `core/tools/workflow-check/tests/`, `core/tools/workflow-core/tests/`.
+  - A test folder is missing when it does not exist, or when it holds no `.test.mjs` file at any depth.
+- Rules:
+  - A pick for a Workflow Core Part edits its source file under `core/`, and the Checkpoint's `Part:` line shows that path. A pick for a Language Add-on edits `language-addons/`.
+  - No pick shows or edits a path under `.github/`, `.claude/`, or `.codex/`, or a file in the Home Repo. A `.github/` path in a Part's own text is a runtime path; its source is the same path under `core/`.
+  - The checks of each pick (R70) are `workflow-check` from `core/`, and every `.test.mjs` file under `tests/` and under each `core/tools/*/tests/`.
+  - `/fix-cause` and `/fix-cause undo` look for the expected test folders before they show a list, a statement, or a question.
+  - The checks of each pick look for them again, before any suite runs.
+- Failure:
+  - a folder is missing at the start -> `fix-cause failed: missing-test-folder: <folder>[, <folder>...]`; the run stops, and nothing is written or committed in either repo.
+  - a folder is missing at a pick's checks -> `check-failed: C<nn>: missing-test-folder: <folder>[, <folder>...]`; the edit is restored, nothing is committed for that pick, and it stays confirmed. The other picks continue (R70).
+- Examples:
+  - Given C02 confirmed for `pull-work` "Branch Landing", when its pick is approved and all checks pass, then one commit changes only `core/skills/pull-work/SKILL.md`, its subject ends in `(C02)`, and C02 is changed.
+  - Given C02's pick, when the Checkpoint shows, then its `Part:` line names `core/skills/pull-work/SKILL.md`, not `.github/skills/pull-work/SKILL.md`.
+  - Given a failing suite in `core/tools/workflow-core/tests/acceptance/`, when C02's checks run, then it prints `check-failed: C02: <reason>` and `core/skills/pull-work/SKILL.md` is as before the run. (failure)
+  - Given `core/tools/workflow-core/tests/` was renamed in an earlier commit, when `/fix-cause` runs, then it prints `fix-cause failed: missing-test-folder: core/tools/workflow-core/tests/`, shows no list, and both repos are unchanged. (failure)
+  - Given `core/tools/workflow-check/tests/` holds only support files and no `.test.mjs` file, when `/fix-cause` runs, then it stops with `missing-test-folder` for that folder. (failure)
+  - Given a checkout of `Personal.Workflow` from before the move, when `/fix-cause` or `/fix-cause undo C03` runs there, then it stops with `missing-test-folder` and names both `core/tools/` folders. (failure)
+
 ## Quality Thresholds
 - Recall -> the Deep Reviews of S5 and S1 meet their R75 examples, and the R56 Deep Review meets its example, in each known-answer run.
 - False alarms -> the Deep Review of a clean Conversation chosen by the Developer has 0 Critical or High proposed `Observation` records that the Developer rejects at the Observation Review.
@@ -676,6 +744,7 @@
 - STE -> sentences at most 20 words for `Change to consider:` lines, `Impact` reasons, and R74 and R79 reasons, at most 25 words elsewhere, paragraphs at most 6 sentences, outside quotes.
 - Privacy -> 0 runs of 8 or more consecutive Conversation Log words in the Review Record or its view; every quote at most 25 words; 0 secrets matched by the R64 check in any record or commit.
 - Cost visibility -> 100% of approved runs show a `Spend:` line; a Deep Review costs about 130K-330K tokens (2 probe runs), and no cap applies.
+- Version found -> in `Personal.Workflow`, 100% of Conversations of either Harness whose logged skill text was installed from a commit on `main` show a commit in `Skill version:`, with or without install records (R181).
 - Offline -> `/skill-review` completes with all network access off except the Harness's model traffic.
 - Quiet run -> 0 `notice:` lines and 0 per-record Record Type lines print in the Conversation of a run; the only notice-like output is one R114 missing-log line per Harness.
 - Unknown Record Types -> at most one row per Harness and Record Type; the R107 scan adds 0 model tokens to the `Spend:` line.
@@ -685,12 +754,12 @@
 - Claude Code Conversation Log (`~\.claude\projects\<encoded folder>\*.jsonl`, subagents in separate files), undocumented, changing by version, the model (such as `claude-opus-5-5`) and reasoning effort on each model reply, token counts only and no cost, and without the Harness's own instructions - Anthropic.
 - ASD-STE100 Simplified Technical English: sentence and paragraph limits; the approved word list is copyrighted and is not shipped or checked - ASD.
 - Local evidence only; Home Repo writes only; the Home Repo has no remote, so records and their quotes live in its git history - the Developer.
-- Reuse: `workflow-check` (R70), the Update Script and its workflow version (home-repo-workflow R36), the Home-layout signal `WORKFLOW_HOME` (ADR 0002), the existing Review Record and its install records, and `brain-storm`'s root branch list for Area values (R83) - existing Workflow Core.
+- Reuse: `workflow-check` (R70), the Update Script and its workflow version (home-repo-workflow R36), the Home-layout signal `WORKFLOW_HOME` (ADR 0002), the existing Review Record and its install records, the `core/` source folder (home-repo-workflow R179), the `Tracked Doc` tag line (workflow-core R139), and `brain-storm`'s root branch list for Area values (R83) - existing Workflow Core.
 
 ## Product Interfaces
-- `/skill-review [<skill> ["<statement>"]]` and `/skill-review setup`: lists, questions, output lines, notices, and failure categories in R52, R54, R59, R64, R65, R67, R74-R80, R84, R102, R109, R114.
-- `/fix-cause [undo C<nn>]`: offer list, Checkpoint, output lines, failure categories, and commit subjects in R68-R73.
-- Executive Summary files: `<Home Repo>\skill-review\summaries\<YYYY-MM-DD-HHmm>-<Project Repo folder name>-<skill>.md`, layout in R60, R103, R104, R107, R113, and R114.
+- `/skill-review [<skill> ["<statement>"]]` and `/skill-review setup`: lists, questions, output lines, notices, and failure categories in R52, R54, R59, R64, R65, R67, R74-R80, R84, R102, R109, R114, R181.
+- `/fix-cause [undo C<nn>]`: offer list, Checkpoint, output lines, failure categories, and commit subjects in R68-R73 and R182.
+- Executive Summary files: `<Home Repo>\skill-review\summaries\<YYYY-MM-DD-HHmm>-<Project Repo folder name>-<skill>.md`, layout in R60, R103, R104, R107, R113, R114, and R181.
 - Review Record view: `<Home Repo>\skill-review\ledger.md`, layout in R60.
 - Review Record: one file under `<Home Repo>\skill-review\`; its layout is left to planning.
 - Seen-types file: one file under `<Home Repo>\skill-review\`, separate from the Review Record (R109); its name and layout are left to planning.
@@ -702,18 +771,31 @@
 - How the triage ranking and its reasons are made (script, model, or both), within R74's output rules.
 - How each Harness's working folder, skill use, subagents, `resumed` state, token counts, and AIU are found, and how extra spend is estimated.
 - How the reviewer reads long Conversation Log lines and large logs in full, and which model it runs on.
-- How the skill and rule text at a Conversation's version is found (Conversation Log, install record, or `Personal.Workflow` history).
+- How the logged skill text is found in each Harness's Conversation Log, and how it is compared with the commits on `main` (R181).
 - How a Handoff's using end is found to have read its artifact, how one read is matched to the artifact and how a revision commit is found (R112), where the `Handoff re-read:` line sits in the reviewer's input, and how proposed `Cause` matches to existing `C<nn>` records are made without showing the reviewer the Review Record.
 - How the confidence score is produced, within R69's format.
 - How the targeted search ranks by meaning and decides that nothing matches.
 - How the STE check, the secret check, and the quote lookup are built.
 - How setup finds the S1-S6 reviews, their stated times, findings, and Signal Tracker rows inside `docs/research/incubate-session-review.md`.
-- How `/fix-cause` finds which acceptance and unit suites to run.
+- How `/fix-cause` runs its suites, and how an undo follows a file from its path before the move to its path under `core/` (R72, R182).
 - The seen-types file's name and layout, and how a Harness's form answers, interrupts, compactions, and mode changes are found in its Conversation Log (R109-R113).
 - Which already-recognized Record Types are `ignore` under R108's rule, and how a tool result that only repeats a form answer is found (R110).
 - How the R113 `autopilot` rule is given to the reviewer within R75's input.
 
 ## Assumptions
+- R181: the logged skill text decides the version, before an install record that disagrees with it, and also when there is no install record - on 2026-12-19 the Review Record held 0 install records, so every review showed `unknown` and used the installed question rules. In the local logs, all 60 skill uses equal a version on `main`, and the session wants each Conversation reviewed against its own rules.
+- R181: step 2 takes the newest equal commit, and `## Not checked` says so - the installed commit can be an older one with the same skill text. In 49 of the 60 uses only one version of the question rules was possible; in the other 11 they can be newer than the installed ones.
+- R181: a skill file at neither place is handled as a version that was not found, and the run continues - R75 already reviews with the Conversation Log's text, which is the text that ran.
+- R181: the installed question rules are used when the version is unknown, with a line in `## Not checked` - this is what the review does today, and the line lets the Developer weigh a finding about a question rule.
+- R181: `core/skills/` in a commit sets the place for both files - the Update Script of such a commit installs only from `core/` (home-repo-workflow R36).
+- R182: the missing-folder check runs before the list and again at each pick - the session says `/fix-cause` stops, and an early stop saves the Developer a Checkpoint; a pick's own edit can remove a folder later.
+- R182: the check also stops `undo`, which runs no suite - a missing folder most likely means a checkout from before the move, and its Update Script would install the older workflow.
+- R182: a folder with no `.test.mjs` file counts as missing - it skips its tests just as silently, and Git keeps no empty folder.
+- R182: the expected folders are the three that `/fix-cause` tests today, at their new paths - the session names no others.
+- R72: a fix from before the move is undone at its new path, and one that added, deleted, or renamed a file stops as `revert-conflict` - in a scratch repository, Git placed an edit correctly after the folder move and reported a conflict for an added or deleted file. With another Git setting it put a deleted file back under `.github/` with no message, so the spec fixes one outcome.
+- R73: the `not-personal-workflow` check stays as it is - `missing-test-folder` already stops a checkout from before the move, with a clearer reason.
+- R144: `core/skills/skill-review/README.md` carries a tag line although workflow-core R139 counts Markdown under `core/skills/` as agent-read - the session names this file, and R139 does not forbid a tag line there.
+- R144/R67: no locked suite reads the R144 docs for `/review-incubate` - the later session takes those docs off the locked `Oracle`.
 - R114: notices are listed only in the Executive Summary, so a run that ends without one shows none; the missing-log line also prints before `nothing to review` - Q13 keeps only notices that change what the Developer does, and a missing log explains an empty Pool.
 - R109: an unreadable seen-types file flags every row `yes`, adds a notice, and is written again on approval - the flag is a hint, so blocking the review would cost more than a false `yes`; git history keeps the old file, as for the view (R60).
 - R109: an approved R78 setup also adds its listed pairs to the seen-types file - the session puts setup under the same rules as a review run, and its one-time Observation Review shows the table.
