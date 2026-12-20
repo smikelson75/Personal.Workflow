@@ -1,12 +1,12 @@
 # Behavior Spec - Workflow Core
 
 ## Sources
-- Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`), `context-2026-12-06-0922.md` (R17 amend, R126-R129; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-07-2004.md` (R23 amend, R133-R137; builds on `context-2026-12-06-0922.md`), `context-2026-12-08-1611.md` (R100 amend, R138-R143; builds on `context-2026-12-07-2004.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`), `context-2026-12-11-0735.md` (R99, R122, R137 amend; R145-R149; builds on `context-2026-12-08-1611.md`, `context-2026-12-07-2004.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-12-2048.md` (R126-R129 amend; `workflow-core` R150-R161, R164; builds on `context-2026-12-11-0735.md`, `context-2026-12-06-0922.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-13-0125.md` (R157 restated; builds on `context-2026-12-12-2048.md`, `context-2026-11-29-0926.md`), `context-2026-12-13-2115.md` (`workflow-core` R168; builds on `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`), `context-2026-12-16-2045.md` (R147, R150 restated; R169-R173; builds on `context-2026-12-13-2115.md`, `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`, `context-2026-12-11-0735.md`), `context-2026-12-16-2126.md` (R174-R178; builds on `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`), `context-2026-12-17-1810.md` (R145, R147, R174-R176, R178 restated; R177 retired; builds on `context-2026-12-16-2126.md`, `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`)
+- Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`), `context-2026-12-06-0922.md` (R17 amend, R126-R129; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-07-2004.md` (R23 amend, R133-R137; builds on `context-2026-12-06-0922.md`), `context-2026-12-08-1611.md` (R100 amend, R138-R143; builds on `context-2026-12-07-2004.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`), `context-2026-12-11-0735.md` (R99, R122, R137 amend; R145-R149; builds on `context-2026-12-08-1611.md`, `context-2026-12-07-2004.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-12-2048.md` (R126-R129 amend; `workflow-core` R150-R161, R164; builds on `context-2026-12-11-0735.md`, `context-2026-12-06-0922.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-13-0125.md` (R157 restated; builds on `context-2026-12-12-2048.md`, `context-2026-11-29-0926.md`), `context-2026-12-13-2115.md` (`workflow-core` R168; builds on `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`), `context-2026-12-16-2045.md` (R147, R150 restated; R169-R173; builds on `context-2026-12-13-2115.md`, `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`, `context-2026-12-11-0735.md`), `context-2026-12-16-2126.md` (R174-R178; builds on `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`), `context-2026-12-17-1810.md` (R145, R147, R174-R176, R178 restated; R177 retired; builds on `context-2026-12-16-2126.md`, `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`), `context-2026-12-19-2005.md` (R183, R184; builds on `context-2026-12-17-1810.md`, `context-2026-12-13-2115.md`, `context-2026-12-08-1611.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`, `context-2026-11-25-1955.md`)
 - Language: `.workflow/language.md`
-- Companion specs: [workflow-check-spec.md](workflow-check-spec.md) holds R2, R11, and R18 from the same Session; [home-repo-workflow-spec.md](home-repo-workflow-spec.md) holds the Update Script, agent pins, the `Stack:` statement (R38), and the mutation `Language Add-ons` that implement the `Mutation Contract` (R45, R130-R132); [workflow-core-spec.md](workflow-core-spec.md) holds Glossary input contracts.
+- Companion specs: [workflow-check-spec.md](workflow-check-spec.md) holds R2, R11, and R18 from the same Session; [home-repo-workflow-spec.md](home-repo-workflow-spec.md) holds the Update Script, agent pins, the `Stack:` statement (R38), and the mutation `Language Add-ons` that implement the `Mutation Contract` (R45, R130-R132), and the `core/` source folder with its Workflow source definition (R179); [workflow-core-spec.md](workflow-core-spec.md) holds Glossary input contracts.
 
 ## Target Outcome
-- once v1 is done, brain-storm -> behavior-spec -> `/work-planner` -> `/pull-work` reaches `done` with every stage starting from a clean working tree, keeps active `Phase` work off `main` on a plain Git `Working Branch` across both `Harness`es and coupled `Product`s (landing on `main` only after all modified `Product`s are green and the Developer approves `Branch Landing`), stops only at Checkpoints, takes in spec changes and defect reports without hand edits, stops preventable upstream leaks before they reach `## Carry-forward`, runs three fixed parallel read-only `Review Lens`es after `Gate` passes on every code `Phase` (`main..HEAD` initially, `<pre-fix>..HEAD` on post-fix re-reviews capped at 5 rounds), resolves contract-preserving `senior` snags and post-build `Review` defects autonomously through a read-only strong-model `Phase Lead` and four-way `Oracle` separation (with zero weakened assertions and engineers denied on locked `Oracle` paths), prints an ephemeral scannable `Landing Audit` at `Branch Landing` without writing to `.workflow/`, and reaches `done` only when every spec rule has a passing acceptance test in each capability it governs and `## Carry-forward` is empty (with `work-planner` as its sole clearer). Mutation gating is tool-blind, diffs against `main` (`main..HEAD`) on a `Working Branch`, and runs the same in Home and copy layouts; surviving mutants are fixed inside `/pull-work` by unit-suite-only `fix` Cards that run only the affected unit suites, list their targets compactly, recover in-session from a fix-round `exit 1`, and never re-ask about an equivalent recorded as a `Waiver`; every Card runs only its own suites, the first `Gate` pass runs the full suite, later passes defer sibling `Product` suites until once before the `Phase` completes, splitting only a `Gate` suite line in the splittable form that Plan mode checks and never splitting by guessing, `/work-planner` sweeps for known rework causes and has every Card checked against the spec and the files it edits (`Card Check`) before acceptance cases are written, fixing clear faults once and showing disputed faults and spec contradictions to the Developer at the Checkpoint without stopping planning, and `/pull-work` never peeks at background work; the unit suites StrykerJS reruns per mutant never start a process for `landing-audit`, `oracle-edit`, or `review-scope`, whose CLI shells are tested only outside `tests/unit/`. Planning and execution run in separate Conversations, Cards are coded by the cheapest Tier that can do them, `Phase Review` drops redundant `Review` flag approval, and `fixture-leak.mjs` flags only non-contract synthetic literals as a `Review` clue. Routine spec work routes into existing `Product`s and only a second-or-later new `Product` stops for the Developer; locked `Oracle`s hold only machine- and agent-read files while human-facing `Tracked Doc`s refresh once before `Branch Landing`; and `/retire-product` folds or drops a `Product` on a `Working Branch` with no tombstones.
+- once v1 is done, brain-storm -> behavior-spec -> `/work-planner` -> `/pull-work` reaches `done` with every stage starting from a clean working tree, keeps active `Phase` work off `main` on a plain Git `Working Branch` across both `Harness`es and coupled `Product`s (landing on `main` only after all modified `Product`s are green and the Developer approves `Branch Landing`), stops only at Checkpoints, takes in spec changes and defect reports without hand edits, stops preventable upstream leaks before they reach `## Carry-forward`, runs three fixed parallel read-only `Review Lens`es after `Gate` passes on every code `Phase` (`main..HEAD` initially, `<pre-fix>..HEAD` on post-fix re-reviews capped at 5 rounds), resolves contract-preserving `senior` snags and post-build `Review` defects autonomously through a read-only strong-model `Phase Lead` and four-way `Oracle` separation (with zero weakened assertions and engineers denied on locked `Oracle` paths), prints an ephemeral scannable `Landing Audit` at `Branch Landing` without writing to `.workflow/`, and reaches `done` only when every spec rule has a passing acceptance test in each capability it governs and `## Carry-forward` is empty (with `work-planner` as its sole clearer). Mutation gating is tool-blind, diffs against `main` (`main..HEAD`) on a `Working Branch`, and runs the same in Home and copy layouts; surviving mutants are fixed inside `/pull-work` by unit-suite-only `fix` Cards that run only the affected unit suites, list their targets compactly, recover in-session from a fix-round `exit 1`, and never re-ask about an equivalent recorded as a `Waiver`; every Card runs only its own suites, the first `Gate` pass runs the full suite, later passes defer sibling `Product` suites until once before the `Phase` completes, splitting only a `Gate` suite line in the splittable form that Plan mode checks and never splitting by guessing, `/work-planner` sweeps for known rework causes and has every Card checked against the spec and the files it edits (`Card Check`) before acceptance cases are written, fixing clear faults once and showing disputed faults and spec contradictions to the Developer at the Checkpoint without stopping planning, and `/pull-work` never peeks at background work; the unit suites StrykerJS reruns per mutant never start a process for `landing-audit`, `oracle-edit`, or `review-scope`, whose CLI shells are tested only outside `tests/unit/`. Planning and execution run in separate Conversations, Cards are coded by the cheapest Tier that can do them, `Phase Review` drops redundant `Review` flag approval, and `fixture-leak.mjs` flags only non-contract synthetic literals as a `Review` clue. Routine spec work routes into existing `Product`s and only a second-or-later new `Product` stops for the Developer; locked `Oracle`s hold only machine- and agent-read files while human-facing `Tracked Doc`s refresh once before `Branch Landing`; and `/retire-product` folds or drops a `Product` on a `Working Branch` with no tombstones. Path rules give `core/` in `Personal.Workflow` the treatment that `.github/` has, and leave a `Project Repo`'s own `core/` folder alone; every live file names the source of `Workflow Core` as `core/`.
 
 ## Requirements
 
@@ -146,37 +146,37 @@
 
 ### R22 - User-interaction rules travel with the Workflow Core
 - Rules:
-  - One file under `.github/` holds the user-interaction rules:
+  - One file, `core/user-interaction.md`, holds the user-interaction rules:
     - give context with each question: where the work stands, why the answer matters, and options with tradeoffs plus a recommendation when the answer space is known
     - ask one question at a time in plain language, defining unfamiliar terms
     - keep a conversational, unrushed pace: discuss when the Developer is unsure or pushes back, and confirm brief answers before treating them as settled
     - token savings never come from shortening what the Developer reads
-  - Every skill and agent under `.github/` that asks the Developer a question refers to that file: brain-storm, behavior-spec, work-planner, pull-work, adr-writer, conventional-commit, and the `planner` agent. Only the `onboard-project` and `agents-md` skills (and their reference files) may name `AGENTS.md`, because they assess or write a Project Repo's own `AGENTS.md`; no other file under `.github/` refers to it.
+  - Every skill and agent under `core/` that asks the Developer a question refers to that file: brain-storm, behavior-spec, work-planner, pull-work, adr-writer, conventional-commit, and the `planner` agent. Only the `onboard-project` and `agents-md` skills (and their reference files) may name `AGENTS.md`, because they assess or write a Project Repo's own `AGENTS.md`; no other file under `core/` refers to it.
   - No Workflow Core skill or agent requires `AGENTS.md` to exist in order to run. `agents-md` creates one when absent; `onboard-project` reports it missing as a finding.
   - `junior-engineer`, `senior-engineer`, `test-author`, `test-reviewer`, and `repo-scout` never ask the Developer; they stop and report to their caller.
   - Skill-specific question formats (brain-storm's question format, behavior-spec's Conversation) add to the rules and never contradict them. A Checkpoint (R23) counts as one question.
 - Examples:
-  - Given `.github/` copied into a repository without `AGENTS.md`, when its files are searched for `AGENTS.md`, then every matching file is under `.github/skills/onboard-project/` or `.github/skills/agents-md/`, and each asking skill and agent names the rules file.
+  - Given Workflow Core copied from `core/` into a repository without `AGENTS.md` (home-repo-workflow R47), when its files under `.github/` are searched for `AGENTS.md`, then every matching file is under `.github/skills/onboard-project/` or `.github/skills/agents-md/`, and each asking skill and agent names the rules file.
   - Given a repository without `AGENTS.md`, when `/agents-md` runs, then it creates one and does not stop for its absence; when `/brain-storm` runs there, it proceeds with no mention of `AGENTS.md` (failure boundary: no other skill is blocked).
-  - Given a new reference to `AGENTS.md` in `.github/skills/pull-work/SKILL.md`, when files are searched, then the match is outside the two named skills and the rule is violated.
+  - Given a new reference to `AGENTS.md` in `core/skills/pull-work/SKILL.md`, when files are searched, then the match is outside the two named skills and the rule is violated.
 
 ### R23 - A Checkpoint is one bundled question
 - Rules:
   - Checkpoints are: `Setup-Card Approval` in Plan mode, `Phase Review`, and an `ADR candidate` raised by `Revise` when no `Phase Review` follows (all three in `/work-planner`, or `Setup-Card Approval` in the `planner` agent), plus `Branch Landing` in `/pull-work` when all modified `Product`s on the `Working Branch` are green (R135) or in `/retire-product` when its pre-landing checks pass (R143). Each runs as one bundled question under `.github/user-interaction.md`.
-  - `.github/user-interaction.md` and the workflow skills carry no conflicting rule stating that Phase completion is always a question-free stop; Phase completion stops without a question only when a sibling `Product` modified on the `Working Branch` is still mid-`Phase` (R135).
+  - `core/user-interaction.md` and the workflow skills carry no conflicting rule stating that Phase completion is always a question-free stop; Phase completion stops without a question only when a sibling `Product` modified on the `Working Branch` is still mid-`Phase` (R135).
   - For planning Checkpoints (`Setup-Card Approval`, `Phase Review`, `Revise` `ADR candidate`), a Checkpoint presents every item at once, each with a label (card ID such as `S03`, ADR candidate such as `A1`, not-expressible scenario by its scenario ID), then asks one question: approve all, or name items.
   - Approve all -> every item is approved and the run continues with no further question.
   - Naming items -> unnamed items are approved; named items are discussed one at a time in the order named, following R22. Each ends approved, changed and approved, or rejected. After the last one, the Checkpoint completes without asking the bundle again.
   - A change agreed for a named item that alters another item's tests or Decisions adds that item to the discussion.
   - For `Branch Landing` (R135), the Checkpoint presents the landing summary at once and asks one question with two choices: `approve` or `hold`.
 - Failure:
-  - `.github/user-interaction.md`, `/work-planner`, `/pull-work`, or `/retire-product` omits `Branch Landing` from the Checkpoint list or keeps a blanket question-free Phase completion stop rule -> violates R23.
+  - `core/user-interaction.md`, `/work-planner`, `/pull-work`, or `/retire-product` omits `Branch Landing` from the Checkpoint list or keeps a blanket question-free Phase completion stop rule -> violates R23.
 - Examples:
   - Given a Phase Review with S01-S04 and A1, when the Developer answers "approve", then exactly one question was asked and S01-S04 are `ready`.
   - Given the same Checkpoint, when the Developer answers "S03", then S01, S02, S04, and A1 are approved and the next message is one question about S03 only.
   - Given the answer "A1 and S02", then A1 is discussed first, then S02, one question at a time.
   - Given all modified `Product`s on `workflow/calc-p01` pass `Gate` and `Review`, when `/pull-work calc` finishes Phase P01, then it presents `Branch Landing` as one bundled Checkpoint asking `approve` or `hold` rather than stopping without a question.
-  - Given `.github/user-interaction.md` still states that Phase completion always stops with no question and omits `Branch Landing`, when `/pull-work`'s Checkpoint rules in `.github/user-interaction.md` are checked, then R23 fails (failure).
+  - Given `core/user-interaction.md` still states that Phase completion always stops with no question and omits `Branch Landing`, when `/pull-work`'s Checkpoint rules in `core/user-interaction.md` are checked, then R23 fails (failure).
 
 ### R29 - Glossary defines the 13 core workflow terms
 - Data: `.workflow/language.md` contains `## Terms` (the 13 added terms plus every other active term) and `## Retired`, in Glossary format (`` - `Term` - meaning `` with optional `Avoid:`, `States:`, `Code:` parts).
@@ -185,7 +185,7 @@
   - `Slice` (thin vertical unit of observable behavior) and `Card` (closed-world work brief in a Phase file) remain two separate canonical terms; no merged `Slice Card` term exists.
   - `Language Add-on` records `Code: language-addons/`.
   - Total Glossary term count is neither fixed nor capped by R29: later Sessions may add terms. Above 150 Terms `workflow-check` reports an `excess/glossary-size` warning, which does not fail R29 (workflow-check R90).
-  - Running `node .github/tools/workflow-check/bin/workflow-check.mjs` on the Workflow Folder exits `0` with `0 errors`, and reports zero error Findings on `.workflow/language.md`. Warning Findings on `.workflow/language.md` do not fail R29.
+  - Running `node core/tools/workflow-check/bin/workflow-check.mjs` on the Workflow Folder exits `0` with `0 errors`, and reports zero error Findings on `.workflow/language.md`. Warning Findings on `.workflow/language.md` do not fail R29.
 - Failure:
   - any of the 13 terms missing, `Slice` and `Card` merged, invalid entry syntax, duplicate or conflicting Glossary term, or any `workflow-check` error Finding -> rejected as `glossary-invalid`; Workflow Folder stays unchanged and downstream stages do not proceed until corrected.
 - Examples:
@@ -204,7 +204,7 @@
   - R30 places no rule on the wording, links, or command paths of any human-facing prose doc (R139). It names no doc as a `Tracked Doc` and adds no tag line.
   - Add-on-internal relative links (such as `references/BASELINE.md`, `references/ENFORCEMENT.md`, and `scripts/mutation-gate.mjs`) stay relative to the add-on's own skill folder.
   - Prior Session files are never modified or deleted; historical `language-skills/` references in them remain untouched. Prior Session files are `context-2026-11-20-1124.md`, `context-2026-11-21-1442.md`, `context-2026-11-21-1750.md`, and `context-2026-11-21-1859.md` in `.workflow/sessions/`. Adding new Session files to `.workflow/sessions/` does not violate this rule.
-  - The acceptance suites under `.github/tools/workflow-check/tests/acceptance/` and `.github/tools/workflow-core/tests/acceptance/` pass.
+  - The acceptance suites under `core/tools/workflow-check/tests/acceptance/` and `core/tools/workflow-core/tests/acceptance/` pass.
 - Failure:
   - `language-skills/` still exists, `language-addons/` is missing any stack add-on folder, any active file contains `language-skills`, any prior Session file is modified, or an acceptance suite fails -> rejected as `rename-incomplete`.
 - Examples:
@@ -215,23 +215,23 @@
   - Given `.workflow/sessions/context-2026-11-21-1442.md` edited to replace `language-skills/` with `language-addons/`, when checked against R30, then it fails acceptance because prior Sessions are immutable (failure).
   - Given a new Session file `.workflow/sessions/context-2026-11-25-1955.md` added and the four prior Session files unchanged, when checked against R30, then it passes acceptance.
 
-### R32 - Align Workflow Core `.github/` prose without a duplicate glossary
+### R32 - Align Workflow Core `core/` prose without a duplicate glossary
 - Rules:
-  - Applies to Workflow Core skills, agents, and interaction rules under `.github/` (`.github/skills/**`, `.github/agents/**`, and `.github/user-interaction.md`).
-  - Prose uses canonical Glossary terms consistently (`Workflow Core`, `Language Add-on`, `Setup-Card Approval`, `Phase Review`, `Card`, `Slice`, `Gate`, `Oracle`), matched case-insensitively so existing lowercase markers required by locked `workflow-core` tests (`setup-card approval` in `.github/user-interaction.md` and `setup-card` in `.github/agents/planner.agent.md`) remain intact.
+  - Applies to Workflow Core skills, agents, and interaction rules under `core/` (`core/skills/**`, `core/agents/**`, and `core/user-interaction.md`).
+  - Prose uses canonical Glossary terms consistently (`Workflow Core`, `Language Add-on`, `Setup-Card Approval`, `Phase Review`, `Card`, `Slice`, `Gate`, `Oracle`), matched case-insensitively so existing lowercase markers required by locked `workflow-core` tests (`setup-card approval` in `core/user-interaction.md` and `setup-card` in `core/agents/planner.agent.md`) remain intact.
   - Prose contains zero occurrences of avoided workflow synonyms (`language skill` / `language skills`, `core workflow`, `toolkit`, `approval step`, `validation step`, `design doc`, `language file`, `dictionary`, `flaky test`, `legacy failure`, `slice card` / `slice cards`) or variant Checkpoint labels (`Setup-Card Checkpoint`, `setup-card Checkpoint`, `Phase Review Checkpoint`, `phase review approval`).
-  - Backticked compatibility literals (such as `` `deferred-to-PRD` `` in `.github/skills/behavior-spec/SKILL.md`), format exclusion lists (such as `SPEC-FORMAT.md`'s `## Exclude`), and test fixtures under `.github/tools/` are exempt from the prose word ban.
-  - No duplicate workflow-terms glossary file (such as `language.md`, `glossary.md`, or `workflow-terms.md`) exists anywhere under `.github/`; format templates (such as `.github/skills/brain-storm/references/LANGUAGE-FORMAT.md`) remain.
+  - Backticked compatibility literals (such as `` `deferred-to-PRD` `` in `core/skills/behavior-spec/SKILL.md`), format exclusion lists (such as `SPEC-FORMAT.md`'s `## Exclude`), and test fixtures under `core/tools/` are exempt from the prose word ban.
+  - No duplicate workflow-terms glossary file (such as `language.md`, `glossary.md`, or `workflow-terms.md`) exists anywhere under `core/`; format templates (such as `core/skills/brain-storm/references/LANGUAGE-FORMAT.md`) remain.
   - Existing `workflow-core` and `workflow-check` acceptance suites pass.
 - Failure:
-  - any `.github/` skill, agent, or interaction-rules file retains a forbidden variant label or avoided synonym in prose, or any duplicate workflow-terms glossary file exists under `.github/` -> rejected as `core-vocabulary-drift`.
+  - any `core/` skill, agent, or interaction-rules file retains a forbidden variant label or avoided synonym in prose, or any duplicate workflow-terms glossary file exists under `core/` -> rejected as `core-vocabulary-drift`.
 - Examples:
-  - Given `.github/agents/planner.agent.md`, `.github/skills/work-planner/SKILL.md`, `.github/skills/pull-work/SKILL.md`, `.github/agents/junior-engineer.agent.md`, `.github/agents/senior-engineer.agent.md`, and `.github/agents/test-author.agent.md`, when inspected, then zero occurrences of `setup-card Checkpoint`, `Phase Review Checkpoint`, `phase review approval`, or `slice card` exist, and no workflow-terms glossary file exists under `.github/`.
-  - Given `.github/workflow-terms.md` added or `slice card` left in `.github/agents/senior-engineer.agent.md`, when checked against R32, then it fails acceptance (failure).
+  - Given `core/agents/planner.agent.md`, `core/skills/work-planner/SKILL.md`, `core/skills/pull-work/SKILL.md`, `core/agents/junior-engineer.agent.md`, `core/agents/senior-engineer.agent.md`, and `core/agents/test-author.agent.md`, when inspected, then zero occurrences of `setup-card Checkpoint`, `Phase Review Checkpoint`, `phase review approval`, or `slice card` exist, and no workflow-terms glossary file exists under `core/`.
+  - Given `core/workflow-terms.md` added or `slice card` left in `core/agents/senior-engineer.agent.md`, when checked against R32, then it fails acceptance (failure).
 
 ### R33 - `pull-work`, `test-author`, and `test-reviewer` require `.workflow/language.md`
 - Rules:
-  - `.github/skills/pull-work/SKILL.md`, `.github/agents/test-author.agent.md`, and `.github/agents/test-reviewer.agent.md` each declare `.workflow/language.md` as a required input for product vocabulary.
+  - `core/skills/pull-work/SKILL.md`, `core/agents/test-author.agent.md`, and `core/agents/test-reviewer.agent.md` each declare `.workflow/language.md` as a required input for product vocabulary.
   - Both `work-planner` (Phase Review) and `pull-work` (Fixture Repair) pass `.workflow/language.md` by path alongside the spec path when dispatching `test-author` or `test-reviewer`.
   - In `pull-work` Preflight (after argument syntax parsing per `workflow-core` R93 and R94, and before the `bug:` redirect, plan selection, any other planning-due redirect, routing on `Next`, or dispatching any subagent): if `.workflow/language.md` is missing, `pull-work` stops immediately, names `.workflow/language.md` as missing, and redirects the Developer to `/brain-storm` (for example: `Missing required Glossary at .workflow/language.md. Run /brain-storm to establish it before continuing with /pull-work.`).
   - If `test-author` or `test-reviewer` runs when `.workflow/language.md` is missing, it stops without writing tests or approving a repair and reports the missing `.workflow/language.md` to its caller (never asking the Developer, per `workflow-core` R22).
@@ -247,14 +247,14 @@
 
 ### R34 - `adr-writer` and `repo-scout` read `.workflow/language.md` optionally; `junior-engineer` and `senior-engineer` stay closed-world
 - Rules:
-  - `.github/skills/adr-writer/SKILL.md` (under `## Inputs`) and `.github/agents/repo-scout.agent.md` each declare `.workflow/language.md` as an optional input: when present, they read it and use its canonical terms; when absent, they proceed without stopping, redirecting, or reporting an error and skip Glossary grounding.
-  - `.github/agents/junior-engineer.agent.md` and `.github/agents/senior-engineer.agent.md` stay closed-world: neither contains a reference to `.workflow/language.md` or a Glossary read step; canonical names reach them only through each Card's `Decisions`.
+  - `core/skills/adr-writer/SKILL.md` (under `## Inputs`) and `core/agents/repo-scout.agent.md` each declare `.workflow/language.md` as an optional input: when present, they read it and use its canonical terms; when absent, they proceed without stopping, redirecting, or reporting an error and skip Glossary grounding.
+  - `core/agents/junior-engineer.agent.md` and `core/agents/senior-engineer.agent.md` stay closed-world: neither contains a reference to `.workflow/language.md` or a Glossary read step; canonical names reach them only through each Card's `Decisions`.
 - Failure:
   - `adr-writer` or `repo-scout` omits `.workflow/language.md` as an optional input or stops when `.workflow/language.md` is absent -> rejected as `contract-mismatch`.
   - `junior-engineer.agent.md` or `senior-engineer.agent.md` references `.workflow/language.md` or instructs reading the Glossary -> rejected as `closed-world-breach`.
 - Examples:
   - Given a repository with no `.workflow/language.md`, when `adr-writer` (ad hoc) or `repo-scout` runs, then it proceeds without stopping and skips Glossary grounding.
-  - Given `.github/agents/junior-engineer.agent.md` and `.github/agents/senior-engineer.agent.md` inspected for `.workflow/language.md` or a Glossary read step, then zero matches exist; adding `.workflow/language.md` as an input to `senior-engineer.agent.md` fails acceptance (failure).
+  - Given `core/agents/junior-engineer.agent.md` and `core/agents/senior-engineer.agent.md` inspected for `.workflow/language.md` or a Glossary read step, then zero matches exist; adding `.workflow/language.md` as an input to `senior-engineer.agent.md` fails acceptance (failure).
 
 ### R92 - `/work-planner` plans, `/pull-work` executes
 - Rules:
@@ -400,19 +400,19 @@
 
 ### R100 - Workflow Core stays free of stale terms; human-facing docs are `Tracked Doc`s
 - Rules:
-  - Checked files are `.github/skills/**`, `.github/agents/*.agent.md`, and `.github/skills/work-planner/references/PHASE-FORMAT.md`. In them, the whole word `coder` occurs 0 times, and `delegate` occurs as a Tier value (backticked, or after `Tier:`) only on a line that also names `junior` (R97's former-value statement).
-  - `.github/agents/` has `junior-engineer.agent.md` and `senior-engineer.agent.md` and no `coder.agent.md`.
+  - Checked files are `core/skills/**`, `core/agents/*.agent.md`, and `core/skills/work-planner/references/PHASE-FORMAT.md`. In them, the whole word `coder` occurs 0 times, and `delegate` occurs as a Tier value (backticked, or after `Tier:`) only on a line that also names `junior` (R97's former-value statement).
+  - `core/agents/` has `junior-engineer.agent.md` and `senior-engineer.agent.md` and no `coder.agent.md`.
   - The phase format's Tier line lists `junior`, `senior`, and `main`.
   - `pull-work` names `/work-planner` as the next command for planning and never instructs loading `work-planner`; `work-planner` names `/pull-work` as the next command once `Next` is executable.
-  - `README.md`, `docs/walkthrough-node.md`, `docs/walkthrough-typescript.md`, `docs/walkthrough-csharp.md`, `.github/agents/README.md`, and every `docs/phase-gate/*.md` are `Tracked Doc`s whose tag line (R139) names `workflow-core`.
+  - `README.md`, `docs/walkthrough-node.md`, `docs/walkthrough-typescript.md`, `docs/walkthrough-csharp.md`, `core/agents/README.md`, and every `docs/phase-gate/*.md` are `Tracked Doc`s whose tag line (R139) names `workflow-core`.
   - `workflow-core`'s locked suites contain 0 assertions that read any of those `Tracked Doc`s. A locked scenario that only asserted on them is removed, and a mixed scenario keeps its other assertions under the same scenario ID. Both changes go through `test-fix` Cards with `Scope: assertion`, approved at Phase Review.
   - The full `workflow-core` acceptance suite passes.
 - Failure:
   - a checked file still names `coder`, or uses `delegate` as a Tier value without naming `junior` -> R100 fails; the locked suite reports the file.
   - a listed doc has no tag line naming `workflow-core`, or a `workflow-core` locked suite still reads it -> R100 fails.
 - Examples:
-  - Given `.github/skills/pull-work/SKILL.md` says `the coder agent`, when the `workflow-core` suite runs, then R100 fails naming that file (failure).
-  - Given `.github/skills/work-planner/SKILL.md` says "it delegates bulk reading", when the suite runs, then it passes (`delegate` is not a Tier value there).
+  - Given `core/skills/pull-work/SKILL.md` says `the coder agent`, when the `workflow-core` suite runs, then R100 fails naming that file (failure).
+  - Given `core/skills/work-planner/SKILL.md` says "it delegates bulk reading", when the suite runs, then it passes (`delegate` is not a Tier value there).
   - Given `docs/walkthrough-node.md` still says `the coder agent` and carries `<!-- tracked-doc: workflow-core -->`, when the `workflow-core` suite runs, then it passes, and the next `Branch Landing` that modifies `workflow-core` checks that doc for staleness (R140).
   - Given `docs/phase-gate/05-review.md` has no tag line, when the `workflow-core` suite runs, then R100 fails naming that file (failure).
 
@@ -565,7 +565,7 @@
   - A code `Phase` is a `Phase` with at least one completed `build`, `fix`, or `setup` Card whose `Files` names a path outside the `Oracle` and `.workflow/`.
 - Rules:
   - **Every code `Phase`, once**: after `Gate` passes, `Review` runs the initial sweep on every code `Phase`, in both lanes, whatever `Review` lines its Cards carry (R148). A `Phase` that is not a code `Phase` dispatches no lens and completes `Review` clean.
-  - **Parallel and read-only**: the initial sweep dispatches all three lenses in one parallel batch through `code-review` (Copilot CLI's built-in agent, Claude Code's `.github/agents/code-review.agent.md`; home-repo-workflow R43), each with its lens name and focus, the diff (R137), the spec path, `.workflow/language.md`, and the `Phase`'s Card `Decisions`. No lens changes a file.
+  - **Parallel and read-only**: the initial sweep dispatches all three lenses in one parallel batch through `code-review` (Copilot CLI's built-in agent, Claude Code's `core/agents/code-review.agent.md`; home-repo-workflow R43), each with its lens name and focus, the diff (R137), the spec path, `.workflow/language.md`, and the `Phase`'s Card `Decisions`. No lens changes a file.
   - **No input or proof, no finding**: `code-review.agent.md` and `/pull-work`'s lens prompt (same text in both Harnesses) require a `failing input:` or `proof:` on every finding and omit style, naming, and preference. A returned note without one is dropped with the reason `no failing input or proof`; it is never written to `## Carry-forward`, `plan.md`, or `phase-NN.md`.
   - **Routing**: when all three lenses return `none` or only dropped notes, no `phase-lead` runs and `Review` completes. Otherwise every finding goes to `phase-lead` (R145); no finding goes to `## Carry-forward` (R120).
 - Failure:
@@ -597,7 +597,7 @@
   - A gate run changes nothing that `git status --porcelain` lists. A path that `git status --porcelain --untracked-files=all` lists after the run and did not list before it is a contract breach with detail `run changed the working tree`, whoever made the change: Workflow Core cannot tell the gate script's change from one that another session made during the run. When another breach of this rule list also applies, that breach's detail is the one printed.
   - Workflow Core never reverts, deletes, moves, stages, or commits such a path. It stays exactly as the run left it, and the stop prints `Changed during the mutation run: <path>` for each one, in ascending path order (both paths of a rename; a nested Git repository or worktree folder is one path ending in `/`, and nothing inside it is listed or touched).
   - The Project Repo holds no gate script or command of its own: the `Mutation Config` names a logical add-on and arguments only, and Workflow Core runs no command from the `Mutation Config`, the phase file, or any repo manifest.
-  - `Workflow Core` names no mutation tool: in the `Personal.Workflow` source, `.github/**` contains 0 case-insensitive matches of `stryker`, `gremlins`, or `cargo-mutants` (copied add-ons in a Project Repo's `.github/skills/` are not Workflow Core).
+  - `Workflow Core` names no mutation tool: in the `Personal.Workflow` source, `core/**` contains 0 case-insensitive matches of `stryker`, `gremlins`, or `cargo-mutants` (copied add-ons in a Project Repo's `.github/skills/` are not Workflow Core).
   - The `Mutation Config` is invalid when it is not one JSON object, has a key other than `addon`, `args`, and `waiverCap`, has an `addon` that fails the pattern, has `args` that is not an array of strings or contains `--since`, or has a `waiverCap` that is not a JSON integer `>= 0`.
 - Failure:
   - invalid `Mutation Config` -> no gate script runs; Plan mode follows R17, the Gate follows R127's stop.
@@ -822,8 +822,8 @@
 ### R139 - Locked `Oracle`s hold only machine- and agent-read files; `Tracked Doc`s carry one hidden tag line
 - Data:
   - Tag line: `<!-- tracked-doc: <slug>[, <slug>...] -->` alone on its own line. It is a CommonMark HTML comment, so it does not show when rendered. Slugs are existing `Product` slugs, separated by `, `, and each slug appears once. A file has at most 1 tag line; a doc owned by several `Product`s lists every slug on that one line.
-  - Human-facing prose doc: a Markdown file written for the Developer that no program and no agent reads as instructions. Examples: `README.md` files, `docs/**/*.md`, and `.github/agents/README.md`.
-  - Machine- and agent-read files: `SKILL.md`, `*.agent.md`, skill `references/**`, `.github/user-interaction.md`, `.workflow/**`, scripts, configuration, and test files.
+  - Human-facing prose doc: a Markdown file written for the Developer that no program and no agent reads as instructions. Examples: `README.md` files outside a skill folder, `docs/**/*.md`, and `core/agents/README.md`.
+  - Machine- and agent-read files: `SKILL.md`, `*.agent.md`, skill `references/**`, `core/user-interaction.md`, `.workflow/**`, every Markdown file under `.github/skills/` (or under `core/skills/` in a Workflow source, R183) with its `README.md`, scripts, configuration, and test files.
 - Rules:
   - `/work-planner` writes no Card whose `Acceptance tests` read the prose of a human-facing doc, and no `Oracle:` line names a human-facing doc. `test-author` writes no assertion that reads that prose.
   - When a requirement's Accept names a human-facing doc, the Card makes the doc a `Tracked Doc`: it adds the tag line, or adds its slug to the existing tag line. An acceptance test may read only that tag line, never the doc's prose.
@@ -855,7 +855,7 @@
 - Examples:
   - Given `workflow/workflow-core-p13` removes `/pull-work bug:`, and `README.md` (tag `workflow-core, home-repo-workflow`) still documents it under `## Commands` while `## Setup` is accurate, when `/pull-work workflow-core` prepares `Branch Landing`, then only `## Commands` is rewritten in one `docs(workflow-core): refresh tracked docs` commit, `Gate` does not rerun, and the summary shows `Tracked Docs: refreshed README.md`.
   - Given `docs/workflow-process.md` has no tag line, when the refresh runs, then that file is not read or changed.
-  - Given the refresh commit also changed `.github/skills/pull-work/SKILL.md`, when `/pull-work` prepares `Branch Landing`, then `Gate` reruns first, and a failing `Gate` withholds landing (failure).
+  - Given the refresh commit also changed `core/skills/pull-work/SKILL.md`, when `/pull-work` prepares `Branch Landing`, then `Gate` reruns first, and a failing `Gate` withholds landing (failure).
   - Given `Branch Landing` was held after a refresh, when `/pull-work` re-offers it with no new branch commits, then it makes 0 refresh commits.
 
 ### R141 - `/retire-product` shows a blast-radius plan and changes nothing before approval
@@ -878,7 +878,7 @@
     - Row-change answers: leading and trailing whitespace is ignored, `->` may have any number of spaces (including none) on either side, and `move` and `<target>` are separated by 1 or more spaces. `tests/a.test.mjs->drop`, `  R31 ->  keep  `, and `R31 -> move   workflow-check` are each one valid change.
     - Requirement headings: an outgoing spec line `### R<n> - <title>` is read as an `R#` section with any number of spaces (including none) on either side of the `-`. Trailing whitespace is not part of `<title>`. Every printed row uses the normalized form `R<n> - <title>`, with one space on each side of the `-`.
 - Rules:
-  - On demand: it loads only when `/retire-product` is invoked. No other skill, agent, or `.github/user-interaction.md` instructs loading or running it. It runs the same in `Claude Code` and `Copilot CLI`, in Home and copy layouts.
+  - On demand: it loads only when `/retire-product` is invoked. No other skill, agent, or `core/user-interaction.md` instructs loading or running it. It runs the same in `Claude Code` and `Copilot CLI`, in Home and copy layouts.
   - Preconditions are checked before the plan is built (failures below), including R143's target-activity stop.
   - Default sort:
     - An `R#` section governing machine- or agent-read files (R139) -> Move to the listed target whose spec shares the most touchpoints. Ties go to the first target listed. With 0 targets, it goes to Drop.
@@ -888,12 +888,12 @@
     - The outgoing spec and `Plan` folder are always Drop.
     - A `Tracked Doc` whose tag names the outgoing slug -> Keep. The outgoing slug is replaced by the resting targets (no duplicates). When no slug remains, the tag line is removed.
     - An outgoing `Oracle` path that also sits inside another `Product`'s `Oracle` -> `Keep: <path>: locked by <slug>`. It is never deleted or moved.
-  - Leftover references: tracked files outside `.workflow/sessions/` and outside Drop rows are grepped for the outgoing slug, `<slug>-spec.md`, `.workflow/plans/<slug>`, and each outgoing `Oracle` path. An `Oracle` path matches only as a whole repository-root path: an outgoing `tests/acceptance` matches `tests/acceptance/a.test.mjs` but not `.github/tools/x/tests/acceptance` or `tests/acceptance-old`.
+  - Leftover references: tracked files outside `.workflow/sessions/` and outside Drop rows are grepped for the outgoing slug, `<slug>-spec.md`, `.workflow/plans/<slug>`, and each outgoing `Oracle` path. An `Oracle` path matches only as a whole repository-root path: an outgoing `tests/acceptance` matches `tests/acceptance/a.test.mjs` but not `core/tools/x/tests/acceptance` or `tests/acceptance-old`.
     - `report` rows: files under `.workflow/adr/`, `.workflow/incubations/`, `docs/research/`, and files locked by another `Product`; in every other file, lines that match only an `Oracle` path and do not name the slug, spec, or `Plan` folder.
     - `sweep` rows: in all other files, the lines that name the slug, spec, or `Plan` folder. Only these lines are rewritten or removed.
   - Target-rule check: each time the plan is printed or reprinted, every suite and support file in a Move row is checked against its current target. Each broken rule adds one finding to the row:
     - `R139`: the file holds a quoted string whose value is `docs`, starts with `docs/`, or is or ends with `README.md`. The evidence is that string.
-    - `R126`: the new path is under `.github/`, and the file contains `stryker`, `gremlins`, or `cargo-mutants`, ignoring case. The evidence is the word as written.
+    - `R126`: the new path is under `.github/`, or under `core/` in a Workflow source (R183), and the file contains `stryker`, `gremlins`, or `cargo-mutants`, ignoring case. The evidence is the word as written.
     - `scenario` (suites only): a scenario ID `R<n>-<nn>` whose `R<n>` will not be in that target's spec after the fold, because it is neither already there nor a Move `R#` to that target. The evidence is `R<n>-<nn> (drop)`, `R<n>-<nn> (moves to <other target>)`, or `R<n>-<nn> (unknown)`.
     - A support file with a finding also flags every Move suite that references it, as `via <support path>`.
   - `Untested after fold:` is recomputed on every reprint. It is information only and never blocks approval.
@@ -918,7 +918,7 @@
   - Given that plan, when the Developer answers `approve`, then it prints `Approval refused: 1 Move rows break target rules; change each to -> drop, or cancel.`, reprints the plan, and no branch exists (failure).
   - Given that plan, when the Developer answers `tests/workflow-core/p01-s01.test.mjs -> drop`, then the suite is listed under `Drop:`, `Untested after fold:` lists `R29` and `R30` `-> workflow-core`, and a following `approve` proceeds.
   - Given that plan, when the Developer answers `tests/workflow-core/p01-s01.test.mjs -> move workflow-core`, then it prints `tests/workflow-core/p01-s01.test.mjs breaks workflow-core rules: R139 docs/walkthrough-node.md line 153` and the plan is unchanged (failure).
-  - Given a Move suite whose new path is under `.github/tools/workflow-core/tests/acceptance/` and whose line 40 contains `Stryker`, when the plan prints, then its row includes `breaks: R126 Stryker line 40`.
+  - Given a Move suite whose new path is under `core/tools/workflow-core/tests/acceptance/` and whose line 40 contains `Stryker`, when the plan prints, then its row includes `breaks: R126 Stryker line 40`.
   - Given a suite holding `R31-01` (Move to `workflow-core`) and `R35-02` on line 60, where R35 is a Drop `R#`, when the plan prints, then the suite is a Move row that includes `breaks: scenario R35-02 (drop) line 60`.
   - Given `tests/<slug>/support/helper.mjs` has no scenario ID and is imported by `tests/<slug>/p01-s01.test.mjs` (Move to `workflow-core`) and by `tests/<slug>/p02-s01.test.mjs` (Drop), when the plan prints, then `helper.mjs` has a Move row to `workflow-core`. When `p01-s01.test.mjs` is then changed to `-> drop`, the reprinted plan lists `helper.mjs` under `Drop:`.
   - Given a support file imported by Move suites going to `workflow-core` and to `workflow-check`, when the plan prints, then it has 2 Move rows, one per target.
@@ -1310,15 +1310,15 @@
 - Failure:
   - a dependent Card ordered before its split Card, or an edited mixed file with no warning and no split Card while mutation is active -> violates R164.
 - Examples:
-  - Given mutation `stryker-node-esm (node-esm)` and P28 whose S03 edits `.github/skills/pull-work/scripts/review-scope.mjs`, which holds pure parsing plus `git` spawns and a CLI block, when Plan mode writes P28, then it prints `warning: mixed file .github/skills/pull-work/scripts/review-scope.mjs - unit-tested logic and CLI or I/O in one file; S03 splits it first`, S03 is the split Card, and the edit moves to S04.
+  - Given mutation `stryker-node-esm (node-esm)` and P28 whose S03 edits `core/skills/pull-work/scripts/review-scope.mjs`, which holds pure parsing plus `git` spawns and a CLI block, when Plan mode writes P28, then it prints `warning: mixed file core/skills/pull-work/scripts/review-scope.mjs - unit-tested logic and CLI or I/O in one file; S03 splits it first`, S03 is the split Card, and the edit moves to S04.
   - Given the same Phase with `mutation: none`, when Plan mode writes it, then no mixed-file warning prints and no split Card is added.
   - Given a new CLI `bin/total.mjs` that parses arguments and sums values, when its `build` Card is written, then `Files` creates `src/total.mjs` with `tests/unit/total.test.mjs` and a separate `bin/total.mjs` shell.
 
 ### R168 - `landing-audit`, `oracle-edit`, and `review-scope` split into a pure module and a thin CLI shell
 - Rules:
-  - Scope: one-time catch-up for exactly `.github/skills/pull-work/scripts/landing-audit.mjs`, `oracle-edit.mjs`, and `review-scope.mjs` (`<name>` below). It adds no rule, check, or Plan-mode warning for any other script or suite; new mixed files are R164's.
-  - Pure module: `.github/skills/pull-work/scripts/<name>-core.mjs` holds the logic the unit suite tests. It does none of R164's mixed-file actions: it imports none of `node:child_process`, `node:fs`, `node:fs/promises`, `node:net`, `node:http`, or `node:https`, does not use the `process` global, and imports no CLI shell.
-  - CLI shell: `.github/skills/pull-work/scripts/<name>.mjs` keeps its path and its command-line behavior. For the same arguments and repository state it prints the same stdout and stderr lines and exits with the same code as before the split, so every `/pull-work` and `PHASE-FORMAT.md` invocation stays the same, word for word.
+  - Scope: one-time catch-up for exactly `core/skills/pull-work/scripts/landing-audit.mjs`, `oracle-edit.mjs`, and `review-scope.mjs` (`<name>` below). It adds no rule, check, or Plan-mode warning for any other script or suite; new mixed files are R164's.
+  - Pure module: `core/skills/pull-work/scripts/<name>-core.mjs` holds the logic the unit suite tests. It does none of R164's mixed-file actions: it imports none of `node:child_process`, `node:fs`, `node:fs/promises`, `node:net`, `node:http`, or `node:https`, does not use the `process` global, and imports no CLI shell.
+  - CLI shell: `core/skills/pull-work/scripts/<name>.mjs` keeps its file name and its command-line behavior. For the same arguments and repository state it prints the same stdout and stderr lines and exits with the same code as before the split, so every `/pull-work` and `PHASE-FORMAT.md` invocation stays the same, word for word.
   - Unit suite: `tests/unit/<name>.test.mjs` keeps its file name, imports `<name>-core.mjs` instead of the shell, and keeps every test title. The one exception is a test of the shell's direct-run behavior (for example `importing the library does not run the command line`), which moves to the CLI suite.
   - CLI suite: `tests/unit/<name>-cli.test.mjs` moves to `tests/cli/<name>-cli.test.mjs` and keeps every test title, assertion, and expected value. Only references to file paths may change.
   - Unit scope: afterwards no suite under `tests/unit/` names any of the three shell paths in any form (static `import`, `export ... from`, dynamic `import()`, `new URL(...)`, or a spawned command), and none of the three `tests/unit/<name>.test.mjs` suites imports `node:child_process`.
@@ -1327,10 +1327,10 @@
   - any of these -> violates R168: one of the three `*-cli.test.mjs` suites is still under `tests/unit/`; a `tests/unit/` suite names a shell path; a pure module imports a listed module or uses `process`; a test title from the six suites before the split is missing afterwards; a `tests/cli/` suite is not run by the `Gate` `suite` command; or a shell's stdout, stderr, or exit code changes for the same input.
 - Examples:
   - Given the split is done, when `/pull-work`'s `Gate` runs its `suite` command, then `tests/cli/landing-audit-cli.test.mjs`, `tests/cli/oracle-edit-cli.test.mjs`, and `tests/cli/review-scope-cli.test.mjs` run and pass, and `tests/unit/` holds none of the three.
-  - Given a Phase that changes `.github/skills/pull-work/scripts/review-scope-core.mjs` and `.github/skills/pull-work/scripts/review-scope.mjs`, when `/pull-work`'s mutation step runs the `stryker-node-esm` gate script, then the result's `files` is `[".github/skills/pull-work/scripts/review-scope-core.mjs"]` and its `unitSuites` is `["tests/unit/review-scope.test.mjs"]`.
+  - Given a Phase that changes `core/skills/pull-work/scripts/review-scope-core.mjs` and `core/skills/pull-work/scripts/review-scope.mjs`, when `/pull-work`'s mutation step runs the `stryker-node-esm` gate script, then the result's `files` is `["core/skills/pull-work/scripts/review-scope-core.mjs"]` and its `unitSuites` is `["tests/unit/review-scope.test.mjs"]`.
   - Given a repository where `node .github/skills/pull-work/scripts/review-scope.mjs sweep calc P04` printed 3 `file:` lines and `Review scope: main..HEAD` and exited `0` before the split, when `/pull-work`'s `Review` runs the same command afterwards, then it prints the same 4 lines and exits `0`.
   - Given `oracle-edit-core.mjs` imports `execFileSync` from `node:child_process`, when `/pull-work`'s `Gate` runs its `suite` command, then the R168 check fails and names `oracle-edit-core.mjs` (failure).
-  - Given `tests/unit/landing-audit.test.mjs` still imports `.github/skills/pull-work/scripts/landing-audit.mjs`, when `/pull-work`'s `Gate` runs its `suite` command, then the R168 check fails and names that suite (failure).
+  - Given `tests/unit/landing-audit.test.mjs` still imports `core/skills/pull-work/scripts/landing-audit.mjs`, when `/pull-work`'s `Gate` runs its `suite` command, then the R168 check fails and names that suite (failure).
 
 ### R169 - The Pre-Dispatch Check runs only the Card's target tests
 - Rules:
@@ -1447,7 +1447,7 @@
   - a hit in the active `Plan`'s `Oracle` with no `test-fix` Card -> violates R172.
 - Examples:
   - Given P05 retires the rule that `[R2-04]` in `tests/acceptance/p02-s02.test.mjs` asserts, when `/work-planner calc` reaches `Phase Review`, then the header holds `Locked tests: [R2-04] tests/acceptance/p02-s02.test.mjs - S01`, and S01 is a `test-fix` Card with `Scope: assertion`.
-  - Given S03 lets a revert leave files in place and `.github/skills/pull-work/SKILL.md` line 58 says that any leftover path is reverted, when `/work-planner` runs the sweeps, then the header holds `Sibling rules: .github/skills/pull-work/SKILL.md:58 - S03` and S03's `Files` lists that file.
+  - Given S03 lets a revert leave files in place and `core/skills/pull-work/SKILL.md` line 58 says that any leftover path is reverted, when `/work-planner` runs the sweeps, then the header holds `Sibling rules: core/skills/pull-work/SKILL.md:58 - S03` and S03's `Files` lists that file.
   - Given S04 compares `git status` paths with a Card's `Files`, when `/work-planner` runs the sweeps, then the header holds `Path case: S04`, and S04 pins that `src/A.mjs` and `src/a.mjs` are the same path when `core.ignorecase` is `true`.
   - Given a `Phase` that only adds a new CLI option, when `/work-planner calc` presents `Phase Review`, then the header still holds all three sub-bullets, such as `Locked tests: none`.
   - Given the phase header has no `Path case:` line, when `/work-planner calc` reaches `Phase Review`, then it runs that sweep and writes the line before it presents the Cards (failure).
@@ -1500,7 +1500,7 @@
   - a Checkpoint that presents a Card whose current checked fields have no recorded check -> violates R174.
 - Examples:
   - Given spec line 40 `A refund over 100 needs a manager, except for a damaged item.` and S05's `Decisions` say `A refund over 100 needs a manager.`, when `/work-planner calc` runs `Card Check`, then the report holds a `Fault: S05 Decisions` line that quotes both lines, before any acceptance case of S05 exists.
-  - Given `.github/skills/pull-work/SKILL.md` line 58 says `Revert every leftover path before the next Card.`, S05 edits that file, and S05's `Decisions` say `Leave leftover paths for the Developer.` without naming line 58, when `card-reviewer` runs, then the report holds `Fault: S05 Decisions - card: "Leave leftover paths for the Developer." - file: .github/skills/pull-work/SKILL.md:58 "Revert every leftover path before the next Card." - ...`.
+  - Given `core/skills/pull-work/SKILL.md` line 58 says `Revert every leftover path before the next Card.`, S05 edits that file, and S05's `Decisions` say `Leave leftover paths for the Developer.` without naming line 58, when `card-reviewer` runs, then the report holds `Fault: S05 Decisions - card: "Leave leftover paths for the Developer." - file: core/skills/pull-work/SKILL.md:58 "Revert every leftover path before the next Card." - ...`.
   - Given the same S05 whose `Decisions` say `Replaces SKILL.md:58 "Revert every leftover path before the next Card." with: leave leftover paths for the Developer.`, when `card-reviewer` runs, then it reports no file fault for line 58.
   - Given a `small`-lane plan with one `main` Card S01, when `/work-planner calc` runs, then `card-reviewer` checks S01 before its acceptance cases are written.
   - Given S02 says nothing about a rule of R4 that S03 of the same `Phase` implements, and S02's code does not break that rule, when `card-reviewer` runs, then it reports no fault for S02.
@@ -1560,6 +1560,60 @@
   - Given 3 faults fixed on S02 and S05, one disputed fault on S04, and one contradiction holding S06, when `Phase Review` is presented, then the line ends with `3 faults fixed (S02, S05); 2 unresolved`, followed by one `S04: disputed - ...` and one `S06: contradiction - ...` sub-bullet.
   - Given the phase header has no `Card Check:` line, when `/work-planner calc` reaches `Phase Review`, then it runs the check before it presents the Cards (failure).
 
+### R183 - Path rules treat `core/` in a Workflow source like `.github/`
+- Data:
+  - Workflow source: a repository root that holds both `core/skills/pull-work/SKILL.md` and `language-addons/README.md` (home-repo-workflow spec). In practice this is `Personal.Workflow`.
+  - Path rule: a Workflow Core rule that gives a path its own treatment because it starts with `.github/`. There are three:
+    - R139: a Markdown file under `.github/skills/`, its `README.md` included, is not a human-facing prose doc.
+    - R141 default sort: how a `.github/` path that an `R#` names counts towards Move or Drop.
+    - R141 target-rule check: the `R126` finding for a new path under `.github/`.
+- Rules:
+  - In a Workflow source, a path that starts with `core/` gets the same result from each path rule as the same path with `.github/` in place of `core/`.
+  - In every other repository, a path that starts with `core/` gets the result of ordinary project content, such as `src/`.
+  - Paths that start with `.github/` keep their result in every repository, a Workflow source included.
+  - Only a `core/` folder at the repository root counts. `packages/core/skills/a/README.md` is ordinary project content everywhere.
+  - The repository that a command runs in decides, from its two marker files, each time the command runs. `WORKFLOW_HOME`, the repository's name, its `AGENTS.md`, and its Git remote do not decide. The result is the same in both `Harness`es and both layouts.
+  - `core/` is never a root from which a mutation add-on resolves, in any repository (R126).
+- Failure:
+  - only one marker file exists, or neither -> the repository is not a Workflow source. Its `core/` folder is ordinary project content; no error, warning, or question appears.
+- Examples:
+  - Given a Workflow source and a Card whose `Acceptance tests` line names `core/skills/pull-work/README.md`, when `/work-planner workflow-core` prepares `Phase Review`, then the Card is presented and not redrafted, as it was for `.github/skills/pull-work/README.md`.
+  - Given Project Repo `shop` with its own `core/skills/cart/README.md` and no `language-addons/`, and a Card whose `Acceptance tests` line names that file, when `/work-planner shop` prepares `Phase Review`, then the Card is redrafted as a tag-line check before the Checkpoint (failure).
+  - Given a Workflow source and an outgoing `R#` whose only path is `core/skills/pull-work/README.md`, when `/retire-product` prints its fold plan, then that `R#` has a Move row. Given `shop` and an outgoing `R#` whose only path is `core/skills/cart/README.md`, then that `R#` has a Drop row.
+  - Given a Workflow source and a Move suite whose new path is under `core/tools/workflow-core/tests/acceptance/` and whose line 40 contains `Stryker`, when `/retire-product` prints its plan, then the row includes `breaks: R126 Stryker line 40`. Given the same suite in `shop` with a new path under `core/tests/acceptance/`, then the row has no `R126` finding.
+  - Given a Project Repo that holds `core/skills/pull-work/SKILL.md` but no `language-addons/README.md`, when `/retire-product` prints its plan there, then every `core/` path is treated as ordinary project content (failure).
+  - Given the copy layout, `mutation.workflow.json` naming `stryker-javascript`, and that add-on only under the repository's `core/skills/`, when the `Gate` runs, then no script runs and it stops with cause `add-on 'stryker-javascript' is not installed` (failure).
+
+### R184 - Live files name the `Workflow Core` source as `core/`
+- Data:
+  - Source path: a path to a `Workflow Core` file in `Personal.Workflow`. It starts with `core/`.
+  - Runtime path: a path to an installed or copied `Workflow Core` file, such as `.github/skills/...` in a skill's text, or `.github/` and `.claude/` in a copy-layout `Project Repo`, a `Home Repo`, or a test repository that stands for one of them.
+  - Live files: every test with its support files, every script, the Markdown docs outside `docs/research/`, `.workflow/language.md`, `.workflow/specs/`, and the header lines of the `workflow-check` and `workflow-core` `plan.md`.
+  - Historical files: `.workflow/sessions/`, `.workflow/incubations/`, `.workflow/adr/`, every `phase-NN.md` written before the move, and `docs/research/`.
+- Rules:
+  - No live file gives a source path under `.github/`, `.claude/`, or `.codex/`. A live file may name the old location where it describes the move itself or a version from before it (skill-review R181).
+  - Runtime paths do not change. A skill or agent names `core/` only where it means a Workflow source, as `/addon-author` does (home-repo-workflow R45).
+  - The move changes no historical file.
+  - Tests:
+    - The only tests removed are those that check nothing but `locked-tests.json`. A test that checks it and something else keeps its other assertions under the same scenario ID.
+    - Every other test keeps its scenario ID, title, assertions, and expected values. A source path inside them may change to `core/`, and an expected value may change where R35, R36, R45, or R179-R183 changes the behavior that the test checks.
+    - The full suite passes after the move: every test file under `tests/` and under `core/tools/*/tests/`.
+  - Plan headers:
+    - Each `Oracle` path of the `workflow-check` and `workflow-core` `Plan`s names an existing file or folder, and none starts with `.github/`.
+    - `main` never holds a commit in which a suite that was locked before the move lies outside its `Plan`'s `Oracle`. The suites and the header lines therefore land together.
+    - After the move, the `Gate`'s lock verification passes for both `Plan`s, and the guard denies an edit to a moved locked suite in a `Launch Script` session.
+  - `Waiver`s: a moved file has a new path, so a `Waiver` for its old path no longer matches, and the next write of the `Waiver File` drops it (R159). Neither the workflow nor an agent rewrites `file` in a `Waiver` for the move. Its mutants are judged again under R129 and R160, with at most 1 over-cap question per `Gate` run.
+- Failure:
+  - a live test reads a source path that no longer exists, or a `Plan` header names one -> the suite or the lock verification fails, the `Gate` does not pass, and `Branch Landing` is not presented.
+  - a test other than the ones named above is missing after the move -> R184 fails, naming its file and title.
+- Examples:
+  - Given the moved source, when `/pull-work`'s `Gate` runs its full `suite` command, then it passes, `[R35-16]` (which reads only `locked-tests.json`) is gone, and every other scenario ID from before the move ran and passed.
+  - Given a test that builds a copy-layout repository holding `.github/skills/pull-work/SKILL.md`, when the source moves, then that path in the test stays.
+  - Given the moved source, when `core/skills/pull-work/SKILL.md` is read, then its commands still name `.github/skills/pull-work/scripts/...`.
+  - Given the `workflow-check` suites moved to `core/tools/workflow-check/tests/acceptance/` while that `Plan`'s `Oracle` line still names `.github/tools/workflow-check/tests/acceptance/`, when the `Gate` runs, then it does not pass and `main` is unchanged (failure).
+  - Given a `Launch Script` session in `Personal.Workflow` after the move, when an agent edits a locked suite under `core/tools/workflow-check/tests/acceptance/`, then the guard denies the edit and the file is unchanged (failure).
+  - Given a `Waiver` for `.github/skills/pull-work/scripts/gate-core.mjs` and that file moved to `core/skills/pull-work/scripts/gate-core.mjs`, when the next `Gate` reports the same mutant, then it is not filtered and goes to `Mutation Reviewer` if it is claimed equivalent; when the `Waiver File` is next written, the old `Waiver` is gone.
+
 ## Quality Thresholds
 - Clean handoff -> given a clean tree at its start, `git status --porcelain` is empty when brain-storm, behavior-spec, the `planner` agent, `/work-planner`, `/pull-work`, or `/retire-product` stops, except while `/work-planner`'s Phase Review Checkpoint waits with acceptance tests awaiting approval, or a `Card Check` that failed twice leaves such tests from an earlier run in place (R174), or while `/work-planner`, `/pull-work`, or `/retire-product` stops on an unresolved `main` merge conflict (R134), and except for paths that the mutation step leaves in place because its rounds did not change them (R126, R127). A nested Git repository left in place after a Card stop (R99) is also excepted.
 - Checkpoint cost -> a Checkpoint where the Developer names no items (or chooses `approve` / `hold` at `Branch Landing`) costs exactly 1 Developer question.
@@ -1583,7 +1637,7 @@
 - Zero manual branch or ref cleanup -> across an approved `Working Branch` lifecycle (single- or multi-`Product`, multi-`Conversation`, either `Harness`), 0 Git worktrees are created, 0 manual branch deletions are required after `Branch Landing`, and 0 manual `Tests locked` or `Reconciled` edits are required on `main`.
 - No routine `Product` detours -> a `/behavior-spec` run into an existing `Product` asks 0 `Product` questions and prints exactly 1 `Placement:` line.
 - Tag-scoped doc refresh -> each `Branch Landing` presentation opens 0 Markdown files without a matching tag line and makes at most 1 refresh commit.
-- No everyday cost for `/retire-product` -> 0 other Workflow Core skill, agent, or `.github/user-interaction.md` files instruct loading or running it.
+- No everyday cost for `/retire-product` -> 0 other Workflow Core skill, agent, or `core/user-interaction.md` files instruct loading or running it.
 - Read-only blast radius -> until `approve`, `/retire-product` leaves `git status --porcelain`, `HEAD`, and the local branch list unchanged.
 - One parallel sweep -> each code `Phase`'s initial `Review` makes exactly 3 lens dispatches in one parallel batch, and 0 `phase-lead` dispatches when every lens returns `none`.
 - Bounded autonomy -> at most 5 fix rounds per `Phase`, at most 2 fresh `senior-engineer` retries per Card per run, and at most 1 `phase-lead` dispatch per `Review` round or `senior` stop.
@@ -1595,6 +1649,7 @@
 - Terse audit -> in a clean `Landing Audit`, the `Review`, `Fixes`, and `Oracle` parts are exactly 1 line each; every item is 1 line; 0 files are written.
 - Contract-string precision -> `fixture-leak` reports 0 hits for literals in R148's exclusion classes.
 - Spawn-free mutated suites -> after R168, 0 suites under `tests/unit/` import `node:child_process` for `landing-audit`, `oracle-edit`, or `review-scope`, and 0 test titles of their six suites are lost (pre-split baseline: 3 spawning suites).
+- No lost checks in the move -> comparing the last commit before the move with the first commit on `main` after it, 0 scenario IDs are lost apart from tests that check only `locked-tests.json` (1 test at commit `307ed3a`: `[R35-16]`) (R184).
 
 ## External Constraints
 - Session and Glossary formats - owner: brain-storm.
@@ -1632,7 +1687,7 @@
 - `behavior-spec` stays read-only on `Sessions` and never reads `.workflow/plans/` - `context-2026-12-02-2019.md`.
 - `behavior-spec`, `brain-storm`, and other `Products`' `Plans` never edit this `Product`'s `plan.md` - `context-2026-12-02-2019.md`.
 - Multi-product `amend` `Sessions` stay compatible with `workflow-check`'s existing `Requirement` and `Builds on:` syntax - `context-2026-12-02-2019.md` and `workflow-check` R2/R3.
-- Copilot CLI uses its built-in `code-review` agent while Claude Code uses Workflow Core's `.github/agents/code-review.agent.md` - `home-repo-workflow-spec.md` R43.
+- Copilot CLI uses its built-in `code-review` agent while Claude Code uses Workflow Core's `core/agents/code-review.agent.md` - `home-repo-workflow-spec.md` R43.
 - Step 1 review probes run outside the locked `Oracle` and are deleted before any commit so `Tests locked` stays intact - `context-2026-12-02-2019.md`.
 - The Update Script mirrors installed files, deleting ones the source no longer ships - home-repo-workflow R36.
 - Language Add-on internals (tool setup, Run Completeness rules, `Mutation Config` writes, `exit 1` repairs, trace scripts) are out of scope here; only the `Mutation Contract` they implement is specified - session scope; the add-ons belong to home-repo-workflow R45, R130-R132.
@@ -1642,6 +1697,8 @@
 - Diff ranges `main..HEAD`, `main...HEAD`, and `<pre-fix>..HEAD` follow Git's revision-range semantics - Git.
 - R168 is a one-time catch-up limited to three `workflow-core` scripts and their suites; it touches no `Language Add-on`, and StrykerJS's unit suite set stays `tests/unit/**/*.test.mjs` - `context-2026-12-13-2115.md`, home-repo-workflow R131.
 - StrykerJS's TAP runner starts a separate `node` process for every unit suite on every mutant - StrykerJS.
+- The source folder is `core/`, and the Workflow source definition and the `core/` layout belong to home-repo-workflow R179 - `context-2026-12-19-2005.md`.
+- The move edits the header lines of the `workflow-check` and `workflow-core` `plan.md`; this is the one exception to zero manual edits on in-flight Plans and to other `Products` never editing this `Product`'s `plan.md` - `context-2026-12-19-2005.md` (R184).
 
 ## Product Interfaces
 - `/brain-storm <idea>`, `/behavior-spec [<slug>]`, `/work-planner [<slug>] [bug: <description>]`, and `/pull-work [<slug>]` (a `bug:` argument is redirected, R93): the commands the Developer runs; behavior as specified above.
@@ -1653,7 +1710,7 @@
 - `Tracked Doc` tag line (`<!-- tracked-doc: <slug>[, <slug>...] -->`): the format in R139, written by every `Product`'s Cards and read by R140's refresh and R141's Keep rows.
 
 ## Left To Planning
-- Location and name of the user-interaction rules file, and how skills refer to it.
+- How skills refer to the user-interaction rules file.
 - How the plan records its reconcile point, and how the spec comparison runs.
 - How Known Failures reach the traceability command.
 - How resolution scans the trusted roots and reads the `Mutation stack` line (R126), and which commit `/pull-work` passes as `--since`, within R126's rule.
@@ -1673,7 +1730,7 @@
 - How `plan-check` detects a present `## Carry-forward` section and how Preflight routing parses `carry-forward` and `carry-forward PNN`.
 - Where Step 1 temporary review probes are placed outside the `Oracle` and how cleanup is ensured if a probe fails.
 - How `brain-storm` and `behavior-spec` execute the touchpoint-scoped sibling-spec grep and how `work-planner` extracts later-phase persisted-shape references during its forward peek.
-- Whether `Working Branch` detection, `main` sync, modified-`Product` detection, and ref-sync live in `route.mjs`, a new helper script under `.github/skills/pull-work/scripts/`, or skill instructions.
+- Whether `Working Branch` detection, `main` sync, modified-`Product` detection, and ref-sync live in `route.mjs`, a new helper script under `core/skills/pull-work/scripts/`, or skill instructions.
 - Exact SHA length (7-char short vs 40-char full) written to `Tests locked` and `Reconciled` during ref-sync, within `guard-locked-tests.mjs` and `reconcile-check.mjs`'s 7–40 hex pattern.
 - Exact merge commit message when `main` merges cleanly into a `Working Branch` (squashed away at `Branch Landing`), provided it passes repository commit hooks.
 - Exact wording of `Branch Landing`'s summary lines beyond the required fields and `approve` / `hold` choices.
@@ -1705,8 +1762,18 @@
 - How the two `test-author` writing rules reach its instructions in both Harnesses, and how the trigger coverage of a confirmed finding reaches `phase-lead`'s instructions (R145, R147).
 - The split Card's `Kind` and `Tier`, the new logic file's name and location, and how Plan mode orders dependent Cards behind it (R164).
 - Whether the phase `Gate` `suite` line already matches `tests/cli/` or gains a path for it; how R168 is sliced (one Card per script or one Card); which functions move into each `<name>-core.mjs` and how the shell passes I/O results to them; and how the R168 check finds shell-path references (R168).
+- How the three path rules share one Workflow source check, and where it lives (R183).
+- How locked suites are unlocked, changed to `core/` paths, and locked again, and how the `Tests locked` reference of both `Plan`s moves with them (R184).
+- How the removed and kept tests are compared before and after the move, and in what order the files, tests, and docs are changed on the `Working Branch` (R184).
 
 ## Assumptions
+- R184: `Waiver`s for moved files expire, and their mutants are judged again - the session bars agents from editing the `Waiver File`, `context-2026-11-21-1442.md` bars user steps beyond the Checkpoints, and following a rename would be new behavior. At commit `307ed3a` this affects all 29 `Waiver`s, 23 of them Developer-approved. The Developer may still change the 29 `file` values to `core/` by hand; the `Waiver`s then match again under R159.
+- R184: the moved suites and the `Plan` header lines reach `main` in one landing - the lock works by path, so a gap between them would leave locked suites unprotected.
+- R184: `docs/research/` is historical, like `.workflow/incubations/` - the incubation that the session takes as settled input leaves research docs untouched, and R141 already treats them as records.
+- R184: an expected value may change only for a source path or for a behavior that the same session changes - the session drops only `locked-tests.json` checks, and some kept tests check messages that name source paths.
+- R183: a Workflow source is recognized by two files - home-repo-workflow already defines it this way for `/addon-author`, and one definition keeps every tool's answer the same.
+- R183: `.github/` keeps its treatment inside a Workflow source - older specs and Plans there still name `.github/` paths, and `.github/` is also the runtime path.
+- R183: there is no message when only one marker file exists - a `core/` folder is common in Project Repos, and a warning there would be noise.
 - R176: a fault is clear when its quoted line has one reading and a change to the Card alone fixes it; every other fault is disputed or, when its only fix breaks another spec rule, a contradiction - the session leaves "clear fault" to the spec, and this split leaves `/work-planner` only fixes that cannot reopen the spec.
 - R176: a Card with a disputed fault is discussed as a named item even when the Developer approves all - no acceptance case exists for it yet, so "approve all" cannot approve cases the Developer has not seen; the 1-question Checkpoint cost still holds when no item is unresolved.
 - R176: a recheck runs for every Card whose checked fields the Developer changes at a Checkpoint, not only for a disputed fault - the session gives the reason "the Developer also makes mistakes", which applies to any change.
@@ -1777,7 +1844,7 @@
 - R154: the rule covers background work only; a foreground dispatch has nothing to peek at - Copilot CLI and Claude Code differ in which dispatches return early.
 - R156: guardrails are a `## Fix-round guardrails` section in the add-on's `SKILL.md` - the add-on is already identified by a `SKILL.md` line (R126), so the contract adds no new file.
 - R164: the split Card is scheduled in the same `Phase`, before its dependent Cards, with a Plan-mode warning line - "warns and schedules a refactor slice ... before the dependent Cards".
-- R168: the moved CLI suites live in `tests/cli/` with unchanged file names - like `tests/unit/` (home-repo-workflow R131), root `tests/` sits inside no `Plan`'s `Oracle` and is never installed into a Home Repo (R132), so the move needs no lock change or `test-author` window (R147); `.github/tools/workflow-core/tests/` would ship to every Home Repo and might fall under the locked `Oracle`; `cli` is not a `Product` slug, so R30's `tests/<slug>/` convention does not claim it.
+- R168: the moved CLI suites live in `tests/cli/` with unchanged file names - like `tests/unit/` (home-repo-workflow R131), root `tests/` sits inside no `Plan`'s `Oracle` and is never installed into a Home Repo (R132), so the move needs no lock change or `test-author` window (R147); `core/tools/workflow-core/tests/` would ship to every Home Repo and might fall under the locked `Oracle`; `cli` is not a `Product` slug, so R30's `tests/<slug>/` convention does not claim it.
 - R168: pure modules are `<name>-core.mjs` beside a shell that keeps its path, and the existing unit suites keep their file names - follows `gate-core.mjs`, `fix-commits-core.mjs`, and `mutation-round-core.mjs` in the same folder; `/pull-work`'s `SKILL.md` and `PHASE-FORMAT.md` call the shells by path; unchanged suite names keep `unitSuites` stable.
 - R168: "pure" means no use of the `process` global and no import of process, file, or network modules - R164's mixed-file rule turned into a list a test can check.
 - R168: a test of the shell's direct-run behavior moves to the CLI suite, and every other test title survives - after the split the pure module has no direct-run guard, and "every moved check passes" forbids dropping tests.
@@ -1791,9 +1858,9 @@
 - R143: retirement verification runs no mutation and no `code-review` - retirement moves suites and specs, not product code; sibling and target suites plus `workflow-check` cover the fallout the session names.
 - R141: default sort sends machine- and agent-read `R#`s to Move (by most shared touchpoints) and prose-only `R#`s to Drop; a suite with mixed scenarios moves but is flagged by the `scenario` rule; a path also locked by another `Product` is kept - follows R139's split and the session's "never unlocks untouched sibling `Oracle`s".
 - R141: the target-rule check runs at plan time and on every reprint, not at apply time or in R143 - nothing changes between approval and the move, so a plan-time finding needs no rollback and no new stop code.
-- R141: only script-checkable rules count (R139 doc strings, R126 tool names under `.github/`, and scenario IDs owned by the target); a target `Plan`'s pinned Decisions and Invariants and its file-naming conventions do not - Plan prose cannot be checked by a script, and `/retire-product` chooses new paths itself.
+- R141: only script-checkable rules count (R139 doc strings, R126 tool names under `.github/` or a Workflow source's `core/`, and scenario IDs owned by the target); a target `Plan`'s pinned Decisions and Invariants and its file-naming conventions do not - Plan prose cannot be checked by a script, and `/retire-product` chooses new paths itself.
 - R141: any quoted `docs`, `docs/...`, or `README.md` string counts as R139, even in a suite that reads only a tag line - the fold rewrites the outgoing slug out of every tag line, so a moved tag-line test would fail anyway; a false positive costs one `-> drop`.
-- R141: R126 applies to any new path under `.github/`, in any repository - the rule is cheap, and a flagged row is visible before approval.
+- R141: R126 applies to any new path under `.github/`, in any repository, and to `core/` only in a Workflow source (R183) - the rule is cheap, and a flagged row is visible before approval.
 - R141: scenario IDs are matched only as `R<n>-<nn>`; quality-threshold tags such as `[Q-...]` are not checked - they cite no `R#`, and the R139 check catches the prose-reading ones (for example `[Q-zero-vocabulary-drift]`'s `docs` string).
 - R141: a support file referenced by Move suites going to 2 or more targets is copied into each - each target `Oracle` stays self-contained, with no cross-`Product` import.
 - R141, R143: `Untested after fold:` is information only - the Developer has already acknowledged the loss with `-> drop`, and filling the gap is ordinary `/work-planner <target>` work.
@@ -1808,7 +1875,7 @@
 - R139: the tag line is `<!-- tracked-doc: <slugs> -->`, at most 1 per file, and acceptance tests may read only that line - CommonMark comments are hidden when rendered, and one line keeps the grep exact and gives R47, R100, and R144 a shared format.
 - R140: staleness is per section (heading to next same-or-higher heading), measured against the modified `Product`s' `main..HEAD` diff - "refreshes only stale sections" needs a unit, and the branch diff is what changed.
 - R140: refresh commit subjects are `docs(<slug>): refresh tracked docs` / `docs: refresh tracked docs`, and the refresh reruns on each re-offer - conventional-commit rules; a re-offer with no new commits finds nothing stale, so it costs no commit.
-- R100: the stale-term check covers `.github/skills/**`, `.github/agents/*.agent.md`, and `PHASE-FORMAT.md`, and no longer covers `language-addons/**` or `.workflow/language.md` - the session names "skills, agents, and `PHASE-FORMAT.md`"; add-ons belong to `home-repo-workflow`.
+- R100: the stale-term check covers `core/skills/**`, `core/agents/*.agent.md`, and `PHASE-FORMAT.md`, and no longer covers `language-addons/**` or `.workflow/language.md` - the session names "skills, agents, and `PHASE-FORMAT.md`"; add-ons belong to `home-repo-workflow`.
 - R133: `Working Branch`es created from `main` use the naming pattern `workflow/<slug>-p<NN>` (lowercase `<slug>` and two-digit Phase number) - gives a distinct `workflow/` namespace for branch detection, names the initiating `Product` and starting Phase, and keeps stale branches from silently colliding with a new Phase.
 - R133: when resuming from `main` with `<slug>`, branch detection matches local `workflow/<slug>` / `workflow/<slug>-*` branches and any local `workflow/*` branch whose `main..branch` diff touches `.workflow/plans/<slug>/plan.md`; without `<slug>`, it considers all local `workflow/*` branches - finds both single-`Product` and coupled multi-`Product` branches without guessing when 2+ match.
 - R133: metadata-only `main` operations (`Reconcile` with no new work, `Carry-forward` clearing/closing on `main` adding no Phase, `Plan` baseline halt before `PNN` starts) and read-only stops stay on `main` without cutting a branch, while an in-flight legacy `Plan` with executable `Next` on `main` is stopped rather than executed on `main` - keeps `main` free of active `Phase` work without creating empty branches.
@@ -1873,7 +1940,7 @@
 - R120: an unconsumed intra-plan staging note (`P0N -> P0N+k`) remaining at closing is cleared only when `work-planner` cites covering completed work or a retired/removed spec rule in the brief, otherwise planned into a follow-up Card; legacy `PNN: <note>` entries on in-flight Plans stay valid - preserves zero manual edits while ensuring every entry has a verified exit.
 - R119: when `Plan` mode halts on a cross-plan baseline failure before `P01` has a `plan.md`, it writes a minimal `plan.md` with `Next: carry-forward P01`, `Reconciled` set to HEAD's spec commit, and the hold under `## Carry-forward` - avoids a spurious `Reconcile` loop on return while keeping the halt durable across fresh Conversations.
 - R145: the proof ladder (from the earlier R122) stays as `Phase Lead`'s check of each merged finding, and its `checked, holds` lines become dropped-item reasons - the session keeps "failing input" and "drops noise with one-line reasons" without retiring the ladder; `Phase Lead` can run probes read-only in the OS temp folder, as `mutation-reviewer` does.
-- R122: `/pull-work`'s lens dispatch prompt also enforces the failing-input-or-proof requirement and drops input-less findings alongside `.github/agents/code-review.agent.md` - preserves full parity on Copilot CLI where the built-in `code-review` agent runs (`home-repo-workflow-spec.md` R43).
+- R122: `/pull-work`'s lens dispatch prompt also enforces the failing-input-or-proof requirement and drops input-less findings alongside `core/agents/code-review.agent.md` - preserves full parity on Copilot CLI where the built-in `code-review` agent runs (`home-repo-workflow-spec.md` R43).
 - R115, R117, R120: ordered prompts use a numbered `Next actions (in order):` list (or `Run order: any order` when independent) with pasteable `/work-planner ...` or `/behavior-spec <slug>` commands followed by `Continue: run /work-planner <slug> in a fresh Conversation.` - provides stable markers for R16 and matches R92/R96's existing `Continue:` convention.
 - R96, R99: a Card revert leaves a nested Git repository in place and names it - same rule as R127 and R128: its author cannot be known, its commits may exist nowhere else, and a leftover folder costs the Developer one cleanup.
 - R96, R99: a nested Git repository left in place sends the Card straight to `blocked` - the leftover folder fails the next dispatch's changed-path check whatever the engineer does, so a retry only spends tokens; only the Developer can decide to remove it.
@@ -1910,7 +1977,7 @@
 - R21: a `done` plan gets a new phase; fix tests go through Phase Review - keeps completed phases as current truth (R15) and uses an existing Checkpoint.
 - R21: an empty description shows a usage line rather than asking - nothing changes and the fix is one retyped command.
 - R23: naming items approves the unnamed ones - "approve it all or name items" implies it, and avoids a second bundled question.
-- R23: `.github/user-interaction.md` preserves lowercase `setup-card approval` while adding `Branch Landing` and removing the blanket question-free Phase completion stop rule - preserves locked `[R23-02]` and `workflow-core` R32 compatibility.
+- R23: `core/user-interaction.md` preserves lowercase `setup-card approval` while adding `Branch Landing` and removing the blanket question-free Phase completion stop rule - preserves locked `[R23-02]` and `workflow-core` R32 compatibility.
 - R22: rules content is AGENTS.md's User Interaction section; subagents never ask - the rules being moved; subagents already stop and report.
 - R22: the `AGENTS.md` ban is narrowed to an allow-list of `onboard-project` and `agents-md` - their purpose is the Project Repo's `AGENTS.md`, and skill discovery locations are imposed by the Harnesses.
 - R14: a Known Failure is excluded only before its owning phase; a passing one does not fail - "owning later phase" in the Glossary; debt fixed incidentally is not a defect.
@@ -1921,5 +1988,5 @@
 - R30: zero internal relative links inside `language-addons/` needed updating during the rename - verified across all 17 files in `language-skills/` at rename time: none referenced `language-skills/`.
 - R30: the exempt locations are all of `.workflow/sessions/` and `.workflow/specs/` - Sessions are immutable history and later Sessions may quote it, and a spec must name the old folder to forbid it; this matches the locked P22 test R30-02.
 - R30: the walkthrough docs are covered only by the repository-wide string rule, not by per-doc link or `Copy-Item` checks - R139 forbids acceptance tests that read human-facing prose, and an absence check across every active file does not depend on any doc's wording.
-- R30: the passing-suite rule names only the two `.github/tools/*/tests/acceptance/` folders - `tests/acceptance/` and `tests/acceptance/p01-s03.test.mjs` were deleted when calc-repl-walkthroughs was retired (commit 583022e); suites under `tests/<slug>/` belong to other Products.
+- R30: the passing-suite rule names only the two `core/tools/*/tests/acceptance/` folders - `tests/acceptance/` and `tests/acceptance/p01-s03.test.mjs` were deleted when calc-repl-walkthroughs was retired (commit 583022e); suites under `tests/<slug>/` belong to other Products.
 - R33: `.workflow/language.md` is passed by path (not inline) to `test-author` and `test-reviewer` by both `work-planner` (Phase Review) and `pull-work` (Fixture Repair) - matches how both callers already pass the spec path, avoids duplicating Glossary content in prompts, and both agents have `read` access.
