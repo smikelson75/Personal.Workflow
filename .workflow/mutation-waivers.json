@@ -1,388 +1,344 @@
 {
   "waivers": [
     {
-      "file": ".github/skills/pull-work/scripts/gate-core.mjs",
-      "mutator": "EqualityOperator",
-      "source": "    if (index >= testAt) return NODE_VALUE_OPTIONS.includes(text);",
-      "diff": "index > testAt",
-      "occurrences": [
-        1
-      ],
-      "reason": "the forms differ only at index == testAt, where the token is --test, so endsPrefix returns before isValue runs",
-      "approvedBy": "mutation-reviewer"
-    },
-    {
-      "file": ".github/skills/pull-work/scripts/gate-core.mjs",
+      "file": "core/skills/pull-work/scripts/plan-next-core.mjs",
       "mutator": "Regex",
-      "source": "  const found = body.map((line) => /^- \\*\\*Done when:\\*\\* (.*)$/s.exec(line)).find((match) => match !== null);",
-      "diff": "/^- \\*\\*Done when:\\*\\* (.*)/s",
+      "source": "  return line === undefined ? null : line.replace(/^- Next:/, '').trim();",
+      "diff": "/- Next:/",
       "occurrences": [
         1
       ],
-      "reason": "with the s flag and no m flag, the greedy (.*) always reaches the end of the input",
-      "approvedBy": "mutation-reviewer"
-    },
-    {
-      "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
-      "mutator": "ArrowFunction",
-      "source": "export function traceReport({ ids, files, known, isForeign = () => false }) {",
-      "diff": "() => undefined",
-      "occurrences": [
-        1
-      ],
-      "reason": "isForeign is used only as !isForeign(...), so () => undefined and () => false behave the same",
+      "reason": "the line was already picked by ^- Next:, so the unanchored match is at index 0 and replaces the same text",
       "approvedBy": "developer"
     },
     {
-      "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
+      "file": "core/skills/queue/scripts/queue-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "export function featureStatus({ features, sessions, owned = [], landed = [], specs, plans }) {",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "the default landed entry is not a kebab-case Product slug, so it never equals a real slug",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "export function renderStatus({ branch, open, parked, live = null, allDone = false, warning = [], next = null, blocked = null, mismatch = [] }) {",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "a default warning of length 1 does not pass the > 1 check",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-core.mjs",
       "mutator": "ConditionalExpression",
-      "source": "      if (word !== null) words.push(word);",
+      "source": "      if (cells.length >= 3 && /^P\\d+$/.test(cells[0]) && (cells[2] === 'in progress' || cells[2] === 'gating')) return false;",
       "diff": "true",
       "occurrences": [
         1
       ],
-      "reason": "the mutant differs only when shellWords sees whitespace while word is null, which needs leading or doubled whitespace outside quotes; every caller passes withTap output or pathWords text, both rejoined from scan tokens with single spaces",
-      "approvedBy": "mutation-reviewer"
+      "reason": "a shorter row gives an undefined cell that never matches a phase or a status",
+      "approvedBy": "developer"
     },
     {
-      "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
+      "file": "core/skills/queue/scripts/queue-core.mjs",
       "mutator": "ConditionalExpression",
-      "source": "  const sorted = [...others].sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));",
+      "source": "  if (specChanged || next === null || !NEXT_GREEN.test(next)) return false;",
       "diff": "false",
       "occurrences": [
         1
       ],
-      "reason": "V8 sort only tests for a negative result; a probe of 3000 random inputs of 1 to 300 slugs gave no order difference on Node 25.9.0.",
+      "reason": "NEXT_GREEN.test(null) tests the text null, which does not match, so the guard returns false either way",
       "approvedBy": "developer"
     },
     {
-      "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
+      "file": "core/skills/queue/scripts/queue-core.mjs",
       "mutator": "ConditionalExpression",
-      "source": "  const sorted = [...others].sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));",
-      "diff": "true",
-      "occurrences": [
-        1
-      ],
-      "reason": "same reason: it differs only for equal slugs.",
-      "approvedBy": "developer"
-    },
-    {
-      "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
-      "mutator": "ConditionalExpression",
-      "source": "  if (merges.length === 0 || phases.length === 0 || uncovered.length === 0) return ['Re-verify: none'];",
+      "source": "const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);",
       "diff": "false",
       "occurrences": [
         1
       ],
-      "reason": "the mutant replaces phases.length === 0, and an empty phases already makes uncovered empty, so uncovered.length === 0 returns the same line",
-      "approvedBy": "mutation-reviewer"
+      "reason": "same reason as EqualityOperator#3",
+      "approvedBy": "developer"
     },
     {
-      "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
+      "file": "core/skills/queue/scripts/queue-core.mjs",
       "mutator": "ConditionalExpression",
-      "source": "  return { results, complete: planned !== null && planned === results.filter((result) => result.top).length };",
+      "source": "const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);",
       "diff": "true",
       "occurrences": [
         1
       ],
-      "reason": "`null === <number>` is false, so `complete` is the same.",
+      "reason": "same reason as EqualityOperator#3",
       "approvedBy": "developer"
     },
     {
-      "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
+      "file": "core/skills/queue/scripts/queue-core.mjs",
       "mutator": "EqualityOperator",
-      "source": "  const sorted = [...others].sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));",
-      "diff": "a.slug <= b.slug",
+      "source": "const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);",
+      "diff": "a <= b",
       "occurrences": [
         1
       ],
-      "reason": "same sign argument and same probe, no difference for distinct slugs.",
+      "reason": "changes only the result for a greater name or equal keys, and V8 sort acts only on a result below 0",
       "approvedBy": "developer"
     },
     {
-      "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
+      "file": "core/skills/queue/scripts/queue-core.mjs",
       "mutator": "EqualityOperator",
-      "source": "  const sorted = [...others].sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));",
-      "diff": "a.slug >= b.slug",
+      "source": "const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);",
+      "diff": "a >= b",
       "occurrences": [
         1
       ],
-      "reason": "same reason: it differs only for equal slugs.",
+      "reason": "same reason as EqualityOperator#3",
       "approvedBy": "developer"
     },
     {
-      "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
-      "mutator": "MethodExpression",
-      "source": "    let next = span.length > 1 && span.startsWith(\"'\") && !span.includes('\"') ? `\"${span.slice(1, -1)}\"` : span;",
-      "diff": "span.endsWith(\"'\")",
-      "occurrences": [
-        1
-      ],
-      "reason": "length > 1 with no double quote leaves only the paired single-quoted span, which both starts and ends with a single quote, so startsWith and endsWith agree on every input",
-      "approvedBy": "mutation-reviewer"
-    },
-    {
-      "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
-      "mutator": "OptionalChaining",
-      "source": "    return state?.version === 1 ? state : emptyState();",
-      "diff": "state.version",
-      "occurrences": [
-        1
-      ],
-      "reason": "`JSON.parse` never returns `undefined`, and for `null` the TypeError is caught and returns the same `emptyState()`.",
-      "approvedBy": "developer"
-    },
-    {
-      "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
-      "mutator": "Regex",
-      "source": "const RESULT_LINE = /^(\\s*)(not ok|ok)\\b(?:[ \\t]+\\d+(?!\\w))?(?:[ \\t]+-(?=[ \\t]))?[ \\t]*(.*)$/s;",
-      "diff": "/^(\\s*)(not ok|ok)\\b(?:[ \\t]+\\d+(?!\\w))?(?:[ \\t]+-(?=[ \\t]))?[ \\t]*(.*)/s",
-      "occurrences": [
-        1
-      ],
-      "reason": "there is no `m` flag, and the greedy `(.*)` with `s` always reaches the end of the string, so `$` never fails or changes a capture.",
-      "approvedBy": "developer"
-    },
-    {
-      "file": ".github/skills/pull-work/scripts/gate-suites-core.mjs",
+      "file": "core/skills/queue/scripts/queue-core.mjs",
       "mutator": "StringLiteral",
-      "source": "    let next = span.length > 1 && span.startsWith(\"'\") && !span.includes('\"') ? `\"${span.slice(1, -1)}\"` : span;",
+      "source": "  const line = header.split('\\n').find((l) => /Supersedes:/.test(l)) ?? '';",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "neither default line contains Supersedes:, so both give []",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  const supersedes = line.includes('Supersedes:') ? line.slice(line.indexOf('Supersedes:')).match(/context-[^\\s`,;]*\\.md/g) ?? [] : [];",
       "diff": "\"\"",
       "occurrences": [
         1
       ],
-      "reason": "under the same guard the span is always a paired single-quoted span, so startsWith of the empty string and startsWith of a single quote are both true on every input",
-      "approvedBy": "mutation-reviewer"
+      "reason": "for the empty default line, slice(-1) is empty and match gives null, so the result is [] as before",
+      "approvedBy": "developer"
     },
     {
-      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
-      "mutator": "BooleanLiteral",
-      "source": "function joined(list, index, node, { skipPaths = false } = {}) {",
+      "file": "core/skills/queue/scripts/queue-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  { hasPlan: true, spec: plan.specChanged ? 'changed' : 'unchanged', parts: partsOf(plan.next) },",
+      "diff": "\"\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "planningDueReason compares the spec value only to changed, so empty and unchanged behave the same",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "const STAGES = ['draft session', 'needs session', 'needs spec', 'needs plan', 'planning', 'ready to land', 'building', 'landed'];",
+      "diff": "\"\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "differs only for a Feature whose Products all landed, which is done and never reaches featureStatus",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-file-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  const list = Array.isArray(root.features) ? root.features.map((value, i) => ({ path: `features[${i}]`, value })) : [];",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "the string entry has no value or path, so every loop skips it",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-file-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (relief) groups.push({ ...relief, keys: RELIEF_KEYS });",
       "diff": "true",
       "occurrences": [
         1
       ],
-      "reason": "joined runs without options only from readSuite, where the word already failed isTestPath, so it is not path-shaped, or node is true; skipPaths never changes the result",
+      "reason": "with relief null, the spread group has no value and is skipped",
       "approvedBy": "developer"
     },
     {
-      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
+      "file": "core/skills/queue/scripts/queue-history-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "    else if (inSources) for (const name of line.match(/context-[^\\s`,;()]*\\.md/g) ?? []) names.add(name);",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "the extra default name never equals a context-*.md Session file",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-history-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  const entries = [];",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "the string entry has no done value, so the candidates filter drops it",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-history-core.mjs",
       "mutator": "ConditionalExpression",
-      "source": "      if (!isOption(before) || before.dq.includes('=') || !NODE_VALUE_OPTIONS.has(before.dq) || isOption(list[index])) continue;",
+      "source": "      const ref = text === null ? null : reconciledOf(text);",
       "diff": "false",
       "occurrences": [
         1
       ],
-      "reason": "the surviving mutant replaces (!isOption(before) || before.dq.includes('=')) with false, and !NODE_VALUE_OPTIONS.has(before.dq) already covers both, since set members all start with '-' and none contain '='",
+      "reason": "reconciledOf(null) tests the text null and gives null, the same as the null branch",
       "approvedBy": "developer"
     },
     {
-      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
+      "file": "core/skills/queue/scripts/queue-history-core.mjs",
       "mutator": "ConditionalExpression",
-      "source": "      return failure(`${before.raw} value written without =`, fixed === null ? null : rebuild(fixed));",
+      "source": "      if (plan === undefined || spec === undefined || !goodNext(nextOf(plan))) continue;",
       "diff": "false",
       "occurrences": [
         1
       ],
-      "reason": "fixed is never null at that call; before is an option without = and is in the set, and node is true",
+      "reason": "nextOf(undefined) is null and goodNext(null) is false, so the loop continues either way",
       "approvedBy": "developer"
     },
     {
-      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
+      "file": "core/skills/queue/scripts/queue-history-core.mjs",
       "mutator": "ConditionalExpression",
-      "source": "  const span = (index) => (index === -1 ? null : (/`([^`]+)`/.exec(lines[index])?.[1] ?? null));",
-      "diff": "false",
-      "occurrences": [
-        1
-      ],
-      "reason": "at index -1, lines[-1] is undefined, exec runs on \"undefined\" with no backtick match, and ?.[1] ?? null still gives null",
-      "approvedBy": "developer"
-    },
-    {
-      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
-      "mutator": "ConditionalExpression",
-      "source": "  if (index < 1 || !isOption(before) || before.dq.includes('=')) return null;",
-      "diff": "false",
-      "occurrences": [
-        1
-      ],
-      "reason": "the index < 1 operand is never true, because every joined call has index at least 1 (a non-blank step gives a non-empty word list, and programEnd and the loops start at 1 or later)",
-      "approvedBy": "developer"
-    },
-    {
-      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
-      "mutator": "ConditionalExpression",
-      "source": "const startsWithStarter = (list) => list.length > 0 && STEP_STARTERS.includes(list[0].text);",
+      "source": "      if (spec !== undefined) specs[slug] = spec;",
       "diff": "true",
       "occurrences": [
         1
       ],
-      "reason": "list.length > 0 is always true for a step that passed brokenStep",
+      "reason": "specs[slug] = undefined reads the same as an absent key, because callers test !== undefined",
       "approvedBy": "developer"
     },
     {
-      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
-      "mutator": "EqualityOperator",
-      "source": "  const late = list.findIndex((word, index) => index > at && isOption(word));",
-      "diff": "index >= at",
-      "occurrences": [
-        1
-      ],
-      "reason": "list[at] is a test path, and isTestPath requires a non-option, so index at never matches isOption and >= and > agree",
-      "approvedBy": "developer"
-    },
-    {
-      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
-      "mutator": "EqualityOperator",
-      "source": "  if (index < 1 || !isOption(before) || before.dq.includes('=')) return null;",
-      "diff": "index <= 1",
-      "occurrences": [
-        1
-      ],
-      "reason": "at index 1 joined is reached only when the word before is an option, which needs a non-node program, and then the word there is path-shaped, so skipPaths gives null either way; for a node program list[0] is not an option, so it is null either way",
-      "approvedBy": "developer"
-    },
-    {
-      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
-      "mutator": "EqualityOperator",
-      "source": "const startsWithStarter = (list) => list.length > 0 && STEP_STARTERS.includes(list[0].text);",
-      "diff": "list.length >= 0",
-      "occurrences": [
-        1
-      ],
-      "reason": "list.length >= 0 is true for any list, and list.length > 0 is always true for a step that passed brokenStep",
-      "approvedBy": "developer"
-    },
-    {
-      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
-      "mutator": "LogicalOperator",
-      "source": "      if (!isOption(before) || before.dq.includes('=') || !NODE_VALUE_OPTIONS.has(before.dq) || isOption(list[index])) continue;",
-      "diff": "!isOption(before) && before.dq.includes('=')",
-      "occurrences": [
-        1
-      ],
-      "reason": "whenever A or B is true, before is not in NODE_VALUE_OPTIONS, so C is also true and the result is the same",
-      "approvedBy": "developer"
-    },
-    {
-      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
-      "mutator": "ObjectLiteral",
-      "source": "  const read = readRun(run, { exists });",
-      "diff": "{}",
-      "occurrences": [
-        1
-      ],
-      "reason": "readRun ignores exists (void exists), so {} behaves the same",
-      "approvedBy": "developer"
-    },
-    {
-      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
-      "mutator": "ObjectLiteral",
-      "source": "  const split = suite === null || suite === undefined ? { ok: false } : readSuite(suite, { exists });",
-      "diff": "{}",
-      "occurrences": [
-        1
-      ],
-      "reason": "the { ok: false } to {} mutant leaves split.ok undefined, which is falsy, so the branch and result are the same",
-      "approvedBy": "developer"
-    },
-    {
-      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
-      "mutator": "OptionalChaining",
-      "source": "const isNodeProgram = (word) => ['node', 'node.exe'].includes(word?.text.split(/[/\\\\]/).pop());",
-      "diff": "word.text",
-      "occurrences": [
-        1
-      ],
-      "reason": "isNodeProgram never receives an undefined word; a step that passes brokenStep always has a token, because trim() and \\s cover the same whitespace set",
-      "approvedBy": "developer"
-    },
-    {
-      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
-      "mutator": "StringLiteral",
-      "source": "  const marker = suiteAt === -1 ? undefined : /^ {4}- deferral: off - (.+?)\\s*$/.exec(lines[suiteAt + 1] ?? '');",
-      "diff": "\"Stryker was here!\"",
-      "occurrences": [
-        1
-      ],
-      "reason": "the ?? '' fallback only applies when no line follows the suite line, and exec on '' and on 'Stryker was here!' both fail to match, so the marker is null either way",
-      "approvedBy": "developer"
-    },
-    {
-      "file": ".github/skills/pull-work/scripts/suite-line-core.mjs",
-      "mutator": "StringLiteral",
-      "source": "  return step.trim() === '' || BREAKERS.test(step.replace(OUTSIDE_QUOTES, ''));",
-      "diff": "\"Stryker was here!\"",
-      "occurrences": [
-        1
-      ],
-      "reason": "the replacement text for removed double-quoted spans only feeds a single-character BREAKERS test, and neither '' nor the mutant text holds a breaker character",
-      "approvedBy": "developer"
-    },
-    {
-      "file": ".github/tools/skill-review/src/version-match-core.mjs",
-      "mutator": "ArithmeticOperator",
-      "source": "    .sort((a, b) => b.c.timeMs - a.c.timeMs || a.i - b.i)",
-      "diff": "a.i + b.i",
-      "occurrences": [
-        1
-      ],
-      "reason": "for equal times both comparators are positive when the earlier item is the second argument; 24,060 arrays up to 400 items gave the same order on Node v25.9.0. It rests on the V8 sort.",
-      "approvedBy": "developer"
-    },
-    {
-      "file": ".github/tools/skill-review/src/version-match-core.mjs",
+      "file": "core/skills/queue/scripts/queue-history-core.mjs",
       "mutator": "ConditionalExpression",
-      "source": "  if (cb === '') return false;",
+      "source": "    const named = candidates.filter((e) => e.feature.source !== undefined && INCUBATION.test(e.feature.source) && text.includes(e.feature.source));",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "INCUBATION.test(undefined) tests the text undefined and fails, so the guard is redundant",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-history-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    if (!factsCache.has(text)) factsCache.set(text, sessionFacts(text));",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "sessionFacts is pure and callers copy its result, so recomputing gives the same facts",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-history-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    if (open.length === 0) return;",
       "diff": "false",
       "occurrences": [
         1
       ],
-      "reason": "with an empty cb, lb is trimmed and cannot start with a newline, so the ARGUMENTS test fails and the result is false either way.",
+      "reason": "with an empty open list, the owner loop only reads state and the evaluate loop does nothing",
       "approvedBy": "developer"
     },
     {
-      "file": ".github/tools/skill-review/src/version-match-core.mjs",
+      "file": "core/skills/queue/scripts/queue-history-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    if (touched.has(QUEUE_FILE)) {",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "re-parsing unchanged queue text gives equal Entries with the same names",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-history-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    return first.rule3 !== null && !first.rule3.dropped ? first.rule3 : null;",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "only returns a dropped Entry that left inFile, and only owners of open Entries are read",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-history-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "a greater name gives 0 instead of 1, and V8 sort acts only on a result below 0",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-history-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "unique names never compare equal, and V8 sort acts only on a result below 0",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-history-core.mjs",
       "mutator": "EqualityOperator",
-      "source": "    s = nl < 0 ? '' : lead.slice(nl + 1);",
-      "diff": "nl <= 0",
+      "source": "const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);",
+      "diff": "a <= b",
       "occurrences": [
         1
       ],
-      "reason": "lead is trimmed and starts with the base-directory text, so indexOf of a newline is -1 or greater than 0, never 0.",
+      "reason": "a greater name gives 0 instead of 1, and V8 sort acts only on a result below 0",
       "approvedBy": "developer"
     },
     {
-      "file": ".github/tools/skill-review/src/version-match-core.mjs",
+      "file": "core/skills/queue/scripts/queue-history-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);",
+      "diff": "a >= b",
+      "occurrences": [
+        1
+      ],
+      "reason": "unique names never compare equal, and V8 sort acts only on a result below 0",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-history-core.mjs",
+      "mutator": "MethodExpression",
+      "source": "    const kept = new Map(inFile.filter((e) => names.has(e.name)).map((e) => [e.name, e]));",
+      "diff": "inFile",
+      "occurrences": [
+        1
+      ],
+      "reason": "only names in the new feature list are read from kept, and feature names are unique",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-history-core.mjs",
       "mutator": "Regex",
-      "source": "    const rest = front.replace(/^---[ \\t]*\\n?/, '');",
-      "diff": "/---[ \\t]*\\n?/",
+      "source": "const INCUBATION = /^\\.workflow\\/incubations\\//;",
+      "diff": "/\\.workflow\\/incubations\\//",
       "occurrences": [
         1
       ],
-      "reason": "the regex runs only on a front that already starts with ---, so the first unanchored match is at index 0.",
-      "approvedBy": "developer"
-    },
-    {
-      "file": ".github/tools/skill-review/src/version-match-core.mjs",
-      "mutator": "Regex",
-      "source": "  if (/^---[ \\t]*(\\n|$)/.test(front)) {",
-      "diff": "/^---[ \\t]*(\\n)/",
-      "occurrences": [
-        1
-      ],
-      "reason": "the end-of-text alternative only matches when front is exactly --- plus spaces or tabs; then rest is empty, close is null, and s is unchanged either way.",
-      "approvedBy": "developer"
-    },
-    {
-      "file": ".github/tools/skill-review/src/version-match-core.mjs",
-      "mutator": "StringLiteral",
-      "source": "  if (cb === '') return false;",
-      "diff": "\"Stryker was here!\"",
-      "occurrences": [
-        1
-      ],
-      "reason": "with the literal changed the guard is never true, so the empty cb case falls through to the same false result.",
+      "reason": "parseQueue already forces a source to start with .workflow/, so the missing ^ cannot change a result",
       "approvedBy": "developer"
     },
     {

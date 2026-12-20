@@ -1,0 +1,871 @@
+# P41 - `/queue` status: active `Feature`, live stages, one next command
+
+- **Outcome:** `/queue` shows, with no model work, the active `Feature`, the live stage of each of its `Product`s, queued `Feature`s, parked `Incubation`s, and one command to paste next. The `Feature Queue` file is still written by hand; P42 adds the script that writes it.
+- **Covers:** R185, R186, R187 (all but `Relief` lines and routes), R191 (the malformed file rule for `status`), Q-zero-token-status, Q-instant-status-observational-not-a-gate
+- **Invariants:**
+  - ES modules (`.mjs`), zero dependencies, Node built-ins only; scripts run from the Project Repo root.
+  - A `-core.mjs` file is pure: no argv, environment, file, network, process, stdout, stderr, or exit status. Its unit suite starts no process and touches no file. The shell passes facts in.
+  - Text is split at `\n` with one trailing `\r` removed, so a line that holds U+2028, U+2029, or a lone CR stays whole.
+  - Status is read-only: it never runs `git status` or another Git command that can refresh the index, and it makes no file, commit, or network call. Its output holds no date, duration, or absolute path.
+  - No file under `core/skills/queue/` spells the name of the retire command as one word (locked `[Q-no-everyday-cost-for-retire-product]`) or the name of the agent-instructions file (locked `[R22-03]`). The retire command name is built from parts, as in `core/skills/pull-work/scripts/branch.mjs`.
+- **Harness:**
+  - run: `node --test --test-reporter=tap`; select `--test-name-pattern="<regex of IDs>"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R185-01]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R185: that `/queue` with no argument shows the output word for word and ends its turn with 0 questions is agent behavior. S06 checks the skill lines that order it.
+  - R185: that `/queue` is listed in a live session of both `Harness`es needs a signed-in `Harness`. S06 checks the frontmatter that lists it and runs the script in both layouts.
+  - Q-instant-status-observational-not-a-gate: timed by hand on this repository after S04 and not a Gate.
+- **Planning sweeps:**
+  - Locked tests: none
+  - Sibling rules: not applicable - no Card adds or changes a rule about a clean tree or reverting changes
+  - Path case: not applicable - no Card compares paths reported by Git with paths from another source
+- **Card Check:** 2 Cards checked (S10, S11); 1 faults fixed (S11); 0 unresolved
+- **Gate:**
+  - suite: `node --test --test-reporter=tap "core/tools/workflow-check/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" "tests/integration/*.test.mjs" "tests/cli/*.test.mjs"`
+  - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace workflow-core P41` R185-01 R185-02 R185-03 R185-04 R185-05 R185-06 R185-07 R186-01 R191-01 R191-02 R186-02 R186-03 R186-04 R186-05 R186-06 R186-07 R186-08 R186-09 R187-01 R187-02 R187-03 R186-10 R186-11 R186-12 R186-13 R186-14 R186-15 R186-16 R187-04 R187-05 R187-06 R187-07 R187-08 R187-09 R187-10 R187-11 R187-12 R187-13 R187-14 R186-17 R186-18 R186-19 R185-08 R185-09 Q-zero-token-status R186-20 R186-21 R186-22
+  - lock: `git diff --exit-code <Tests locked> -- core/tools/workflow-core/tests`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - `queue.mjs status` on an empty or malformed `Feature Queue`
+
+- **Kind:** build
+- **Goal:** `queue.mjs status` prints the first line, the parked `Incubation`s, and the `Next:` line for an empty `Feature Queue`, and stops with the pinned message and exit code on a missing precondition, a usage error, or a malformed file.
+- **Depends on:** none
+- **Tier:** senior - creates the script and the two core files that S02 to S05 build on
+- **Scenarios:**
+  - R185-01: Given clean `main`, no `.workflow/feature-queue.json`, and `.workflow/incubations/dark-mode.md` with `Status: incubating`, when `status` runs, then it exits 0, creates no file, and stdout is exactly the 3 lines `Feature Queue: main - empty`, `Parked Incubations: dark-mode`, and `Next: none - the Feature Queue is empty. Add work with /queue <idea>.`
+  - R185-02: Given a repository with `.workflow/language.md` and no `.workflow/incubations/` folder, when `status` runs, then it exits 0 and stdout is exactly the first and the last of those lines.
+  - R185-03: Given a folder that is not a Git repository but holds `.workflow/`, when `status` runs, then it exits 3 with `queue: not-a-git-repository` on stderr and nothing on stdout (failure).
+  - R185-04: Given a Git repository with no `.workflow/` folder, when `status` runs, then it exits 3 with `queue: no-workflow-folder: run /brain-storm to start.` on stderr and nothing on stdout (failure).
+  - R185-05: Given a repository whose only branch is `trunk`, when `status` runs, then it exits 3 with `queue: missing-main: /queue requires a local 'main' branch.` on stderr and nothing on stdout; after `git branch main`, the next run exits 0 (failure).
+  - R185-06: Given no subcommand, the unknown subcommand `show`, or `status extra`, when the script runs, then it exits 2 with exactly one line on stderr that starts `usage: node queue.mjs ` and nothing on stdout (failure).
+  - R185-07: Given one staged file, one modified file, and one untracked file, when `status` runs two times, then both outputs are byte-identical, and the bytes of `.git/index`, HEAD, the list of refs, and every file are as before.
+  - R186-01: Given `b.md` with `Status: incubating`, `a.md` with `Status: incubating - waits for b`, `c.md` with no `Status:` line, `d.md` with `Status: graduated`, `e.md` with `Status: dropped`, and `old/f.md` with `Status: incubating`, all under `.workflow/incubations/`, when `status` runs, then it prints `Parked Incubations: a, b, c (no Status)`.
+  - R191-01: Given a `Feature Queue` whose second `Feature` has `"products": []`, when `status` runs, then it exits 1, stderr is exactly the lines `queue: malformed: features[1].products is empty` and `Repair .workflow/feature-queue.json by hand or restore it from git, then rerun.`, stdout is empty, and the file is byte-identical (failure).
+  - R191-02: Given a file with conflict markers, a file that is not JSON, a `Feature` with both `source` and `focus`, two Entries with the name `export`, an unknown key `features[0].stage`, and `relief.route` `urgent`, when `status` runs on each, then each exits 1 with a stderr line that starts `queue: malformed: ` followed by `holds conflict markers`, `not valid JSON`, `features[0] needs exactly one of source or focus`, `features[1].name repeats export`, `unknown key features[0].stage`, and `relief.route is not defect or change` (failure).
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p41-s01.test.mjs`, `core/tools/workflow-core/tests/support/queue-repo.mjs`
+- **Files:** create `core/skills/queue/scripts/queue.mjs`, `core/skills/queue/scripts/queue-file-core.mjs`, `core/skills/queue/scripts/queue-core.mjs`, `tests/unit/queue-file-core.test.mjs`, `tests/unit/queue-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/suite-line.mjs:1 - header comment, usage line, exit codes, and main guard`; `core/skills/pull-work/scripts/branch.mjs:15 - git helper to import`; `tests/unit/suite-line-core.test.mjs:1 - unit suite of a pure core`
+- **Decisions:**
+  - Usage line: `usage: node queue.mjs status`. Order of checks: usage, `.workflow/` folder, Git repository, local `main` (`refs/heads/main`), then the `Feature Queue` file. Exit codes: 0, 1 malformed file or a failed Git command, 2 usage, 3 missing precondition. For 1, 2, and 3 every line goes to stderr and stdout stays empty. A failed Git command prints `queue: git-failed: <first stderr line of Git>`.
+  - `queue-file-core.mjs` exports `parseQueue(text)`, which returns `{ ok: true, queue: { features, relief } }` or `{ ok: false, detail }`. `text` `null` (no file) gives `{ features: [], relief: null }`. P42 reuses it for `preview` and `apply`.
+  - The file holds only `features` and `relief`. The plan names no bookkeeping key, so any other key is malformed as `unknown key <key path>`.
+  - Checks in order, first fault wins: a line that starts with `<<<<<<< `, is `=======`, or starts with `>>>>>>> ` -> `holds conflict markers`; `not valid JSON`; `not a JSON object`; then unknown keys, then missing keys, then values, for the root, each `Feature` in order, and `relief`; then names repeated across all Entries; then the layout.
+  - Details: `<key path> is missing`; `<key path> is not an array`; `<path> is not an object`; `<key path> is empty`; `<path>.name is not lowercase kebab-case`; `<path>.name repeats <name>`; `<path>.products[<i>] is not a Product slug`; `<path>.products[<i>] repeats <slug>`; `<path> needs exactly one of source or focus`; `<path>.source is not a path to an Incubation or a Session`; `<path>.focus is not one non-empty line`; `relief.product is not a Product slug`; `relief.route is not defect or change`; `relief.phases is not an integer of 1 or more`; `layout is not 2-space JSON with one line feed at the end`. `<path>` is `features[<i>]` or `relief`, the Entry itself. `<key path>` names the key that is at fault, with the Entry before it when the key is in an Entry: `features`, `features[1].products`, `relief.focus`. The `<key path>` form is also used after `unknown key`.
+  - A name and a slug match `^[a-z0-9]+(-[a-z0-9]+)*$`. `source` matches `.workflow/incubations/<slug>.md` or `.workflow/sessions/<file>.md`, with no other `/`. `focus` holds a character that is not white space and no control character (U+0000-U+001F, U+007F-U+009F, U+2028, U+2029).
+  - Layout: the text with CRLF read as LF equals `JSON.stringify(value, null, 2)` plus one line feed.
+  - `queue-core.mjs` exports `parkedIncubations(files)`, where `files` maps a file name in `.workflow/incubations/` to its text, and `renderStatus(facts)`, which returns the output lines in the order of R185. The `Status:` line is the first line of the file that starts `Status:`. `<name> (no Status)` is sorted by `<name>`. Sorting is by code unit, never by locale.
+  - A non-null `relief` is checked and not shown until P43; no script can write one before that.
+  - The first line ends ` - empty` when no Entry that is not done exists. `<branch>` comes from `git symbolic-ref -q --short HEAD`, or is `detached HEAD`.
+- **Do not:** edit `core/tools/workflow-core/tests/**` or a file in `core/skills/pull-work/scripts/`; run `git status`; write a file in the working tree; add dependencies; run the mutation gate
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R185-01|R185-02|R185-03|R185-04|R185-05|R185-06|R185-07|R186-01|R191-01|R191-02)\]" core/tools/workflow-core/tests/acceptance/p41-s01.test.mjs` and `node --test --test-reporter=tap tests/unit/queue-file-core.test.mjs tests/unit/queue-core.test.mjs` exit 0; 10 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S02 - Live stages and the next command of the active `Feature`
+
+- **Kind:** build
+- **Goal:** with no open `Working Branch`, `status` prints each `Product` line of the first `Feature` with its stage from R186's table except `landed`, the queued `Feature`s, and the one `Next:` command for the earliest stage.
+- **Depends on:** S01
+- **Tier:** senior - builds the fact model and the stage table that S03 and S04 extend
+- **Scenarios:**
+  - R186-02: Given `Feature` `feature-queue` with `products` `["workflow-core"]` and `source` `.workflow/incubations/feature-queue.md`, the untagged final Session `context-2026-12-19-2243.md` that names that path, a `workflow-core` `Plan` at `Next: done`, and a spec that does not name the Session, when `status` runs, then it prints `- workflow-core: needs spec (Next: done)` and `Next: /behavior-spec workflow-core`.
+  - R186-03: Given that repository after a commit in which the spec's `## Sources` names the Session, when `status` runs, then it prints `- workflow-core: needs plan (Next: done)` and `Next: /work-planner workflow-core`, and the `Feature Queue` file is unchanged.
+  - R186-04: Given `Feature` `export` with `source` `.workflow/incubations/export.md`, `products` `["calc", "report"]`, no Session, a `calc` `Plan` at `Next: done`, and no `report` spec, when `status` runs, then it prints `Active: export`, `- calc: needs session (Next: done)`, `- report: needs session (new Product)`, and the last line is `Next: /brain-storm from .workflow/incubations/export.md - Feature export, Products: calc, report`.
+  - R186-05: Given that `Feature` with the draft Session `context-2026-12-21-0900.md` whose requirements all have the tag `calc`, when `status` runs, then it prints `- calc: draft session (Next: done)`, and the last line is `Next: /brain-storm finish the draft .workflow/sessions/context-2026-12-21-0900.md - Feature export, Products: calc`.
+  - R186-06: Given `calc` with its Session in a reconciled spec, when its `Plan` is at `Next: plan P02`, `Next: phase review P02`, `Next: blocked S02 - cause`, or `Next: P02 S01` with a `setup` Card S01, then the stage is `planning` and the command is `/work-planner calc`; at `Next: P02 S03` with a `build` Card S03 or at `Next: gate P02`, the stage is `building` and the command is `/pull-work calc`.
+  - R186-07: Given `products` `["calc", "report"]`, when the one final Session has the tags `calc` and `report`, then it counts for both; when it has no tag and the `report` spec names it, then it counts for `report` only and `calc` is at `needs session`; when it has no tag and no spec names it, then it counts for `calc` only.
+  - R186-08: Given a final Session S2 whose `Supersedes:` line names S1, both for `calc`, and a spec that names only S2, when `status` runs, then `calc` is not at `needs spec`.
+  - R186-09: Given active `Feature` `export` with the `focus` `faster export` and an uncommitted final Session that names no `Incubation`, when `status` runs, then the Session belongs to `export` and `calc` is at `needs spec`.
+  - R187-01: Given active `Feature` `export` with `products` `["calc", "report"]`, `calc` at `needs plan`, `report` at `needs spec`, and no open `Working Branch`, when `status` runs, then the last line is `Next: /behavior-spec report`.
+  - R187-02: Given `Feature`s `export`, `dark-mode` on `calc`, and `themes` on `calc` and `report`, when `status` runs, then it prints `Queued:`, `2. dark-mode - calc`, and `3. themes - calc, report`, in that order after the Product lines of `export`, and the output holds exactly 1 line that starts `Next: `.
+  - R187-03: Given active `Feature` `export` with the `focus` `faster export` and no Session, when `status` runs, then the last line is `Next: /brain-storm faster export - Feature export, Products: calc`.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p41-s02.test.mjs`
+- **Files:** edit `core/skills/queue/scripts/queue.mjs`, `core/skills/queue/scripts/queue-core.mjs`, `tests/unit/queue-core.test.mjs`, `core/skills/pull-work/scripts/route.mjs`; create `core/skills/pull-work/scripts/plan-next-core.mjs`, `tests/unit/plan-next-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/route.mjs:182 - planningDueReason to move`; `core/skills/pull-work/scripts/land.mjs:42 - phaseRows to import`; `core/skills/pull-work/scripts/reconcile-check.mjs:28 - Reconciled line`; `core/tools/workflow-check/src/rules/session-header.mjs:11 - header fields end at the first ## heading`; `core/tools/workflow-check/src/chain.mjs:25 - superseded Sessions`
+- **Decisions:**
+  - `plan-next-core.mjs` takes over `partsOf`, `sliceIdsOf`, and `planningDueReason` from `route.mjs`, and exports `nextOf(planText)`. The Card kind comes in as a callback `kindOf(phase, id)`. `route.mjs` imports them, and its output does not change.
+  - The shell reads all facts first and passes them to the core as plain data: the texts of the Sessions, specs, `Plan`s, and `Incubation`s of the source that R186 names, each `Plan`'s rows, and whether its spec changed. The source is the working tree in this Card. S04 adds a commit as the source, so the reading code takes the source as a parameter.
+  - A Session is a file `.workflow/sessions/context-*.md`. Its header ends at the first `## ` heading. `Status: draft` is a draft and `Status: final` is final. Newest means last by file name. A Session is superseded when the `Supersedes:` line of a final Session names it.
+  - Tags: each line `- R<n> - ` followed by a slug in backticks and `:` gives one tag. A line `- R<n> - retired` gives none. `` `Workflow Core` provides `` is not a tag, because no `:` follows.
+  - Rule 1 of R186 matches when the `source` is the Session's own path. Rule 2 matches when the Session's text holds the `source` path of an `Incubation`. When 2 or more Entries match rule 2, it does not apply and rule 3 decides.
+  - An untagged Session with no spec that names it goes to the first declared `Product` that has no other Session, else to the first declared `Product`. Such Sessions are placed in file name order, oldest first.
+  - A spec names a Session when the text between `## Sources` and the next `## ` heading holds the file name.
+  - Spec changed: the spec text of the source, with CRLF read as LF, differs from the spec at the `Plan`'s `Reconciled` commit, or that commit or line is missing. An uncommitted spec edit counts as changed here, so a Session named only in an uncommitted spec gives `needs plan` and never `building`.
+  - Product line: ` (Next: <text>)` when the `Product` has a `Plan`, then ` (new Product)` when it has no spec. Stage, command, and order come from R186's table and R187 rule 4.
+  - At `draft session`, `<path>` is the newest draft of the first `Product` in the list.
+  - The active `Feature` is the first one in the file until S03 adds `landed`.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; change a line that `route.mjs` prints; edit `land.mjs`, `branch.mjs`, or `reconcile-check.mjs`; add dependencies; run the mutation gate
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R186-02|R186-03|R186-04|R186-05|R186-06|R186-07|R186-08|R186-09|R187-01|R187-02|R187-03)\]" core/tools/workflow-core/tests/acceptance/p41-s02.test.mjs` and `node --test --test-reporter=tap tests/unit/queue-core.test.mjs tests/unit/plan-next-core.test.mjs` exit 0; 11 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S03 - Done `Feature`s and Session ownership come from Git history
+
+- **Kind:** build
+- **Goal:** `status` finds from `main`'s history which `Product`s landed and which `Feature`s are done, so the next `Feature` becomes active with no write, and a Session stays with the Entry that was current when it was first committed.
+- **Depends on:** S02
+- **Tier:** senior - the replay is the hardest logic of the phase
+- **Scenarios:**
+  - R186-10: Given `Feature` `a` on `calc` that is done, and the next `Feature` `b` on `calc` whose new Session is in `calc-spec.md` but not planned, when `status` runs before any write to the `Feature Queue`, then it prints `Active: b` and `- calc: needs plan (Next: done)`, and no line names `a`.
+  - R186-11: Given active `Feature` `export` on `report` and `calc`, `report` at `Next: carry-forward` on `main` with the `Feature`'s Session in its reconciled spec, and `calc` at `needs plan`, when `status` runs, then it prints `- report: landed (Next: carry-forward)` and `Next: /work-planner calc`; after `calc` also lands, the last line is `Next: none - every Feature is done. Add work with /queue <idea>.`
+  - R186-12: Given the same repository with `report` only ever at `Next: carry-forward P02`, when `status` runs, then `report` is at `planning`.
+  - R186-13: Given `Feature`s `a` then `b`, both on `calc` and with a `focus`, Session S1 committed while `a` was active, `a` then done, and Session S2 committed later, when `status` runs with a spec that names only S1, then it prints `Active: b` with `calc` at `needs spec`; given instead that the only later Session was committed before the `Feature Queue` file existed, then that Session belongs to no Entry and `calc` is at `needs session`.
+  - R186-14: Given the only `Feature` `a` on `calc` is done, and later commits add a new Session, change the `calc` spec, and move the `Plan` to `Next: P05 S01`, when `status` runs, then the last line is `Next: none - every Feature is done. Add work with /queue <idea>.` and the first line ends ` - empty`.
+  - R186-15: Given the repository of R186-10, when a commit removes the done `Feature` `a` from the file, then `status` prints the same bytes as before that commit.
+  - R186-16: Given active `Feature` `export` on `calc` and `report`, `calc` landed with S1 and `report` not landed, when a second final Session S2 for `calc` is committed, then `calc` is at `needs spec` and no longer `landed`.
+  - R187-04: Given every `Feature` is done and one parked `Incubation` `dark-mode`, when `status` runs, then stdout is exactly `Feature Queue: main - empty`, `Parked Incubations: dark-mode`, and `Next: none - every Feature is done. Add work with /queue <idea>.`
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p41-s03.test.mjs`
+- **Files:** edit `core/skills/queue/scripts/queue.mjs`, `core/skills/queue/scripts/queue-core.mjs`, `tests/unit/queue-core.test.mjs`; create `core/skills/queue/scripts/queue-history-core.mjs`, `tests/unit/queue-history-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/gate-suites-core.mjs:1 - pure core that a shell feeds`; `tests/unit/suite-line-core.test.mjs:1 - unit suite of a pure core`
+- **Decisions:**
+  - No bookkeeping key is stored. History comes from one `git log --first-parent -m --reverse --no-renames --name-status -z` over `main`, limited to the `Feature Queue` file, `.workflow/sessions`, `.workflow/plans`, and `.workflow/specs`, followed by the commits of the source that are not on `main`, then the source's current texts as the last step.
+  - File versions are read through one `git cat-file --batch` process per read step with `maxBuffer: Infinity`, and each blob is read once. The number of Git processes does not grow with the number of commits. `git()` of `branch.mjs` has a 1 MB output limit, so it is not used for these reads.
+  - The replay walks the steps oldest first and keeps: the Entries, which Entry each Session was first committed under, and the step at which each `Feature` became done.
+  - An Entry is the same one while its name stays in consecutive versions of the file. A name that leaves and returns is a new Entry. A version of the file that `parseQueue` rejects is skipped in history.
+  - Current Entry for a Session first committed in step `t`: the first `Feature` in the file as of `t` that was not done before `t`. With none, the Session belongs to no Entry by rule 3.
+  - Rules 1 and 2 of R186 look at every Entry of the history that was not dropped and was not done before the Session was first committed. So a done `Feature` gives the same result whether or not a later write removed it. An Entry that leaves the file before it is done was dropped, and Sessions committed under it belong to no other Entry by rule 3.
+  - Good step of a `Product`: a `main` step where the `Plan`'s `Next` is exactly `done` or `carry-forward` and the spec equals the spec at the `Plan`'s `Reconciled` commit. Its names are the Session files in that spec's `## Sources`.
+  - `landed` at step `t`: at least 1 final Session belongs to the Entry for this `Product` at `t`, and one good step at or before `t` names all of them. `landed` is looked at before the other stages.
+  - A `Feature` is done at the first step where all of its `Product`s are `landed`, and stays done. The steps that are not on `main` use the good steps of all of `main`.
+  - The active `Feature` is the first one that is not done. The queued numbers start at 2 and count only `Feature`s that are not done.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; write a bookkeeping key or any file; start one Git process per commit; add dependencies; run the mutation gate
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R186-10|R186-11|R186-12|R186-13|R186-14|R186-15|R186-16|R187-04)\]" core/tools/workflow-core/tests/acceptance/p41-s03.test.mjs` and `node --test --test-reporter=tap tests/unit/queue-core.test.mjs tests/unit/queue-history-core.test.mjs` exit 0; 9 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S04 - An open `Working Branch` decides what is read and what comes next
+
+- **Kind:** build
+- **Goal:** `status` finds the open `Working Branch`es, reads the leading one, shows `ready to land`, and prints the command that finishes it; a detached HEAD or a merge in progress gives `Next: none`.
+- **Depends on:** S03
+- **Tier:** senior - two sources of facts and an ordered rule list
+- **Scenarios:**
+  - R187-05: Given active `Feature` `export` on `calc` and `report`, and open `workflow/calc-p02` with `calc` at `Next: P02 S03` and P02 `in progress`, when `status` runs on `main`, then the first line is `Feature Queue: workflow/calc-p02`, `calc` is at `building`, and the last line is `Next: /pull-work calc`.
+  - R187-06: Given `workflow/calc-p02` with `calc` green at `Next: plan P03` and not landed, when `status` runs on `main` and with the branch checked out, then both print `- calc: ready to land (Next: plan P03)` and end with `Next: /pull-work calc`.
+  - R187-07: Given `main` and a local `workflow/notes` branch that changes only `.workflow/incubations/notes.md` and `docs/notes.md`, when `status` runs, then the output is byte-identical to the output without that branch.
+  - R187-08: Given active `Feature` `export` on `report`, open `workflow/calc-p02`, and open `workflow/report-p01` with `report` at `Next: P01 S02`, when `status` runs on `main`, then the first line is `Feature Queue: workflow/report-p01`, the line before the last is `Warning: open Working Branches: workflow/calc-p02, workflow/report-p01`, and the last line is `Next: /pull-work report`.
+  - R187-09: Given a detached HEAD, when `status` runs, then it exits 0, the first line starts `Feature Queue: detached HEAD`, the last line is `Next: none - HEAD is detached: switch to main or a Working Branch.`, and nothing changes (failure).
+  - R187-10: Given a merge that stopped on a conflict in `src/app.mjs`, when `status` runs, then it exits 0 and the last line is `Next: none - a merge is in progress: resolve the conflicts and commit the merge.` (failure).
+  - R187-11: Given the branch `workflow/retire-calc` with no change against `main`, when `status` runs on it and on `main`, then the last line is `Next: /retire-product calc`.
+  - R187-12: Given open `workflow/calc-p02` with `calc` at `Next: phase review P02`, when `status` runs, then the last line is `Next: /work-planner calc`; given an open branch that only adds `report-spec.md` and no `Plan`, then the last line is `Next: /work-planner report`.
+  - R187-13: Given active `Feature` `export` on `calc` and `report`, and one open branch where `calc` is green at `Next: done` and `report` is at `Next: P01 S02`, when `status` runs, then the last line is `Next: /pull-work report`; when both are green, then it is `Next: /pull-work calc`.
+  - R187-14: Given the checked-out branch `incubate/notes` that changes no `Plan` and no spec, and another local branch `workflow/calc-p02` with open `Phase` work, when `status` runs, then the first line is `Feature Queue: incubate/notes`, and the last line is the command of the active `Feature`'s stage in the working tree.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p41-s04.test.mjs`
+- **Files:** edit `core/skills/queue/scripts/queue.mjs`, `core/skills/queue/scripts/queue-core.mjs`, `tests/unit/queue-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/land.mjs:28 - Products that a branch changes`; `core/skills/pull-work/scripts/land.mjs:64 - green rule`; `core/skills/pull-work/scripts/branch.mjs:51 - listing local workflow/ branches`
+- **Decisions:**
+  - Changed `Product`s of a branch: `git diff --name-only -z main...<branch>`, with the two path rules of `modifiedProducts` in `land.mjs`. That function reads only HEAD, so the queue shell runs its own diff.
+  - On `main`, open branches are the local `workflow/*` branches with at least 1 changed `Product`, and every `workflow/retire-*` branch. On another branch, only the checked-out branch can be open. With a detached HEAD, none is open.
+  - Leading branch: R187 Data. `Product`s of the active `Feature` come from the `Feature Queue` on `main`, read before the leading branch is chosen.
+  - On `main` with an open branch, every `.workflow/` text comes from the leading branch's commit. In every other case it comes from the working tree.
+  - Green: no row of `## Phases` is `in progress` or `gating`, `Next` matches `done`, `plan P<n>`, or `carry-forward`, and the spec is not changed. Mid-`Phase`: has a `Plan` and is not green.
+  - `ready to land` applies to a `Product` that the leading open branch changes and that is green there. It is looked at after `landed` to `needs plan` and before `planning`.
+  - The retire branch's slug is the text after `workflow/retire-`. Its command name is built from parts.
+  - `MERGE_HEAD` is read with `git rev-parse -q --verify MERGE_HEAD`. The detached check comes before the merge check. In both cases the other lines of the output stay.
+  - `Warning:` lists the open branches sorted by name, and is printed only for 2 or more.
+- **Do not:** edit `core/tools/workflow-core/tests/**` or a file in `core/skills/pull-work/scripts/`; switch a branch; run `git status`; add dependencies; run the mutation gate
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R187-05|R187-06|R187-07|R187-08|R187-09|R187-10|R187-11|R187-12|R187-13|R187-14)\]" core/tools/workflow-core/tests/acceptance/p41-s04.test.mjs` and `node --test --test-reporter=tap tests/unit/queue-core.test.mjs` exit 0; 10 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S05 - `Mismatch:` lines
+
+- **Kind:** build
+- **Goal:** `status` names each difference between an Entry's `products` or `source` and its Sessions.
+- **Depends on:** S04
+- **Tier:** junior - three pinned lines over facts that S02 to S04 already compute
+- **Scenarios:**
+  - R186-17: Given active `Feature` `export` with `products` `["calc", "report"]` and one final Session `context-2026-12-21-0900.md` whose requirements all have the tag `calc`, when `status` runs, then it prints `Mismatch: export lists report, but context-2026-12-21-0900.md has no requirement for it.`
+  - R186-18: Given active `Feature` `export` with `products` `["calc"]` and the final Session `context-2026-12-21-0900.md` with the tags `calc` and `report`, when `status` runs, then it prints `Mismatch: context-2026-12-21-0900.md names report, which export does not list.` and no Product line for `report`.
+  - R186-19: Given active `Feature` `export` whose `source` `.workflow/incubations/export.md` does not exist, and two open branches that give a `Warning:` line, when `status` runs, then it exits 0, prints `Mismatch: export source .workflow/incubations/export.md is missing.` before the `Warning:` line, and still prints the Product lines and one `Next:` line.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p41-s05.test.mjs`
+- **Files:** edit `core/skills/queue/scripts/queue-core.mjs`, `core/skills/queue/scripts/queue.mjs`, `tests/unit/queue-core.test.mjs`
+- **Patterns:** `core/tools/workflow-check/src/chain.mjs:25 - superseded Sessions are left out`
+- **Decisions:**
+  - Lines are printed for every Entry that is not done, in file order. For one Entry the order is: `names` lines by Session file name then slug, `lists` lines in declared order, then the `source` line.
+  - A `names` line comes from each Session that belongs to the Entry and is not superseded, draft or final.
+  - A `lists` line needs at least 1 final Session with tags for the Entry and no Session of the Entry for that `Product`. `<session file>` is the newest final Session with tags.
+  - The `source` file is looked up in the same source that the other texts come from.
+  - All `Mismatch:` lines come before the `Warning:` line.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; change a stage or the `Next:` line; add dependencies; run the mutation gate
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R186-17|R186-18|R186-19)\]" core/tools/workflow-core/tests/acceptance/p41-s05.test.mjs` and `node --test --test-reporter=tap tests/unit/queue-core.test.mjs` exit 0; 3 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S06 - The `/queue` skill runs status in both layouts
+
+- **Kind:** build
+- **Goal:** `/queue` is a user-invocable skill that runs the status script and shows its output unchanged, and the script gives the same bytes from the copy layout and the Home layout.
+- **Depends on:** S05
+- **Tier:** junior - one short skill file that follows existing skills
+- **Scenarios:**
+  - R185-08: Given `core/skills/queue/SKILL.md`, when it is read, then its frontmatter holds `name: queue` and `user-invocable: true`, and its body holds the `Question rules:` line, the `Core paths:` line, and the command `node .github/skills/queue/scripts/queue.mjs status`.
+  - R185-09: Given one repository with an active `Feature`, and the folders `queue` and `pull-work` of `core/skills/` copied to `.github/skills/` of that repository and to `.claude/skills/` of a Home folder, when `status` runs from each copy, with `WORKFLOW_HOME` unset and set, then both exit 0 with byte-identical stdout.
+  - Q-zero-token-status: Given the scripts in `core/skills/queue/scripts/` and the active `Feature` of R185-09, when `status` runs, then no script there imports a network module or calls `fetch`, the only program they start is `git`, with no subcommand that contacts a remote (`fetch`, `pull`, `push`, `ls-remote`, `clone`), and the run makes 0 file changes and 0 commits.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p41-s06.test.mjs`
+- **Files:** create `core/skills/queue/SKILL.md`
+- **Patterns:** `core/skills/incubate/SKILL.md:1 - frontmatter, Question rules line, and Core paths line`
+- **Decisions:**
+  - Frontmatter keys: `name`, `description`, `user-invocable`. The description says that the skill shows the active `Feature`, live stages, and the next command. P42 adds `argument-hint` and triage.
+  - Body: the line ``Question rules: follow `.github/user-interaction.md`.``, the `Core paths:` line word for word from the pattern file, and one `## Status` section.
+  - `## Status` says: run the command from the Project Repo root, show its stdout word for word in one code block, add nothing, ask nothing, and end the turn. On exit 1, 2, or 3 show stderr word for word and end the turn. Never run the command that the `Next:` line names.
+  - With text after `/queue`, the skill runs status the same way and adds one line: `Adding work with /queue <text> is not available yet.`
+- **Do not:** edit `core/tools/workflow-core/tests/**`; edit a script; name the retire command or the agent-instructions file; edit `README.md` or `docs/`; add dependencies
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R185-08|R185-09|Q-zero-token-status)\]" core/tools/workflow-core/tests/acceptance/p41-s06.test.mjs` exits 0; 3 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S07 - Kill P41 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `d7ef3e66512647447307c465e233ab3abac7a965`
+- **Targets:**
+  - `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator` - `core/skills/queue/scripts/queue-core.mjs:4` EqualityOperator -> `a <= b`
+  - `core/skills/queue/scripts/queue-core.mjs:4:ConditionalExpression#4` - `core/skills/queue/scripts/queue-core.mjs:4` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-core.mjs:4:ConditionalExpression#3` - `core/skills/queue/scripts/queue-core.mjs:4` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator#3` - `core/skills/queue/scripts/queue-core.mjs:4` EqualityOperator -> `a <= b`
+  - `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator#4` - `core/skills/queue/scripts/queue-core.mjs:4` EqualityOperator -> `a >= b`
+  - `core/skills/queue/scripts/queue-core.mjs:14:Regex#6` - `core/skills/queue/scripts/queue-core.mjs:14` Regex -> `/^Status:\s*incubating(?:\s.*)?/`
+  - `core/skills/queue/scripts/queue-core.mjs:14:Regex#7` - `core/skills/queue/scripts/queue-core.mjs:14` Regex -> `/^Status:\sincubating(?:\s.*)?$/`
+  - `core/skills/queue/scripts/queue-core.mjs:14:Regex` - `core/skills/queue/scripts/queue-core.mjs:14` Regex -> `/Status:\s*incubating(?:\s.*)?$/`
+  - `core/skills/queue/scripts/queue-core.mjs:19:StringLiteral` - `core/skills/queue/scripts/queue-core.mjs:19` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-core.mjs:20:StringLiteral#3` - `core/skills/queue/scripts/queue-core.mjs:20` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-core.mjs:20:StringLiteral` - `core/skills/queue/scripts/queue-core.mjs:20` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-core.mjs:20:StringLiteral#5` - `core/skills/queue/scripts/queue-core.mjs:20` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-core.mjs:21:Regex#3` - `core/skills/queue/scripts/queue-core.mjs:21` Regex -> `/^(done|plan P\d+|carry-forward)/`
+  - `core/skills/queue/scripts/queue-core.mjs:20:StringLiteral#7` - `core/skills/queue/scripts/queue-core.mjs:20` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-core.mjs:21:Regex` - `core/skills/queue/scripts/queue-core.mjs:21` Regex -> `/(done|plan P\d+|carry-forward)$/`
+  - `core/skills/queue/scripts/queue-core.mjs:20:StringLiteral#8` - `core/skills/queue/scripts/queue-core.mjs:20` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-core.mjs:25:ConditionalExpression#4` - `core/skills/queue/scripts/queue-core.mjs:25` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-core.mjs:26:BooleanLiteral` - `core/skills/queue/scripts/queue-core.mjs:26` BooleanLiteral -> `true`
+  - `core/skills/queue/scripts/queue-core.mjs:29:ConditionalExpression#2` - `core/skills/queue/scripts/queue-core.mjs:29` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-core.mjs:28:Regex#2` - `core/skills/queue/scripts/queue-core.mjs:28` Regex -> `/## Phases\b/`
+  - `core/skills/queue/scripts/queue-core.mjs:28:Regex` - `core/skills/queue/scripts/queue-core.mjs:28` Regex -> `/## /`
+  - `core/skills/queue/scripts/queue-core.mjs:29:MethodExpression` - `core/skills/queue/scripts/queue-core.mjs:29` MethodExpression -> `line.endsWith('|')`
+  - `core/skills/queue/scripts/queue-core.mjs:29:LogicalOperator` - `core/skills/queue/scripts/queue-core.mjs:29` LogicalOperator -> `inPhases || line.startsWith('|')`
+  - `core/skills/queue/scripts/queue-core.mjs:29:StringLiteral` - `core/skills/queue/scripts/queue-core.mjs:29` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-core.mjs:31:LogicalOperator` - `core/skills/queue/scripts/queue-core.mjs:31` LogicalOperator -> `cells.length >= 3 || /^P\d+$/.test(cells[0])`
+  - `core/skills/queue/scripts/queue-core.mjs:31:ConditionalExpression#2` - `core/skills/queue/scripts/queue-core.mjs:31` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-core.mjs:31:ConditionalExpression` - `core/skills/queue/scripts/queue-core.mjs:31` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-core.mjs:31:EqualityOperator#2` - `core/skills/queue/scripts/queue-core.mjs:31` EqualityOperator -> `cells.length > 3`
+  - `core/skills/queue/scripts/queue-core.mjs:31:Regex` - `core/skills/queue/scripts/queue-core.mjs:31` Regex -> `/P\d+$/`
+  - `core/skills/queue/scripts/queue-core.mjs:31:Regex#4` - `core/skills/queue/scripts/queue-core.mjs:31` Regex -> `/^P\d+/`
+  - `core/skills/queue/scripts/queue-core.mjs:31:ConditionalExpression#5` - `core/skills/queue/scripts/queue-core.mjs:31` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-core.mjs:31:StringLiteral` - `core/skills/queue/scripts/queue-core.mjs:31` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-core.mjs:39:ArrowFunction` - `core/skills/queue/scripts/queue-core.mjs:39` ArrowFunction -> `() => undefined`
+  - `core/skills/queue/scripts/queue-core.mjs:38:StringLiteral#2` - `core/skills/queue/scripts/queue-core.mjs:38` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-core.mjs:39:LogicalOperator` - `core/skills/queue/scripts/queue-core.mjs:39` LogicalOperator -> `` plan.kinds[`${phase}/${id}`] && null ``
+  - `core/skills/queue/scripts/queue-core.mjs:39:StringLiteral` - `core/skills/queue/scripts/queue-core.mjs:39` StringLiteral -> ``` `` ```
+  - `core/skills/queue/scripts/queue-core.mjs:54:Regex` - `core/skills/queue/scripts/queue-core.mjs:54` Regex -> `/\r\n/`
+  - `core/skills/queue/scripts/queue-core.mjs:55:ArrowFunction` - `core/skills/queue/scripts/queue-core.mjs:55` ArrowFunction -> `() => undefined`
+  - `core/skills/queue/scripts/queue-core.mjs:56:ConditionalExpression#2` - `core/skills/queue/scripts/queue-core.mjs:56` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-core.mjs:55:Regex` - `core/skills/queue/scripts/queue-core.mjs:55` Regex -> `/## /`
+  - `core/skills/queue/scripts/queue-core.mjs:56:MethodExpression` - `core/skills/queue/scripts/queue-core.mjs:56` MethodExpression -> `lines`
+  - `core/skills/queue/scripts/queue-core.mjs:56:EqualityOperator` - `core/skills/queue/scripts/queue-core.mjs:56` EqualityOperator -> `end <= 0`
+  - `core/skills/queue/scripts/queue-core.mjs:56:ConditionalExpression` - `core/skills/queue/scripts/queue-core.mjs:56` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-core.mjs:56:EqualityOperator#2` - `core/skills/queue/scripts/queue-core.mjs:56` EqualityOperator -> `end >= 0`
+  - `core/skills/queue/scripts/queue-core.mjs:62:OptionalChaining` - `core/skills/queue/scripts/queue-core.mjs:62` OptionalChaining -> `/^[-*\s]*Status:\s*(\w+)/m.exec(header)[1]`
+  - `core/skills/queue/scripts/queue-core.mjs:62:Regex#4` - `core/skills/queue/scripts/queue-core.mjs:62` Regex -> `/^[-*\s]*Status:\s(\w+)/m`
+  - `core/skills/queue/scripts/queue-core.mjs:62:Regex` - `core/skills/queue/scripts/queue-core.mjs:62` Regex -> `/[-*\s]*Status:\s*(\w+)/m`
+  - `core/skills/queue/scripts/queue-core.mjs:64:MethodExpression` - `core/skills/queue/scripts/queue-core.mjs:64` MethodExpression -> `line`
+  - `core/skills/queue/scripts/queue-core.mjs:64:StringLiteral#2` - `core/skills/queue/scripts/queue-core.mjs:64` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-core.mjs:63:StringLiteral#2` - `core/skills/queue/scripts/queue-core.mjs:63` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/queue/scripts/queue-core.mjs:64:StringLiteral` - `core/skills/queue/scripts/queue-core.mjs:64` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-core.mjs:64:ArrayDeclaration#2` - `core/skills/queue/scripts/queue-core.mjs:64` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/queue/scripts/queue-core.mjs:67:Regex` - `core/skills/queue/scripts/queue-core.mjs:67` Regex -> `` /- R\d+ - `([^`]+)`:/ ``
+  - `core/skills/queue/scripts/queue-core.mjs:67:Regex#3` - `core/skills/queue/scripts/queue-core.mjs:67` Regex -> `` /^- R\d - `([^`]+)`:/ ``
+  - `core/skills/queue/scripts/queue-core.mjs:75:BooleanLiteral` - `core/skills/queue/scripts/queue-core.mjs:75` BooleanLiteral -> `true`
+  - `core/skills/queue/scripts/queue-core.mjs:77:Regex#2` - `core/skills/queue/scripts/queue-core.mjs:77` Regex -> `/## Sources\b/`
+  - `core/skills/queue/scripts/queue-core.mjs:77:Regex` - `core/skills/queue/scripts/queue-core.mjs:77` Regex -> `/## /`
+  - `core/skills/queue/scripts/queue-core.mjs:85:MethodExpression` - `core/skills/queue/scripts/queue-core.mjs:85` MethodExpression -> `belongs`
+  - `core/skills/queue/scripts/queue-core.mjs:85:ConditionalExpression#2` - `core/skills/queue/scripts/queue-core.mjs:85` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-core.mjs:86:ConditionalExpression#4` - `core/skills/queue/scripts/queue-core.mjs:86` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-core.mjs:95:ArrowFunction` - `core/skills/queue/scripts/queue-core.mjs:95` ArrowFunction -> `() => undefined`
+  - `core/skills/queue/scripts/queue-core.mjs:95:ConditionalExpression#2` - `core/skills/queue/scripts/queue-core.mjs:95` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-core.mjs:96:ConditionalExpression#2` - `core/skills/queue/scripts/queue-core.mjs:96` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-core.mjs:97:ConditionalExpression` - `core/skills/queue/scripts/queue-core.mjs:97` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-core.mjs:96:EqualityOperator#2` - `core/skills/queue/scripts/queue-core.mjs:96` EqualityOperator -> `tagged.length >= 0`
+  - `core/skills/queue/scripts/queue-core.mjs:97:ConditionalExpression#2` - `core/skills/queue/scripts/queue-core.mjs:97` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-core.mjs:97:EqualityOperator` - `core/skills/queue/scripts/queue-core.mjs:97` EqualityOperator -> `targets.length !== 0`
+  - `core/skills/queue/scripts/queue-core.mjs:104:ArrowFunction` - `core/skills/queue/scripts/queue-core.mjs:104` ArrowFunction -> `() => undefined`
+  - `core/skills/queue/scripts/queue-core.mjs:104:MethodExpression` - `core/skills/queue/scripts/queue-core.mjs:104` MethodExpression -> `byProduct[slug]`
+  - `core/skills/queue/scripts/queue-core.mjs:112:ConditionalExpression` - `core/skills/queue/scripts/queue-core.mjs:112` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-core.mjs:113:EqualityOperator` - `core/skills/queue/scripts/queue-core.mjs:113` EqualityOperator -> `x.status !== 'final'`
+  - `core/skills/queue/scripts/queue-core.mjs:113:ArrowFunction` - `core/skills/queue/scripts/queue-core.mjs:113` ArrowFunction -> `() => undefined`
+  - `core/skills/queue/scripts/queue-core.mjs:113:MethodExpression` - `core/skills/queue/scripts/queue-core.mjs:113` MethodExpression -> `sessions`
+  - `core/skills/queue/scripts/queue-core.mjs:113:ConditionalExpression` - `core/skills/queue/scripts/queue-core.mjs:113` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-core.mjs:113:ConditionalExpression#2` - `core/skills/queue/scripts/queue-core.mjs:113` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-core.mjs:112:StringLiteral` - `core/skills/queue/scripts/queue-core.mjs:112` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-core.mjs:113:StringLiteral` - `core/skills/queue/scripts/queue-core.mjs:113` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-core.mjs:114:ConditionalExpression#2` - `core/skills/queue/scripts/queue-core.mjs:114` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-core.mjs:114:LogicalOperator` - `core/skills/queue/scripts/queue-core.mjs:114` LogicalOperator -> `spec === undefined && !finals.every(x => namesSession(spec, x.file))`
+  - `core/skills/queue/scripts/queue-core.mjs:114:MethodExpression` - `core/skills/queue/scripts/queue-core.mjs:114` MethodExpression -> `finals.some(x => namesSession(spec, x.file))`
+  - `core/skills/queue/scripts/queue-core.mjs:114:ConditionalExpression` - `core/skills/queue/scripts/queue-core.mjs:114` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-core.mjs:116:LogicalOperator` - `core/skills/queue/scripts/queue-core.mjs:116` LogicalOperator -> `plan.changed || plan.green`
+  - `core/skills/queue/scripts/queue-core.mjs:116:ConditionalExpression#2` - `core/skills/queue/scripts/queue-core.mjs:116` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-core.mjs:125:ArrayDeclaration` - `core/skills/queue/scripts/queue-core.mjs:125` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/queue/scripts/queue-core.mjs:125:ArrayDeclaration#2` - `core/skills/queue/scripts/queue-core.mjs:125` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/queue/scripts/queue-core.mjs:120:StringLiteral#3` - `core/skills/queue/scripts/queue-core.mjs:120` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-core.mjs:120:StringLiteral` - `core/skills/queue/scripts/queue-core.mjs:120` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-core.mjs:120:StringLiteral#5` - `core/skills/queue/scripts/queue-core.mjs:120` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-core.mjs:128:MethodExpression` - `core/skills/queue/scripts/queue-core.mjs:128` MethodExpression -> `owned`
+  - `core/skills/queue/scripts/queue-core.mjs:128:ConditionalExpression#2` - `core/skills/queue/scripts/queue-core.mjs:128` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-core.mjs:126:ConditionalExpression` - `core/skills/queue/scripts/queue-core.mjs:126` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-core.mjs:128:MethodExpression#2` - `core/skills/queue/scripts/queue-core.mjs:128` MethodExpression -> `owned.filter(file => sessions[file] !== undefined)`
+  - `core/skills/queue/scripts/queue-core.mjs:139:ConditionalExpression` - `core/skills/queue/scripts/queue-core.mjs:139` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-core.mjs:139:StringLiteral` - `core/skills/queue/scripts/queue-core.mjs:139` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-core.mjs:140:ConditionalExpression` - `core/skills/queue/scripts/queue-core.mjs:140` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-core.mjs:140:StringLiteral` - `core/skills/queue/scripts/queue-core.mjs:140` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-core.mjs:142:ConditionalExpression` - `core/skills/queue/scripts/queue-core.mjs:142` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-core.mjs:143:StringLiteral#2` - `core/skills/queue/scripts/queue-core.mjs:143` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-core.mjs:147:StringLiteral#2` - `core/skills/queue/scripts/queue-core.mjs:147` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-core.mjs:156:MethodExpression#2` - `core/skills/queue/scripts/queue-core.mjs:156` MethodExpression -> `owned.filter(file => sessions[file] !== undefined)`
+  - `core/skills/queue/scripts/queue-core.mjs:156:MethodExpression` - `core/skills/queue/scripts/queue-core.mjs:156` MethodExpression -> `owned`
+  - `core/skills/queue/scripts/queue-core.mjs:156:ConditionalExpression#2` - `core/skills/queue/scripts/queue-core.mjs:156` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-core.mjs:164:MethodExpression` - `core/skills/queue/scripts/queue-core.mjs:164` MethodExpression -> `active`
+  - `core/skills/queue/scripts/queue-core.mjs:164:ConditionalExpression#3` - `core/skills/queue/scripts/queue-core.mjs:164` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-core.mjs:164:ConditionalExpression` - `core/skills/queue/scripts/queue-core.mjs:164` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-core.mjs:164:LogicalOperator` - `core/skills/queue/scripts/queue-core.mjs:164` LogicalOperator -> `x.status === 'final' || x.tags.length > 0`
+  - `core/skills/queue/scripts/queue-core.mjs:164:ConditionalExpression#4` - `core/skills/queue/scripts/queue-core.mjs:164` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-core.mjs:165:ConditionalExpression#2` - `core/skills/queue/scripts/queue-core.mjs:165` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-core.mjs:164:EqualityOperator#3` - `core/skills/queue/scripts/queue-core.mjs:164` EqualityOperator -> `x.tags.length >= 0`
+  - `core/skills/queue/scripts/queue-core.mjs:179:ArrayDeclaration` - `core/skills/queue/scripts/queue-core.mjs:179` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/queue/scripts/queue-core.mjs:180:ConditionalExpression#2` - `core/skills/queue/scripts/queue-core.mjs:180` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-core.mjs:183:ConditionalExpression#2` - `core/skills/queue/scripts/queue-core.mjs:183` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-core.mjs:193:EqualityOperator#2` - `core/skills/queue/scripts/queue-core.mjs:193` EqualityOperator -> `warning.length >= 1`
+  - `core/skills/queue/scripts/queue-file-core.mjs:3:Regex` - `core/skills/queue/scripts/queue-file-core.mjs:3` Regex -> `/[a-z0-9]+(-[a-z0-9]+)*$/`
+  - `core/skills/queue/scripts/queue-file-core.mjs:3:Regex#7` - `core/skills/queue/scripts/queue-file-core.mjs:3` Regex -> `/^[a-z0-9]+(-[a-z0-9]+)*/`
+  - `core/skills/queue/scripts/queue-file-core.mjs:3:Regex#5` - `core/skills/queue/scripts/queue-file-core.mjs:3` Regex -> `/^[a-z0-9]+(-[a-z0-9])*$/`
+  - `core/skills/queue/scripts/queue-file-core.mjs:4:Regex#8` - `core/skills/queue/scripts/queue-file-core.mjs:4` Regex -> `/^\.workflow\/(?:incubations\/[a-z0-9]+(?:-[a-z0-9]+)*|sessions\/[^/]+)\.md/`
+  - `core/skills/queue/scripts/queue-file-core.mjs:3:Regex#4` - `core/skills/queue/scripts/queue-file-core.mjs:3` Regex -> `/^[a-z0-9]+(-[^a-z0-9]+)*$/`
+  - `core/skills/queue/scripts/queue-file-core.mjs:4:Regex` - `core/skills/queue/scripts/queue-file-core.mjs:4` Regex -> `/\.workflow\/(?:incubations\/[a-z0-9]+(?:-[a-z0-9]+)*|sessions\/[^/]+)\.md$/`
+  - `core/skills/queue/scripts/queue-file-core.mjs:4:Regex#4` - `core/skills/queue/scripts/queue-file-core.mjs:4` Regex -> `/^\.workflow\/(?:incubations\/[a-z0-9]+(?:-[^a-z0-9]+)*|sessions\/[^/]+)\.md$/`
+  - `core/skills/queue/scripts/queue-file-core.mjs:4:Regex#5` - `core/skills/queue/scripts/queue-file-core.mjs:4` Regex -> `/^\.workflow\/(?:incubations\/[a-z0-9]+(?:-[a-z0-9])*|sessions\/[^/]+)\.md$/`
+  - `core/skills/queue/scripts/queue-file-core.mjs:4:Regex#7` - `core/skills/queue/scripts/queue-file-core.mjs:4` Regex -> `/^\.workflow\/(?:incubations\/[a-z0-9]+(?:-[a-z0-9]+)*|sessions\/[^/])\.md$/`
+  - `core/skills/queue/scripts/queue-file-core.mjs:4:Regex#6` - `core/skills/queue/scripts/queue-file-core.mjs:4` Regex -> `/^\.workflow\/(?:incubations\/[a-z0-9]+(?:-[a-z0-9]+)*|sessions\/[/]+)\.md$/`
+  - `core/skills/queue/scripts/queue-file-core.mjs:15:StringLiteral` - `core/skills/queue/scripts/queue-file-core.mjs:15` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-file-core.mjs:20:ObjectLiteral` - `core/skills/queue/scripts/queue-file-core.mjs:20` ObjectLiteral -> `{}`
+  - `core/skills/queue/scripts/queue-file-core.mjs:22:ObjectLiteral` - `core/skills/queue/scripts/queue-file-core.mjs:22` ObjectLiteral -> `{}`
+  - `core/skills/queue/scripts/queue-file-core.mjs:22:ConditionalExpression#2` - `core/skills/queue/scripts/queue-file-core.mjs:22` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-file-core.mjs:20:ArrayDeclaration` - `core/skills/queue/scripts/queue-file-core.mjs:20` ArrayDeclaration -> `[]`
+  - `core/skills/queue/scripts/queue-file-core.mjs:22:ConditionalExpression` - `core/skills/queue/scripts/queue-file-core.mjs:22` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-file-core.mjs:26:ConditionalExpression#3` - `core/skills/queue/scripts/queue-file-core.mjs:26` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-file-core.mjs:24:ConditionalExpression` - `core/skills/queue/scripts/queue-file-core.mjs:24` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-file-core.mjs:43:ConditionalExpression` - `core/skills/queue/scripts/queue-file-core.mjs:43` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-file-core.mjs:51:ConditionalExpression` - `core/skills/queue/scripts/queue-file-core.mjs:51` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-file-core.mjs:45:ConditionalExpression#2` - `core/skills/queue/scripts/queue-file-core.mjs:45` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-file-core.mjs:55:ConditionalExpression` - `core/skills/queue/scripts/queue-file-core.mjs:55` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-file-core.mjs:59:ConditionalExpression` - `core/skills/queue/scripts/queue-file-core.mjs:59` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-file-core.mjs:63:ConditionalExpression` - `core/skills/queue/scripts/queue-file-core.mjs:63` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-file-core.mjs:68:ConditionalExpression` - `core/skills/queue/scripts/queue-file-core.mjs:68` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-file-core.mjs:73:ConditionalExpression#3` - `core/skills/queue/scripts/queue-file-core.mjs:73` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-file-core.mjs:82:StringLiteral` - `core/skills/queue/scripts/queue-file-core.mjs:82` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-file-core.mjs:83:ConditionalExpression` - `core/skills/queue/scripts/queue-file-core.mjs:83` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-file-core.mjs:81:ConditionalExpression` - `core/skills/queue/scripts/queue-file-core.mjs:81` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-file-core.mjs:84:LogicalOperator` - `core/skills/queue/scripts/queue-file-core.mjs:84` LogicalOperator -> `typeof value.product !== 'string' && !SLUG.test(value.product)`
+  - `core/skills/queue/scripts/queue-file-core.mjs:84:ConditionalExpression#2` - `core/skills/queue/scripts/queue-file-core.mjs:84` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-file-core.mjs:84:ConditionalExpression` - `core/skills/queue/scripts/queue-file-core.mjs:84` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-file-core.mjs:85:ConditionalExpression#4` - `core/skills/queue/scripts/queue-file-core.mjs:85` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-file-core.mjs:85:StringLiteral#2` - `core/skills/queue/scripts/queue-file-core.mjs:85` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-file-core.mjs:86:ConditionalExpression` - `core/skills/queue/scripts/queue-file-core.mjs:86` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-file-core.mjs:92:ConditionalExpression` - `core/skills/queue/scripts/queue-file-core.mjs:92` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-file-core.mjs:95:ConditionalExpression#2` - `core/skills/queue/scripts/queue-file-core.mjs:95` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-file-core.mjs:114:ConditionalExpression#6` - `core/skills/queue/scripts/queue-file-core.mjs:114` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-file-core.mjs:114:MethodExpression#3` - `core/skills/queue/scripts/queue-file-core.mjs:114` MethodExpression -> `line.endsWith('>>>>>>> ')`
+  - `core/skills/queue/scripts/queue-history-core.mjs:10:Regex` - `core/skills/queue/scripts/queue-history-core.mjs:10` Regex -> `/\.workflow\/sessions\/(context-[^/]*\.md)$/`
+  - `core/skills/queue/scripts/queue-history-core.mjs:11:Regex#4` - `core/skills/queue/scripts/queue-history-core.mjs:11` Regex -> `/^\.workflow\/specs\/([^/]+)-spec\.md/`
+  - `core/skills/queue/scripts/queue-history-core.mjs:11:Regex` - `core/skills/queue/scripts/queue-history-core.mjs:11` Regex -> `/\.workflow\/specs\/([^/]+)-spec\.md$/`
+  - `core/skills/queue/scripts/queue-history-core.mjs:10:Regex#3` - `core/skills/queue/scripts/queue-history-core.mjs:10` Regex -> `/^\.workflow\/sessions\/(context-[^/]*\.md)/`
+  - `core/skills/queue/scripts/queue-history-core.mjs:11:Regex#3` - `core/skills/queue/scripts/queue-history-core.mjs:11` Regex -> `/^\.workflow\/specs\/([^/])-spec\.md$/`
+  - `core/skills/queue/scripts/queue-history-core.mjs:12:Regex` - `core/skills/queue/scripts/queue-history-core.mjs:12` Regex -> `/\.workflow\/plans\/([^/]+)\/plan\.md$/`
+  - `core/skills/queue/scripts/queue-history-core.mjs:11:Regex#2` - `core/skills/queue/scripts/queue-history-core.mjs:11` Regex -> `/^\.workflow\/specs\/([/]+)-spec\.md$/`
+  - `core/skills/queue/scripts/queue-history-core.mjs:12:Regex#4` - `core/skills/queue/scripts/queue-history-core.mjs:12` Regex -> `/^\.workflow\/plans\/([^/]+)\/plan\.md/`
+  - `core/skills/queue/scripts/queue-history-core.mjs:15:ArrowFunction` - `core/skills/queue/scripts/queue-history-core.mjs:15` ArrowFunction -> `() => undefined`
+  - `core/skills/queue/scripts/queue-history-core.mjs:13:Regex` - `core/skills/queue/scripts/queue-history-core.mjs:13` Regex -> `/\.workflow\/incubations\//`
+  - `core/skills/queue/scripts/queue-history-core.mjs:16:StringLiteral` - `core/skills/queue/scripts/queue-history-core.mjs:16` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-history-core.mjs:17:ConditionalExpression#4` - `core/skills/queue/scripts/queue-history-core.mjs:17` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:17:StringLiteral#2` - `core/skills/queue/scripts/queue-history-core.mjs:17` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-history-core.mjs:20:ArrowFunction` - `core/skills/queue/scripts/queue-history-core.mjs:20` ArrowFunction -> `() => undefined`
+  - `core/skills/queue/scripts/queue-history-core.mjs:30:MethodExpression` - `core/skills/queue/scripts/queue-history-core.mjs:30` MethodExpression -> `fields[0]`
+  - `core/skills/queue/scripts/queue-history-core.mjs:36:OptionalChaining` - `core/skills/queue/scripts/queue-history-core.mjs:36` OptionalChaining -> `` /^- Reconciled:\s*`([0-9a-f]{7,40})/m.exec(planText)[1] ``
+  - `core/skills/queue/scripts/queue-history-core.mjs:36:Regex#5` - `core/skills/queue/scripts/queue-history-core.mjs:36` Regex -> `` /^- Reconciled:\s`([0-9a-f]{7,40})/m ``
+  - `core/skills/queue/scripts/queue-history-core.mjs:36:Regex` - `core/skills/queue/scripts/queue-history-core.mjs:36` Regex -> `` /- Reconciled:\s*`([0-9a-f]{7,40})/m ``
+  - `core/skills/queue/scripts/queue-history-core.mjs:38:StringLiteral` - `core/skills/queue/scripts/queue-history-core.mjs:38` StringLiteral -> ``` `` ```
+  - `core/skills/queue/scripts/queue-history-core.mjs:38:ArrowFunction` - `core/skills/queue/scripts/queue-history-core.mjs:38` ArrowFunction -> `() => undefined`
+  - `core/skills/queue/scripts/queue-history-core.mjs:43:BooleanLiteral` - `core/skills/queue/scripts/queue-history-core.mjs:43` BooleanLiteral -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:45:Regex#2` - `core/skills/queue/scripts/queue-history-core.mjs:45` Regex -> `/## Sources\b/`
+  - `core/skills/queue/scripts/queue-history-core.mjs:46:ConditionalExpression#2` - `core/skills/queue/scripts/queue-history-core.mjs:46` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:45:Regex` - `core/skills/queue/scripts/queue-history-core.mjs:45` Regex -> `/## /`
+  - `core/skills/queue/scripts/queue-history-core.mjs:46:ArrayDeclaration` - `core/skills/queue/scripts/queue-history-core.mjs:46` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/queue/scripts/queue-history-core.mjs:60:ConditionalExpression#2` - `core/skills/queue/scripts/queue-history-core.mjs:60` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:65:ConditionalExpression` - `core/skills/queue/scripts/queue-history-core.mjs:65` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:67:ConditionalExpression` - `core/skills/queue/scripts/queue-history-core.mjs:67` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:70:ConditionalExpression` - `core/skills/queue/scripts/queue-history-core.mjs:70` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:71:ConditionalExpression` - `core/skills/queue/scripts/queue-history-core.mjs:71` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:90:ConditionalExpression#2` - `core/skills/queue/scripts/queue-history-core.mjs:90` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:84:ArrayDeclaration` - `core/skills/queue/scripts/queue-history-core.mjs:84` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/queue/scripts/queue-history-core.mjs:96:ConditionalExpression` - `core/skills/queue/scripts/queue-history-core.mjs:96` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:101:ConditionalExpression` - `core/skills/queue/scripts/queue-history-core.mjs:101` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:109:BlockStatement` - `core/skills/queue/scripts/queue-history-core.mjs:109` BlockStatement -> `{}`
+  - `core/skills/queue/scripts/queue-history-core.mjs:108:ArrowFunction` - `core/skills/queue/scripts/queue-history-core.mjs:108` ArrowFunction -> `() => undefined`
+  - `core/skills/queue/scripts/queue-history-core.mjs:111:ConditionalExpression#2` - `core/skills/queue/scripts/queue-history-core.mjs:111` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:111:EqualityOperator` - `core/skills/queue/scripts/queue-history-core.mjs:111` EqualityOperator -> `e.done !== null`
+  - `core/skills/queue/scripts/queue-history-core.mjs:111:ConditionalExpression` - `core/skills/queue/scripts/queue-history-core.mjs:111` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:110:ConditionalExpression` - `core/skills/queue/scripts/queue-history-core.mjs:110` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:110:ConditionalExpression#2` - `core/skills/queue/scripts/queue-history-core.mjs:110` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:113:MethodExpression` - `core/skills/queue/scripts/queue-history-core.mjs:113` MethodExpression -> `inFile`
+  - `core/skills/queue/scripts/queue-history-core.mjs:113:ArrowFunction` - `core/skills/queue/scripts/queue-history-core.mjs:113` ArrowFunction -> `() => undefined`
+  - `core/skills/queue/scripts/queue-history-core.mjs:113:ArrayDeclaration` - `core/skills/queue/scripts/queue-history-core.mjs:113` ArrayDeclaration -> `[]`
+  - `core/skills/queue/scripts/queue-history-core.mjs:116:ConditionalExpression#2` - `core/skills/queue/scripts/queue-history-core.mjs:116` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:126:StringLiteral` - `core/skills/queue/scripts/queue-history-core.mjs:126` StringLiteral -> ``` `` ```
+  - `core/skills/queue/scripts/queue-history-core.mjs:118:CallExpression` - `core/skills/queue/scripts/queue-history-core.mjs:118` CallExpression -> `;`
+  - `core/skills/queue/scripts/queue-history-core.mjs:127:ConditionalExpression` - `core/skills/queue/scripts/queue-history-core.mjs:127` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:127:ConditionalExpression#2` - `core/skills/queue/scripts/queue-history-core.mjs:127` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:127:MethodExpression` - `core/skills/queue/scripts/queue-history-core.mjs:127` MethodExpression -> `entries`
+  - `core/skills/queue/scripts/queue-history-core.mjs:127:ArrowFunction` - `core/skills/queue/scripts/queue-history-core.mjs:127` ArrowFunction -> `() => undefined`
+  - `core/skills/queue/scripts/queue-history-core.mjs:127:LogicalOperator` - `core/skills/queue/scripts/queue-history-core.mjs:127` LogicalOperator -> `!e.dropped || e.done === null || e.done >= first.step`
+  - `core/skills/queue/scripts/queue-history-core.mjs:127:BooleanLiteral` - `core/skills/queue/scripts/queue-history-core.mjs:127` BooleanLiteral -> `e.dropped`
+  - `core/skills/queue/scripts/queue-history-core.mjs:127:LogicalOperator#2` - `core/skills/queue/scripts/queue-history-core.mjs:127` LogicalOperator -> `e.done === null && e.done >= first.step`
+  - `core/skills/queue/scripts/queue-history-core.mjs:127:EqualityOperator#3` - `core/skills/queue/scripts/queue-history-core.mjs:127` EqualityOperator -> `e.done > first.step`
+  - `core/skills/queue/scripts/queue-history-core.mjs:127:ConditionalExpression#4` - `core/skills/queue/scripts/queue-history-core.mjs:127` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:127:ConditionalExpression#3` - `core/skills/queue/scripts/queue-history-core.mjs:127` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:127:EqualityOperator` - `core/skills/queue/scripts/queue-history-core.mjs:127` EqualityOperator -> `e.done !== null`
+  - `core/skills/queue/scripts/queue-history-core.mjs:127:ConditionalExpression#5` - `core/skills/queue/scripts/queue-history-core.mjs:127` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:127:EqualityOperator#2` - `core/skills/queue/scripts/queue-history-core.mjs:127` EqualityOperator -> `e.done < first.step`
+  - `core/skills/queue/scripts/queue-history-core.mjs:128:ArrowFunction` - `core/skills/queue/scripts/queue-history-core.mjs:128` ArrowFunction -> `() => undefined`
+  - `core/skills/queue/scripts/queue-history-core.mjs:128:StringLiteral` - `core/skills/queue/scripts/queue-history-core.mjs:128` StringLiteral -> ``` `` ```
+  - `core/skills/queue/scripts/queue-history-core.mjs:128:ConditionalExpression` - `core/skills/queue/scripts/queue-history-core.mjs:128` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:129:ConditionalExpression` - `core/skills/queue/scripts/queue-history-core.mjs:129` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:130:ConditionalExpression` - `core/skills/queue/scripts/queue-history-core.mjs:130` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:130:LogicalOperator#2` - `core/skills/queue/scripts/queue-history-core.mjs:130` LogicalOperator -> `e.feature.source !== undefined && INCUBATION.test(e.feature.source) || text.includes(e.feature.source)`
+  - `core/skills/queue/scripts/queue-history-core.mjs:130:LogicalOperator` - `core/skills/queue/scripts/queue-history-core.mjs:130` LogicalOperator -> `e.feature.source !== undefined || INCUBATION.test(e.feature.source)`
+  - `core/skills/queue/scripts/queue-history-core.mjs:130:ConditionalExpression#2` - `core/skills/queue/scripts/queue-history-core.mjs:130` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:130:ConditionalExpression#3` - `core/skills/queue/scripts/queue-history-core.mjs:130` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:130:ArrowFunction` - `core/skills/queue/scripts/queue-history-core.mjs:130` ArrowFunction -> `() => undefined`
+  - `core/skills/queue/scripts/queue-history-core.mjs:130:EqualityOperator` - `core/skills/queue/scripts/queue-history-core.mjs:130` EqualityOperator -> `e.feature.source === undefined`
+  - `core/skills/queue/scripts/queue-history-core.mjs:131:ConditionalExpression` - `core/skills/queue/scripts/queue-history-core.mjs:131` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:132:ConditionalExpression#3` - `core/skills/queue/scripts/queue-history-core.mjs:132` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:144:ConditionalExpression#3` - `core/skills/queue/scripts/queue-history-core.mjs:144` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:144:LogicalOperator#2` - `core/skills/queue/scripts/queue-history-core.mjs:144` LogicalOperator -> `(plan === undefined || spec === undefined) && !goodNext(nextOf(plan))`
+  - `core/skills/queue/scripts/queue-history-core.mjs:144:LogicalOperator` - `core/skills/queue/scripts/queue-history-core.mjs:144` LogicalOperator -> `plan === undefined && spec === undefined`
+  - `core/skills/queue/scripts/queue-history-core.mjs:144:ConditionalExpression#2` - `core/skills/queue/scripts/queue-history-core.mjs:144` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:144:ConditionalExpression` - `core/skills/queue/scripts/queue-history-core.mjs:144` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:144:ConditionalExpression#5` - `core/skills/queue/scripts/queue-history-core.mjs:144` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:146:ConditionalExpression` - `core/skills/queue/scripts/queue-history-core.mjs:146` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:147:ConditionalExpression` - `core/skills/queue/scripts/queue-history-core.mjs:147` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:148:ConditionalExpression#2` - `core/skills/queue/scripts/queue-history-core.mjs:148` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:154:MethodExpression#2` - `core/skills/queue/scripts/queue-history-core.mjs:154` MethodExpression -> `[...owners].filter(([, owner]) => owner === e).map(([file]) => file)`
+  - `core/skills/queue/scripts/queue-history-core.mjs:157:BlockStatement` - `core/skills/queue/scripts/queue-history-core.mjs:157` BlockStatement -> `{}`
+  - `core/skills/queue/scripts/queue-history-core.mjs:159:ConditionalExpression#2` - `core/skills/queue/scripts/queue-history-core.mjs:159` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:158:StringLiteral` - `core/skills/queue/scripts/queue-history-core.mjs:158` StringLiteral -> ``` `` ```
+  - `core/skills/queue/scripts/queue-history-core.mjs:159:EqualityOperator` - `core/skills/queue/scripts/queue-history-core.mjs:159` EqualityOperator -> `spec === undefined`
+  - `core/skills/queue/scripts/queue-history-core.mjs:159:ConditionalExpression` - `core/skills/queue/scripts/queue-history-core.mjs:159` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:163:MethodExpression` - `core/skills/queue/scripts/queue-history-core.mjs:163` MethodExpression -> `byProduct[slug]`
+  - `core/skills/queue/scripts/queue-history-core.mjs:163:ConditionalExpression#2` - `core/skills/queue/scripts/queue-history-core.mjs:163` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:164:MethodExpression#2` - `core/skills/queue/scripts/queue-history-core.mjs:164` MethodExpression -> `finals.some(x => g.names.has(x.file))`
+  - `core/skills/queue/scripts/queue-history-core.mjs:171:ConditionalExpression#2` - `core/skills/queue/scripts/queue-history-core.mjs:171` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:181:ConditionalExpression#2` - `core/skills/queue/scripts/queue-history-core.mjs:181` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:182:ConditionalExpression#2` - `core/skills/queue/scripts/queue-history-core.mjs:182` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:182:MethodExpression` - `core/skills/queue/scripts/queue-history-core.mjs:182` MethodExpression -> `inFile`
+  - `core/skills/queue/scripts/queue-history-core.mjs:183:ConditionalExpression` - `core/skills/queue/scripts/queue-history-core.mjs:183` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:185:ConditionalExpression#2` - `core/skills/queue/scripts/queue-history-core.mjs:185` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:197:EqualityOperator` - `core/skills/queue/scripts/queue-history-core.mjs:197` EqualityOperator -> `e.done !== null`
+  - `core/skills/queue/scripts/queue-history-core.mjs:197:ConditionalExpression#2` - `core/skills/queue/scripts/queue-history-core.mjs:197` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:197:ArrayDeclaration` - `core/skills/queue/scripts/queue-history-core.mjs:197` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/queue/scripts/queue-history-core.mjs:197:ConditionalExpression` - `core/skills/queue/scripts/queue-history-core.mjs:197` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/plan-next-core.mjs:6:ConditionalExpression#4` - `core/skills/pull-work/scripts/plan-next-core.mjs:6` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/plan-next-core.mjs:7:Regex#2` - `core/skills/pull-work/scripts/plan-next-core.mjs:7` Regex -> `/- Next:/`
+  - `core/skills/pull-work/scripts/plan-next-core.mjs:8:Regex` - `core/skills/pull-work/scripts/plan-next-core.mjs:8` Regex -> `/- Next:/`
+  - `core/skills/pull-work/scripts/plan-next-core.mjs:15:Regex#5` - `core/skills/pull-work/scripts/plan-next-core.mjs:15` Regex -> `/^P(\d+)\s(S\d+(?:\s*,\s*S\d+)*)$/`
+  - `core/skills/pull-work/scripts/plan-next-core.mjs:15:Regex#13` - `core/skills/pull-work/scripts/plan-next-core.mjs:15` Regex -> `/^P(\d+)\s+(S\d+(?:\s*,\s*S\d+)*)/`
+  - `core/skills/pull-work/scripts/plan-next-core.mjs:15:Regex` - `core/skills/pull-work/scripts/plan-next-core.mjs:15` Regex -> `/P(\d+)\s+(S\d+(?:\s*,\s*S\d+)*)$/`
+  - `core/skills/pull-work/scripts/plan-next-core.mjs:15:Regex#8` - `core/skills/pull-work/scripts/plan-next-core.mjs:15` Regex -> `/^P(\d+)\s+(S\d+(?:\S*,\s*S\d+)*)$/`
+  - `core/skills/pull-work/scripts/plan-next-core.mjs:15:Regex#14` - `core/skills/pull-work/scripts/plan-next-core.mjs:15` Regex -> `/^P(\d+)\s+(S\d+(?:\s*,\sS\d+)*)$/`
+  - `core/skills/pull-work/scripts/plan-next-core.mjs:24:ConditionalExpression` - `core/skills/pull-work/scripts/plan-next-core.mjs:24` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/plan-next-core.mjs:37:Regex#8` - `core/skills/pull-work/scripts/plan-next-core.mjs:37` Regex -> `/^(plan P\d+|phase review P\d+|carry-forward(?:\s+P\d+)?)/`
+  - `core/skills/pull-work/scripts/plan-next-core.mjs:37:Regex` - `core/skills/pull-work/scripts/plan-next-core.mjs:37` Regex -> `/(plan P\d+|phase review P\d+|carry-forward(?:\s+P\d+)?)$/`
+  - `core/skills/pull-work/scripts/plan-next-core.mjs:37:Regex#9` - `core/skills/pull-work/scripts/plan-next-core.mjs:37` Regex -> `/^(plan P\d+|phase review P\d+|carry-forward(?:\sP\d+)?)$/`
+  - `core/skills/pull-work/scripts/plan-next-core.mjs:37:Regex#7` - `core/skills/pull-work/scripts/plan-next-core.mjs:37` Regex -> `/^(plan P\d+|phase review P\d+|carry-forward(?:\s+P\d+))$/`
+  - `core/skills/pull-work/scripts/plan-next-core.mjs:37:Regex#4` - `core/skills/pull-work/scripts/plan-next-core.mjs:37` Regex -> `/^(plan P\d+|phase review P\d+|carry-forward(?:\S+P\d+)?)$/`
+  - `core/skills/pull-work/scripts/plan-next-core.mjs:37:Regex#6` - `core/skills/pull-work/scripts/plan-next-core.mjs:37` Regex -> `/^(plan P\d+|phase review P\d+|carry-forward(?:\s+P\d)?)$/`
+  - `core/skills/pull-work/scripts/plan-next-core.mjs:37:Regex#5` - `core/skills/pull-work/scripts/plan-next-core.mjs:37` Regex -> `/^(plan P\d+|phase review P\d+|carry-forward(?:\s+P\D+)?)$/`
+  - `core/skills/pull-work/scripts/plan-next-core.mjs:40:Regex#3` - `core/skills/pull-work/scripts/plan-next-core.mjs:40` Regex -> `/blocked (S\d+)/`
+- **No coverage:**
+  - `core/skills/queue/scripts/queue-core.mjs` - 34 no-coverage mutants on lines 38, 64, 97, 100-102, 112, 114, 117, 141-142, 155, 180, 185-190
+  - `core/skills/queue/scripts/queue-file-core.mjs` - 7 no-coverage mutants on lines 14, 59, 63, 81, 84, 86, 92
+  - `core/skills/queue/scripts/queue-history-core.mjs` - 23 no-coverage mutants on lines 15, 20, 65, 96-98, 101
+- **Critique:** none
+- **Confirmed equivalents:** none
+- **Claims:**
+  - `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator` - byUnit is only a sort comparator on distinct names, so <= gives the same order
+  - `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator#3` - returning 0 instead of 1 for a greater name sorts distinct names the same
+  - `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator#4` - >= and > order distinct names the same
+  - `core/skills/queue/scripts/queue-core.mjs:4:ConditionalExpression#3` - 0 and 1 sort distinct names the same in V8
+  - `core/skills/queue/scripts/queue-core.mjs:4:ConditionalExpression#4` - the inner test is true only for distinct names
+  - `core/skills/queue/scripts/queue-core.mjs:14:Regex` - the line already starts with Status: because of startsWith, so the ^ adds nothing
+  - `core/skills/queue/scripts/queue-core.mjs:14:Regex#6` - differs only when text is glued to incubating (incubating-x), which R186 leaves open
+  - `core/skills/queue/scripts/queue-core.mjs:20:StringLiteral#8` - landed is first only when every Product landed, a done Feature that status leaves out
+  - `core/skills/queue/scripts/queue-core.mjs:25:ConditionalExpression#4` - next === null is redundant: NEXT_GREEN.test(null) tests the text null and fails
+  - `core/skills/queue/scripts/queue-core.mjs:38:StringLiteral#2` - planningDueReason only compares the spec value to changed
+  - `core/skills/queue/scripts/queue-core.mjs:63:StringLiteral#2` - the default only feeds line.includes(Supersedes:), false for both defaults
+  - `core/skills/queue/scripts/queue-core.mjs:64:StringLiteral` - includes('') is true only for the empty default, and slice and match then give [] as before
+  - `core/skills/queue/scripts/queue-core.mjs:125:ArrayDeclaration` - the default owned entry is dropped by the sessions[file] !== undefined filter
+  - `core/skills/queue/scripts/queue-core.mjs:125:ArrayDeclaration#2` - the default landed entry never equals a real Product slug
+  - `core/skills/queue/scripts/queue-core.mjs:128:MethodExpression#2` - assignSessions already sorts each Product's Sessions by file name
+  - `core/skills/queue/scripts/queue-core.mjs:179:ArrayDeclaration` - the default warning entry has length 1, and a Warning needs more than 1
+  - `core/skills/queue/scripts/queue-file-core.mjs:22:ConditionalExpression#2` - with relief null, spreading it gives a group with no value, and the loop skips it
+  - `core/skills/pull-work/scripts/plan-next-core.mjs:8:Regex` - the line was already chosen by ^- Next:, so the first unanchored match is at index 0
+  - `core/skills/queue/scripts/queue-history-core.mjs:13:Regex` - parseQueue already forces sources to start with .workflow/, so the missing ^ has no effect
+  - `core/skills/queue/scripts/queue-history-core.mjs:46:ArrayDeclaration` - an extra Stryker was here name never equals a Session file
+  - `core/skills/queue/scripts/queue-history-core.mjs:70:ConditionalExpression` - reconciledOf(null) tests the text null, gives null, and the next check skips it
+  - `core/skills/queue/scripts/queue-history-core.mjs:84:ArrayDeclaration` - the string entry fails the candidates filter (e.done undefined), so it never matches
+  - `core/skills/queue/scripts/queue-history-core.mjs:90:ConditionalExpression#2` - this only skips a memo cache of sessionFacts
+  - `core/skills/queue/scripts/queue-history-core.mjs:113:MethodExpression` - only names from the new feature list are looked up in kept, and all are in names
+  - `core/skills/queue/scripts/queue-history-core.mjs:132:ConditionalExpression#3` - only returns a dropped Entry no longer in inFile, which nothing reads
+  - `core/skills/queue/scripts/queue-history-core.mjs:144:ConditionalExpression#3` - nextOf(undefined) is null, which is not good, so the next operand already skips it
+  - `core/skills/queue/scripts/queue-history-core.mjs:146:ConditionalExpression` - a null ref looks up a missing key null:<slug>, the same as the null branch
+  - `core/skills/queue/scripts/queue-history-core.mjs:159:ConditionalExpression#2` - setting specs[slug] to undefined reads the same as an absent key
+  - `core/skills/queue/scripts/queue-history-core.mjs:171:ConditionalExpression#2` - re-parsing unchanged queue text gives the same Entries
+  - `core/skills/queue/scripts/queue-history-core.mjs:183:ConditionalExpression` - the open.length === 0 guard is only an early return; later loops do nothing
+- **Waiver drafts:**
+  - `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"EqualityOperator","source":"const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);","diff":"a <= b","occurrences":[1]}` - 2 survivors: `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator`, `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator#3`
+  - `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator#4` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"EqualityOperator","source":"const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);","diff":"a >= b","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator#4`
+  - `core/skills/queue/scripts/queue-core.mjs:4:ConditionalExpression#3` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"ConditionalExpression","source":"const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:4:ConditionalExpression#3`
+  - `core/skills/queue/scripts/queue-core.mjs:4:ConditionalExpression#4` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"ConditionalExpression","source":"const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:4:ConditionalExpression#4`
+  - `core/skills/queue/scripts/queue-core.mjs:14:Regex` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"Regex","source":"    else if (/^Status:\\s*incubating(?:\\s.*)?$/.test(line)) parked.push({ name, label: name });","diff":"/Status:\\s*incubating(?:\\s.*)?$/","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:14:Regex`
+  - `core/skills/queue/scripts/queue-core.mjs:14:Regex#6` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"Regex","source":"    else if (/^Status:\\s*incubating(?:\\s.*)?$/.test(line)) parked.push({ name, label: name });","diff":"/^Status:\\s*incubating(?:\\s.*)?/","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:14:Regex#6`
+  - `core/skills/queue/scripts/queue-core.mjs:20:StringLiteral#8` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"StringLiteral","source":"const STAGES = ['draft session', 'needs session', 'needs spec', 'needs plan', 'planning', 'ready to land', 'building', 'landed'];","diff":"\"\"","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:20:StringLiteral#8`
+  - `core/skills/queue/scripts/queue-core.mjs:25:ConditionalExpression#4` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"ConditionalExpression","source":"  if (specChanged || next === null || !NEXT_GREEN.test(next)) return false;","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:25:ConditionalExpression#4`
+  - `core/skills/queue/scripts/queue-core.mjs:38:StringLiteral#2` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"StringLiteral","source":"  { hasPlan: true, spec: plan.specChanged ? 'changed' : 'unchanged', parts: partsOf(plan.next) },","diff":"\"\"","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:38:StringLiteral#2`
+  - `core/skills/queue/scripts/queue-core.mjs:63:StringLiteral#2` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"StringLiteral","source":"  const line = header.split('\\n').find((l) => /Supersedes:/.test(l)) ?? '';","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:63:StringLiteral#2`
+  - `core/skills/queue/scripts/queue-core.mjs:64:StringLiteral` - `` {"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"StringLiteral","source":"  const supersedes = line.includes('Supersedes:') ? line.slice(line.indexOf('Supersedes:')).match(/context-[^\\s`,;]*\\.md/g) ?? [] : [];","diff":"\"\"","occurrences":[1]} `` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:64:StringLiteral`
+  - `core/skills/queue/scripts/queue-core.mjs:125:ArrayDeclaration` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"ArrayDeclaration","source":"export function featureStatus({ features, sessions, owned = [], landed = [], specs, plans }) {","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 2 survivors: `core/skills/queue/scripts/queue-core.mjs:125:ArrayDeclaration`, `core/skills/queue/scripts/queue-core.mjs:125:ArrayDeclaration#2`
+  - `core/skills/queue/scripts/queue-core.mjs:128:MethodExpression#2` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"MethodExpression","source":"  const belongs = owned.filter((file) => sessions[file] !== undefined).sort(byUnit).map((file) => ({ file, ...sessionFacts(sessions[file]) }));","diff":"owned.filter(file => sessions[file] !== undefined)","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:128:MethodExpression#2`
+  - `core/skills/queue/scripts/queue-core.mjs:179:ArrayDeclaration` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"ArrayDeclaration","source":"export function renderStatus({ branch, open, parked, live = null, allDone = false, warning = [], next = null, blocked = null, mismatch = [] }) {","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:179:ArrayDeclaration`
+  - `core/skills/queue/scripts/queue-file-core.mjs:22:ConditionalExpression#2` - `{"file":"core/skills/queue/scripts/queue-file-core.mjs","mutator":"ConditionalExpression","source":"  if (relief) groups.push({ ...relief, keys: RELIEF_KEYS });","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-file-core.mjs:22:ConditionalExpression#2`
+  - `core/skills/pull-work/scripts/plan-next-core.mjs:8:Regex` - `{"file":"core/skills/pull-work/scripts/plan-next-core.mjs","mutator":"Regex","source":"  return line === undefined ? null : line.replace(/^- Next:/, '').trim();","diff":"/- Next:/","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/plan-next-core.mjs:8:Regex`
+  - `core/skills/queue/scripts/queue-history-core.mjs:13:Regex` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"Regex","source":"const INCUBATION = /^\\.workflow\\/incubations\\//;","diff":"/\\.workflow\\/incubations\\//","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:13:Regex`
+  - `core/skills/queue/scripts/queue-history-core.mjs:46:ArrayDeclaration` - `` {"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"ArrayDeclaration","source":"    else if (inSources) for (const name of line.match(/context-[^\\s`,;()]*\\.md/g) ?? []) names.add(name);","diff":"[\"Stryker was here\"]","occurrences":[1]} `` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:46:ArrayDeclaration`
+  - `core/skills/queue/scripts/queue-history-core.mjs:70:ConditionalExpression` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"ConditionalExpression","source":"      const ref = text === null ? null : reconciledOf(text);","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:70:ConditionalExpression`
+  - `core/skills/queue/scripts/queue-history-core.mjs:84:ArrayDeclaration` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"ArrayDeclaration","source":"  const entries = [];","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:84:ArrayDeclaration`
+  - `core/skills/queue/scripts/queue-history-core.mjs:90:ConditionalExpression#2` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"ConditionalExpression","source":"    if (!factsCache.has(text)) factsCache.set(text, sessionFacts(text));","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:90:ConditionalExpression#2`
+  - `core/skills/queue/scripts/queue-history-core.mjs:113:MethodExpression` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"MethodExpression","source":"    const kept = new Map(inFile.filter((e) => names.has(e.name)).map((e) => [e.name, e]));","diff":"inFile","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:113:MethodExpression`
+  - `core/skills/queue/scripts/queue-history-core.mjs:132:ConditionalExpression#3` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"ConditionalExpression","source":"    return first.rule3 !== null && !first.rule3.dropped ? first.rule3 : null;","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:132:ConditionalExpression#3`
+  - `core/skills/queue/scripts/queue-history-core.mjs:146:ConditionalExpression` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"ConditionalExpression","source":"      const atRef = ref === null ? null : refSpecs[refKey(ref, slug)];","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:146:ConditionalExpression`
+  - `core/skills/queue/scripts/queue-history-core.mjs:159:ConditionalExpression#2` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"ConditionalExpression","source":"      if (spec !== undefined) specs[slug] = spec;","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:159:ConditionalExpression#2`
+  - `core/skills/queue/scripts/queue-history-core.mjs:171:ConditionalExpression#2` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"ConditionalExpression","source":"    if (touched.has(QUEUE_FILE)) {","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:171:ConditionalExpression#2`
+  - `core/skills/queue/scripts/queue-history-core.mjs:183:ConditionalExpression` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"ConditionalExpression","source":"    if (open.length === 0) return;","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:183:ConditionalExpression`
+- **Files:** edit `tests/unit/plan-next-core.test.mjs`; edit `tests/unit/queue-core.test.mjs`; edit `tests/unit/queue-file-core.test.mjs`; edit `tests/unit/queue-history-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/plan-next-core.test.mjs tests/unit/queue-core.test.mjs tests/unit/queue-file-core.test.mjs tests/unit/queue-history-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `core/skills/pull-work/scripts/plan-next-core.mjs:8:Regex`, `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator`, `core/skills/queue/scripts/queue-core.mjs:4:ConditionalExpression#4`, `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator#4`, `core/skills/queue/scripts/queue-core.mjs:4:ConditionalExpression#3`, `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator#3`, `core/skills/queue/scripts/queue-core.mjs:14:Regex`, `core/skills/queue/scripts/queue-core.mjs:14:Regex#6`, `core/skills/queue/scripts/queue-core.mjs:20:StringLiteral#8`, `core/skills/queue/scripts/queue-core.mjs:25:ConditionalExpression#4`, `core/skills/queue/scripts/queue-core.mjs:31:ConditionalExpression`, `core/skills/queue/scripts/queue-core.mjs:38:StringLiteral#2`, `core/skills/queue/scripts/queue-core.mjs:64:StringLiteral`, `core/skills/queue/scripts/queue-core.mjs:63:StringLiteral#2`, `core/skills/queue/scripts/queue-core.mjs:125:ArrayDeclaration`, `core/skills/queue/scripts/queue-core.mjs:125:ArrayDeclaration#2`, `core/skills/queue/scripts/queue-core.mjs:128:MethodExpression#2`, `core/skills/queue/scripts/queue-core.mjs:155:ArrayDeclaration`, `core/skills/queue/scripts/queue-core.mjs:179:ArrayDeclaration`, `core/skills/queue/scripts/queue-file-core.mjs:14:ArrayDeclaration`, `core/skills/queue/scripts/queue-file-core.mjs:22:ConditionalExpression#2`, `core/skills/queue/scripts/queue-history-core.mjs:13:Regex`, `core/skills/queue/scripts/queue-history-core.mjs:15:ConditionalExpression#2`, `core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator`, `core/skills/queue/scripts/queue-history-core.mjs:15:ConditionalExpression#4`, `core/skills/queue/scripts/queue-history-core.mjs:15:ConditionalExpression#3`, `core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator#4`, `core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator#3`, `core/skills/queue/scripts/queue-history-core.mjs:46:ArrayDeclaration`, `core/skills/queue/scripts/queue-history-core.mjs:70:ConditionalExpression`, `core/skills/queue/scripts/queue-history-core.mjs:84:ArrayDeclaration`, `core/skills/queue/scripts/queue-history-core.mjs:90:ConditionalExpression#2`, `core/skills/queue/scripts/queue-history-core.mjs:113:MethodExpression`, `core/skills/queue/scripts/queue-history-core.mjs:130:ConditionalExpression`, `core/skills/queue/scripts/queue-history-core.mjs:132:ConditionalExpression#3`, `core/skills/queue/scripts/queue-history-core.mjs:144:ConditionalExpression`, `core/skills/queue/scripts/queue-history-core.mjs:146:ConditionalExpression`, `core/skills/queue/scripts/queue-history-core.mjs:159:ConditionalExpression#2`, `core/skills/queue/scripts/queue-history-core.mjs:171:ConditionalExpression#2`, `core/skills/queue/scripts/queue-history-core.mjs:183:ConditionalExpression`
+- **Rerun summary:** Mutation: stryker-node-esm - 4 files, 1152 killed, 40 survived, 0 no coverage, score 96.6%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 1 failed - survivors remain: core/skills/queue/scripts/queue-core.mjs:31:ConditionalExpression, core/skills/queue/scripts/queue-core.mjs:155:ArrayDeclaration, core/skills/queue/scripts/queue-file-core.mjs:14:ArrayDeclaration, core/skills/queue/scripts/queue-history-core.mjs:15:ConditionalExpression#2, core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator, core/skills/queue/scripts/queue-history-core.mjs:15:ConditionalExpression#4, core/skills/queue/scripts/queue-history-core.mjs:15:ConditionalExpression#3, core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator#4, core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator#3, core/skills/queue/scripts/queue-history-core.mjs:130:ConditionalExpression, core/skills/queue/scripts/queue-history-core.mjs:144:ConditionalExpression
+
+## S08 - Kill P41 mutation survivors, round 2
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 2 of 3
+- **Round base:** `5f03cb8f24944650b61ca1f740ca1677f38b46e1`
+- **Targets:**
+  - `core/skills/pull-work/scripts/plan-next-core.mjs:8:Regex` - `core/skills/pull-work/scripts/plan-next-core.mjs:8` Regex -> `/- Next:/`
+  - `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator` - `core/skills/queue/scripts/queue-core.mjs:4` EqualityOperator -> `a <= b`
+  - `core/skills/queue/scripts/queue-core.mjs:4:ConditionalExpression#4` - `core/skills/queue/scripts/queue-core.mjs:4` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator#4` - `core/skills/queue/scripts/queue-core.mjs:4` EqualityOperator -> `a >= b`
+  - `core/skills/queue/scripts/queue-core.mjs:4:ConditionalExpression#3` - `core/skills/queue/scripts/queue-core.mjs:4` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator#3` - `core/skills/queue/scripts/queue-core.mjs:4` EqualityOperator -> `a <= b`
+  - `core/skills/queue/scripts/queue-core.mjs:14:Regex` - `core/skills/queue/scripts/queue-core.mjs:14` Regex -> `/Status:\s*incubating(?:\s.*)?$/`
+  - `core/skills/queue/scripts/queue-core.mjs:14:Regex#6` - `core/skills/queue/scripts/queue-core.mjs:14` Regex -> `/^Status:\s*incubating(?:\s.*)?/`
+  - `core/skills/queue/scripts/queue-core.mjs:20:StringLiteral#8` - `core/skills/queue/scripts/queue-core.mjs:20` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-core.mjs:25:ConditionalExpression#4` - `core/skills/queue/scripts/queue-core.mjs:25` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-core.mjs:31:ConditionalExpression` - `core/skills/queue/scripts/queue-core.mjs:31` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-core.mjs:38:StringLiteral#2` - `core/skills/queue/scripts/queue-core.mjs:38` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-core.mjs:64:StringLiteral` - `core/skills/queue/scripts/queue-core.mjs:64` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-core.mjs:63:StringLiteral#2` - `core/skills/queue/scripts/queue-core.mjs:63` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/queue/scripts/queue-core.mjs:125:ArrayDeclaration` - `core/skills/queue/scripts/queue-core.mjs:125` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/queue/scripts/queue-core.mjs:125:ArrayDeclaration#2` - `core/skills/queue/scripts/queue-core.mjs:125` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/queue/scripts/queue-core.mjs:128:MethodExpression#2` - `core/skills/queue/scripts/queue-core.mjs:128` MethodExpression -> `owned.filter(file => sessions[file] !== undefined)`
+  - `core/skills/queue/scripts/queue-core.mjs:155:ArrayDeclaration` - `core/skills/queue/scripts/queue-core.mjs:155` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/queue/scripts/queue-core.mjs:179:ArrayDeclaration` - `core/skills/queue/scripts/queue-core.mjs:179` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/queue/scripts/queue-file-core.mjs:14:ArrayDeclaration` - `core/skills/queue/scripts/queue-file-core.mjs:14` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/queue/scripts/queue-file-core.mjs:22:ConditionalExpression#2` - `core/skills/queue/scripts/queue-file-core.mjs:22` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:13:Regex` - `core/skills/queue/scripts/queue-history-core.mjs:13` Regex -> `/\.workflow\/incubations\//`
+  - `core/skills/queue/scripts/queue-history-core.mjs:15:ConditionalExpression#2` - `core/skills/queue/scripts/queue-history-core.mjs:15` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator` - `core/skills/queue/scripts/queue-history-core.mjs:15` EqualityOperator -> `a <= b`
+  - `core/skills/queue/scripts/queue-history-core.mjs:15:ConditionalExpression#4` - `core/skills/queue/scripts/queue-history-core.mjs:15` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:15:ConditionalExpression#3` - `core/skills/queue/scripts/queue-history-core.mjs:15` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator#4` - `core/skills/queue/scripts/queue-history-core.mjs:15` EqualityOperator -> `a >= b`
+  - `core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator#3` - `core/skills/queue/scripts/queue-history-core.mjs:15` EqualityOperator -> `a <= b`
+  - `core/skills/queue/scripts/queue-history-core.mjs:46:ArrayDeclaration` - `core/skills/queue/scripts/queue-history-core.mjs:46` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/queue/scripts/queue-history-core.mjs:70:ConditionalExpression` - `core/skills/queue/scripts/queue-history-core.mjs:70` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:84:ArrayDeclaration` - `core/skills/queue/scripts/queue-history-core.mjs:84` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/queue/scripts/queue-history-core.mjs:90:ConditionalExpression#2` - `core/skills/queue/scripts/queue-history-core.mjs:90` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:113:MethodExpression` - `core/skills/queue/scripts/queue-history-core.mjs:113` MethodExpression -> `inFile`
+  - `core/skills/queue/scripts/queue-history-core.mjs:130:ConditionalExpression` - `core/skills/queue/scripts/queue-history-core.mjs:130` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:132:ConditionalExpression#3` - `core/skills/queue/scripts/queue-history-core.mjs:132` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:144:ConditionalExpression` - `core/skills/queue/scripts/queue-history-core.mjs:144` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:146:ConditionalExpression` - `core/skills/queue/scripts/queue-history-core.mjs:146` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-history-core.mjs:159:ConditionalExpression#2` - `core/skills/queue/scripts/queue-history-core.mjs:159` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:171:ConditionalExpression#2` - `core/skills/queue/scripts/queue-history-core.mjs:171` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-history-core.mjs:183:ConditionalExpression` - `core/skills/queue/scripts/queue-history-core.mjs:183` ConditionalExpression -> `false`
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `core/skills/pull-work/scripts/plan-next-core.mjs:8:Regex` - the line was already picked by ^- Next:, so the unanchored match is at index 0 and replaces the same text
+  - `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator#3` - changes only the result for a greater name or equal keys, and V8 sort acts only on a result below 0
+  - `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator#4` - same reason as EqualityOperator#3
+  - `core/skills/queue/scripts/queue-core.mjs:4:ConditionalExpression#3` - same reason as EqualityOperator#3
+  - `core/skills/queue/scripts/queue-core.mjs:4:ConditionalExpression#4` - same reason as EqualityOperator#3
+  - `core/skills/queue/scripts/queue-core.mjs:20:StringLiteral#8` - differs only for a Feature whose Products all landed, which is done and never reaches featureStatus
+  - `core/skills/queue/scripts/queue-core.mjs:25:ConditionalExpression#4` - NEXT_GREEN.test(null) tests the text null, which does not match, so the guard returns false either way
+  - `core/skills/queue/scripts/queue-core.mjs:31:ConditionalExpression` - a shorter row gives an undefined cell that never matches a phase or a status
+  - `core/skills/queue/scripts/queue-core.mjs:38:StringLiteral#2` - planningDueReason compares the spec value only to changed, so empty and unchanged behave the same
+  - `core/skills/queue/scripts/queue-core.mjs:63:StringLiteral#2` - neither default line contains Supersedes:, so both give []
+  - `core/skills/queue/scripts/queue-core.mjs:64:StringLiteral` - for the empty default line, slice(-1) is empty and match gives null, so the result is [] as before
+  - `core/skills/queue/scripts/queue-core.mjs:125:ArrayDeclaration#2` - the default landed entry is not a kebab-case Product slug, so it never equals a real slug
+  - `core/skills/queue/scripts/queue-core.mjs:179:ArrayDeclaration` - a default warning of length 1 does not pass the > 1 check
+  - `core/skills/queue/scripts/queue-file-core.mjs:14:ArrayDeclaration` - the string entry has no value or path, so every loop skips it
+  - `core/skills/queue/scripts/queue-file-core.mjs:22:ConditionalExpression#2` - with relief null, the spread group has no value and is skipped
+  - `core/skills/queue/scripts/queue-history-core.mjs:13:Regex` - parseQueue already forces a source to start with .workflow/, so the missing ^ cannot change a result
+  - `core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator` - owned file names are unique Map keys, and <= differs only with duplicate keys
+  - `core/skills/queue/scripts/queue-history-core.mjs:15:ConditionalExpression#4` - unique names never compare equal, and V8 sort acts only on a result below 0
+  - `core/skills/queue/scripts/queue-history-core.mjs:15:ConditionalExpression#3` - a greater name gives 0 instead of 1, and V8 sort acts only on a result below 0
+  - `core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator#4` - unique names never compare equal, and V8 sort acts only on a result below 0
+  - `core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator#3` - a greater name gives 0 instead of 1, and V8 sort acts only on a result below 0
+  - `core/skills/queue/scripts/queue-history-core.mjs:46:ArrayDeclaration` - the extra default name never equals a context-*.md Session file
+  - `core/skills/queue/scripts/queue-history-core.mjs:70:ConditionalExpression` - reconciledOf(null) tests the text null and gives null, the same as the null branch
+  - `core/skills/queue/scripts/queue-history-core.mjs:84:ArrayDeclaration` - the string entry has no done value, so the candidates filter drops it
+  - `core/skills/queue/scripts/queue-history-core.mjs:90:ConditionalExpression#2` - sessionFacts is pure and callers copy its result, so recomputing gives the same facts
+  - `core/skills/queue/scripts/queue-history-core.mjs:113:MethodExpression` - only names in the new feature list are read from kept, and feature names are unique
+  - `core/skills/queue/scripts/queue-history-core.mjs:130:ConditionalExpression` - INCUBATION.test(undefined) tests the text undefined and fails, so the guard is redundant
+  - `core/skills/queue/scripts/queue-history-core.mjs:132:ConditionalExpression#3` - only returns a dropped Entry that left inFile, and only owners of open Entries are read
+  - `core/skills/queue/scripts/queue-history-core.mjs:144:ConditionalExpression` - nextOf(undefined) is null and goodNext(null) is false, so the loop continues either way
+  - `core/skills/queue/scripts/queue-history-core.mjs:159:ConditionalExpression#2` - specs[slug] = undefined reads the same as an absent key, because callers test !== undefined
+  - `core/skills/queue/scripts/queue-history-core.mjs:171:ConditionalExpression#2` - re-parsing unchanged queue text gives equal Entries with the same names
+  - `core/skills/queue/scripts/queue-history-core.mjs:183:ConditionalExpression` - with an empty open list, the owner loop only reads state and the evaluate loop does nothing
+- **Verdict:** reject
+- **Claims:**
+  - `core/skills/pull-work/scripts/plan-next-core.mjs:8:Regex` - the line was chosen by ^- Next:, so the first unanchored match of - Next: is at index 0
+  - `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator#3` - a greater name gives 0 instead of 1, and V8 sort only tests < 0
+  - `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator#4` - equal keys give 1 instead of 0, and V8 sort only tests < 0
+  - `core/skills/queue/scripts/queue-core.mjs:4:ConditionalExpression#3` - greater gives 0 instead of 1, and V8 sort only tests < 0
+  - `core/skills/queue/scripts/queue-core.mjs:4:ConditionalExpression#4` - equal keys give 1 instead of 0, and V8 sort only tests < 0
+  - `core/skills/queue/scripts/queue-core.mjs:14:Regex#6` - differs only for text glued to incubating, and R186 says starts with incubating, so the mutant matches the spec
+  - `core/skills/queue/scripts/queue-core.mjs:20:StringLiteral#8` - landed is the first stage only when every Product landed, and R186 leaves a done Feature out of status
+  - `core/skills/queue/scripts/queue-core.mjs:25:ConditionalExpression#4` - next === null is redundant, because NEXT_GREEN.test(null) tests the text null and fails
+  - `core/skills/queue/scripts/queue-core.mjs:31:ConditionalExpression` - cells.length >= 3 is implied, because cells[2] is undefined for a shorter row and never equals a status
+  - `core/skills/queue/scripts/queue-core.mjs:38:StringLiteral#2` - planningDueReason compares the spec value only to changed, so unchanged and empty behave the same
+  - `core/skills/queue/scripts/queue-core.mjs:63:StringLiteral#2` - the default only feeds line.includes(Supersedes:), which is false for both defaults
+  - `core/skills/queue/scripts/queue-core.mjs:64:StringLiteral` - includes('') is true only for the empty default line, and slice and match on it still give []
+  - `core/skills/queue/scripts/queue-core.mjs:125:ArrayDeclaration#2` - the default landed entry is not a valid Product slug, so it never equals a real slug
+  - `core/skills/queue/scripts/queue-core.mjs:179:ArrayDeclaration` - the default warning has length 1, and a Warning needs more than 1
+  - `core/skills/queue/scripts/queue-file-core.mjs:14:ArrayDeclaration` - the string entry spreads to an object with no value and no path, and every loop skips it
+  - `core/skills/queue/scripts/queue-file-core.mjs:22:ConditionalExpression#2` - with relief null the pushed group has no value, and the loop skips it
+  - `core/skills/queue/scripts/queue-history-core.mjs:13:Regex` - parseQueue already forces every source to start with .workflow/, so the missing ^ has no effect
+  - `core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator` - owned file names are Map keys, so they are unique and <= equals <
+  - `core/skills/queue/scripts/queue-history-core.mjs:15:ConditionalExpression#4` - unique file names never compare equal, and V8 sort only tests < 0
+  - `core/skills/queue/scripts/queue-history-core.mjs:15:ConditionalExpression#3` - greater gives 0 instead of 1, and V8 sort only tests < 0
+  - `core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator#4` - unique names never compare equal, and V8 sort only tests < 0
+  - `core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator#3` - greater gives 0 instead of 1, and V8 sort only tests < 0
+  - `core/skills/queue/scripts/queue-history-core.mjs:46:ArrayDeclaration` - an extra default name never equals a Session file name
+  - `core/skills/queue/scripts/queue-history-core.mjs:70:ConditionalExpression` - reconciledOf(null) tests the text null and gives null, the same as the null branch
+  - `core/skills/queue/scripts/queue-history-core.mjs:84:ArrayDeclaration` - the string entry fails the candidates filter (e.done is undefined, so undefined >= n is false)
+  - `core/skills/queue/scripts/queue-history-core.mjs:90:ConditionalExpression#2` - it only skips a memo of the pure sessionFacts
+  - `core/skills/queue/scripts/queue-history-core.mjs:113:MethodExpression` - only names from the new feature list are looked up in kept, and all of them are in names
+  - `core/skills/queue/scripts/queue-history-core.mjs:130:ConditionalExpression` - source !== undefined is redundant, because INCUBATION.test(undefined) tests the text undefined and fails
+  - `core/skills/queue/scripts/queue-history-core.mjs:132:ConditionalExpression#3` - it returns only a dropped Entry that is no longer in inFile, and nothing reads that owner
+  - `core/skills/queue/scripts/queue-history-core.mjs:144:ConditionalExpression` - plan === undefined is redundant, because nextOf(undefined) is null, which goodNext rejects
+  - `core/skills/queue/scripts/queue-history-core.mjs:159:ConditionalExpression#2` - setting specs[slug] to undefined reads the same as an absent key
+  - `core/skills/queue/scripts/queue-history-core.mjs:171:ConditionalExpression#2` - re-parsing unchanged queue text gives the same Entries
+  - `core/skills/queue/scripts/queue-history-core.mjs:183:ConditionalExpression` - the open.length === 0 guard is an early return, and the later loops do nothing for an empty list
+- **Waiver drafts:**
+  - `core/skills/pull-work/scripts/plan-next-core.mjs:8:Regex` - `{"file":"core/skills/pull-work/scripts/plan-next-core.mjs","mutator":"Regex","source":"  return line === undefined ? null : line.replace(/^- Next:/, '').trim();","diff":"/- Next:/","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/plan-next-core.mjs:8:Regex`
+  - `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator#3` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"EqualityOperator","source":"const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);","diff":"a <= b","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator#3`
+  - `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator#4` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"EqualityOperator","source":"const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);","diff":"a >= b","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator#4`
+  - `core/skills/queue/scripts/queue-core.mjs:4:ConditionalExpression#3` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"ConditionalExpression","source":"const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:4:ConditionalExpression#3`
+  - `core/skills/queue/scripts/queue-core.mjs:4:ConditionalExpression#4` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"ConditionalExpression","source":"const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:4:ConditionalExpression#4`
+  - `core/skills/queue/scripts/queue-core.mjs:14:Regex#6` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"Regex","source":"    else if (/^Status:\\s*incubating(?:\\s.*)?$/.test(line)) parked.push({ name, label: name });","diff":"/^Status:\\s*incubating(?:\\s.*)?/","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:14:Regex#6`
+  - `core/skills/queue/scripts/queue-core.mjs:20:StringLiteral#8` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"StringLiteral","source":"const STAGES = ['draft session', 'needs session', 'needs spec', 'needs plan', 'planning', 'ready to land', 'building', 'landed'];","diff":"\"\"","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:20:StringLiteral#8`
+  - `core/skills/queue/scripts/queue-core.mjs:25:ConditionalExpression#4` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"ConditionalExpression","source":"  if (specChanged || next === null || !NEXT_GREEN.test(next)) return false;","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:25:ConditionalExpression#4`
+  - `core/skills/queue/scripts/queue-core.mjs:31:ConditionalExpression` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"ConditionalExpression","source":"      if (cells.length >= 3 && /^P\\d+$/.test(cells[0]) && (cells[2] === 'in progress' || cells[2] === 'gating')) return false;","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:31:ConditionalExpression`
+  - `core/skills/queue/scripts/queue-core.mjs:38:StringLiteral#2` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"StringLiteral","source":"  { hasPlan: true, spec: plan.specChanged ? 'changed' : 'unchanged', parts: partsOf(plan.next) },","diff":"\"\"","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:38:StringLiteral#2`
+  - `core/skills/queue/scripts/queue-core.mjs:63:StringLiteral#2` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"StringLiteral","source":"  const line = header.split('\\n').find((l) => /Supersedes:/.test(l)) ?? '';","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:63:StringLiteral#2`
+  - `core/skills/queue/scripts/queue-core.mjs:64:StringLiteral` - `` {"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"StringLiteral","source":"  const supersedes = line.includes('Supersedes:') ? line.slice(line.indexOf('Supersedes:')).match(/context-[^\\s`,;]*\\.md/g) ?? [] : [];","diff":"\"\"","occurrences":[1]} `` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:64:StringLiteral`
+  - `core/skills/queue/scripts/queue-core.mjs:125:ArrayDeclaration#2` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"ArrayDeclaration","source":"export function featureStatus({ features, sessions, owned = [], landed = [], specs, plans }) {","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:125:ArrayDeclaration#2`
+  - `core/skills/queue/scripts/queue-core.mjs:179:ArrayDeclaration` - `{"file":"core/skills/queue/scripts/queue-core.mjs","mutator":"ArrayDeclaration","source":"export function renderStatus({ branch, open, parked, live = null, allDone = false, warning = [], next = null, blocked = null, mismatch = [] }) {","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-core.mjs:179:ArrayDeclaration`
+  - `core/skills/queue/scripts/queue-file-core.mjs:14:ArrayDeclaration` - `` {"file":"core/skills/queue/scripts/queue-file-core.mjs","mutator":"ArrayDeclaration","source":"  const list = Array.isArray(root.features) ? root.features.map((value, i) => ({ path: `features[${i}]`, value })) : [];","diff":"[\"Stryker was here\"]","occurrences":[1]} `` - 1 survivors: `core/skills/queue/scripts/queue-file-core.mjs:14:ArrayDeclaration`
+  - `core/skills/queue/scripts/queue-file-core.mjs:22:ConditionalExpression#2` - `{"file":"core/skills/queue/scripts/queue-file-core.mjs","mutator":"ConditionalExpression","source":"  if (relief) groups.push({ ...relief, keys: RELIEF_KEYS });","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-file-core.mjs:22:ConditionalExpression#2`
+  - `core/skills/queue/scripts/queue-history-core.mjs:13:Regex` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"Regex","source":"const INCUBATION = /^\\.workflow\\/incubations\\//;","diff":"/\\.workflow\\/incubations\\//","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:13:Regex`
+  - `core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"EqualityOperator","source":"const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);","diff":"a <= b","occurrences":[1]}` - 2 survivors: `core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator`, `core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator#3`
+  - `core/skills/queue/scripts/queue-history-core.mjs:15:ConditionalExpression#4` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"ConditionalExpression","source":"const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:15:ConditionalExpression#4`
+  - `core/skills/queue/scripts/queue-history-core.mjs:15:ConditionalExpression#3` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"ConditionalExpression","source":"const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:15:ConditionalExpression#3`
+  - `core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator#4` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"EqualityOperator","source":"const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);","diff":"a >= b","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator#4`
+  - `core/skills/queue/scripts/queue-history-core.mjs:46:ArrayDeclaration` - `` {"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"ArrayDeclaration","source":"    else if (inSources) for (const name of line.match(/context-[^\\s`,;()]*\\.md/g) ?? []) names.add(name);","diff":"[\"Stryker was here\"]","occurrences":[1]} `` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:46:ArrayDeclaration`
+  - `core/skills/queue/scripts/queue-history-core.mjs:70:ConditionalExpression` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"ConditionalExpression","source":"      const ref = text === null ? null : reconciledOf(text);","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:70:ConditionalExpression`
+  - `core/skills/queue/scripts/queue-history-core.mjs:84:ArrayDeclaration` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"ArrayDeclaration","source":"  const entries = [];","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:84:ArrayDeclaration`
+  - `core/skills/queue/scripts/queue-history-core.mjs:90:ConditionalExpression#2` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"ConditionalExpression","source":"    if (!factsCache.has(text)) factsCache.set(text, sessionFacts(text));","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:90:ConditionalExpression#2`
+  - `core/skills/queue/scripts/queue-history-core.mjs:113:MethodExpression` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"MethodExpression","source":"    const kept = new Map(inFile.filter((e) => names.has(e.name)).map((e) => [e.name, e]));","diff":"inFile","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:113:MethodExpression`
+  - `core/skills/queue/scripts/queue-history-core.mjs:130:ConditionalExpression` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"ConditionalExpression","source":"    const named = candidates.filter((e) => e.feature.source !== undefined && INCUBATION.test(e.feature.source) && text.includes(e.feature.source));","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:130:ConditionalExpression`
+  - `core/skills/queue/scripts/queue-history-core.mjs:132:ConditionalExpression#3` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"ConditionalExpression","source":"    return first.rule3 !== null && !first.rule3.dropped ? first.rule3 : null;","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:132:ConditionalExpression#3`
+  - `core/skills/queue/scripts/queue-history-core.mjs:144:ConditionalExpression` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"ConditionalExpression","source":"      if (plan === undefined || spec === undefined || !goodNext(nextOf(plan))) continue;","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:144:ConditionalExpression`
+  - `core/skills/queue/scripts/queue-history-core.mjs:159:ConditionalExpression#2` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"ConditionalExpression","source":"      if (spec !== undefined) specs[slug] = spec;","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:159:ConditionalExpression#2`
+  - `core/skills/queue/scripts/queue-history-core.mjs:171:ConditionalExpression#2` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"ConditionalExpression","source":"    if (touched.has(QUEUE_FILE)) {","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:171:ConditionalExpression#2`
+  - `core/skills/queue/scripts/queue-history-core.mjs:183:ConditionalExpression` - `{"file":"core/skills/queue/scripts/queue-history-core.mjs","mutator":"ConditionalExpression","source":"    if (open.length === 0) return;","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-history-core.mjs:183:ConditionalExpression`
+- **Files:** edit `tests/unit/plan-next-core.test.mjs`; edit `tests/unit/queue-core.test.mjs`; edit `tests/unit/queue-file-core.test.mjs`; edit `tests/unit/queue-history-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/plan-next-core.test.mjs tests/unit/queue-core.test.mjs tests/unit/queue-file-core.test.mjs tests/unit/queue-history-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `core/skills/pull-work/scripts/plan-next-core.mjs:8:Regex`, `core/skills/queue/scripts/queue-core.mjs:4:ConditionalExpression#4`, `core/skills/queue/scripts/queue-core.mjs:4:ConditionalExpression#3`, `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator#4`, `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator#3`, `core/skills/queue/scripts/queue-core.mjs:14:Regex#6`, `core/skills/queue/scripts/queue-core.mjs:20:StringLiteral#8`, `core/skills/queue/scripts/queue-core.mjs:25:ConditionalExpression#4`, `core/skills/queue/scripts/queue-core.mjs:31:ConditionalExpression`, `core/skills/queue/scripts/queue-core.mjs:38:StringLiteral#2`, `core/skills/queue/scripts/queue-core.mjs:64:StringLiteral`, `core/skills/queue/scripts/queue-core.mjs:63:StringLiteral#2`, `core/skills/queue/scripts/queue-core.mjs:125:ArrayDeclaration#2`, `core/skills/queue/scripts/queue-core.mjs:179:ArrayDeclaration`, `core/skills/queue/scripts/queue-file-core.mjs:14:ArrayDeclaration`, `core/skills/queue/scripts/queue-file-core.mjs:22:ConditionalExpression#2`, `core/skills/queue/scripts/queue-history-core.mjs:13:Regex`, `core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator`, `core/skills/queue/scripts/queue-history-core.mjs:15:ConditionalExpression#3`, `core/skills/queue/scripts/queue-history-core.mjs:15:ConditionalExpression#4`, `core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator#3`, `core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator#4`, `core/skills/queue/scripts/queue-history-core.mjs:46:ArrayDeclaration`, `core/skills/queue/scripts/queue-history-core.mjs:70:ConditionalExpression`, `core/skills/queue/scripts/queue-history-core.mjs:84:ArrayDeclaration`, `core/skills/queue/scripts/queue-history-core.mjs:90:ConditionalExpression#2`, `core/skills/queue/scripts/queue-history-core.mjs:113:MethodExpression`, `core/skills/queue/scripts/queue-history-core.mjs:130:ConditionalExpression`, `core/skills/queue/scripts/queue-history-core.mjs:132:ConditionalExpression#3`, `core/skills/queue/scripts/queue-history-core.mjs:144:ConditionalExpression`, `core/skills/queue/scripts/queue-history-core.mjs:159:ConditionalExpression#2`, `core/skills/queue/scripts/queue-history-core.mjs:171:ConditionalExpression#2`, `core/skills/queue/scripts/queue-history-core.mjs:183:ConditionalExpression`
+- **Rerun summary:** Mutation: stryker-node-esm - 4 files, 1159 killed, 33 survived, 0 no coverage, score 97.2%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 2 failed - reviewer rejected: Rejected: core/skills/queue/scripts/queue-core.mjs:14:Regex#6 - input "Status: incubatingfoo" is parked by the mutant and not by the original, so they are not equivalent; R186 (workflow-core-spec.md:1686) says "starts with incubating", so assert the spec's literal behavior or leave the survivor; do not claim it; tests/unit/queue-core.test.mjs:427 - the test "assignSessions keeps the given order of Sessions that share a file name" pins sort stability the spec does not require on an unreachable input (file names are unique); drop it and claim the byUnit <= and >= mutants equivalent through unique names
+
+## S09 - Kill P41 mutation survivors, round 3
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 3 of 3
+- **Round base:** `ea040e45f38ab300b2a1a4d0018e9c7044818e4a`
+- **Targets:**
+  - `core/skills/queue/scripts/queue-core.mjs:14:Regex#6` - `core/skills/queue/scripts/queue-core.mjs:14` Regex -> `/^Status:\s*incubating(?:\s.*)?/`
+- **Critique:**
+  - Rejected: core/skills/queue/scripts/queue-core.mjs:14:Regex#6 - input "Status: incubatingfoo" is parked by the mutant and not by the original, so they are not equivalent; R186 (workflow-core-spec.md:1686) says "starts with incubating", so assert the spec's literal behavior or leave the survivor; do not claim it
+  - tests/unit/queue-core.test.mjs:427 - the test "assignSessions keeps the given order of Sessions that share a file name" pins sort stability the spec does not require on an unreachable input (file names are unique); drop it and claim the byUnit <= and >= mutants equivalent through unique names
+- **Confirmed equivalents:** none
+- **Verdict:** approve
+- **Files:** edit `tests/unit/plan-next-core.test.mjs`; edit `tests/unit/queue-core.test.mjs`; edit `tests/unit/queue-file-core.test.mjs`; edit `tests/unit/queue-history-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/plan-next-core.test.mjs tests/unit/queue-core.test.mjs tests/unit/queue-file-core.test.mjs tests/unit/queue-history-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `core/skills/pull-work/scripts/plan-next-core.mjs:8:Regex`, `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator`, `core/skills/queue/scripts/queue-core.mjs:4:ConditionalExpression#4`, `core/skills/queue/scripts/queue-core.mjs:4:ConditionalExpression#3`, `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator#4`, `core/skills/queue/scripts/queue-core.mjs:4:EqualityOperator#3`, `core/skills/queue/scripts/queue-core.mjs:14:Regex#6`, `core/skills/queue/scripts/queue-core.mjs:20:StringLiteral#8`, `core/skills/queue/scripts/queue-core.mjs:25:ConditionalExpression#4`, `core/skills/queue/scripts/queue-core.mjs:31:ConditionalExpression`, `core/skills/queue/scripts/queue-core.mjs:38:StringLiteral#2`, `core/skills/queue/scripts/queue-core.mjs:64:StringLiteral`, `core/skills/queue/scripts/queue-core.mjs:63:StringLiteral#2`, `core/skills/queue/scripts/queue-core.mjs:125:ArrayDeclaration#2`, `core/skills/queue/scripts/queue-core.mjs:179:ArrayDeclaration`, `core/skills/queue/scripts/queue-file-core.mjs:14:ArrayDeclaration`, `core/skills/queue/scripts/queue-file-core.mjs:22:ConditionalExpression#2`, `core/skills/queue/scripts/queue-history-core.mjs:13:Regex`, `core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator`, `core/skills/queue/scripts/queue-history-core.mjs:15:ConditionalExpression#4`, `core/skills/queue/scripts/queue-history-core.mjs:15:ConditionalExpression#3`, `core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator#4`, `core/skills/queue/scripts/queue-history-core.mjs:15:EqualityOperator#3`, `core/skills/queue/scripts/queue-history-core.mjs:46:ArrayDeclaration`, `core/skills/queue/scripts/queue-history-core.mjs:70:ConditionalExpression`, `core/skills/queue/scripts/queue-history-core.mjs:84:ArrayDeclaration`, `core/skills/queue/scripts/queue-history-core.mjs:90:ConditionalExpression#2`, `core/skills/queue/scripts/queue-history-core.mjs:113:MethodExpression`, `core/skills/queue/scripts/queue-history-core.mjs:130:ConditionalExpression`, `core/skills/queue/scripts/queue-history-core.mjs:132:ConditionalExpression#3`, `core/skills/queue/scripts/queue-history-core.mjs:144:ConditionalExpression`, `core/skills/queue/scripts/queue-history-core.mjs:159:ConditionalExpression#2`, `core/skills/queue/scripts/queue-history-core.mjs:171:ConditionalExpression#2`, `core/skills/queue/scripts/queue-history-core.mjs:183:ConditionalExpression`
+- **Rerun summary:** Mutation: stryker-node-esm - 4 files, 1158 killed, 34 survived, 0 no coverage, score 97.1%
+- **Rerun log:** `reports/mutation/stryker.log`
+
+## S10 - Regression cases for S11
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Depends on:** none
+- **Adds:** R186-20, R186-21, R186-22
+- **Restores:** R186-20, R186-21, R186-22
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p41-s10.test.mjs`
+- **Goal:** `status` run on `main` with an open leading `Working Branch` reads Session ownership from that branch, as R186 "What is read" and R187-06 require. The merged finding: on `main` with an open leading branch, `history()` in `core/skills/queue/scripts/queue.mjs` replays `refs/heads/main..HEAD`, which is empty on `main`, and ends with main's working tree, so a Session that exists only on the leading branch is never owned, while `liveFacts` and `mismatchesOf` read Sessions and specs from the leading branch's commit. Build each repository with `core/tools/workflow-core/tests/support/queue-repo.mjs`, as `core/tools/workflow-core/tests/acceptance/p41-s04.test.mjs` does. Failing input (R186-20): on `main`, open `workflow/calc-p02` commits final Session `context-2026-12-21-0900.md` (tag `calc`), a `calc` spec whose `## Sources` names it, and a `calc` `Plan` at `Next: P02 S03` with P02 `in progress` and S03 a `build` Card; Feature `export` has `products` `["calc"]` and `source` `.workflow/sessions/context-2026-12-21-0900.md`; status on `main` must print `- calc: building (Next: P02 S03)` and be byte-identical to the run with the branch checked out (today it prints `- calc: needs session (Next: P02 S03)`). Failing input (R186-21): the same repository with `products` `["calc", "report"]`; status on `main` must print `Mismatch: export lists report, but context-2026-12-21-0900.md has no requirement for it.` (today the line is missing). Failing input (R186-22): Feature `export` with `focus` `faster export` and `products` `["calc"]`, and the same branch commits; status on `main` must show `- calc: building (Next: P02 S03)`, which is rule 3 ownership at the branch commit (today it shows `needs session`).
+- **Verdict:** reject
+- **Test review:** all three cases write a `Feature` with both `source` and `focus` (the `build()` helper defaults `focus` to `faster export` and always adds `source`), which breaks the R186 Data rule of exactly one; `status` exits 1 with `queue: malformed: features[0] needs exactly one of source or focus`, so each case fails on an invalid fixture and not on the `history()` defect that S11 fixes. R186-22 does not test rule 3 at all, because its `Feature` still has a `source`. The scenarios themselves (branch layout, the `building` line, the `Mismatch:` line, the byte-identical comparison with the branch checked out) are expressed correctly. Smallest change: give the `Feature` either `source` or `focus`, never both; R186-20 and R186-21 use `source` only, R186-22 uses `focus` only; no assertion changes.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R186-20|R186-21|R186-22)\]" core/tools/workflow-core/tests/acceptance/p41-s10.test.mjs` exits 0
+
+## S11 - Review round 1 fix: the history replay ignores the leading branch on `main`
+
+- **Kind:** fix
+- **Goal:** With `status` run on `main` and an open leading `Working Branch`, the Product lines and `Mismatch:` lines equal the output with that branch checked out, for Sessions owned by rules 1, 2, and 3 of R186; this reaches the `build` Cards S02, S03, S04, and S05, every leading branch on `main` (one that changes a `Product` of the active `Feature`, the first-by-name fallback, and a `workflow/retire-*` branch), Sessions that supersede an older Session on `main`, and leading-branch commits that change the `Feature Queue`.
+- **Depends on:** S10
+- **Tier:** senior - the replay source changes in the shell, across the history and live-facts reads
+- **Restores:** review - on `main` with an open leading branch, `history()` replays `refs/heads/main..HEAD` and main's working tree, so a Session committed only on the leading branch is never owned, while `liveFacts` and `mismatchesOf` read the leading branch's commit (R186 "What is read", R187-06, phase-41.md S03 and S04 Decisions); reaches Card Kinds `build` S02, S03, S04, S05; run mode `status` on `main` with 1 or more open Working Branches, including a `workflow/retire-*` leading branch; edge inputs rules 1, 2, and 3 ownership, a leading-branch `Supersedes:` line, and leading-branch `Feature Queue` changes; output Product lines and the `names` and `lists` `Mismatch:` lines
+- **Pre-fix:** 8a8e70f1e53b3024a552adcef0e1ffbf9db90f32
+- **Files:** edit `core/skills/queue/scripts/queue.mjs`
+- **Patterns:** `core/skills/queue/scripts/queue.mjs:142 - the history() log range to parameterize`; `core/skills/queue/scripts/queue.mjs:257 - commitSource(lead.name), the source the replay must also use`
+- **Decisions:**
+  - Use the first replay (main's history plus main's working tree) only to find the active `Feature` that chooses the leading branch.
+  - Once a leading branch is chosen on `main`, replay `refs/heads/main..refs/heads/<lead>` as the steps that are not on `main`, and end with one full step built from the leading commit's texts: the `Feature Queue` file, `.workflow/sessions/context-*.md`, `.workflow/specs/*-spec.md`, and `.workflow/plans/*/plan.md`. From then on, every later read takes its Entries from that second replay: the open Entries and their `done` state (`open`, `open[0]`, the `Feature` list passed to `liveFacts`, the `declared` order for `Next:`, the `Queued:` list, and the Entries passed to `mismatchesOf`), plus `owned` and `landed`. Nothing after the lead choice reads the first replay's Entries.
+  - Parse the leading commit's `Feature Queue` text with `parseQueue`; a malformed one exits 1 with the R191 lines, as a malformed working-tree file does.
+  - Read the blobs through the existing `readObjects` batch, so the number of Git processes does not grow with the number of commits.
+  - Good steps stay `main`-only, because `landed` is judged on `main`.
+  - A checked-out branch and a detached HEAD keep their current behavior; `queue-history-core.mjs` needs no change.
+- **Do not:** edit `core/tools/workflow-core/tests/**`, `queue-history-core.mjs`, `queue-core.mjs`, or a file in `core/skills/pull-work/scripts/`; switch a branch; run `git status`; write a file; add dependencies; run the mutation gate; commit
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R186-20|R186-21|R186-22)\]" core/tools/workflow-core/tests/acceptance/p41-s10.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S12 - Kill P41 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `afb713ab72fae9d334b21f6d43ed15cdd8b4767c`
+- **Targets:**
+  - `core/skills/queue/scripts/queue-core.mjs:14:Regex#6` - `core/skills/queue/scripts/queue-core.mjs:14` Regex -> `/^Status:\s*incubating(?:\s.*)?/`
+- **Waived:** 33
+- **Critique:** none
+- **Confirmed equivalents:** none
+- **Verdict:** reject
+- **Files:** edit `tests/unit/plan-next-core.test.mjs`; edit `tests/unit/queue-core.test.mjs`; edit `tests/unit/queue-file-core.test.mjs`; edit `tests/unit/queue-history-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/plan-next-core.test.mjs tests/unit/queue-core.test.mjs tests/unit/queue-file-core.test.mjs tests/unit/queue-history-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** none
+- **Rerun waived:** 33
+- **Rerun summary:** stryker-node-esm - 4 files, 1159 killed, 33 survived, 0 no coverage, score 97.2%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 1 failed - reviewer rejected: tests/unit/queue-core.test.mjs:427 - asserts "Status: incubatingfoo" and "Status: incubating-x" are not parked, but R186 (workflow-core-spec.md:1686) parks a Status that starts with incubating; this pins the original $-anchored regex against the spec literal; per the S08 verdict, assert the spec literal behavior or leave queue-core.mjs:14:Regex#6 as a documented survivor
+
+## S13 - Kill P41 mutation survivors, round 2
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 2 of 3
+- **Round base:** `72f1cec0c9275c709b217aac341015a11b65de3b`
+- **Targets:** none
+- **Waived:** 33
+- **Critique:**
+  - tests/unit/queue-core.test.mjs:427 - asserts "Status: incubatingfoo" and "Status: incubating-x" are not parked, but R186 (workflow-core-spec.md:1686) parks a Status that starts with incubating; this pins the original $-anchored regex against the spec literal; per the S08 verdict, assert the spec literal behavior or leave queue-core.mjs:14:Regex#6 as a documented survivor
+- **Confirmed equivalents:** none
+- **Files:** edit `tests/unit/plan-next-core.test.mjs`; edit `tests/unit/queue-core.test.mjs`; edit `tests/unit/queue-file-core.test.mjs`; edit `tests/unit/queue-history-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/plan-next-core.test.mjs tests/unit/queue-core.test.mjs tests/unit/queue-file-core.test.mjs tests/unit/queue-history-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `core/skills/queue/scripts/queue-core.mjs:14:Regex#6`
+- **Rerun waived:** 33
+- **Rerun summary:** Mutation: stryker-node-esm - 4 files, 1158 killed, 34 survived, 0 no coverage, score 97.1%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 2 failed - survivors remain: core/skills/queue/scripts/queue-core.mjs:14:Regex#6
+
+## S14 - Kill P41 mutation survivors, round 3
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 3 of 3
+- **Round base:** `32650c860a913f9a1d525a5cc6c89f977106b379`
+- **Targets:**
+  - `core/skills/queue/scripts/queue-core.mjs:14:Regex#6` - `core/skills/queue/scripts/queue-core.mjs:14` Regex -> `/^Status:\s*incubating(?:\s.*)?/`
+- **Waived:** 33
+- **Critique:** none
+- **Confirmed equivalents:** none
+- **Verdict:** approve
+- **Files:** edit `tests/unit/plan-next-core.test.mjs`; edit `tests/unit/queue-core.test.mjs`; edit `tests/unit/queue-file-core.test.mjs`; edit `tests/unit/queue-history-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/plan-next-core.test.mjs tests/unit/queue-core.test.mjs tests/unit/queue-file-core.test.mjs tests/unit/queue-history-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** none
+- **Rerun waived:** 33
+- **Rerun summary:** stryker-node-esm - 4 files, 1159 killed, 33 survived, 0 no coverage, score 97.2%
+- **Rerun log:** `reports/mutation/stryker.log`

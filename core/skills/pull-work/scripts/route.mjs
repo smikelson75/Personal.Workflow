@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { BranchStop, changedPaths, checkHead, folderLines, resumeFromMain, syncMain } from './branch.mjs';
 import { landingReady, modifiedProducts } from './land.mjs';
 import { codeSpans } from './gate-core.mjs';
+import { nextOf as nextOfText, partsOf, planningDueReason as dueReason, setupCardIn, sliceIdsOf } from './plan-next-core.mjs';
 
 const notes = [];
 
@@ -59,13 +60,8 @@ function checkGlossary(command) {
 
 // The trimmed text after `- Next:`, or null without a plan or a Next line.
 function nextOf(slug) {
-  const text = readIfExists(planPathOf(slug));
-  if (text === null) return null;
-  const line = text.split(/\r?\n/).find((l) => /^- Next:/.test(l));
-  return line === undefined ? null : line.replace(/^- Next:/, '').trim();
+  return nextOfText(readIfExists(planPathOf(slug)));
 }
-
-const partsOf = (next) => (next === null ? [] : next.split(';').map((p) => p.trim()));
 
 function hasSpecFiles() {
   return existsSync(SPECS) && readdirSync(SPECS).some((name) => /-spec\.md$/.test(name));
@@ -123,13 +119,6 @@ function describePlan(slug) {
   return { slug, hasPlan, next, parts: partsOf(next), spec };
 }
 
-// Card IDs a `PNN S03, S04` part names, with its phase number, or null.
-function sliceIdsOf(part) {
-  const match = /^P(\d+)\s+(S\d+(?:\s*,\s*S\d+)*)$/.exec(part);
-  if (!match) return null;
-  return { phase: match[1], ids: match[2].match(/S\d+/g) };
-}
-
 // The `- **Kind:**` value of a card's `## SNN` section in phase-NN.md, or null.
 function cardKind(slug, phase, id) {
   const text = readIfExists(`${PLANS}/${slug}/phase-${phase}.md`);
@@ -146,15 +135,7 @@ function cardKind(slug, phase, id) {
 }
 
 // The first setup card a `PNN S..` part of Next names, or null.
-function setupCardOf(plan) {
-  for (const part of plan.parts) {
-    const slices = sliceIdsOf(part);
-    if (!slices) continue;
-    const id = slices.ids.find((sid) => cardKind(plan.slug, slices.phase, sid) === 'setup');
-    if (id) return id;
-  }
-  return null;
-}
+const setupCardOf = (plan) => setupCardIn(plan.parts, (phase, id) => cardKind(plan.slug, phase, id));
 
 const anyPart = (plan, regex) => plan.parts.some((part) => regex.test(part));
 
@@ -179,20 +160,7 @@ function workPlannerMode(plan, parsed) {
 }
 
 // The first reason planning is due for the plan, or null when execution may proceed.
-function planningDueReason(plan) {
-  if (!plan.hasPlan) return 'the spec has no Plan';
-  if (plan.spec === 'changed') return 'the spec changed since the Plan last reconciled';
-  for (const part of plan.parts) {
-    if (/^(plan P\d+|phase review P\d+|carry-forward(?:\s+P\d+)?)$/.test(part)) return `Next: ${part}`;
-  }
-  for (const part of plan.parts) {
-    const blocked = /^blocked (S\d+)/.exec(part);
-    if (blocked) return `Next: blocked ${blocked[1]}`;
-  }
-  const setup = setupCardOf(plan);
-  if (setup !== null) return `setup Card ${setup} is not built`;
-  return null;
-}
+const planningDueReason = (plan) => dueReason(plan, (phase, id) => cardKind(plan.slug, phase, id));
 
 // Step 3b for /pull-work: a defect report is planned by /work-planner.
 function defectRedirect(parsed) {

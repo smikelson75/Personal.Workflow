@@ -293,6 +293,10 @@ flowchart LR
         BS2["/brain-storm"] --> SP2["/behavior-spec"] --> PW2["/pull-work"]
     end
 
+    subgraph Status["Status at any time"]
+        QU["/queue<br/>read-only: active Feature,<br/>live stages, next command"]
+    end
+
     subgraph InFlow["Called from within the flow"]
         CC["/conventional-commit<br/>every commit, commitlint-compatible"]
         AW["adr-writer<br/>approved hard-to-reverse decisions<br/>→ .workflow/adr/"]
@@ -300,6 +304,7 @@ flowchart LR
     end
 
     OB --> Flow
+    QU -.->|names the next command| Flow
     AM -->|Stack: line selects Add-on| LA
     PW2 --> CC
     PW2 --> AW
