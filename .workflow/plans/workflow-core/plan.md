@@ -2,18 +2,18 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: plan P42
-- Tests locked: `2b2281e`
+- Next: plan P43
+- Tests locked: `d0bb50c`
 - Oracle: `core/tools/workflow-core/tests`
 - Reconciled: `910f3c39aa60351267ada3cf8e328cf59216ac35`
 
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies); the product is markdown skills and agents under `core/` plus small Node scripts. `C` = `core/tools/workflow-core`.
 - harness: `node --test --test-reporter=tap "core/tools/workflow-check/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/acceptance/*.test.mjs"` - drives skill text and scripts through `C/support/harness.mjs`; runs
-- suite baseline: green (2762 tests on the seven-glob Gate suite at P41 planning; `[R70-19]` of skill-review timed out once under a double load and passed 3 of 3 runs alone)
+- suite baseline: green (2932 tests on the seven-glob Gate suite at the P42 Gate)
 - mutation: stryker-node-esm (node-esm)
 - in place: six skills (adr-writer, behavior-spec, brain-storm, conventional-commit, pull-work, work-planner), agents `junior-engineer`, `senior-engineer`, `planner`, `repo-scout`, `test-author`, `test-reviewer`, `code-review`, `skill-reviewer` (`coder.agent.md` deleted), locked-tests hook, `.github/user-interaction.md`, `workflow-check`; `pull-work/scripts/` holds `route.mjs` (the one Preflight for `/work-planner` and `/pull-work`: arguments, Glossary, plan selection, planning-due redirect, clean-tree check via `git status --porcelain -z`, mode), `parse-args.mjs --command <work-planner|pull-work>`, `glossary-check.mjs`, `reconcile-check.mjs`, `plan-check.mjs`, `fixture-leak.mjs`, `card-check.mjs <slug> <SNN> [--revert]` (reports a Card's changes outside its `Files` or on the Oracle, counting both paths of a rename, and reverts them without touching other running Cards); `mutation-round.mjs` (P10 Mutation Fix Rounds: open/check/fail/verdict/cap), agent `mutation-reviewer`; `branch.mjs` (P11: `checkHead`, `resumeFromMain`, `syncMain`, `candidates`, `changedPaths`, `folderLines`, `BranchStop`; CLI `cut <slug> <PNN>` and `head <command>`), run by `route.mjs` after the Glossary check and before plan selection, with switch and merge notes on stderr; `behavior-spec` runs `branch.mjs head behavior-spec`; `C/scripts/trace.mjs` honors Known Failures and takes scenario IDs, not requirement IDs; `retire-product/scripts/suite-paths.mjs` (P19: rewrites a moved suite's relative module, `require`, URL, and path references, and `retire-apply.mjs` stops `move-suite-paths` on one that points at something the run drops); `work-planner` runs every planning mode (Plan, Phase Review, Revise, Reconcile, Defect, Setup Build), owns the planning commit rows, builds setup Cards through `senior-engineer` with one retry, and ends with `Continue: run /pull-work <slug> in a fresh Conversation.`; `planner` hands back with `Continue: run /work-planner <slug> in the main session.`; `pull-work` runs only Dispatch, Fixture Repair, Gate, Review, and Triage, dispatches `junior` Cards to `junior-engineer` and `senior` Cards to `senior-engineer`, implements `main` Cards inline, checks every return with `Done when`, the Oracle diff, and `card-check.mjs`, climbs a stop `junior` -> `senior` -> `blocked` (`## Escalation`), and hands planning back with `Continue: run /work-planner <slug> in a fresh Conversation.`; Tier values are `junior`, `senior`, and `main`; the former value `delegate` runs as `junior`; live docs updated to `junior-engineer`/`senior-engineer` and `junior`/`senior`/`main`; P28: `done-when.mjs` (scoped, TAP `Done when` lines and `tap --card`), `fix-commits.mjs`, and CommonMark `codeSpans` in every Card span reader; P29: `mutation-round-core.mjs`, where a fix-round rerun `exit 1` retries in-session and the next Card carries the add-on `## Fix-round guardrails` bullets; P31: `landing-audit-core.mjs`, `oracle-edit-core.mjs`, `blast-radius-core.mjs` pure modules, `tests/cli/` in the Gate suite, and lines holding U+2028, U+2029, or a lone CR read whole by the retire, Oracle-edit, Card-split, and traceability readers; P39: `card-review.mjs` with `card-review-core.mjs` (due, report, record, and ready for `Card Check`), the `card-reviewer` agent, and `## Planning Sweeps` and `## Card Check` in `work-planner`
-- gap to spec: R184 partial, R187 partial, R188, R189, R190, R191, Q-cheap-triage, Q-zero-bookkeeping
+- gap to spec: R184 partial, R187 partial, R188 partial, R189, R190, R191 partial, Q-zero-bookkeeping
 
 ## Decisions pinned by the plan
 - tests read skill and agent text only through stable markers: paths, commands, commit templates, `- **Label:**` or `Label:` line starts, headings, and the exact `Continue:`, `Planning is due`, and `Nothing to plan` lines the spec pins. Never whole sentences.
@@ -89,6 +89,10 @@
 - the Workflow source check is `core/skills/pull-work/scripts/workflow-source.mjs` (P40; `isWorkflowSource()`, `asRuntimePath(path, workflowSource)`). `tracked-docs.mjs` and `blast-radius.mjs` use it, and `fold-rules.mjs` gets the answer as an argument (R183).
 - the `Feature Queue` file holds only `features` and `relief`. Which `Feature`s are done, and which Entry was current when a Session was committed, come from a replay of `main`'s first-parent history, so no bookkeeping key exists (P41). P43 computes a `Relief`'s states and completion from the same replay.
 - `/queue` lives in `core/skills/queue/`: shell `scripts/queue.mjs` over the pure `queue-file-core.mjs` (file rules, reused by P42's `preview` and `apply`), `queue-core.mjs` (stages, `Next:`, output), and `queue-history-core.mjs` (replay). The planning-due rule of R93 is in the pure `pull-work/scripts/plan-next-core.mjs`, which `route.mjs` and `/queue` share (P41).
+- `preview` and `apply` share `queue.mjs`'s status code through `status({ queueText })`, which puts the changed text in place of the working-tree file for the parse and the last replay step. Change rules are in the pure `queue-change-core.mjs` (`parseChanges`, `applyChanges`, `formatQueue`, `isGraduated`, `removeDone`); done `Feature`s and `already-landed` come from the same replay (P42). P43 adds `add-relief` and `amend-relief` there; until then they are `invalid-change`.
+- `preview` runs every check of `apply` except the commit, so an approved preview fails in `apply` only on a change in between or a rejected commit. `apply` commits with `git add` then `git commit -- .workflow/feature-queue.json`, so other index entries stay staged, and puts the file and its index entry back when the commit fails (P42).
+- a `Feature` is in flight when at least 1 of its `Product`s is at a stage other than `needs session`; `draft session` counts, because a Session already holds its work (P42, R188).
+- the queue-uncommitted check compares texts with CRLF read as LF and object ids from `git ls-files -s` and `git ls-tree`, never `git status` or `git diff`, because this repository runs with `core.autocrlf=true` (P42).
 
 ## Phases
 
@@ -135,9 +139,5 @@
 | P39 | Planning sweeps, Card Check, and agent writing rules | completed | R172, R174, R175, R176, R178, R145 (trigger coverage; no `phase-lead` dispatch by `/work-planner`), R147 (`test-author` writing rules), R92 (Card Check failed twice), Q-clean-handoff (Card Check failed twice), Q-bounded-card-check, Q-fast-card-check-observational-not-a-gate, Q-no-spec-breaking-cards-observational-not-a-gate | [phase-39](phase-39.md) |
 | P40 | Path rules and live files follow `core/` | completed | R183, R184 (all but the `skill-review` suites and `[R42-07]`), Q-no-lost-checks-in-the-move | [phase-40](phase-40.md) |
 | P41 | `/queue` status: active `Feature`, live stages, one next command | completed | R185, R186, R187 (all but `Relief` lines and routes), Q-zero-token-status, Q-instant-status-observational-not-a-gate | [phase-41](phase-41.md) |
-| P42 | `/queue` triage and approved writes | planned | R188, R191 (all but `add-relief` and `amend-relief`), R128 (committed `Feature Queue` change), Q-cheap-triage | |
+| P42 | `/queue` triage and approved writes | completed | R188 (all but `Relief` proposals), R191 (all but `add-relief` and `amend-relief`), R185 (usage), R128 (committed `Feature Queue` change), R186 (`Status:` prefix), Q-cheap-triage | [phase-42](phase-42.md) |
 | P43 | One `Relief` at the `Phase` boundary | planned | R189, R190, R21 (a defect gets its own `Phase`), R185, R187 (`Relief` lines and routes), R188, R191 (`Relief` changes), Q-zero-bookkeeping | |
-
-## Carry-forward
-
-- P41 mutation rounds: R186 (workflow-core-spec.md:1686) parks an `Incubation` whose `Status:` "starts with `incubating`", but `queue-core.mjs:14` matches only the whole word (`Status: incubatingx` is not parked), and `tests/unit/queue-core.test.mjs` now pins the whole-word reading. Settle the wording in the spec (`/behavior-spec workflow-core`) or change the regex in a later Phase.

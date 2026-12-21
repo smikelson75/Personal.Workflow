@@ -1,19 +1,21 @@
 // Prints the status of the Feature Queue: first line, parked Incubations, and the Next: line. Read-only.
 // Exit 0: printed. Exit 1: malformed Feature Queue or a failed Git command. Exit 2: usage. Exit 3: missing precondition.
 // For 1, 2, and 3 every line goes to stderr and stdout stays empty.
-// Usage: node queue.mjs status   (run from the repository root)
+// Usage: node queue.mjs status|preview|apply   (preview and apply read a JSON array of changes from stdin; run from the repository root)
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { git } from '../../pull-work/scripts/branch.mjs';
 import { nextOf } from '../../pull-work/scripts/plan-next-core.mjs';
 import { featureStatus, isGreen, mismatchLines, openBranchNext, parkedIncubations, renderStatus } from './queue-core.mjs';
+import { applyChanges, formatQueue, parseChanges, removeDone } from './queue-change-core.mjs';
 import { parseQueue } from './queue-file-core.mjs';
 import { QUEUE_FILE as QUEUE_PATH, isRelevant, parseLog, reconciledRequests, refKey, replay } from './queue-history-core.mjs';
 
-const USAGE = 'usage: node queue.mjs status';
+const USAGE = 'usage: node queue.mjs <status|preview|apply>';
 const QUEUE_FILE = QUEUE_PATH;
+const COMMIT_SUBJECT = 'docs(workflow): update feature queue';
 const INCUBATIONS = '.workflow/incubations';
 const SESSIONS = '.workflow/sessions';
 const SPECS = '.workflow/specs';
@@ -120,9 +122,9 @@ function readObjects(specs) {
 }
 
 // The current text of every path that the history replay reads, as { path: text }.
-function currentFiles() {
+function currentFiles(queueText) {
   const files = {};
-  const queue = readIfExists(QUEUE_FILE);
+  const queue = queueText ?? readIfExists(QUEUE_FILE);
   if (queue !== null) files[QUEUE_FILE] = queue;
   for (const [name, text] of Object.entries(readFolder(SESSIONS, /^context-.*\.md$/))) files[`${SESSIONS}/${name}`] = text;
   for (const [name, text] of Object.entries(readFolder(SPECS, /-spec\.md$/))) files[`${SPECS}/${name}`] = text;
@@ -146,7 +148,7 @@ function commitFiles(rev) {
 
 // The replay of main's history, the steps not on main, and the final texts (the working tree, or the commit `lead`):
 // [{ feature, done, owned, landed }].
-function history(lead = null) {
+function history(lead = null, queueText = null) {
   const log = (rev, onMain) => parseLog(gitBytes(['log', '--first-parent', '-m', '--reverse', '--no-renames', '--name-status', '-z', '--format=%x01%H', rev, '--', QUEUE_FILE, SESSIONS, PLANS, SPECS]).toString('utf8'))
     .map((commit) => ({ ...commit, onMain, changes: commit.changes.filter((c) => isRelevant(c.path)) }));
   const commits = [...log('refs/heads/main', true), ...log(lead === null ? 'refs/heads/main..HEAD' : `refs/heads/main..${lead}`, false)];
@@ -157,7 +159,7 @@ function history(lead = null) {
     onMain: c.onMain,
     files: Object.fromEntries(c.changes.map((x) => [x.path, x.status === 'D' ? null : blobs.get(`${c.hash}:${x.path}`)])),
   }));
-  steps.push({ hash: null, onMain: false, full: true, files: lead === null ? currentFiles() : commitFiles(lead) });
+  steps.push({ hash: null, onMain: false, full: true, files: lead === null ? currentFiles(queueText) : commitFiles(lead) });
   const refs = reconciledRequests(steps);
   const texts = readObjects([...new Set(refs.map((r) => `${r.ref}:${SPECS}/${r.slug}-spec.md`))]);
   const refSpecs = Object.fromEntries(refs.map((r) => [refKey(r.ref, r.slug), texts.get(`${r.ref}:${SPECS}/${r.slug}-spec.md`)]));
@@ -233,28 +235,35 @@ function openBranches(branch, detached) {
     .filter((b) => b.name.startsWith(RETIRE) || (b.name !== 'main' && b.products.length > 0));
 }
 
-function status() {
+// The first failing check of the repository, or null.
+function precheck() {
   if (!existsSync('.workflow')) return result(3, ['queue: no-workflow-folder: run /brain-storm to start.']);
   if (gitRun(['rev-parse', '--is-inside-work-tree']).status !== 0) return result(3, ['queue: not-a-git-repository']);
   const main = gitRun(['show-ref', '--verify', '--quiet', 'refs/heads/main']);
   if (main.status === 1) return result(3, ["queue: missing-main: /queue requires a local 'main' branch."]);
   if (main.status !== 0) return result(1, [`queue: git-failed: ${main.stderr.split(/\r?\n/)[0]}`]);
+  return null;
+}
+
+const malformed = (detail) => result(1, [
+  `queue: malformed: ${detail}`,
+  `Repair ${QUEUE_FILE} by hand or restore it from git, then rerun.`,
+]);
+
+function status({ queueText } = {}) {
+  const failed = precheck();
+  if (failed) return failed;
   const head = gitRun(['symbolic-ref', '-q', '--short', 'HEAD']);
   if (head.status > 1 || head.status < 0) return result(1, [`queue: git-failed: ${head.stderr.split(/\r?\n/)[0]}`]);
   const detached = head.status !== 0;
   const branch = detached ? 'detached HEAD' : head.stdout.trim();
   const merging = gitRun(['rev-parse', '-q', '--verify', 'MERGE_HEAD']).status === 0;
-  const parsed = parseQueue(existsSync(QUEUE_FILE) ? readFileSync(QUEUE_FILE, 'utf8') : null);
-  if (!parsed.ok) {
-    return result(1, [
-      `queue: malformed: ${parsed.detail}`,
-      `Repair ${QUEUE_FILE} by hand or restore it from git, then rerun.`,
-    ]);
-  }
+  const parsed = parseQueue(queueText ?? (existsSync(QUEUE_FILE) ? readFileSync(QUEUE_FILE, 'utf8') : null));
+  if (!parsed.ok) return malformed(parsed.detail);
   let open = [];
   let branches;
   try {
-    if (parsed.queue.features.length > 0) open = history().filter((entry) => !entry.done);
+    if (parsed.queue.features.length > 0) open = history(null, queueText).filter((entry) => !entry.done);
     branches = openBranches(branch, detached);
   } catch (err) {
     return result(1, [`queue: git-failed: ${err.message.split(/\r?\n/)[0]}`]);
@@ -312,8 +321,144 @@ function status() {
   }));
 }
 
+const crlfToLf = (text) => text.replace(/\r\n/g, '\n');
+
+// The object id of the first line of `git ls-files -s` or `git ls-tree` output, or null when empty.
+const objectId = (text) => /^\d+ (?:blob )?([0-9a-f]+)/.exec(text)?.[1] ?? null;
+
+// The first failing check of the Git state that preview and apply share, or null.
+function gitStop(current) {
+  const head = gitRun(['symbolic-ref', '-q', '--short', 'HEAD']);
+  if (head.status > 1 || head.status < 0) return result(1, [`queue: git-failed: ${head.stderr.split(/\r?\n/)[0]}`]);
+  if (head.status !== 0) return result(3, ['queue: detached-head']);
+  if (gitRun(['rev-parse', '-q', '--verify', 'MERGE_HEAD']).status === 0) return result(3, ['queue: merge-in-progress']);
+  const branch = head.stdout.trim();
+  if (branch === 'main') {
+    let branches;
+    try {
+      branches = openBranches(branch, false);
+    } catch (err) {
+      return result(1, [`queue: git-failed: ${err.message.split(/\r?\n/)[0]}`]);
+    }
+    if (branches.length > 0) {
+      let wanted = [];
+      try {
+        const parsed = parseQueue(current);
+        if (parsed.ok && parsed.queue.features.length > 0) wanted = history(null, current).find((entry) => !entry.done)?.feature.products ?? [];
+      } catch (err) {
+        return result(1, [`queue: git-failed: ${err.message.split(/\r?\n/)[0]}`]);
+      }
+      const lead = branches.find((b) => b.products.some((slug) => wanted.includes(slug))) ?? branches[0];
+      return result(3, [`queue: open-working-branch: switch to ${lead.name}, then rerun.`]);
+    }
+  }
+  const indexed = gitRun(['ls-files', '-s', '--', QUEUE_FILE]);
+  const committed = gitRun(['ls-tree', 'HEAD', '--', QUEUE_FILE]);
+  if (indexed.status !== 0 || committed.status !== 0) {
+    return result(1, [`queue: git-failed: ${(indexed.status !== 0 ? indexed : committed).stderr.split(/\r?\n/)[0]}`]);
+  }
+  const headId = objectId(committed.stdout);
+  let dirty = objectId(indexed.stdout) !== headId;
+  if (!dirty) {
+    const headText = headId === null ? null : gitRun(['cat-file', 'blob', `HEAD:${QUEUE_FILE}`]);
+    if (headText !== null && headText.status !== 0) return result(1, [`queue: git-failed: ${headText.stderr.split(/\r?\n/)[0]}`]);
+    const headBody = headText === null ? null : crlfToLf(headText.stdout);
+    const workBody = current === null ? null : crlfToLf(current);
+    dirty = headBody !== workBody;
+  }
+  if (dirty) return result(3, ['queue: queue-uncommitted: commit or restore .workflow/feature-queue.json first.']);
+  return null;
+}
+
+// Runs the checks that preview and apply share: { code, lines } on a refusal, else { ok: true, newText, current, empty }.
+function checkChanges() {
+  const failed = precheck();
+  if (failed) return failed;
+  const current = readIfExists(QUEUE_FILE);
+  const stopped = gitStop(current);
+  if (stopped) return stopped;
+  const parsed = parseQueue(current);
+  if (!parsed.ok) return malformed(parsed.detail);
+  const changes = parseChanges(readFileSync(0, 'utf8'));
+  if (!changes.ok) return result(3, [`queue: invalid-change: ${changes.detail}`]);
+  let notDone = [];
+  let inFlight = null;
+  try {
+    if (parsed.queue.features.length > 0) {
+      const open = history().filter((entry) => !entry.done);
+      notDone = open.map((entry) => entry.feature.name);
+      if (open.length > 0) {
+        const live = featureStatus(liveFacts(treeSource, open.map((entry) => entry.feature), open[0], []));
+        const stages = live.products.map((line) => /^- \S+: ([a-z ]+?)(?: \(|$)/.exec(line)?.[1]);
+        if (stages.some((stage) => stage !== 'needs session')) inFlight = live.active;
+      }
+    }
+  } catch (err) {
+    return result(1, [`queue: git-failed: ${err.message.split(/\r?\n/)[0]}`]);
+  }
+  const sources = {};
+  for (const change of changes.changes) {
+    if ('source' in change) sources[change.source] = readIfExists(change.source);
+  }
+  const applied = applyChanges(parsed.queue, changes.changes, { notDone, inFlight, sources });
+  if (!applied.ok) return result(3, [applied.line]);
+  let queue = applied.queue;
+  if (queue.features.length > 0) {
+    let after;
+    try {
+      after = history(null, formatQueue(queue));
+    } catch (err) {
+      return result(1, [`queue: git-failed: ${err.message.split(/\r?\n/)[0]}`]);
+    }
+    const doneNames = new Set(after.filter((entry) => entry.done).map((entry) => entry.feature.name));
+    const landed = changes.changes.find((c) => (c.op === 'add-feature' || c.op === 'amend-feature') && doneNames.has(c.name));
+    if (landed !== undefined) return result(3, [`queue: already-landed: ${landed.name}`]);
+    queue = removeDone(queue, doneNames);
+  }
+  return { ok: true, newText: formatQueue(queue), current, empty: queue.features.length === 0 };
+}
+
+function preview() {
+  const checked = checkChanges();
+  if (!checked.ok) return checked;
+  const shown = status({ queueText: checked.newText });
+  return shown.code === 0 ? result(0, ['Preview: nothing is written.', ...shown.lines]) : shown;
+}
+
+function apply() {
+  const checked = checkChanges();
+  if (!checked.ok) return checked;
+  const { newText, current } = checked;
+  const unchanged = current === null ? checked.empty : newText === current.replace(/\r\n/g, '\n');
+  if (unchanged) return status();
+  const reparsed = parseQueue(newText);
+  if (!reparsed.ok) return malformed(reparsed.detail);
+  const indexPath = gitRun(['rev-parse', '--git-path', 'index']);
+  if (indexPath.status !== 0) return result(1, [`queue: git-failed: ${indexPath.stderr.split(/\r?\n/)[0]}`]);
+  const indexFile = resolve(indexPath.stdout.trim());
+  const indexBefore = readFileSync(indexFile);
+  const fileBefore = existsSync(QUEUE_FILE) ? readFileSync(QUEUE_FILE) : null;
+  writeFileSync(QUEUE_FILE, newText);
+  const add = gitRun(['add', '--', QUEUE_FILE]);
+  const commit = add.status === 0 ? gitRun(['commit', '-q', '-m', COMMIT_SUBJECT, '--', QUEUE_FILE]) : add;
+  if (commit.status !== 0) {
+    writeFileSync(indexFile, indexBefore);
+    if (fileBefore === null) rmSync(QUEUE_FILE, { force: true });
+    else writeFileSync(QUEUE_FILE, fileBefore);
+    return result(1, ['queue: commit-failed', ...(commit.stdout + '\n' + commit.stderr).split(/\r?\n/).filter((line) => line.trim() !== '')]);
+  }
+  const sha = gitRun(['rev-parse', '--short', 'HEAD']);
+  const branch = gitRun(['symbolic-ref', '-q', '--short', 'HEAD']);
+  if (sha.status !== 0 || branch.status !== 0) return result(1, [`queue: git-failed: ${(sha.status !== 0 ? sha : branch).stderr.split(/\r?\n/)[0]}`]);
+  const shown = status();
+  return shown.code === 0 ? result(0, [`Committed ${sha.stdout.trim()} on ${branch.stdout.trim()}.`, ...shown.lines]) : shown;
+}
+
 function runCli(argv) {
-  return argv.length === 1 && argv[0] === 'status' ? status() : result(2, [USAGE]);
+  if (argv.length === 1 && argv[0] === 'status') return status();
+  if (argv.length === 1 && argv[0] === 'preview') return preview();
+  if (argv.length === 1 && argv[0] === 'apply') return apply();
+  return result(2, [USAGE]);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

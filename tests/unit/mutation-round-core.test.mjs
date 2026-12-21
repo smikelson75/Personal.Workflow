@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import {
   BREACH_PREFIX,
   MALFORMED_PREFIX,
+  QUEUE_FILE,
   guardrailBullets,
   isBreach,
+  isQueueFile,
   stoppedLines,
 } from '../../core/skills/pull-work/scripts/mutation-round-core.mjs';
 
@@ -68,4 +70,18 @@ test('guardrailBullets keeps bullets holding U+2028, U+2029, or a lone CR whole 
 
 test('guardrailBullets never returns part of a line', () => {
   assert.equal(guardrailBullets('## Fix-round guardrails\n- head\u2028tail\n- whole').includes('head'), false);
+});
+
+test('isQueueFile matches the Feature Queue path exactly', () => {
+  assert.equal(QUEUE_FILE, '.workflow/feature-queue.json');
+  assert.equal(isQueueFile(QUEUE_FILE, false), true);
+  assert.equal(isQueueFile(QUEUE_FILE, true), true);
+  assert.equal(isQueueFile('.workflow/feature-queue.jsonl', true), false);
+  assert.equal(isQueueFile('other/.workflow/feature-queue.json', false), false);
+});
+
+test('isQueueFile ignores letter case only when core.ignorecase is true', () => {
+  const upper = '.WORKFLOW/Feature-Queue.JSON';
+  assert.equal(isQueueFile(upper, false), false);
+  assert.equal(isQueueFile(upper, true), true);
 });

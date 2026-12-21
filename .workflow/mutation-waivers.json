@@ -1,6 +1,17 @@
 {
   "waivers": [
     {
+      "file": "core/skills/pull-work/scripts/mutation-round-core.mjs",
+      "mutator": "Regex",
+      "source": "    const match = /^[-*] (.*)$/s.exec(lines[i]);",
+      "diff": "/^[-*] (.*)/s",
+      "occurrences": [
+        1
+      ],
+      "reason": "with the s flag (.*) consumes the whole line, so $ adds nothing; no input differs",
+      "approvedBy": "developer"
+    },
+    {
       "file": "core/skills/pull-work/scripts/plan-next-core.mjs",
       "mutator": "Regex",
       "source": "  return line === undefined ? null : line.replace(/^- Next:/, '').trim();",
@@ -9,6 +20,62 @@
         1
       ],
       "reason": "the line was already picked by ^- Next:, so the unanchored match is at index 0 and replaces the same text",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-change-core.mjs",
+      "mutator": "BlockStatement",
+      "source": "  } catch {",
+      "diff": "{}",
+      "occurrences": [
+        1
+      ],
+      "reason": "with an empty catch root stays undefined and line 78 returns the identical not a JSON array fault",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-change-core.mjs",
+      "mutator": "CallExpression",
+      "source": "        live.delete(name);",
+      "diff": ";",
+      "occurrences": [
+        1,
+        2
+      ],
+      "reason": "nothing reads live between the delete and insert, and insert ends with live.add(feature.name)",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-change-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    if (inFlight === null || indexOf(inFlight) < 0) return null;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "inFlight is normalised to null and no Feature name is null, so indexOf(null) < 0 returns null either way",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-change-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (position !== undefined) {",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "with position undefined seen === undefined never holds, so at stays features.length; the loop has no side effects",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-change-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  return line !== undefined && /^Status:\\s*graduated/.test(line);",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "with line undefined the graduated regex tests the string undefined and is false",
       "approvedBy": "developer"
     },
     {

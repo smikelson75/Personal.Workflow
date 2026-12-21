@@ -2,6 +2,8 @@ import { partsOf, planningDueReason } from '../../pull-work/scripts/plan-next-co
 
 // Pure text builders for `queue.mjs status`. No file or git access.
 const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+// A Product slug reads its map only as an own key, so the name `constructor` finds no spec and no Plan.
+const own = (map, slug) => (Object.hasOwn(map, slug) ? map[slug] : undefined);
 
 // `files` maps a file name in .workflow/incubations/ to its text. Returns the parked entries, sorted by name.
 export function parkedIncubations(files) {
@@ -11,7 +13,7 @@ export function parkedIncubations(files) {
     const name = file.slice(0, -3);
     const line = text.split(/\r?\n/).find((l) => l.startsWith('Status:'));
     if (line === undefined) parked.push({ name, label: `${name} (no Status)` });
-    else if (/^Status:\s*incubating(?:\s.*)?$/.test(line)) parked.push({ name, label: name });
+    else if (/^Status:\s*incubating/.test(line)) parked.push({ name, label: name });
   }
   return parked.sort((a, b) => byUnit(a.name, b.name)).map((p) => p.label);
 }
@@ -42,9 +44,9 @@ const planningDue = (plan) => planningDueReason(
 // The command that finishes the leading open Working Branch. `modified` is its Product slugs in order;
 // `plans` is { slug: { next, specChanged, kinds, green } } for those that have a Plan.
 export function openBranchNext(modified, plans) {
-  const mid = modified.find((slug) => plans[slug] !== undefined && !plans[slug].green);
-  if (mid !== undefined) return `${planningDue(plans[mid]) ? '/work-planner' : '/pull-work'} ${mid}`;
-  const withPlan = modified.find((slug) => plans[slug] !== undefined);
+  const mid = modified.find((slug) => own(plans, slug) !== undefined && !own(plans, slug).green);
+  if (mid !== undefined) return `${planningDue(own(plans, mid)) ? '/work-planner' : '/pull-work'} ${mid}`;
+  const withPlan = modified.find((slug) => own(plans, slug) !== undefined);
   if (withPlan !== undefined) return `/pull-work ${withPlan}`;
   return `/work-planner ${modified[0]}`;
 }
@@ -92,7 +94,7 @@ export function assignSessions(products, sessions, specs) {
   const loose = [];
   for (const session of sessions) {
     const tagged = products.filter((slug) => session.tags.includes(slug));
-    const named = products.filter((slug) => specs[slug] !== undefined && namesSession(specs[slug], session.file));
+    const named = products.filter((slug) => own(specs, slug) !== undefined && namesSession(own(specs, slug), session.file));
     const targets = tagged.length > 0 ? tagged : named;
     if (targets.length === 0 && session.tags.length === 0) loose.push(session);
     for (const slug of targets) byProduct[slug].push(session);
@@ -128,9 +130,9 @@ export function featureStatus({ features, sessions, owned = [], landed = [], spe
   const belongs = owned.filter((file) => sessions[file] !== undefined).sort(byUnit).map((file) => ({ file, ...sessionFacts(sessions[file]) }));
   const byProduct = assignSessions(feature.products, activeSessions(belongs), specs);
   const rows = feature.products.map((slug) => {
-    const plan = plans[slug];
-    const stage = stageOf(byProduct[slug], specs[slug], plan, landed.includes(slug));
-    const suffix = (plan === undefined ? '' : ` (Next: ${plan.next})`) + (specs[slug] === undefined ? ' (new Product)' : '');
+    const plan = own(plans, slug);
+    const stage = stageOf(byProduct[slug], own(specs, slug), plan, landed.includes(slug));
+    const suffix = (plan === undefined ? '' : ` (Next: ${plan.next})`) + (own(specs, slug) === undefined ? ' (new Product)' : '');
     return { slug, stage, line: `- ${slug}: ${stage}${suffix}` };
   });
   const first = STAGES.find((stage) => rows.some((row) => row.stage === stage));

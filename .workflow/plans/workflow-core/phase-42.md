@@ -1,0 +1,420 @@
+# P42 - `/queue` triage and approved writes
+
+- **Outcome:** `/queue <text>` proposes `Feature` changes, shows the status that they would give, and after one `approve` commits only `.workflow/feature-queue.json` through `queue.mjs apply`, leaving every other change in the tree as it was. A committed `Feature Queue` change during a mutation fix round no longer fails the round. `Relief` changes come in P43.
+- **Covers:** R188 (all but `Relief` proposals), R191 (all but `add-relief` and `amend-relief`), R185 (usage of `preview` and `apply`), R128 (committed `Feature Queue` change), R186 (`Status:` starts with `incubating`), Q-cheap-triage
+- **Invariants:**
+  - ES modules (`.mjs`), zero dependencies, Node built-ins only; scripts run from the Project Repo root.
+  - A `-core.mjs` file is pure: no argv, environment, file, network, process, stdout, stderr, or exit status. Its unit suite starts no process and touches no file. The shell passes facts in.
+  - Text is split at `\n` with one trailing `\r` removed, so a line that holds U+2028, U+2029, or a lone CR stays whole.
+  - `status` and `preview` are read-only: they never run `git status`, `git diff`, or another Git command that can refresh the index, and they make no file, commit, or network call. Output holds no date, duration, or absolute path.
+  - Exit codes of `queue.mjs`, for every subcommand: 0 success; 1 malformed `Feature Queue` or a failed Git command; 2 usage; 3 a rejected change or a missing precondition. For 1, 2, and 3 every line goes to stderr and stdout stays empty.
+  - No file under `core/skills/queue/` spells the name of the retire command as one word (locked `[Q-no-everyday-cost-for-retire-product]`) or the name of the agent-instructions file (locked `[R22-03]`).
+- **Harness:**
+  - run: `node --test --test-reporter=tap`; select `--test-name-pattern="<regex of IDs>"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R191-03]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R188: steps 2 and 3 of triage (working out the changes from an `Incubation`, a Session in flight, or the text, and matching touchpoints to `Product`s) are agent judgment. S07 checks the skill lines that order them; `preview` and `apply` check every change the agent sends.
+  - R188: `cancel`, or no Developer to answer, writes nothing: the skill runs `apply` only after `approve`. S07 checks the line; S01 checks that `preview` changes nothing.
+  - R191: "no skill, agent, or other script writes `.workflow/feature-queue.json`" covers future files. S07 checks that no other skill or agent file names the file or `queue.mjs apply`.
+  - Q-cheap-triage: 0 full reads of a `Behavior Spec` and 1 Developer question per approved proposal are read from Conversation Logs. S07 checks the skill lines that limit reads and questions.
+- **Planning sweeps:**
+  - Locked tests: none
+  - Sibling rules: none
+  - Path case: S06
+- **Card Check:** 8 Cards checked (S01, S02, S03, S04, S05, S06, S07, S08); 2 faults fixed (S06, S07); 0 unresolved
+- **Gate:**
+  - suite: `node --test --test-reporter=tap "core/tools/workflow-check/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" "tests/integration/*.test.mjs" "tests/cli/*.test.mjs"`
+  - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace workflow-core P42` R191-03 R191-04 R191-05 R191-06 R191-07 R191-08 R185-10 R188-01 R188-02 R188-03 R188-04 R188-05 R188-06 R188-07 R188-08 R191-09 R191-10 R191-11 R191-12 R191-13 R191-14 R191-15 R191-16 R191-17 R191-18 R191-19 R128-23 R128-24 R128-25 R188-09 R188-10 R191-20 R191-21 Q-cheap-triage R186-23 R191-22 R191-23 R186-24 R186-25
+  - lock: `git diff --exit-code <Tests locked> -- core/tools/workflow-core/tests`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - `queue.mjs preview` checks `Feature` changes and prints the status they would give
+
+- **Kind:** build
+- **Goal:** `preview` reads a JSON array of `add-feature`, `amend-feature`, `move-feature`, and `drop` changes from stdin, rejects a bad change, and otherwise prints `Preview: nothing is written.` and then the status that the changes would give, changing nothing.
+- **Depends on:** none
+- **Tier:** senior - creates the change core and the queue-text override that S02 to S05 build on
+- **Scenarios:**
+  - R191-03: Given active `Feature` `export` on `calc` with the `focus` `faster export` and no Session, when `preview` gets `[{"op":"add-feature","name":"dark-mode","products":["calc"],"focus":"dark theme"}]`, then it exits 0, the first line is `Preview: nothing is written.`, the next lines are byte-identical to the `status` output of a repository whose file holds both `Feature`s (with `Queued:` and `2. dark-mode - calc`), and the bytes of `.workflow/feature-queue.json`, `.git/index`, HEAD, and the list of refs are as before.
+  - R191-04: Given `Feature`s `a`, `b`, `c` on `calc`, each with a `focus` and no Session, when `preview` gets `move-feature` `c` to position 1, then it prints `Active: c`, `2. a - calc`, `3. b - calc`; given `add-feature` `d` at position 2, then `2. d - calc` comes before `3. b - calc`; given position 9, then `d` is last.
+  - R191-05: Given active `Feature` `export` on `calc` with a `focus`, and `.workflow/incubations/export.md` with `Status: graduated`, when `preview` gets `amend-feature` `export` with `source` `.workflow/incubations/export.md` and `products` `["calc", "report"]`, then the last line is `Next: /brain-storm from .workflow/incubations/export.md - Feature export, Products: calc, report`.
+  - R191-06: Given `Feature`s `export` and `dark-mode`, when `preview` gets `drop` `export`, then it prints `Active: dark-mode` and no line names `export`.
+  - R191-07: Given each stdin `{}`, `not json`, `[{"op":"rename","name":"x"}]`, `[{"op":"drop"}]`, `[{"op":"drop","name":"x","products":["calc"]}]`, `[{"op":"add-feature","name":"x","products":["calc"],"source":".workflow/incubations/x.md","focus":"y"}]`, `[{"op":"amend-feature","name":"export"}]`, and `[{"op":"move-feature","name":"export","position":0}]`, when `preview` runs, then each exits 3 with one stderr line, `queue: invalid-change: ` followed by `not a JSON array`, `not a JSON array`, `changes[0].op is not a known op`, `changes[0].name is missing`, `changes[0] has extra field products`, `changes[0] needs exactly one of source or focus`, `changes[0] changes nothing`, and `changes[0].position is not an integer of 1 or more`, with stdout empty (failure).
+  - R191-08: Given a `Feature Queue` whose second `Feature` has `"products": []`, when `preview` runs with a valid change, then it exits 1 with stderr exactly `queue: malformed: features[1].products is empty` and `Repair .workflow/feature-queue.json by hand or restore it from git, then rerun.`, and the file is byte-identical (failure).
+  - R185-10: Given the arguments `preview extra` and `apply extra`, when the script runs, then each exits 2 with exactly one stderr line that starts `usage: node queue.mjs ` and stdout empty (failure).
+  - R188-01: Given `Feature` `export`, when `preview` gets `add-feature` `export`, then it exits 3 with `queue: duplicate-name: export` (failure).
+  - R188-02: Given `Feature` `export`, when `preview` gets `amend-feature`, `move-feature`, or `drop` of `ghost`, or `drop` `export` followed by `amend-feature` `ghost`, then each exits 3 with `queue: unknown-entry: ghost` and nothing is printed on stdout (failure).
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p42-s01.test.mjs`
+- **Files:** edit `core/skills/queue/scripts/queue.mjs`; create `core/skills/queue/scripts/queue-change-core.mjs`, `tests/unit/queue-change-core.test.mjs`
+- **Patterns:** `core/skills/queue/scripts/queue-file-core.mjs:111 - parseQueue and its detail wording`; `core/skills/queue/scripts/queue.mjs:236 - status() checks and output`; `tests/unit/queue-file-core.test.mjs:1 - unit suite of a pure core`
+- **Decisions:**
+  - Usage line: `usage: node queue.mjs <status|preview|apply>`. `preview` and `apply` take no argument; stdin is read whole with `readFileSync(0, 'utf8')`. Until S03, `apply` exits 2 with the usage line.
+  - `status()` becomes `status({ queueText })`. When `queueText` is given, it is used in place of the working-tree `.workflow/feature-queue.json` for the parse and for the last step of the history replay (`currentFiles`). `status` passes nothing.
+  - `preview` order: the checks of `status` up to the parse of the file (exit 1 malformed as `status`), then `parseChanges`, then `applyChanges`, then the status of the new text. Output: `Preview: nothing is written.` then the status lines.
+  - `queue-change-core.mjs` exports `parseChanges(text)` -> `{ ok: true, changes }` or `{ ok: false, detail }`; `applyChanges(queue, changes, facts)` -> `{ ok: true, queue }` or `{ ok: false, line }` where `line` is the whole stderr line; `formatQueue(queue)` -> `JSON.stringify(queue, null, 2)` plus one line feed.
+  - `parseChanges` details, first fault wins, in change order, and in a change in this order: `not a JSON array` (not JSON, or not an array); `changes[<i>] is not an object`; `changes[<i>].op is not a known op`; `changes[<i>].<field> is missing`; `changes[<i>] has extra field <field>`; then values: `changes[<i>].name is not lowercase kebab-case`, `changes[<i>].products` faults worded as `parseQueue` words them for `features[<i>].products`, `changes[<i>] needs exactly one of source or focus` (`add-feature`, or `amend-feature` with both), `changes[<i>] changes nothing` (`amend-feature` with none of `products`, `source`, `focus`), `changes[<i>].source is not a path to an Incubation or a Session`, `changes[<i>].focus is not one non-empty line`, `changes[<i>].position is not an integer of 1 or more`. Name, slug, `source`, and `focus` rules are those of `parseQueue`.
+  - Until P43, `add-relief` and `amend-relief` give `changes[<i>].op <op> is not available yet`.
+  - Fields: `add-feature` `name`, `products`, `source` or `focus`, optional `position`; `amend-feature` `name` and 1 or more of `products`, `source`, `focus`; `move-feature` `name`, `position`; `drop` `name`.
+  - `applyChanges` applies the changes in order to a copy; the first fault returns its line and nothing else. `facts.notDone` is the list of names of the `Feature`s in the file that are not done. `duplicate-name` when an added name equals any Entry's name in the file (done or not, `relief` included); `unknown-entry` when a name is no Entry at that point.
+  - Position: counts from 1 among `Feature`s not done plus those added by earlier changes. Insert before the `Feature` that holds that position, or at the end when the position is past the last. `move-feature` takes the `Feature` out first, then inserts it.
+  - A new `Feature` object has keys in the order `name`, `products`, then `source` or `focus`. A new source replaces `focus` and the reverse. A missing file is `{ "features": [], "relief": null }`. `drop` of the `relief` name sets `relief` to `null`.
+- **Do not:** edit `core/tools/workflow-core/tests/**`, `queue-core.mjs`, `queue-file-core.mjs`, `queue-history-core.mjs`, or a file in `core/skills/pull-work/scripts/`; write a file or make a commit; change a line that `status` prints; add dependencies; run the mutation gate
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R191-03|R191-04|R191-05|R191-06|R191-07|R191-08|R185-10|R188-01|R188-02)\]" core/tools/workflow-core/tests/acceptance/p42-s01.test.mjs` and `node --test --test-reporter=tap tests/unit/queue-change-core.test.mjs` exit 0; 9 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S02 - Triage rules: a `Feature` in flight, graduated sources, and landed work
+
+- **Kind:** build
+- **Goal:** `preview` refuses a change that puts a `Feature` ahead of one in flight, names a source that is missing or not graduated, or adds a `Feature` that has already landed.
+- **Depends on:** S01
+- **Tier:** senior - joins live stages and the history replay to the change check
+- **Scenarios:**
+  - R188-03: Given active `Feature` `export` with `calc` at `building` and `dark-mode` at position 2, when `preview` gets `move-feature` `dark-mode` to position 1, or `add-feature` `x` at position 1, then each exits 3 with `queue: feature-in-flight: export is in progress; add a Relief, or drop it first.` and the file is unchanged (failure).
+  - R188-04: Given active `Feature` `export` on `calc` with a `focus` and no Session, when `preview` gets `move-feature` `dark-mode` to position 1, then it exits 0 and prints `Active: dark-mode`; given instead a committed draft Session of `export` for `calc`, then it exits 3 with `queue: feature-in-flight: export is in progress; add a Relief, or drop it first.`
+  - R188-05: Given `.workflow/incubations/idea.md` with `Status: incubating`, when `preview` gets `add-feature` `idea` with that `source`, or `amend-feature` `export` to that `source`, then each exits 3 with `queue: not-graduated: .workflow/incubations/idea.md: finish it with /incubate, or add the work with a focus.` (failure).
+  - R188-06: Given no file `.workflow/sessions/context-2026-12-21-0900.md`, when `preview` gets `add-feature` `x` with that `source`, then it exits 3 with `queue: source-missing: .workflow/sessions/context-2026-12-21-0900.md` (failure).
+  - R188-07: Given `calc` landed on `main` with the final Session `context-2026-12-21-0900.md` in its reconciled spec and its `Plan` at `Next: done`, when `preview` gets `add-feature` `again` on `calc` with that Session as `source`, then it exits 3 with `queue: already-landed: again` (failure).
+  - R188-08: Given active `Feature` `export` with `calc` at `building`, when `preview` gets `drop` `export` and then `add-feature` `x` at position 1, then it exits 0 and prints `Active: x`.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p42-s02.test.mjs`
+- **Files:** edit `core/skills/queue/scripts/queue.mjs`, `core/skills/queue/scripts/queue-change-core.mjs`, `tests/unit/queue-change-core.test.mjs`
+- **Patterns:** `core/skills/queue/scripts/queue-core.mjs:7 - first Status: line of an Incubation`; `core/skills/queue/scripts/queue.mjs:182 - liveFacts and featureStatus give the stages of the active Feature`; `core/skills/queue/scripts/queue.mjs:149 - history() replay entries with done`
+- **Decisions:**
+  - In flight: the first `Feature` that is not done, when at least 1 of its `Product`s is at a stage other than `needs session`. `draft session` counts as in flight, because a Session already holds its work. The shell takes the stages that `status` computes and passes `facts.inFlight` (a name or `null`).
+  - `feature-in-flight`: after each change, when `facts.inFlight` is still in the queue and is not the first `Feature` among the not-done `Feature`s and the ones added, the change fails with `queue: feature-in-flight: <name> is in progress; add a Relief, or drop it first.`
+  - Source checks run for `add-feature` and for `amend-feature` with a `source`: `facts.sources` maps each such path to its text, or `null` when the file does not exist in the working tree. `null` gives `queue: source-missing: <path>`. An `Incubation` source is graduated when its first line that starts `Status:` holds, after `Status:` and white space, text that starts with `graduated`; otherwise `queue: not-graduated: <path>: finish it with /incubate, or add the work with a focus.` A Session source needs only to exist.
+  - Order in one change: `unknown-entry` or `duplicate-name`, then `source-missing`, then `not-graduated`, then `feature-in-flight`.
+  - `already-landed`: after all changes pass, the shell replays history with the new text as the last step (`history` with the `queueText` override). A `Feature` named by an `add-feature` or `amend-feature` that is done there fails with `queue: already-landed: <name>`; the first such change in order is named.
+  - `isGraduated(text)` is exported from `queue-change-core.mjs` and unit-tested.
+- **Do not:** edit `core/tools/workflow-core/tests/**`, `queue-core.mjs`, `queue-file-core.mjs`, `queue-history-core.mjs`, or a file in `core/skills/pull-work/scripts/`; write a file or make a commit; add dependencies; run the mutation gate
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R188-03|R188-04|R188-05|R188-06|R188-07|R188-08)\]" core/tools/workflow-core/tests/acceptance/p42-s02.test.mjs` and `node --test --test-reporter=tap tests/unit/queue-change-core.test.mjs` exit 0; 6 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S03 - `queue.mjs apply` commits only the `Feature Queue`
+
+- **Kind:** build
+- **Goal:** `apply` checks the changes as `preview` does, writes `.workflow/feature-queue.json`, commits only that file on the checked-out branch, leaves every other change as it was, and prints the commit and the new status.
+- **Depends on:** S02
+- **Tier:** senior - the single-path commit has no existing pattern in the repository
+- **Scenarios:**
+  - R191-09: Given `src/app.mjs` staged and `notes.txt` modified, when an approved `add-feature` is applied, then HEAD's subject is `docs(workflow): update feature queue`, HEAD changes only `.workflow/feature-queue.json`, `src/app.mjs` is still staged with the same content, and `notes.txt` is still modified and unstaged.
+  - R191-10: Given no `.workflow/feature-queue.json`, when `apply` gets `[{"op":"add-feature","name":"export","products":["calc"],"focus":"faster export"}]`, then it exits 0, the file is exactly `JSON.stringify({ features: [{ name: 'export', products: ['calc'], focus: 'faster export' }], relief: null }, null, 2)` plus one line feed, the first stdout line is `Committed <short sha> on main.` with the short sha of HEAD, and the next lines equal the output of `status` run after it.
+  - R191-11: Given `Feature` `export`, when `apply` gets an `add-feature` `x` and then `amend-feature` `ghost`, then it exits 3 with `queue: unknown-entry: ghost`, the file is byte-identical, and HEAD is unchanged (failure).
+  - R191-12: Given the checked-out open `Working Branch` `workflow/calc-p02` with `calc` at `Next: P02 S03`, when `apply` gets a valid `add-feature`, then the commit is on `workflow/calc-p02`, `main` is unchanged, and the first line is `Committed <short sha> on workflow/calc-p02.`
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p42-s03.test.mjs`
+- **Files:** edit `core/skills/queue/scripts/queue.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/doc-refresh.mjs:46 - commit and hook-rejection handling`; `core/skills/queue/scripts/queue.mjs:236 - status() checks`
+- **Decisions:**
+  - `apply` runs every check of `preview` in the same order, then writes `formatQueue` of the result, after `parseQueue` accepts the new text; a refusal there exits 1 as `queue: malformed: <detail>` with the repair line.
+  - Commit: `git add -- .workflow/feature-queue.json`, then `git commit -q -m "docs(workflow): update feature queue" -- .workflow/feature-queue.json`. The pathspec makes Git commit only that path and keep every other index entry. Never `git add -A`, `--no-verify`, push, stash, or switch a branch.
+  - No write and no commit when the new text equals the file's text with CRLF read as LF, or when the file is missing and the result holds no Entry; then only the status is printed.
+  - Output: `Committed <git rev-parse --short HEAD> on <branch>.`, then the lines of `status()` run after the commit.
+  - Until S05, a failed `git commit` exits 1 with `queue: commit-failed` and leaves the file as written.
+- **Do not:** edit `core/tools/workflow-core/tests/**`, the core files, or a file in `core/skills/pull-work/scripts/`; run `git status`; stage or commit any other path; add dependencies; run the mutation gate
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R191-09|R191-10|R191-11|R191-12)\]" core/tools/workflow-core/tests/acceptance/p42-s03.test.mjs` exits 0; 4 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S04 - `preview` and `apply` stop on an uncommitted file, an open `Working Branch` on `main`, a detached HEAD, or a merge
+
+- **Kind:** build
+- **Goal:** `preview` and `apply` exit 3 with the pinned line, and change nothing, when the `Feature Queue` has uncommitted changes, when `main` is checked out while a `Working Branch` is open, when HEAD is detached, or when a merge is in progress.
+- **Depends on:** S03
+- **Tier:** junior - four pinned checks in front of code that S01 to S03 wrote
+- **Scenarios:**
+  - R191-13: Given `.workflow/feature-queue.json` modified and unstaged, modified and staged, or new and untracked, when `preview` or `apply` runs with a valid change, then each exits 3 with `queue: queue-uncommitted: commit or restore .workflow/feature-queue.json first.`, and the file, `.git/index`, and HEAD are as before (failure).
+  - R191-14: Given `main` checked out and open `workflow/calc-p02`, when `preview` or `apply` runs, then each exits 3 with `queue: open-working-branch: switch to workflow/calc-p02, then rerun.` (failure).
+  - R191-15: Given a detached HEAD, or a merge stopped on a conflict in `src/app.mjs`, when `preview` or `apply` runs, then each exits 3 with `queue: detached-head` or `queue: merge-in-progress` (failure).
+  - R191-16: Given a committed `Feature Queue` whose second `Feature` has `"products": []`, when `apply` runs with a valid change, then it exits 1 with `queue: malformed: features[1].products is empty`, and the file and HEAD are unchanged (failure).
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p42-s04.test.mjs`
+- **Files:** edit `core/skills/queue/scripts/queue.mjs`
+- **Patterns:** `core/skills/queue/scripts/queue.mjs:242 - detached HEAD and MERGE_HEAD reads`; `core/skills/queue/scripts/queue.mjs:262 - leading branch choice`
+- **Decisions:**
+  - Order for `preview` and `apply`, after the `status` checks of `.workflow/`, Git, and `main`: `detached-head`, `merge-in-progress`, `open-working-branch` (only on `main`, naming the leading branch as `status` chooses it), `queue-uncommitted`, then the malformed file, then the change checks.
+  - Uncommitted, with no index refresh: the working-tree text, with CRLF read as LF, differs from `git cat-file blob HEAD:.workflow/feature-queue.json` with CRLF read as LF, or the object id from `git ls-files -s -- .workflow/feature-queue.json` differs from the one from `git ls-tree HEAD -- .workflow/feature-queue.json`. A side where the file is missing differs from a side where it exists.
+  - On a branch other than `main`, open or not, no `open-working-branch` check runs.
+- **Do not:** edit `core/tools/workflow-core/tests/**`, the core files, or a file in `core/skills/pull-work/scripts/`; run `git status` or `git diff`; add dependencies; run the mutation gate
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R191-13|R191-14|R191-15|R191-16)\]" core/tools/workflow-core/tests/acceptance/p42-s04.test.mjs` exits 0; 4 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S05 - `apply` puts the file back on a rejected commit and removes done `Feature`s
+
+- **Kind:** build
+- **Goal:** a rejected commit leaves the file, the index, and HEAD as they were before `apply`; every write removes the `Feature`s that are done; an empty array writes only when it removes one.
+- **Depends on:** S04
+- **Tier:** senior - restores the index entry and the file in both the new-file and existing-file cases
+- **Scenarios:**
+  - R191-17: Given a pre-commit hook that rejects every commit with the line `hook says no`, when `apply` runs on a repository with no `Feature Queue`, then it exits 1, stderr's first line is `queue: commit-failed` and a later line holds `hook says no`, `.workflow/feature-queue.json` does not exist, and the bytes of `.git/index` and HEAD are as before; given an existing committed file, then the file is byte-identical to before (failure).
+  - R191-18: Given `Feature` `a` on `calc` that is done and still in the file, and `Feature` `b`, when `apply` gets `add-feature` `c`, then the committed file holds `b` and `c` and no `a`; when `apply` gets `[]` instead, then it commits a file that holds only `b`.
+  - R191-19: Given no done `Feature` in the file, or no file, when `apply` gets `[]`, then it exits 0, makes no commit, creates no file, and stdout equals the `status` output.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p42-s05.test.mjs`
+- **Files:** edit `core/skills/queue/scripts/queue.mjs`, `core/skills/queue/scripts/queue-change-core.mjs`, `tests/unit/queue-change-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/doc-refresh.mjs:54 - hook-rejection handling`; `core/tools/workflow-core/tests/acceptance/p12-s04.test.mjs:99 - rejecting pre-commit hook`
+- **Decisions:**
+  - Before `git add`, read the bytes of the index file whose path `git rev-parse --git-path index` prints. On a non-zero `git commit`: write those bytes back to the index file, then write back the file bytes read before the write, or delete the file when it did not exist. Never `git reset`: it rewrites the index's cache data, so the bytes would differ. Exit 1; stderr is `queue: commit-failed`, then the commit's stdout and stderr lines unchanged. No retry.
+  - Done `Feature`s: the shell replays history with the changed text as the last step and passes the done names to `removeDone(queue, doneNames)` in `queue-change-core.mjs`, which returns a copy without them. The `relief` stays until P43.
+  - An empty array follows the same path, so it writes only when `removeDone` removed a `Feature`.
+- **Do not:** edit `core/tools/workflow-core/tests/**`, `queue-core.mjs`, `queue-file-core.mjs`, `queue-history-core.mjs`, or a file in `core/skills/pull-work/scripts/`; run `git status`; leave the file or index changed after a failure; add dependencies; run the mutation gate
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R191-17|R191-18|R191-19)\]" core/tools/workflow-core/tests/acceptance/p42-s05.test.mjs` and `node --test --test-reporter=tap tests/unit/queue-change-core.test.mjs` exit 0; 3 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S06 - A committed `Feature Queue` change is not a stray path in a fix round
+
+- **Kind:** build
+- **Goal:** `mutation-round.mjs check` neither fails nor reverts a fix round for `.workflow/feature-queue.json` when its change is committed, and `mutation-round.mjs fail` does not revert it; an uncommitted change still fails the round and is reverted.
+- **Depends on:** none
+- **Tier:** junior - one filter in front of the existing stray check, with a pure helper
+- **Scenarios:**
+  - R128-23: Given a running fix Card, when `.workflow/feature-queue.json` is changed and committed during the round and `check` runs, then the output holds no `changed .workflow/feature-queue.json` line, no retry is spent for it, and HEAD and the working tree still hold the committed file.
+  - R128-24: Given the same running fix Card, when `.workflow/feature-queue.json` is changed and not committed, then `check` fails the round with `changed .workflow/feature-queue.json outside unitSuites` and the file is back as it was at the `Round base` (failure).
+  - R128-25: Given the same running fix Card and a committed change to `.workflow/feature-queue.json` during the round, when `fail --reason "engineer stopped"` runs, then the round fails as before, and HEAD and the working tree still hold the committed file, with no uncommitted change to it.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p42-s06.test.mjs`
+- **Files:** edit `core/skills/pull-work/scripts/mutation-round.mjs`, `core/skills/pull-work/scripts/mutation-round-core.mjs`, `tests/unit/mutation-round-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/mutation-round.mjs:617 - stray check in check()`; `core/skills/pull-work/scripts/mutation-round.mjs:83 - ignoresCase`; `tests/unit/mutation-round-core.test.mjs:1 - unit suite`
+- **Decisions:**
+  - `mutation-round-core.mjs` exports `QUEUE_FILE = '.workflow/feature-queue.json'` and `isQueueFile(path, ignoreCase)`: true when `path` equals `QUEUE_FILE`, or when `ignoreCase` is true and they are equal after lowercasing both. Paths that differ only in letter case are the same path when Git's `core.ignorecase` is `true`; the unit suite has a case for each value.
+  - `mutation-round.mjs` gets one function `withoutCommittedQueue(changed)`: it removes each path where `isQueueFile(path, ignoresCase())` holds and `git status --porcelain -z --untracked-files=all -- :(literal)<path>` prints nothing. `check()` applies it to `changed` before `bad` is found, and `fail()` applies it to `changed` before `failRound` (line 731), so the path is neither a failure nor in `revert` in either.
+  - An uncommitted change keeps the path in `changed`, so the existing failure and revert apply unchanged.
+- **Do not:** edit `core/tools/workflow-core/tests/**` or `core/skills/queue/**`; change any other stray, Oracle, or `Waiver File` rule, or any revert other than the two `changed` lists above; add dependencies; run the mutation gate
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R128-23|R128-24|R128-25)\]" core/tools/workflow-core/tests/acceptance/p42-s06.test.mjs` and `node --test --test-reporter=tap tests/unit/mutation-round-core.test.mjs` exit 0; 3 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S07 - `/queue <text>` triages through `preview` and one `approve`
+
+- **Kind:** build
+- **Goal:** the `/queue` skill runs triage in R188's order, reads only matching spec sections, asks one `approve` / `change` / `cancel` question, and runs `apply` only after `approve`.
+- **Depends on:** S05
+- **Tier:** junior - one skill section with pinned label lines
+- **Scenarios:**
+  - R188-09: Given `core/skills/queue/SKILL.md`, when it is read, then the frontmatter holds `argument-hint:`, the file holds no `not available yet`, and the `## Triage` section holds the lines that start `1. Status:`, `2. Changes:`, `3. Products:`, `4. Preview:`, and `5. Question:` in that order; step 1 holds `node .github/skills/queue/scripts/queue.mjs status`, step 4 `| node .github/skills/queue/scripts/queue.mjs preview`, and step 5 `| node .github/skills/queue/scripts/queue.mjs apply` and `` `approve`, `change`, `cancel` ``.
+  - R188-10: Given that section, when it is read, then its `- Never writes:` line names `Session`, `spec`, and `Plan`, and its `- Drop:` line holds `keeps its Sessions, specs, Plans, and branches`.
+  - R191-20: Given that section, when it is read, then its `- Writes:` line names `apply` and `approve`; and no other `SKILL.md` under `core/skills/` and no file under `core/agents/` holds `feature-queue.json` or `queue.mjs apply`.
+  - R191-21: Given one repository and the folders `queue` and `pull-work` of `core/skills/` copied to `.github/skills/` and to `.claude/skills/` of a Home folder, when `preview` runs from each copy with the same stdin, with `WORKFLOW_HOME` unset and set, then both exit 0 with byte-identical stdout.
+  - Q-cheap-triage: Given that section, when it is read, then step 3 holds `## Product Interfaces` and `.workflow/specs/*.md`, its `- Spec reads:` line holds `0 whole Behavior Specs`, and step 5 holds `one question`.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p42-s07.test.mjs`
+- **Files:** edit `core/skills/queue/SKILL.md`
+- **Patterns:** `core/skills/queue/SKILL.md:12 - Status section`; `core/skills/brain-storm/SKILL.md:1 - frontmatter with argument-hint`
+- **Decisions:**
+  - Frontmatter: `name: queue`, `description: "Show the Feature Queue status, or add and change work in it with one approval."`, `argument-hint: "[<idea or change>]"`, `user-invocable: true`.
+  - `## Status` keeps its lines and loses the `not available yet` line; it applies to `/queue` with no text.
+  - `## Triage` opens with `With text after /queue, run these steps in order.` Step 2 works out the changes that the text asks for, from a graduated `Incubation`, a Session in flight, or the text itself, and writes them as one JSON array of `add-feature`, `amend-feature`, `move-feature`, and `drop` objects (R191's fields) to a new file in the OS temp folder. Steps 4 and 5 pipe that file with `cat <file> | node .github/skills/queue/scripts/queue.mjs preview` and `cat <file> | node .github/skills/queue/scripts/queue.mjs apply`, which run the same in POSIX sh and PowerShell. Delete the file when the run ends.
+  - Step 3: match the request's touchpoints (files, commands, skills, formats, terms) against `## Product Interfaces` and by search over `.workflow/specs/*.md`; open only matching sections; name the matched touchpoint per `Product`; with no match, say so and ask which `Product`, or whether it is new, in the step 5 question.
+  - Step 4: show `preview`'s stdout word for word, then each change in plain words, each `Product` with no spec marked `new Product`, and each `Mismatch:` line.
+  - Step 5: one question with the choices `approve`, `change`, `cancel`. `change` returns to step 2 with the correction. `approve` runs `apply` on the same file and shows its stdout. `cancel`, or no Developer to answer, writes nothing.
+  - Rule lines after the steps: `- Writes:` only `apply` writes `.workflow/feature-queue.json`, after `approve` of the same changes; `- Never writes:` a Session, a spec, or a Plan, and never runs a delivery skill or the `Next:` command; `- Spec reads:` 0 whole Behavior Specs; `- Drop:` a drop removes only the Entry and keeps its Sessions, specs, Plans, and branches, which step 4 says when status shows its work; `- Errors:` on exit 1, 2, or 3 show stderr word for word and stop, and after `queue: commit-failed` do not retry.
+- **Do not:** edit `core/tools/workflow-core/tests/**` or a script; name the retire command or the agent-instructions file; edit `README.md` or `docs/`; add dependencies
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R188-09|R188-10|R191-20|R191-21|Q-cheap-triage)\]" core/tools/workflow-core/tests/acceptance/p42-s07.test.mjs` exits 0; 5 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S08 - A parked `Incubation`'s `Status:` starts with `incubating`
+
+- **Kind:** build
+- **Goal:** status parks every `Incubation` whose `Status:` value starts with `incubating`, as R186 states, not only the whole word.
+- **Depends on:** none
+- **Tier:** junior - one regex and one unit case
+- **Scenarios:**
+  - R186-23: Given `a.md` with `Status: incubatingx` and `b.md` with `Status: incubating` under `.workflow/incubations/`, when `status` runs, then it prints `Parked Incubations: a, b`.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p42-s08.test.mjs`
+- **Files:** edit `core/skills/queue/scripts/queue-core.mjs`, `tests/unit/queue-core.test.mjs`
+- **Patterns:** `core/skills/queue/scripts/queue-core.mjs:14 - Status regex`; `tests/unit/queue-core.test.mjs:456 - unit case to turn around`
+- **Decisions:**
+  - The regex becomes `/^Status:\s*incubating/`. The unit case at `tests/unit/queue-core.test.mjs:456` is renamed `parkedIncubations parks a Status whose first word starts with incubating` and expects `incubatingx` parked.
+- **Do not:** edit `core/tools/workflow-core/tests/**`, `queue.mjs`, or any other function of `queue-core.mjs`; add dependencies; run the mutation gate
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R186-23)\]" core/tools/workflow-core/tests/acceptance/p42-s08.test.mjs` and `node --test --test-reporter=tap tests/unit/queue-core.test.mjs` exit 0; 1 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S09 - Kill P42 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `20bba1d347e0edfdb2f714389cdcedda8ba94910`
+- **Targets:**
+  - `core/skills/queue/scripts/queue-change-core.mjs:3:Regex` - `core/skills/queue/scripts/queue-change-core.mjs:3` Regex -> `/[a-z0-9]+(-[a-z0-9]+)*$/`
+  - `core/skills/queue/scripts/queue-change-core.mjs:3:Regex#5` - `core/skills/queue/scripts/queue-change-core.mjs:3` Regex -> `/^[a-z0-9]+(-[a-z0-9])*$/`
+  - `core/skills/queue/scripts/queue-change-core.mjs:3:Regex#7` - `core/skills/queue/scripts/queue-change-core.mjs:3` Regex -> `/^[a-z0-9]+(-[a-z0-9]+)*/`
+  - `core/skills/queue/scripts/queue-change-core.mjs:3:Regex#3` - `core/skills/queue/scripts/queue-change-core.mjs:3` Regex -> `/^[a-z0-9](-[a-z0-9]+)*$/`
+  - `core/skills/queue/scripts/queue-change-core.mjs:4:Regex` - `core/skills/queue/scripts/queue-change-core.mjs:4` Regex -> `/\.workflow\/(?:incubations\/[a-z0-9]+(?:-[a-z0-9]+)*|sessions\/[^/]+)\.md$/`
+  - `core/skills/queue/scripts/queue-change-core.mjs:3:Regex#4` - `core/skills/queue/scripts/queue-change-core.mjs:3` Regex -> `/^[a-z0-9]+(-[^a-z0-9]+)*$/`
+  - `core/skills/queue/scripts/queue-change-core.mjs:4:Regex#8` - `core/skills/queue/scripts/queue-change-core.mjs:4` Regex -> `/^\.workflow\/(?:incubations\/[a-z0-9]+(?:-[a-z0-9]+)*|sessions\/[^/]+)\.md/`
+  - `core/skills/queue/scripts/queue-change-core.mjs:4:Regex#3` - `core/skills/queue/scripts/queue-change-core.mjs:4` Regex -> `/^\.workflow\/(?:incubations\/[a-z0-9](?:-[a-z0-9]+)*|sessions\/[^/]+)\.md$/`
+  - `core/skills/queue/scripts/queue-change-core.mjs:4:Regex#5` - `core/skills/queue/scripts/queue-change-core.mjs:4` Regex -> `/^\.workflow\/(?:incubations\/[a-z0-9]+(?:-[a-z0-9])*|sessions\/[^/]+)\.md$/`
+  - `core/skills/queue/scripts/queue-change-core.mjs:4:Regex#6` - `core/skills/queue/scripts/queue-change-core.mjs:4` Regex -> `/^\.workflow\/(?:incubations\/[a-z0-9]+(?:-[a-z0-9]+)*|sessions\/[/]+)\.md$/`
+  - `core/skills/queue/scripts/queue-change-core.mjs:4:Regex#4` - `core/skills/queue/scripts/queue-change-core.mjs:4` Regex -> `/^\.workflow\/(?:incubations\/[a-z0-9]+(?:-[^a-z0-9]+)*|sessions\/[^/]+)\.md$/`
+  - `core/skills/queue/scripts/queue-change-core.mjs:4:Regex#9` - `core/skills/queue/scripts/queue-change-core.mjs:4` Regex -> `/^\.workflow\/(?:incubations\/[a-z0-9]+(?:-[a-z0-9]+)|sessions\/[^/]+)\.md$/`
+  - `core/skills/queue/scripts/queue-change-core.mjs:4:Regex#2` - `core/skills/queue/scripts/queue-change-core.mjs:4` Regex -> `/^\.workflow\/(?:incubations\/[^a-z0-9]+(?:-[a-z0-9]+)*|sessions\/[^/]+)\.md$/`
+  - `core/skills/queue/scripts/queue-change-core.mjs:4:Regex#7` - `core/skills/queue/scripts/queue-change-core.mjs:4` Regex -> `/^\.workflow\/(?:incubations\/[a-z0-9]+(?:-[a-z0-9]+)*|sessions\/[^/])\.md$/`
+  - `core/skills/queue/scripts/queue-change-core.mjs:5:Regex` - `core/skills/queue/scripts/queue-change-core.mjs:5` Regex -> `/[^\u0000-\u001F\u007F-\u009F\u2028\u2029]/`
+  - `core/skills/queue/scripts/queue-change-core.mjs:6:StringLiteral#2` - `core/skills/queue/scripts/queue-change-core.mjs:6` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-change-core.mjs:8:ArrayDeclaration` - `core/skills/queue/scripts/queue-change-core.mjs:8` ArrayDeclaration -> `[]`
+  - `core/skills/queue/scripts/queue-change-core.mjs:8:StringLiteral#5` - `core/skills/queue/scripts/queue-change-core.mjs:8` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-change-core.mjs:8:StringLiteral#7` - `core/skills/queue/scripts/queue-change-core.mjs:8` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-change-core.mjs:9:ArrayDeclaration` - `core/skills/queue/scripts/queue-change-core.mjs:9` ArrayDeclaration -> `[]`
+  - `core/skills/queue/scripts/queue-change-core.mjs:9:StringLiteral#3` - `core/skills/queue/scripts/queue-change-core.mjs:9` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-change-core.mjs:11:ArrayDeclaration` - `core/skills/queue/scripts/queue-change-core.mjs:11` ArrayDeclaration -> `[]`
+  - `core/skills/queue/scripts/queue-change-core.mjs:14:ConditionalExpression` - `core/skills/queue/scripts/queue-change-core.mjs:14` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-change-core.mjs:18:ConditionalExpression` - `core/skills/queue/scripts/queue-change-core.mjs:18` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-change-core.mjs:23:ConditionalExpression#2` - `core/skills/queue/scripts/queue-change-core.mjs:23` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-change-core.mjs:23:ConditionalExpression` - `core/skills/queue/scripts/queue-change-core.mjs:23` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-change-core.mjs:23:LogicalOperator` - `core/skills/queue/scripts/queue-change-core.mjs:23` LogicalOperator -> `typeof slug !== 'string' && !SLUG.test(slug)`
+  - `core/skills/queue/scripts/queue-change-core.mjs:32:ConditionalExpression` - `core/skills/queue/scripts/queue-change-core.mjs:32` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-change-core.mjs:37:ConditionalExpression#4` - `core/skills/queue/scripts/queue-change-core.mjs:37` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-change-core.mjs:37:StringLiteral#2` - `core/skills/queue/scripts/queue-change-core.mjs:37` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-change-core.mjs:37:StringLiteral#3` - `core/skills/queue/scripts/queue-change-core.mjs:37` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-change-core.mjs:39:ConditionalExpression` - `core/skills/queue/scripts/queue-change-core.mjs:39` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-change-core.mjs:39:StringLiteral` - `core/skills/queue/scripts/queue-change-core.mjs:39` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-change-core.mjs:39:StringLiteral#2` - `core/skills/queue/scripts/queue-change-core.mjs:39` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-change-core.mjs:40:StringLiteral` - `core/skills/queue/scripts/queue-change-core.mjs:40` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-change-core.mjs:42:ConditionalExpression#4` - `core/skills/queue/scripts/queue-change-core.mjs:42` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-change-core.mjs:42:StringLiteral#2` - `core/skills/queue/scripts/queue-change-core.mjs:42` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-change-core.mjs:42:EqualityOperator` - `core/skills/queue/scripts/queue-change-core.mjs:42` EqualityOperator -> `typeof change.source !== 'string'`
+  - `core/skills/queue/scripts/queue-change-core.mjs:42:ConditionalExpression#3` - `core/skills/queue/scripts/queue-change-core.mjs:42` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-change-core.mjs:45:ConditionalExpression#5` - `core/skills/queue/scripts/queue-change-core.mjs:45` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-change-core.mjs:45:ConditionalExpression#3` - `core/skills/queue/scripts/queue-change-core.mjs:45` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-change-core.mjs:45:StringLiteral#2` - `core/skills/queue/scripts/queue-change-core.mjs:45` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-change-core.mjs:45:EqualityOperator` - `core/skills/queue/scripts/queue-change-core.mjs:45` EqualityOperator -> `typeof change.focus !== 'string'`
+  - `core/skills/queue/scripts/queue-change-core.mjs:48:EqualityOperator#2` - `core/skills/queue/scripts/queue-change-core.mjs:48` EqualityOperator -> `change.position > 1`
+  - `core/skills/queue/scripts/queue-change-core.mjs:48:ConditionalExpression#5` - `core/skills/queue/scripts/queue-change-core.mjs:48` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-change-core.mjs:57:ConditionalExpression` - `core/skills/queue/scripts/queue-change-core.mjs:57` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-change-core.mjs:78:ConditionalExpression` - `core/skills/queue/scripts/queue-change-core.mjs:78` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-change-core.mjs:75:BlockStatement` - `core/skills/queue/scripts/queue-change-core.mjs:75` BlockStatement -> `{}`
+  - `core/skills/queue/scripts/queue-change-core.mjs:94:ConditionalExpression#2` - `core/skills/queue/scripts/queue-change-core.mjs:94` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-change-core.mjs:112:Regex` - `core/skills/queue/scripts/queue-change-core.mjs:112` Regex -> `/Status:\s*graduated/`
+  - `core/skills/queue/scripts/queue-change-core.mjs:112:ConditionalExpression` - `core/skills/queue/scripts/queue-change-core.mjs:112` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-change-core.mjs:117:OptionalChaining` - `core/skills/queue/scripts/queue-change-core.mjs:117` OptionalChaining -> `sources[source]`
+  - `core/skills/queue/scripts/queue-change-core.mjs:128:ConditionalExpression` - `core/skills/queue/scripts/queue-change-core.mjs:128` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-change-core.mjs:131:BooleanLiteral` - `core/skills/queue/scripts/queue-change-core.mjs:131` BooleanLiteral -> `true`
+  - `core/skills/queue/scripts/queue-change-core.mjs:134:ConditionalExpression` - `core/skills/queue/scripts/queue-change-core.mjs:134` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-change-core.mjs:134:EqualityOperator#2` - `core/skills/queue/scripts/queue-change-core.mjs:134` EqualityOperator -> `indexOf(inFlight) <= 0`
+  - `core/skills/queue/scripts/queue-change-core.mjs:135:ArrowFunction` - `core/skills/queue/scripts/queue-change-core.mjs:135` ArrowFunction -> `() => undefined`
+  - `core/skills/queue/scripts/queue-change-core.mjs:136:ConditionalExpression` - `core/skills/queue/scripts/queue-change-core.mjs:136` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-change-core.mjs:137:BooleanLiteral` - `core/skills/queue/scripts/queue-change-core.mjs:137` BooleanLiteral -> `true`
+  - `core/skills/queue/scripts/queue-change-core.mjs:136:OptionalChaining` - `core/skills/queue/scripts/queue-change-core.mjs:136` OptionalChaining -> `first.name`
+  - `core/skills/queue/scripts/queue-change-core.mjs:142:ConditionalExpression#4` - `core/skills/queue/scripts/queue-change-core.mjs:142` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-change-core.mjs:144:BooleanLiteral` - `core/skills/queue/scripts/queue-change-core.mjs:144` BooleanLiteral -> `true`
+  - `core/skills/queue/scripts/queue-change-core.mjs:145:StringLiteral` - `core/skills/queue/scripts/queue-change-core.mjs:145` StringLiteral -> `""`
+  - `core/skills/queue/scripts/queue-change-core.mjs:145:ObjectLiteral#2` - `core/skills/queue/scripts/queue-change-core.mjs:145` ObjectLiteral -> `{}`
+  - `core/skills/queue/scripts/queue-change-core.mjs:145:ObjectLiteral` - `core/skills/queue/scripts/queue-change-core.mjs:145` ObjectLiteral -> `{}`
+  - `core/skills/queue/scripts/queue-change-core.mjs:151:CallExpression` - `core/skills/queue/scripts/queue-change-core.mjs:151` CallExpression -> `;`
+  - `core/skills/queue/scripts/queue-change-core.mjs:162:BooleanLiteral` - `core/skills/queue/scripts/queue-change-core.mjs:162` BooleanLiteral -> `true`
+  - `core/skills/queue/scripts/queue-change-core.mjs:170:CallExpression` - `core/skills/queue/scripts/queue-change-core.mjs:170` CallExpression -> `;`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:39:Regex#3` - `core/skills/pull-work/scripts/mutation-round-core.mjs:39` Regex -> `/^[-*] (.*)/s`
+- **No coverage:**
+  - `core/skills/queue/scripts/queue-change-core.mjs` - 10 no-coverage mutants on lines 18, 23, 39, 45, 78, 165-166
+- **Waived:** 13
+- **Critique:** none
+- **Confirmed equivalents:** none
+- **Claims:**
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:39:Regex#3` - the s flag lets greedy (.*) take the rest of the line, so a trailing $ adds nothing and the capture is identical
+  - `core/skills/queue/scripts/queue-change-core.mjs:75:BlockStatement` - an empty catch leaves root undefined and the next line returns the same not a JSON array fault
+  - `core/skills/queue/scripts/queue-change-core.mjs:94:ConditionalExpression#2` - with an undefined position, seen === position never matches, so at stays at the end, the same as skipping the loop
+  - `core/skills/queue/scripts/queue-change-core.mjs:112:ConditionalExpression` - forcing line !== undefined true tests the string undefined, which is false, so the result is unchanged
+  - `core/skills/queue/scripts/queue-change-core.mjs:151:CallExpression` - live is only read for Features still in features, so a dropped name left in live is never seen
+  - `core/skills/queue/scripts/queue-change-core.mjs:170:CallExpression` - the moved Feature is out of features while insert counts positions and insert adds the name back to live
+- **Waiver drafts:**
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:39:Regex#3` - `{"file":"core/skills/pull-work/scripts/mutation-round-core.mjs","mutator":"Regex","source":"    const match = /^[-*] (.*)$/s.exec(lines[i]);","diff":"/^[-*] (.*)/s","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-round-core.mjs:39:Regex#3`
+  - `core/skills/queue/scripts/queue-change-core.mjs:75:BlockStatement` - `{"file":"core/skills/queue/scripts/queue-change-core.mjs","mutator":"BlockStatement","source":"  } catch {","diff":"{}","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-change-core.mjs:75:BlockStatement`
+  - `core/skills/queue/scripts/queue-change-core.mjs:94:ConditionalExpression#2` - `{"file":"core/skills/queue/scripts/queue-change-core.mjs","mutator":"ConditionalExpression","source":"  if (position !== undefined) {","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-change-core.mjs:94:ConditionalExpression#2`
+  - `core/skills/queue/scripts/queue-change-core.mjs:112:ConditionalExpression` - `{"file":"core/skills/queue/scripts/queue-change-core.mjs","mutator":"ConditionalExpression","source":"  return line !== undefined && /^Status:\\s*graduated/.test(line);","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-change-core.mjs:112:ConditionalExpression`
+  - `core/skills/queue/scripts/queue-change-core.mjs:151:CallExpression` - `{"file":"core/skills/queue/scripts/queue-change-core.mjs","mutator":"CallExpression","source":"        live.delete(name);","diff":";","occurrences":[1,2]}` - 2 survivors: `core/skills/queue/scripts/queue-change-core.mjs:151:CallExpression`, `core/skills/queue/scripts/queue-change-core.mjs:170:CallExpression`
+- **Files:** edit `tests/unit/mutation-round-core.test.mjs`; edit `tests/unit/queue-change-core.test.mjs`; edit `tests/unit/queue-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/mutation-round-core.test.mjs tests/unit/queue-change-core.test.mjs tests/unit/queue-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `core/skills/pull-work/scripts/mutation-round-core.mjs:39:Regex#3`, `core/skills/queue/scripts/queue-change-core.mjs:42:ConditionalExpression#3`, `core/skills/queue/scripts/queue-change-core.mjs:57:ConditionalExpression`, `core/skills/queue/scripts/queue-change-core.mjs:75:BlockStatement`, `core/skills/queue/scripts/queue-change-core.mjs:94:ConditionalExpression#2`, `core/skills/queue/scripts/queue-change-core.mjs:112:ConditionalExpression`, `core/skills/queue/scripts/queue-change-core.mjs:112:Regex`, `core/skills/queue/scripts/queue-change-core.mjs:134:ConditionalExpression`, `core/skills/queue/scripts/queue-change-core.mjs:151:CallExpression`, `core/skills/queue/scripts/queue-change-core.mjs:170:CallExpression`
+- **Rerun waived:** 13
+- **Rerun summary:** Mutation: stryker-node-esm - 3 files, 928 killed, 23 survived, 0 no coverage, score 97.6%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 1 failed - survivors remain: core/skills/queue/scripts/queue-change-core.mjs:42:ConditionalExpression#3, core/skills/queue/scripts/queue-change-core.mjs:57:ConditionalExpression, core/skills/queue/scripts/queue-change-core.mjs:112:Regex, core/skills/queue/scripts/queue-change-core.mjs:134:ConditionalExpression
+
+## S10 - Kill P42 mutation survivors, round 2
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 2 of 3
+- **Round base:** `1d93ebee3e68b917a2ef7345597ece86121ca7f9`
+- **Targets:**
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:39:Regex#3` - `core/skills/pull-work/scripts/mutation-round-core.mjs:39` Regex -> `/^[-*] (.*)/s`
+  - `core/skills/queue/scripts/queue-change-core.mjs:42:ConditionalExpression#3` - `core/skills/queue/scripts/queue-change-core.mjs:42` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-change-core.mjs:57:ConditionalExpression` - `core/skills/queue/scripts/queue-change-core.mjs:57` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-change-core.mjs:75:BlockStatement` - `core/skills/queue/scripts/queue-change-core.mjs:75` BlockStatement -> `{}`
+  - `core/skills/queue/scripts/queue-change-core.mjs:94:ConditionalExpression#2` - `core/skills/queue/scripts/queue-change-core.mjs:94` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-change-core.mjs:112:ConditionalExpression` - `core/skills/queue/scripts/queue-change-core.mjs:112` ConditionalExpression -> `true`
+  - `core/skills/queue/scripts/queue-change-core.mjs:112:Regex` - `core/skills/queue/scripts/queue-change-core.mjs:112` Regex -> `/Status:\s*graduated/`
+  - `core/skills/queue/scripts/queue-change-core.mjs:134:ConditionalExpression` - `core/skills/queue/scripts/queue-change-core.mjs:134` ConditionalExpression -> `false`
+  - `core/skills/queue/scripts/queue-change-core.mjs:151:CallExpression` - `core/skills/queue/scripts/queue-change-core.mjs:151` CallExpression -> `;`
+  - `core/skills/queue/scripts/queue-change-core.mjs:170:CallExpression` - `core/skills/queue/scripts/queue-change-core.mjs:170` CallExpression -> `;`
+- **Waived:** 13
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:39:Regex#3` - with the s flag (.*) consumes the whole line, so $ adds nothing; no input differs
+  - `core/skills/queue/scripts/queue-change-core.mjs:75:BlockStatement` - with an empty catch root stays undefined and line 78 returns the identical not a JSON array fault
+  - `core/skills/queue/scripts/queue-change-core.mjs:94:ConditionalExpression#2` - with position undefined seen === undefined never holds, so at stays features.length; the loop has no side effects
+  - `core/skills/queue/scripts/queue-change-core.mjs:112:ConditionalExpression` - with line undefined the graduated regex tests the string undefined and is false
+  - `core/skills/queue/scripts/queue-change-core.mjs:134:ConditionalExpression` - inFlight is normalised to null and no Feature name is null, so indexOf(null) < 0 returns null either way
+  - `core/skills/queue/scripts/queue-change-core.mjs:151:CallExpression` - live is read only for names still in features and insert re-adds the name; duplicate names are rejected
+  - `core/skills/queue/scripts/queue-change-core.mjs:170:CallExpression` - nothing reads live between the delete and insert, and insert ends with live.add(feature.name)
+- **Verdict:** approve
+- **Claims:**
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:39:Regex#3` - the s flag lets (.*) consume the whole line, so the $ is redundant; the line never holds a newline because it was split on newlines
+  - `core/skills/queue/scripts/queue-change-core.mjs:75:BlockStatement` - with an empty catch root stays undefined and !Array.isArray(undefined) returns the same not a JSON array fault
+  - `core/skills/queue/scripts/queue-change-core.mjs:94:ConditionalExpression#2` - with an undefined position seen === position never matches, so at stays features.length, the same as skipping the loop
+  - `core/skills/queue/scripts/queue-change-core.mjs:112:ConditionalExpression` - the graduated regex tests the string undefined and is false, so a missing Status line still returns false
+  - `core/skills/queue/scripts/queue-change-core.mjs:134:ConditionalExpression` - indexOf(null) is always -1, so the indexOf(inFlight) < 0 operand returns null anyway
+  - `core/skills/queue/scripts/queue-change-core.mjs:151:CallExpression` - the dropped Feature has left features, so live is never read for it, and insert re-adds the name if it comes back
+  - `core/skills/queue/scripts/queue-change-core.mjs:170:CallExpression` - the moved Feature is out of features while insert runs, and insert re-adds the name to live right after
+- **Waiver drafts:**
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:39:Regex#3` - `{"file":"core/skills/pull-work/scripts/mutation-round-core.mjs","mutator":"Regex","source":"    const match = /^[-*] (.*)$/s.exec(lines[i]);","diff":"/^[-*] (.*)/s","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-round-core.mjs:39:Regex#3`
+  - `core/skills/queue/scripts/queue-change-core.mjs:75:BlockStatement` - `{"file":"core/skills/queue/scripts/queue-change-core.mjs","mutator":"BlockStatement","source":"  } catch {","diff":"{}","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-change-core.mjs:75:BlockStatement`
+  - `core/skills/queue/scripts/queue-change-core.mjs:94:ConditionalExpression#2` - `{"file":"core/skills/queue/scripts/queue-change-core.mjs","mutator":"ConditionalExpression","source":"  if (position !== undefined) {","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-change-core.mjs:94:ConditionalExpression#2`
+  - `core/skills/queue/scripts/queue-change-core.mjs:112:ConditionalExpression` - `{"file":"core/skills/queue/scripts/queue-change-core.mjs","mutator":"ConditionalExpression","source":"  return line !== undefined && /^Status:\\s*graduated/.test(line);","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-change-core.mjs:112:ConditionalExpression`
+  - `core/skills/queue/scripts/queue-change-core.mjs:134:ConditionalExpression` - `{"file":"core/skills/queue/scripts/queue-change-core.mjs","mutator":"ConditionalExpression","source":"    if (inFlight === null || indexOf(inFlight) < 0) return null;","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/queue/scripts/queue-change-core.mjs:134:ConditionalExpression`
+  - `core/skills/queue/scripts/queue-change-core.mjs:151:CallExpression` - `{"file":"core/skills/queue/scripts/queue-change-core.mjs","mutator":"CallExpression","source":"        live.delete(name);","diff":";","occurrences":[1,2]}` - 2 survivors: `core/skills/queue/scripts/queue-change-core.mjs:151:CallExpression`, `core/skills/queue/scripts/queue-change-core.mjs:170:CallExpression`
+- **Files:** edit `tests/unit/mutation-round-core.test.mjs`; edit `tests/unit/queue-change-core.test.mjs`; edit `tests/unit/queue-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/mutation-round-core.test.mjs tests/unit/queue-change-core.test.mjs tests/unit/queue-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `core/skills/pull-work/scripts/mutation-round-core.mjs:39:Regex#3`, `core/skills/queue/scripts/queue-change-core.mjs:75:BlockStatement`, `core/skills/queue/scripts/queue-change-core.mjs:94:ConditionalExpression#2`, `core/skills/queue/scripts/queue-change-core.mjs:112:ConditionalExpression`, `core/skills/queue/scripts/queue-change-core.mjs:134:ConditionalExpression`, `core/skills/queue/scripts/queue-change-core.mjs:151:CallExpression`, `core/skills/queue/scripts/queue-change-core.mjs:170:CallExpression`
+- **Rerun waived:** 13
+- **Rerun summary:** Mutation: stryker-node-esm - 3 files, 931 killed, 20 survived, 0 no coverage, score 97.9%
+- **Rerun log:** `reports/mutation/stryker.log`
+
+## S11 - Regression cases for S12
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R191-22, R191-23, R186-24, R186-25
+- **Restores:** R191-22, R191-23, R186-24, R186-25
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p42-s11.test.mjs`
+- **Goal:** A name that every JavaScript object inherits from `Object.prototype` is never a known `op` and never a `Product` with a spec or a `Plan`, as R191 Failure and R186 Data require. The merged finding: `parseChanges` in `core/skills/queue/scripts/queue-change-core.mjs` tests `change.op in SHAPES`, so an inherited name such as `constructor` or `__proto__` passes and `SHAPES[change.op].required` throws a TypeError, and `queue-core.mjs` reads `specs[slug]` and `plans[slug]` from plain objects with no own-property check, so the Product slug `constructor` gets the built-in `Object` function as its spec and `Plan`. Build each repository with `core/tools/workflow-core/tests/support/queue-repo.mjs`, as `core/tools/workflow-core/tests/acceptance/p42-s01.test.mjs` does. Failing input (R191-22): `preview` with stdin `[{"op":"constructor","name":"x"}]` must exit 3 with the one stderr line `queue: invalid-change: changes[0].op is not a known op` and empty stdout (today it exits 1 with a `TypeError: shape.required is not iterable` stack). Failing input (R191-23): given `Feature` `export`, `apply` with stdin `[{"op":"add-feature","name":"x","products":["calc"],"focus":"y"},{"op":"__proto__","name":"z"}]` must exit 3 with `queue: invalid-change: changes[1].op is not a known op`, empty stdout, and `.workflow/feature-queue.json` and HEAD unchanged (today it exits 1 with a TypeError). Failing input (R186-24): `preview` with stdin `[{"op":"add-feature","name":"x","products":["constructor"],"focus":"y"}]`, with no spec and no `Plan` for `constructor`, must exit 0 and print `- constructor: needs session (new Product)` (today it prints `- constructor: needs session (Next: undefined)`). Failing input (R186-25): with a committed Session `.workflow/sessions/context-2026-12-21-0900.md` at `Status: final` holding the line ``- R1 - `constructor`: do it.``, `preview` with stdin `[{"op":"add-feature","name":"x","products":["constructor"],"source":".workflow/sessions/context-2026-12-21-0900.md"}]` must exit 0 and print `- constructor: needs spec (new Product)` and the last line `Next: /behavior-spec constructor` (today it exits 1 with `queue: git-failed: specText.split is not a function or its return value is not iterable`).
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R191-22|R191-23|R186-24|R186-25)\]" core/tools/workflow-core/tests/acceptance/p42-s11.test.mjs` exits 0
+- **Verdict:** approve
+
+## S12 - Review round 1 fix: a plain-object lookup accepts inherited `Object.prototype` names
+
+- **Kind:** fix
+- **Goal:** An `op` equal to any `Object.prototype` name, at any index, exits 3 with `queue: invalid-change: changes[<i>].op is not a known op` in `preview` and `apply`, and a `Product` slug `constructor` counts as having no spec and no `Plan` in `featureStatus`, `assignSessions`, the history replay, `mismatchLines`, and `openBranchNext`; this reaches the `build` Cards S01, S02, S03, and the `/queue` skill steps 4 and 5 of S07, the run modes `status`, `preview`, and `apply` in the Home and copy layouts, every inherited name (`constructor`, `toString`, `toLocaleString`, `valueOf`, `hasOwnProperty`, `isPrototypeOf`, `propertyIsEnumerable`, `__proto__`, `__defineGetter__`, `__defineSetter__`, `__lookupGetter__`, `__lookupSetter__`) at any change index, and a `constructor` Product with no spec and no `Plan`, with an owned Session, or changed by an open `Working Branch`.
+- **Depends on:** S11
+- **Tier:** junior - two own-property guards with pinned unit cases
+- **Restores:** review - `change.op in SHAPES` and plain-object `specs[slug]` and `plans[slug]` reads accept names inherited from `Object.prototype`, so an inherited `op` crashes with a TypeError instead of exit 3 `invalid-change` (R191 Failure, R191-07), and the Product slug `constructor` reads the built-in `Object` function as its spec and `Plan` (R186 Data); reaches Card Kinds `build` S01, S02, S03 and S07's steps 4 and 5; run modes `preview`, `apply`, and `status` in the Home and copy layouts; edge inputs an `op` equal to any `Object.prototype` name at any index including after valid changes, and a `constructor` Product with no spec and no `Plan`, with an active Session of the Entry, or changed by an open `Working Branch` with no `Plan`
+- **Pre-fix:** feacf14c0c8dd99831d2d6f1391a159230b8fb42
+- **Files:** edit `core/skills/queue/scripts/queue-change-core.mjs`, `core/skills/queue/scripts/queue-core.mjs`, `tests/unit/queue-change-core.test.mjs`, `tests/unit/queue-core.test.mjs`
+- **Patterns:** `core/skills/queue/scripts/queue-change-core.mjs:57 - the known-op test`; `core/skills/queue/scripts/queue-core.mjs:45 - specs and plans reads in featureStatus`; `core/skills/queue/scripts/queue-core.mjs:95 - assignSessions`; `core/skills/queue/scripts/queue-core.mjs:131 - openBranchNext`
+- **Decisions:**
+  - The known-op test is `Object.hasOwn(SHAPES, change.op)`.
+  - In `queue-core.mjs`, every read of `specs` or `plans` keyed by a `Product` slug goes through `Object.hasOwn(map, slug) ? map[slug] : undefined`, so every shell-built and history-built `{}` map is covered without editing `queue.mjs` or `queue-history-core.mjs`.
+  - Unit cases: `parseChanges` with `op` `constructor`, `__proto__`, and `toString` gives `changes[0].op is not a known op`; `assignSessions`, `featureStatus`, and `openBranchNext` with the slug `constructor` and empty maps behave as for a slug with no spec and no `Plan`.
+- **Do not:** edit `core/tools/workflow-core/tests/**`, `queue.mjs`, `queue-file-core.mjs`, `queue-history-core.mjs`, or a file in `core/skills/pull-work/scripts/`; change a line that `status` prints for a slug that is not an inherited name; add dependencies; run the mutation gate; commit
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R191-22|R191-23|R186-24|R186-25)\]" core/tools/workflow-core/tests/acceptance/p42-s11.test.mjs` and `node --test --test-reporter=tap tests/unit/queue-change-core.test.mjs tests/unit/queue-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts

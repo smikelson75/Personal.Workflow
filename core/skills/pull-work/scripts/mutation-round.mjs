@@ -19,7 +19,7 @@ import {
 } from './mutation-contract.mjs';
 import { codeSpan, codeSpans, touchesNested } from './gate-core.mjs';
 import { headerLines, pickRunner, scopeRunner } from './suite-line-core.mjs';
-import { MALFORMED_PREFIX, guardrailBullets, isBreach, stoppedLines } from './mutation-round-core.mjs';
+import { MALFORMED_PREFIX, guardrailBullets, isBreach, isQueueFile, stoppedLines } from './mutation-round-core.mjs';
 import {
   groupEquivalents,
   mergeWaivers,
@@ -82,6 +82,16 @@ const nestedRepos = () => changedEntries().filter((path) => isNested(path) || ex
 
 // Whether nested repository paths are matched without regard to case.
 const ignoresCase = () => git(['config', '--bool', 'core.ignorecase']).stdout.trim() === 'true';
+
+// The changed paths without the Feature Queue when its change is committed: another session commits it, so it is not a stray.
+function withoutCommittedQueue(changed) {
+  const ignoreCase = ignoresCase();
+  return changed.filter((path) => {
+    if (!isQueueFile(path, ignoreCase)) return true;
+    const status = git(['status', '--porcelain', '-z', '--untracked-files=all', '--', `:(literal)${path}`]).stdout;
+    return status !== '';
+  });
+}
 
 // Restores to HEAD only what this run's fix rounds changed: the plan files, the Waiver File, and their Cards' Files.
 function revertRounds({ file, planFile, mine }, { keepPlans = false } = {}) {
@@ -616,7 +626,7 @@ function check(slug, phase, number, rest) {
 
   const diff = git(['diff', '--name-only', '--no-renames', '-z', base, roundBase()]).stdout.split('\0').filter(Boolean);
   const own = `${PLANS}/${slug}/`;
-  const changed = diff.filter((p) => !p.startsWith(own)).sort();
+  const changed = withoutCommittedQueue(diff.filter((p) => !p.startsWith(own)).sort());
   const underOracle = (p) => oracles.some((o) => p === o.replace(/\/$/, '') || p.startsWith(`${o.replace(/\/$/, '')}/`));
   const bad = changed.find(
     (p) => p === 'mutation.workflow.json' || p === WAIVER_FILE || underOracle(p) || !matchesFiles(p, entries),
@@ -728,7 +738,7 @@ function fail(slug, phase, number, rest) {
   if (base === undefined) throw new Stop(2, [`no Round base on ${id}`], 'stderr');
   const own = `${PLANS}/${slug}/`;
   const diff = git(['diff', '--name-only', '--no-renames', '-z', base, roundBase()]).stdout.split('\0').filter(Boolean);
-  const changed = diff.filter((p) => !p.startsWith(own)).sort();
+  const changed = withoutCommittedQueue(diff.filter((p) => !p.startsWith(own)).sort());
   return failRound(ctx, doc, id, reason, { revert: changed, base });
 }
 

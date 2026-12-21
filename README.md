@@ -187,7 +187,7 @@ Optionally copy the **Language Add-ons** for your stack from [`language-addons/`
 2. **`/behavior-spec`** — turn the Session Chain into a black-box Behavior Spec at `.workflow/specs/<slug>-spec.md`.
 3. **`/pull-work`** — plan the Phase, author failing acceptance tests, review once at the Phase Review Checkpoint, and let the workflow build, commit, gate, and review each Slice. Start a fresh session and run `/pull-work` again for the next Phase.
 
-- *(Optional)* **`/queue`** prints the active Feature, the live stage of each of its Products, the queued Features, the parked Incubations, and one command to run next. It reads `.workflow/feature-queue.json` and Git history with a script, uses no model work, and changes no file.
+- *(Optional)* **`/queue`** prints the active Feature, the live stage of each of its Products, the queued Features, the parked Incubations, and one command to run next. It reads `.workflow/feature-queue.json` and Git history with a script, uses no model work, and changes no file. `/queue <idea or change>` proposes Feature changes, shows the status they would give through `queue.mjs preview`, and asks one `approve`, `change`, or `cancel` question. After `approve`, `queue.mjs apply` commits only `.workflow/feature-queue.json` and leaves every other change in the tree as it was.
 
 ## Language Walkthroughs
 
@@ -259,7 +259,7 @@ See [`language-addons/README.md`](./language-addons/README.md) for stack details
 - **[Skill Review](./core/skills/skill-review/README.md)** — post-phase Deep Review of one Conversation per run, with its findings settled by the Developer, in the Home layout; also finds a Conversation by a statement and runs the one-time setup from the hand reviews.
 - **[ADR Writer](./core/skills/adr-writer/README.md)** — capturing approved, hard-to-reverse architecture decisions.
 - **[Conventional Commit](./core/skills/conventional-commit/README.md)** — commitlint-compatible Conventional Commits 1.0.0.
-- **[Queue](./core/skills/queue/SKILL.md)** (`/queue`). Read-only status of the Feature Queue: the active Feature, its live stages, and the next command.
+- **[Queue](./core/skills/queue/SKILL.md)** (`/queue`). Status of the Feature Queue: the active Feature, its live stages, and the next command. With text, it adds, changes, moves, or drops Features after one approval.
 - **[Agents Md](./core/skills/agents-md/SKILL.md)** (`/agents-md`) — writes or amends a Project Repo's `AGENTS.md`, always with one `Stack:` line.
 - **[Addon Author](./core/skills/addon-author/SKILL.md)** (`/addon-author`) — scaffolds a new Language Add-on in a `Personal.Workflow` clone.
 

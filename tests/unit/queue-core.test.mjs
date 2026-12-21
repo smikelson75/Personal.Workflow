@@ -453,6 +453,16 @@ test('featureStatus gives untagged Sessions to Products in file name order, what
   assert.deepEqual(live.products, ['- calc: needs spec (new Product)', '- report: draft session (new Product)']);
 });
 
-test('parkedIncubations does not park a Status whose first word only starts with incubating', () => {
-  assert.deepEqual(parkedIncubations({ 'a.md': 'Status: incubatingx\n', 'b.md': 'Status: incubating\n' }), ['b']);
+test('parkedIncubations parks a Status whose first word starts with incubating', () => {
+  assert.deepEqual(parkedIncubations({ 'a.md': 'Status: incubatingx\n', 'b.md': 'Status: incubating\n' }), ['a', 'b']);
+});
+
+test('the Product slug constructor has no spec and no Plan in the shared builders', () => {
+  const calc = featureStatus({ features: [{ name: 'x', products: ['calc'], focus: 'w' }], sessions: {}, specs: {}, plans: {} });
+  const ctor = featureStatus({ features: [{ name: 'x', products: ['constructor'], focus: 'w' }], sessions: {}, specs: {}, plans: {} });
+  assert.deepEqual(ctor.products, calc.products.map((line) => line.replace('calc', 'constructor')));
+  assert.equal(ctor.next, calc.next.replace('calc', 'constructor'));
+  assert.deepEqual(assignSessions(['constructor'], [], {}), { constructor: [] });
+  assert.equal(openBranchNext(['constructor'], {}), openBranchNext(['calc'], {}).replace('calc', 'constructor'));
+  assert.equal(openBranchNext(['constructor'], {}), '/work-planner constructor');
 });

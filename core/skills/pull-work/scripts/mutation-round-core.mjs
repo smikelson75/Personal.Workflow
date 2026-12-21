@@ -8,6 +8,15 @@ export const BREACH_PREFIX = 'Mutation stopped: gate script broke the Mutation C
 // The prefix of the line mutation-run.mjs prints when the Waiver File cannot be trusted.
 export const MALFORMED_PREFIX = 'Mutation stopped: Waiver File is malformed - ';
 
+// The Feature Queue, which another session may change and commit while a fix round runs.
+export const QUEUE_FILE = '.workflow/feature-queue.json';
+
+// Whether `path` is the Feature Queue; with `ignoreCase`, a path that differs only in letter case is the same path.
+export function isQueueFile(path, ignoreCase) {
+  if (path === QUEUE_FILE) return true;
+  return ignoreCase === true && path.toLowerCase() === QUEUE_FILE.toLowerCase();
+}
+
 export function stoppedLines(stdout) {
   return stdout.split(/\r?\n/).filter((line) => line.startsWith(STOPPED_PREFIX));
 }
