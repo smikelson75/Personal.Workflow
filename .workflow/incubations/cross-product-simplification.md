@@ -2,7 +2,7 @@
 
 Status: incubating
 Started: 2026-12-07
-Updated: 2026-12-19
+Updated: 2026-12-21
 
 ## Spark
 - While delivering `home-repo-workflow` P10 (Mutation Testing) on 2026-12-07, Claude Code sessions bounced repeatedly across multiple `Product`s inside `Personal.Workflow` (`home-repo-workflow`, `glossary-alignment`, `calc-repl-walkthroughs`, plus unbuilt `workflow-core` P10 tests).
@@ -50,6 +50,18 @@ Updated: 2026-12-19
       Feature, queue Broad Fix behind it and out of Behavior Specs until active")
     - Keeps existing plan.md (31 readers) and Behavior Spec bodies untouched
       while dogfooding the coordinator
+         |
+         v
+  Pre-Workstream Quality Guardrail  [GRADUATED -> node-esm-focused-linting.md]
+    - Add `node-esm` code-style Language Add-on (ESLint 10 `eslint.config.mjs`,
+      Prettier 3, curated `eslint-plugin-sonarjs@^4`, core `no-shadow`, and
+      `**/tests/**` + `**/*.test.*` structural relaxations)
+    - Small stack-agnostic Workflow Core seam scoping lint/format strictly to
+      `Card.Files` inside `Done when` (never `before`) + pre-lock check on
+      newly authored acceptance tests
+    - Dogfood pay-as-you-touch in `Personal.Workflow` before Bridge Follow-up
+      and Track C so every touched/new `.mjs` file gets fast, 0-review-token
+      feedback during the upcoming simplification work
          |
          v
   Bridge Follow-up (Steered by Feature Queue): Fast Git-Backed Archival
@@ -116,6 +128,7 @@ Updated: 2026-12-19
   - Completed Increment 1 note: [phase-branch-until-green.md](phase-branch-until-green.md)
   - Graduated Increment 2 note: [product-boundaries-and-doc-ownership.md](product-boundaries-and-doc-ownership.md)
   - Graduated Bridge Step 1 note: [feature-queue.md](feature-queue.md) — additive Feature Queue, phase-boundary preemption, and 2026-12-19 `.workflow/` footprint + Track B session audit.
+  - Graduated Pre-Workstream Quality Guardrail note: [node-esm-focused-linting.md](node-esm-focused-linting.md) — `node-esm` ESLint 10 + Prettier 3 + curated `sonarjs@^4` + `no-shadow` baseline, `Workflow Core` `Card.Files`-scoped inner-loop lint seam, and pay-as-you-touch dogfooding in `Personal.Workflow` ahead of Bridge Follow-up and Track C.
   - [Feature slicing — Tech Lead Handbook](https://techleadhandbook.org/ways-of-working/feature-slicing/) — vertical-slice test (user-visible, user-valuable, full-stack), walking skeletons, narrowing questions, and learning-value curves; absorbed here from `autonomous-execution-and-feature-slicing.md` for Increment 3.
 
 ## Open Threads
@@ -128,5 +141,6 @@ Updated: 2026-12-19
 ## Pick Up Here
 - After finishing **Track B** (`workflow-core-source.md`):
   1. **Next (graduated & ready):** Deliver the Real 80/20 Feature Queue via `/brain-storm from .workflow/incubations/feature-queue.md`.
-  2. **Follow-up (steered by the Feature Queue):** Add fast Git-backed deletion of completed `phase-NN.md` and finished/dropped `Incubation`s paired with one shared Git-history retrieval path (`skill-review/src/handoffs.mjs` + tiny on-demand retrieval skill).
-  3. **Then resume here as Track C:** Walk through **Increment 3** (coherent multi-spec alignment + AI-era vertical feature slicing + selective living-spec access to tame 300 KB+ spec token burn) grounded in live dogfooding of Track A, Track B, and `feature-queue.md`.
+  2. **Before additional cross-product simplification work (graduated & ready):** Deliver focused `Card.Files` linting for `node-esm` and dogfood it pay-as-you-touch in `Personal.Workflow` via `/brain-storm from .workflow/incubations/node-esm-focused-linting.md`.
+  3. **Follow-up (steered by the Feature Queue):** Add fast Git-backed deletion of completed `phase-NN.md` and finished/dropped `Incubation`s paired with one shared Git-history retrieval path (`skill-review/src/handoffs.mjs` + tiny on-demand retrieval skill).
+  4. **Then resume here as Track C:** Walk through **Increment 3** (coherent multi-spec alignment + AI-era vertical feature slicing + selective living-spec access to tame 300 KB+ spec token burn) grounded in live dogfooding of Track A, Track B, `feature-queue.md`, and `node-esm-focused-linting.md`.
