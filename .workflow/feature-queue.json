@@ -1,0 +1,13 @@
+{
+  "features": [
+    {
+      "name": "node-esm-focused-linting-xzoev",
+      "products": [
+        "workflow-core",
+        "home-repo-workflow"
+      ],
+      "source": ".workflow/incubations/node-esm-focused-linting.md"
+    }
+  ],
+  "relief": null
+}
