@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isRelevant, parseLog, reconciledOf, reconciledRequests, refKey, replay } from '../../core/skills/queue/scripts/queue-history-core.mjs';
+import { isRelevant, parseLog, reconciledOf, reconciledRequests, refKey, replay, sameRelief } from '../../core/skills/queue/scripts/queue-history-core.mjs';
 
 const S1 = 'context-2026-01-01-0900.md';
 const S2 = 'context-2026-01-02-0900.md';
@@ -392,4 +392,167 @@ test('replay does not count a Plan without a Reconciled commit, whatever the kno
   ];
   const refs = { [refKey(null, 'calc')]: spec(S1) };
   assert.deepEqual(replay({ steps, refSpecs: refs }).entries.map((e) => e.done), [false]);
+});
+
+const relief = (name = 'fix', product = 'calc', phases = 1) => ({ name, product, route: 'defect', focus: 'x', phases });
+const withRelief = (value) => `${JSON.stringify({ features: [], relief: value }, null, 2)}\n`;
+const at = (hash, value, over = {}) => ({ hash, onMain: true, files: { [QUEUE]: withRelief(value) }, ...over });
+const last = (value, over = {}) => at(null, value, { onMain: false, full: true, ...over });
+const heldAt = (...steps) => replay({ steps }).relief?.heldAt;
+
+test('replay has no relief when the last file version has none', () => {
+  assert.equal(replay({ steps: [] }).relief, null);
+  assert.equal(replay({ steps: [at('h1', relief()), at('h2', null)] }).relief, null);
+});
+
+test('replay holds a Relief at the first main commit, and keeps it while name and Product stay', () => {
+  const out = replay({ steps: [at('h1', relief()), at('h2', relief('fix', 'calc', 2)), last(relief('fix', 'calc', 3))] });
+  assert.deepEqual(out.relief, { relief: relief('fix', 'calc', 3), heldAt: 'h1', done: false, owned: [], landed: [] });
+  assert.deepEqual(out.entries, []);
+});
+
+test('replay starts a new Relief when the name or the Product changes, or after a removal', () => {
+  assert.equal(heldAt(at('h1', relief()), at('h2', relief('other'))), 'h2');
+  assert.equal(heldAt(at('h1', relief()), at('h2', relief('fix', 'report'))), 'h2');
+  assert.equal(heldAt(at('h1', relief()), at('h2', null), at('h3', relief())), 'h3');
+  assert.equal(heldAt(at('h1', relief()), last(relief('other'))), null);
+});
+
+test('replay gives tip only to a Relief that only a last step with tip holds', () => {
+  assert.equal(heldAt(last(relief())), null);
+  assert.equal(heldAt(last(relief(), { tip: true })), 'tip');
+  assert.equal(heldAt(at('h1', relief()), last(relief(), { tip: true })), 'h1');
+  assert.equal(heldAt(at('b1', relief(), { onMain: false }), last(relief())), null);
+});
+
+const phases = (...statuses) => `# plan\n\n## Phases\n\n| # | Phase | Status |\n|---|---|---|\n${statuses.map((s, i) => `| P0${i + 1} | work | ${s} |`).join('\n')}\n`;
+const planned = (hash, statuses, over = {}) => ({ hash, onMain: true, files: { [planFile('calc')]: phases(...statuses) }, ...over });
+const isDone = (...steps) => replay({ steps }).relief.done;
+
+test('replay marks a Relief done once main holds enough completed Phases that it did not hold before', () => {
+  const start = [planned('p', ['completed', 'planned']), at('h1', relief())];
+  assert.equal(isDone(...start), false);
+  assert.equal(isDone(...start, planned('p2', ['completed', 'completed'])), true);
+  const two = [planned('p', ['completed']), at('h1', relief('fix', 'calc', 2)), planned('p2', ['completed', 'completed'])];
+  assert.equal(isDone(...two), false);
+  assert.equal(isDone(...two, planned('p3', ['completed', 'completed', 'completed'])), true);
+});
+
+test('replay does not count a Phase that lands with the Relief, or one of another Product', () => {
+  const together = at('h1', relief());
+  together.files[planFile('calc')] = phases('completed');
+  assert.equal(isDone(planned('p', ['in progress']), together), false);
+  const other = { hash: 'o', onMain: true, files: { [planFile('report')]: phases('completed') } };
+  assert.equal(isDone(at('h1', relief()), other), false);
+});
+
+test('replay does not count a completed Phase that is not on main', () => {
+  const off = planned('b', ['completed'], { onMain: false });
+  assert.equal(isDone(at('h1', relief()), off), false);
+  assert.equal(isDone(at('h1', relief()), { ...off, hash: null, full: true, files: { ...off.files, [QUEUE]: withRelief(relief()) } }), false);
+  assert.equal(isDone(at('b1', relief(), { onMain: false }), planned('p', ['completed'])), false);
+});
+
+test('replay takes the baseline of a tip Relief from the last main step', () => {
+  const tip = last(relief(), { tip: true });
+  tip.files[planFile('calc')] = phases('completed');
+  assert.equal(isDone(planned('p', ['completed']), tip), false);
+});
+
+test('replay recomputes done for the phases of the last file version', () => {
+  const steps = [at('h1', relief()), planned('p', ['completed'])];
+  assert.equal(isDone(...steps), true);
+  assert.equal(isDone(...steps, at('h2', relief('fix', 'calc', 2))), false);
+});
+
+const added = (hash, over = {}) => ({ hash, onMain: true, files: { [sFile(S2)]: session() }, ...over });
+const withFeature = (hash, value, over = {}) => ({
+  hash, onMain: true, files: { [QUEUE]: `${JSON.stringify({ features: [feat('a', ['calc'])], relief: value }, null, 2)}\n` }, ...over,
+});
+const owners = (...steps) => {
+  const out = replay({ steps });
+  return [out.entries[0].owned, out.relief?.owned ?? null];
+};
+
+test('replay gives a Session to the Relief only when an earlier step holds it', () => {
+  assert.deepEqual(owners(withFeature('h1', relief()), added('h2')), [[], [S2]]);
+  const together = withFeature('h1', relief());
+  together.files[sFile(S2)] = session();
+  assert.deepEqual(owners(together), [[S2], []]);
+  assert.deepEqual(owners(withFeature('b1', relief(), { onMain: false }), added('b2', { onMain: false })), [[S2], []]);
+});
+
+test('replay gives a Session of the last step to a tip Relief', () => {
+  const tip = withFeature(null, relief(), { onMain: false, full: true, tip: true });
+  tip.files[sFile(S2)] = session();
+  assert.deepEqual(owners(tip), [[], [S2]]);
+});
+
+test('replay gives a Relief that an open branch was cut before no Session', () => {
+  assert.deepEqual(owners(withFeature('h1', relief(), { shared: false }), added('h2')), [[S2], []]);
+});
+
+test('replay gives no Feature the Session of a removed or replaced Relief', () => {
+  const steps = [withFeature('h1', relief()), added('h2')];
+  assert.deepEqual(owners(...steps, withFeature('h3', null)), [[], null]);
+  assert.deepEqual(owners(...steps, withFeature('h3', relief('other'))), [[], []]);
+});
+
+test('replay gives a Session after a done Relief to the Feature', () => {
+  const done = [withFeature('h1', relief()), planned('p', ['completed'])];
+  assert.deepEqual(owners(...done, added('h2')), [[S2], []]);
+});
+
+test('replay reports the landed Product of a Relief', () => {
+  const steps = [
+    withFeature('h1', relief()),
+    added('h2'),
+    { hash: 'h3', onMain: true, files: { [specFile('calc')]: spec(S2) } },
+    { hash: 'h4', onMain: true, files: { [planFile('calc')]: plan('done', REF) } },
+  ];
+  const out = replay({ steps, refSpecs: refSpecs('calc', [S2]) });
+  assert.deepEqual([out.relief.owned, out.relief.landed], [[S2], ['calc']]);
+});
+
+test('replay gives no tip to a Relief held by a step with tip that is not the last', () => {
+  assert.equal(heldAt(last(relief(), { tip: true }), last(relief())), null);
+});
+
+test('replay treats a name with another again as a new Entry and drops the old one', () => {
+  const steps = [
+    step({ [QUEUE]: qtext(feat('a', ['calc'])), [sFile(S1)]: session() }),
+    step({ [QUEUE]: qtext({ ...feat('a', ['calc']), again: 1 }) }),
+  ];
+  assert.deepEqual(rows(replay({ steps }).entries), [['a', false, [], []]]);
+});
+
+test('replay holds a Relief with another again anew', () => {
+  const relief = (extra = {}) => `${JSON.stringify({ features: [], relief: { name: 'r', product: 'calc', route: 'defect', focus: 'x', phases: 1, ...extra } })}\n`;
+  const file = (text) => `${JSON.stringify(JSON.parse(text), null, 2)}\n`;
+  const steps = [
+    { hash: 'h1', onMain: true, files: { [QUEUE]: file(relief()) } },
+    { hash: 'h2', onMain: true, files: { [QUEUE]: file(relief({ again: 1 })) } },
+  ];
+  assert.equal(replay({ steps }).relief.heldAt, 'h2');
+});
+
+test('replay keeps the Relief of main when main decides, whatever the steps not on main hold', () => {
+  const read = (value) => withFeature(null, value, { onMain: false, full: true });
+  const run = (mainDecides, ...steps) => replay({ steps, mainDecides }).relief;
+  assert.equal(run(true, withFeature('h1', relief()), read(null)).relief.name, run(false, withFeature('h1', relief())).relief.name);
+  assert.equal(run(true, withFeature('h1', relief()), read(relief('other'))).heldAt, 'h1');
+  assert.equal(run(true, withFeature('h1', relief()), withFeature('h2', null), read(relief())), null);
+  assert.equal(run(true, read(relief())), null);
+  assert.equal(run(false, withFeature('h1', relief()), read(null)), null);
+});
+
+test('sameRelief compares every key and allows both to be null', () => {
+  const one = { name: 'r', product: 'calc', phases: 1 };
+  assert.equal(sameRelief(null, null), true);
+  assert.equal(sameRelief(one, { phases: 1, product: 'calc', name: 'r' }), true);
+  assert.equal(sameRelief(one, null), false);
+  assert.equal(sameRelief(null, one), false);
+  assert.equal(sameRelief(one, { ...one, phases: 2 }), false);
+  assert.equal(sameRelief(one, { ...one, again: 1 }), false);
+  assert.equal(sameRelief({ ...one, again: 1 }, one), false);
 });

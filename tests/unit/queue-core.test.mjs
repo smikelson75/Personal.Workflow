@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activeSessions, assignSessions, featureStatus, isGreen, mismatchLines, namesSession, openBranchNext, parkedIncubations, renderStatus, sessionFacts } from '../../core/skills/queue/scripts/queue-core.mjs';
+import { activeSessions, assignSessions, completedPhases, featureStatus, isGreen, leadingBranch, mismatchLines, namesSession, openBranchNext, parkedIncubations, reliefState, reliefStatus, renderStatus, sessionFacts } from '../../core/skills/queue/scripts/queue-core.mjs';
 
 test('parkedIncubations keeps incubating and missing Status, sorted by name', () => {
   const files = {
@@ -398,11 +398,11 @@ test('renderStatus prints the active Feature, its Products, the queue, and Next'
   const live = { active: 'export', products: ['- calc: needs plan'], queued: ['2. dark - calc'], next: '/work-planner calc' };
   assert.deepEqual(renderStatus({ branch: 'main', open: 2, parked: ['a'], live }), [
     'Feature Queue: main',
-    'Parked Incubations: a',
     'Active: export',
     '- calc: needs plan',
     'Queued:',
     '2. dark - calc',
+    'Parked Incubations: a',
     'Next: /work-planner calc',
   ]);
   assert.deepEqual(renderStatus({ branch: 'main', open: 1, parked: [], live: { ...live, queued: [] } }), [
@@ -465,4 +465,102 @@ test('the Product slug constructor has no spec and no Plan in the shared builder
   assert.deepEqual(assignSessions(['constructor'], [], {}), { constructor: [] });
   assert.equal(openBranchNext(['constructor'], {}), openBranchNext(['calc'], {}).replace('calc', 'constructor'));
   assert.equal(openBranchNext(['constructor'], {}), '/work-planner constructor');
+});
+
+const FIX = { name: 'fix', product: 'calc', route: 'defect', focus: 'drops rows' };
+
+test('reliefState is pending only when nothing holds the Relief for main', () => {
+  assert.deepEqual(reliefState({ heldAt: null, branch: 'notes' }), { state: 'pending', until: 'notes' });
+  assert.deepEqual(reliefState({ heldAt: 'abc', branch: 'main' }), { state: 'active' });
+  assert.deepEqual(reliefState({ heldAt: 'tip', branch: 'main' }), { state: 'active' });
+});
+
+test('reliefStatus gives the needs session line with its suffixes and the bug command', () => {
+  assert.deepEqual(reliefStatus({ relief: FIX, spec: null, plan: undefined }), {
+    line: '- calc: needs session (new Product)',
+    next: '/work-planner calc bug: drops rows',
+  });
+  assert.equal(reliefStatus({ relief: FIX, spec: '# spec', plan: { next: 'plan P03' } }).line, '- calc: needs session (Next: plan P03)');
+});
+
+const shown = (state, over = {}) => ({ ...FIX, state, until: 'notes', line: '- calc: needs session', next: '/work-planner calc bug: drops rows', ...over });
+const LIVE = { active: 'export', products: ['- calc: needs plan'], queued: [], next: '/work-planner calc' };
+
+test('renderStatus pauses the Feature for an active Relief and not for a pending one', () => {
+  assert.deepEqual(renderStatus({ branch: 'main', open: 1, parked: [], live: LIVE, relief: shown('active') }), [
+    'Feature Queue: main',
+    'Relief: fix on calc (defect) - active',
+    '- calc: needs session',
+    'Paused: export',
+    '- calc: needs plan',
+    'Next: /work-planner calc bug: drops rows',
+  ]);
+  assert.deepEqual(renderStatus({ branch: 'notes', open: 1, parked: [], live: LIVE, relief: shown('pending') }), [
+    'Feature Queue: notes',
+    'Relief: fix on calc (defect) - pending until notes lands on main',
+    'Active: export',
+    '- calc: needs plan',
+    'Next: /work-planner calc',
+  ]);
+});
+
+test('renderStatus with only a Relief is not empty, and Next follows blocked, the branch, then the Relief', () => {
+  assert.deepEqual(renderStatus({ branch: 'notes', open: 0, parked: [], relief: shown('pending') }), [
+    'Feature Queue: notes',
+    'Relief: fix on calc (defect) - pending until notes lands on main',
+    'Next: none - Relief fix waits until notes lands on main.',
+  ]);
+  const active = { branch: 'main', open: 0, parked: [], relief: shown('active') };
+  assert.equal(renderStatus(active).at(-1), 'Next: /work-planner calc bug: drops rows');
+  assert.equal(renderStatus({ ...active, next: '/pull-work calc' }).at(-1), 'Next: /pull-work calc');
+  assert.equal(renderStatus({ ...active, next: '/pull-work calc', blocked: 'x.' }).at(-1), 'Next: none - x.');
+});
+
+test('completedPhases lists the completed rows of the Phases table only', () => {
+  const plan = '# p\n\n## Phases\n\n| # | Phase | Status |\n|---|---|---|\n| P01 | a | completed |\n| P02 | b | gating |\n| P03 | c | completed |\n\n## Other\n| P04 | d | completed |\n';
+  assert.deepEqual(completedPhases(plan), ['P01', 'P03']);
+  assert.deepEqual(completedPhases(plan.replace(/\n/g, '\r\n')), ['P01', 'P03']);
+  assert.deepEqual(completedPhases('# p\n'), []);
+  assert.deepEqual(completedPhases(null), []);
+});
+
+const MAIN_LINE = ['c3', 'c2', 'c1'];
+
+test('reliefState waits for the first branch cut before main held the Relief', () => {
+  const state = (cuts, heldAt = 'c2') => reliefState({ heldAt, branch: 'main', mainLine: MAIN_LINE, cuts });
+  assert.deepEqual(state([{ name: 'a', cut: 'c2' }, { name: 'b', cut: 'c3' }]), { state: 'active' });
+  assert.deepEqual(state([{ name: 'a', cut: 'c3' }, { name: 'b', cut: 'c1' }, { name: 'c', cut: 'c1' }]), { state: 'pending', until: 'b' });
+  assert.deepEqual(state([{ name: 'a', cut: null }]), { state: 'pending', until: 'a' });
+  assert.deepEqual(state([{ name: 'a', cut: 'c1' }], 'tip'), { state: 'active' });
+  assert.deepEqual(state([{ name: 'a', cut: 'c3' }], null), { state: 'pending', until: 'main' });
+});
+
+test('leadingBranch follows the active Relief, else the first open Feature, else the first name', () => {
+  const branches = [{ name: 'a', products: ['aaa'] }, { name: 'b', products: ['calc'] }, { name: 'c', products: ['report'] }];
+  const lead = (held, feature, cut = 'c3') => leadingBranch({ branches, held, feature, mainLine: MAIN_LINE, cuts: [{ name: 'a', cut }] }).name;
+  const held = { relief: FIX, heldAt: 'c2' };
+  assert.equal(lead(held, { products: ['report'] }), 'b');
+  assert.equal(lead(held, { products: ['report'] }, 'c1'), 'c');
+  assert.equal(lead(null, { products: ['report'] }), 'c');
+  assert.equal(lead(null, undefined), 'a');
+  assert.equal(lead(null, { products: ['other'] }), 'a');
+});
+
+test('reliefStatus gives the command of the stage that the Relief Sessions reach', () => {
+  const file = 'context-2026-12-21-0900.md';
+  const run = (relief, status, spec = null, landed = []) =>
+    reliefStatus({ relief, sessions: { [file]: `- Status: ${status}\n` }, owned: [file], landed, spec }).next;
+  const change = { ...FIX, route: 'change' };
+  const brain = '/brain-storm drops rows - Relief fix, Product: calc, one Phase only';
+  assert.equal(reliefStatus({ relief: change }).next, brain);
+  assert.equal(run(change, 'draft'), `/brain-storm finish the draft .workflow/sessions/${file} - Relief fix, Product: calc, one Phase only`);
+  assert.equal(run(FIX, 'final'), '/behavior-spec calc');
+  assert.equal(run(change, 'final', `## Sources\n- ${file}\n`), '/work-planner calc');
+  assert.equal(run(change, 'final', null, ['calc']), brain);
+});
+
+test('leadingBranch picks a branch that changes any Product of the current Entry, not only all of them', () => {
+  const branches = [{ name: 'a', products: ['other'] }, { name: 'b', products: ['calc', 'extra'] }];
+  const picked = leadingBranch({ branches, held: null, feature: { products: ['calc'] }, mainLine: [], cuts: [] });
+  assert.equal(picked.name, 'b');
 });

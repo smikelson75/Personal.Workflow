@@ -22,18 +22,28 @@ const SESSION_PATH = '.workflow/sessions/';
 const STAGES = ['draft session', 'needs session', 'needs spec', 'needs plan', 'planning', 'ready to land', 'building', 'landed'];
 const NEXT_GREEN = /^(done|plan P\d+|carry-forward)$/;
 
-// Whether a Plan is green: no `## Phases` row `in progress` or `gating`, a finished `Next`, and an unchanged spec.
-export function isGreen(planText, next, specChanged) {
-  if (specChanged || next === null || !NEXT_GREEN.test(next)) return false;
+// The cells of every `## Phases` table row that starts with a Phase ID: [id, name, status, ...].
+function phaseRows(planText) {
+  const rows = [];
   let inPhases = false;
   for (const line of planText.split(/\r?\n/)) {
     if (/^## /.test(line)) inPhases = /^## Phases\b/.test(line);
     else if (inPhases && line.startsWith('|')) {
       const cells = line.split('|').slice(1, -1).map((cell) => cell.trim());
-      if (cells.length >= 3 && /^P\d+$/.test(cells[0]) && (cells[2] === 'in progress' || cells[2] === 'gating')) return false;
+      if (cells.length >= 3 && /^P\d+$/.test(cells[0])) rows.push(cells);
     }
   }
-  return true;
+  return rows;
+}
+
+// The IDs of the `completed` Phases of a Plan; none when there is no Plan.
+export const completedPhases = (planText) =>
+  (planText === null ? [] : phaseRows(planText).filter((cells) => cells[2] === 'completed').map((cells) => cells[0]));
+
+// Whether a Plan is green: no `## Phases` row `in progress` or `gating`, a finished `Next`, and an unchanged spec.
+export function isGreen(planText, next, specChanged) {
+  if (specChanged || next === null || !NEXT_GREEN.test(next)) return false;
+  return !phaseRows(planText).some((cells) => cells[2] === 'in progress' || cells[2] === 'gating');
 }
 
 const planningDue = (plan) => planningDueReason(
@@ -107,6 +117,12 @@ export function assignSessions(products, sessions, specs) {
   return byProduct;
 }
 
+// The facts of the owned Session files that exist, in file name order.
+const belongingSessions = (sessions, owned) =>
+  owned.filter((file) => sessions[file] !== undefined).sort(byUnit).map((file) => ({ file, ...sessionFacts(sessions[file]) }));
+
+const finishDraft = (assigned) => `finish the draft ${SESSION_PATH}${assigned.at(-1).file}`;
+
 // The stage of one Product from its Sessions, spec text, and Plan facts.
 function stageOf(sessions, spec, plan, landed) {
   if (landed) return 'landed';
@@ -121,26 +137,68 @@ function stageOf(sessions, spec, plan, landed) {
 
 const COMMAND = { 'needs spec': '/behavior-spec', 'needs plan': '/work-planner', planning: '/work-planner', 'ready to land': '/pull-work', building: '/pull-work' };
 
+const productLine = (slug, stage, spec, plan) =>
+  `- ${slug}: ${stage}${plan === undefined ? '' : ` (Next: ${plan.next})`}${spec === undefined || spec === null ? ' (new Product)' : ''}`;
+
+// Whether the Relief is active. `heldAt` comes from the replay; `branch` is the branch that the status reads.
+// `mainLine` is main's first-parent hashes, newest first; `cuts` is [{ name, cut }] for the open Working Branches, sorted by
+// name, where `cut` is the commit of `mainLine` that the branch was cut from, or null when none is found.
+export function reliefState({ heldAt, branch, mainLine = [], cuts = [] }) {
+  if (heldAt === null) return { state: 'pending', until: branch };
+  if (heldAt === 'tip') return { state: 'active' };
+  const held = mainLine.indexOf(heldAt);
+  const older = cuts.find(({ cut }) => cut === null || mainLine.indexOf(cut) > held);
+  return older === undefined ? { state: 'active' } : { state: 'pending', until: older.name };
+}
+
+// The leading open Working Branch on main: the first of `branches` ([{ name, products }], sorted by name) that changes a
+// Product of the current Entry, else the first. The current Entry is the active Relief, else `feature`, the first Feature
+// that is not done. `held` is the replayed Relief ({ relief, heldAt }) or null.
+export function leadingBranch({ branches, held, feature, mainLine, cuts }) {
+  const active = held !== null && reliefState({ heldAt: held.heldAt, mainLine, cuts }).state === 'active';
+  const wanted = active ? [held.relief.product] : feature?.products ?? [];
+  return branches.find((b) => b.products.some((slug) => wanted.includes(slug))) ?? branches[0];
+}
+
+// The Product line and the Next: command of a Relief. `sessions` is { file: text } and `owned` the Relief's Session files;
+// `landed` holds its Product once that landed. A defect Relief with no Session goes to the Plan as a bug.
+export function reliefStatus({ relief, sessions = {}, owned = [], landed = [], spec = null, plan }) {
+  const { name, product, route, focus } = relief;
+  const active = activeSessions(belongingSessions(sessions, owned));
+  const specs = spec === null ? {} : { [product]: spec };
+  const assigned = assignSessions([product], active, specs)[product];
+  const stage = stageOf(assigned, own(specs, product), plan, landed.includes(product));
+  let next;
+  if (route === 'defect' && active.length === 0) {
+    next = `/work-planner ${product} bug: ${focus}`;
+  } else if (stage === 'draft session' || stage === 'needs session' || stage === 'landed') {
+    const lead = stage === 'draft session' ? finishDraft(assigned) : focus;
+    next = `/brain-storm ${lead} - Relief ${name}, Product: ${product}, one Phase only`;
+  } else {
+    next = `${COMMAND[stage]} ${product}`;
+  }
+  return { line: productLine(product, stage, spec, plan), next };
+}
+
 // facts: { features (the Features that are not done), sessions: {file: text}, owned (the Session files of the first
 // Feature), landed (its Products that landed), specs: {slug: text}, plans: {slug: { next, specChanged, kinds }} }.
 // Returns { active, products: [line], queued: [line], next } for the first Feature, or null with no Feature.
 export function featureStatus({ features, sessions, owned = [], landed = [], specs, plans }) {
   if (features.length === 0) return null;
   const feature = features[0];
-  const belongs = owned.filter((file) => sessions[file] !== undefined).sort(byUnit).map((file) => ({ file, ...sessionFacts(sessions[file]) }));
+  const belongs = belongingSessions(sessions, owned);
   const byProduct = assignSessions(feature.products, activeSessions(belongs), specs);
   const rows = feature.products.map((slug) => {
     const plan = own(plans, slug);
     const stage = stageOf(byProduct[slug], own(specs, slug), plan, landed.includes(slug));
-    const suffix = (plan === undefined ? '' : ` (Next: ${plan.next})`) + (own(specs, slug) === undefined ? ' (new Product)' : '');
-    return { slug, stage, line: `- ${slug}: ${stage}${suffix}` };
+    return { slug, stage, line: productLine(slug, stage, own(specs, slug), plan) };
   });
   const first = STAGES.find((stage) => rows.some((row) => row.stage === stage));
   const slugs = rows.filter((row) => row.stage === first).map((row) => row.slug);
   let next;
   if (first === 'draft session' || first === 'needs session') {
     const lead = first === 'draft session'
-      ? `finish the draft ${SESSION_PATH}${byProduct[slugs[0]].at(-1).file}`
+      ? finishDraft(byProduct[slugs[0]])
       : feature.source !== undefined ? `from ${feature.source}` : feature.focus;
     next = `/brain-storm ${lead} - Feature ${feature.name}, Products: ${slugs.join(', ')}`;
   } else {
@@ -155,8 +213,7 @@ export function featureStatus({ features, sessions, owned = [], landed = [], spe
 // Lines: `names` per tag the Entry does not list (by Session, then slug), `lists` per declared Product that no Session
 // covers (when a final tagged Session exists), then `source`.
 export function mismatchLines({ feature, sessions, owned = [], specs = {}, sourceMissing = false }) {
-  const belongs = owned.filter((file) => sessions[file] !== undefined).sort(byUnit).map((file) => ({ file, ...sessionFacts(sessions[file]) }));
-  const active = activeSessions(belongs);
+  const active = activeSessions(belongingSessions(sessions, owned));
   const lines = [];
   for (const session of active) {
     for (const slug of [...new Set(session.tags)].sort(byUnit)) {
@@ -174,23 +231,30 @@ export function mismatchLines({ feature, sessions, owned = [], specs = {}, sourc
   return lines;
 }
 
-// facts: { branch, open (count of Entries not done), parked (labels), live (featureStatus result, optional),
-// allDone (the file holds Entries and every one is done), warning (open Working Branch names), next (a command that
-// replaces the Next: text), blocked (a reason; `Next: none - <reason>` replaces it), mismatch (Mismatch: lines, printed
-// before the Warning: line) }. Returns the output lines.
-export function renderStatus({ branch, open, parked, live = null, allDone = false, warning = [], next = null, blocked = null, mismatch = [] }) {
-  const lines = [`Feature Queue: ${branch}${open === 0 ? ' - empty' : ''}`];
+// facts: { branch, open (count of Features not done), parked (labels), live (featureStatus result, optional),
+// relief ({ name, product, route, state, until, line, next }, optional), allDone (the file holds Entries and every one is
+// done), warning (open Working Branch names), next (a command that replaces the Next: text), blocked (a reason;
+// `Next: none - <reason>` replaces it), mismatch (Mismatch: lines, printed before the Warning: line) }.
+// Returns the output lines.
+export function renderStatus({ branch, open, parked, live = null, relief = null, allDone = false, warning = [], next = null, blocked = null, mismatch = [] }) {
+  const lines = [`Feature Queue: ${branch}${open === 0 && relief === null ? ' - empty' : ''}`];
+  const active = relief?.state === 'active';
+  if (relief !== null) {
+    const state = active ? 'active' : `pending until ${relief.until} lands on main`;
+    lines.push(`Relief: ${relief.name} on ${relief.product} (${relief.route}) - ${state}`);
+    if (active) lines.push(relief.line);
+  }
+  if (live !== null) {
+    lines.push(`${active ? 'Paused' : 'Active'}: ${live.active}`, ...live.products);
+    if (live.queued.length > 0) lines.push('Queued:', ...live.queued);
+  }
   if (parked.length > 0) lines.push(`Parked Incubations: ${parked.join(', ')}`);
   let last;
-  if (open === 0) {
-    last = `Next: none - ${allDone ? 'every Feature is done' : 'the Feature Queue is empty'}. Add work with /queue <idea>.`;
-  } else if (live === null) {
-    last = `Next: ${open} open - pending.`;
-  } else {
-    lines.push(`Active: ${live.active}`, ...live.products);
-    if (live.queued.length > 0) lines.push('Queued:', ...live.queued);
-    last = `Next: ${live.next}`;
-  }
+  if (active) last = `Next: ${relief.next}`;
+  else if (live !== null) last = `Next: ${live.next}`;
+  else if (relief !== null) last = `Next: none - Relief ${relief.name} waits until ${relief.until} lands on main.`;
+  else if (open > 0) last = `Next: ${open} open - pending.`;
+  else last = `Next: none - ${allDone ? 'every Feature is done' : 'the Feature Queue is empty'}. Add work with /queue <idea>.`;
   lines.push(...mismatch);
   if (warning.length > 1) lines.push(`Warning: open Working Branches: ${warning.join(', ')}`);
   if (blocked !== null) last = `Next: none - ${blocked}`;

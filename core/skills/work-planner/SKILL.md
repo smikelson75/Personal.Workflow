@@ -86,7 +86,7 @@ Preflight's `mode` picks the mode. After each mode, re-read `Next` and continue 
 2. Dispatch `repo-scout` with concrete questions: stack and build/test commands; full-suite baseline (pass, or the failing tests); whether a harness can drive the spec's product interfaces and whether it runs; existing code each requirement touches; candidate pattern pointers.
 2a. Run `node .github/skills/work-planner/scripts/mutation-check.mjs` and print each `warning:` line it prints. Exit 0: record its line 2 (or line 1 when it prints no warning) in Current state and each phase Gate's mutation line. Exit 3: ask the Developer one question with three choices, default first: `continue without mutation (default)`, `record none`, `exit to set up mutation`. `continue without mutation (default)` records the printed `mutation: skipped - ...` line. `record none` runs the command with `--record-none`, records `mutation: none`, and stages `mutation.workflow.json` with the Plan-mode commit. `--record-none` keeps a valid `waiverCap`. `exit to set up mutation` stops before any file is written and ends with `Continue: run /work-planner <slug> in a fresh Conversation.` With no Developer to answer, the default applies and the warning goes in the brief. Any other exit: stop and report the script's stderr to the Developer. A later change to the mutation setup takes effect at the next Plan mode.
 2b. Cross-plan baseline halt: when the baseline has a failing test outside `Known Failures`, halt `PNN` instead of planning it. On `P01` write a minimal `plan.md` (slug, Spec, Lane, Reconciled set to HEAD's spec commit, Current state). Record the hold in `## Carry-forward` (failing-suite command and failure), set `Next: carry-forward PNN`, commit `docs(<slug>): hold PNN on cross-plan failure`, then print a pasteable target prompt (`/work-planner <slug>` for the owning plan) and end with `Continue: run /work-planner <slug> in a fresh Conversation.`
-3. Write or update `plan.md`: lane (see Lanes), current state, gap, phase roadmap. Shape phases around end-to-end value. On a new plan, map every requirement and every quality threshold to a phase. Consume any `Carry-forward` items in `plan.md` that belong to this phase and drop them once planned into a card.
+3. Write or update `plan.md`: lane (see Lanes), current state, gap, phase roadmap. Shape phases around end-to-end value. On a new plan, map every requirement and every quality threshold to a phase. Consume any `Carry-forward` items in `plan.md` that belong to this phase and drop them once planned into a card. Follow `## Relief Phase` when the Product has an active `Relief`.
 3a. Forward peek: before finalizing `Decisions` for any shared persisted-shape (a file format or data shape that later phases also read or write), inspect the later-phase spec requirements that touch it and pin the shape to serve them. On an unresolved gap or conflict, redirect to `/behavior-spec <slug>` and do not finalize.
 4. Write the active `phase-NN.md`: header, then every card (see Slicing).
 4a. Mixed-file check: only when the recorded line is `mutation: <A> (<stack>)`; with `mutation: none` or `skipped` skip it. For each file a Card would edit that is mixed (judgment against the Slicing rule; no detector script runs), print `warning: mixed file <path> - unit-tested logic and CLI or I/O in one file; S<NN> splits it first` and add one split Card `## SNN - Split <path> into logic and shell` (`Kind: setup`, `Tier: senior`; `Files`: the mixed file, a new logic file `<base>-core.mjs` beside it, and their unit suites; `Done when`: the file's existing unit and acceptance suites, passing unchanged) ahead of every Card that edits that file or its unit suites in the slice table.
@@ -140,6 +140,7 @@ Commit the revision (Commits), then continue from `Next`.
 
 - Trigger: `route.mjs` prints `mode` `reconcile` because `reconcile-check.mjs status <slug>` prints `changed`; rerun `route.mjs` after the Reconcile commit.
 - Plan: Plan mode also writes the `Reconciled` header line.
+- Relief: run the check in `## Relief Phase` first. Its `Own Phase` and `Order` lines decide where the requirements of an active `Relief` go, ahead of the `Done plan` and `Mid-phase` lines.
 - Done plan: add a new phase `PNN+1` for the change, completed phases stay `completed`.
 - Mid-phase: revise unstarted cards, and completed slices the change invalidates get `fix` or `test-fix` cards.
 - No new work: move only the `Reconciled` line and leave `Next` unchanged.
@@ -150,7 +151,8 @@ Commit the revision (Commits), then continue from `Next`.
 
 - Classify: built behavior that breaks the spec becomes fix work; spec silent or wrong redirects to `behavior-spec`; new behavior redirects to `brain-storm`; a redirect leaves the plan unchanged.
 - Scenario: the fix card's scenario reproduces the defect and fails before the fix.
-- Place: a `done` plan gets a new phase `PNN+1`, otherwise the fix goes into the active phase.
+- Place: the fix goes into the active phase, the one that is `in progress` or `gating` or that the `Next` line names as `phase review PNN`. With no active phase, a `done` plan gets a new phase `PNN+1` that holds only the fix. Any other plan gets a new phase that holds only the fix and runs before the phases that are not started.
+- Order: a new phase that runs before phases that are not started follows the `Relief Phase` Order rule. It takes the lowest number among them, each of those phases moves up by 1 with its name and `Covers` unchanged, and `Next` and `## Carry-forward` get corrected where they name a moved number.
 - Next: set `Next: phase review PNN` and run Phase Review in the same run, so the reproducing tests reach the Developer at its Checkpoint.
 - Card: a `build` card owns the scenario and its Goal is `Defect: <description>` with the description verbatim.
 - Commit: `docs(<slug>): plan fix PNN`.
@@ -170,6 +172,15 @@ Commit the revision (Commits), then continue from `Next`.
 - Propose a Tier per card with a one-line reason. `junior` (the default) goes to `junior-engineer`: the card follows an existing pattern and its Decisions pin everything. `senior` goes to `senior-engineer`: cards that create structure later cards build on or need judgment the card can't pin. Setup cards are `senior`. The user confirms Tiers at phase review.
 - `main` is implemented inline by `/pull-work`: propose it only for every non-setup card of a `small`-lane plan and, in the `standard` lane, a `fix` card whose planned change is one line in one product file.
 - Waiver File: no Card lists `.workflow/mutation-waivers.json` in `Files`; only the Gate's mutation step writes it.
+
+## Relief Phase
+
+The requirements of an active `Relief` on the Product go into one `Phase` of their own.
+
+- Check: Plan and Reconcile run `node .github/skills/queue/scripts/relief.mjs <slug>` first. Output `none` or `"sessions":[]` changes nothing. An exit code other than 0 stops the run with the command's stderr.
+- Own Phase: put the requirements that the listed Sessions add or change into one `Phase` that holds nothing else, and plan it before every `Phase` that is not started. Leave out only what an earlier `Phase` of the same `Relief` already delivers. A requirement still goes in when a `completed` `Phase` or a `Phase` that is not started also covers it.
+- Order: a `Phase` that goes before `Phase`s that are not started takes the lowest number among them. Each of those `Phase`s moves up by 1 with its name and `Covers` unchanged. Correct `Next`, `## Carry-forward`, and the plan's own text where they name a moved number. The reason is that the newest phase file must be the active one.
+- Too large: when the requirements do not fit in one `Phase`, plan the first `Phase` only, leave the rest in the gap to spec, and add this sentence to the brief: `Relief <name> does not fit in one Phase: extend it or queue the rest with /queue.`
 
 ## Planning Sweeps
 

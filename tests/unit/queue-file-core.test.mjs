@@ -128,3 +128,16 @@ test('parseQueue names each conflict marker', () => {
   assert.equal(detail('{\n>>>>>>> branch\n}'), marker);
   assert.equal(detail('{\r\n>>>>>>> branch\r\n}'), marker);
 });
+
+test('parseQueue accepts an optional again of 1 or more on a Feature and on the Relief', () => {
+  const relief = { name: 'fix', product: 'calc', route: 'defect', focus: 'x', phases: 1 };
+  assert.equal(parseQueue(text([feature('a', { again: 1 })], { ...relief, again: 2 })).ok, true);
+  for (const again of [0, -1, 1.5, '1', null]) {
+    assert.equal(detail(text([feature('a', { again })])), 'features[0].again is not an integer of 1 or more');
+    assert.equal(detail(text([], { ...relief, again })), 'relief.again is not an integer of 1 or more');
+  }
+});
+
+test('parseQueue names again after the other value faults of an Entry', () => {
+  assert.equal(detail(text([feature('a', { focus: 'f', again: 0 })])), 'features[0] needs exactly one of source or focus');
+});

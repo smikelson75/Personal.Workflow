@@ -31,7 +31,7 @@ test('parseChanges names the first fault', () => {
   assert.equal(detail([{ op: 'amend-feature', name: 'a', source: 'x' }]), 'changes[0].source is not a path to an Incubation or a Session');
   assert.equal(detail([{ op: 'amend-feature', name: 'a', focus: ' ' }]), 'changes[0].focus is not one non-empty line');
   assert.equal(detail([{ op: 'move-feature', name: 'a', position: 1.5 }]), 'changes[0].position is not an integer of 1 or more');
-  assert.equal(detail([{ op: 'add-relief', name: 'a' }]), 'changes[0].op add-relief is not available yet');
+  assert.equal(detail([{ op: 'add-relief', name: 'a' }]), 'changes[0].product is missing');
 });
 
 test('applyChanges adds at a position or at the end', () => {
@@ -197,12 +197,12 @@ test('an add needs exactly one of source or focus, and an amend at most one', ()
   assert.equal(detail([{ op: 'amend-feature', name: 'a', source: SESSION, focus: 'z' }]), one);
 });
 
-test('a change that is not an object, an op that is not a string, and the relief ops are named', () => {
+test('a change that is not an object, an op that is not a string, and the relief ops need their fields', () => {
   for (const bad of [null, [], 'x', 5]) assert.equal(detail([bad]), 'changes[0] is not an object');
   assert.equal(detail([{ name: 'a' }]), 'changes[0].op is not a known op');
   assert.equal(detail([{ op: 5, name: 'a' }]), 'changes[0].op is not a known op');
-  assert.equal(detail([{ op: 'add-relief', name: 'a' }]), 'changes[0].op add-relief is not available yet');
-  assert.equal(detail([{ op: 'amend-relief', name: 'a' }]), 'changes[0].op amend-relief is not available yet');
+  assert.equal(detail([{ op: 'add-relief', name: 'a' }]), 'changes[0].product is missing');
+  assert.equal(detail([{ op: 'amend-relief', name: 'a' }]), 'changes[0] changes nothing');
 });
 
 test('parseChanges rejects JSON that is not an array', () => {
@@ -304,4 +304,215 @@ test('an op that is an inherited Object.prototype name is not a known op, at any
     assert.equal(detail([{ op, name: 'a' }]), 'changes[0].op is not a known op');
     assert.match(detail([{ op: 'drop', name: 'a' }, { op, name: 'b' }]), /^changes\[1\]\.op is not a known op$/);
   }
+});
+
+const RELIEF = { name: 'fix', product: 'calc', route: 'defect', focus: 'z', phases: 1 };
+const addRelief = (extra = {}) => ({ op: 'add-relief', name: 'new', product: 'calc', route: 'change', focus: 'y', ...extra });
+const amendRelief = (extra) => ({ op: 'amend-relief', name: 'fix', ...extra });
+const reliefFacts = (reliefState, newReliefState = 'active') => ({ notDone: ['a'], reliefState, newReliefState });
+
+test('parseChanges names relief value faults in the order name, product, route, focus, phases', () => {
+  const bad = { name: 'A', product: 'B', route: 'x', focus: '' };
+  assert.equal(detail([addRelief(bad)]), 'changes[0].name is not lowercase kebab-case');
+  assert.equal(detail([addRelief({ ...bad, name: 'a' })]), 'changes[0].product is not a Product slug');
+  assert.equal(detail([addRelief({ product: ['calc'] })]), 'changes[0].product is not a Product slug');
+  assert.equal(detail([addRelief({ route: 'x', focus: '' })]), 'changes[0].route is not defect or change');
+  assert.equal(detail([amendRelief({ name: 'A' })]), 'changes[0].name is not lowercase kebab-case');
+  assert.equal(detail([amendRelief({ focus: '', phases: 0 })]), 'changes[0].focus is not one non-empty line');
+  for (const phases of [0, 1.5, '2', null]) {
+    assert.equal(detail([amendRelief({ phases })]), 'changes[0].phases is not an integer of 1 or more', String(phases));
+  }
+  assert.equal(detail([amendRelief({ product: 'calc' })]), 'changes[0] has extra field product');
+  assert.equal(parses([addRelief(), amendRelief({ route: 'change' }), amendRelief({ focus: 'n' }), amendRelief({ phases: 2 })]), true);
+});
+
+test('add-relief is refused while a Relief is open, and replaces a done one under a free name', () => {
+  for (const state of ['pending', 'active']) {
+    const res = applyChanges(queue(['a'], RELIEF), [addRelief({ name: 'fix' })], reliefFacts(state));
+    assert.equal(res.line, `queue: relief-exists: fix is ${state}; finish or drop it first.`);
+  }
+  const done = (change) => applyChanges(queue(['a'], RELIEF), [change], reliefFacts('done'));
+  assert.equal(done(addRelief({ name: 'fix' })).line, 'queue: duplicate-name: fix');
+  assert.equal(done(addRelief({ name: 'a' })).line, 'queue: duplicate-name: a');
+  assert.deepEqual(done(addRelief()).queue.relief, { name: 'new', product: 'calc', route: 'change', focus: 'y', phases: 1 });
+  const twice = applyChanges(queue(['a']), [addRelief(), addRelief({ name: 'other' })], reliefFacts(null, 'pending'));
+  assert.equal(twice.line, 'queue: relief-exists: new is pending; finish or drop it first.');
+});
+
+test('amend-relief raises phases by one over the value before the changes', () => {
+  const run = (changes) => applyChanges(queue(['a'], RELIEF), changes, reliefFacts('done'));
+  assert.deepEqual(run([amendRelief({ phases: 2 }), amendRelief({ phases: 2 })]).queue.relief, { ...RELIEF, phases: 2 });
+  assert.equal(run([amendRelief({ phases: 2 }), amendRelief({ phases: 3 })]).line, 'queue: invalid-change: changes[1].phases is not 2, one more than now');
+  assert.equal(run([amendRelief({ phases: 2 }), addRelief()]).line, 'queue: relief-exists: fix is active; finish or drop it first.');
+  const added = applyChanges(queue(['a']), [addRelief({ name: 'fix' }), amendRelief({ phases: 2 })], reliefFacts(null));
+  assert.equal(added.queue.relief.phases, 2);
+  assert.equal(applyChanges(queue(['a']), [amendRelief({ phases: 2 })], reliefFacts(null)).line, 'queue: unknown-entry: fix');
+});
+
+test('removeDone removes a done Relief', () => {
+  assert.deepEqual(removeDone(queue(['a'], RELIEF), ['fix']), queue(['a']));
+});
+
+test('amend-relief needs a name', () => {
+  assert.equal(detail([{ op: 'amend-relief', focus: 'n' }]), 'changes[0].name is missing');
+});
+
+test('a route is defect or change, and both are accepted', () => {
+  for (const route of ['defect', 'change']) {
+    assert.equal(parses([addRelief({ route })]), true, route);
+    assert.equal(parses([amendRelief({ route })]), true, route);
+  }
+});
+
+test('amend-relief accepts phases of 1', () => {
+  assert.equal(parses([amendRelief({ phases: 1 })]), true);
+});
+
+test('a refused add-relief and a refused phases amend fail with ok false', () => {
+  assert.equal(applyChanges(queue(['a'], RELIEF), [addRelief()], reliefFacts('active')).ok, false);
+  assert.equal(applyChanges(queue(['a'], RELIEF), [amendRelief({ phases: 3 })], reliefFacts('active')).ok, false);
+});
+
+test('amend-relief without phases succeeds', () => {
+  const res = applyChanges(queue(['a'], RELIEF), [amendRelief({ focus: 'n' })], reliefFacts('active'));
+  assert.deepEqual(res.queue.relief, { ...RELIEF, focus: 'n' });
+});
+
+test('one more Phase leaves a Relief that is not done in its state', () => {
+  const res = applyChanges(queue(['a'], RELIEF), [amendRelief({ phases: 2 }), addRelief()], reliefFacts('pending', 'active'));
+  assert.equal(res.line, 'queue: relief-exists: fix is pending; finish or drop it first.');
+});
+
+const namedFeature = (name) => ({ op: 'add-feature', name, products: ['p'], focus: 'x' });
+const namedRelief = (name) => ({ op: 'add-relief', name, product: 'p', route: 'defect', focus: 'x' });
+const heldRelief = (extra = {}) => ({ name: 'r', product: 'p', route: 'defect', focus: 'old', phases: 2, ...extra });
+
+test('applyChanges counts again for a name that the queue or main holds', () => {
+  const drop = (name) => ({ op: 'drop', name });
+  const here = applyChanges({ features: [f('a', { again: 2 })], relief: null }, [drop('a'), namedFeature('a')], {
+    notDone: ['a'], mainQueue: queue(['a']),
+  });
+  assert.equal(here.queue.features[0].again, 3);
+  assert.deepEqual(Object.keys(here.queue.features[0]), ['name', 'products', 'focus', 'again']);
+  const onMain = applyChanges(queue([]), [namedFeature('a')], {
+    notDone: [], mainQueue: { features: [f('a', { again: 4 })], relief: null },
+  });
+  assert.equal(onMain.queue.features[0].again, 5);
+  const relief = applyChanges(queue([]), [namedRelief('r')], { notDone: [], mainQueue: queue([], heldRelief()) });
+  assert.equal(relief.queue.relief.again, 1);
+  assert.equal(Object.keys(relief.queue.relief).at(-1), 'again');
+});
+
+test('applyChanges writes no again for a new name, also one that the other kind holds', () => {
+  const facts = { notDone: [], mainQueue: queue(['r'], heldRelief({ name: 'a' })) };
+  const res = applyChanges(queue([]), [namedFeature('a'), namedRelief('r')], facts);
+  assert.equal('again' in res.queue.features[0], false);
+  assert.equal('again' in res.queue.relief, false);
+});
+
+test('applyChanges keeps again through amend and move', () => {
+  const start = { features: [f('a', { again: 1 }), f('b')], relief: heldRelief({ again: 3 }) };
+  const res = applyChanges(start, [
+    { op: 'amend-feature', name: 'a', focus: 'y' },
+    { op: 'move-feature', name: 'a', position: 2 },
+    { op: 'amend-relief', name: 'r', phases: 3 },
+  ], { notDone: ['a', 'b'], reliefState: 'active' });
+  assert.deepEqual(res.queue.features.map((x) => [x.name, x.again]), [['b', undefined], ['a', 1]]);
+  assert.equal(res.queue.relief.again, 3);
+});
+
+test('applyChanges refuses a second Relief while main holds an open one that the queue lacks', () => {
+  const add = { op: 'add-relief', name: 'other', product: 'calc', route: 'defect', focus: 'harm' };
+  const otherRelief = { name: 'r', state: 'pending' };
+  const stale = { name: 'old', product: 'calc', route: 'defect', focus: 'x', phases: 1 };
+  for (const relief of [null, stale]) {
+    const out = applyChanges({ features: [], relief }, [add], { notDone: [], reliefState: relief && 'done', otherRelief });
+    assert.deepEqual(out, { ok: false, line: 'queue: relief-exists: r is pending; finish or drop it first.' });
+  }
+  const free = applyChanges({ features: [], relief: stale }, [add], { notDone: [], reliefState: 'done', otherRelief: null, newReliefState: 'pending' });
+  assert.equal(free.queue.relief.name, 'other');
+});
+
+const behindLine = (name) => `queue: relief-behind-main: ${name}: merge main into workflow/x, then rerun.`;
+const behindBy = (relief) => ({ branch: 'workflow/x', relief });
+const dropOf = (name) => ({ op: 'drop', name });
+
+test('drop and amend-relief of a Relief that the branch or main holds are refused on a branch that is behind', () => {
+  const facts = { notDone: ['a'], reliefState: 'active', behind: behindBy(heldRelief()) };
+  for (const change of [dropOf('fix'), amendRelief({ focus: 'n' }), dropOf('r'), { op: 'amend-relief', name: 'r', focus: 'n' }]) {
+    const out = applyChanges(queue(['a'], RELIEF), [change], facts);
+    assert.deepEqual(out, { ok: false, line: behindLine(change.name) });
+  }
+});
+
+test('each condition of the behind refusal turned off lets the change through', () => {
+  const facts = { notDone: ['a'], behind: behindBy(null) };
+  assert.equal(applyChanges(queue(['a'], RELIEF), [dropOf('fix')], { ...facts, behind: null }).ok, true);
+  const inFile = applyChanges(queue(['fix'], RELIEF), [dropOf('fix')], facts);
+  assert.deepEqual(inFile.queue, { features: [], relief: RELIEF });
+  const inList = applyChanges(queue([], RELIEF), [addRelief({ name: 'other' }), namedFeature('fix'), dropOf('fix')], {
+    notDone: [], reliefState: 'done', newReliefState: 'pending', behind: behindBy(null),
+  });
+  assert.equal(inList.ok, true);
+  assert.deepEqual(inList.queue, { features: [], relief: { name: 'other', product: 'calc', route: 'change', focus: 'y', phases: 1 } });
+  assert.equal(applyChanges(queue(['a'], RELIEF), [dropOf('ghost')], facts).line, 'queue: unknown-entry: ghost');
+  const added = applyChanges(queue([], RELIEF), [addRelief({ name: 'fix' }), amendRelief({ phases: 2 }), dropOf('fix')], {
+    notDone: [], reliefState: 'done', newReliefState: 'pending', behind: behindBy(null),
+  });
+  assert.equal(added.ok, true);
+  assert.deepEqual(added.queue, { features: [], relief: null });
+});
+
+test('a second drop of a name that a Feature of the file had is an unknown entry', () => {
+  const out = applyChanges(queue(['fix']), [dropOf('fix'), dropOf('fix')], { notDone: ['fix'], behind: behindBy(RELIEF) });
+  assert.equal(out.line, 'queue: unknown-entry: fix');
+});
+
+test('with no Relief on main, or a done one, the behind refusal comes before the phases fault', () => {
+  for (const relief of [null, { ...RELIEF, done: true }]) {
+    const out = applyChanges(queue([], RELIEF), [amendRelief({ phases: 9 })], { notDone: [], behind: behindBy(relief) });
+    assert.equal(out.line, behindLine('fix'));
+  }
+  const done = applyChanges(queue([]), [dropOf('r')], { notDone: [], behind: behindBy(heldRelief({ done: true })) });
+  assert.equal(done.line, behindLine('r'));
+});
+
+test('on a branch behind main on the Relief, an add cannot take the name of main\'s Relief, open or done', () => {
+  const addF = { op: 'add-feature', name: 'fix', products: ['calc'], focus: 'x' };
+  for (const state of ['pending', 'done']) {
+    const behind = behindBy({ ...RELIEF, state });
+    assert.equal(applyChanges(queue(['a']), [addF], { notDone: ['a'], behind }).line, 'queue: duplicate-name: fix');
+    const relief = applyChanges(queue(['a']), [addRelief({ name: 'fix' })], { notDone: ['a'], reliefState: 'done', behind });
+    assert.equal(relief.line, 'queue: duplicate-name: fix');
+  }
+});
+
+test('on a behind branch, add-relief over an old copy of the same name is free when main holds no Relief', () => {
+  const res = applyChanges(queue([], RELIEF), [addRelief({ name: 'fix' })], {
+    notDone: [], reliefState: 'done', newReliefState: 'pending', behind: behindBy(null),
+  });
+  assert.equal(res.ok, true);
+  assert.equal(res.queue.relief.name, 'fix');
+  assert.equal(res.queue.relief.again, 1);
+});
+
+test('behind null with a done Relief of the same name in the file stays duplicate-name', () => {
+  const res = applyChanges(queue([], RELIEF), [addRelief({ name: 'fix' })], {
+    notDone: [], reliefState: 'done', newReliefState: 'pending', behind: null,
+  });
+  assert.equal(res.line, 'queue: duplicate-name: fix');
+});
+
+test('on a behind branch, adding a Relief does not free the drop of another Relief that the branch holds', () => {
+  const out = applyChanges(queue([], RELIEF), [addRelief({ name: 'other' }), dropOf('fix')], {
+    notDone: [], reliefState: 'done', newReliefState: 'pending', behind: behindBy(null),
+  });
+  assert.deepEqual(out, { ok: false, line: behindLine('fix') });
+});
+
+test('on a behind branch, a second drop of an added Relief that the branch holds is refused', () => {
+  const out = applyChanges(queue([], RELIEF), [addRelief({ name: 'fix' }), dropOf('fix'), dropOf('fix')], {
+    notDone: [], reliefState: 'done', newReliefState: 'pending', behind: behindBy(null),
+  });
+  assert.deepEqual(out, { ok: false, line: behindLine('fix') });
 });

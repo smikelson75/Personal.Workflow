@@ -2,18 +2,18 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: plan P43
-- Tests locked: `6ff6ccf`
+- Next: done
+- Tests locked: `5a0a708`
 - Oracle: `core/tools/workflow-core/tests`
-- Reconciled: `910f3c39aa60351267ada3cf8e328cf59216ac35`
+- Reconciled: `07fb0940df19e5d1d67b41dd91e38d00a38031cc`
 
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies); the product is markdown skills and agents under `core/` plus small Node scripts. `C` = `core/tools/workflow-core`.
 - harness: `node --test --test-reporter=tap "core/tools/workflow-check/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/acceptance/*.test.mjs"` - drives skill text and scripts through `C/support/harness.mjs`; runs
-- suite baseline: green (2932 tests on the seven-glob Gate suite at the P42 Gate)
+- suite baseline: green (2989 tests on the seven-glob Gate suite at `a45db30`)
 - mutation: stryker-node-esm (node-esm)
 - in place: six skills (adr-writer, behavior-spec, brain-storm, conventional-commit, pull-work, work-planner), agents `junior-engineer`, `senior-engineer`, `planner`, `repo-scout`, `test-author`, `test-reviewer`, `code-review`, `skill-reviewer` (`coder.agent.md` deleted), locked-tests hook, `.github/user-interaction.md`, `workflow-check`; `pull-work/scripts/` holds `route.mjs` (the one Preflight for `/work-planner` and `/pull-work`: arguments, Glossary, plan selection, planning-due redirect, clean-tree check via `git status --porcelain -z`, mode), `parse-args.mjs --command <work-planner|pull-work>`, `glossary-check.mjs`, `reconcile-check.mjs`, `plan-check.mjs`, `fixture-leak.mjs`, `card-check.mjs <slug> <SNN> [--revert]` (reports a Card's changes outside its `Files` or on the Oracle, counting both paths of a rename, and reverts them without touching other running Cards); `mutation-round.mjs` (P10 Mutation Fix Rounds: open/check/fail/verdict/cap), agent `mutation-reviewer`; `branch.mjs` (P11: `checkHead`, `resumeFromMain`, `syncMain`, `candidates`, `changedPaths`, `folderLines`, `BranchStop`; CLI `cut <slug> <PNN>` and `head <command>`), run by `route.mjs` after the Glossary check and before plan selection, with switch and merge notes on stderr; `behavior-spec` runs `branch.mjs head behavior-spec`; `C/scripts/trace.mjs` honors Known Failures and takes scenario IDs, not requirement IDs; `retire-product/scripts/suite-paths.mjs` (P19: rewrites a moved suite's relative module, `require`, URL, and path references, and `retire-apply.mjs` stops `move-suite-paths` on one that points at something the run drops); `work-planner` runs every planning mode (Plan, Phase Review, Revise, Reconcile, Defect, Setup Build), owns the planning commit rows, builds setup Cards through `senior-engineer` with one retry, and ends with `Continue: run /pull-work <slug> in a fresh Conversation.`; `planner` hands back with `Continue: run /work-planner <slug> in the main session.`; `pull-work` runs only Dispatch, Fixture Repair, Gate, Review, and Triage, dispatches `junior` Cards to `junior-engineer` and `senior` Cards to `senior-engineer`, implements `main` Cards inline, checks every return with `Done when`, the Oracle diff, and `card-check.mjs`, climbs a stop `junior` -> `senior` -> `blocked` (`## Escalation`), and hands planning back with `Continue: run /work-planner <slug> in a fresh Conversation.`; Tier values are `junior`, `senior`, and `main`; the former value `delegate` runs as `junior`; live docs updated to `junior-engineer`/`senior-engineer` and `junior`/`senior`/`main`; P28: `done-when.mjs` (scoped, TAP `Done when` lines and `tap --card`), `fix-commits.mjs`, and CommonMark `codeSpans` in every Card span reader; P29: `mutation-round-core.mjs`, where a fix-round rerun `exit 1` retries in-session and the next Card carries the add-on `## Fix-round guardrails` bullets; P31: `landing-audit-core.mjs`, `oracle-edit-core.mjs`, `blast-radius-core.mjs` pure modules, `tests/cli/` in the Gate suite, and lines holding U+2028, U+2029, or a lone CR read whole by the retire, Oracle-edit, Card-split, and traceability readers; P39: `card-review.mjs` with `card-review-core.mjs` (due, report, record, and ready for `Card Check`), the `card-reviewer` agent, and `## Planning Sweeps` and `## Card Check` in `work-planner`
-- gap to spec: R184 partial, R187 partial, R188 partial, R189, R190, R191 partial, Q-zero-bookkeeping
+- gap to spec: none
 
 ## Decisions pinned by the plan
 - tests read skill and agent text only through stable markers: paths, commands, commit templates, `- **Label:**` or `Label:` line starts, headings, and the exact `Continue:`, `Planning is due`, and `Nothing to plan` lines the spec pins. Never whole sentences.
@@ -93,6 +93,11 @@
 - `preview` runs every check of `apply` except the commit, so an approved preview fails in `apply` only on a change in between or a rejected commit. `apply` commits with `git add` then `git commit -- .workflow/feature-queue.json`, so other index entries stay staged, and puts the file and its index entry back when the commit fails (P42).
 - a `Feature` is in flight when at least 1 of its `Product`s is at a stage other than `needs session`; `draft session` counts, because a Session already holds its work (P42, R188).
 - the queue-uncommitted check compares texts with CRLF read as LF and object ids from `git ls-files -s` and `git ls-tree`, never `git status` or `git diff`, because this repository runs with `core.autocrlf=true` (P42).
+- a `Relief` is `active` when `main` held it at the first-parent cut commit of every open `Working Branch`; `git merge-base` is not used, because merging `main` into a branch moves it. It is done by counting `completed` `Phase` IDs on `main` that were not `completed` when `main` first held it (P43).
+- a defect or `Relief` `Phase` that goes before waiting `Phase`s takes the lowest number that is not started, and the waiting rows move up by 1, because `route.mjs` and the locked-tests hook take the highest-numbered phase file as the active one (P43, R21, R190).
+- `/work-planner` learns of an active `Relief` and its Sessions from `core/skills/queue/scripts/relief.mjs <slug>`; `route.mjs` keeps its output (P43).
+- a branch is behind on the `Relief` when `mainDecides` holds and its `relief` differs from `main`'s in any key; `checkChanges()` passes that to `applyChanges` as the fact `behind` (`{ branch, relief }`, else `null`). Only the `Relief` is taken from `main`, never a `Feature` (P43, R189).
+- the random ending of a new Entry's name comes from `core/skills/queue/scripts/ending.mjs` (no argument, one ending per run), which `/queue` runs in Triage step 2; a script needs no shell quoting, so it works the same in every shell. `queue.mjs` knows nothing of endings (P43, R188).
 
 ## Phases
 
@@ -140,4 +145,4 @@
 | P40 | Path rules and live files follow `core/` | completed | R183, R184 (all but the `skill-review` suites and `[R42-07]`), Q-no-lost-checks-in-the-move | [phase-40](phase-40.md) |
 | P41 | `/queue` status: active `Feature`, live stages, one next command | completed | R185, R186, R187 (all but `Relief` lines and routes), Q-zero-token-status, Q-instant-status-observational-not-a-gate | [phase-41](phase-41.md) |
 | P42 | `/queue` triage and approved writes | completed | R188 (all but `Relief` proposals), R191 (all but `add-relief` and `amend-relief`), R185 (usage), R128 (committed `Feature Queue` change), R186 (`Status:` prefix), Q-cheap-triage | [phase-42](phase-42.md) |
-| P43 | One `Relief` at the `Phase` boundary | planned | R189, R190, R21 (a defect gets its own `Phase`), R185, R187 (`Relief` lines and routes), R188, R191 (`Relief` changes), Q-zero-bookkeeping | |
+| P43 | One `Relief` at the `Phase` boundary | completed | R189, R190, R21 (a defect gets its own `Phase`), R185, R187, R188, R191, R184, Q-zero-bookkeeping | [phase-43](phase-43.md) |

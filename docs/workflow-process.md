@@ -294,7 +294,7 @@ flowchart LR
     end
 
     subgraph Status["Status at any time"]
-        QU["/queue<br/>status: active Feature,<br/>live stages, next command;<br/>with text: approved Feature changes"]
+        QU["/queue<br/>status: active Feature or Relief,<br/>live stages, next command;<br/>with text: approved Feature<br/>and Relief changes"]
     end
 
     subgraph InFlow["Called from within the flow"]

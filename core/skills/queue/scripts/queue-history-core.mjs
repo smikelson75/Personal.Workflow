@@ -1,8 +1,9 @@
 // Pure replay of the Git history of the Feature Queue: which Features are done, and which Entry owns each Session.
 // No file or git access. A step is { hash, onMain, files: { path: text | null }, full? }; steps come oldest first and
 // `files` holds the text of each changed path after the step (null when removed). A `full` step lists every path.
+// `shared` is false on an `onMain` step that some open Working Branch was cut before; a missing value reads as true.
 import { nextOf } from '../../pull-work/scripts/plan-next-core.mjs';
-import { activeSessions, assignSessions, sessionFacts } from './queue-core.mjs';
+import { activeSessions, assignSessions, completedPhases, sessionFacts } from './queue-core.mjs';
 import { parseQueue } from './queue-file-core.mjs';
 
 export const QUEUE_FILE = '.workflow/feature-queue.json';
@@ -15,6 +16,18 @@ const INCUBATION = /^\.workflow\/incubations\//;
 const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const unixText = (text) => text.replace(/\r\n/g, '\n');
 const goodNext = (next) => next === 'done' || next === 'carry-forward';
+// An Entry is its name and `again`: a name that is used again is a new Entry.
+const identity = ({ name, again = 0 }) => `${name} ${again}`;
+
+// Whether two versions of the file hold the same Relief in every key; both may be null.
+export function sameRelief(a, b) {
+  if (a === null || b === null) return a === b;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => Object.hasOwn(b, key) && a[key] === b[key]);
+}
+
+// Whether two versions are one Relief: the same name, `again`, and Product.
+export const isSameRelief = (a, b) => identity(a) === identity(b) && a.product === b.product;
 
 // True for the paths that the replay reads.
 export const isRelevant = (path) => path === QUEUE_FILE || SESSION.test(path) || SPEC.test(path) || PLAN.test(path);
@@ -76,15 +89,22 @@ export function reconciledRequests(steps) {
   return out;
 }
 
-// Replays the steps. `refSpecs` maps refKey(ref, slug) to the spec text at that commit (or null).
-// Returns { entries: [{ feature, done, owned: [Session file], landed: [slug] }] } for the Entries in the last version of the file;
-// `owned` and `landed` are set for an Entry that is not done.
-export function replay({ steps, refSpecs = {} }) {
+// Replays the steps. `refSpecs` maps refKey(ref, slug) to the spec text at that commit (or null). With `mainDecides`, no
+// step off `main` changes the Relief: the queue that is read did not change it, so what `main` holds counts.
+// Returns { entries: [{ feature, done, owned: [Session file], landed: [slug] }], relief } for the Entries in the last version
+// of the file; `owned` and `landed` are set for an Entry that is not done. `relief` is null or
+// { relief, heldAt, done, owned, landed }, where `heldAt` is the hash of the first `onMain` step that holds it, 'tip' when only a last step with `tip` holds it, else
+// null. `done` is true when `main` holds `phases` `completed` Phases of its Product that it did not hold at `heldAt`.
+export function replay({ steps, refSpecs = {}, mainDecides = false }) {
   const state = new Map();
   const entries = [];
   let inFile = [];
+  let held = null;
   const sessions = new Map();
   const good = new Map();
+  // The `completed` Phase IDs of each Product's Plan as of the last `onMain` step.
+  const completed = new Map();
+  const completedOf = (slug) => completed.get(slug) ?? [];
   const factsCache = new Map();
   const factsOf = (text) => {
     if (!factsCache.has(text)) factsCache.set(text, sessionFacts(text));
@@ -105,14 +125,14 @@ export function replay({ steps, refSpecs = {} }) {
   };
 
   const updateEntries = (features, t) => {
-    const names = new Set(features.map((f) => f.name));
+    const ids = new Set(features.map(identity));
     for (const e of inFile) {
-      if (names.has(e.name)) continue;
+      if (ids.has(identity(e.feature))) continue;
       e.dropped = e.done === null;
     }
-    const kept = new Map(inFile.filter((e) => names.has(e.name)).map((e) => [e.name, e]));
+    const kept = new Map(inFile.map((e) => [identity(e.feature), e]));
     inFile = features.map((feature) => {
-      let e = kept.get(feature.name);
+      let e = kept.get(identity(feature));
       if (e === undefined) {
         e = { name: feature.name, created: t, done: null, dropped: false, last: null };
         entries.push(e);
@@ -120,6 +140,32 @@ export function replay({ steps, refSpecs = {} }) {
       e.feature = feature;
       return e;
     });
+  };
+
+  // A Relief stays the same one while consecutive versions of the file hold the same name, `again`, and Product.
+  const updateRelief = (relief, step) => {
+    if (relief === null) {
+      held = null;
+      return;
+    }
+    const same = held !== null && isSameRelief(held.relief, relief);
+    // `owner` stands for this Relief as the Entry that owns Sessions, also after it leaves the file.
+    held = same ? { ...held, relief } : {
+      relief,
+      heldAt: null,
+      heldStep: null,
+      shared: true,
+      baseline: null,
+      owner: { feature: { products: [relief.product] }, done: null, dropped: false },
+    };
+  };
+
+  // The Phases that `main` holds as `completed` when it first holds the Relief never count for it.
+  const hold = (heldAt, t, shared) => {
+    held.heldAt = heldAt;
+    held.heldStep = t;
+    held.shared = shared;
+    held.baseline = new Set(completedOf(held.relief.product));
   };
 
   const ownerOf = (file, first) => {
@@ -131,6 +177,16 @@ export function replay({ steps, refSpecs = {} }) {
     if (named.length === 1) return named[0];
     return first.rule3 !== null && !first.rule3.dropped ? first.rule3 : null;
   };
+
+  const recordCompleted = (touched) => {
+    for (const path of touched) {
+      const slug = PLAN.exec(path)?.[1];
+      if (slug !== undefined) completed.set(slug, completedPhases(state.get(path) ?? null));
+    }
+  };
+
+  const reliefDone = () => held.heldAt !== null
+    && completedOf(held.relief.product).filter((id) => !held.baseline.has(id)).length >= held.relief.phases;
 
   const recordGood = (touched, t) => {
     const slugs = new Set();
@@ -166,23 +222,44 @@ export function replay({ steps, refSpecs = {} }) {
     return { owned, landed };
   };
 
+  const ownersNow = () => {
+    const owners = new Map();
+    for (const [file, first] of sessions) if (state.has(`${SESSION_DIR}${file}`)) owners.set(file, ownerOf(file, first));
+    return owners;
+  };
+
+  // The Relief that owns a Session first held at step `t`, or null. A Relief that only the last step holds is current there.
+  const currentRelief = (t, wasDone) => {
+    if (held === null || held.heldAt === null || !held.shared || wasDone) return null;
+    return held.heldStep < t || held.heldAt === 'tip' ? held.owner : null;
+  };
+
   steps.forEach((step, t) => {
+    // Read before this step changes the completed Phases.
+    const wasDone = held !== null && reliefDone();
     const touched = apply(step);
+    if (step.onMain) recordCompleted(touched);
     if (touched.has(QUEUE_FILE)) {
       const parsed = parseQueue(state.get(QUEUE_FILE) ?? null);
-      if (parsed.ok) updateEntries(parsed.queue.features, t);
+      if (parsed.ok) {
+        updateEntries(parsed.queue.features, t);
+        if (step.onMain || !mainDecides) updateRelief(parsed.queue.relief);
+      }
+    }
+    if (held !== null && held.heldAt === null) {
+      if (step.onMain && touched.has(QUEUE_FILE)) hold(step.hash, t, step.shared !== false);
+      else if (step.tip && t === steps.length - 1) hold('tip', t, true);
     }
     for (const path of touched) {
       const hit = SESSION.exec(path);
       if (hit && state.has(path) && !sessions.has(hit[1])) {
-        sessions.set(hit[1], { step: t, rule3: inFile.find((e) => e.done === null) ?? null });
+        sessions.set(hit[1], { step: t, rule3: currentRelief(t, wasDone) ?? inFile.find((e) => e.done === null) ?? null });
       }
     }
     if (step.onMain) recordGood(touched, t);
     const open = inFile.filter((e) => e.done === null);
     if (open.length === 0) return;
-    const owners = new Map();
-    for (const [file, first] of sessions) if (state.has(`${SESSION_DIR}${file}`)) owners.set(file, ownerOf(file, first));
+    const owners = ownersNow();
     for (const e of open) {
       e.last = evaluate(e, owners);
       if (e.last.landed.length === e.feature.products.length) e.done = t;
@@ -190,6 +267,7 @@ export function replay({ steps, refSpecs = {} }) {
   });
 
   return {
+    relief: held === null ? null : { relief: held.relief, heldAt: held.heldAt, done: reliefDone(), ...evaluate(held.owner, ownersNow()) },
     entries: inFile.map((e) => ({
       feature: e.feature,
       done: e.done !== null,

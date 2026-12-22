@@ -1672,7 +1672,7 @@
 
     A green `Plan` on an open `Working Branch` is `ready to land`, not `planning`, whatever its `Next` is.
 - Rules:
-  - **What is read**: on `main` with at least 1 open `Working Branch` (R187), status reads the `.workflow/` files as committed on the leading one, because that is where the open `Phase` lives. In every other case it reads the working tree. `landed` is always judged on `main`.
+  - **What is read**: on `main` with at least 1 open `Working Branch` (R187), status reads the `.workflow/` files as committed on the leading one, because that is where the open `Phase` lives. In every other case it reads the working tree. `landed` is always judged on `main`. The `Relief` of a branch that is behind `main` on it is read from `main` (R189).
   - **Which Entry a Session belongs to** (at most one; the first rule that applies):
     1. the Entry whose `source` is that Session
     2. the one Entry whose `source` is an `Incubation` path that the Session's text names
@@ -1735,6 +1735,7 @@
 ### R188 - `/queue` triages work into the `Feature Queue`
 - Data:
   - Changes that triage can propose: add a `Feature` (at the end, or at a given position); amend a `Feature`'s `products`, `source`, or `focus`; move a `Feature`; drop an Entry; add a `Relief`; amend a `Relief`'s `route`, `focus`, or `phases`.
+  - Name of a new Entry: `<words>-<ending>`, for example `fix-total-k3f9a`. `<words>` is lowercase kebab-case, and `<ending>` is 5 random characters, each one of `a` to `z` or `0` to `9`.
 - Rules:
   - `/queue <text>` runs in this order:
     1. run status
@@ -1743,6 +1744,11 @@
     4. show the preview (R191) with each change in plain words, any `Product` that has no spec marked `new Product`, and each `Mismatch:`
     5. ask one question with the choices `approve`, `change`, and `cancel`. `change` goes back to step 2 with the Developer's correction. Only `approve` writes
   - Urgent need: `/queue` proposes a `Relief` when the text describes harm that happens now and one minimal `Phase` on one `Product` stops it. Broader work that remains becomes a separate queued `Feature` in the same proposal. Otherwise it proposes a `Feature`. It gives its reason in one line, and the Developer decides.
+  - Random ending: `/queue` gives every `Feature` and `Relief` that it proposes to add its own ending, also when the Developer or an `Incubation` gives the words of the name.
+    - A command makes the ending; the model never makes one up. The command runs in both `Harness`es and both layouts, uses no network, and changes no file in the repository.
+    - The ending is made in step 2, so the preview shows the full name and `approve` writes that same name. After `change`, an Entry that stays in the proposal keeps its ending, also when its words change.
+    - Entries already in the `Feature Queue` keep their names. Amend, move, and drop use the full name that status shows. The Developer can leave the ending out of the text. A full name always means that Entry; when words without an ending fit more than one Entry, `/queue` asks which one before the preview.
+    - `queue.mjs` never adds, removes, or requires an ending. A name without one stays valid in the file and in a change (R186, R191), and the name checks below stay.
   - A queued `Feature` stays out of every spec until it is active: `/queue` never writes a Session, a spec, or a `Plan`, and status never prints a command for a queued `Feature`.
   - A drop removes only the Entry. Its Sessions, specs, `Plan`s, and branches stay, and the preview says so when any exist.
   - Nothing goes ahead of a `Feature` in flight. A `Feature` is in flight when it is active or paused and any of its `Product`s is past `needs session`. Before that, another `Feature` can be added or moved ahead of it.
@@ -1750,12 +1756,20 @@
   - move or add ahead of a `Feature` in flight -> `queue: feature-in-flight: <name> is in progress; add a Relief, or drop it first.`
   - a name that is already used -> `queue: duplicate-name: <name>`
   - an unknown name in amend, move, or drop -> `queue: unknown-entry: <name>`
+  - `drop` or `amend-relief` of a `Relief` that is newer on `main` -> `queue: relief-behind-main: ...` (R189)
   - an `Incubation` source that is not `graduated` -> `queue: not-graduated: <path>: finish it with /incubate, or add the work with a focus.`
   - a source file that does not exist when it is added -> `queue: source-missing: <path>`
   - a `Feature` whose `Product`s are all `landed` already -> `queue: already-landed: <name>`
+  - the command that makes the ending fails -> `/queue` shows its output and stops before the preview. It does not retry and proposes no name without an ending.
   - `cancel`, or no Developer to answer -> nothing is written.
 - Examples:
   - Given `calc-spec.md` with the Product Interface `calc export --csv`, when `/queue csv export drops the last row for every user, stop it now; also redesign export later` runs, then it proposes a `Relief` on `calc` and a queued `Feature` on `calc`, names `calc export --csv` as the match, asks 1 question, and has written nothing.
+  - Given the same request, when `/queue` shows the preview, then both new names match `^[a-z0-9]+(-[a-z0-9]+)*-[a-z0-9]{5}$`, each with its own ending, and after `approve` the `Feature Queue` holds exactly those two names.
+  - Given a proposal to add `Relief` `fix-total-k3f9a`, when the Developer answers `change` and corrects only its `focus`, then the next preview still shows `fix-total-k3f9a`.
+  - Given two open branches cut from the same `main`, when `/queue` adds a `Relief` with the words `fix-total` on one and a `Feature` with the same words on the other, then the two Entries have different names.
+  - Given a `Feature Queue` that holds `Feature` `export` with no ending, when `/queue drop export` is approved, then `export` is dropped and no other name changes.
+  - Given a `Feature Queue` that holds `export-a1b2c` and `export-9zk4q`, when `/queue drop export` runs, then it asks which of the two is meant, and nothing is written (failure).
+  - Given the command that makes the ending exits with an error, when `/queue add a dark mode` runs, then it shows that output, asks 0 questions, and HEAD and `git status --porcelain` are unchanged (failure).
   - Given active `Feature` `export` with `calc` at `building` and `dark-mode` at position 2, when a change moves `dark-mode` to position 1, then it exits 3 with `queue: feature-in-flight: export is in progress; add a Relief, or drop it first.` and the file is unchanged (failure).
   - Given `.workflow/incubations/idea.md` with `Status: incubating`, when a `Feature` with that source is added, then it exits 3 with `queue: not-graduated: .workflow/incubations/idea.md: finish it with /incubate, or add the work with a focus.` and nothing is written (failure).
   - Given the Developer answers `cancel`, when `/queue` stops, then HEAD and `git status --porcelain` are unchanged (failure).
@@ -1763,19 +1777,30 @@
 ### R189 - A `Relief` waits for the `Phase` boundary
 - Data:
   - States: `pending` -> `active` -> done; a `Relief` can be dropped from `pending` or `active`. All are computed and none is stored.
+  - Behind on the `Relief`: a branch is behind when its `relief` value is the same as in its merge base with `main`, and `main` now holds a different one. Values are compared in every key, bookkeeping keys included, and `null` or a missing file counts as a value. So a branch is behind when another landing added, amended, dropped, removed, or replaced the `Relief` after the branch last took `main` in.
 - Rules:
   - A `Relief` is `active` when `main` holds it in the `Feature Queue` and every open `Working Branch` was cut from a `main` commit that already held it, because such a branch holds its own `Phase`. Otherwise it is `pending`.
   - A `Relief` that is added on an open `Working Branch` is committed there and reaches `main` with that branch's `Branch Landing`. That landing is the `Phase` boundary, so the `Phase` that lands with it never counts as the `Relief`'s own.
   - While a `Relief` is `pending`, `Next:` is the command that finishes the open `Working Branch` (R187), and the `Feature` shows as `Active:`. Nothing about the open `Phase` changes: not its Cards, `Next`, tests, or branch.
   - While a `Relief` is `active`, the `Feature` shows as `Paused:` with its live Product lines. Its `Product`s and position stay.
   - At most one `Relief` exists that is not done. A `Relief` can exist with no `Feature`; it then pauses nothing.
+  - On a branch that is behind, `main` decides: status, `preview`, and `apply` take the `Relief`, or its absence, from `main`, and an older copy on the branch never brings a `Relief` back.
+  - On a branch that is behind, `drop` and `amend-relief` are refused when they name the `Relief` that the branch holds or the one that `main` holds, also when that `Relief` is done. The script never applies them to the older copy and never copies `main`'s `Relief` into the branch. After `main` is merged into the branch (by R134's sync or by the Developer), the same change works on the current `Relief`.
+    - A name that a `Feature` in the branch's file has means that `Feature`, and a `Relief` that an earlier change in the same array added is not affected. Every other change follows its own rules.
+  - A branch that changed its `relief` value itself is not behind. `drop` and `amend-relief` work on its own version, and when `main` changed the `Relief` too, the two versions meet as a merge conflict (R134).
 - Failure:
   - a second `Relief` -> exit 3, `queue: relief-exists: <name> is <pending or active>; finish or drop it first.`; nothing changes.
+  - `drop` or `amend-relief` of a `Relief` on a branch that is behind -> `preview` and `apply` exit 3, `queue: relief-behind-main: <name>: merge main into <branch>, then rerun.` `<name>` is the name in the change and `<branch>` is the checked-out branch. No change in the array is written. This comes before `unknown-entry` and before the check of the `phases` number.
 - Examples:
   - Given `workflow/calc-p02` checked out with `calc` at `Next: P02 S03`, when the Developer approves `defect` `Relief` `fix-total` on `calc`, then the commit is on `workflow/calc-p02`, status prints `Relief: fix-total on calc (defect) - pending until workflow/calc-p02 lands on main`, and the last line is `Next: /pull-work calc`.
   - Given that branch then lands P02 on `main` and the `Relief`'s `focus` is `total ignores negative rows`, when status runs with no other change, then it prints `Relief: fix-total on calc (defect) - active` and `Paused: export`, and the last line is `Next: /work-planner calc bug: total ignores negative rows`.
   - Given clean `main` with no open `Working Branch`, when a `Relief` is approved, then the next status shows it as `active`.
   - Given `Relief` `fix-total` is `pending`, when a second `Relief` is added, then it exits 3 with `queue: relief-exists: fix-total is pending; finish or drop it first.` (failure).
+  - Given open `workflow/calc-p03` that holds no `Relief`, and `Relief` `fix-total` that reached `main` later with `workflow/report-p01`, when `apply` runs on `workflow/calc-p03` with `drop` of `fix-total`, then it exits 3 with `queue: relief-behind-main: fix-total: merge main into workflow/calc-p03, then rerun.`, and the file and HEAD are unchanged (failure).
+  - Given the same repository after `main` is merged into `workflow/calc-p03`, when the same `drop` is applied, then it commits on `workflow/calc-p03` and status there shows no `Relief`.
+  - Given `workflow/calc-p03` that holds `fix-total` with `phases` 1, and `main` that holds it with `phases` 2 since a later landing, when `amend-relief` sets `phases` to 2 on `workflow/calc-p03`, then it exits 3 with the same `relief-behind-main` line (failure). After `main` is merged in, `phases` 3 is accepted.
+  - Given `workflow/calc-p03` that holds `fix-total`, and `main` where a later landing dropped it, when `amend-relief` changes its `focus` on `workflow/calc-p03`, then it exits 3 with the same `relief-behind-main` line, and status there still shows no `Relief` (failure).
+  - Given `workflow/calc-p03` that holds `fix-total` unchanged, and `main` that holds the same value while other files on `main` moved ahead, when `drop` of `fix-total` is applied on `workflow/calc-p03`, then it commits there.
 
 ### R190 - `Relief` routes, completion, and resume
 - Rules:
@@ -1868,7 +1893,7 @@
 - No lost checks in the move -> comparing the last commit before the move with the first commit on `main` after it, 0 scenario IDs are lost apart from tests that check only `locked-tests.json` (1 test at commit `307ed3a`: `[R35-16]`) (R184).
 - Zero-token status -> a status run makes 0 model calls, 0 network calls, 0 file changes, and 0 commits (R185).
 - Instant status (observational, not a Gate) -> on this repository (165 `main` commits to the largest `Plan`), a status run ends in 3 seconds or less on a normal dev machine.
-- Cheap triage -> `/queue` full-reads 0 `Behavior Spec`s, and a proposal approved as shown costs 1 Developer question when at least one `Product` matches (R188).
+- Cheap triage -> `/queue` full-reads 0 `Behavior Spec`s, and a proposal approved as shown costs 1 Developer question when at least one `Product` matches and each existing Entry that the text names fits only one (R188).
 - Zero bookkeeping -> 0 writes to the `Feature Queue` are needed for a stage change, a `Relief` start, a resume, or the start of the next `Feature` (R186, R189, R190).
 
 ## External Constraints
@@ -1994,12 +2019,18 @@
 - Which existing scripts the status script reuses for R20, R93, and R135 facts, and the exact wording of `<detail>` texts beyond the pinned examples (R185-R191).
 - Which number the `Phase` of a `Relief` or of a defect gets when later `Phase` rows are already planned, and how `/work-planner` learns that a `Relief` is active (R21, R190).
 - How `mutation-round.mjs` recognizes a committed `Feature Queue` change (R128).
+- Which command makes the random ending: a script of the `queue` skill or a one-line `node` command in its text, within R188's rules. `queue.mjs preview` and `queue.mjs apply` stay as they are.
 
 ## Assumptions
 - R128: a `Feature Queue` change that its script committed does not count as a stray path - R189 lets the Developer add a `Relief` during a `Phase`, and without this exception a fix round would fail and undo it. Uncommitted changes to the file still count, so the Developer's rule on stray edits stays.
 - R21: with no active `Phase`, a defect gets its own `Phase` even when the `Plan` is not `done` - R21 named only `done` Plans and active `Phase`s, and R190 needs the gap closed so a `Relief` on the paused `Feature`'s `Product` stays a single `Phase`.
 - R190: `/work-planner` plans an active `change` `Relief` in its own `Phase`, before the `Feature`'s other work - without this, the next `Phase` could hold the `Feature`'s work, and the `Relief` would count as done while the harm goes on.
 - R191: writes are refused on `main` while a `Working Branch` is open - the file would change on both sides and cause a merge conflict at landing, and R189 depends on the `Relief` reaching `main` with that landing.
+- R189: `drop` and `amend-relief` are refused on a branch that is behind on the `Relief`, and are not applied to `main`'s version - a drop on a branch that never held the `Relief` changes nothing at landing, an amend of an older copy overwrites or conflicts with the newer one, and R191 keeps the file from changing on both sides of a landing.
+- R189: the script names the merge and does not run it - `/pull-work` already syncs `main` (R134), and `/queue` commits only the `Feature Queue` (R191).
+- R189: an old copy of a `Relief` that `main` dropped is refused too, not reported as `unknown-entry` - one rule covers every way to be behind, and the merge removes the old copy.
+- R189: a branch that changed its `Relief` itself keeps its own version - the Developer approved that change there, and Git shows a conflict with `main`'s version instead of losing one silently.
+- R189: only the `Relief` is taken from `main`, not the `Feature`s - at most one `Relief` may exist across all branches, while status shows the `Feature`s that the branch's own file holds, so their names always match a change.
 - R186: `Next: carry-forward` counts as `landed` - `skill-review` stays at `carry-forward` after P17 with only Developer actions and notes left, and that would keep every `Feature` on it open.
 - R186: a done `Feature` stays done when a later one changes the same `Product` - the live `Plan` would otherwise show the old `Feature` as unplanned again and make it active.
 - R186: Sessions are matched by `source`, by the `Incubation` path in their text, then by the Entry that was current - real Sessions name their `Incubation` under Existing Solution (`context-2026-12-19-2243.md`, `context-2026-12-19-2005.md`), and no Session format change is in scope.
@@ -2008,6 +2039,11 @@
 - R187: "stage-first" means the earliest stage across all `Product`s goes first - the incubation's live miss was a `Product` that still needed `/behavior-spec` while the others had moved on.
 - R188: a `Feature` in flight cannot be passed - the session allows one `Feature` in flight, and `Relief` is the settled way to go first.
 - R188: an `incubating` note cannot be a source - the Glossary keeps `Incubation` outside delivery until it graduates, and a `focus` gives a direct way in.
+- R188: `/queue` adds the ending, not `queue.mjs` - `preview` and `apply` are separate runs and would make different endings, so the Developer would approve a name that is not written.
+- R188: a name that the Developer or an `Incubation` gives also gets an ending - the rule is for every new Entry, and a given name can clash with another branch just as easily.
+- R188: an Entry keeps its ending through `change` - a name that changes in every preview is harder to follow and gives no more protection.
+- R188: `/queue` finds an Entry by its words alone and asks when more than one fits - nobody remembers an ending, and a guess could drop the wrong Entry.
+- R188: a failed command stops the run, and `duplicate-name` causes no new attempt - with about 60 million endings a clash is too rare to need a retry.
 - R191: the file is JSON at `.workflow/feature-queue.json` with a fixed shape - the `Waiver File` is the same kind of script-only record (R157).
 - R191: a failed commit puts the file back, unlike R19, which leaves files on disk - a left-over change would block the next write as `queue-uncommitted`, and the change is cheap to apply again.
 - R191: the locked-tests guard hook is not extended to the `Feature Queue` - the shape check and `queue-uncommitted` catch a hand edit, and the session keeps this work additive.

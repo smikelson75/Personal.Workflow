@@ -59,6 +59,17 @@
     {
       "file": "core/skills/queue/scripts/queue-change-core.mjs",
       "mutator": "ConditionalExpression",
+      "source": "  const counts = held.filter((entry) => entry !== undefined && entry !== null).map((entry) => entry.again ?? 0);",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "no input within the contract differs: featureAgain passes find() results, and reliefAgain could pass null only with an undefined name, which parseChanges refuses",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-change-core.mjs",
+      "mutator": "ConditionalExpression",
       "source": "  if (position !== undefined) {",
       "diff": "true",
       "occurrences": [
@@ -81,6 +92,28 @@
     {
       "file": "core/skills/queue/scripts/queue-core.mjs",
       "mutator": "ArrayDeclaration",
+      "source": "  const rows = [];",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "the extra string row has \"r\" at index 2; completedPhases and isGreen test index 2 only for completed, in progress or gating, so no plan text changes a result",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  const wanted = active ? [held.relief.product] : feature?.products ?? [];",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "wanted is only compared with branch Product slugs, and the mutant string is not a slug",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-core.mjs",
+      "mutator": "ArrayDeclaration",
       "source": "export function featureStatus({ features, sessions, owned = [], landed = [], specs, plans }) {",
       "diff": "[\"Stryker was here\"]",
       "occurrences": [
@@ -92,23 +125,45 @@
     {
       "file": "core/skills/queue/scripts/queue-core.mjs",
       "mutator": "ArrayDeclaration",
-      "source": "export function renderStatus({ branch, open, parked, live = null, allDone = false, warning = [], next = null, blocked = null, mismatch = [] }) {",
+      "source": "export function reliefState({ heldAt, branch, mainLine = [], cuts = [] }) {",
       "diff": "[\"Stryker was here\"]",
       "occurrences": [
         1
       ],
-      "reason": "a default warning of length 1 does not pass the > 1 check",
+      "reason": "the string element has cut undefined, whose index -1 is never greater than held",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "export function reliefStatus({ relief, sessions = {}, owned = [], landed = [], spec = null, plan }) {",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "landed is only tested with includes(product), and product is a validated slug",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "export function renderStatus({ branch, open, parked, live = null, relief = null, allDone = false, warning = [], next = null, blocked = null, mismatch = [] }) {",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "warning is read only by the length > 1 test and the join inside it, so a default of length 1 prints nothing",
       "approvedBy": "developer"
     },
     {
       "file": "core/skills/queue/scripts/queue-core.mjs",
       "mutator": "ConditionalExpression",
-      "source": "      if (cells.length >= 3 && /^P\\d+$/.test(cells[0]) && (cells[2] === 'in progress' || cells[2] === 'gating')) return false;",
+      "source": "      if (cells.length >= 3 && /^P\\d+$/.test(cells[0])) rows.push(cells);",
       "diff": "true",
       "occurrences": [
         1
       ],
-      "reason": "a shorter row gives an undefined cell that never matches a phase or a status",
+      "reason": "the mutant is cells.length >= 3 -> true; a row with fewer than 3 cells has no cells[2], so no caller matches it",
       "approvedBy": "developer"
     },
     {
@@ -246,12 +301,34 @@
     {
       "file": "core/skills/queue/scripts/queue-history-core.mjs",
       "mutator": "ArrayDeclaration",
+      "source": "  const completedOf = (slug) => completed.get(slug) ?? [];",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "completed entries are never deleted, so if the default applies at the done check it also applied in hold and the baseline filters it out",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-history-core.mjs",
+      "mutator": "ArrayDeclaration",
       "source": "  const entries = [];",
       "diff": "[\"Stryker was here\"]",
       "occurrences": [
         1
       ],
       "reason": "the string entry has no done value, so the candidates filter drops it",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-history-core.mjs",
+      "mutator": "BooleanLiteral",
+      "source": "      shared: true,",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "shared is read only when heldAt is not null, and hold sets both at the same time",
       "approvedBy": "developer"
     },
     {
@@ -274,6 +351,17 @@
         1
       ],
       "reason": "nextOf(undefined) is null and goodNext(null) is false, so the loop continues either way",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-history-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "      if (slug !== undefined) completed.set(slug, completedPhases(state.get(path) ?? null));",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "the mutant only adds an undefined key to completed; lookups use a validated slug",
       "approvedBy": "developer"
     },
     {
@@ -384,17 +472,6 @@
         1
       ],
       "reason": "unique names never compare equal, and V8 sort acts only on a result below 0",
-      "approvedBy": "developer"
-    },
-    {
-      "file": "core/skills/queue/scripts/queue-history-core.mjs",
-      "mutator": "MethodExpression",
-      "source": "    const kept = new Map(inFile.filter((e) => names.has(e.name)).map((e) => [e.name, e]));",
-      "diff": "inFile",
-      "occurrences": [
-        1
-      ],
-      "reason": "only names in the new feature list are read from kept, and feature names are unique",
       "approvedBy": "developer"
     },
     {

@@ -4,8 +4,9 @@ const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const SOURCE = /^\.workflow\/(?:incubations\/[a-z0-9]+(?:-[a-z0-9]+)*|sessions\/[^/]+)\.md$/;
 const CONTROL = /[\u0000-\u001F\u007F-\u009F\u2028\u2029]/;
 const ROOT_KEYS = ['features', 'relief'];
-const FEATURE_KEYS = ['name', 'products', 'source', 'focus'];
-const RELIEF_KEYS = ['name', 'product', 'route', 'focus', 'phases'];
+const FEATURE_KEYS = ['name', 'products', 'source', 'focus', 'again'];
+const RELIEF_REQUIRED = ['name', 'product', 'route', 'focus', 'phases'];
+const RELIEF_KEYS = [...RELIEF_REQUIRED, 'again'];
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const fail = (detail) => ({ ok: false, detail });
@@ -44,7 +45,7 @@ function missingKey(root) {
     const miss = need(f.path, f.value, ['name', 'products']);
     if (miss) return miss;
   }
-  return relief ? need(relief.path, relief.value, RELIEF_KEYS) : null;
+  return relief ? need(relief.path, relief.value, RELIEF_REQUIRED) : null;
 }
 
 function nameFault(path, value) {
@@ -53,6 +54,12 @@ function nameFault(path, value) {
 
 function focusOk(text) {
   return typeof text === 'string' && /\S/.test(text) && !CONTROL.test(text);
+}
+
+// `again` counts how often the name was used again; it is optional.
+function againFault(path, value) {
+  return !('again' in value) || (Number.isInteger(value.again) && value.again >= 1)
+    ? null : `${path}.again is not an integer of 1 or more`;
 }
 
 function featureFault(path, value) {
@@ -74,7 +81,7 @@ function featureFault(path, value) {
     return `${path}.source is not a path to an Incubation or a Session`;
   }
   if ('focus' in value && !focusOk(value.focus)) return `${path}.focus is not one non-empty line`;
-  return null;
+  return againFault(path, value);
 }
 
 function reliefFault(value) {
@@ -85,7 +92,7 @@ function reliefFault(value) {
   if (value.route !== 'defect' && value.route !== 'change') return 'relief.route is not defect or change';
   if (!focusOk(value.focus)) return 'relief.focus is not one non-empty line';
   if (!Number.isInteger(value.phases) || value.phases < 1) return 'relief.phases is not an integer of 1 or more';
-  return null;
+  return againFault('relief', value);
 }
 
 function valueFault(root) {
