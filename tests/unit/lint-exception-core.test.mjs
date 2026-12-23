@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import {
   cardSection,
   exceptionMisses,
+  newOnes,
   readExceptionPlan,
   settingsHits,
+  unplannedExceptions,
 } from '../../core/skills/pull-work/scripts/lint-exception-core.mjs';
 
 const field = (...bullets) =>
@@ -255,4 +257,28 @@ test('with no locked paths given, no file is locked, whatever its name', () => {
   assert.deepEqual(exceptionMisses({ files: [file], exceptions: [old], plan: NONE, before: [old] }), [
     `exception: ${file}:1 (no rule) - names no rule`,
   ]);
+});
+
+test('new ones are the covered exceptions the earlier ones do not account for, sorted by path, then line', () => {
+  const exceptions = [at(9, { file: 'b.src' }), at(4), at(2), at(1, { file: 'c.src' })];
+  const options = { files: ['a.src', 'b.src'], exceptions };
+  assert.deepEqual(newOnes(options), [exceptions[2], exceptions[1], exceptions[0]]);
+  assert.deepEqual(newOnes({ ...options, before: [at(2)] }), [exceptions[1], exceptions[0]]);
+  const before = [at(2, { file: 'A.src' })];
+  assert.deepEqual(newOnes({ ...options, before, ignoreCase: true }), [exceptions[1], exceptions[0]]);
+});
+
+test('unplanned exceptions are the new ones no add line names by path, rules, and scope', () => {
+  const planned = at(1, { rules: ['s', 'r'] });
+  const others = [at(2), at(3, { scope: 'function' }), at(4, { file: 'b.src', rules: ['r', 's'] })];
+  const options = { files: ['a.src', 'b.src'], exceptions: [planned, ...others] };
+  const plan = { adds: [add({ path: './a.src', rules: ['r', 's'] })], removes: [] };
+  assert.deepEqual(unplannedExceptions({ ...options, plan }), others);
+  assert.deepEqual(unplannedExceptions({ ...options, plan, before: others }), []);
+});
+
+test('an unplanned exception matches an add line in another case only when case is ignored', () => {
+  const options = { files: ['a.src'], exceptions: [at(1)], plan: { adds: [add({ path: 'A.src' })], removes: [] } };
+  assert.deepEqual(unplannedExceptions(options), [at(1)]);
+  assert.deepEqual(unplannedExceptions({ ...options, ignoreCase: true }), []);
 });

@@ -2,7 +2,7 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: P48 S01
+- Next: P48 S02
 - Tests locked: `e870131`
 - Oracle: `core/tools/workflow-core/tests`
 - Reconciled: `03417bb4b73f91c3ebdf081f6731e069658e9234`
@@ -174,7 +174,7 @@
 
 | # | Slice | Status |
 |---|-------|--------|
-| S01 | A script records on a Card what its lint check covered and which engineer stops lint caused | ready |
+| S01 | A script records on a Card what its lint check covered and which engineer stops lint caused | completed |
 | S02 | `Branch Landing` gets its lint count line and the unplanned exceptions from one script | ready |
 | S03 | A script lists the unplanned `Lint Exception`s of a `Review` round | ready |
 | S04 | The skills record lint facts on Cards and show the lint lines at `Branch Landing` | ready |
