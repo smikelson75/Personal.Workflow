@@ -45,7 +45,7 @@ Write cards in plain, literal sentences. No pronouns pointing at other cards and
 - **Restores** (`fix` and `test-fix` only): scenario IDs owned by other cards, plus the gate finding being addressed; or `review - <finding>` for a defect from Review that no black-box test can express. Each entry is `<ID>`, `<ID>` in a backticked path (a sibling `Product`'s test), or a backticked path (a failing test with no scenario ID, run whole).
 - **Acceptance tests** (`build`, `verify`, `test-fix`): repo-relative paths in backticks, with no aliases, written during phase review, including fixtures (a folder ends in `/`). Each card's tests live in files no other card uses. They are locked; implementers never edit them. The locked-test guard hook reads this line during Fixture Repair.
 - **Files:** `create <path>` / `edit <path>`, the complete list (or `none` for `verify` cards). When a mutation Language Add-on is installed, `build` cards that add or edit mutated production code include the matching unit-test file path(s) here.
-- **Patterns:** `<path>:<line> - <what to copy from it>`, at least one per new file
+- **Patterns:** `<path>:<line> - <what to copy from it>`, at least one per new file; name the function or text at that line, so the place is found when lines move
 - **Decisions:** pinned facts such as names, signatures, data shapes, and error categories, stated as facts and not as options
 - **Do not:** out-of-bounds files, behaviors, and dependencies; for engineer kinds this always includes the oracle paths
 - **Done when:** the output lines of `node .github/skills/pull-work/scripts/done-when.mjs own <slug> <PNN> <SNN>`, written after the Card's other fields, each line one command that exits 0. Each code span on this line is one command. Each command names test files one by one, never an Oracle folder or a glob. A `setup` Card names each suite its change affects by file path, written by hand. Target IDs, regexes, counts, and expected output stay plain text. A command holding a backtick is fenced with one backtick more than its longest backtick run, with one space inside each fence.
@@ -91,9 +91,10 @@ Every materialized command runs through `node .github/skills/pull-work/scripts/d
 
 The main session runs these with plain file and command checks, not reasoning:
 
-- every `edit` path and every `Patterns` path:line exists
+- every `edit` path and every `Patterns` path:line exists; a line past the end of a file that a commit `style(<slug>): format files for SNN` changed is no miss
 - every `create` path does not exist yet
 - oracle paths are unchanged since `Tests locked` (`standard` lane only)
+- with a Lint Config (`lint.workflow.json` at the Project Repo root), `node .github/skills/pull-work/scripts/focused-lint.mjs format <slug> <PNN> <SNN>` runs after the path checks and before the test part
 - the test part runs as `node .github/skills/pull-work/scripts/done-when.mjs before <slug> <PNN> <SNN>`, and its result is one of the four bullets below
 - `fails`: the expected number of tests runs and at least one fails: this card's own for `build`, the `Restores` IDs for `fix`
 - `passes`: every test passes, as for `verify` cards; a failure sets the slice `blocked` so Revise adds a `fix` card

@@ -1,23 +1,24 @@
 #!/usr/bin/env node
 // Command line of the focused lint check. Exit 0: pass; 1: misses; 2: usage error on stderr; 3: stop on stdout.
 // Usage: node focused-lint.mjs ready work-planner|pull-work <slug>   (run from the repository root)
-//        node focused-lint.mjs check|fix <slug> <PNN> <SNN>
+//        node focused-lint.mjs check|fix|format <slug> <PNN> <SNN>
 //        node focused-lint.mjs remind
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { globRegex } from './gate-core.mjs';
 import { missLines } from './lint-core.mjs';
+import { formatCard } from './lint-format.mjs';
 import { LINT_CONFIG_FILE, lintSetup, runLint, setupStop } from './lint-run.mjs';
 import { readStack } from './mutation-contract.mjs';
 import { parseCards } from './own-tests-core.mjs';
 
 const USAGE = [
   'usage: node focused-lint.mjs ready work-planner|pull-work <slug> | remind',
-  '       node focused-lint.mjs check|fix <slug> <PNN> <SNN>',
+  '       node focused-lint.mjs check|fix|format <slug> <PNN> <SNN>',
 ].join('\n');
 const REMINDER = `Reminder: no Lint Config at ${LINT_CONFIG_FILE} - the focused lint check is off; the node-esm code-style add-on turns it on.`;
 const COMMANDS = ['work-planner', 'pull-work'];
-const OPERATIONS = ['check', 'fix'];
+const OPERATIONS = ['check', 'fix', 'format'];
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 const PHASE = /^P\d{2,}$/;
 const CARD = /^S\d{2,}$/;
@@ -102,6 +103,12 @@ function lintPaths(root, entries) {
   return [...paths.values()];
 }
 
+function format(root, slug, card) {
+  const command = card.kind === 'setup' ? 'work-planner' : 'pull-work';
+  const { code, lines } = formatCard(root, { slug, id: card.id, files: card.files, command });
+  return print(code, lines);
+}
+
 function focused(operation, args) {
   const [slug, phase, id] = args;
   if (args.length !== 3 || !SLUG.test(slug) || !PHASE.test(phase) || !CARD.test(id)) return usage();
@@ -112,6 +119,7 @@ function focused(operation, args) {
   const file = `.workflow/plans/${slug}/phase-${phase.slice(1)}.md`;
   const card = parseCards(readText(file)).find((other) => other.id === id);
   if (card === undefined) return print(3, [`focused-lint: no Card ${id} in ${file}`]);
+  if (operation === 'format') return format(root, slug, card);
 
   const paths = lintPaths(root, card.files);
   // Without a path no lint script starts, so only the setup itself can stop.

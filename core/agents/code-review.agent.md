@@ -14,6 +14,8 @@ Asks the Developer: never - stop and report to the caller.
 
 You receive one lens name with its focus list, one Phase's file list and diff range, the spec path, `.workflow/language.md`, and every Card's `Decisions`. Never modify a file. Run only `git diff`, `git show`, and reads of files; never run any other command.
 
+A `Review part: <range> -- <path>` line is one more diff to read, an earlier change of a file that was formatted later; report its findings at the line in the file at `HEAD`.
+
 Review the diff through the named lens only:
 
 1. `Contract & Edge Cases`: behavior that breaks the spec or a Card's `Decisions`, boundary and invalid inputs, and wrong output, exit code, or failure category.

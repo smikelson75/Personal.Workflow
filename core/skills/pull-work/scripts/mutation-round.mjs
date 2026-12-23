@@ -33,6 +33,7 @@ import {
   waiversLine,
 } from './mutation-result-core.mjs';
 import { setupStop } from './lint-run.mjs';
+import { formatCard } from './lint-format.mjs';
 
 const MAX_ROUNDS = 3;
 const USAGE = 'usage: node mutation-round.mjs <open|check|fail|verdict|cap> <slug> <PNN> [options]';
@@ -127,6 +128,16 @@ function stoppedByLint(ctx) {
   revertRounds(ctx);
   process.stdout.write(`${lines.join('\n')}\n`);
   return true;
+}
+
+// Commits the formatting of a new fix Card's suites. Returns the lines to print before its `Dispatch:`, or null when
+// it stopped: the rounds are then reverted and the stop lines printed. A skipped formatting prints nothing.
+function formatRound(ctx, id, files) {
+  const { code, lines } = formatCard(process.cwd(), { slug: ctx.slug, id, files, command: 'pull-work' });
+  if (code === 0) return lines.filter((line) => line.startsWith('Formatted: '));
+  revertRounds(ctx);
+  process.stdout.write(`${lines.join('\n')}\n`);
+  return null;
 }
 
 function roundBase() {
@@ -230,7 +241,10 @@ function open(slug, phase, number) {
   const round = mine.length + 1;
   const ids = cardIds(phaseText, /^## S(\d+)\b/).map(Number);
   const id = `S${String(Math.max(0, ...ids) + 1).padStart(2, '0')}`;
-  if (stoppedByLint({ slug, file, planFile, mine })) return 1;
+  const ctx = { slug, file, planFile, mine };
+  if (stoppedByLint(ctx)) return 1;
+  const formatted = formatRound(ctx, id, result.unitSuites);
+  if (formatted === null) return 1;
   const base = roundBase();
   const crit = Array.isArray(result.critique) ? result.critique : [];
 
@@ -252,7 +266,7 @@ function open(slug, phase, number) {
   writeFileSync(file, `${phaseText.replace(/\s+$/, '')}${eol}${eol}${card.join(eol)}${eol}`);
   addPlanRow(planFile, planText, phase, id, round);
 
-  process.stdout.write(`Dispatch: ${id}\n`);
+  process.stdout.write(`${[...formatted, `Dispatch: ${id}`].join('\n')}\n`);
   return 3;
 }
 
@@ -531,19 +545,23 @@ function failRound(
     return 5;
   }
   if (stoppedByLint(ctx)) return 1;
+  const nextId = `S${String(Math.max(0, ...cardIds(doc.lines.join('\n'), /^## S(\d+)\b/).map(Number)) + 1).padStart(2, '0')}`;
+  const unitSuites = ticks(doc.field(id, 'Files').line);
+  const formatted = formatRound(ctx, nextId, unitSuites);
+  if (formatted === null) return 1;
   doc.save();
   setRowCompleted(ctx.planFile, id);
 
   const next = {
     phase: ctx.phase,
     round: ctx.mine.length + 1,
-    id: `S${String(Math.max(0, ...cardIds(doc.lines.join('\n'), /^## S(\d+)\b/).map(Number)) + 1).padStart(2, '0')}`,
+    id: nextId,
     base: roundBase(),
     targetLines: targetLines(targets),
     noCoverage: [...noCoverage],
     waived,
     crit: critique,
-    unitSuites: ticks(doc.field(id, 'Files').line),
+    unitSuites,
     phaseText: doc.lines.join('\n'),
     oracle: ctx.oracles.join('`, `'),
     guardrails,
@@ -552,7 +570,7 @@ function failRound(
   const text = readFileSync(ctx.file, 'utf8');
   writeFileSync(ctx.file, `${text.replace(/\s+$/, '')}${doc.eol}${doc.eol}${card.join(doc.eol)}${doc.eol}`);
   addPlanRow(ctx.planFile, readFileSync(ctx.planFile, 'utf8'), ctx.phase, next.id, next.round);
-  process.stdout.write(`Dispatch: ${next.id}\n`);
+  process.stdout.write(`${[...formatted, `Dispatch: ${next.id}`].join('\n')}\n`);
   return 3;
 }
 

@@ -56,6 +56,39 @@
       "approvedBy": "developer"
     },
     {
+      "file": "core/skills/pull-work/scripts/review-scope-core.mjs",
+      "mutator": "Regex",
+      "source": "      const match = /^\\s*(?:create|edit)\\s+(.+)$/s.exec(part);",
+      "diff": "/^\\s*(?:create|edit)\\s(.+)$/s",
+      "occurrences": [
+        1
+      ],
+      "reason": "the same strings match; only leading whitespace is added to the capture, which trim() strips",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/review-scope-core.mjs",
+      "mutator": "Regex",
+      "source": "      const match = /^\\s*(?:create|edit)\\s+(.+)$/s.exec(part);",
+      "diff": "/^\\s*(?:create|edit)\\s+(.+)/s",
+      "occurrences": [
+        1
+      ],
+      "reason": "with s and no m flag the greedy (.+) consumes to the end of the string, so dropping $ changes no match or capture",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/review-scope-core.mjs",
+      "mutator": "Regex",
+      "source": "      return match[1].split(',').map((item) => item.trim().split(/\\s+/)[0]).filter(Boolean);",
+      "diff": "/\\s/",
+      "occurrences": [
+        1
+      ],
+      "reason": "on a trimmed item element [0] is the prefix before the first whitespace under both \\s and \\s+",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
       "file": "core/skills/pull-work/scripts/suite-line-core.mjs",
       "mutator": "BooleanLiteral",
       "source": "function joined(list, index, node, { skipPaths = false } = {}) {",

@@ -1,4 +1,4 @@
-// Pure reading of a plan's Oracle paths and a Phase file's Cards, for review-scope.mjs.
+// Pure reading of a plan's Oracle paths and a Phase file's Cards, and the rules of the comparison base, for review-scope.mjs.
 import { codeSpans } from './gate-core.mjs';
 
 const CODE_KIND = /^- \*\*Kind:\*\*\s*`?(build|fix|setup)\b/;
@@ -48,4 +48,71 @@ export function codePhase(phaseText, oracle) {
         .flatMap(writtenPaths)
         .some((path) => !excluded(path, oracle));
     });
+}
+
+// File content is a Buffer, or null for a path that is absent.
+export function sameContent(a, b) {
+  if (a === null || b === null) return a === b;
+  return a.equals(b);
+}
+
+// What one formatting commit does to a file of the comparison base:
+// 'take' the file after the commit, 'keep' the current file, or 'merge' the three.
+export function formatCase(current, before, after) {
+  if (sameContent(current, before)) return 'take';
+  if (sameContent(current, after)) return 'keep';
+  return 'merge';
+}
+
+// Whether a `git merge-file` result of current, before, and after becomes the comparison base. A clean merge
+// (status 0) can still drop a line that the branch added and the formatting commit moved, so it is taken only when
+// the branch made no change of its own before that commit: `start` equals `before`.
+export function trustsMerge(status, start, before) {
+  return status === 0 && sameContent(start, before);
+}
+
+// The marker length given to `git merge-file`, long enough that no source line is read as a marker.
+export const MARKER_SIZE = 64;
+
+const marker = (char) => new RegExp(`^[${char}]{${MARKER_SIZE}}(?: [^\n]*)?\r?\n?$`);
+const OPEN = marker('<');
+const BASE = marker('|');
+const SPLIT = marker('=');
+const CLOSE = marker('>');
+
+// The overlap rule, for `merged` as printed by `git merge-file -p --diff3` of current, start, and after.
+// In a conflict region with the same number of lines on all sides, a line is `after`'s when current equals start;
+// every other line and region keeps current, so a change of the branch is never hidden.
+export function settleOverlap(merged, current, after) {
+  const out = [];
+  let region = null;
+  let side = null;
+  // The file that gave the last line, when that line came from a conflict region.
+  let tail = null;
+  // latin1 keeps every byte.
+  for (const line of merged.toString('latin1').split(/(?<=\n)/)) {
+    if (region === null) {
+      if (OPEN.test(line)) {
+        region = { current: [], start: [], after: [] };
+        side = 'current';
+      } else {
+        out.push(line);
+        tail = null;
+      }
+    } else if (side === 'current' && BASE.test(line)) side = 'start';
+    else if (side === 'start' && SPLIT.test(line)) side = 'after';
+    else if (side === 'after' && CLOSE.test(line)) {
+      const even = region.current.length === region.start.length && region.current.length === region.after.length;
+      region.current.forEach((own, i) => {
+        const takeAfter = even && own === region.start[i];
+        out.push(takeAfter ? region.after[i] : own);
+        tail = takeAfter ? after : current;
+      });
+      region = null;
+    } else region[side].push(line);
+  }
+  let text = out.join('');
+  // git ends the last line of a side before a marker; take that line end off again.
+  if (tail !== null && tail.at(-1) !== 0x0a) text = text.replace(/\r?\n$/, '');
+  return Buffer.from(text, 'latin1');
 }

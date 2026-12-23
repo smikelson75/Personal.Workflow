@@ -120,6 +120,7 @@ Preflight's `mode` picks the mode. After each mode, re-read `Next` and continue 
 
 ### Setup Build (`Next` names a setup Card)
 
+- Formatting: before each setup Card's Dispatch and before its second dispatch, run `node .github/skills/pull-work/scripts/focused-lint.mjs format <slug> <PNN> <SNN>`; exit 0 continues; exit 1 and exit 3 print their lines, and `plan.md` and the phase file go back to `HEAD`, also when the Card was tightened, so `git status --porcelain` is empty; the run stops, the Card is not dispatched, `Next` stays unchanged, and no question is asked.
 - Dispatch: send each setup Card named in `Next`, in Card order, one at a time, verbatim with its materialized `Done when` command, run as `node .github/skills/pull-work/scripts/done-when.mjs tap --card <slug> <PNN> <SNN> --exclude "<IDs>"` (`<IDs>` joined by `|`; leave out `--exclude "<IDs>"` when nothing is excluded), to `senior-engineer`; never edit a setup Card's `Files` yourself.
 - Pass: the `Done when` command exits 0 and `node .github/skills/pull-work/scripts/card-check.mjs <slug> <SNN>` exits 0; set the Card `completed`, recompute `Next`, and commit `build(<slug>): <slice name>` (Commits).
 - Stop: `senior-engineer` reports it cannot finish, `Done when` fails, or `card-check.mjs` exits 1; run `node .github/skills/pull-work/scripts/card-check.mjs <slug> <SNN> --revert`.
@@ -229,6 +230,7 @@ Commit at every transition, without asking: an approval or a completed mode is t
 | Phase Review approved | the reviewed cards' `Acceptance tests` (without `plan.md`) | `test(<slug>): lock PNN acceptance tests` |
 | then | none; `plan.md` records that commit as `Tests locked` | `docs(<slug>): start PNN` |
 | Phase Review approved (small lane) | the reviewed cards' `Acceptance tests`; there is no lock | `test(<slug>): add PNN acceptance tests` |
+| existing files formatted before a Dispatch (made by focused-lint.mjs) | the formatted files only, with no .workflow/ file | `style(<slug>): format files for SNN` |
 | setup Card built | the card's `Files` | `build(<slug>): <slice name>` |
 | setup Card blocked | none | `docs(<slug>): block SNN` |
 | Reconcile | none | `docs(<slug>): reconcile spec` |

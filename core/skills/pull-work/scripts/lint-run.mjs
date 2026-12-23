@@ -71,13 +71,18 @@ export function runLint(root, operation, paths) {
   return { result: mergeLintResults(results), addon };
 }
 
-// Returns null when the lint setup is usable or absent, else the two stop lines.
-export function setupStop(root, command, slug) {
-  const outcome = runLint(root, 'check', []);
-  if (outcome === null || outcome.stopped === undefined) return null;
+// The two lines of a stopped outcome: the cause, then what to do next.
+export function stopLines(outcome, command, slug) {
   const next =
     outcome.addon === null
       ? `Correct or delete ${LINT_CONFIG_FILE}, then rerun /${command} ${slug}.`
       : `Continue: run /${outcome.addon} in a fresh Conversation.`;
   return [`Lint stopped: ${outcome.stopped}`, next];
+}
+
+// Returns null when the lint setup is usable or absent, else the two stop lines.
+export function setupStop(root, command, slug) {
+  const outcome = runLint(root, 'check', []);
+  if (outcome === null || outcome.stopped === undefined) return null;
+  return stopLines(outcome, command, slug);
 }

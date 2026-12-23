@@ -1,4 +1,6 @@
-// Pure rules of the lint setup: the Lint Config, the add-on's stack line, the lint script contract, and miss lines.
+// Pure rules of the lint setup: the Lint Config, the add-on's stack line, the lint script contract, miss lines, and
+// the formatting commit's subject and paths.
+import { foldPath, globRegex } from './gate-core.mjs';
 
 const ADDON_NAME = /^[a-z0-9][a-z0-9-]*$/;
 const KNOWN_KEYS = ['addon', 'args'];
@@ -6,6 +8,8 @@ const LINT_STACK_LINE = /^- \*\*Lint stack:\*\*\s*(\S.*)$/s;
 const SCOPES = ['line', 'function', 'file'];
 // Windows allows 32,767 characters for a command line; the rest is margin.
 const MAX_COMMAND_LINE = 32000;
+const FORMAT_SUBJECT = /^style\([a-z0-9][a-z0-9-]*\): format files for S\d{2,}$/;
+const GLOB = /[*?]/;
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isString = (v) => typeof v === 'string';
@@ -140,4 +144,18 @@ export function missLines({ files, errors, unformatted }) {
     .sort(order)
     .map((file) => `format: ${file}`);
   return [...lint, ...format];
+}
+
+export const formatSubject = (slug, id) => `style(${slug}): format files for ${id}`;
+
+export const isFormatSubject = (subject) => FORMAT_SUBJECT.test(subject);
+
+// True when a `Files` entry names `path`: the same path, a folder above it, or a glob that matches it.
+export function matchesEntry(path, entries, ignoreCase) {
+  const target = foldPath(path, ignoreCase);
+  return entries.some((entry) => {
+    const bare = foldPath(entry.replace(/^\.\//, '').replace(/\/+$/, ''), ignoreCase);
+    if (target === bare || target.startsWith(`${bare}/`)) return true;
+    return GLOB.test(bare) && globRegex(bare).test(target);
+  });
 }

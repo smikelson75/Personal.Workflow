@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  formatSubject,
+  isFormatSubject,
   lintStackOf,
+  matchesEntry,
   mergeLintResults,
   missLines,
   readConfigText,
@@ -233,4 +236,58 @@ test('merged results join each list in call order, with a null cause', () => {
     cause: null,
   });
   assert.deepEqual(mergeLintResults([CLEAN]), CLEAN);
+});
+
+test('the formatting subject names the slug and the Card, and is recognized', () => {
+  assert.equal(formatSubject('calc-2', 'S07'), 'style(calc-2): format files for S07');
+  assert.ok(isFormatSubject(formatSubject('calc-2', 'S07')));
+  assert.ok(isFormatSubject('style(a): format files for S100'));
+});
+
+test('a formatting subject must match as a whole', () => {
+  const cases = [
+    'style(calc): format files for S2',
+    'style(Calc): format files for S02',
+    'style(-calc): format files for S02',
+    'style: format files for S02',
+    ' style(calc): format files for S02',
+    'style(calc): format files for S02 again',
+    'style(calc): format files for S02\n',
+    'Revert "style(calc): format files for S02"',
+  ];
+  for (const subject of cases) assert.equal(isFormatSubject(subject), false, JSON.stringify(subject));
+});
+
+test('an entry matches the same path or every path under it as a folder', () => {
+  for (const entry of ['src/a.x', './src/a.x', 'src', 'src/', './src//']) {
+    assert.ok(matchesEntry('src/a.x', [entry], false), entry);
+  }
+  for (const entry of ['src/a', 'sr', 'a.x', 'src/a.x/b']) {
+    assert.equal(matchesEntry('src/a.x', [entry], false), false, entry);
+  }
+  assert.ok(matchesEntry('src/a.x', ['docs', 'src'], false));
+  assert.equal(matchesEntry('src/a.x', [], false), false);
+});
+
+test('an entry with a wildcard matches as a glob', () => {
+  assert.ok(matchesEntry('src/a.x', ['src/*.x'], false));
+  assert.ok(matchesEntry('src/a.x', ['./src/?.x'], false));
+  assert.ok(matchesEntry('src/b/a.x', ['**/*.x'], false));
+  assert.equal(matchesEntry('src/b/a.x', ['src/*.x'], false), false);
+});
+
+test('letter case is ignored only when asked', () => {
+  for (const entry of ['Src/A.x', 'SRC', 'Src/*.X']) {
+    assert.ok(matchesEntry('src/a.x', [entry], true), entry);
+    assert.equal(matchesEntry('src/a.x', [entry], false), false, entry);
+  }
+});
+
+test('an entry of wildcards only is still a glob', () => {
+  assert.ok(matchesEntry('a.x', ['*'], false));
+  assert.ok(matchesEntry('src/a.x', ['**'], false));
+});
+
+test('only a leading ./ is taken off an entry, not a dot that ends a folder name', () => {
+  assert.ok(matchesEntry('src./a.x', ['src./a.x'], false));
 });

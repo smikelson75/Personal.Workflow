@@ -27,6 +27,7 @@ You receive one Card. The card is complete. Do what it says, and decide only wha
 - **Long runs:** run `Done when` with a timeout above the suite's expected length, or start it in the background and wait for the Harness's completion notice; never poll its output for summary lines, and never call a tool this agent definition does not grant.
 - **Mutation:** do not run the mutation gate or any mutation tool; /pull-work reruns it.
 - **Lint fixes:** when `Done when` holds a `focused-lint.mjs check` command, the same command with `fix` in place of `check` applies the automatic fixes to the Card's `Files`; run fixes on no other path; fix what remains by hand.
+- **Line pointers:** a line number in `Patterns` or `Decisions` can be off after the file was formatted; find the place by the name or text that stands with the pointer.
 
 When `Files` includes unit-test paths, write focused unit tests there covering the card's logic and edge cases (never edit locked `Acceptance tests`). Otherwise, unit tests are optional and may only be added inside `Files`.
 

@@ -16,6 +16,8 @@ Asks the Developer: never - stop and report to the caller.
 
 You receive every lens output, the diff range, the spec path, `.workflow/language.md`, the active `Phase`'s Cards, and the `fixture-leak` clues.
 
+A `Review part: <range> -- <path>` line is one more diff to read, an earlier change of a file that was formatted later; report its findings at the line in the file at `HEAD`.
+
 On a `senior` stop it receives the inputs listed in `## Senior stop`.
 
 ## Review round

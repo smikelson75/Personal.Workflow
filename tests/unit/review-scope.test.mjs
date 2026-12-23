@@ -1,6 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { codePhase, excluded, oraclePaths } from '../../core/skills/pull-work/scripts/review-scope-core.mjs';
+import {
+  MARKER_SIZE,
+  codePhase,
+  excluded,
+  formatCase,
+  oraclePaths,
+  sameContent,
+  settleOverlap,
+  trustsMerge,
+} from '../../core/skills/pull-work/scripts/review-scope-core.mjs';
 
 const ORACLE = ['spec/locked'];
 
@@ -161,4 +170,80 @@ test('an excluded path holding a line separator is not cut short into a product 
   for (const path of ['spec/locked/a\u2028b.mjs', '.workflow/a\u2028b.md']) {
     assert.equal(build(`edit \`${path}\``), false, JSON.stringify(path));
   }
+});
+
+const buf = (text) => Buffer.from(text);
+
+test('sameContent compares bytes, and absent only equals absent', () => {
+  assert.equal(sameContent(null, null), true);
+  assert.equal(sameContent(null, buf('')), false);
+  assert.equal(sameContent(buf(''), null), false);
+  assert.equal(sameContent(buf('a'), buf('a')), true);
+  assert.equal(sameContent(buf('a'), buf('a ')), false);
+});
+
+test('formatCase takes after for before, keeps after, and merges anything else', () => {
+  assert.equal(formatCase(buf('b'), buf('b'), buf('a')), 'take');
+  assert.equal(formatCase(buf('a'), buf('b'), buf('a')), 'keep');
+  assert.equal(formatCase(buf('c'), buf('b'), buf('a')), 'merge');
+  assert.equal(formatCase(null, buf('b'), buf('a')), 'merge');
+});
+
+test('trustsMerge takes a clean merge only when the branch made no change before the formatting commit', () => {
+  assert.equal(trustsMerge(0, buf('b'), buf('b')), true);
+  assert.equal(trustsMerge(0, null, null), true);
+  assert.equal(trustsMerge(0, buf('s'), buf('b')), false);
+  assert.equal(trustsMerge(0, null, buf('b')), false);
+  assert.equal(trustsMerge(1, buf('b'), buf('b')), false);
+  assert.equal(trustsMerge(255, buf('b'), buf('b')), false);
+});
+
+// The output of `git merge-file -p --diff3` for one conflict region between two common lines.
+const conflict = (current, start, after, { head = 'top\n', tail = 'end\n' } = {}) => {
+  const mark = (char, label) => `${char.repeat(MARKER_SIZE)}${label}\n`;
+  return buf(
+    [head, mark('<', ' current'), ...current, mark('|', ' base'), ...start, mark('=', ''), ...after, mark('>', ' other'), tail].join(''),
+  );
+};
+
+const settle = (merged, current = 'x\n', after = 'x\n') => settleOverlap(merged, buf(current), buf(after)).toString();
+
+test('settleOverlap settles each line of an even region alone', () => {
+  const merged = conflict(['a  \n', 'main  \n'], ['a  \n', 'b  \n'], ['a\n', 'b\n']);
+  assert.equal(settle(merged), 'top\na\nmain  \nend\n');
+});
+
+test('settleOverlap keeps current in a region whose sides differ in line count', () => {
+  assert.equal(settle(conflict(['a  \n', 'new\n'], ['a  \n'], ['a\n'])), 'top\na  \nnew\nend\n');
+  assert.equal(settle(conflict(['a  \n'], ['a  \n'], ['a\n', 'a2\n'])), 'top\na  \nend\n');
+  assert.equal(settle(conflict([], ['a  \n'], ['a\n'])), 'top\nend\n');
+});
+
+test('settleOverlap reads CRLF markers and keeps lines that only look like short markers', () => {
+  const crlf = buf(conflict(['a  \n'], ['a  \n'], ['a\n']).toString().replace(/\n/g, '\r\n'));
+  assert.equal(settle(crlf), 'top\r\na\r\nend\r\n');
+  assert.equal(settle(buf('<<<<<<< x\n=======\n')), '<<<<<<< x\n=======\n');
+});
+
+test('settleOverlap adds no line end to a last line that had none', () => {
+  const merged = conflict(['a  \n'], ['a  \n'], ['a\n'], { tail: '' });
+  assert.equal(settle(merged, 'top\na  ', 'top\na'), 'top\na');
+  assert.equal(settle(merged, 'top\na  \n', 'top\na\n'), 'top\na\n');
+});
+
+test('settleOverlap keeps bytes that are not UTF-8', () => {
+  const merged = Buffer.from([0xff, 0xfe, 0x0a]);
+  assert.deepEqual(settleOverlap(merged, merged, merged), merged);
+});
+
+test('settleOverlap reads a marker-like line that is out of turn as content of its side', () => {
+  const like = (char) => `${char.repeat(MARKER_SIZE)}\n`;
+  assert.equal(settle(conflict(['a\n'], ['a\n'], [like('|')])), `top\n${like('|')}end\n`);
+  for (const char of ['=', '>']) {
+    assert.equal(settle(conflict([like(char)], ['a\n'], ['b\n'])), `top\n${like(char)}end\n`, char);
+  }
+});
+
+test('settleOverlap keeps current when only the start side has another line count', () => {
+  assert.equal(settle(conflict(['a  \n'], ['a  \n', 'gone\n'], ['a\n'])), 'top\na  \nend\n');
 });
