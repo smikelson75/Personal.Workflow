@@ -44,7 +44,7 @@ On a `senior` stop it receives the inputs listed in `## Senior stop`.
 
 - Input: the Card, every stop report so far, the check output, the kept diff, the spec path, and `.workflow/language.md`.
 - Return exactly one outcome.
-- `retry`: contract-preserving guidance that may add `Files add:` paths and `Decisions add:` facts the spec and Glossary already fix.
+- `retry`: contract-preserving guidance that may add `Files add:` paths and `Decisions add:` facts the spec and Glossary already fix. A missed old lint error goes into `Decisions add:` with its path, line, and rule.
 - `fixture repair`: the stop comes from a locked acceptance test or harness fault that needs zero assert line change (fixture setup or harness environment only: environment variables, spawn options, temp folders, working folder).
 - `stop`: one trigger, only `spec-gap`, `weakened-assertion`, or `adr-candidate`.
 - Never add an `Oracle` path or a `.workflow/` path in `Files add:`, never return a `build` Card, and never return two outcomes.

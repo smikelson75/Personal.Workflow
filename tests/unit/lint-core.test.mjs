@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  addedErrors,
   formatSubject,
   isFormatSubject,
   lintStackOf,
@@ -290,4 +291,47 @@ test('an entry of wildcards only is still a glob', () => {
 
 test('only a leading ./ is taken off an entry, not a dot that ends a folder name', () => {
   assert.ok(matchesEntry('src./a.x', ['src./a.x'], false));
+});
+
+const lintError = (line, message, over) => ({ file: 'a.src', line, rule: 'r', message, ...over });
+
+test('moved errors and reworded spacing add nothing, and fewer errors add nothing', () => {
+  const before = [lintError(1, 'x  y'), lintError(2, 'z')];
+  assert.deepEqual(addedErrors([lintError(8, 'x y'), lintError(9, 'z')], before), []);
+  assert.deepEqual(addedErrors([lintError(8, 'z')], before), []);
+});
+
+test('messages pair first, then the left-over errors pair from the top line down', () => {
+  const added = lintError(1, 'new');
+  assert.deepEqual(addedErrors([lintError(5, 'old'), added], [lintError(3, 'old')]), [added]);
+  const low = lintError(7, 'c');
+  assert.deepEqual(addedErrors([low, lintError(2, 'b')], [lintError(1, 'a')]), [low]);
+});
+
+test('errors pair only within one path and rule, with case folded on request', () => {
+  const current = [lintError(1, 'x', { file: './A.src' })];
+  assert.deepEqual(addedErrors(current, [lintError(1, 'x')]), current);
+  assert.deepEqual(addedErrors(current, [lintError(1, 'x')], true), []);
+  assert.deepEqual(addedErrors(current, [lintError(1, 'x', { file: 'A.src', rule: 's' })]), current);
+});
+
+test('only leading ./ segments, however many and however many slashes, are not part of an error path', () => {
+  const plain = [lintError(1, 'x')];
+  for (const file of ['././a.src', './/a.src']) {
+    assert.deepEqual(addedErrors([lintError(1, 'x', { file })], plain), [], file);
+  }
+  const dotted = [lintError(1, 'x', { file: 'd./a.src' })];
+  assert.deepEqual(addedErrors(dotted, [lintError(1, 'x', { file: 'da.src' })]), dotted);
+});
+
+test('a run of white space in a message pairs as one space, not as none or as written', () => {
+  const added = lintError(1, 'new');
+  assert.deepEqual(addedErrors([added, lintError(5, 'x y')], [lintError(3, 'x  y')]), [added]);
+  const spaced = lintError(1, 'a b');
+  assert.deepEqual(addedErrors([spaced, lintError(2, 'ab')], [lintError(1, 'ab')]), [spaced]);
+});
+
+test('each earlier error with no message match takes one current error', () => {
+  const current = [lintError(1, 'a'), lintError(2, 'b'), lintError(3, 'c')];
+  assert.deepEqual(addedErrors(current, [lintError(1, 'old')]), current.slice(1));
 });

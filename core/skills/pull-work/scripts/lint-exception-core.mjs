@@ -102,8 +102,8 @@ const isUnplanned = ({ isNew, planned }) => isNew && planned.length === 0;
 
 // In the order the miss lines of one exception are printed.
 const BROKEN = [
-  ['names no rule', ({ rules }) => rules.length === 0],
-  ['gives no reason', ({ reason }) => (reason ?? '').trim() === ''],
+  ['names no rule', ({ rules }, { judged }) => judged && rules.length === 0],
+  ['gives no reason', ({ reason }, { judged }) => judged && (reason ?? '').trim() === ''],
   ['still there after its remove line', (exception, { plan, samePath }) => isRemoved(exception, plan, samePath)],
   [
     'unplanned, only senior-engineer may add one',
@@ -119,20 +119,25 @@ const BROKEN = [
 
 const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
-// The `exception:` lines of the exceptions in `files`. `before` holds the exceptions at HEAD; with `ignoreCase`,
-// paths that differ only in case are one path.
-export function exceptionMisses({ files, exceptions, plan, before = [], engineer = null, ignoreCase = false }) {
+// The `exception:` lines of the exceptions in `files`. `before` holds the exceptions at HEAD, or at the lock for the
+// `locked` paths, where an old exception needs no rule and no reason; with `ignoreCase`, paths that differ only in case
+// are one path.
+export function exceptionMisses(options) {
+  const { files, exceptions, plan, before = [], engineer = null, ignoreCase = false, locked = [] } = options;
   const pathKey = (path) => foldPath(bare(path), ignoreCase);
   const samePath = (a, b) => pathKey(a) === pathKey(b);
   const covered = exceptions
     .filter((exception) => files.includes(exception.file))
     .sort((a, b) => order(a.file, b.file) || a.line - b.line);
   const added = newExceptions(covered, before, pathKey);
+  const lockedKeys = new Set(locked.map(pathKey));
   return covered.flatMap((exception) => {
     const { file, line, rules } = exception;
     const named = rules.length > 0 ? rules.join(',') : '(no rule)';
     const planned = addLines(exception, plan, samePath);
-    const context = { plan, samePath, planned, engineer, isNew: added.has(exception) };
+    const isNew = added.has(exception);
+    const judged = isNew || !lockedKeys.has(pathKey(file));
+    const context = { plan, samePath, planned, engineer, isNew, judged };
     return BROKEN.filter(([, broken]) => broken(exception, context)).map(
       ([text]) => `exception: ${file}:${line} ${named} - ${text}`,
     );

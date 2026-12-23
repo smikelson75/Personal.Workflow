@@ -236,3 +236,23 @@ test('the path decides the order of misses before the line does', () => {
   assert.deepEqual(misses([low, high]), expected);
   assert.deepEqual(misses([high, low]), expected);
 });
+
+test('in a locked file an old exception needs no rule and no reason, and a new one does', () => {
+  const old = exception({ rules: [], reason: null });
+  const run = (before) =>
+    exceptionMisses({ files: ['a.src'], exceptions: [old], plan: NONE, before, locked: ['./a.src'] });
+  assert.deepEqual(run([old]), []);
+  assert.deepEqual(run([]), [
+    'exception: a.src:1 (no rule) - names no rule',
+    'exception: a.src:1 (no rule) - gives no reason',
+    'exception: a.src:1 (no rule) - unplanned, only senior-engineer may add one',
+  ]);
+});
+
+test('with no locked paths given, no file is locked, whatever its name', () => {
+  const file = 'Stryker was here';
+  const old = exception({ file, rules: [] });
+  assert.deepEqual(exceptionMisses({ files: [file], exceptions: [old], plan: NONE, before: [old] }), [
+    `exception: ${file}:1 (no rule) - names no rule`,
+  ]);
+});

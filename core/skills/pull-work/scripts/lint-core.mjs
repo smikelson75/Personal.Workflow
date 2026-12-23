@@ -146,6 +146,30 @@ export function missLines({ files, errors, unformatted }) {
   return [...lint, ...format];
 }
 
+// The key of one path and rule, and the message of an error on one line.
+const errorGroup = ({ file, rule }, ignoreCase) =>
+  JSON.stringify([foldPath(file.replace(/^(?:\.\/+)+/, ''), ignoreCase), rule]);
+const oneSpace = ({ message }) => message.replace(/\s+/g, ' ');
+
+// The current errors of one path and rule that pair with none of `before`: first by message, then from the top down.
+function unpaired(errors, before) {
+  const left = [...errors].sort((a, b) => a.line - b.line);
+  let others = 0;
+  for (const error of before) {
+    const same = left.findIndex((current) => oneSpace(current) === oneSpace(error));
+    if (same === -1) others += 1;
+    else left.splice(same, 1);
+  }
+  return left.slice(others);
+}
+
+// The `errors` that `before` does not hold: per path and rule, as many as there are more now than before.
+export function addedErrors(errors, before, ignoreCase = false) {
+  const held = Map.groupBy(before, (error) => errorGroup(error, ignoreCase));
+  const groups = [...Map.groupBy(errors, (error) => errorGroup(error, ignoreCase))];
+  return groups.flatMap(([key, current]) => unpaired(current, held.get(key) ?? []));
+}
+
 export const formatSubject = (slug, id) => `style(${slug}): format files for ${id}`;
 
 export const isFormatSubject = (subject) => FORMAT_SUBJECT.test(subject);

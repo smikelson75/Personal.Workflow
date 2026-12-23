@@ -25,6 +25,11 @@ function parseCard(lines, id) {
     const found = SCENARIO.exec(lines[i]);
     if (found !== null) scenarios.push(found[1]);
   }
+  const lintFixes = [];
+  const fixes = lines.findIndex((line) => line.startsWith('- **Old lint fixes:**'));
+  for (let i = fixes + 1; fixes !== -1 && i < lines.length && !lines[i].startsWith('- **'); i += 1) {
+    if (lines[i].startsWith('  - ')) lintFixes.push(lines[i].slice('  - '.length));
+  }
   return {
     id,
     kind: field('Kind'),
@@ -35,19 +40,25 @@ function parseCard(lines, id) {
     restores: field('Restores'),
     tests: codeSpans(field('Acceptance tests')),
     files: codeSpans(field('Files')),
+    suites: codeSpans(field('Suites')),
     created: createdPaths(field('Files')),
+    deleted: deletedPaths(field('Files')),
+    lintFixes,
   };
 }
 
-// The paths of a `Files` text whose nearest verb before them is `create`.
-function createdPaths(text) {
+const createdPaths = (text) => pathsByVerb(text, 'create');
+const deletedPaths = (text) => pathsByVerb(text, 'delete');
+
+// The paths of a `Files` text whose nearest verb before them is `wanted`.
+function pathsByVerb(text, wanted) {
   let verb;
   return text.split(/(`[^`]*`)/).flatMap((piece, index) => {
     if (index % 2 === 0) {
       verb = piece.match(/\b(?:create|edit|delete)\b/g)?.at(-1) ?? verb;
       return [];
     }
-    return verb === 'create' ? [piece.slice(1, -1)] : [];
+    return verb === wanted ? [piece.slice(1, -1)] : [];
   });
 }
 
@@ -135,6 +146,9 @@ export function kindStop(card) {
 
 const isReviewFix = (card) => card.kind === 'fix' && card.restores.startsWith('review');
 
+// A `fix` Card that restores old lint errors: its `Suites` run whole, or its `Files` are checked by a diff.
+export const isCleanupFix = (card) => card.kind === 'fix' && card.restores.startsWith('cleanup');
+
 // The regression Cards a Card depends on.
 const regressions = (card, cards) =>
   cards.filter((other) => card.depends.includes(other.id) && other.scope === 'regression');
@@ -147,6 +161,7 @@ export function preDispatch(card, cards) {
     return { word: 'none', from: 'none' };
   }
   if (card.kind === 'setup' || isReviewFix(card)) return { word: 'runs', from: 'doneWhen' };
+  if (isCleanupFix(card)) return { word: 'passes', from: 'own' };
   return { word: card.kind === 'verify' ? 'passes' : 'fails', from: 'own' };
 }
 
@@ -185,6 +200,9 @@ export function dropCreated(commands, card) {
 export function ownTests(card, { cards, planCards, oracles }, { suites = true } = {}) {
   const stop = kindStop(card);
   if (stop !== null) return { stop };
+  if (isCleanupFix(card)) {
+    return card.suites.length > 0 ? { lines: [{ ids: [], paths: card.suites }] } : { diff: card.files };
+  }
   const found = collector();
   const review = isReviewFix(card);
   if (card.kind === 'build' || card.kind === 'verify') {

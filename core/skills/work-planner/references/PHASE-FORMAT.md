@@ -21,6 +21,7 @@ A card is the brief. The main session sends a `junior` or `senior` card's sectio
   - Locked tests: `none`, or each hit `[<ID>] <path> - <SNN>` or `[<ID>] <path> - owned by <slug>`, separated by `; `.
   - Sibling rules: `none`, `not applicable - <reason>`, or each hit `<path>:<line> - <SNN>`, separated by `; `.
   - Path case: `none`, `not applicable - <reason>`, or each hit `<SNN>`, separated by `; `.
+- **Old lint errors:** <n> in <m> files; in Cards: <SNN> (<k>)[, ...]; cleanup Cards: <SNN> (<path>, <k>)[, ...]. An empty list is `none`. With 0 errors the line is `- **Old lint errors:** none`, and it is written only with a Lint Config.
 - **Card Check:** <n> Cards checked (<SNN>[, ...]); <f> faults fixed (<SNN>[, ...]); <u> unresolved. Written by `/work-planner` before the Checkpoint; `(none)` replaces the list when 0 faults were fixed. Each Card that a contradiction names is held.
   - <SNN>: disputed - the field, the quoted line, and the reason.
   - <SNN>[, <SNN>...]: contradiction - <spec path>:<line> "<quote>" vs <spec path>:<line> "<quote>"
@@ -35,17 +36,19 @@ A card is the brief. The main session sends a `junior` or `senior` card's sectio
 
 Write cards in plain, literal sentences. No pronouns pointing at other cards and no "as discussed". Fields are mandatory unless marked optional.
 
-- **Kind:** `build` (adds scenarios), `verify` (adds scenarios for a quality threshold or cross-cutting check expected to pass on existing code; `Files: none`), `setup` (no scenarios), `fix` (restores failing scenarios), or `test-fix` (rewrites, strengthens, or repairs locked tests; never dispatched to an engineer agent)
+- **Kind:** `build` (adds scenarios), `verify` (adds scenarios for a quality threshold or cross-cutting check expected to pass on existing code; `Files: none`), `setup` (no scenarios), `fix` (restores failing scenarios, or fixes the old lint errors of one file as a cleanup Card), or `test-fix` (rewrites, strengthens, or repairs locked tests; never dispatched to an engineer agent)
 - **Scope** (`test-fix` only): `fixture` (only fixture setup or harness-environment changes (environment variables, spawn options, temp folders, working folder), every expectation stays the same; applied by Fixture Repair without the user) or `assertion` (what a test expects changes; approved by the user at phase review) or `regression` (adds new tagged cases and changes no existing line; applied by Fixture Repair without the user)
 - **Adds** (`Scope: regression` only): the new scenario IDs, comma-separated; each is added to the phase header's `traceability:` line.
 - **Goal:** one sentence describing the observable result
 - **Depends on:** card IDs, or `none`
 - **Tier:** `junior` (`junior-engineer` agent; the default) | `senior` (`senior-engineer` agent) | `main` (the `/pull-work` session, inline) - one-line reason; the former value `delegate` runs as `junior`
 - **Scenarios** (`build`, `verify` only): `R3-01: Given <concrete>, when <concrete>, then <concrete>`, one per line. This card owns them. The Given names only the fault; the rest of the fixture is implicitly valid under the whole spec.
-- **Restores** (`fix` and `test-fix` only): scenario IDs owned by other cards, plus the gate finding being addressed; or `review - <finding>` for a defect from Review that no black-box test can express. Each entry is `<ID>`, `<ID>` in a backticked path (a sibling `Product`'s test), or a backticked path (a failing test with no scenario ID, run whole).
+- **Restores:** (`fix` and `test-fix` only): scenario IDs owned by other cards, plus the gate finding being addressed; or `review - <finding>` for a defect from Review that no black-box test can express; or `cleanup - old lint errors in <path>` for a cleanup Card. Each entry is `<ID>`, `<ID>` in a backticked path (a sibling `Product`'s test), or a backticked path (a failing test with no scenario ID, run whole).
 - **Acceptance tests** (`build`, `verify`, `test-fix`): repo-relative paths in backticks, with no aliases, written during phase review, including fixtures (a folder ends in `/`). Each card's tests live in files no other card uses. They are locked; implementers never edit them. The locked-test guard hook reads this line during Fixture Repair.
 - **Files:** `create <path>` / `edit <path>`, the complete list (or `none` for `verify` cards). When a mutation Language Add-on is installed, `build` cards that add or edit mutated production code include the matching unit-test file path(s) here.
 - **Lint exceptions** (optional, only with a Lint Config): the Card's planned `Lint Exception`s, one sub-bullet each: `add <path> - <rule>[, <rule>...] - <line|function> - <reason>`, `add <path> - <rule>[, <rule>...] - file until <YYYY-MM-DD> - <reason>`, or `remove <path> - <rule>[, <rule>...] - <reason>`; a `file until` date is after the day of approval; approved with the Card at its Checkpoint.
+- **Suites** (cleanup Cards only): the existing suites that exercise the file, each a backticked path, or `none`.
+- **Old lint fixes** (optional, only with a Lint Config): the old lint errors this Card fixes, one sub-bullet `<path>:<line> <rule> - <message>` each; line numbers can move after formatting.
 - **Patterns:** `<path>:<line> - <what to copy from it>`, at least one per new file; name the function or text at that line, so the place is found when lines move
 - **Decisions:** pinned facts such as names, signatures, data shapes, and error categories, stated as facts and not as options
 - **Do not:** out-of-bounds files, behaviors, and dependencies; for engineer kinds this always includes the oracle paths
@@ -97,8 +100,8 @@ The main session runs these with plain file and command checks, not reasoning:
 - oracle paths are unchanged since `Tests locked` (`standard` lane only)
 - with a Lint Config (`lint.workflow.json` at the Project Repo root), `node .github/skills/pull-work/scripts/focused-lint.mjs format <slug> <PNN> <SNN>` runs after the path checks and before the test part
 - the test part runs as `node .github/skills/pull-work/scripts/done-when.mjs before <slug> <PNN> <SNN>`, and its result is one of the four bullets below
-- `fails`: the expected number of tests runs and at least one fails: this card's own for `build`, the `Restores` IDs for `fix`
-- `passes`: every test passes, as for `verify` cards; a failure sets the slice `blocked` so Revise adds a `fix` card
+- `fails`: the expected number of tests runs and at least one fails: this card's own for `build`, the `Restores` IDs for a `fix` Card that is no cleanup Card
+- `passes`: every test passes, as for `verify` cards and cleanup Cards; a failure sets the slice `blocked`, and for `verify` cards Revise adds a `fix` card
 - `runs`: the commands only have to run, as for `setup` cards and `review -` fix cards
 - `none`: the test part passes when the card selects no test
 - the focused check never runs here, also when a `Done when` is run, and a lint or format miss never sets a Card `blocked` here.
@@ -110,6 +113,7 @@ Any miss sets the slice to `blocked`.
 The main session runs these with commands, not reasoning, after `test-author` returns a `Scope: fixture` or `Scope: regression` edit. `small` lane: diff against `HEAD` instead of `Tests locked`.
 
 - `node .github/skills/pull-work/scripts/oracle-edit.mjs check <slug> <SNN>` exits 0 (it checks that only this card's paths changed, that a fixture edit adds or removes no assert line, and that a regression edit removes no line and tags each new case with an `Adds` ID)
+- with a Lint Config, `node .github/skills/pull-work/scripts/focused-lint.mjs tests check <slug> <PNN> <SNN>` exits 0
 - `node .github/skills/pull-work/scripts/done-when.mjs own <slug> <PNN> <SNN>` runs this card's own tests and passes: for `fixture`, the tests pass, but while `<SMM>` (the card this card serves) is not `completed`, the result of `<SMM>`'s scenarios does not fail the check (a `Scope: regression` card's `Adds` IDs count as owned by the card it serves until that card is `completed`, the same rule as `Materializing Done When`)
 - for `regression`, each `Adds` test fails on the current code with an assertion failure
 

@@ -65,9 +65,9 @@ sequenceDiagram
     participant TR as test-reviewer
 
     PW->>PW: restore card's test paths to Tests locked
-    PW->>TA: card + Harness lines + spec + Glossary
+    PW->>TA: card + Harness lines + spec + Glossary<br/>(+ focused-lint.mjs tests fix, with a lint.workflow.json)
     TA-->>PW: fixture repair or new regression cases
-    PW->>CHK: 1) oracle-edit.mjs check<br/>2) done-when.mjs own: only the Card's own tests run<br/>fixture: they pass, and the served card's scenarios<br/>may fail while it is not completed<br/>regression: each Adds test fails on an assertion
+    PW->>CHK: 1) oracle-edit.mjs check<br/>2) focused-lint.mjs tests check<br/>3) done-when.mjs own: only the Card's own tests run<br/>fixture: they pass, and the served card's scenarios<br/>may fail while it is not completed<br/>regression: each Adds test fails on an assertion
     CHK-->>PW: pass / fail
     PW->>TR: card + spec + Glossary + lock ref (read-only)
     TR-->>PW: approve / reject
@@ -81,7 +81,9 @@ sequenceDiagram
 
 `oracle-edit.mjs` is what makes "no expectation changed" a mechanical check: a fixture edit may not add or remove a line matching the Harness `assert` regex (e.g. `^\s*(assert|expect)|\btest\(`), and a regression edit may not remove a line and must tag its new cases with `Adds` IDs. `test-reviewer` exists so the agent that edited a locked test never approves its own change. Any change to what a test *expects* (`Scope: assertion`) is an Escalate Only item — it goes to the user at Phase Review, never through this pipeline.
 
-A `Scope: regression` Card gets one retry per run when every miss from `oracle-edit.mjs check` is a tag-format miss. `test-author` then changes only the titles of the new cases, and the checks run again. Any other miss rejects the repair.
+In a Project Repo with a `lint.workflow.json`, `focused-lint.mjs tests check` lints a new test file in full. A locked test file fails only for a lint or format miss it did not have at the lock, and the script never writes to it. Without that file the step checks nothing.
+
+A Card gets at most one retry per run, for two kinds of miss that share it: a tag-format miss from `oracle-edit.mjs check` (`Scope: regression` only), and a lint, format, or exception miss from `tests check` (either `Scope`). `test-author` then changes only the titles of the new cases and the new lines the misses name, and the checks run again. Any other miss, or a miss after the retry, rejects the repair.
 
 ## Non-negotiable at Triage
 

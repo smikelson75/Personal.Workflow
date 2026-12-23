@@ -361,6 +361,63 @@ export function sweepProblems(phaseText) {
   return problems;
 }
 
+// Gives each fix text of each Card the first untaken entry that it names, in table order; `entry` is null with none.
+function takeEntries(entries, cards) {
+  const left = new Set(entries);
+  const named = cards.map((card) => ({
+    card,
+    fixes: card.fixes.map((text) => {
+      const names = (e) => text === e.key || text.startsWith(`${e.key} - `);
+      const entry = [...left].find(names) ?? null;
+      left.delete(entry);
+      return { text, entry };
+    }),
+  }));
+  return { left: [...left], named };
+}
+
+function oldLintLine(entries, named) {
+  const label = '- **Old lint errors:**';
+  if (entries.length === 0) return `${label} none`;
+  const inCards = [];
+  const cleanups = [];
+  for (const { card, fixes } of named) {
+    const taken = fixes.filter((f) => f.entry !== null);
+    if (taken.length === 0) continue;
+    if (card.cleanup) cleanups.push(`${card.id} (${taken[0].entry.path}, ${taken.length})`);
+    else inCards.push(`${card.id} (${taken.length})`);
+  }
+  const list = (items) => items.join(', ') || 'none';
+  const files = new Set(entries.map((e) => e.path)).size;
+  return `${label} ${entries.length} in ${files} files; in Cards: ${list(inCards)}; cleanup Cards: ${list(cleanups)}`;
+}
+
+// The problems of the old lint errors: unnamed and wrongly named ones, missing cleanup dependencies, and the header
+// line. `entries` are `{ key, path }`; `cards` are `{ id, paths, fixes, cleanup, depends }` in table order.
+export function oldLintProblems(phaseText, { entries, cards }) {
+  const { left, named } = takeEntries(entries, cards);
+  const problems = left.map((e) => `Old lint errors: ${e.key} is in no Card's Old lint fixes`);
+  for (const { card, fixes } of named) {
+    for (const { text, entry } of fixes) {
+      if (entry === null) {
+        problems.push(`Old lint errors: ${card.id} names ${text.split(' - ')[0]}, which the lint check does not report`);
+      } else if (!card.paths.includes(entry.path)) {
+        problems.push(`Old lint errors: ${card.id} names ${entry.key} but does not edit ${entry.path}`);
+      }
+    }
+  }
+  for (const cleanup of cards.filter((c) => c.cleanup)) {
+    for (const card of cards.filter((c) => !c.cleanup && !c.depends.includes(cleanup.id))) {
+      const path = card.paths.find((p) => cleanup.paths.includes(p));
+      if (path !== undefined) problems.push(`Old lint errors: ${card.id} edits ${path} and must depend on ${cleanup.id}`);
+    }
+  }
+  const line = oldLintLine(entries, named);
+  const found = header(phaseText).find((l) => l.startsWith('- **Old lint errors:**'));
+  if (found === undefined || trimEnd(found) !== line) problems.push(`Old lint errors: header line must be "${line}"`);
+  return problems;
+}
+
 const IDS = 'S\\d{2,}(?:, S\\d{2,})*';
 const CHECK_RE = new RegExp(`^- \\*\\*Card Check:\\*\\* (\\d+) Cards checked \\((${IDS})\\); (\\d+) faults fixed \\((none|${IDS})\\); (\\d+) unresolved$`);
 

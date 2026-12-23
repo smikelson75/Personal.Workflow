@@ -78,6 +78,39 @@
       "approvedBy": "developer"
     },
     {
+      "file": "core/skills/pull-work/scripts/old-lint-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (until !== null && isDate(until) && until < today) found.push(`date ${until} has passed`);",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "the mutant replaces only until !== null; DATE.test(null) is false, so isDate(null) is false and the condition is unchanged",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/old-lint-core.mjs",
+      "mutator": "Regex",
+      "source": "const DATE = /^\\d{4}-\\d{2}-\\d{2}$/;",
+      "diff": "/^\\d{4}-\\d{2}-\\d{2}/",
+      "occurrences": [
+        1
+      ],
+      "reason": "no input found that tells the two apart in 135,000 strings, all prefixes of the ISO form, the only strings that can pass startsWith",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/old-lint-core.mjs",
+      "mutator": "Regex",
+      "source": "const TAKEN = /^(.+?):(\\d+) (.+?)(?: - .*)?$/s;",
+      "diff": "/(.+?):(\\d+) (.+?)(?: - .*)?$/s",
+      "occurrences": [
+        1
+      ],
+      "reason": "with the s flag and lazy (.+?), any match starting later implies a match at position 0; all 2,396,745 strings up to length 7 gave identical captures",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
       "file": "core/skills/pull-work/scripts/plan-next-core.mjs",
       "mutator": "Regex",
       "source": "  return line === undefined ? null : line.replace(/^- Next:/, '').trim();",

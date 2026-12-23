@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cardFields, cardLines, checkProblems, checkedText, headerCheck, isDue, mergeState, namedIds, namedPaths, plannedCards, readReport, readState, sweepProblems } from '../../core/skills/work-planner/scripts/card-review-core.mjs';
+import { cardFields, cardLines, checkProblems, checkedText, headerCheck, isDue, mergeState, namedIds, namedPaths, oldLintProblems, plannedCards, readReport, readState, sweepProblems } from '../../core/skills/work-planner/scripts/card-review-core.mjs';
 
 const phase = [
   '# P01',
@@ -500,4 +500,59 @@ test('checkProblems reads a contradiction sub-bullet only when each quote ends i
   const cannot = (s) => assert.deepEqual(cp([ONE, `  - ${s}`]), [`Card Check: cannot read sub-bullet ${s}`]);
   cannot('S01: contradiction - f.md:2 "a\rb" vs f.md:2 "c"');
   cannot('S01: contradiction - f.md:2 "a b" vs f.md:2 "c"\rjunk');
+});
+
+const olPhase = (line) => `# P01\n\n${line}\n\n## S01 - a\n`;
+const olEntry = (path, line, rule) => ({ key: `${path}:${line} ${rule}`, path });
+const olCard = (id, extra = {}) => ({ id, paths: [], fixes: [], cleanup: false, depends: [], ...extra });
+const olHead = (text) => `- **Old lint errors:** ${text}`;
+const olMust = (line) => `Old lint errors: header line must be "${line}"`;
+
+test('oldLintProblems wants the none line with no entry and ignores trailing white space', () => {
+  const run = (line) => oldLintProblems(olPhase(line), { entries: [], cards: [olCard('S01')] });
+  assert.deepEqual(run(`${olHead('none')}  \r`), []);
+  assert.deepEqual(run(''), [olMust(olHead('none'))]);
+  assert.deepEqual(run(`## X\n${olHead('none')}`), [olMust(olHead('none'))]);
+});
+
+test('oldLintProblems gives each entry at most one fix text and each text one entry', () => {
+  const entries = [olEntry('a', 1, 'r'), olEntry('a', 1, 'r'), olEntry('b', 2, 'r')];
+  const cards = [
+    olCard('S01', { paths: ['a', 'b'], fixes: ['a:1 r - m', 'a:1 r'] }),
+    olCard('S02', { paths: ['a'], fixes: ['a:1 r - again - more', 'b:2 rx'] }),
+  ];
+  const line = olHead('3 in 2 files; in Cards: S01 (2); cleanup Cards: none');
+  assert.deepEqual(oldLintProblems(olPhase(line), { entries, cards }), [
+    "Old lint errors: b:2 r is in no Card's Old lint fixes",
+    'Old lint errors: S02 names a:1 r, which the lint check does not report',
+    'Old lint errors: S02 names b:2 rx, which the lint check does not report',
+  ]);
+});
+
+test('oldLintProblems orders the problems and lists Cards and cleanup Cards in the header', () => {
+  const entries = [olEntry('a', 1, 'r'), olEntry('b', 2, 'r'), olEntry('c', 3, 'r')];
+  const cards = [
+    olCard('S01', { paths: ['a'], fixes: ['b:2 r - m'] }),
+    olCard('S02', { paths: ['a'], depends: ['S03'] }),
+    olCard('S03', { paths: ['a'], fixes: ['a:1 r - m'], cleanup: true }),
+  ];
+  const line = olHead('3 in 3 files; in Cards: S01 (1); cleanup Cards: S03 (a, 1)');
+  assert.deepEqual(oldLintProblems(olPhase(olHead('none')), { entries, cards }), [
+    "Old lint errors: c:3 r is in no Card's Old lint fixes",
+    'Old lint errors: S01 names b:2 r but does not edit b',
+    'Old lint errors: S01 edits a and must depend on S03',
+    olMust(line),
+  ]);
+});
+
+test('oldLintProblems separates the listed Cards and cleanup Cards with a comma', () => {
+  const entries = [olEntry('a', 1, 'r'), olEntry('b', 2, 'r'), olEntry('c', 3, 'r'), olEntry('d', 4, 'r')];
+  const cards = [
+    olCard('S01', { paths: ['a'], fixes: ['a:1 r'], cleanup: true }),
+    olCard('S02', { paths: ['b'], fixes: ['b:2 r'], cleanup: true }),
+    olCard('S03', { paths: ['c'], fixes: ['c:3 r'] }),
+    olCard('S04', { paths: ['d'], fixes: ['d:4 r'] }),
+  ];
+  const line = olHead('4 in 4 files; in Cards: S03 (1), S04 (1); cleanup Cards: S01 (a, 1), S02 (b, 1)');
+  assert.deepEqual(oldLintProblems(olPhase(line), { entries, cards }), []);
 });

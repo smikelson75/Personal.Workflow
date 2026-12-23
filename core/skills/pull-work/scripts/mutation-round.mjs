@@ -20,6 +20,8 @@ import {
 import { codeSpan, codeSpans, foldPath, globRegex, touchesNested } from './gate-core.mjs';
 import { headerLines, pickRunner, scopeRunner } from './suite-line-core.mjs';
 import { MALFORMED_PREFIX, guardrailBullets, isBreach, isQueueFile, stoppedLines } from './mutation-round-core.mjs';
+import { entryLine } from './old-lint-core.mjs';
+import { oldLint } from './old-lint.mjs';
 import {
   groupEquivalents,
   mergeWaivers,
@@ -32,7 +34,7 @@ import {
   waiverKey,
   waiversLine,
 } from './mutation-result-core.mjs';
-import { setupStop } from './lint-run.mjs';
+import { setupStop, stopLines } from './lint-run.mjs';
 import { formatCard } from './lint-format.mjs';
 
 const MAX_ROUNDS = 3;
@@ -140,6 +142,19 @@ function formatRound(ctx, id, files) {
   return null;
 }
 
+// The old lint errors of a round's unit suites, as entry lines. Null when it stopped: the rounds are then reverted and
+// the stop lines printed. Without a Lint Config the list is empty.
+function oldFixesFor(ctx, unitSuites) {
+  const outcome = oldLint(process.cwd(), unitSuites);
+  if (outcome === null) return [];
+  if (outcome.stopped !== undefined) {
+    revertRounds(ctx);
+    process.stdout.write(`${stopLines(outcome, 'pull-work', ctx.slug).join('\n')}\n`);
+    return null;
+  }
+  return outcome.entries.map(entryLine);
+}
+
 function roundBase() {
   const dir = mkdtempSync(join(tmpdir(), 'mutation-round-'));
   const index = join(dir, 'index');
@@ -245,6 +260,8 @@ function open(slug, phase, number) {
   if (stoppedByLint(ctx)) return 1;
   const formatted = formatRound(ctx, id, result.unitSuites);
   if (formatted === null) return 1;
+  const fixes = oldFixesFor(ctx, result.unitSuites);
+  if (fixes === null) return 1;
   const base = roundBase();
   const crit = Array.isArray(result.critique) ? result.critique : [];
 
@@ -260,6 +277,7 @@ function open(slug, phase, number) {
     unitSuites: result.unitSuites,
     phaseText,
     oracle,
+    oldFixes: fixes,
   });
 
   const eol = phaseText.includes('\r\n') ? '\r\n' : '\n';
@@ -303,7 +321,7 @@ function guardrailsFor(root) {
   return guardrailBullets(readFileSync(join(addon.dir, 'SKILL.md'), 'utf8'));
 }
 
-function buildCard({ phase, id, round, base, targetLines, noCoverage = [], waived = 0, crit, unitSuites, phaseText, oracle, guardrails = [] }) {
+function buildCard({ phase, id, round, base, targetLines, noCoverage = [], waived = 0, crit, unitSuites, phaseText, oracle, guardrails = [], oldFixes = [] }) {
   const { suite, run } = headerLines(phaseText);
   const runner = pickRunner({ suite, run, exists: existsSync });
   if (runner.stop !== undefined) throw new Stop(1, [`done-when: no usable runner - ${runner.stop}`]);
@@ -329,10 +347,11 @@ function buildCard({ phase, id, round, base, targetLines, noCoverage = [], waive
     ...(waived >= 1 ? [`- **Waived:** ${waived}`] : []),
     ...(crit.length === 0 ? ['- **Critique:** none'] : ['- **Critique:**', ...crit.map((c) => `  - ${c}`)]),
     ...(guardrails.length === 0 ? [] : ['- **Guardrails:**', ...guardrails.map((g) => `  - ${g}`)]),
+    ...(oldFixes.length === 0 ? [] : ['- **Old lint fixes:**', ...oldFixes.map((f) => `  - ${f}`)]),
     '- **Confirmed equivalents:** none',
     `- **Files:** ${unitSuites.map((e) => `edit ${codeSpan(e)}`).join('; ')}`,
     '- **Patterns:** none',
-    '- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code',
+    '- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code' + (oldFixes.length === 0 ? '' : '; fix each line under Old lint fixes without changing what an assertion checks'),
     `- **Do not:** edit production code, \`${oracle}\`, a tool config, or \`mutation.workflow.json\`; run the mutation gate or any mutation tool; /pull-work reruns it; commit`,
     `- **Done when:** ${codeSpan(done)} exits 0`,
     '- **Stop and report if:** a file outside Files must change; same failure after 3 attempts',
@@ -550,6 +569,8 @@ function failRound(
   const unitSuites = ticks(doc.field(id, 'Files').line);
   const formatted = formatRound(ctx, nextId, unitSuites);
   if (formatted === null) return 1;
+  const fixes = oldFixesFor(ctx, unitSuites);
+  if (fixes === null) return 1;
   doc.save();
   setRowCompleted(ctx.planFile, id);
 
@@ -566,6 +587,7 @@ function failRound(
     phaseText: doc.lines.join('\n'),
     oracle: ctx.oracles.join('`, `'),
     guardrails,
+    oldFixes: fixes,
   };
   const card = buildCard(next);
   const text = readFileSync(ctx.file, 'utf8');

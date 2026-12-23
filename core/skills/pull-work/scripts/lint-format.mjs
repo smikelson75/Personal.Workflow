@@ -36,7 +36,7 @@ function changedPaths(root) {
   return paths;
 }
 
-function planOracles(root) {
+export function planOracles(root) {
   let slugs;
   try {
     slugs = readdirSync(join(root, PLANS));

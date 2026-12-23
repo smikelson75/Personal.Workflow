@@ -1,4 +1,5 @@
-// Checks a card-reviewer report, prints its findings, and saves which Cards were checked.
+// Checks a card-reviewer report, prints its findings, and saves which Cards were checked; `old` prints the old lint
+// errors of the files that the presented Cards edit.
 // Exit 0: usable. Exit 1: unusable. Exit 2: usage on stderr. Exit 3: stop line.
 // Usage: node card-review.mjs report <slug> <PNN> <report-file> <SNN>... [--recheck]   (run from the repository root)
 import { spawnSync } from 'node:child_process';
@@ -6,10 +7,18 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cardFields, cardLines, checkProblems, checkedText, headerCheck, isDue, mergeState, namedPaths, plannedCards, readReport, readState, sweepProblems } from './card-review-core.mjs';
+import { foldPath } from '../../pull-work/scripts/gate-core.mjs';
+import { fromRoot, ignoresCase, lintPaths } from '../../pull-work/scripts/lint-paths.mjs';
+import { lintSetup, stopLines } from '../../pull-work/scripts/lint-run.mjs';
+import { entryKey, entryLine, withoutTaken } from '../../pull-work/scripts/old-lint-core.mjs';
+import { oldLint } from '../../pull-work/scripts/old-lint.mjs';
+import { parseCards } from '../../pull-work/scripts/own-tests-core.mjs';
+import { cardFields, cardLines, checkProblems, checkedText, headerCheck, isDue, mergeState, namedPaths, oldLintProblems, plannedCards, readReport, readState, sweepProblems } from './card-review-core.mjs';
 
-const USAGE =
-  'usage: node card-review.mjs <report <slug> <PNN> <report-file> <SNN>... [--recheck]|due <slug> <PNN> [--setup]|record <slug> <PNN> <SNN>...|ready <slug> <PNN> [--setup]>';
+const USAGE = [
+  'usage: node card-review.mjs <report <slug> <PNN> <report-file> <SNN>... [--recheck]|due <slug> <PNN> [--setup]|record <slug> <PNN> <SNN>...|ready <slug> <PNN> [--setup]>',
+  '       node card-review.mjs old <slug> <PNN> [--setup]',
+].join('\n');
 
 const stop = (text) => ({ code: 3, line: `card-review: ${text}` });
 const sha = (data) => createHash('sha256').update(data).digest('hex');
@@ -67,17 +76,25 @@ function currentCard(phaseText, id, spec) {
   return { text: sha(checkedText(fields)), spec, files };
 }
 
-function due(slug, phase, setup) {
+// { presented, phaseText, planText } of the phase's `planned` Cards, only the setup ones with `setup`; else a stop.
+function presentedCards(slug, phase, setup) {
   const planFile = `.workflow/plans/${slug}/plan.md`;
   const phaseFile = `.workflow/plans/${slug}/phase-${phase.slice(1)}.md`;
-  const planned = existsSync(planFile) ? plannedCards(readFileSync(planFile, 'utf8'), phase) : null;
+  const planText = existsSync(planFile) ? readFileSync(planFile, 'utf8') : '';
+  const planned = plannedCards(planText, phase);
   if (planned === null) return stop(`no ${phase} slices in ${planFile}`);
   const phaseText = existsSync(phaseFile) ? readFileSync(phaseFile, 'utf8') : '';
   for (const id of planned) {
     if (cardLines(phaseText, id) === null) return stop(`no Card ${id} in ${phaseFile}`);
   }
   const isSetup = (id) => cardLines(phaseText, id).some((l) => /^- \*\*Kind:\*\*\s*setup\s*$/.test(l));
-  const presented = setup ? planned.filter(isSetup) : planned;
+  return { presented: setup ? planned.filter(isSetup) : planned, phaseText, planText };
+}
+
+function due(slug, phase, setup) {
+  const cards = presentedCards(slug, phase, setup);
+  if (cards.code !== undefined) return cards;
+  const { presented, phaseText } = cards;
   const specFile = `.workflow/specs/${slug}-spec.md`;
   const spec = git('log', '-1', '--format=%H', '--', specFile) ?? '';
   const statePath = git('rev-parse', '--git-path', `workflow-core/card-check/${slug}-${phase}.json`);
@@ -156,16 +173,9 @@ function record(slug, phase, ids) {
 }
 
 function ready(slug, phase, setup) {
-  const planFile = `.workflow/plans/${slug}/plan.md`;
-  const phaseFile = `.workflow/plans/${slug}/phase-${phase.slice(1)}.md`;
-  const planned = existsSync(planFile) ? plannedCards(readFileSync(planFile, 'utf8'), phase) : null;
-  if (planned === null) return stop(`no ${phase} slices in ${planFile}`);
-  const phaseText = existsSync(phaseFile) ? readFileSync(phaseFile, 'utf8') : '';
-  for (const id of planned) {
-    if (cardLines(phaseText, id) === null) return stop(`no Card ${id} in ${phaseFile}`);
-  }
-  const isSetup = (id) => cardLines(phaseText, id).some((l) => /^- \*\*Kind:\*\*\s*setup\s*$/.test(l));
-  const presented = setup ? planned.filter(isSetup) : planned;
+  const found = presentedCards(slug, phase, setup);
+  if (found.code !== undefined) return found;
+  const { presented, phaseText } = found;
   if (presented.length === 0) return stop(`no planned Card in ${slug} ${phase}`);
   const spec = git('log', '-1', '--format=%H', '--', `.workflow/specs/${slug}-spec.md`) ?? '';
   const state = loadState(slug, phase);
@@ -177,18 +187,110 @@ function ready(slug, phase, setup) {
       return null;
     }
   };
-  const problems = [...(setup ? [] : sweepProblems(phaseText)), ...checkProblems(phaseText, { presented, unchecked, lineAt })];
+  const lint = lintProblems(slug, phase, found);
+  if (lint.code !== undefined) return lint;
+  const problems = [
+    ...(setup ? [] : sweepProblems(phaseText)),
+    ...lint.problems,
+    ...checkProblems(phaseText, { presented, unchecked, lineAt }),
+  ];
   if (problems.length > 0) return { code: 1, line: problems.join('\n') };
   return { code: 0, line: `Checkpoint ready: ${presented.join(', ')}` };
 }
 
+const APPROVED = ['ready', 'in progress', 'blocked'];
+
+// The IDs of the phase's slice table whose Card is approved and unfinished.
+function approvedCards(planText, phase) {
+  const lines = splitLines(planText);
+  const start = lines.findIndex((l) => l.trim() === `## ${phase} slices`);
+  const ids = [];
+  for (const line of lines.slice(start + 1)) {
+    if (line.startsWith('## ')) break;
+    const row = /^\|\s*(S\d+)\s*\|.*\|\s*([^|]*?)\s*\|\s*$/.exec(line);
+    if (row && APPROVED.includes(row[2])) ids.push(row[1]);
+  }
+  return ids;
+}
+
+// The old lint errors in the files that the presented Cards edit, without those that an approved Card takes, and the
+// entry paths each presented Card edits; else a stop.
+function cardErrors(slug, phase, { presented, phaseText, planText }, options) {
+  const root = process.cwd();
+  const cards = parseCards(phaseText);
+  const ignoreCase = ignoresCase(root);
+  const edits = presented.map((id) => {
+    const { files, created, deleted } = cards.find((card) => card.id === id);
+    return { id, paths: files.filter((path) => !created.includes(path) && !deleted.includes(path)) };
+  });
+  const outcome = oldLint(root, edits.flatMap((edit) => edit.paths), options);
+  if (outcome.stopped !== undefined) return { code: 3, line: stopLines(outcome, 'work-planner', slug).join('\n') };
+
+  const approved = approvedCards(planText, phase);
+  const taken = cards.filter((card) => approved.includes(card.id)).flatMap((card) => card.lintFixes);
+  const entries = withoutTaken(outcome.entries, taken, ignoreCase);
+  const keyOf = (path) => foldPath(fromRoot(path), ignoreCase);
+  const held = edits.map(({ id, paths }) => {
+    const keys = new Set(lintPaths(root, paths, ignoreCase).map(keyOf));
+    return { id, paths: entries.map((entry) => entry.path).filter((path) => keys.has(keyOf(path))) };
+  });
+  return { cards, entries, held };
+}
+
+// Every Card ID that Card `id` depends on, directly or through other Cards.
+function allDepends(cards, id) {
+  const seen = new Set();
+  const visit = (from) => {
+    for (const next of cards.find((card) => card.id === from)?.depends ?? []) {
+      if (seen.has(next)) continue;
+      seen.add(next);
+      visit(next);
+    }
+  };
+  visit(id);
+  return [...seen];
+}
+
+// The `Old lint errors:` problems of the presented Cards, none without a Lint Config; else a stop.
+function lintProblems(slug, phase, found) {
+  if (lintSetup(process.cwd()) === null) return { problems: [] };
+  const errors = cardErrors(slug, phase, found);
+  if (errors.code !== undefined) return errors;
+  const cards = errors.held.map(({ id, paths }) => {
+    const card = errors.cards.find((other) => other.id === id);
+    const cleanup = card.kind === 'fix' && card.restores.startsWith('cleanup');
+    return { id, paths, fixes: card.lintFixes, cleanup, depends: allDepends(errors.cards, id) };
+  });
+  const entries = errors.entries.map((entry) => ({ key: entryKey(entry), path: entry.path }));
+  return { problems: oldLintProblems(found.phaseText, { entries, cards }) };
+}
+
+function old(slug, phase, setup) {
+  if (lintSetup(process.cwd()) === null) return { code: 0 };
+  const found = presentedCards(slug, phase, setup);
+  if (found.code !== undefined) return found;
+  const errors = cardErrors(slug, phase, found, { automatic: true });
+  if (errors.code !== undefined) return errors;
+
+  const { entries, held } = errors;
+  const lines = entries.map((entry) => {
+    const editors = held.filter(({ paths }) => paths.includes(entry.path)).map(({ id }) => id);
+    const automatic = entry.automatic ? ' (automatic)' : '';
+    return `Old lint error: ${entryLine(entry)}${automatic} - edited by ${editors.join(', ')}`;
+  });
+  const files = new Set(entries.map((entry) => entry.path)).size;
+  lines.push(`Old lint checked: ${entries.length} errors in ${files} files`);
+  return { code: 0, line: lines.join('\n') };
+}
+
 function runCli(argv) {
   const [verb, slug, phase, file, ...rest] = argv;
-  if (verb === 'due') {
+  if (verb === 'due' || verb === 'old') {
     const extra = [file, ...rest].filter((a) => a !== undefined);
-    const okDue =
+    const okArgs =
       /^[a-z0-9][a-z0-9-]*$/.test(slug ?? '') && /^P\d{2,}$/.test(phase ?? '') && extra.length <= 1 && extra.every((a) => a === '--setup');
-    return okDue ? due(slug, phase, extra.length === 1) : { code: 2 };
+    const run = verb === 'due' ? due : old;
+    return okArgs ? run(slug, phase, extra.length === 1) : { code: 2 };
   }
   if (verb === 'record') {
     const ids = [file, ...rest].filter((a) => a !== undefined);
@@ -217,6 +319,6 @@ function runCli(argv) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { code, line } = runCli(process.argv.slice(2));
   if (code === 2) process.stderr.write(`${USAGE}\n`);
-  else process.stdout.write(`${line}\n`);
+  else if (line !== undefined) process.stdout.write(`${line}\n`);
   process.exitCode = code;
 }

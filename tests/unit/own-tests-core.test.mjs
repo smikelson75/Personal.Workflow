@@ -133,7 +133,7 @@ test('parseCards gives empty values for the fields a Card does not have', () => 
   const [parsed] = parseCards(card('S01', ['  - R1-01: not under Scenarios']));
   assert.deepEqual(parsed, {
     id: 'S01', kind: '', scope: '', depends: [], scenarios: [], adds: [], restores: '', tests: [], files: [],
-    created: [],
+    suites: [], created: [], deleted: [], lintFixes: [],
   });
 });
 
@@ -325,5 +325,50 @@ test('dropCreated drops a created test file in the literal pattern form and as w
     'node --test t/old.test.mjs',
     'npx vitest run t/old.test.mjs',
     'node --test "t/[[]id]/other.test.mjs"',
+  ]);
+});
+
+test('parseCards gives the paths whose nearest verb is delete', () => {
+  const [parsed] = parseCards(card('S01', ['- **Files:** edit `a.mjs`; delete `b.mjs`, `c.mjs`; create `d.mjs`']));
+  assert.deepEqual(parsed.deleted, ['b.mjs', 'c.mjs']);
+  assert.deepEqual(parsed.created, ['d.mjs']);
+});
+
+test('a cleanup fix Card runs its Suites whole, or diffs its Files when it has none', () => {
+  const withSuites = card('S01', ['- **Kind:** fix', '- **Restores:** cleanup - old lint errors in a.mjs',
+    '- **Suites:** `u/a.test.mjs`, `u/b.test.mjs`', '- **Files:** edit `a.mjs`; edit `u/c.test.mjs`']);
+  assert.deepEqual(select(withSuites, 'S01'), { lines: [{ ids: [], paths: ['u/a.test.mjs', 'u/b.test.mjs'] }] });
+  assert.deepEqual(select(withSuites, 'S01', { oracles: ['u/'] }), {
+    lines: [{ ids: [], paths: ['u/a.test.mjs', 'u/b.test.mjs'] }],
+  });
+  const noSuites = card('S02', ['- **Kind:** fix', '- **Restores:** cleanup - x', '- **Suites:** none',
+    '- **Files:** edit `a.mjs`']);
+  assert.deepEqual(select(noSuites, 'S02'), { diff: ['a.mjs'] });
+});
+
+test('parseCards reads the Old lint fixes sub-bullets up to the next field', () => {
+  const [parsed] = parseCards(card('S01', ['- **Old lint fixes:**', '  - a.mjs:1 r - m', '', '  - b.mjs:2 s - n',
+    '- **Patterns:** x', '  - not a fix']));
+  assert.deepEqual(parsed.lintFixes, ['a.mjs:1 r - m', 'b.mjs:2 s - n']);
+});
+
+test('parseCards reads Old lint fixes only from the line that starts with the field', () => {
+  const [parsed] = parseCards(card('S01', ['- **Do not:** add a - **Old lint fixes:**', '  - a.mjs:1 r - m']));
+  assert.deepEqual(parsed.lintFixes, []);
+});
+
+test('parseCards ends the Old lint fixes list at the end of the file', () => {
+  const [parsed] = parseCards('## S01 - Card\n- **Old lint fixes:**\n  - a.mjs:1 r - m');
+  assert.deepEqual(parsed.lintFixes, ['a.mjs:1 r - m']);
+});
+
+test('preDispatch expects the own tests of a cleanup fix Card to pass, and only a fix Card is one', () => {
+  const cards = parseCards([
+    card('S01', ['- **Kind:** fix', '- **Restores:** cleanup - old lint errors']),
+    card('S02', ['- **Kind:** build', '- **Restores:** cleanup - old lint errors']),
+  ].join(''));
+  assert.deepEqual(cards.map((c) => preDispatch(c, cards)), [
+    { word: 'passes', from: 'own' },
+    { word: 'fails', from: 'own' },
   ]);
 });

@@ -19,6 +19,7 @@ A Checkpoint is a planned stop where the Developer reviews or approves, and it c
 - **Approve all:** every item is approved and the run continues with no further question.
 - **Name items:** unnamed items are approved; named items are discussed one at a time in the order named, following the question rules. Each ends approved, changed and approved, or rejected. After the last one the Checkpoint completes without asking the bundle again.
 - **Unresolved Cards:** a Card with a `disputed` fault is discussed as a named item even after approve all; a Card held by a `contradiction` is shown and not approved.
+- **Lint misses:** a Card whose new acceptance tests still have a lint or format miss is discussed as a named item even after approve all; it ends approved only after the check passes, otherwise it stays `planned`.
 - **Cascade:** a change agreed for a named item that alters another item's tests or Decisions adds that item to the discussion.
 - **Branch Landing:** present the landing summary at once and ask one question: `approve` or `hold`.
 - **Cost:** a Checkpoint where the Developer names no items, or chooses `approve` / `hold` at Branch Landing, costs exactly one question.
