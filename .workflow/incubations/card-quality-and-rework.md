@@ -98,7 +98,7 @@ Added to the normal `card-reviewer` prompt, word for word:
 - Would "Card against Card" work better as a check of its own? It missed P41 S11, which is exactly that kind of defect.
 - Which `Card`s are hard enough to be worth an author of their own?
 - What drives the mutation rounds, and does that belong in its own incubation?
-- Two gaps that the extended reviewer found are still on `workflow/workflow-core-p45` at `a436198`, both in `core/skills/pull-work/SKILL.md`:
+- Two gaps that the extended reviewer found landed with P45 and are on `main` at `f7a02ba`, both in `core/skills/pull-work/SKILL.md`:
   - The re-check at `Branch Landing` enters `## Review` at `- Routing:`, after the `- Formatting commits:` line, so nothing there says to pass on the `Review part:` lines.
   - `- Exit 1:` in `## Mutation Fix Rounds` does not name `Formatting commit failed`, which `mutation-round.mjs` can print.
 
