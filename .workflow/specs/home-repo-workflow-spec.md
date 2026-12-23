@@ -1,15 +1,16 @@
 # Behavior Spec - Home Repo Workflow
 
 ## Sources
-- Sessions: `context-2026-11-25-1955.md` (builds on `context-2026-11-21-1859.md`), `context-2026-11-26-1201.md` (R48-R51), `context-2026-11-29-1756.md` (agent roster, workflow-core R97 and R101), `context-2026-12-06-0922.md` (R45 amend, R130-R132; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-08-1611.md` (R47 amend), `context-2026-12-12-2048.md` (R162, R163), `context-2026-12-13-0125.md` (R167), `context-2026-12-13-2115.md` (R166 as restated), `context-2026-12-19-2005.md` (R179, R180; R35, R36, R45, R47 amend)
+- Sessions: `context-2026-11-25-1955.md` (builds on `context-2026-11-21-1859.md`), `context-2026-11-26-1201.md` (R48-R51), `context-2026-11-29-1756.md` (agent roster, workflow-core R97 and R101), `context-2026-12-06-0922.md` (R45 amend, R130-R132; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-08-1611.md` (R47 amend), `context-2026-12-12-2048.md` (R162, R163), `context-2026-12-13-0125.md` (R167), `context-2026-12-13-2115.md` (R166 as restated), `context-2026-12-19-2005.md` (R179, R180; R35, R36, R45, R47 amend), `context-2026-12-22-1957.md` (R192; R131, R132 amend)
 - Background: `.workflow/incubations/mutation-timeouts-and-fix-rounds.md` (guardrail content, worker oversubscription)
 - Background: `.workflow/incubations/home-repo-workflow.md` (probe results), `.workflow/incubations/esm-mutation-testing.md` (`node-esm` runner choice)
 - Background: `.workflow/incubations/workflow-core-source.md` and `.workflow/incubations/guard-hook-registration.md` (source move, hook probes)
+- Background: `.workflow/incubations/node-esm-focused-linting.md` (lint and format baseline, tool probes)
 - Language: `.workflow/language.md`
 - Companion specs: [workflow-core-spec.md](workflow-core-spec.md), [workflow-check-spec.md](workflow-check-spec.md), [skill-review-spec.md](skill-review-spec.md)
 
 ## Target Outcome
-- once v1 is done, each machine has one Home Repo filled by one Update Script run from a `Personal.Workflow` clone or zip. The Launch Script starts Claude Code or Copilot CLI in any Project Repo with Workflow Core, the locked-tests guard, and only that repository's Language Add-on, and prints one visible workflow version. Both Harnesses deny edits to locked Oracle paths in both layouts. New `AGENTS.md` and add-on authoring skills, the Coordination Playbook, and `README.md` (maintained as a `Tracked Doc` off the locked `Oracle` alongside `language-addons/README.md`) cover setup, stacks, and cross-repo ordering. In the Home layout, each Workflow Core agent runs in Claude Code on the Claude family and effort pinned in its one agent file, while Copilot CLI keeps reading the same pins as written. Every mutation Language Add-on (`csharp`, `node-javascript`, `node-typescript`, `node-esm`, and any `/addon-author` scaffolds) implements workflow-core's `Mutation Contract` on its own, with no shared protocol file, and `Personal.Workflow` gates its own unit-covered `.mjs` files with `node-esm` while every file installed in a Home Repo stays free of third-party imports. `stryker-node-esm` gives each survivor its `diff` and names only the unit suites that import the mutated files, never runs more than 8 workers, ships a structurally complete `## Fix-round guardrails` section, and keeps every Developer-owned key of `mutation.workflow.json` when its setup or repair rewrites it. All Workflow Core source lives in `core/`, which no Harness loads automatically, so a session in `Personal.Workflow` has one copy of each skill and agent and one guard run per tool call. The shipped Claude Code preferences apply in every Claude Code session the Launch Script starts.
+- once v1 is done, each machine has one Home Repo filled by one Update Script run from a `Personal.Workflow` clone or zip. The Launch Script starts Claude Code or Copilot CLI in any Project Repo with Workflow Core, the locked-tests guard, and only that repository's Language Add-on, and prints one visible workflow version. Both Harnesses deny edits to locked Oracle paths in both layouts. New `AGENTS.md` and add-on authoring skills, the Coordination Playbook, and `README.md` (maintained as a `Tracked Doc` off the locked `Oracle` alongside `language-addons/README.md`) cover setup, stacks, and cross-repo ordering. In the Home layout, each Workflow Core agent runs in Claude Code on the Claude family and effort pinned in its one agent file, while Copilot CLI keeps reading the same pins as written. Every mutation Language Add-on (`csharp`, `node-javascript`, `node-typescript`, `node-esm`, and any `/addon-author` scaffolds) implements workflow-core's `Mutation Contract` on its own, with no shared protocol file, and `Personal.Workflow` gates its own unit-covered `.mjs` files with `node-esm` while every file installed in a Home Repo stays free of third-party imports. `stryker-node-esm` gives each survivor its `diff` and names only the unit suites that import the mutated files, never runs more than 8 workers, ships a structurally complete `## Fix-round guardrails` section, and keeps every Developer-owned key of `mutation.workflow.json` when its setup or repair rewrites it. All Workflow Core source lives in `core/`, which no Harness loads automatically, so a session in `Personal.Workflow` has one copy of each skill and agent and one guard run per tool call. The shipped Claude Code preferences apply in every Claude Code session the Launch Script starts. `/eslint-node-esm` gives a `node-esm` Project Repo one lint and format baseline and turns on workflow-core's focused check of each Card's `Files`, and `Personal.Workflow` uses it on its own code as files are touched.
 
 ## Terms Used Here
 - **Home layout**: Workflow Core attached from a Home Repo while the Harness runs in a Project Repo.
@@ -300,37 +301,44 @@
   - Given 100 attempted mutants of which 8 failed to compile and none survived, when the gate script finishes, then it exits `0`.
   - Given a C# repo where Stryker.NET also ran `tests/CalcRepl.AcceptanceTests`, when the gate script finishes, then it exits `1` with a `cause` naming that non-unit test project. (failure)
 
-### R131 - `node-esm` stack gates `Personal.Workflow`'s own `.mjs` files
+### R131 - `node-esm` stack gates and lints `Personal.Workflow`'s own `.mjs` files
 - Rules:
-  - Stack ID `node-esm`: ES Modules in `.mjs` files tested with Node's built-in `node:test`. `language-addons/node-esm/` holds one mutation add-on, `stryker-node-esm` (StrykerJS with its TAP runner), conforming to R130's rules with `- **Mutation stack:** node-esm`.
-  - `language-addons/README.md` lists a `node-esm` section: the `stryker-node-esm` row, plus code style and test harness rows marked `not applicable: <reason>`.
+  - Stack ID `node-esm`: ES Modules in `.mjs` files tested with Node's built-in `node:test`. `language-addons/node-esm/` holds two add-ons: the mutation add-on `stryker-node-esm` (StrykerJS with its TAP runner), conforming to R130's rules with `- **Mutation stack:** node-esm`, and the lint add-on `eslint-node-esm` (R192).
+  - `language-addons/README.md` lists a `node-esm` section: the `eslint-node-esm` and `stryker-node-esm` rows, plus a test harness row marked `not applicable: <reason>`.
   - `node-javascript` keeps Vitest; its add-ons are unchanged by this requirement.
   - Mutation scope: a changed `.mjs` file is mutated only when it is outside every `tests/` folder, is not named `*.test.mjs`, and is imported directly (a static import resolving to it) by at least one suite under `tests/unit/`. Other changed `.mjs` files are not mutated. Only `tests/unit/**/*.test.mjs` run against mutants; `unitSuites` names only the suites importing the mutated files (R162).
-  - `Personal.Workflow` adopts it as a normal Project Repo:
+  - `Personal.Workflow` adopts both add-ons as a normal Project Repo:
     - root `AGENTS.md` holds `Stack: node-esm`;
-    - root `package.json` has `"private": true` and only `devDependencies` (StrykerJS core and its TAP runner), with no `dependencies`, `peerDependencies`, or `optionalDependencies`;
+    - root `package.json` has `"private": true` and only `devDependencies`: StrykerJS core, its TAP runner, and R192's six packages. It has no `dependencies`, `peerDependencies`, or `optionalDependencies`;
     - root `mutation.workflow.json` is `{"addon": "stryker-node-esm", ...}`, written by the add-on's setup;
+    - root `lint.workflow.json` is `{"addon": "eslint-node-esm"}`; root `eslint.config.mjs` holds R192's baseline; root `.prettierrc.json` sets exactly `singleQuote: true` and `printWidth: 120`;
+    - adopting `eslint-node-esm` changes no `.mjs` file that existed before; old code is formatted and cleaned up only when a Card edits it (workflow-core R194, R195);
     - `tests/unit/` holds a unit suite for the pilot module `core/tools/workflow-check/src/glossary-model.mjs`, and `tests/unit/` is inside no plan's `Oracle`;
     - `node_modules/`, `reports/`, and `.stryker-tmp/` are git-ignored;
-    - no `.mjs` file outside `tests/` imports a specifier that is neither `node:`-prefixed nor relative, and every existing `node --test` acceptance suite has the same pass or fail result as before adoption.
+    - the root `eslint.config.mjs` may import packages. No other `.mjs` file outside `tests/` imports a specifier that is neither `node:`-prefixed nor relative;
+    - every `node --test` acceptance case has the same pass or fail result as before adoption, except the cases that pin the old dependency list or the old launch line, which change with this requirement.
 - Failure:
   - devDependencies not installed -> the gate script exits `1` with cause `@stryker-mutator/core is not installed - run npm install`; nothing changes.
 - Examples:
-  - Given `Personal.Workflow` with `Stack: node-esm`, when `launch claude` runs there, then `Stack: node-esm` and `Language Add-on: node-esm (stryker-node-esm)` print.
+  - Given `Personal.Workflow` with `Stack: node-esm`, when `launch claude` runs there, then `Stack: node-esm` and `Language Add-on: node-esm (eslint-node-esm, stryker-node-esm)` print.
   - Given `Stack: node-esm` and `mutation.workflow.json` `{"addon": "stryker-node-esm"}` in the Home layout, when `/work-planner` Plan mode runs, then no mutation warning prints and the phase Gate's mutation line is enabled (workflow-core R17).
   - Given a Phase that changed `core/tools/workflow-check/src/glossary-model.mjs` (imported by a `tests/unit/` suite) and `scripts/update-home.mjs` (imported by none), when the Gate runs, then the result's `files` is `["core/tools/workflow-check/src/glossary-model.mjs"]` and `unitSuites` is `["tests/unit/glossary-model.test.mjs"]`.
   - Given a Phase that changed only `scripts/update-home.mjs`, when the Gate runs, then the gate script exits `0` with `files: []` and the Brief prints `Mutation: stryker-node-esm - nothing to mutate`.
   - Given a fresh clone with no `node_modules/`, when the Gate runs, then `/pull-work` prints `Mutation stopped: @stryker-mutator/core is not installed - run npm install` and `Continue: run /stryker-node-esm in a fresh Conversation.` (failure)
+  - Given `Personal.Workflow` after adoption with its packages installed, when `eslint-node-esm`'s lint script runs `check` on a new `scripts/x.mjs` holding `var x = 1`, then it exits `2` with a `no-var` entry; on a new file holding only `export const a = 'b';` and a final newline, it exits `0`.
+  - Given `scripts/update-home.mjs` also imports `prettier`, when R131 is checked, then it fails naming that file and specifier. (failure)
 
 ### R132 - Update Script installs `mutation-reviewer` and `node-esm`, never the dev setup
 - Rules:
   - Installs `mutation-reviewer` like every Workflow Core agent: into both agent discovery locations, with pins handled by R48-R50, and dispatchable as `mutation-reviewer` in both Harnesses in the Home layout.
-  - Installs `language-addons/node-esm/` with the other add-ons, so `node-esm` appears in R39's `available:` list.
-  - Never installs, at any depth: `package.json`, `package-lock.json`, `mutation.workflow.json`, a mutation tool configuration (`stryker.config.*`, `stryker-config.json`), or anything inside a `node_modules/`, `reports/`, or `.stryker-tmp/` folder; and nothing from the source's root `tests/`. Such source files are skipped silently, are not counted in `Files:`, and do not affect the workflow version. A Home Repo file at such a path left by an older install is removed by the mirror (R36).
+  - Installs `language-addons/node-esm/`, holding `eslint-node-esm` and `stryker-node-esm`, with the other add-ons, so `node-esm` appears in R39's `available:` list.
+  - Never installs, at any depth: `package.json`, `package-lock.json`, `mutation.workflow.json`, a mutation tool configuration (`stryker.config.*`, `stryker-config.json`), `lint.workflow.json`, a lint or format settings file (`eslint.config.*`, `.eslintrc*`, `.prettierrc*`, `prettier.config.*`, `.prettierignore`, `.editorconfig`), or anything inside a `node_modules/`, `reports/`, or `.stryker-tmp/` folder; and nothing from the source's root `tests/`. Such source files are skipped silently, are not counted in `Files:`, and do not affect the workflow version. A Home Repo file at such a path left by an older install is removed by the mirror (R36).
   - Before any write, every `.mjs` file to be installed is checked: a static or dynamic import of a specifier that is neither `node:`-prefixed nor relative rejects the run as `third-party-import` (R36).
 - Failure:
   - `third-party-import` -> `update failed: third-party-import: <source path>: <specifier>`, non-zero exit, no file changed.
 - Examples:
+  - Given a source holding root `lint.workflow.json`, `eslint.config.mjs`, `.prettierrc.json`, `.prettierignore`, and `.editorconfig`, and a stray `language-addons/node-esm/eslint-node-esm/eslint.config.mjs`, when the Update Script runs, then none of them is in the Home Repo, no `third-party-import` is reported for either `eslint.config.mjs`, and `.workflow-core/language-addons/node-esm/eslint-node-esm/SKILL.md` and its `scripts/lint-check.mjs` are installed.
+  - Given `language-addons/node-esm/eslint-node-esm/scripts/lint-check.mjs` contains `await import('eslint')`, when the Update Script runs, then it prints `update failed: third-party-import: language-addons/node-esm/eslint-node-esm/scripts/lint-check.mjs: eslint` and the Home Repo is unchanged. (failure)
   - Given a source holding `package.json`, `package-lock.json`, `node_modules/@stryker-mutator/core/`, `mutation.workflow.json`, `reports/mutation/stryker.log`, and `tests/unit/`, when the Update Script runs, then none of those paths exist in the Home Repo, while `.claude/agents/mutation-reviewer.agent.md` and `.workflow-core/language-addons/node-esm/stryker-node-esm/SKILL.md` do.
   - Given the same source run once with `node_modules/` populated and once without, when each runs against a separate Home Repo, then both print the same new workflow version.
   - Given `language-addons/node-esm/stryker-node-esm/scripts/mutation-gate.mjs` contains `import { Stryker } from '@stryker-mutator/core'`, when the Update Script runs, then it prints `update failed: third-party-import: language-addons/node-esm/stryker-node-esm/scripts/mutation-gate.mjs: @stryker-mutator/core` and the Home Repo is unchanged. (failure)
@@ -440,12 +448,109 @@
   - Given `launch claude --settings my.json`, then it prints the `settings-argument` line and Claude Code does not start. (failure)
   - Given `.workflow-core/claude-settings.json` was edited by hand so that `dataviz` is `"nope"`, when `launch claude` runs, then it prints the `settings-invalid` line and Claude Code does not start, while `launch copilot` starts. After an Update Script run, `launch claude` starts. (failure)
 
+### R192 - `eslint-node-esm` sets up the lint baseline and runs the focused check
+- Data:
+  - The add-on is the skill folder `language-addons/node-esm/eslint-node-esm/`. Its `SKILL.md` has exactly one `- **Lint stack:** node-esm` line, and the folder holds the lint script `scripts/lint-check.mjs`. It conforms to workflow-core R193 (call, operations, lint result, exit codes) and names no `.github/skills/` path. It carries the ESLint settings as text, not as an installed `.mjs` file.
+  - Packages, all in `devDependencies`: `eslint` (major 10), `@eslint/js` (10), `eslint-plugin-sonarjs` (4), `globals`, `prettier` (3), `eslint-config-prettier` (10).
+  - Lint baseline, the content of root `eslint.config.mjs`. Every rule is `error` or off, never a warning:
+
+    | Part | Settings |
+    |---|---|
+    | Files | `**/*.{js,mjs,cjs}`, with Node.js globals |
+    | Ignored | `dist/`, `coverage/`, `reports/`, `.stryker-tmp/`, `.github/skills/`, `.agents/`, `.worktrees/`, `.claude/` |
+    | Rule set | ESLint's `recommended`; an unused disable comment is an error |
+    | Hygiene rules | `eqeqeq` (`smart`), `no-var`, `prefer-const`, `object-shorthand`, `no-shadow`, `no-unused-vars` (arguments and caught errors that start with `_` are allowed) |
+    | Structure rules | `max-depth` 4, `max-params` 4, `sonarjs/cognitive-complexity` 15, `sonarjs/no-identical-functions` |
+    | Clarity rules | `sonarjs/no-duplicated-branches`, `sonarjs/no-all-duplicated-branches`, `sonarjs/no-collapsible-if`, `sonarjs/no-nested-conditional`, `sonarjs/no-redundant-boolean` |
+    | Test files | in `**/tests/**` and `**/*.test.{js,mjs,cjs}`, the four structure rules are off and every other rule stays on |
+    | Last | `eslint-config-prettier`, so no ESLint rule judges format |
+
+  - Format baseline: `.prettierrc.json` `{}` (plain Prettier); `.prettierignore` with the ignored folders above and `package-lock.json`; `.editorconfig` with UTF-8, LF, 2 spaces, a final newline, and no trailing whitespace except in `*.md`; `.gitattributes` with `* text=auto eol=lf`.
+- Rules for setup (`/eslint-node-esm` when `lint.workflow.json` is missing or does not name `eslint-node-esm`):
+  - It installs the packages with npm and writes the baseline files and `lint.workflow.json` as exactly `{"addon": "eslint-node-esm"}`. Older content of `lint.workflow.json` is replaced without a question, and the brief shows it.
+  - `package.json`: only `devDependencies` changes. `"type"`, `scripts`, and every other key keep their values, and a missing `"type"` stays missing. With no `package.json`, it creates one with `"private": true`. It adds `/node_modules/` to `.gitignore` when git does not ignore that folder yet.
+  - Existing files:
+
+    | Existing file at the root | What setup does |
+    |---|---|
+    | `eslint.config.mjs` that differs from the baseline in more than format | shows the differences and asks one question: `replace it with the baseline`, `keep it`, or `stop` |
+    | `.prettierrc.json`, `.editorconfig` | keeps it byte-identical |
+    | `.prettierignore` | adds only the missing baseline lines at the end |
+    | `.gitattributes` | adds `* text=auto eol=lf` as the first line when that line is missing |
+    | another ESLint or Prettier settings file (`eslint.config.*` or `.prettierrc*` under another name, `.eslintrc*`, `prettier.config.*`, or an `eslintConfig` or `prettier` key in `package.json`) | stops, see Failure |
+
+  - When it creates `.prettierrc.json`, it writes the Prettier options that the Developer named in the command, else `{}`.
+  - The `eslint.config.mjs` that it writes passes the lint script's own `check`, format included.
+  - It changes, formats, and lints no other file. Old code is cleaned up as Cards touch it (workflow-core R194, R195).
+  - Before it commits, a `check` with 0 paths ends with exit `0`. Its changes then go into one Conventional Commit, with `package-lock.json` when git does not ignore it, so `git status --porcelain` matches its start.
+  - `/eslint-node-esm` and `/stryker-node-esm` can run in either order. Each keeps the other's `devDependencies`, `.gitignore` lines, and settings files.
+- Rules for repair (`/eslint-node-esm` when `lint.workflow.json` names `eslint-node-esm`, for example after `Lint stopped: <cause>`, workflow-core R193):
+  - It fixes the cause under setup's commit rule: it installs missing packages, restores a missing settings file with its last committed content (from the baseline when it was never committed), and rewrites a `lint.workflow.json` with a wrong key or argument to `{"addon": "eslint-node-esm"}`.
+  - An `eslint.config.mjs` or `.prettierrc.json` that cannot be loaded: it shows the problem and asks one question: `replace it with the baseline` or `stop`.
+  - It never changes a settings file that loads, and never edits production code, tests, or Oracle paths. With nothing to fix it says that the lint setup is usable and changes nothing. When a repair needs no tracked change, it makes no commit.
+- Rules for the lint script:
+  - **Tools**: it runs the tools installed in the Project Repo, and never installs or downloads one.
+  - **Covered files**: `files` holds the given paths, in the given order, that exist, end in `.js`, `.mjs`, or `.cjs`, and are not ignored by `eslint.config.mjs`. A covered path that only `.prettierignore` ignores is linted and is never in `unformatted`.
+  - **Root settings only**: `eslint.config.mjs`, `.prettierrc.json`, and `.prettierignore` count only at the root. A nested ESLint or Prettier settings file has no effect. `.editorconfig` files apply as Prettier applies them.
+  - `settings` lists, of these, the files that exist: the three root files, the root `.editorconfig`, and every `.editorconfig` in a parent folder of a given path.
+  - **Errors**: every ESLint message is one entry in `errors`, whatever its severity, in the order of `files` and then by line. `rule` is ESLint's rule name. A message without one gets `parse-error` when the file cannot be linted, else `unused-directive`.
+  - **A file that cannot be parsed** has 1 `parse-error` entry and no entry in `unformatted` or `exceptions`. `fix` and `format` leave it byte-identical and still handle the other paths.
+  - **`fix`** applies ESLint's automatic fixes and then the format. **`format`** changes format only.
+  - **`--at <ref>`** is valid only with `check`. A path that does not exist at `<ref>` is not in `files`.
+  - **0 paths**: every setup check below still runs, loading `eslint.config.mjs` included.
+  - **Writes**: `check` writes no file in the Project Repo. `fix` and `format` change only covered paths, and when they end with exit `1`, every file has its content from before the call.
+- Rules for `exceptions` (only real comments count, not text in a string):
+
+  | Comment | `rules` | `scope` |
+  |---|---|---|
+  | `eslint-disable-line`, `eslint-disable-next-line` | the rules it names, or empty | `line` |
+  | `eslint-disable`, closed for all its rules by `eslint-enable` inside the same function, or directly around one function | the rules it names, or empty | `function` |
+  | every other `eslint-disable` | the rules it names, or empty | `file` |
+  | `/* eslint <rule>: <setting> */`, whatever the setting | the rules it sets | `file` |
+  | `/* global ... */`, `/* globals ... */` | `no-undef` | `file` |
+  | `/* exported ... */` | `no-unused-vars` | `file` |
+  | `prettier-ignore` | `format` | `line` when the code that it covers is on one line, `function` when that code is one function or inside one, else `file` |
+
+  - `reason` is the text after `--` in the comment, trimmed. For `prettier-ignore`, which cannot hold more text, it is the text of a `// format: <reason>` comment on the line directly above. Missing or empty text is `null`.
+  - `until` is the date when that text starts with `until <YYYY-MM-DD>` and the date exists in the calendar; `reason` is then the rest, without a leading colon. Otherwise `until` is `null`.
+- Failure:
+  - Setup or repair stops with one line and commits nothing. It restores every file it changed and removes every file it created; only `node_modules/` may differ:
+    - `Stack:` in `AGENTS.md` does not list `node-esm` -> `Stack: does not list node-esm - add it to AGENTS.md, then rerun /eslint-node-esm`
+    - another settings file from the table -> `<file> is another ESLint or Prettier settings file - move its settings to eslint.config.mjs or .prettierrc.json, or delete it, then rerun /eslint-node-esm`
+    - the package install fails -> npm's first error line
+    - the Developer answers `stop`, or there is no Developer to answer -> the file that needs a decision
+    - the closing `check` with 0 paths does not end with exit `0` -> its `cause`
+  - The lint script exits `1` with the first of these as `cause`, and with `files`, `errors`, `unformatted`, and `exceptions` empty:
+    - `usage: lint-check.mjs check|fix|format [--at <ref>] -- [<path>...]` - an unknown operation or argument, `--at` without `check`, or no `--`
+    - `path is outside the repository: <path>`
+    - `<package> is not installed - run npm install` - the first missing one, in the order of Packages
+    - `<file> not found - run /eslint-node-esm` - `eslint.config.mjs`, then `.prettierrc.json`
+    - `<file> cannot be loaded - <first line of the error>` - the same two files
+    - `unknown ref: <ref>`
+    - `eslint did not finish: <first line of the error>`, or the same line with `prettier`
+- Examples:
+  - Given a `node-esm` Project Repo whose `package.json` has no `"type"`, when `/eslint-node-esm` finishes, then `lint.workflow.json` is `{"addon": "eslint-node-esm"}`, `"type"` is still missing, no existing `.mjs` file changed, and there is exactly 1 new commit.
+  - Given that setup and `src/bad.mjs` holding `var x = 1`, when `check -- src/bad.mjs` runs, then it exits `2`, `errors` holds `no-var` and `no-unused-vars` on line 1, `unformatted` is `["src/bad.mjs"]`, and the file is byte-identical. (failure)
+  - Given `src/ok.mjs` holding `export const a = 1;` and a final newline, when `check -- src/ok.mjs README.md src/gone.mjs` runs, then it exits `0` with `files` `["src/ok.mjs"]`.
+  - Given the same function with 5 parameters in `src/f.mjs` and `core/x/tests/f.mjs`, when `check` runs on both, then `max-params` is reported only for `src/f.mjs`.
+  - Given `src/nested/eslint.config.mjs` that turns every rule off, when `check -- src/nested/v.mjs` runs on a file with `export var y = 1;`, then `no-var` is still reported. (failure)
+  - Given `src/broken.mjs` holding `export const = ;` and an unformatted `src/a.mjs`, when `format -- src/broken.mjs src/a.mjs` runs, then `src/a.mjs` is formatted, `src/broken.mjs` is byte-identical, and the exit is `2` with 1 `parse-error`. (failure)
+  - Given `/* eslint-disable max-depth -- until 2027-03-31: parser rewrite */` at the top of `src/legacy.mjs` with no `eslint-enable`, when `check` runs, then its entry has `scope` `file`, `rules` `["max-depth"]`, `reason` `parser rewrite`, and `until` `2027-03-31`.
+  - Given `// eslint-disable-next-line` with no rule above a `var` line, when `check` runs, then its entry has empty `rules` and `reason` `null`. (failure guard for workflow-core R197)
+  - Given `// format: matrix layout` directly above `// prettier-ignore` and a one-line array, when `check` runs, then its entry has `rules` `["format"]`, `scope` `line`, and `reason` `matrix layout`.
+  - Given a fresh clone with no `node_modules/`, when `check --` runs, then it exits `1` with `cause` `eslint is not installed - run npm install`, and nothing is installed. (failure)
+  - Given `fix -- ../other/a.mjs`, when it runs, then it exits `1` with `cause` `path is outside the repository: ../other/a.mjs`, and that file is unchanged. (failure)
+  - Given an `eslint.config.mjs` with an extra rule, when setup runs and the Developer answers `keep it`, then the file is byte-identical and `lint.workflow.json` is written; when the answer is `stop`, then no file changed and nothing is committed. (failure)
+  - Given `.eslintrc.json` at the root, when setup runs, then it stops naming that file, and `git status --porcelain` is unchanged. (failure)
+  - Given `{"addon": "eslint-node-esm", "warn": true}` and `Lint stopped: Lint Config is invalid - ...`, when `/eslint-node-esm` runs, then `lint.workflow.json` is `{"addon": "eslint-node-esm"}`, every settings file is byte-identical, and there is 1 new commit.
+
 ## Quality Thresholds
 - Ordering -> R35 holds before any other requirement in this spec is delivered, so Claude Code is guarded while v1 is built. This orders R35's first delivery only, not the move to `core/` (R179) or the single registration.
 - One guard run -> in a Launch Script session in `Personal.Workflow` and in a copy-layout session, 1 guard process starts per tool call in each Harness.
 - Seamless relay -> switching Harness mid-Card takes exactly one Launch Script call with the other Harness name. No handoff file is written, and `git status --porcelain` in the Project Repo is unchanged by the switch.
 - Version identity -> the same `Personal.Workflow` content yields the same workflow version on both machines (clone vs zip), 100% of runs.
 - Offline -> the Update Script and the Launch Script succeed with network access disabled (Harness sign-in excluded).
+- Offline lint -> the lint script makes 0 network calls and 0 model calls, and gives the same result with network access disabled. Its speed limit is owned by workflow-core's Quality Thresholds (R192).
 
 ## External Constraints
 - Harness hook payloads, deny formats, and skill and agent discovery locations - Anthropic and GitHub. Probed on Claude Code 2.1.330 and Copilot CLI 1.0.116:
@@ -464,6 +569,7 @@
 - Platform: Windows only for the move, the copy-layout registration, and the shipped preferences - the Developer.
 - Work machine: the only update path is a downloaded zip plus the Update Script against a Home Repo the Developer names, with no network, touching only workflow-owned files - the Developer's employer.
 - Prerequisites stay Git, Node.js LTS (`22.12+` or `24`), and the two Harnesses - existing `README.md`.
+- A Project Repo that uses `eslint-node-esm` needs Node.js `22.13+` or `24+` - ESLint 10.
 - `agents-md` adapts `agent-instructions` from the Developer's `AI.Workflows` repository (`.github/skills/agent-instructions/SKILL.md`) - the Developer.
 - Targets are Claude Code and Copilot CLI only; VS Code is an optional viewer - the Developer.
 - Claude Code agent fields - Anthropic, per the subagent documentation for Claude Code 2.1.332:
@@ -474,10 +580,18 @@
   - `/tasks` shows each running agent's model and effort.
 - Copilot CLI agent fields: a `model` list of display names tried in order, and `reasoning-effort` - GitHub.
 - `Mutation Contract` and `Mutation Config` (`mutation.workflow.json`): folder shape, resolution, invocation, exit codes, and result fields - owner: workflow-core R126; this spec specifies only the add-ons that implement it.
+- `Lint Config` (`lint.workflow.json`), the lint script call, the lint result, exit codes, and who may add a `Lint Exception` - owner: workflow-core R193-R199; this spec specifies only the add-on that implements them (R192).
+- The lint and format baseline - `context-2026-12-22-1957.md`, which takes it from `.workflow/incubations/node-esm-focused-linting.md` (R192).
+- ESLint and Prettier behavior that R192 relies on - their maintainers. Probed on ESLint 10.17.0, `eslint-plugin-sonarjs` 4.2.3, and Prettier 3.10.3:
+  - ESLint reports a parse error and an unused disable comment without a rule name.
+  - Both tools use a nested settings file in place of the root one unless they are told which file to use.
+  - The ignored folder `dist/` matches only at the root in `eslint.config.mjs`, and at any depth in `.prettierignore`.
+  - Prettier ignores a `prettier-ignore` comment that holds any other text, such as a reason.
+- Focused lint covers only `node-esm`; `node-javascript`, `node-typescript`, and `csharp` stay as they are until the trial on `Personal.Workflow` is judged - `context-2026-12-22-1957.md`.
 - Native mutation reports and logs - owner: each mutation tool. StrykerJS's JSON report gives each mutant's `replacement` and `location` (R162).
 - Worker ceiling 8 and the shipped `"concurrency": "50%"` - `context-2026-12-12-2048.md` (R163).
 - `node-esm` uses StrykerJS with its TAP runner until StrykerJS ships a native `node:test` runner (StrykerJS PR `#6020`, parked) - `context-2026-12-06-0922.md`.
-- Zero runtime dependencies in `Personal.Workflow` `.mjs` modules and in every file copied to a Home Repo; `Personal.Workflow` stays usable as a normal Project Repo - `context-2026-12-06-0922.md`.
+- Zero runtime dependencies in `Personal.Workflow` `.mjs` modules and in every file copied to a Home Repo; `Personal.Workflow` stays usable as a normal Project Repo - `context-2026-12-06-0922.md`. Only the root `eslint.config.mjs`, a dev-only settings file, may import packages - `context-2026-12-22-1957.md`.
 - `Stack:` line format - owner: `agents-md` (R44) and R38.
 - `Tracked Doc` tag line (`<!-- tracked-doc: <slug>[, <slug>...] -->`), no-prose-assertion rule, and pre-landing refresh - owner: workflow-core R139-R140; CommonMark HTML comment syntax.
 
@@ -492,6 +606,9 @@
 - `stryker-node-esm`'s `## Fix-round guardrails` section in `SKILL.md`: read by workflow-core R156 (R166).
 - `mutation.workflow.json` as written by `/stryker-node-esm` setup and repair, including the replace-or-stop question (R167).
 - Mutation add-on gate scripts: run by the `/pull-work` Gate through workflow-core's `Mutation Contract` (R126-R127); their scope, exit mapping, and causes are in R130 and R131.
+- `/eslint-node-esm`: setup and repair, their questions, and their stop lines in R192.
+- `eslint-node-esm`'s lint script `scripts/lint-check.mjs`: run by Workflow Core and by engineers through workflow-core R193's call; covered files, rule names, exceptions, and causes in R192.
+- `lint.workflow.json` as written by `/eslint-node-esm` (R192).
 - `Tracked Doc` tag line in `README.md` and `language-addons/README.md` (`<!-- tracked-doc: <slug>[, <slug>...] -->`): conforms to workflow-core R139 and is read by `/pull-work`'s R140 refresh.
 
 ## Left To Planning
@@ -514,6 +631,9 @@
 - How the gate script finds the suites importing each mutated file (shared with R131's scope rule) and reads `replacement` (R162).
 - How acceptance tests set the host CPU count seen by the gate script, and how the worker count is passed to StrykerJS (R163).
 - Formatting of the rewritten `mutation.workflow.json` (one line or indented); only parsed values and key order are pinned (R167).
+- How the lint script runs ESLint and Prettier from the Project Repo's `node_modules/` without importing them, how it finds comments and function borders, and how it reads content at `--at <ref>` (R192).
+- How `fix` and `format` restore files after an unusable run, and how setup compares an existing `eslint.config.mjs` with the baseline (R192).
+- Exact package versions within the named majors, the comments in the baseline files, and the layout of the add-on's reference text (R192).
 
 ## Assumptions
 - R180: `launch claude --settings ...` is refused. Reason: Claude Code applies only the last `--settings`, so passing it on would remove every denied tool, and the session requires them in every Claude Code session. The direct command in `README.md` stays available for a session with other settings.
@@ -552,7 +672,7 @@
 - R131: the add-on is named `stryker-node-esm`. Reason: `/addon-author` names folders `<tool>-<id>`; the stack ID is fixed by the session.
 - R131: only `.mjs` files imported directly by a `tests/unit/` suite are mutated. Reason: the session gates "unit-covered" files and parks legacy unit backfill; mutating uncovered files would force that backfill.
 - R131: pilot module `core/tools/workflow-check/src/glossary-model.mjs`. Reason: 62 lines, 5 exports, no file or process I/O, used by three `workflow-check` rules that every stage runs.
-- R131: code style and test harness are `not applicable` for `node-esm`. Reason: `node:test` needs no setup and the session adds only a mutation add-on.
+- R131: only the test harness is `not applicable` for `node-esm`. Reason: `node:test` needs no setup.
 - R131/R44: `agents-md` still proposes `node-javascript` for a lone `package.json`, so `Personal.Workflow`'s `Stack: node-esm` is written directly and kept by R44's agreement rule. Reason: R44 is not amended by this session.
 - R132: excluded names apply at any depth of the install set, and so does `tests/`: `core/tools/*/tests/` is not installed. Reason: the Update Script already skips every `tests/` folder, and the locked suites check it.
 - R132: a package import rejects the whole run instead of skipping the file. Reason: matches `invalid-agent`'s validate-before-write rule; a skipped file would break the add-on silently.
@@ -578,3 +698,19 @@
 - R167: a non-object file is shown and replaced only on the Developer's answer; no answer counts as `keep it and stop` (Developer answer, Q1).
 - R167: applies only to `stryker-node-esm` - the session parks the other three Stryker add-ons, and `/addon-author` scaffolds are not named.
 - R51: changes reach sessions started after the run, not running ones. Reason: Claude Code loads `--add-dir` agents only at session start.
+- R192: a comment that sets a rule, `global`, and `exported` count as whole-file `Lint Exception`s. Reason: each loosens a rule for the whole file, and an unlisted way to do that would let an engineer pass by silencing a rule.
+- R192: a `/* eslint <rule>: ... */` comment counts even when it is stricter. Reason: the script then needs no judgment, and project-wide rules belong in `eslint.config.mjs`.
+- R192: the reason for `prettier-ignore` stands in a `// format:` comment directly above it. Reason: a probe showed that Prettier ignores the comment when it holds more text.
+- R192: a whole-file date is written as `until <YYYY-MM-DD>:` at the start of the reason. Reason: workflow-core R197 needs a date in the comment, and this is close to the Card's `file until <YYYY-MM-DD>`.
+- R192: root settings only. Reason: a probe showed that a nested settings file silently replaces the root rules, and the incubation forbids nested ones.
+- R192: a missing `.prettierrc.json` is an unusable setup, not plain Prettier. Reason: in a repository with its own style, a silent default would reformat whole files.
+- R192: repair restores a missing settings file from its last commit. Reason: plain Prettier in place of a repository's own style would reformat whole files.
+- R192: a run that ends with exit `1` restores every file. Reason: workflow-core R194 expects the files to equal HEAD after such a run.
+- R192: setup keeps an existing `.prettierrc.json` and `.editorconfig` but asks about `eslint.config.mjs`. Reason: format style is taste, while different rules change what the check catches.
+- R192: setup stops at another ESLint or Prettier settings file and does not delete it. Reason: editors may prefer that file over the baseline, and only the Developer can decide to drop it.
+- R192: setup overwrites an older `lint.workflow.json` without a question. Reason: the format has no Developer-owned keys, unlike `waiverCap` (R167).
+- R192: setup adds no `lint` or `format` script to `package.json`. Reason: such scripts check the whole repository, which the session rejects, and the incubation's baseline lists none.
+- R192: setup stops when `Stack:` does not list `node-esm`. Reason: workflow-core R193 would reject the finished setup for that cause.
+- R131/R192: `Personal.Workflow`'s style is in `.prettierrc.json`, and adoption reformats no existing `.mjs` file. Reason: the session puts a one-time reformat out of scope.
+- R132: the excluded settings names include `.eslintrc*`, `prettier.config.*`, and `.editorconfig`. Reason: they are the other names of the same settings, and an `.editorconfig` in the Home Repo would steer the Developer's own files.
+- R45: `/addon-author` keeps scaffolding code-style add-ons with a Gate suite line and no lint script. Reason: the session limits focused lint to `node-esm` and does not amend R45.
