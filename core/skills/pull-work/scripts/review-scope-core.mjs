@@ -1,4 +1,5 @@
-// Pure reading of a plan's Oracle paths and a Phase file's Cards, and the rules of the comparison base, for review-scope.mjs.
+// Pure reading of a plan's Oracle paths and a Phase file's Cards, the rules of the comparison base, and the hunks of a
+// diff, for review-scope.mjs and review-exceptions.mjs.
 import { codeSpans } from './gate-core.mjs';
 
 const CODE_KIND = /^- \*\*Kind:\*\*\s*`?(build|fix|setup)\b/;
@@ -115,4 +116,35 @@ export function settleOverlap(merged, current, after) {
   // git ends the last line of a side before a marker; take that line end off again.
   if (tail !== null && tail.at(-1) !== 0x0a) text = text.replace(/\r?\n$/, '');
   return Buffer.from(text, 'latin1');
+}
+
+const HUNK = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm;
+const count = (text) => (text === undefined ? 1 : Number(text));
+
+// The hunks of a `git diff -U0` text: `start` and `count` are the new side.
+export function hunksOf(diffText) {
+  return [...diffText.matchAll(HUNK)].map((match) => ({
+    start: Number(match[2]),
+    count: count(match[3]),
+    oldCount: count(match[1]),
+  }));
+}
+
+// The lines below a `line` exception that its window holds: a comment can take several lines before its code.
+const LINES_BELOW = 4;
+
+// Whether a hunk changes the window of a Lint Exception that starts at `line`. A hunk with `count` 0 is a deletion
+// after line `start`.
+export function touches(hunks, { line, scope }) {
+  if (scope === 'file') return hunks.length > 0;
+  const last = scope === 'function' ? Infinity : line + LINES_BELOW;
+  return hunks.some(({ start, count: size }) =>
+    size === 0 ? start >= line && start < last : start <= last && start + size - 1 >= line,
+  );
+}
+
+// Where `line`, a line outside every hunk, stood before the diff.
+export function oldLine(hunks, line) {
+  const above = hunks.filter(({ start, count: size }) => (size === 0 ? start < line : start + size - 1 < line));
+  return above.reduce((old, { count: size, oldCount }) => old - (size - oldCount), line);
 }

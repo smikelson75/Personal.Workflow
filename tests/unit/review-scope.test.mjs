@@ -5,9 +5,12 @@ import {
   codePhase,
   excluded,
   formatCase,
+  hunksOf,
+  oldLine,
   oraclePaths,
   sameContent,
   settleOverlap,
+  touches,
   trustsMerge,
 } from '../../core/skills/pull-work/scripts/review-scope-core.mjs';
 
@@ -246,4 +249,49 @@ test('settleOverlap reads a marker-like line that is out of turn as content of i
 
 test('settleOverlap keeps current when only the start side has another line count', () => {
   assert.equal(settle(conflict(['a  \n'], ['a  \n', 'gone\n'], ['a\n'])), 'top\na  \nend\n');
+});
+
+test('hunksOf reads both sides of each hunk header, with a missing count as 1', () => {
+  const diff = 'diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -3 +3 @@ fn\n-a\n+b\n@@ -8,0 +9,2 @@\n+c\n+d\n@@ -12,3 +14,0 @@\n-@@ -1 +1 @@\n';
+  assert.deepEqual(hunksOf(diff), [
+    { start: 3, count: 1, oldCount: 1 },
+    { start: 9, count: 2, oldCount: 0 },
+    { start: 14, count: 0, oldCount: 3 },
+  ]);
+  assert.deepEqual(hunksOf(''), []);
+});
+
+const added = (start, count = 1) => ({ start, count, oldCount: 0 });
+const removed = (start) => ({ start, count: 0, oldCount: 1 });
+
+test('touches holds a line exception to its line and the 4 below it', () => {
+  const at = { line: 10, scope: 'line' };
+  for (const [hunk, expected] of [
+    [added(9), false],
+    [added(8, 3), true],
+    [added(10), true],
+    [added(14), true],
+    [added(15), false],
+    [removed(9), false],
+    [removed(10), true],
+    [removed(13), true],
+    [removed(14), false],
+  ]) {
+    assert.equal(touches([hunk], at), expected, JSON.stringify(hunk));
+  }
+});
+
+test('touches reads a function exception to the end of the file and a file exception as a whole', () => {
+  assert.equal(touches([added(900)], { line: 10, scope: 'function' }), true);
+  assert.equal(touches([removed(900)], { line: 10, scope: 'function' }), true);
+  assert.equal(touches([added(9)], { line: 10, scope: 'function' }), false);
+  assert.equal(touches([removed(0)], { line: 10, scope: 'file' }), true);
+  assert.equal(touches([], { line: 10, scope: 'file' }), false);
+});
+
+test('oldLine takes off what the hunks above a line added and removed', () => {
+  assert.equal(oldLine([added(1, 2)], 32), 30);
+  assert.equal(oldLine([removed(0)], 29), 30);
+  assert.equal(oldLine([{ start: 4, count: 1, oldCount: 3 }, added(6, 4)], 32), 30);
+  assert.equal(oldLine([added(40, 2), removed(32)], 32), 32);
 });
