@@ -173,3 +173,66 @@
 - **Do not:** edit `core/tools/workflow-core/tests/**`; name a lint or format tool; renumber a step; add a lens, an agent, or a dispatch; change the stop triggers of `phase-lead.agent.md`; add dependencies
 - **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R198-07|R198-08|R198-09|R198-10|R122-14)\]" core/tools/workflow-core/tests/acceptance/p48-s05.test.mjs` exit 0; 5 target tests run
 - **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S06 - Kill P48 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `eaaf6db9021fba6974ede9ab124363affa38aff6`
+- **Targets:**
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:9:Regex#3` - `core/skills/pull-work/scripts/lint-record-core.mjs:9` Regex -> `/^\s+\s/`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:11:Regex` - `core/skills/pull-work/scripts/lint-record-core.mjs:11` Regex -> `` /(`+)(?!`).*?(?<!`)\1(?!`)/ ``
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:13:Regex` - `core/skills/pull-work/scripts/lint-record-core.mjs:13` Regex -> `/\r?\n/`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:ConditionalExpression#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:18` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:LogicalOperator` - `core/skills/pull-work/scripts/lint-record-core.mjs:18` LogicalOperator -> `index > start || index < end`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:18` EqualityOperator -> `index >= start`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:ConditionalExpression` - `core/skills/pull-work/scripts/lint-record-core.mjs:18` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:ConditionalExpression#5` - `core/skills/pull-work/scripts/lint-record-core.mjs:18` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#3` - `core/skills/pull-work/scripts/lint-record-core.mjs:18` EqualityOperator -> `index <= end`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:ConditionalExpression` - `core/skills/pull-work/scripts/lint-record-core.mjs:21` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:EqualityOperator` - `core/skills/pull-work/scripts/lint-record-core.mjs:21` EqualityOperator -> `at + size <= end`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:ArithmeticOperator` - `core/skills/pull-work/scripts/lint-record-core.mjs:21` ArithmeticOperator -> `at - size`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:39:ConditionalExpression` - `core/skills/pull-work/scripts/lint-record-core.mjs:39` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:39:UnaryOperator` - `core/skills/pull-work/scripts/lint-record-core.mjs:39` UnaryOperator -> `+1`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:47:ConditionalExpression#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:47` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:49:ConditionalExpression#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:49` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:49:EqualityOperator#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:49` EqualityOperator -> `added.length >= 0`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:57:Regex#3` - `core/skills/pull-work/scripts/lint-record-core.mjs:57` Regex -> `/^(?:\.\/+)/`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:57:Regex` - `core/skills/pull-work/scripts/lint-record-core.mjs:57` Regex -> `/(?:\.\/+)+/`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:57:Regex#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:57` Regex -> `/^(?:\.\/)+/`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:82:OptionalChaining` - `core/skills/pull-work/scripts/lint-record-core.mjs:82` OptionalChaining -> `LEADING_SPAN.exec(text)[0]`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:89:MethodExpression` - `core/skills/pull-work/scripts/lint-record-core.mjs:89` MethodExpression -> `scope`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:89:MethodExpression#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:89` MethodExpression -> `reason.join(' - ')`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:95:UnaryOperator` - `core/skills/pull-work/scripts/lint-record-core.mjs:95` UnaryOperator -> `+1`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:96:ArrayDeclaration` - `core/skills/pull-work/scripts/lint-record-core.mjs:96` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:96:MethodExpression` - `core/skills/pull-work/scripts/lint-record-core.mjs:96` MethodExpression -> `lines`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:100:MethodExpression` - `core/skills/pull-work/scripts/lint-record-core.mjs:100` MethodExpression -> `bullets`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:96:ArithmeticOperator` - `core/skills/pull-work/scripts/lint-record-core.mjs:96` ArithmeticOperator -> `field.at - 1`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:106:Regex` - `core/skills/pull-work/scripts/lint-record-core.mjs:106` Regex -> `/(?:\.\/+)+/`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:106:Regex#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:106` Regex -> `/^(?:\.\/)+/`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:114:ArrowFunction#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:114` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:116:MethodExpression` - `core/skills/pull-work/scripts/lint-record-core.mjs:116` MethodExpression -> `cards`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:118:EqualityOperator#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:118` EqualityOperator -> `same.length >= (shared.get(key)?.length ?? 0)`
+  - `core/skills/pull-work/scripts/lint-exception-core.mjs:135:BooleanLiteral` - `core/skills/pull-work/scripts/lint-exception-core.mjs:135` BooleanLiteral -> `true`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:121:Regex#5` - `core/skills/pull-work/scripts/review-scope-core.mjs:121` Regex -> `/^@@ -\d+(?:,(\d))? \+(\d+)(?:,(\d+))? @@/gm`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:121:Regex#10` - `core/skills/pull-work/scripts/review-scope-core.mjs:121` Regex -> `/^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d))? @@/gm`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:141:MethodExpression` - `core/skills/pull-work/scripts/review-scope-core.mjs:141` MethodExpression -> `"hunks.every(({\n  start,\n  count: size\n}) => size === 0 ? start >= line && start < last : start <= last && start + size - 1 >= line)"` (JSON string)
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:148:ConditionalExpression#2` - `core/skills/pull-work/scripts/review-scope-core.mjs:148` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:148:EqualityOperator#4` - `core/skills/pull-work/scripts/review-scope-core.mjs:148` EqualityOperator -> `start + size - 1 <= line`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:148:ArithmeticOperator` - `core/skills/pull-work/scripts/review-scope-core.mjs:148` ArithmeticOperator -> `start - size`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:148:ArithmeticOperator#2` - `core/skills/pull-work/scripts/review-scope-core.mjs:148` ArithmeticOperator -> `start + size + 1`
+- **No coverage:**
+  - `core/skills/pull-work/scripts/lint-record-core.mjs` - 5 no-coverage mutants on lines 76, 82-83, 89
+- **Waived:** 6
+- **Critique:** none
+- **Confirmed equivalents:** none
+- **Files:** edit `tests/unit/lint-exception-core.test.mjs`; edit `tests/unit/lint-record-core.test.mjs`; edit `tests/unit/review-scope.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/lint-exception-core.test.mjs tests/unit/lint-record-core.test.mjs tests/unit/review-scope.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts

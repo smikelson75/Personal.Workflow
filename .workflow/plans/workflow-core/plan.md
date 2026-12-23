@@ -179,3 +179,4 @@
 | S03 | A script lists the unplanned `Lint Exception`s of a `Review` round | completed |
 | S04 | The skills record lint facts on Cards and show the lint lines at `Branch Landing` | completed |
 | S05 | The `Contract & Edge Cases` lens judges unplanned `Lint Exception`s, and a confirmed one gets a fix Card | completed |
+| S06 | Kill P48 mutation survivors, round 1 | in progress |
