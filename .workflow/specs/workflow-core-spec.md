@@ -1,12 +1,12 @@
 # Behavior Spec - Workflow Core
 
 ## Sources
-- Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`), `context-2026-12-06-0922.md` (R17 amend, R126-R129; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-07-2004.md` (R23 amend, R133-R137; builds on `context-2026-12-06-0922.md`), `context-2026-12-08-1611.md` (R100 amend, R138-R143; builds on `context-2026-12-07-2004.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`), `context-2026-12-11-0735.md` (R99, R122, R137 amend; R145-R149; builds on `context-2026-12-08-1611.md`, `context-2026-12-07-2004.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-12-2048.md` (R126-R129 amend; `workflow-core` R150-R161, R164; builds on `context-2026-12-11-0735.md`, `context-2026-12-06-0922.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-13-0125.md` (R157 restated; builds on `context-2026-12-12-2048.md`, `context-2026-11-29-0926.md`), `context-2026-12-13-2115.md` (`workflow-core` R168; builds on `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`), `context-2026-12-16-2045.md` (R147, R150 restated; R169-R173; builds on `context-2026-12-13-2115.md`, `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`, `context-2026-12-11-0735.md`), `context-2026-12-16-2126.md` (R174-R178; builds on `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`), `context-2026-12-17-1810.md` (R145, R147, R174-R176, R178 restated; R177 retired; builds on `context-2026-12-16-2126.md`, `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`), `context-2026-12-19-2005.md` (R183, R184; builds on `context-2026-12-17-1810.md`, `context-2026-12-13-2115.md`, `context-2026-12-08-1611.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`, `context-2026-11-25-1955.md`), `context-2026-12-19-2243.md` (R185-R191; builds on `context-2026-12-19-2005.md`)
+- Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`), `context-2026-12-06-0922.md` (R17 amend, R126-R129; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-07-2004.md` (R23 amend, R133-R137; builds on `context-2026-12-06-0922.md`), `context-2026-12-08-1611.md` (R100 amend, R138-R143; builds on `context-2026-12-07-2004.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`), `context-2026-12-11-0735.md` (R99, R122, R137 amend; R145-R149; builds on `context-2026-12-08-1611.md`, `context-2026-12-07-2004.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-12-2048.md` (R126-R129 amend; `workflow-core` R150-R161, R164; builds on `context-2026-12-11-0735.md`, `context-2026-12-06-0922.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-13-0125.md` (R157 restated; builds on `context-2026-12-12-2048.md`, `context-2026-11-29-0926.md`), `context-2026-12-13-2115.md` (`workflow-core` R168; builds on `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`), `context-2026-12-16-2045.md` (R147, R150 restated; R169-R173; builds on `context-2026-12-13-2115.md`, `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`, `context-2026-12-11-0735.md`), `context-2026-12-16-2126.md` (R174-R178; builds on `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`), `context-2026-12-17-1810.md` (R145, R147, R174-R176, R178 restated; R177 retired; builds on `context-2026-12-16-2126.md`, `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`), `context-2026-12-19-2005.md` (R183, R184; builds on `context-2026-12-17-1810.md`, `context-2026-12-13-2115.md`, `context-2026-12-08-1611.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`, `context-2026-11-25-1955.md`), `context-2026-12-19-2243.md` (R185-R191; builds on `context-2026-12-19-2005.md`), `context-2026-12-22-1957.md` (`workflow-core` R193-R200; builds on `context-2026-12-19-2243.md`, `context-2026-12-19-2005.md`)
 - Language: `.workflow/language.md`
-- Companion specs: [workflow-check-spec.md](workflow-check-spec.md) holds R2, R11, and R18 from the same Session; [home-repo-workflow-spec.md](home-repo-workflow-spec.md) holds the Update Script, agent pins, the `Stack:` statement (R38), and the mutation `Language Add-ons` that implement the `Mutation Contract` (R45, R130-R132), and the `core/` source folder with its Workflow source definition (R179); [workflow-core-spec.md](workflow-core-spec.md) holds Glossary input contracts.
+- Companion specs: [workflow-check-spec.md](workflow-check-spec.md) holds R2, R11, and R18 from the same Session; [home-repo-workflow-spec.md](home-repo-workflow-spec.md) holds the Update Script, agent pins, the `Stack:` statement (R38), and the mutation `Language Add-ons` that implement the `Mutation Contract` (R45, R130-R132), the `core/` source folder with its Workflow source definition (R179), and the lint add-on that implements the lint script (R131, R132, R192); [workflow-core-spec.md](workflow-core-spec.md) holds Glossary input contracts.
 
 ## Target Outcome
-- once v1 is done, brain-storm -> behavior-spec -> `/work-planner` -> `/pull-work` reaches `done` with every stage starting from a clean working tree, keeps active `Phase` work off `main` on a plain Git `Working Branch` across both `Harness`es and coupled `Product`s (landing on `main` only after all modified `Product`s are green and the Developer approves `Branch Landing`), stops only at Checkpoints, takes in spec changes and defect reports without hand edits, stops preventable upstream leaks before they reach `## Carry-forward`, runs three fixed parallel read-only `Review Lens`es after `Gate` passes on every code `Phase` (`main..HEAD` initially, `<pre-fix>..HEAD` on post-fix re-reviews capped at 5 rounds), resolves contract-preserving `senior` snags and post-build `Review` defects autonomously through a read-only strong-model `Phase Lead` and four-way `Oracle` separation (with zero weakened assertions and engineers denied on locked `Oracle` paths), prints an ephemeral scannable `Landing Audit` at `Branch Landing` without writing to `.workflow/`, and reaches `done` only when every spec rule has a passing acceptance test in each capability it governs and `## Carry-forward` is empty (with `work-planner` as its sole clearer). Mutation gating is tool-blind, diffs against `main` (`main..HEAD`) on a `Working Branch`, and runs the same in Home and copy layouts; surviving mutants are fixed inside `/pull-work` by unit-suite-only `fix` Cards that run only the affected unit suites, list their targets compactly, recover in-session from a fix-round `exit 1`, and never re-ask about an equivalent recorded as a `Waiver`; every Card runs only its own suites, the first `Gate` pass runs the full suite, later passes defer sibling `Product` suites until once before the `Phase` completes, splitting only a `Gate` suite line in the splittable form that Plan mode checks and never splitting by guessing, `/work-planner` sweeps for known rework causes and has every Card checked against the spec and the files it edits (`Card Check`) before acceptance cases are written, fixing clear faults once and showing disputed faults and spec contradictions to the Developer at the Checkpoint without stopping planning, and `/pull-work` never peeks at background work; the unit suites StrykerJS reruns per mutant never start a process for `landing-audit`, `oracle-edit`, or `review-scope`, whose CLI shells are tested only outside `tests/unit/`. Planning and execution run in separate Conversations, Cards are coded by the cheapest Tier that can do them, `Phase Review` drops redundant `Review` flag approval, and `fixture-leak.mjs` flags only non-contract synthetic literals as a `Review` clue. Routine spec work routes into existing `Product`s and only a second-or-later new `Product` stops for the Developer; locked `Oracle`s hold only machine- and agent-read files while human-facing `Tracked Doc`s refresh once before `Branch Landing`; and `/retire-product` folds or drops a `Product` on a `Working Branch` with no tombstones. Path rules give `core/` in `Personal.Workflow` the treatment that `.github/` has, and leave a `Project Repo`'s own `core/` folder alone; every live file names the source of `Workflow Core` as `core/`. `/queue` and its status script show, with no model call, the active `Feature`, the live stage of each of its `Product`s, queued work, parked `Incubation`s, and one command to paste next; one urgent `Relief` `Phase` runs at a `Phase` boundary, and the paused `Feature` then resumes by itself.
+- once v1 is done, brain-storm -> behavior-spec -> `/work-planner` -> `/pull-work` reaches `done` with every stage starting from a clean working tree, keeps active `Phase` work off `main` on a plain Git `Working Branch` across both `Harness`es and coupled `Product`s (landing on `main` only after all modified `Product`s are green and the Developer approves `Branch Landing`), stops only at Checkpoints, takes in spec changes and defect reports without hand edits, stops preventable upstream leaks before they reach `## Carry-forward`, runs three fixed parallel read-only `Review Lens`es after `Gate` passes on every code `Phase` (`main..HEAD` initially, `<pre-fix>..HEAD` on post-fix re-reviews capped at 5 rounds), resolves contract-preserving `senior` snags and post-build `Review` defects autonomously through a read-only strong-model `Phase Lead` and four-way `Oracle` separation (with zero weakened assertions and engineers denied on locked `Oracle` paths), prints an ephemeral scannable `Landing Audit` at `Branch Landing` without writing to `.workflow/`, and reaches `done` only when every spec rule has a passing acceptance test in each capability it governs and `## Carry-forward` is empty (with `work-planner` as its sole clearer). Mutation gating is tool-blind, diffs against `main` (`main..HEAD`) on a `Working Branch`, and runs the same in Home and copy layouts; surviving mutants are fixed inside `/pull-work` by unit-suite-only `fix` Cards that run only the affected unit suites, list their targets compactly, recover in-session from a fix-round `exit 1`, and never re-ask about an equivalent recorded as a `Waiver`; every Card runs only its own suites, the first `Gate` pass runs the full suite, later passes defer sibling `Product` suites until once before the `Phase` completes, splitting only a `Gate` suite line in the splittable form that Plan mode checks and never splitting by guessing, `/work-planner` sweeps for known rework causes and has every Card checked against the spec and the files it edits (`Card Check`) before acceptance cases are written, fixing clear faults once and showing disputed faults and spec contradictions to the Developer at the Checkpoint without stopping planning, and `/pull-work` never peeks at background work; the unit suites StrykerJS reruns per mutant never start a process for `landing-audit`, `oracle-edit`, or `review-scope`, whose CLI shells are tested only outside `tests/unit/`. Planning and execution run in separate Conversations, Cards are coded by the cheapest Tier that can do them, `Phase Review` drops redundant `Review` flag approval, and `fixture-leak.mjs` flags only non-contract synthetic literals as a `Review` clue. Routine spec work routes into existing `Product`s and only a second-or-later new `Product` stops for the Developer; locked `Oracle`s hold only machine- and agent-read files while human-facing `Tracked Doc`s refresh once before `Branch Landing`; and `/retire-product` folds or drops a `Product` on a `Working Branch` with no tombstones. Path rules give `core/` in `Personal.Workflow` the treatment that `.github/` has, and leave a `Project Repo`'s own `core/` folder alone; every live file names the source of `Workflow Core` as `core/`. `/queue` and its status script show, with no model call, the active `Feature`, the live stage of each of its `Product`s, queued work, parked `Incubation`s, and one command to paste next; one urgent `Relief` `Phase` runs at a `Phase` boundary, and the paused `Feature` then resumes by itself. With a `Lint Config`, every Card passes a lint and format check on only its own `Files`, existing files are formatted in commits that `Review` does not see, old lint errors are fixed as files are touched, a script stops an engineer from silencing a rule, and `Branch Landing` shows one lint count line; without one, nothing changes.
 
 ## Requirements
 
@@ -355,7 +355,7 @@
 - Rules:
   - `senior-engineer` may choose internal structure inside the Card's `Files` that the Decisions leave unpinned, and obeys every Decision.
   - It never edits a path outside `Files`, a locked acceptance test or other Oracle path, a public interface or persisted format, or anything a `Do not` line forbids, and never asks the Developer. When the Card cannot be done within these limits it stops and reports to its caller.
-  - After every `junior` and `senior` Card returns, `/pull-work` runs the materialized `Done when` command (exit 0 with the expected test count), `git diff --exit-code <Tests locked> -- <Oracle>`, and `fixture-leak` (R148); a `fixture-leak` exit 1 passes its hits as clues to the next `Review` (R148), sets no `Review` line, and the slice still completes. A `main` Card gets the `Done when` and Oracle checks.
+  - After every `junior` and `senior` Card returns, `/pull-work` runs the materialized `Done when` command (exit 0 with the expected test count), `git diff --exit-code <Tests locked> -- <Oracle>`, and `fixture-leak` (R148); a `fixture-leak` exit 1 passes its hits as clues to the next `Review` (R148), sets no `Review` line, and the slice still completes. A `main` Card gets the `Done when` and Oracle checks. With a `Lint Config`, `Done when` includes the focused check of R193 for every Tier.
   - Any failed check is a stop handled by R99.
   - `junior-engineer` and `senior-engineer` are closed-world: they read the Card, not the Glossary (workflow-core R34).
 - Examples:
@@ -368,7 +368,7 @@
   - **Senior stop** (a stop on a `senior` Card, or on an escalated Card's `senior-engineer` dispatch): `/pull-work` keeps the stop report, check output, and the Card's diff, then reverts every uncommitted change of that Card to HEAD, including out-of-`Files` and `Oracle` edits. It never implements the Card's code inline. Then:
     - **Outside cause** (missing tool, network, credential, or permission): no `Phase Lead` dispatch and no retry; the Card takes the blocked path, and the brief names the cause and what the Developer must do.
     - **Any other cause**: `/pull-work` dispatches `phase-lead` (R145) once for that stop, with the Card, every stop report so far, the check output, the kept diff, the spec path, and `.workflow/language.md`. `Phase Lead` returns exactly one outcome:
-      - `retry`: contract-preserving guidance. It may add non-`Oracle`, non-`.workflow/` paths to the Card's `Files` and add facts to its `Decisions` that the spec and Glossary already fix; every such change is written to the Card in the phase file. A fresh `senior-engineer` (new context, never the failed one) then gets the Card and the guidance.
+      - `retry`: contract-preserving guidance. It may add non-`Oracle`, non-`.workflow/` paths to the Card's `Files` and add facts to its `Decisions` that the spec and Glossary already fix; every such change is written to the Card in the phase file. With a `Lint Config`, an added path follows R194 and R195, and is never a lint or format settings file (R197). A fresh `senior-engineer` (new context, never the failed one) then gets the Card and the guidance.
       - `fixture repair`: the stop comes from a locked acceptance test or harness fault that needs zero assertion change; R147 repairs it, and after approval and re-lock a fresh `senior-engineer` gets the Card.
       - `stop` with one trigger, `spec-gap`, `weakened-assertion`, or `adr-candidate` (R145): no retry; the Card takes the blocked path, and the brief names the trigger (`spec-gap` also prints a black-box `/behavior-spec <slug>` prompt naming the observable gap).
   - **Retry cap**: at most 2 fresh `senior-engineer` retries per Card per `/pull-work` run. A `senior` Card gets at most 3 `senior-engineer` dispatches and 2 `phase-lead` dispatches; an escalated `junior` Card gets at most 1 `junior-engineer` and 3 `senior-engineer` dispatches.
@@ -568,6 +568,7 @@
   - **Every code `Phase`, once**: after `Gate` passes, `Review` runs the initial sweep on every code `Phase`, in both lanes, whatever `Review` lines its Cards carry (R148). A `Phase` that is not a code `Phase` dispatches no lens and completes `Review` clean.
   - **Parallel and read-only**: the initial sweep dispatches all three lenses in one parallel batch through `code-review` (Copilot CLI's built-in agent, Claude Code's `core/agents/code-review.agent.md`; home-repo-workflow R43), each with its lens name and focus, the diff (R137), the spec path, `.workflow/language.md`, and the `Phase`'s Card `Decisions`. No lens changes a file.
   - **No input or proof, no finding**: `code-review.agent.md` and `/pull-work`'s lens prompt (same text in both Harnesses) require a `failing input:` or `proof:` on every finding and omit style, naming, and preference. A returned note without one is dropped with the reason `no failing input or proof`; it is never written to `## Carry-forward`, `plan.md`, or `phase-NN.md`.
+  - **`Lint Exception`s**: with a `Lint Config`, the `Contract & Edge Cases` lens also judges unplanned `Lint Exception`s (R198), the one exception to omitting style.
   - **Routing**: when all three lenses return `none` or only dropped notes, no `phase-lead` runs and `Review` completes. Otherwise every finding goes to `phase-lead` (R145); no finding goes to `## Carry-forward` (R120).
 - Failure:
   - a note without `failing input:` or `proof:` -> dropped; nothing written to `## Carry-forward`, `plan.md`, or `phase-NN.md`; listed as dropped in the `Landing Audit` (R149).
@@ -627,7 +628,7 @@
     - when the `Waiver File` holds at least 1 `Waiver` after the step: `Mutation waivers: <t> persisted, <w> matched this run, <n> new` (R160)
     - after R128 fix rounds: `Mutation fixes: <r> rounds, <k> survivors killed, <e> equivalents`
     - one line per equivalent newly confirmed in this Gate run (R129): `Equivalent: <id> - <reason>`, with ` (Developer-approved)` appended for over-cap approvals; survivors removed by a persisted `Waiver` get no line
-  - `exit 1` on the Gate's first gate run (including contract breaches and an enabled line whose `Mutation Config` is missing, invalid, or does not resolve), and any contract breach -> `/pull-work` stops: it reverts every uncommitted change made by R128 rounds and no other path, leaves `Next: gate PNN`, commits nothing for the mutation step, and prints `Mutation stopped: <cause>`, `Log: <log>` (when a log exists), and, when paths appeared during the run (R126), its `Changed during the mutation run:` lines followed by `If another session made these changes, commit or move them, then rerun /pull-work <slug>.`, ending with `Continue: run /<A> in a fresh Conversation.` (the add-on's skill repairs its setup and `Mutation Config`). A non-breach `exit 1` on a fix-round rerun follows R155 instead.
+  - `exit 1` on the Gate's first gate run (including contract breaches and an enabled line whose `Mutation Config` is missing, invalid, or does not resolve), and any contract breach -> `/pull-work` stops: it reverts every uncommitted change made by R128 rounds and no other path, leaves `Next: gate PNN`, commits nothing for the mutation step (a formatting commit that R194 made before a round stays), and prints `Mutation stopped: <cause>`, `Log: <log>` (when a log exists), and, when paths appeared during the run (R126), its `Changed during the mutation run:` lines followed by `If another session made these changes, commit or move them, then rerun /pull-work <slug>.`, ending with `Continue: run /<A> in a fresh Conversation.` (the add-on's skill repairs its setup and `Mutation Config`). A non-breach `exit 1` on a fix-round rerun follows R155 instead.
   - The changes made by R128 rounds are exactly: the fix Cards and status changes in the `Plan`'s `plan.md` and phase file, the `Waiver File`, and the paths in the fix Cards' `Files`. Every revert of the mutation step that ends the step (this stop and R128's exhaustion) restores only those paths. Any other uncommitted path stays as it is, and no nested Git repository or worktree folder is ever deleted.
   - `/pull-work` never edits the `Mutation Config`, and never classifies an `exit 1`; it retries one only as R155 allows.
 - Failure:
@@ -651,7 +652,7 @@
   - A rerun that exits `1` is a failed round handled by R155; a contract breach follows R127's stop.
   - R99's escalation ladder does not apply to mutation fix Cards: a stop is a failed round, and each fix Card is dispatched once.
 - Failure:
-  - exhaustion -> no unit-suite change committed; production code, Oracle paths, tool configs, and the `Mutation Config` equal HEAD before the Gate; `git status --porcelain` empty except for paths the rounds did not change (R127).
+  - exhaustion -> no unit-suite change committed, except R194's formatting commit; production code, Oracle paths, tool configs, and the `Mutation Config` equal HEAD before the Gate; `git status --porcelain` empty except for paths the rounds did not change (R127).
 - Examples:
   - Given `exit 2` with survivor `src/total.mjs:12:9:ConditionalExpression`, when fix Card S08 adds a boundary assertion, the rerun exits `0`, and `Mutation Reviewer` approves, then HEAD is `test(calc): kill P03 mutation survivors` and `Review` starts.
   - Given S08 edits `src/total.mjs`, when its checks run, then the edit is reverted, 1 retry is spent, and round 2 starts with a new fix Card (failure).
@@ -784,6 +785,7 @@
   - **Initial `Review` sweep** (R122): every lens gets `git diff main...HEAD` limited to paths outside `.workflow/` and the plan's `Oracle`. This holds every file modified on the `Working Branch`, including earlier `Phase`s on the same branch and every resolved merge conflict whose content differs from `main`. Files that only `main` changed (merged in by R134) are not in it.
   - **Post-fix re-review** (R146): every lens gets `git diff <pre-fix>..HEAD` limited to the files the round's own commits changed, outside `.workflow/` and the `Oracle`. Earlier branch code the round did not touch, and files a `main` merge brought in during the round, are not in it. Each lens also gets those files' content at HEAD.
   - **Re-verify after a `main` merge** (R134, R135): `Review` covers `git diff main..HEAD` limited to the files the merge commit changed, outside `.workflow/` and the `Oracle`; with no such file, no lens runs. Its findings follow R145 and R146 like any other round.
+  - **Formatting commits**: with a `Lint Config`, each of the `Review` diffs above leaves out the changes that formatting commits made (R194). `Gate` mutation still gets the whole range.
   - `PLAN-FORMAT.md` marks `Phase base` optional and legacy; a `plan.md` that still carries it runs with zero manual edits.
   - The same scoping applies in Claude Code and Copilot CLI, in the Home and copy layouts.
 - Failure:
@@ -1055,8 +1057,8 @@
     3. `test-author` makes the edit inside the window and changes nothing outside the Card's `Acceptance tests` paths.
     4. The Fixture Repair Check runs: first `oracle-edit.mjs check <slug> <SNN>`, then the Card's own tests (R150). Only after both pass does `/pull-work` dispatch read-only `test-reviewer`, never in parallel with them. `test-reviewer` returns `approve` or `reject` with a per-check `pass` or `fail - <path:line> <what changed>`. For a regression case it also checks that existing content is unchanged, that the change only adds, that each new case is tagged, and that each new case fails on the current code for the finding's reason.
   - **Approve**: `/pull-work` commits the tests, then moves `Tests locked` to that commit in a second commit (the existing Fixture Repair commit pair), and only then dispatches a fresh engineer for the retried Card, or for the fix Card once every regression case of the round is locked (R173).
-  - **Tag retry**: a tag-format miss is an `oracle-edit.mjs check` exit 1 on a `Scope: regression` Card where every reported miss is about a new case's tag: an `Adds` ID with no new case that holds its literal tag, or a new case whose tag is not in `Adds`. On the first one for a Card in a run, `/pull-work` keeps the draft, dispatches `test-author` once more with the miss lines, reruns the whole Fixture Repair Check, prints `Tag retry: SNN - <miss>[; <miss>...]` in the brief, and asks the Developer nothing. Any miss on that rerun rejects. A check that also reports any other miss (a removed or changed locked line, a path outside the Card, or no `Adds` line) rejects at once.
-  - **Reject**, or any Fixture Repair Check miss other than a first tag-format miss: every `Oracle` path returns to `Tests locked`, and `/pull-work` stops on the existing Fixture Repair failure path: the Card becomes `Scope: assertion` with the reviewer's report (or the check's miss lines when no reviewer ran), `Next: phase review PNN`, a commit, and the `/work-planner` Continue line. No engineer is dispatched.
+  - **Tag retry**: a tag-format miss is an `oracle-edit.mjs check` exit 1 on a `Scope: regression` Card where every reported miss is about a new case's tag: an `Adds` ID with no new case that holds its literal tag, or a new case whose tag is not in `Adds`. On the first one for a Card in a run, `/pull-work` keeps the draft, dispatches `test-author` once more with the miss lines, reruns the whole Fixture Repair Check, prints `Tag retry: SNN - <miss>[; <miss>...]` in the brief, and asks the Developer nothing. Any miss on that rerun rejects. With a `Lint Config`, the Fixture Repair Check also runs R196's check, and a lint or format miss, on a Card of either `Scope`, shares this one retry. A check that also reports any other miss (a removed or changed locked line, a path outside the Card, or no `Adds` line) rejects at once.
+  - **Reject**, or any Fixture Repair Check miss other than a first tag-format, lint, or format miss: every `Oracle` path returns to `Tests locked`, and `/pull-work` stops on the existing Fixture Repair failure path: the Card becomes `Scope: assertion` with the reviewer's report (or the check's miss lines when no reviewer ran), `Next: phase review PNN`, a commit, and the `/work-planner` Continue line. No engineer is dispatched.
   - Outside an open window, every locked `Oracle` edit is denied for every agent. An engineer's `Oracle` change is always an R99 stop.
   - The `small` lane follows the same four roles, with no lock to move; `test-reviewer` diffs against HEAD.
   - **Writing rules**: on every `test-author` run, in `/work-planner` and `/pull-work` and in both lanes, it follows two rules before the `Oracle` is locked. These are writing rules, not an extra check or an extra dispatch.
@@ -1118,7 +1120,7 @@
   - With 2 or more modified `Product`s, each item line starts with `<slug>`.
   - A `Phase` completed before this change, with no audit facts, shows `Review: <phase>: not recorded`.
 - Rules:
-  - The `Landing Audit` appears at every `Branch Landing` presentation by `/pull-work`, including re-offers after `hold` in a later Conversation. Then come R135's existing landing lines and R140's `Tracked Docs:` line, and the `approve` / `hold` question.
+  - The `Landing Audit` appears at every `Branch Landing` presentation by `/pull-work`, including re-offers after `hold` in a later Conversation. Then come R135's existing landing lines and R140's `Tracked Docs:` line, with a `Lint Config` the lint lines of R200, and the `approve` / `hold` question.
   - It writes no file under `.workflow/`, leaves no untracked file, and adds no question.
   - `/retire-product`'s `Branch Landing` (R143) prints no `Landing Audit`.
 - Failure:
@@ -1141,10 +1143,12 @@
     - `fix` from `Triage` or Revise: the scenarios in its `Restores`, every other failing test it was written for, plus every unit and CLI suite in its `Files`.
     - `fix` from a mutation round (R128): exactly the gate result's `unitSuites` entries (the unit suites importing the mutated files, R161), as before.
     - `test-fix`, any `Scope`: its `Restores` or `Adds` scenarios in its `Acceptance tests`.
+    - a cleanup Card (R195), whatever its `Kind`: the existing suites that exercise the file, each named by file path on the Card.
   - A unit or CLI suite in `Files` is a test file listed there that is outside every `Plan`'s `Oracle`. It runs whole. A failing test with no scenario ID runs through its whole test file.
 - Rules:
   - The `Done when` names its test files one by one, uses the phase `Gate` suite line's test runner, and selects scenarios by their IDs. It never names an `Oracle` folder or a glob, and never runs a test that is not one of the Card's own tests.
   - **Which runner**: when the phase `Gate` suite line is a splittable suite line (R170), the `Done when` uses its runner prefix, and the line's other steps keep their text and place. When the line is not splittable, with or without the deferral marker, the `Done when` uses the phase header's `Harness` `run` command and its select form instead. A `Done when` is never built by guessing which words of a line that is not splittable are options and which are test paths. This holds for every Card kind, mutation fix Cards included.
+  - With a `Lint Config`, the sent `Done when` also runs the focused check on the Card's `Files` (R193). It runs no test and changes nothing in the rules above.
   - `/pull-work`'s check after the Card (R152) reruns the same `Done when` and nothing wider.
   - A newly written `Done when` holds no `{regression-exclude}`: no other Card's unfinished scenario is ever selected. A Card written earlier that holds it is materialized as before and needs no edit.
   - A `Review` fix Card with no regression case and no unit or CLI suite in `Files` runs no test: its `Done when` is `git diff --check HEAD -- <Files>`, and the next `Gate` pass and the re-review (R146) judge the fix.
@@ -1346,6 +1350,8 @@
     - `fix` from `Triage` or Revise: its `Restores` scenarios and the other failing tests it was written for; at least one fails.
     - `verify`: its own tests, which pass; a failure sets the Card `blocked` as before.
     - `setup`, and any other `Review` `fix`: its `Done when`, which only has to run.
+    - a cleanup Card (R195): its own tests, which pass; a failure sets the Card `blocked`.
+  - The focused check never runs here, also when a `Done when` is run (R193). With a `Lint Config`, the formatting commit comes between the path checks and the tests (R194).
   - A suite file that the Card's `Files` lists as `create` is left out, because it does not exist yet. When nothing is left to run, the test part passes.
   - A miss sets the Card `blocked`, as before.
 - Failure:
@@ -1855,6 +1861,219 @@
   - Given `main` checked out and open `workflow/calc-p02`, when `apply` runs, then it exits 3 with `queue: open-working-branch: switch to workflow/calc-p02, then rerun.` (failure).
   - Given two changes of which the second names an unknown Entry, when `apply` runs, then neither change is written (failure).
 
+### R193 - Every Card is linted and format-checked on only its own `Files`
+- Data:
+  - `Lint Config`: the file `lint.workflow.json` at the Project Repo root; one JSON object, `{"addon": "<A>"}` or `{"addon": "<A>", "args": ["<arg>", ...]}`. `addon` matches `[a-z0-9][a-z0-9-]*`. `args` is optional (default `[]`) and an array of strings. No other keys are allowed.
+  - Lint add-on: a skill folder named `<A>` whose `SKILL.md` has the line `- **Lint stack:** <stack-id>` and which holds the lint script `scripts/lint-check.mjs`.
+  - Lint script call: `node <resolved>/scripts/lint-check.mjs <operation> <args...> [--at <ref>] -- [<path>...]`, run from the Project Repo root without a shell. `<args...>` are the `Lint Config`'s `args`. The operations are:
+    - `check`: lints the paths and checks their format; changes no file. With `--at <ref>` it checks the content that the paths have at that commit, under the lint settings on disk.
+    - `fix`: applies every automatic lint fix and the format to the paths, then reports what `check` would report.
+    - `format`: applies only the format to the paths, then reports the same way.
+  - Lint result: the lint script's stdout is exactly one line holding one JSON object:
+    - `files`: the given paths that the add-on covers: they exist, have a type it lints, and are not ignored by its settings
+    - `errors`: array of `{"file", "line", "rule", "message"}`; a file that cannot be parsed is one error
+    - `unformatted`: array of the paths in `files` that are not formatted
+    - `exceptions`: array of every `Lint Exception` in `files`: `{"file", "line", "scope", "rules", "reason", "until"}`; `scope` is `line`, `function`, or `file` (R197), `rules` is an array of rule names (empty when the comment names none), and `reason` and `until` are strings or `null`
+    - `settings`: repo-relative paths of the existing files that steer the add-on's linting, formatting, or ignore lists
+    - `cause`: `null`, or a non-empty string naming why the run is unusable
+  - Lint exit codes: `0` with no `errors` and no `unformatted`; `1` for an unusable run, with `cause` set; `2` with at least 1 entry in `errors` or `unformatted`.
+  - The **focused check** of a Card: `check` on the paths in the Card's `Files`, plus the `Lint Exception` rules of R197.
+- Rules:
+  - **Resolution**: `<A>` resolves only from the roots that R126 names for a mutation add-on, in both layouts. A folder without the `Lint stack` line or the lint script does not resolve.
+  - **Where it runs**: with a `Lint Config`, the focused check is part of every Card's `Done when`, beside its own tests (R150), and `/pull-work` (or `/work-planner` for a `setup` Card, R96) runs it again after the Card. It covers every Card `Kind`, `Tier`, and lane:
+
+    | Card | What the focused check covers |
+    |---|---|
+    | `build`, `setup`, and every `fix` Card, including `Review`, `Triage`, and mutation fix Cards | every path in `Files` |
+    | `verify` (`Files: none`) | nothing |
+    | `test-fix`, any `Scope` | its `Acceptance tests`, by R196's rule for locked tests |
+
+  - **What passes**: a path that the lint script does not list in `files` passes. This covers non-code files, deleted files, and ignored files. An error in a path outside the Card's `Files` never fails the Card and is not printed.
+  - **What fails**: any entry in `errors` or `unformatted`, and any broken R197 rule. The check exits non-zero and prints one line per miss: `lint: <path>:<line> <rule> - <message>`, `format: <path>`, or `exception: <path>:<line> <rule> - <broken rule>`. A miss after the Card is a stop (R98, R99). In a mutation fix round it is a failed round (R128).
+  - **Not before Dispatch**: the Pre-Dispatch Check (R169) runs no focused check, and a lint or format miss never sets a Card `blocked` there.
+  - **Not in the `Gate`**: the `Gate` gains no lint step, and its `suite` line stays as written. A suite line that already lints, from another stack's add-on, is unchanged.
+  - **Automatic fixes**: an engineer may run `fix` on paths in its Card's `Files` and on no other path. `junior-engineer.agent.md` and `senior-engineer.agent.md` state this as a stable marker.
+  - **Stack-neutral**: Workflow Core names no lint or format tool for this check: in the `Personal.Workflow` source, `core/skills/pull-work/`, `core/skills/work-planner/`, and `core/agents/` contain 0 case-insensitive matches of `eslint` or `prettier`.
+  - **Setup is checked first**: `/work-planner` checks that the lint setup is usable before a run writes or presents Cards, and `/pull-work` checks it before it dispatches a Card. The check is a `check` call with 0 paths. The causes are:
+    - `Lint Config is invalid - <detail>`
+    - `add-on '<A>' is not installed`
+    - `add-on '<A>' is for stack '<s>' but Stack: is '<ids or none>'`
+    - the lint script's own `cause`, such as a lint tool that is not installed
+    - `lint script broke its contract - <detail>`: stdout that is not one JSON line, another exit code, `0` with errors, `1` with no `cause`, or `2` with neither errors nor unformatted paths
+- Failure:
+  - an unusable setup in `/work-planner` -> it prints `Lint stopped: <cause>`, writes and commits nothing, asks no question, and leaves `Next` unchanged.
+  - an unusable setup before a Dispatch in `/pull-work` -> the same line; the Card is not dispatched, the phase file and `Next` stay unchanged, and nothing is committed. Inside a mutation fix round, the uncommitted round changes are also reverted as R127 describes.
+  - both stops end with `Continue: run /<A> in a fresh Conversation.` When the `Lint Config` names no valid `addon`, they end with `Correct or delete lint.workflow.json, then rerun /<command> <slug>.`
+  - a lint setup that becomes unusable while a Card is being built -> an outside cause in R99.
+  - a run that skips the focused check while a `Lint Config` exists -> violates R193.
+- Examples:
+  - Given `lint.workflow.json` `{"addon": "eslint-node-esm"}` and `build` Card S02 with `Files: edit src/total.mjs; edit README.md`, when S02 is done and `src/total.mjs` holds `var x = 1`, then `/pull-work calc`'s check after the Card prints a `lint: src/total.mjs:<line> no-var - ...` line and S02 follows R99 (failure).
+  - Given the same S02 with a clean `src/total.mjs` and 5 lint errors in `src/old.mjs`, which S02 does not list, when `/pull-work calc` checks S02, then S02 is `completed` and no line names `src/old.mjs`.
+  - Given Card S03 with `Files: edit docs/notes.md; edit src/gone.mjs`, and S03 deletes `src/gone.mjs`, when `/pull-work calc` checks S03, then the focused check passes.
+  - Given mutation fix Card S08 leaves an unused variable in `tests/unit/total.test.mjs`, when its checks run, then the round fails and 1 retry is spent (failure).
+  - Given P04 whose suite line is `node --test tests/acceptance/`, when `/pull-work calc` runs the `Gate`, then no lint or format command runs.
+  - Given `lint.workflow.json` `{"addon": "eslint-node-esm", "warn": true}`, when `/work-planner calc` runs, then it prints `Lint stopped: Lint Config is invalid - ...` naming `warn`, `git status --porcelain` is empty, and `HEAD` is unchanged (failure).
+  - Given a fresh clone where the lint tool is not installed, when `/pull-work calc` is about to dispatch S02, then it prints `Lint stopped: <the lint script's cause>` and `Continue: run /eslint-node-esm in a fresh Conversation.`, S02 is not dispatched, and `Next` still names S02 (failure).
+
+### R194 - Existing files are formatted in their own commit before Dispatch
+- Rules:
+  - With a `Lint Config`, before a Card's Dispatch the session that dispatches it runs `format` on every existing path in the Card's `Files`. Only covered files change (R193); for `node-esm` these are `.js`, `.mjs`, and `.cjs` files. Each file is formatted in full.
+  - **Order**: the path checks of R169, then the formatting commit, then R169's test part, then Dispatch.
+  - When at least 1 file changed, those files, and nothing else, go into one commit `style(<slug>): format files for SNN`. With no changed file there is no commit. The commit asks nothing.
+  - Cards that are dispatched in one parallel batch are all formatted before the batch's first Dispatch, with one commit per Card.
+  - The step runs before every Dispatch of a Card, so a path that a `retry` adds to `Files` (R99) is formatted too. It is skipped while the Card's `Files` hold uncommitted changes from an interrupted run.
+  - The formatting commit stays when the Card later stops, is reverted, or is `blocked`: "equal to HEAD" in R96 and R99 means HEAD after this commit.
+  - **Mutation fix rounds**: the unit suites in the fix Card's `Files` are formatted and committed the same way before the round's Dispatch. That commit stays when the round is reverted, the `Gate` stops, or the rounds are exhausted (R127, R128).
+  - Paths in the `Oracle` are never formatted (R196).
+  - **The Card's own diff**: the Card's completion commit holds no change of the formatting commit.
+  - **Review**: the diff that every `Review Lens` and `phase-lead` gets (R137) holds every change of its range except the changes that formatting commits made. A file whose only change in the range is formatting is left out, and with no file left no lens runs.
+  - **Landing**: `Branch Landing` squashes formatting commits into `M` like every other commit (R135). `main` gets no separate formatting commit.
+- Failure:
+  - `format` ends with exit `1` -> the stop of R193 before a Dispatch; the files equal HEAD and nothing is committed.
+  - a formatting commit that holds a path outside the Card's `Files`, a new file, or a change other than format -> violates R194.
+- Examples:
+  - Given S02 with `Files: edit src/total.mjs; create src/round.mjs` and an unformatted `src/total.mjs`, when `/pull-work calc` dispatches S02, then HEAD is first `style(calc): format files for S02` holding only `src/total.mjs`, S02's own tests then run, and `feat(calc): <S02 slice name>` holds only S02's behavior change.
+  - Given that `Phase` reaches `Review`, when the lenses are dispatched, then their diff of `src/total.mjs` shows S02's change and none of the 80 lines that only the formatting commit changed.
+  - Given S03 whose `Files` are all formatted, when it is dispatched, then no `style(calc)` commit is made.
+  - Given S02 stops and is reverted, when `senior-engineer` gets it, then `src/total.mjs` is the formatted version, and no second formatting commit is made.
+  - Given S05 with `Files: edit config/app.json; edit docs/use.md`, when it is dispatched in a `node-esm` Project Repo, then neither file is changed by formatting.
+  - Given `src/total.mjs` cannot be formatted because the formatter crashes, when `/pull-work calc` is about to dispatch S02, then it prints `Lint stopped: <cause>`, `git status --porcelain` is empty, and S02 is not dispatched (failure).
+
+### R195 - `/work-planner` finds old lint errors and plans their fix
+- Data:
+  - An **old lint error** of a Card: an entry in `errors`, or a `Lint Exception` that names no rule, gives no reason, or whose date is before today, in an existing file that the Card's `Files` lists as `edit`. An unformatted file is not one, because R194 formats it.
+  - A **cleanup Card**: a Card that only fixes old lint errors in one file and changes no behavior. Its own tests (R150) are the existing suites that exercise the file, each named by file path; they pass before and after it, unchanged.
+  - With a `Lint Config`, the phase file's header holds `- **Old lint errors:** <n> in <m> files; in Cards: <SNN> (<k>)[, ...]; cleanup Cards: <SNN> (<path>, <k>)[, ...]`. An empty list is written `none`, and with 0 errors the line is `- **Old lint errors:** none`.
+- Rules:
+  - `/work-planner` checks every Card that the next Checkpoint presents, in both lanes, before `Card Check` (R174), and again when a Card's `Files` change. It runs the lint script and does not judge by reading.
+  - **Where the fix goes**: the fix joins the Card when every old error in the file is one of these; otherwise the file gets one cleanup Card that runs before every Card that edits the file:
+    - an error that `fix` removes by itself
+    - an error in a function, or in top-level code, that the Card changes anyway
+    - an error that is fixed in place, such as an unused variable: no function is split, merged, or moved, and no parameter list changes
+  - A `setup` Card, a split Card (R164) included, always takes the fix itself, because it is built before `Phase Review`.
+  - When several Cards edit the file, the first one in Card order takes the fix. The Card that takes it names each error's rule and line in its text.
+  - Instead of a fix, `/work-planner` may propose a planned `Lint Exception` (R197). The Developer approves it with the Card.
+  - A cleanup Card is not a slice for the `small` lane's limit of 2 slices.
+  - `Phase Review` shows the header line, the cleanup Cards, and the Cards that take a fix, and adds no question. `Setup-Card Approval` shows the same for its `setup` Cards.
+  - **Locked tests win**: a cleanup changes no locked test. When a locked test fails after a cleanup, the cleanup is wrong: it is redone so that the test passes unchanged, or the production line gets a `Lint Exception` under R197.
+  - **Cards that `/pull-work` writes or extends** (`Review` fix Cards, mutation fix Cards, and paths that a `retry` adds): `/pull-work` runs the lint script on those files first, and every old lint error joins that Card. It plans no cleanup Card and asks nothing.
+  - **A missed old error**: an engineer that meets an old lint error in its `Files` which the Card does not name, in code that the Card does not change, stops and reports it. It neither fixes nor excepts it. The stop follows R99: the `senior-engineer` that gets the Card with that stop report may fix the reported error, and for a `senior` Card `phase-lead` may return `retry` with the error added to `Decisions`. R99's caps end the loop. Both engineer agent files state the stop as a stable marker.
+- Failure:
+  - a `Lint Config` and no `Old lint errors:` line -> no Checkpoint is presented until the check has run.
+  - a cleanup Card that changes behavior or a locked test -> violates R195.
+  - an engineer that stops for a missed old error on its last allowed Dispatch -> the Card is `blocked` as a `Stall` (R99).
+- Examples:
+  - Given S02 edits only `parse()` in `src/total.mjs`, and that file has 1 unused variable in `format()`, when `/work-planner calc` plans P04, then S02 names that error, no cleanup Card is added, and the header holds `Old lint errors: 1 in 1 files; in Cards: S02 (1); cleanup Cards: none`.
+  - Given `report()` in the same file is over the complexity limit and S02 does not change it, when `/work-planner calc` plans P04, then a cleanup Card S01 for `src/total.mjs` is presented at `Phase Review`, and S02 depends on S01.
+  - Given S01 splits `report()` and the locked `[R2-04]` then fails, when `/pull-work calc` handles it, then `[R2-04]` equals `Tests locked`, and S01's change is redone or `report()` gets a `Lint Exception` (failure).
+  - Given `junior-engineer` meets an unlisted nested-conditional error in a function that S03 does not change, when it returns, then it reports `stopped` with that error, and `senior-engineer` gets S03 with the report.
+  - Given `Review` fix Card S11 lists the sibling copy `src/b.mjs`, which has 2 old lint errors, when `/pull-work calc` writes S11, then S11 names both, no cleanup Card is added, and no question is asked.
+
+### R196 - New acceptance tests pass lint and format; locked tests are never changed for them
+- Rules:
+  - With a `Lint Config`, every new acceptance test file passes `check` in full, and its `Lint Exception`s follow R197, before the Developer approves its Card at `Phase Review`. This holds in both lanes, whoever wrote the file.
+  - Files in a fixture folder, an `Acceptance tests` path that ends in `/`, are data and are not checked.
+  - `/work-planner` runs `fix` on the new test files, then `check`. When a miss is left, the author (`test-author`, or the session itself) corrects the file once and the check runs again. When a miss is still left, `Phase Review` shows the miss lines with that Card and the Card is discussed as a named item (R23), even when the Developer approves all. It ends approved only after the check passes; otherwise it stays `planned`.
+  - **Locked tests**: no agent changes a locked test only for lint or format, `fix` and `format` never run on one, and no Card is planned to clean one up. In the `small` lane, a committed acceptance test counts as locked.
+  - **A later edit to a locked test** (a `test-fix` Card of any `Scope`) only has to add no new lint error: for each rule, the edited file has at most as many entries in `errors` as it had at the lock. Its format is not checked. A new `Lint Exception` in it follows R197. A new file that the Card adds follows the rule for new files.
+  - **In Fixture Repair** (R147), a lint or format miss is handled like a tag-format miss: `test-author` is dispatched once more with the miss lines. The two kinds of miss share that one retry, and any miss on the rerun rejects.
+- Failure:
+  - a Card approved while a new acceptance test of it fails the check -> violates R196.
+  - an old lint error or old format in a locked test that stops a Card, a fixture repair, or a `Phase` -> violates R196.
+- Examples:
+  - Given `test-author` writes `tests/acceptance/p04-s02.test.mjs` with an unused import, when `/work-planner calc` prepares `Phase Review`, then the import is gone or the author is dispatched once more, and the Checkpoint shows S02 with no miss line.
+  - Given the locked `tests/acceptance/p01-s01.test.mjs` is unformatted and holds 3 unused variables, when a `Scope: fixture` Card changes one spawn option in it, then the check passes with 3 unused variables, and the file's other lines stay byte-identical.
+  - Given the same edit adds a fourth unused variable, when the Fixture Repair Check runs, then it prints that rule's `lint:` line, and `test-author` is dispatched once more (failure).
+  - Given the retry again leaves 4 unused variables, when the check runs, then the test paths equal `Tests locked`, `Next` is `phase review P04`, and `test-reviewer` was dispatched 0 times (failure).
+  - Given the new test file still has 1 error after its author's correction, when `Phase Review` is presented and the Developer approves all, then S02 is discussed alone with its `lint:` line, and every other Card is approved (failure).
+  - Given S04's `Acceptance tests` list `tests/acceptance/fixtures/p04-s04/`, which holds `bad.mjs` with `var x = 1`, when `/work-planner calc` prepares `Phase Review`, then `bad.mjs` causes no miss.
+
+### R197 - A `Lint Exception` names its rule and reason, and a script enforces who may add it
+- Data:
+  - Every comment that turns a lint or format rule off, or loosens one, is a `Lint Exception`. A comment that turns formatting off has the rule name `format`.
+  - Scope: `line` covers one line; `function` covers one function or a part of it; every wider or unclosed comment is `file`.
+  - A Card's optional `- **Lint exceptions:**` field holds its planned ones, one sub-bullet each:
+    - `add <path> - <rule>[, <rule>...] - <line|function> - <reason>`
+    - `add <path> - <rule>[, <rule>...] - file until <YYYY-MM-DD> - <reason>`
+    - `remove <path> - <rule>[, <rule>...] - <reason>`
+  - A `Lint Exception` is **new** when the file holds more of them with the same rules and scope than at the Card's Dispatch. One that only moved to another line in its file is not new; one that moved to another file is new there.
+  - A new one is **planned** when an `add` line of the Card names its path, rules, and scope. Every other new one is **unplanned**.
+- Rules:
+  - **The script decides**: these rules are part of the focused check (R193). An engineer's report or a reviewer's opinion never replaces the script's result. A Card fails when:
+
+    | Broken rule | Applies to |
+    |---|---|
+    | the `Lint Exception` names no rule | every one in the Card's `Files` |
+    | it gives no reason | every one in the Card's `Files` |
+    | it is unplanned, and the Card was not built by `senior-engineer` | new ones |
+    | it is unplanned and its scope is `file` | new ones |
+    | its scope is `file`, and its comment holds no valid date or another date than the Card's `add` line | new ones |
+    | a `remove` line names one that is still there | the Card's `remove` lines |
+
+  - **Who may add an unplanned one**: only `senior-engineer`, for a `line` or `function`, on any Card it is dispatched with, an escalated `junior` Card included. `junior-engineer`, `test-author`, and the session that builds a `main` Card may add only planned ones. The focused check in the sent `Done when` applies the limits of the engineer that gets the Card.
+  - **Planned ones** are approved with their Card at `Phase Review` or `Setup-Card Approval`, with no extra question. A `Lint Exception` in a new acceptance test is planned on that test's Card.
+  - **Whole-file date**: the date is a calendar date after the day of approval, written in the comment and in the Card's `add` line. After that date, the exception is an old lint error for the next Card planned on the file (R195): `/work-planner` plans a `remove`, or an `add` with a new date for approval. A date that passes while a Card is being built does not fail that Card.
+  - **No way around the rules**: a Card that `/pull-work` writes or extends (`Review` and mutation fix Cards, and `retry` paths, R99) never lists the `Lint Config` or a path in the lint result's `settings`. Only a Card approved at a Checkpoint may change them. A change to one outside `Files` is a stop (R98).
+- Failure:
+  - any broken rule -> the focused check prints its `exception:` line and the Card is a stop (R99).
+  - an engineer that passes by turning a rule off outside these rules -> violates R197.
+- Examples:
+  - Given `junior-engineer` adds a comment that turns `no-shadow` off for one line of `src/total.mjs` and S02 has no `Lint exceptions` field, when `/pull-work calc` checks S02, then it prints `exception: src/total.mjs:<line> no-shadow - ...`, and S02 goes to `senior-engineer` (failure).
+  - Given `senior-engineer` adds the same comment with the reason `callback API fixes the name`, when S02 is checked, then the check passes, and the exception is unplanned (R198).
+  - Given `senior-engineer` adds the comment with no reason, when S02 is checked, then the Card fails (failure).
+  - Given `senior-engineer` turns `max-depth` off for the whole of `src/legacy.mjs` and S05 has no `add` line for it, when S05 is checked, then the Card fails (failure).
+  - Given S05 has `add src/legacy.mjs - max-depth - file until 2027-03-31 - parser rewrite is planned`, when the comment holds the rule, a reason, and `2027-03-31`, then the check passes; when the comment holds no date, then the Card fails (failure).
+  - Given that exception still stands on 2027-04-01, when `/work-planner calc` plans a Card that edits `src/legacy.mjs`, then the header line counts it as an old lint error.
+  - Given a `small`-lane `main` Card whose code gets an unplanned `Lint Exception`, when `/pull-work calc` checks it, then the Card fails and takes R99's `main` Card stop (failure).
+  - Given `phase-lead` returns `retry` for S06 and names `eslint.config.mjs` as a path to add, when `/pull-work calc` acts, then that path is not added to `Files`, and S06 takes the blocked path (failure).
+
+### R198 - `Review` judges unplanned `Lint Exception`s
+- Rules:
+  - The `Contract & Edge Cases` lens also gets every unplanned `Lint Exception` in its diff range, each as `<path>:<line> - <rule> - <reason>`. No other lens, agent, or dispatch is added.
+  - The lens reports one as a finding when the code can satisfy the rule with the same behavior. The finding is `<path>:<line> - Contract & Edge Cases - avoidable Lint Exception <rule> - proof: <the change that satisfies the rule and keeps the behavior>`. This is the one exception to R122's rule to omit style. A note without that proof is dropped.
+  - A finding goes through R145 like any other. When it is confirmed, the fix Card removes the exception and makes the code pass the rule, and locked tests stay unchanged.
+  - Planned `Lint Exception`s are not judged: the Developer approved them. One that a round judged and kept is not judged again in the `Phase` unless its comment or its code changes.
+  - R146's cap of 5 fix rounds also covers these findings.
+  - `Branch Landing` lists every unplanned `Lint Exception` that remains (R200).
+- Failure:
+  - an avoidable exception confirmed with no fix Card, or a separate agent dispatched only for exceptions -> violates R198.
+- Examples:
+  - Given `senior-engineer` turned `no-shadow` off for `src/total.mjs:14` with a reason, when `Review` runs and the lens shows that renaming the inner variable keeps the behavior, then `phase-lead` confirms it, and a fix Card removes the comment and renames the variable.
+  - Given an exception at `src/api.mjs:30` that an external callback signature forces, when the lens finds no such change, then it reports nothing for it, and `Branch Landing` lists it.
+  - Given S05's planned whole-file exception, when `Review` runs, then no lens gets it as an item to judge.
+  - Given the lens returns `src/api.mjs:30 - Contract & Edge Cases - avoidable Lint Exception max-params` with no `proof:`, when `/pull-work` processes it, then it is dropped and no Card is created (failure).
+
+### R199 - Without a `Lint Config` the workflow stays as it is
+- Rules:
+  - With no `lint.workflow.json` at the Project Repo root, `/work-planner` and `/pull-work` run no lint script, make no formatting commit, write no `Old lint errors:` line or `Lint exceptions` field, print no `Lint` line except the reminder below, and ask nothing about lint.
+  - When `Stack:` in `AGENTS.md` lists `node-esm`, each `/work-planner` run that enters Plan mode prints one line in its brief: `Reminder: no Lint Config at lint.workflow.json - the focused lint check is off; the node-esm code-style add-on turns it on.`
+  - On every other stack, and with no `Stack:` statement, no reminder is printed.
+  - The `Lint Config` is read again in each run. When it is added or removed, Cards that already exist need no manual edit: the focused check joins each `Done when` when it is sent. A missing `Old lint errors:` line on a `Phase` that was approved before the `Lint Config` existed stops nothing, and its old errors follow the rule for a missed old error (R195).
+- Failure:
+  - a question, stop, or commit about lint in a repository without a `Lint Config` -> violates R199.
+- Examples:
+  - Given `Stack: node-esm` and no `lint.workflow.json`, when `/work-planner calc` plans P04, then its brief holds the `Reminder:` line exactly once, and it asks 0 questions about lint.
+  - Given `Stack: csharp` and no `lint.workflow.json`, when `/work-planner calc` and `/pull-work calc` run P04, then no output line starts with `Lint` or `Reminder: no Lint Config`, and no `style(calc)` commit exists.
+  - Given P04 is `in progress` when a `Lint Config` is committed, when `/pull-work calc` dispatches S03, then S03's sent `Done when` holds the focused check, and no phase file was edited by hand.
+
+### R200 - `Branch Landing` shows one lint count line
+- Data: `Lint: Cards checked <c>; escalations <e>; Lint Exceptions <x> (<u> unplanned); cleanup Cards <k>`
+  - `<c>`: completed Cards whose check after the Card covered at least 1 file
+  - `<e>`: engineer stops caused by a lint or format miss, a broken R197 rule, or a missed old lint error
+  - `<x>`: `Lint Exception`s added on the `Working Branch` that are still in the code; `<u>` of them are unplanned
+  - `<k>`: completed cleanup Cards
+- Rules:
+  - With a `Lint Config` at HEAD, every `Branch Landing` presentation by `/pull-work` shows this line once, after the `Tracked Docs:` line and before the question. Re-offers after `hold` in a later Conversation show the same counts.
+  - It counts every `Phase` completed on the `Working Branch`, summed over all modified `Product`s. A count of 0 is written as `0`.
+  - Under it comes one line per remaining unplanned `Lint Exception`, in ascending path and line order: `- <path>:<line> - <rule> - <reason>`.
+  - A script makes these lines. They write no file, add no question, and are no part of the `Landing Audit` (R149). Without a `Lint Config`, and in `/retire-product`'s `Branch Landing`, they are not printed.
+- Failure:
+  - the counts cannot be read -> `Lint: not available - <cause>` takes the line's place, and `Branch Landing` is still presented.
+- Examples:
+  - Given P04 landed 6 Cards of which 5 covered code files, 1 `junior` stop on a lint error, 1 planned and 1 unplanned `Lint Exception`, and 1 cleanup Card, when `Branch Landing` is presented, then it shows `Lint: Cards checked 5; escalations 1; Lint Exceptions 2 (1 unplanned); cleanup Cards 1`, followed by exactly 1 `- <path>:<line> - <rule> - <reason>` line.
+  - Given a `Phase` with no lint event and 3 checked Cards, when `Branch Landing` is presented, then the line is `Lint: Cards checked 3; escalations 0; Lint Exceptions 0 (0 unplanned); cleanup Cards 0`, with no line under it.
+  - Given a Project Repo with no `Lint Config`, when `Branch Landing` is presented, then no line starts with `Lint:` (failure guard).
+
 ## Quality Thresholds
 - Clean handoff -> given a clean tree at its start, `git status --porcelain` is empty when brain-storm, behavior-spec, the `planner` agent, `/work-planner`, `/pull-work`, or `/retire-product` stops, except while `/work-planner`'s Phase Review Checkpoint waits with acceptance tests awaiting approval, or a `Card Check` that failed twice leaves such tests from an earlier run in place (R174), or while `/work-planner`, `/pull-work`, or `/retire-product` stops on an unresolved `main` merge conflict (R134), and except for paths that the mutation step leaves in place because its rounds did not change them (R126, R127). A nested Git repository left in place after a Card stop (R99) is also excepted.
 - Checkpoint cost -> a Checkpoint where the Developer names no items (or chooses `approve` / `hold` at `Branch Landing`) costs exactly 1 Developer question.
@@ -1867,7 +2086,7 @@
 - One suite run per `Gate` pass -> each test file in the `Gate`'s `suite` command runs at most once per pass outside the mutation step, and 0 sibling `Product` suites run in a reduced pass (R170, R171).
 - Flat per-Card test cost -> 0 `Done when` runs, Pre-Dispatch Checks, or post-Card checks run a whole `Oracle` or the `Gate`'s `suite` command; adding a test file to another Card or `Product` adds 0 test files to what a Card runs (R150, R169).
 - Manageable `Phase` run (observational, not a Gate) -> on a `standard`-lane `Phase` of up to 9 Slices, less than 60 active minutes pass from the start of `/pull-work` to the `Branch Landing` question, summed over its Conversations and not counting time waiting for the Developer, read from the Conversation Logs (baseline: P34 113, P35 77).
-- Bounded tag retry -> at most 1 tag retry per regression Card per run, with 0 Developer questions (R147).
+- Bounded tag retry -> at most 1 tag, lint, or format retry per `Scope: fixture` or `Scope: regression` Card per run, with 0 Developer questions (R147, R196).
 - Zero idle peeks -> 0 tool calls about running background work between its start and its completion notice, read from Conversation Logs (R154; P26 baseline: 7 peeks).
 - Zero repeated equivalent approvals -> a survivor matching a persisted `Waiver` causes 0 claims, 0 `mutation-reviewer` judgments, and 0 Developer questions in any later `Gate` run (R158).
 - Compact fix Cards -> a mutation fix Card's target lines number at most the `survived` survivors after `Waiver` filtering plus 1 per file with no-coverage survivors (R153; P26 baseline: 229 target lines, about 37 KB).
@@ -1895,6 +2114,10 @@
 - Instant status (observational, not a Gate) -> on this repository (165 `main` commits to the largest `Plan`), a status run ends in 3 seconds or less on a normal dev machine.
 - Cheap triage -> `/queue` full-reads 0 `Behavior Spec`s, and a proposal approved as shown costs 1 Developer question when at least one `Product` matches and each existing Entry that the text names fits only one (R188).
 - Zero bookkeeping -> 0 writes to the `Feature Queue` are needed for a stage change, a `Relief` start, a resume, or the start of the next `Feature` (R186, R189, R190).
+- Lint costs no tokens of its own -> the lint script and R200's script make 0 model calls and 0 network calls, and lint adds 0 agents, 0 extra lens dispatches, and 0 Developer questions outside a Checkpoint (R193-R200).
+- Fast focused check (observational, not a `Gate`) -> one focused check of a Card with up to 10 code files ends in 5 seconds or less on a normal dev machine (baseline: all 575 code files of this repository take 2.7 seconds to lint and 2.4 seconds to format-check).
+- No whole-repository lint -> 0 lint script runs cover a path outside the `Files` and `Acceptance tests` of the Cards at hand (R193-R196).
+- Locked tests stay as they are -> 0 locked test files are changed only for lint or format (R196).
 
 ## External Constraints
 - Session and Glossary formats - owner: brain-storm.
@@ -1946,6 +2169,10 @@
 - The move edits the header lines of the `workflow-check` and `workflow-core` `plan.md`; this is the one exception to zero manual edits on in-flight Plans and to other `Products` never editing this `Product`'s `plan.md` - `context-2026-12-19-2005.md` (R184).
 - The `Feature Queue` is additive: `/queue` changes no `plan.md` or `*-spec.md` body format, no `skill-review`, `workflow-check`, or `onboard-project` behavior, and no `Branch Landing` step - `context-2026-12-19-2243.md`.
 - Trust boundary: status never writes or commits; only an approved `/queue` change does. The `/queue` approval is one more exception to no user steps beyond existing Checkpoints, and it is not a Checkpoint - `context-2026-12-19-2243.md` (R191).
+- `Workflow Core` stays stack-neutral: lint rules, tools, file types, and format settings belong to the `Language Add-on`, which `home-repo-workflow` R192 specifies; only `node-esm` has a lint add-on in v1 - `context-2026-12-22-1957.md`.
+- Trust boundary: a script, not agent goodwill, stops an engineer from passing by silencing a rule; the lint script resolves only from the trusted add-on roots and runs without a shell - `context-2026-12-22-1957.md`, R126.
+- No whole-repository lint per Card, no warning-only rules, no one-time cleanup or reformat, no new review agent, and no lint report beyond R200's lines - `context-2026-12-22-1957.md`.
+- Sequence: `home-repo-workflow` R131, R132, and R192 build on R193's lint script call and lint result - `context-2026-12-22-1957.md`.
 
 ## Product Interfaces
 - `/brain-storm <idea>`, `/behavior-spec [<slug>]`, `/work-planner [<slug>] [bug: <description>]`, and `/pull-work [<slug>]` (a `bug:` argument is redirected, R93): the commands the Developer runs; behavior as specified above.
@@ -1958,6 +2185,8 @@
 - `/queue [<text>]`: status with no argument, triage with text (R185, R188).
 - `queue.mjs status`, `queue.mjs preview`, and `queue.mjs apply` under `.github/skills/queue/scripts/`: the status output, exit codes, and change format in R185-R191.
 - `Feature Queue` (`.workflow/feature-queue.json`): the committed file format in R186, written only by `queue.mjs apply`.
+- `Lint Config` (`lint.workflow.json`): the committed file format in R193, written by a lint add-on's setup.
+- Lint script (`scripts/lint-check.mjs` of a lint add-on): the add-on folder shape, operations, exit codes, and lint result in R193, implemented by every lint `Language Add-on`.
 
 ## Left To Planning
 - How skills refer to the user-interaction rules file.
@@ -2020,8 +2249,35 @@
 - Which number the `Phase` of a `Relief` or of a defect gets when later `Phase` rows are already planned, and how `/work-planner` learns that a `Relief` is active (R21, R190).
 - How `mutation-round.mjs` recognizes a committed `Feature Queue` change (R128).
 - Which command makes the random ending: a script of the `queue` skill or a one-line `node` command in its text, within R188's rules. `queue.mjs preview` and `queue.mjs apply` stay as they are.
+- The name and location of the script that runs the focused check, how it joins a `Done when`, and how it learns which engineer gets the Card (R193, R197).
+- How the `Review` diff leaves out formatting commits, and how a formatting commit is recognized later (R194).
+- The cleanup Card's `Kind` and title, within R195: it is presented at `Phase Review`, and `/pull-work` builds it (R195).
+- How `Patterns` and `Decisions` lines that name a line number stay useful after a file is formatted or cleaned up (R194, R195).
+- Where unplanned `Lint Exception`s and the counts of R200 are kept so that a later Conversation can read them, without a new `.workflow/` file (R198, R200).
+- Engineer, `test-author`, `code-review`, and `phase-lead` instruction wording for R193-R198, as long as it gives R16 stable markers.
 
 ## Assumptions
+- R194: `Branch Landing` still squashes everything into one commit, so `main` shows formatting and behavior together - R135 settles one commit `M` with its ref-sync, and a second landing commit would change it. The separation helps the Card diff and `Review`, which is what R194 asks for.
+- R194: formatting a file expires its `Waiver`s whose source line changed, and those mutants are judged again - R159 expires a `Waiver` on any changed line, and following a reformat would be new behavior (the same choice as R184).
+- R194: mutation fix rounds make the formatting commit too, and it stays when the rounds fail - the session wants every Card checked on its own `Files`, and mixing a reformat into a round's diff would hide the change that `Mutation Reviewer` judges.
+- R193: the add-on side is one script with a fixed call and a JSON result, like the `Mutation Contract` - it keeps Workflow Core stack-neutral, and both Harnesses and layouts already resolve add-ons this way.
+- R193: a broken `Lint Config` or a missing lint tool stops the run instead of skipping the check - a silent skip would let an engineer pass unchecked, and the session allows "off" only when there is no `Lint Config`.
+- R193: there is no `none` value - deleting the file turns the check off, and `none` would only hide R199's one-line reminder.
+- R193: mutation fix Cards and `Review` fix Cards get the focused check too - the session says "every `Card`".
+- R195: the fix joins the Card when it is automatic, in place, or in code that the Card changes anyway - a separate engineer Dispatch for an unused variable costs more than the fix, while splitting a function hides the Card's own change. The incubation counted about 3 errors per affected production file.
+- R195: one cleanup Card per file, placed before every Card that edits it - Cards that share a file already run in order, and a small Card is easy to redo when a locked test fails.
+- R195: Cards that `/pull-work` writes itself take their old errors with them - they are not shown at `Phase Review`, and a stop for each old error would block an autonomous round.
+- R195: a cleanup Card does not count toward the `small` lane's 2 slices - it adds no observable behavior, and old code should not push a small change into the `standard` lane.
+- R196: fixture folders are not checked - fixtures often need broken code on purpose.
+- R196: "no new lint errors" is counted per rule and file - line numbers move with every edit, and a count needs no match between old and new lines.
+- R196: a lint miss in Fixture Repair shares the one tag retry - a rejected repair brings the Developer in, which an unused variable does not justify.
+- R197: a `main` Card may not add an unplanned `Lint Exception` - the session names only `senior-engineer`, and the `main` session both builds and checks its Card.
+- R197: a whole-file date has no upper limit - the Developer sees and approves each date, and nothing gives a measured limit.
+- R197: a passed date acts at the next planning, not during a build - otherwise a Card could fail overnight with no change to its code.
+- R197: Cards that `/pull-work` writes or extends may not touch lint settings - loosening the settings is the other way to silence a rule, and no Developer approves those Cards.
+- R198: the `Contract & Edge Cases` lens judges them - the question is whether the behavior stays the same without the exception, and that lens already holds the spec and the `Decisions`.
+- R199: the reminder prints only in Plan mode - `/work-planner` prints its mutation warnings there, and one line per planned `Phase` is enough.
+- R200: the lint lines stand outside the `Landing Audit` - R149 fixes a clean audit at exactly 3 lines.
 - R128: a `Feature Queue` change that its script committed does not count as a stray path - R189 lets the Developer add a `Relief` during a `Phase`, and without this exception a fix round would fail and undo it. Uncommitted changes to the file still count, so the Developer's rule on stray edits stays.
 - R21: with no active `Phase`, a defect gets its own `Phase` even when the `Plan` is not `done` - R21 named only `done` Plans and active `Phase`s, and R190 needs the gap closed so a `Relief` on the paused `Feature`'s `Product` stays a single `Phase`.
 - R190: `/work-planner` plans an active `change` `Relief` in its own `Phase`, before the `Feature`'s other work - without this, the next `Phase` could hold the `Feature`'s work, and the `Relief` would count as done while the harm goes on.
