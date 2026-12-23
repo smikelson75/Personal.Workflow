@@ -5,6 +5,7 @@ import {
   codeSpan,
   codeSpans,
   foldPath,
+  globRegex,
   hasNodeRunner,
   isNodeRunner,
   materialize,
@@ -430,4 +431,29 @@ test('scan keeps a paired single-quoted span whole and reads an unpaired quote a
 test('materialize leaves a command with no placeholder as written when no IDs are excluded', () => {
   assert.deepEqual(materialize('`tool  run   a.mjs`', null), ['tool  run   a.mjs']);
   assert.deepEqual(materialize('`tool  run   a.mjs`', null, '--grep "<regex>"'), ['tool  run   a.mjs']);
+});
+
+test('globRegex keeps * and ? within one name, dot names included', () => {
+  assert.equal(globRegex('src/*.mjs').test('src/a.mjs'), true);
+  assert.equal(globRegex('src/*.mjs').test('src/.a.mjs'), true);
+  assert.equal(globRegex('src/*.mjs').test('src/deep/a.mjs'), false);
+  assert.equal(globRegex('src/a?.mjs').test('src/ab.mjs'), true);
+  assert.equal(globRegex('src/a?.mjs').test('src/a/.mjs'), false);
+});
+
+test('globRegex reads **/ as any number of folders and a closing ** as anything', () => {
+  const below = globRegex('tests/**/*.mjs');
+  assert.equal(below.test('tests/a.mjs'), true);
+  assert.equal(below.test('tests/.hidden/deep/a.mjs'), true);
+  assert.equal(below.test('tests-old/a.mjs'), false);
+  assert.equal(globRegex('src/**').test('src/deep/a.mjs'), true);
+});
+
+test('globRegex reads every other character as itself and matches the whole path', () => {
+  for (const folder of ['app/[id]', 'app/{a,b}', 'app/+(x)', 'app/a.b^$|']) {
+    assert.equal(globRegex(`${folder}/*.mjs`).test(`${folder}/a.mjs`), true, folder);
+  }
+  assert.equal(globRegex('app/[id]/*.mjs').test('app/i/a.mjs'), false);
+  assert.equal(globRegex('a.*').test('ab.mjs'), false);
+  assert.equal(globRegex('src/*').test('lib/src/a'), false);
 });

@@ -209,6 +209,31 @@ export function foldPath(path, ignoreCase) {
   return ignoreCase ? path.toLowerCase() : path;
 }
 
+// The pattern of a `Files` entry with `*` or `?`, matched against a whole path from the repository root. `**/` is any
+// number of folders, `**` anything, `*` and `?` stay within one name, and every other character stands for itself.
+export function globRegex(entry) {
+  let out = '';
+  for (let i = 0; i < entry.length; ) {
+    if (entry.startsWith('**/', i)) {
+      out += '(?:[^/]+/)*';
+      i += 3;
+    } else if (entry.startsWith('**', i)) {
+      out += '.*';
+      i += 2;
+    } else if (entry[i] === '*') {
+      out += '[^/]*';
+      i += 1;
+    } else if (entry[i] === '?') {
+      out += '[^/]';
+      i += 1;
+    } else {
+      out += entry[i].replace(/[.+^${}()|[\]\\]/g, '\\$&');
+      i += 1;
+    }
+  }
+  return new RegExp(`^${out}$`);
+}
+
 // True when `path` equals a nested repository path in `nested`, lies under one, or is a folder above one.
 // Trailing slashes are dropped from both sides first, so `src/ab` does not touch `src/a`.
 export function touchesNested(path, nested, ignoreCase) {

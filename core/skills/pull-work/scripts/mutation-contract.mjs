@@ -24,18 +24,23 @@ function readCandidate(dir) {
   return null;
 }
 
-// Resolves the add-on from the trusted root of the current layout; returns { dir, stack } or null.
-export function resolveAddon(root, addon, env = process.env) {
+// Candidate add-on folders in search order, from the trusted root of the current layout.
+export function addonDirs(root, addon, env = process.env) {
   const home = env.WORKFLOW_HOME;
-  if (!home) return readCandidate(join(root, '.github', 'skills', addon));
+  if (!home) return [join(root, '.github', 'skills', addon)];
   const base = join(home, '.workflow-core', 'language-addons');
-  if (!existsSync(base)) return null;
-  const ids = readdirSync(base, { withFileTypes: true })
+  if (!existsSync(base)) return [];
+  return readdirSync(base, { withFileTypes: true })
     .filter((e) => e.isDirectory())
     .map((e) => e.name)
-    .sort();
-  for (const id of ids) {
-    const found = readCandidate(join(base, id, addon));
+    .sort()
+    .map((id) => join(base, id, addon));
+}
+
+// Resolves the add-on; returns { dir, stack } or null.
+export function resolveAddon(root, addon, env = process.env) {
+  for (const dir of addonDirs(root, addon, env)) {
+    const found = readCandidate(dir);
     if (found) return found;
   }
   return null;

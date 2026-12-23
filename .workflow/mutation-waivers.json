@@ -1,6 +1,39 @@
 {
   "waivers": [
     {
+      "file": "core/skills/pull-work/scripts/gate-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "    if (index >= testAt) return NODE_VALUE_OPTIONS.includes(text);",
+      "diff": "index > testAt",
+      "occurrences": [
+        1
+      ],
+      "reason": "the token at testAt starts with `-`, so it returns at line 92 (or a preceding `--` returns at line 91) before isValue runs; when testAt is -1, both forms are true for every index >= 1.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/gate-core.mjs",
+      "mutator": "Regex",
+      "source": "  const found = body.map((line) => /^- \\*\\*Done when:\\*\\* (.*)$/s.exec(line)).find((match) => match !== null);",
+      "diff": "/^- \\*\\*Done when:\\*\\* (.*)/s",
+      "occurrences": [
+        1
+      ],
+      "reason": "with `s` and no `m`, the greedy `(.*)` always reaches the end of the string, so `$` is redundant.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/lint-core.mjs",
+      "mutator": "Regex",
+      "source": "const LINT_STACK_LINE = /^- \\*\\*Lint stack:\\*\\*\\s*(\\S.*)$/s;",
+      "diff": "/^- \\*\\*Lint stack:\\*\\*\\s*(\\S.*)/s",
+      "occurrences": [
+        1
+      ],
+      "reason": "with the `s` flag and no `m` flag, the greedy `.*` always reaches the end of the input, where `$` always holds; 444,444 generated inputs (including \\n, \\r, U+2028, U+2029) gave identical match results.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
       "file": "core/skills/pull-work/scripts/mutation-round-core.mjs",
       "mutator": "Regex",
       "source": "    const match = /^[-*] (.*)$/s.exec(lines[i]);",
@@ -20,6 +53,171 @@
         1
       ],
       "reason": "the line was already picked by ^- Next:, so the unanchored match is at index 0 and replaces the same text",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "BooleanLiteral",
+      "source": "function joined(list, index, node, { skipPaths = false } = {}) {",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "the default applies only in readSuite; line 103 passes only words that are not path-shaped, and line 110 runs only with node true.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "      if (!isOption(before) || before.dq.includes('=') || !NODE_VALUE_OPTIONS.has(before.dq) || isOption(list[index])) continue;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "the mutant span is only the first two clauses, and `!NODE_VALUE_OPTIONS.has` rejects every word they reject.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "      return failure(`${before.raw} value written without =`, fixed === null ? null : rebuild(fixed));",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "the line 109 guard plus node true passes every null return in `joined`, so `fixed` is always a string.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  const span = (index) => (index === -1 ? null : (/`([^`]+)`/.exec(lines[index])?.[1] ?? null));",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "`exec(lines[-1])` tests the string \"undefined\", which has no backticks, so the result is still null.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (index < 1 || !isOption(before) || before.dq.includes('=')) return null;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "all three call sites pass index >= 1, and `joined` is not exported.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "const startsWithStarter = (list) => list.length > 0 && STEP_STARTERS.includes(list[0].text);",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "every list passed in comes from a non-blank step, so it is non-empty.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  const late = list.findIndex((word, index) => index > at && isOption(word));",
+      "diff": "index >= at",
+      "occurrences": [
+        1
+      ],
+      "reason": "the word at `at` is a test path, which by isTestPath is never an option.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  if (index < 1 || !isOption(before) || before.dq.includes('=')) return null;",
+      "diff": "index <= 1",
+      "occurrences": [
+        1
+      ],
+      "reason": "at index 1 the original also returns null: in readRun word 1 is path-shaped (line 71), or word 0 is a node program that is not in NODE_VALUE_OPTIONS.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "const startsWithStarter = (list) => list.length > 0 && STEP_STARTERS.includes(list[0].text);",
+      "diff": "list.length >= 0",
+      "occurrences": [
+        1
+      ],
+      "reason": "the same non-empty invariant makes `> 0` and `>= 0` both true.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "LogicalOperator",
+      "source": "      if (!isOption(before) || before.dq.includes('=') || !NODE_VALUE_OPTIONS.has(before.dq) || isOption(list[index])) continue;",
+      "diff": "!isOption(before) && before.dq.includes('=')",
+      "occurrences": [
+        1
+      ],
+      "reason": "no NODE_VALUE_OPTIONS entry lacks a leading `-` or contains `=`, so the following `has` clause still continues.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "ObjectLiteral",
+      "source": "  const read = readRun(run, { exists });",
+      "diff": "{}",
+      "occurrences": [
+        1
+      ],
+      "reason": "readRun only voids `exists`, so passing `{}` cannot change its result.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "ObjectLiteral",
+      "source": "  const split = suite === null || suite === undefined ? { ok: false } : readSuite(suite, { exists });",
+      "diff": "{}",
+      "occurrences": [
+        1
+      ],
+      "reason": "only `split.ok` is read from the fallback, and undefined is as falsy as false.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "OptionalChaining",
+      "source": "const isNodeProgram = (word) => ['node', 'node.exe'].includes(word?.text.split(/[/\\\\]/).pop());",
+      "diff": "word.text",
+      "occurrences": [
+        1
+      ],
+      "reason": "blank steps are refused first, and `trim` and the scan regex's `\\s` cover the same whitespace, so every accepted step has a word 0.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  const marker = suiteAt === -1 ? undefined : /^ {4}- deferral: off - (.+?)\\s*$/.exec(lines[suiteAt + 1] ?? '');",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "neither `''` nor the replacement text matches the deferral marker regex.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/suite-line-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  return step.trim() === '' || BREAKERS.test(step.replace(OUTSIDE_QUOTES, ''));",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the replacement text has no breaker character, BREAKERS matches single characters, and the blank test reads the original step.",
       "approvedBy": "developer"
     },
     {

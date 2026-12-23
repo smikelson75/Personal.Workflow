@@ -83,6 +83,8 @@ The runner is the Gate `suite` line's split when that line is splittable, otherw
 
 A newly written `Done when` holds no `{regression-exclude}`, and a Card written earlier that holds one materializes as before. Just before dispatch, the main session replaces `{regression-exclude}` with the scenario IDs owned by cards that are not `completed`, other than this card's own. For this exclusion, a `Scope: regression` card's `Adds` IDs count as owned by the card it serves until that card is `completed`; the card being dispatched still runs its own. This snapshot is taken at dispatch time. The command then runs this card's targets plus every test of completed slices, and never runs another slice's deliberately failing tests. The sent command contains no placeholders. If there is nothing to exclude, remove the exclusion option entirely rather than passing an empty pattern. The main session passes those IDs as `--exclude "<IDs>"` to `node .github/skills/pull-work/scripts/done-when.mjs tap --card <slug> <PNN> <SNN>`, and `done-when.mjs tap --card` drops the option when there are none.
 
+With `lint.workflow.json` at the Project Repo root, `tap --card` adds the command `focused-lint.mjs check <slug> <PNN> <SNN>` after the Card's own; it is never written on the Card.
+
 Every materialized command runs through `node .github/skills/pull-work/scripts/done-when.mjs tap --card <slug> <PNN> <SNN> --exclude "<IDs>"`, so a `node --test` command reports TAP only. A mutation fix Card's `Done when` is `done-when.mjs mutation <slug> <PNN> <unitSuites...>` and a review fix Card's is the output of `node .github/skills/pull-work/scripts/done-when.mjs own <slug> <PNN> <SNN>`; neither runs the phase `Gate` suite, which runs once per Gate pass.
 
 ## Pre-Dispatch Check
@@ -97,6 +99,7 @@ The main session runs these with plain file and command checks, not reasoning:
 - `passes`: every test passes, as for `verify` cards; a failure sets the slice `blocked` so Revise adds a `fix` card
 - `runs`: the commands only have to run, as for `setup` cards and `review -` fix cards
 - `none`: the test part passes when the card selects no test
+- the focused check never runs here, also when a `Done when` is run, and a lint or format miss never sets a Card `blocked` here.
 
 Any miss sets the slice to `blocked`.
 

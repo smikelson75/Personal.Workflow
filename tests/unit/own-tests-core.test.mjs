@@ -313,3 +313,17 @@ test('dropCreated drops a created test file written in single quotes with a spac
   const [setup] = parseCards(card('S01', ['- **Kind:** setup', '- **Files:** create `t/two words.test.mjs`']));
   assert.deepEqual(dropCreated(["node --test 't/two words.test.mjs' t/old.test.mjs"], setup), ['node --test t/old.test.mjs']);
 });
+
+test('dropCreated drops a created test file in the literal pattern form and as written', () => {
+  const [setup] = parseCards(card('S01', ['- **Kind:** setup', '- **Files:** create `./t/[id]/{a}.test.mjs`']));
+  assert.deepEqual(dropCreated([
+    'node --test "t/[[]id]/?a?.test.mjs" t/old.test.mjs',
+    'node --test "./t/[[]id]/?a?.test.mjs"',
+    'npx vitest run "t/[id]/{a}.test.mjs" t/old.test.mjs',
+    'node --test "t/[[]id]/other.test.mjs"',
+  ], setup), [
+    'node --test t/old.test.mjs',
+    'npx vitest run t/old.test.mjs',
+    'node --test "t/[[]id]/other.test.mjs"',
+  ]);
+});

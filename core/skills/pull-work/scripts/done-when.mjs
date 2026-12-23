@@ -4,9 +4,10 @@
 // Exit 0: the command line(s). Exit 2: usage on stderr. Exit 3: stop line.
 // Usage: node done-when.mjs mutation <slug> <PNN> <path>... | own <slug> <PNN> <SNN> | before <slug> <PNN> <SNN> | tap <command> | tap --card <slug> <PNN> <SNN> [--exclude "<IDs>"]   (run from the repository root)
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cardDoneWhen, materialize, quoteArg, withTap } from './gate-core.mjs';
+import { LINT_CONFIG_FILE } from './lint-run.mjs';
 import { headerLines, pickRunner, scopeRunner } from './suite-line-core.mjs';
 import { dropCreated, kindStop, oracleEntries, ownTests, parseCards, preDispatch } from './own-tests-core.mjs';
 
@@ -157,6 +158,28 @@ function card(slug, phase, id, options) {
   return { code: 0, line: commands.join('\n') };
 }
 
+// The focused check line of a Card when a Lint Config is committed at the repository root, else null.
+// Runs only for a Card with a path in Files and a Kind other than test-fix.
+function focusedLine(slug, phase, id) {
+  if (!existsSync(LINT_CONFIG_FILE)) return null;
+  const found = parseCards(readText(phaseFile(slug, phase))).find((other) => other.id === id);
+  if (found === undefined || found.kind === 'test-fix' || found.files.length === 0) return null;
+  const absolute = fileURLToPath(new URL('./focused-lint.mjs', import.meta.url));
+  const inside = relative(process.cwd(), absolute);
+  const path = inside === '' || inside.startsWith('..') || isAbsolute(inside) ? absolute : inside;
+  return `node ${quoteArg(path.replaceAll('\\', '/'))} check ${slug} ${phase} ${id}`;
+}
+
+// The `tap --card` output: the Card's `Done when` lines, then the focused check when one applies.
+function tapCard(slug, phase, id, options) {
+  const sent = card(slug, phase, id, options);
+  if (sent.code !== 0) return sent;
+  return quoted(() => {
+    const check = focusedLine(slug, phase, id);
+    return check === null ? sent : { code: 0, line: `${sent.line}\n${check}` };
+  });
+}
+
 // Parses `--exclude <IDs>` after the Card id; returns null for any other shape or a malformed ID list.
 function cardOptions(args) {
   if (args.length === 0) return {};
@@ -173,7 +196,7 @@ function run(argv) {
     const common = /^[a-z0-9][a-z0-9-]*$/.test(slug ?? '') && /^P\d{2,}$/.test(phase ?? '');
     const options = cardOptions(args);
     const ok = common && CARD_ID.test(id ?? '') && options !== null;
-    return ok ? card(slug, phase, id, options) : { code: 2 };
+    return ok ? tapCard(slug, phase, id, options) : { code: 2 };
   }
   const [slug, phase, ...args] = rest;
   const common = /^[a-z0-9][a-z0-9-]*$/.test(slug ?? '') && /^P\d{2,}$/.test(phase ?? '');

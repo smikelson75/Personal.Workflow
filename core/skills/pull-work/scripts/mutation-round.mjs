@@ -17,7 +17,7 @@ import {
   sourceLines,
   writeWaivers,
 } from './mutation-contract.mjs';
-import { codeSpan, codeSpans, touchesNested } from './gate-core.mjs';
+import { codeSpan, codeSpans, globRegex, touchesNested } from './gate-core.mjs';
 import { headerLines, pickRunner, scopeRunner } from './suite-line-core.mjs';
 import { MALFORMED_PREFIX, guardrailBullets, isBreach, isQueueFile, stoppedLines } from './mutation-round-core.mjs';
 import {
@@ -32,6 +32,7 @@ import {
   waiverKey,
   waiversLine,
 } from './mutation-result-core.mjs';
+import { setupStop } from './lint-run.mjs';
 
 const MAX_ROUNDS = 3;
 const USAGE = 'usage: node mutation-round.mjs <open|check|fail|verdict|cap> <slug> <PNN> [options]';
@@ -117,6 +118,15 @@ function revertRounds({ file, planFile, mine }, { keepPlans = false } = {}) {
       if (!isRealDir(path)) rmSync(path, { force: true });
     }
   }
+}
+
+// True on an unusable lint setup: no fix Card can follow, so the rounds are reverted and the stop lines printed.
+function stoppedByLint(ctx) {
+  const lines = setupStop(process.cwd(), 'pull-work', ctx.slug);
+  if (lines === null) return false;
+  revertRounds(ctx);
+  process.stdout.write(`${lines.join('\n')}\n`);
+  return true;
 }
 
 function roundBase() {
@@ -220,6 +230,7 @@ function open(slug, phase, number) {
   const round = mine.length + 1;
   const ids = cardIds(phaseText, /^## S(\d+)\b/).map(Number);
   const id = `S${String(Math.max(0, ...ids) + 1).padStart(2, '0')}`;
+  if (stoppedByLint({ slug, file, planFile, mine })) return 1;
   const base = roundBase();
   const crit = Array.isArray(result.critique) ? result.critique : [];
 
@@ -332,29 +343,6 @@ function addPlanRow(planFile, planText, phase, id, round) {
 // ---- check ----
 
 const ticks = (text) => codeSpans(text);
-
-function globRegex(entry) {
-  let out = '';
-  for (let i = 0; i < entry.length; ) {
-    if (entry.startsWith('**/', i)) {
-      out += '(?:[^/]+/)*';
-      i += 3;
-    } else if (entry.startsWith('**', i)) {
-      out += '.*';
-      i += 2;
-    } else if (entry[i] === '*') {
-      out += '[^/]*';
-      i += 1;
-    } else if (entry[i] === '?') {
-      out += '[^/]';
-      i += 1;
-    } else {
-      out += entry[i].replace(/[.+^${}()|[\]\\]/g, '\\$&');
-      i += 1;
-    }
-  }
-  return new RegExp(`^${out}$`);
-}
 
 function matchesFiles(path, entries) {
   return entries.some((entry) => {
@@ -542,6 +530,7 @@ function failRound(
     );
     return 5;
   }
+  if (stoppedByLint(ctx)) return 1;
   doc.save();
   setRowCompleted(ctx.planFile, id);
 

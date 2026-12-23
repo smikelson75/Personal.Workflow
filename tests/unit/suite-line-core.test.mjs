@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { headerLines, pickRunner, readRun, readSuite, scopeRunner } from '../../core/skills/pull-work/scripts/suite-line-core.mjs';
+import { headerLines, literalPattern, pickRunner, readRun, readSuite, scopeRunner } from '../../core/skills/pull-work/scripts/suite-line-core.mjs';
 
 const exists = (path) => path === 'tests' || path === 'tests/calc';
 const suite = (line) => readSuite(line, { exists });
@@ -261,4 +261,36 @@ test('readSuite keeps an empty single-quoted word as an empty text', () => {
   const result = suite("node --test ''");
   assert.equal(result.ok, true);
   assert.deepEqual(result.paths, [{ raw: "''", text: '' }]);
+});
+
+test('literalPattern escapes a bracket, a brace, and the start of an extended pattern', () => {
+  for (const [path, pattern] of [
+    ['[id]/[x]', '[[]id]/[[]x]'],
+    ['{a,b}{c}', '?a,b??c?'],
+    ['+(x)+(y)', '[+](x)[+](y)'],
+    ['@(x)', '[@](x)'],
+    ['!(x)', '![(]x)'],
+    ['a?(x)', 'a?[(]x)'],
+    ['a*(x)', 'a*[(]x)'],
+    ['a{(x}(', 'a?[(]x?[(]'],
+  ]) {
+    assert.equal(literalPattern(path), pattern, path);
+  }
+});
+
+test('literalPattern leaves wildcards and characters that start no pattern as they are', () => {
+  for (const path of ['tests/**/*.test.mjs', 'a?.test.mjs', 'a(x)', 'a+b@c!d', '+x(', '@', 'a]b', 'x)']) {
+    assert.equal(literalPattern(path), path, path);
+  }
+});
+
+test('scopeRunner escapes a file, a glob, and the folder part of a folder for a Node runner only', () => {
+  const node = pickRunner({ suite: 'node --test tests/calc', run: null, exists });
+  const tap = 'node --test --test-reporter=tap ';
+  assert.equal(scopeRunner(node, ['[id]/a.test.mjs']), `${tap}"[[]id]/a.test.mjs"`);
+  assert.equal(scopeRunner(node, ['[id]/*.test.mjs']), `${tap}"[[]id]/*.test.mjs"`);
+  assert.equal(scopeRunner(node, ['{a}//']), `${tap}"?a?/**/*.test.mjs"`);
+  assert.equal(scopeRunner(node, ['[id]'], { isDir: (path) => path === '[id]' }), `${tap}"[[]id]/**/*.test.mjs"`);
+  const other = { before: '', prefix: [{ raw: 'npx', text: 'npx' }, { raw: 'mocha', text: 'mocha' }], after: '', node: false };
+  assert.equal(scopeRunner(other, ['[id]/{a}/+(x).test.mjs']), 'npx mocha "[id]/{a}/+(x).test.mjs"');
 });

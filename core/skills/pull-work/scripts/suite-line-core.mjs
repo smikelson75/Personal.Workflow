@@ -153,11 +153,20 @@ export function pickRunner({ suite, run, exists }) {
   return { before: '', prefix: read.prefix.filter((word) => !word.text.includes('<')), after: '', node: read.node };
 }
 
+// What `node --test` would read as pattern syntax: `[`, a brace, and the start of an extended pattern.
+const PATTERN_SYNTAX = /\[|[{}]|[+@](?=\()|(?<=[!?*{}])\(/g;
+
+// `path` as a `node --test` pattern that matches it literally. `*` and `?` stay wildcards. A brace has no literal form
+// that works on Windows, where `\` separates folders, so it becomes `?`.
+export function literalPattern(path) {
+  return path.replace(PATTERN_SYNTAX, (found) => (found === '{' || found === '}' ? '?' : `[${found}]`));
+}
+
 // The command text for `runner` scoped to `paths`, with `select` right after the runner prefix and TAP applied.
 export function scopeRunner(runner, paths, { select = '', isDir } = {}) {
-  const scoped = paths.map((path) =>
-    runner.node && (path.endsWith('/') || isDir?.(path)) ? `${path.replace(/\/+$/, '')}/**/*.test.mjs` : path,
-  );
+  const pattern = (path) =>
+    path.endsWith('/') || isDir?.(path) ? `${literalPattern(path.replace(/\/+$/, ''))}/**/*.test.mjs` : literalPattern(path);
+  const scoped = runner.node ? paths.map(pattern) : paths;
   const printed = [...new Set(scoped)].map(quoteArg);
   const step = [...runner.prefix.map((word) => word.raw), ...(select ? [select] : []), ...printed].join(' ');
   return withTap([runner.before, step, runner.after].filter((part) => part !== '').join(' && '));

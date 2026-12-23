@@ -1,6 +1,7 @@
 // Pure logic for `done-when.mjs own` and `before`: Card parsing, the test-file rule, which tests are a Card's own,
 // and what runs before Dispatch.
 import { codeSpans, prefixOf, scan } from './gate-core.mjs';
+import { literalPattern } from './suite-line-core.mjs';
 
 const ID = /(?<![\w-])(?:R\d+-\d+|Q-[a-z0-9-]+)(?![\w-])/g;
 const SCENARIO = /^\s+- (R\d+-\d+|Q-[a-z0-9-]+)(?![\w-])/;
@@ -164,7 +165,8 @@ function withoutPaths(segment, dropped) {
 
 // The commands without the test files the Card creates, which do not exist before Dispatch.
 export function dropCreated(commands, card) {
-  const dropped = new Set(card.created.filter(isTestFile).map(bare));
+  // A command names a file either as written or, for the Node test runner, as its literal pattern.
+  const dropped = new Set(card.created.filter(isTestFile).map(bare).flatMap((path) => [path, literalPattern(path)]));
   return commands.flatMap((command) => {
     const segments = [[]];
     for (const { raw: word } of scan(command)) {
