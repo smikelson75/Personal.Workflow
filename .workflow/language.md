@@ -78,6 +78,8 @@
 - `Relief` - one urgent, single-`Product`, single-`Phase` stop-the-bleeding fix injected at a green `main` `Phase` boundary that pauses an active `Feature` until its `Phase` lands; broader follow-up work queues behind the paused `Feature` as an ordinary `Feature`. States: pending -> active -> done | dropped. Avoid: bandaid, hotfix, mini-feature.
 - `Feature Queue` - the committed `Workflow Folder` record of ordered `Feature`s and any staged or active `Relief` above individual `Product`s, managed through `/queue` and its deterministic status script. Code: `/queue`
 - `Incubation` - an exploratory note in `.workflow/incubations/` for shaping an early idea without committing to requirements or delivery tracking. States: incubating -> graduated | dropped. Code: `/incubate`
+- `Lint Config` - the committed settings file at a `Project Repo` root that turns on the focused lint and format check of a `Card`'s `Files`; without it the check does not run.
+- `Lint Exception` - one code comment that turns a named lint rule off for a line, function, or file and gives the reason; distinct from a `Waiver`, which covers an equivalent mutant.
 
 ## Retired
 - `Apply Observation` -> `Fix Cause` - the fixable record is now a Cause. Retired by `context-2026-11-28-2052.md`.
