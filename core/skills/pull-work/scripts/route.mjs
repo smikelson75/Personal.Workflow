@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BranchStop, changedPaths, checkHead, folderLines, resumeFromMain, syncMain } from './branch.mjs';
 import { landingReady, modifiedProducts } from './land.mjs';
-import { codeSpans } from './gate-core.mjs';
+import { codeSpans, foldPath } from './gate-core.mjs';
 import { nextOf as nextOfText, partsOf, planningDueReason as dueReason, setupCardIn, sliceIdsOf } from './plan-next-core.mjs';
 
 const notes = [];
@@ -253,14 +253,26 @@ function allowedPaths(command, slug, next) {
   return allowed;
 }
 
-const isAllowed = (path, allowed) =>
-  allowed.some((entry) => path === entry || (entry.endsWith('/') && path.startsWith(entry)));
+// Whether git reports core.ignorecase as true; false when no git program can start.
+const ignoresCase = () => {
+  const out = spawnSync('git', ['config', '--bool', 'core.ignorecase'], { encoding: 'utf8' }).stdout;
+  return typeof out === 'string' && out.trim() === 'true';
+};
+
+const isAllowed = (path, allowed, ignoreCase) => {
+  const target = foldPath(path, ignoreCase);
+  return allowed.some((entry) => {
+    const bare = foldPath(entry, ignoreCase);
+    return target === bare || (bare.endsWith('/') && target.startsWith(bare));
+  });
+};
 
 // Stops with the changed paths grouped by folder when any changed path is not expected by the plan.
 function checkCleanTree(command, slug, next) {
   const changed = changedPaths();
   const allowed = allowedPaths(command, slug, next);
-  if (changed.every((path) => isAllowed(path, allowed))) return;
+  const ignoreCase = ignoresCase();
+  if (changed.every((path) => isAllowed(path, allowed, ignoreCase))) return;
   throw new Stop(3, [
     `Uncommitted changes stop /${command}:`,
     ...folderLines(changed),

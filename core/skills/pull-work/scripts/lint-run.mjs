@@ -51,14 +51,16 @@ export function lintSetup(root) {
   return { addon, args: config.args, dir: found.dir };
 }
 
-// Returns null without a Lint Config, else { stopped: <cause>, addon } or { result, addon }.
-export function runLint(root, operation, paths) {
+// Returns null without a Lint Config, else { stopped: <cause>, addon } or { result, addon }. With `at`, the lint
+// script reads the paths at that commit.
+export function runLint(root, operation, paths, { at } = {}) {
   const setup = lintSetup(root);
   if (setup === null || setup.stopped !== undefined) return setup;
 
   const { addon, args, dir } = setup;
   const stopped = (cause) => ({ stopped: cause, addon });
-  const command = [process.execPath, join(dir, 'scripts', 'lint-check.mjs'), operation, ...args, '--'];
+  const ref = at === undefined ? [] : ['--at', at];
+  const command = [process.execPath, join(dir, 'scripts', 'lint-check.mjs'), operation, ...args, ...ref, '--'];
   const results = [];
   for (const batch of splitPaths(command, paths)) {
     const [program, ...rest] = command;

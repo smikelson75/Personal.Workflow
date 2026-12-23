@@ -34,6 +34,39 @@
       "approvedBy": "mutation-reviewer"
     },
     {
+      "file": "core/skills/pull-work/scripts/lint-exception-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  return until !== undefined && isDate(until) ? { scope: 'file', until } : null;",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "with `until !== undefined` forced to true, `isDate(undefined)` builds an invalid date (NaN, probed) and returns false, so `readScope` still returns null. Forcing the whole `&&` condition to true is a different mutant, and the existing invalid `block` and `file` cases kill it.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/lint-exception-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  const [head, ruleText = '', ...rest] = text.split(' - ');",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the `ruleText` default applies only when there is no ` - `. Then `rest` is empty, `reason` is `''`, and both `add` and `remove` bullets return null whatever `rules` holds.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/lint-exception-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  const scope = verb === 'add' ? readScope((rest.shift() ?? '').trim()) : {};",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the `''` default is used only when there is no scope part. Then `reason` is also `''`, and `readScope` returns null for both `''` and `\"Stryker was here!\"`, so the bullet is null either way.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
       "file": "core/skills/pull-work/scripts/mutation-round-core.mjs",
       "mutator": "Regex",
       "source": "    const match = /^[-*] (.*)$/s.exec(lines[i]);",

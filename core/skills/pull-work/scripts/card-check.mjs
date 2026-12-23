@@ -83,8 +83,12 @@ function filesOf(lines) {
   return lines.filter((line) => line.startsWith('- **Files:**')).flatMap(backticked);
 }
 
-function matches(path, entries) {
-  return entries.some((entry) => path === entry || (entry.endsWith('/') && path.startsWith(entry)));
+function matches(path, entries, ignoreCase) {
+  const target = foldPath(path, ignoreCase);
+  return entries.some((entry) => {
+    const bare = foldPath(entry, ignoreCase);
+    return target === bare || (bare.endsWith('/') && target.startsWith(bare));
+  });
 }
 
 function underAny(path, roots) {
@@ -222,12 +226,12 @@ function cardCheck(argv) {
     .filter((other) => other !== id)
     .flatMap((other) => filesOf(cardLines(slug, other) ?? []));
   const planDir = `${PLANS}/${slug}/`;
-  const ignored = (path) => path.startsWith(planDir) || matches(path, others);
+  const ignoreCase = git(['config', '--bool', 'core.ignorecase'], { allowFail: true }).stdout.trim() === 'true';
+  const ignored = (path) => path.startsWith(planDir) || matches(path, others, ignoreCase);
 
   const entries = changedEntries();
 
   if (revert) {
-    const ignoreCase = git(['config', '--bool', 'core.ignorecase'], { allowFail: true }).stdout.trim() === 'true';
     const nested = { repos: nestedRepos(entries, ignoreCase), ignoreCase };
     const out = { reverted: [], left: [] };
     for (const entry of entries) revertEntry(entry, ignored, nested, out);
@@ -252,7 +256,7 @@ function cardCheck(argv) {
     oracleChanged.push(...diff.filter(Boolean).map(toSlash).filter((path) => !ignored(path)));
   }
   const oracleSet = new Set(oracleChanged);
-  const outside = changed.filter((path) => !oracleSet.has(path) && !matches(path, files));
+  const outside = changed.filter((path) => !oracleSet.has(path) && !matches(path, files, ignoreCase));
 
   const lines = [
     ...sorted(oracleChanged).map((path) => `Oracle changed: ${path}`),

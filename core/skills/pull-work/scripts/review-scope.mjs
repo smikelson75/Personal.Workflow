@@ -78,12 +78,24 @@ function inTempDir(work) {
 
 // { mode, data } of a file in a commit or tree, or null when the path is absent.
 function fileAt(rev, path) {
+  const key = `${rev}\0${path}`;
+  if (!fileAtKey.has(key)) fileAtKey.set(key, readFileAt(rev, path));
+  return fileAtKey.get(key);
+}
+
+function readFileAt(rev, path) {
   // `-z` must stand before `--`, so `names` cannot add it here.
   const entry = mustGit(['ls-tree', '-z', rev, '--', path])
     .split('\0')
     .map((row) => /^(\d+) blob ([0-9a-f]+)\t(.*)$/s.exec(row))
     .find((match) => match !== null && match[3] === path);
   return entry === undefined ? null : { mode: entry[1], data: mustRawGit(['cat-file', 'blob', entry[2]]) };
+}
+
+// The commit sha of the first parent of `sha`, cached per run.
+function parentOf(sha) {
+  if (!parentByKey.has(sha)) parentByKey.set(sha, commitOf(`${sha}^`));
+  return parentByKey.get(sha);
 }
 
 const dataOf = (file) => (file === null ? null : file.data);
@@ -122,14 +134,24 @@ function commitsOf(end, preFix) {
     });
 }
 
-const changedBy = (sha, ...filter) => names(['diff-tree', '--no-commit-id', '--name-only', '-r', ...filter, sha]);
-
-const mergeBase = (end) => mustGit(['merge-base', 'main', end]).trim();
-
 // Per-run caches, cleared at the start of each scope run: the formatting commits by end, and comparisonFile by
 // (base, end, path). Without them the recursion in comparisonFile repeats the same Git calls about 2^k times.
+// changedBy, fileAt, and the parent of a commit are cached too, so each Git read runs once per run.
 const formattingByEnd = new Map();
 const comparisonByKey = new Map();
+const changedByKey = new Map();
+const fileAtKey = new Map();
+const parentByKey = new Map();
+
+function changedBy(sha, ...filter) {
+  const key = [sha, ...filter].join('\0');
+  if (!changedByKey.has(key)) {
+    changedByKey.set(key, names(['diff-tree', '--no-commit-id', '--name-only', '-r', ...filter, sha]));
+  }
+  return changedByKey.get(key);
+}
+
+const mergeBase = (end) => mustGit(['merge-base', 'main', end]).trim();
 
 function formattingOf(end, preFix) {
   const key = `${preFix ?? ''}\0${end}`;
@@ -155,7 +177,7 @@ function computeComparisonFile(ctx, base, end, path) {
   const formatting = formattingOf(end, ctx.preFix);
   for (const { sha } of formatting) {
     if (!changedBy(sha, '--diff-filter=M').includes(path)) continue;
-    const parent = commitOf(`${sha}^`);
+    const parent = parentOf(sha);
     const before = fileAt(parent, path);
     const after = fileAt(sha, path);
     const step = formatCase(dataOf(current), dataOf(before), dataOf(after));
@@ -253,6 +275,9 @@ function mergeScope(merge, oracle) {
 function scopeLines(verb, slug, target) {
   formattingByEnd.clear();
   comparisonByKey.clear();
+  changedByKey.clear();
+  fileAtKey.clear();
+  parentByKey.clear();
   const head = git(['symbolic-ref', '-q', '--short', 'HEAD']);
   if (head.status !== 0 || head.stdout.trim() === 'main') throw stopped('not on a Working Branch');
   const oracle = oraclePaths(readPlanFile(slug, 'plan.md'));

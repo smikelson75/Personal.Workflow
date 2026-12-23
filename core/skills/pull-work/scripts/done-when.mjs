@@ -160,14 +160,15 @@ function card(slug, phase, id, options) {
 
 // The focused check line of a Card when a Lint Config is committed at the repository root, else null.
 // Runs only for a Card with a path in Files and a Kind other than test-fix.
-function focusedLine(slug, phase, id) {
+function focusedLine(slug, phase, id, engineer) {
   if (!existsSync(LINT_CONFIG_FILE)) return null;
   const found = parseCards(readText(phaseFile(slug, phase))).find((other) => other.id === id);
   if (found === undefined || found.kind === 'test-fix' || found.files.length === 0) return null;
   const absolute = fileURLToPath(new URL('./focused-lint.mjs', import.meta.url));
   const inside = relative(process.cwd(), absolute);
   const path = inside === '' || inside.startsWith('..') || isAbsolute(inside) ? absolute : inside;
-  return `node ${quoteArg(path.replaceAll('\\', '/'))} check ${slug} ${phase} ${id}`;
+  const senior = engineer === 'senior' ? ' --engineer senior' : '';
+  return `node ${quoteArg(path.replaceAll('\\', '/'))} check ${slug} ${phase} ${id}${senior}`;
 }
 
 // The `tap --card` output: the Card's `Done when` lines, then the focused check when one applies.
@@ -175,17 +176,24 @@ function tapCard(slug, phase, id, options) {
   const sent = card(slug, phase, id, options);
   if (sent.code !== 0) return sent;
   return quoted(() => {
-    const check = focusedLine(slug, phase, id);
+    const check = focusedLine(slug, phase, id, options.engineer);
     return check === null ? sent : { code: 0, line: `${sent.line}\n${check}` };
   });
 }
 
-// Parses `--exclude <IDs>` after the Card id; returns null for any other shape or a malformed ID list.
+// Parses `--exclude <IDs>` and `--engineer senior` after the Card id, each at most once, in any order;
+// returns null for any other shape, a malformed ID list, or any other engineer value.
 function cardOptions(args) {
-  if (args.length === 0) return {};
-  const [flag, ids, ...extra] = args;
-  if (flag !== '--exclude' || extra.length > 0 || !EXCLUDE_IDS.test(ids ?? '')) return null;
-  return { exclude: ids };
+  const options = {};
+  for (let index = 0; index < args.length; index += 2) {
+    const flag = args[index];
+    const value = args[index + 1];
+    if (value === undefined) return null;
+    if (flag === '--exclude' && options.exclude === undefined && EXCLUDE_IDS.test(value)) options.exclude = value;
+    else if (flag === '--engineer' && options.engineer === undefined && value === 'senior') options.engineer = value;
+    else return null;
+  }
+  return options;
 }
 
 function run(argv) {

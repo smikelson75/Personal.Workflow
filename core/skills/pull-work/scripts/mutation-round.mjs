@@ -17,7 +17,7 @@ import {
   sourceLines,
   writeWaivers,
 } from './mutation-contract.mjs';
-import { codeSpan, codeSpans, globRegex, touchesNested } from './gate-core.mjs';
+import { codeSpan, codeSpans, foldPath, globRegex, touchesNested } from './gate-core.mjs';
 import { headerLines, pickRunner, scopeRunner } from './suite-line-core.mjs';
 import { MALFORMED_PREFIX, guardrailBullets, isBreach, isQueueFile, stoppedLines } from './mutation-round-core.mjs';
 import {
@@ -100,14 +100,14 @@ function revertRounds({ file, planFile, mine }, { keepPlans = false } = {}) {
   const doc = mine.length > 0 ? new Doc(file) : null;
   const entries = mine.flatMap((c) => ticks(doc.field(c, 'Files')?.line ?? ''));
   const plans = mine.length > 0 ? [planFile, file] : [];
-  const own = (path) => {
-    if (isNested(path)) return false;
-    if (plans.includes(path)) return !keepPlans;
-    return (mine.length > 0 && path === WAIVER_FILE) || matchesFiles(path, entries);
-  };
   // Matched before any restore, which can change what is a folder.
   const nested = nestedRepos();
   const ignoreCase = ignoresCase();
+  const own = (path) => {
+    if (isNested(path)) return false;
+    if (plans.includes(path)) return !keepPlans;
+    return (mine.length > 0 && path === WAIVER_FILE) || matchesFiles(path, entries, ignoreCase);
+  };
   for (const path of changedEntries().filter(own)) {
     if (touchesNested(path, nested, ignoreCase)) {
       // Unstaged only: a worktree restore or removal would delete the repository.
@@ -358,12 +358,13 @@ function addPlanRow(planFile, planText, phase, id, round) {
 
 const ticks = (text) => codeSpans(text);
 
-function matchesFiles(path, entries) {
+function matchesFiles(path, entries, ignoreCase) {
+  const target = foldPath(path, ignoreCase);
   return entries.some((entry) => {
-    if (/[*?]/.test(entry)) return globRegex(entry).test(path);
-    if (!entry.endsWith('/') && !isDir(entry)) return path === entry;
-    const folder = entry.replace(/\/+$/, '');
-    return path === folder || path.startsWith(`${folder}/`);
+    if (/[*?]/.test(entry)) return globRegex(foldPath(entry, ignoreCase)).test(target);
+    if (!entry.endsWith('/') && !isDir(entry)) return target === foldPath(entry, ignoreCase);
+    const folder = foldPath(entry.replace(/\/+$/, ''), ignoreCase);
+    return target === folder || target.startsWith(`${folder}/`);
   });
 }
 
@@ -635,8 +636,10 @@ function check(slug, phase, number, rest) {
   const own = `${PLANS}/${slug}/`;
   const changed = withoutCommittedQueue(diff.filter((p) => !p.startsWith(own)).sort());
   const underOracle = (p) => oracles.some((o) => p === o.replace(/\/$/, '') || p.startsWith(`${o.replace(/\/$/, '')}/`));
+  const ignoreCase = ignoresCase();
   const bad = changed.find(
-    (p) => p === 'mutation.workflow.json' || p === WAIVER_FILE || underOracle(p) || !matchesFiles(p, entries),
+    (p) =>
+      p === 'mutation.workflow.json' || p === WAIVER_FILE || underOracle(p) || !matchesFiles(p, entries, ignoreCase),
   );
   if (bad !== undefined) {
     return failRound(ctx, doc, id, `changed ${bad} outside unitSuites`, { revert: changed, base });
