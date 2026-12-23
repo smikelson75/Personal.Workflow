@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readLintRecord, withLintCheck, withLintStop } from '../../core/skills/pull-work/scripts/lint-record-core.mjs';
+import {
+  markPlanned,
+  phaseRecords,
+  readLintRecord,
+  withLintCheck,
+  withLintStop,
+} from '../../core/skills/pull-work/scripts/lint-record-core.mjs';
 
 const phase = (...lines) => lines.join('\n');
 const BASE = phase('# P', '', '## S01 - a', '- **Goal:** x', '', '## S02 - b', '- **Goal:** y', '');
@@ -64,4 +70,52 @@ test('what is written is read back, with sorted rules and a reason that may hold
       { path: 'a.src', rules: [], scope: 'line', reason: '' },
     ],
   });
+});
+
+const entry = (line, over) => ({ file: 'src/a.src', line, rules: ['r'], scope: 'line', reason: 'why', ...over });
+const named = (over) => ({ path: 'src/a.src', rules: ['r'], scope: 'line', reason: 'why', ...over });
+const plannedLines = (options) =>
+  markPlanned({ adds: [], records: [], ignoreCase: false, ...options })
+    .filter((found) => found.planned)
+    .map((found) => found.line);
+
+test('without an add line for path, rules, and scope every entry of a group is unplanned', () => {
+  const entries = [entry(1), entry(2, { scope: 'function' }), entry(3, { rules: ['r', 's'] })];
+  assert.deepEqual(plannedLines({ entries }), []);
+  assert.deepEqual(plannedLines({ entries, adds: [named({ reason: 'other text' })] }), [1]);
+  assert.deepEqual(plannedLines({ entries, adds: [named({ rules: ['s', 'r'] })] }), [3]);
+});
+
+test('each record marks one entry with its reason, from the highest line down', () => {
+  const entries = [entry(1), entry(5), entry(9, { reason: 'other' })];
+  const adds = [named()];
+  assert.deepEqual(plannedLines({ entries, adds, records: [named()] }), [1, 9]);
+  assert.deepEqual(plannedLines({ entries, adds, records: [named(), named()] }), [9]);
+  assert.deepEqual(plannedLines({ entries, adds, records: [named({ reason: 'removed' })] }), [1, 5, 9]);
+});
+
+test('reasons compare with white space runs as one space', () => {
+  const entries = [entry(1, { reason: ' a \n\t b ' })];
+  assert.deepEqual(plannedLines({ entries, adds: [named()], records: [named({ reason: 'a b' })] }), []);
+});
+
+test('paths compare without a leading ./, and in any case only with ignoreCase', () => {
+  const entries = [entry(1), entry(2)];
+  const adds = [named({ path: './src/a.src' })];
+  assert.deepEqual(plannedLines({ entries, adds, records: [named({ path: '././src/a.src' })] }), [1]);
+  const upper = [named({ path: 'SRC/A.src' })];
+  assert.deepEqual(plannedLines({ entries, adds: upper }), []);
+  assert.deepEqual(plannedLines({ entries, adds: upper, ignoreCase: true }), [1, 2]);
+  assert.deepEqual(plannedLines({ entries, adds: upper, records: [named()], ignoreCase: true }), [1]);
+});
+
+test('the records of mutation rounds count as the highest number on one of them, other records add up', () => {
+  const round = (...records) => ({ mutation: true, records });
+  const other = { mutation: false, records: [named()] };
+  assert.equal(phaseRecords([round(named(), named()), round(named({ path: './src/a.src' }))], false).length, 2);
+  assert.equal(phaseRecords([round(named()), round(named({ reason: 'two' }))], false).length, 2);
+  assert.equal(phaseRecords([other, other, round(named())], false).length, 3);
+  const cased = [round(named()), round(named({ path: 'SRC/A.src' }))];
+  assert.equal(phaseRecords(cased, true).length, 1);
+  assert.equal(phaseRecords(cased, false).length, 2);
 });

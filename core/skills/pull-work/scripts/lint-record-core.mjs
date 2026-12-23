@@ -1,5 +1,6 @@
-// Pure rules of a Card's lint record: the `Lint checked` and `Lint stops` fields in the text of a phase file.
-import { codeSpan, codeSpans } from './gate-core.mjs';
+// Pure rules of a Card's lint record: the `Lint checked` and `Lint stops` fields in the text of a phase file, and
+// which `Lint Exceptions` of a branch those records and the `add` lines leave unplanned.
+import { codeSpan, codeSpans, foldPath } from './gate-core.mjs';
 import { cardSection } from './lint-exception-core.mjs';
 
 const CHECKED = '- **Lint checked:**';
@@ -10,6 +11,7 @@ const SUB_BULLET = /^\s+\S/;
 const LEADING_SPAN = /^(`+)(?!`).*?(?<!`)\1(?!`)/;
 
 const bareLine = (line) => line.replace(/\r?\n$/, '');
+const oneLine = (reason) => (reason ?? '').replace(/\s+/g, ' ').trim();
 
 // The lines of the field that starts with `label`, among the lines from `start` to `end`: { at, size }, or null.
 function findField(lines, label, { start, end }) {
@@ -53,7 +55,7 @@ function withField(phaseText, id, label, added) {
 
 function unplannedLine({ file, rules, scope, reason }) {
   const path = codeSpan(file.replace(/^(?:\.\/+)+/, ''));
-  const why = (reason ?? '').replace(/\s+/g, ' ').trim();
+  const why = oneLine(reason);
   return `${UNPLANNED}${path} - ${rules.join(', ')} - ${scope} - ${why}`;
 }
 
@@ -97,4 +99,38 @@ export function readLintRecord(sectionText) {
     stops: countOf(sectionText, STOPS),
     unplanned: bullets.filter((line) => line.startsWith(UNPLANNED)).map(readUnplanned),
   };
+}
+
+// What entries, `add` lines, and records share when they speak of the same exceptions.
+const groupKey = (path, { rules, scope }, ignoreCase) =>
+  JSON.stringify([foldPath(path.replace(/^(?:\.\/+)+/, ''), ignoreCase), [...rules].sort(), scope]);
+
+const recordKey = (record, ignoreCase) =>
+  JSON.stringify([groupKey(record.path, record, ignoreCase), oneLine(record.reason)]);
+
+// The records of one phase file, from `cards` of { mutation, records }. The rounds of mutation fix Cards share one
+// commit, so their records overlap: each one counts as often as the one Card that holds it most often.
+export function phaseRecords(cards, ignoreCase) {
+  const own = cards.filter((card) => !card.mutation).flatMap((card) => card.records);
+  const shared = new Map();
+  for (const card of cards.filter((other) => other.mutation)) {
+    for (const [key, same] of Map.groupBy(card.records, (record) => recordKey(record, ignoreCase))) {
+      if (same.length > (shared.get(key)?.length ?? 0)) shared.set(key, same);
+    }
+  }
+  return [...own, ...[...shared.values()].flat()];
+}
+
+// `entries` of { file, line, rules, scope, reason }, in their order, each with `planned`. An entry is unplanned when
+// no `add` line names its group, or when a record with its reason marks it; each record marks one, from the bottom up.
+export function markPlanned({ entries, adds, records, ignoreCase }) {
+  const named = new Set(adds.map((add) => groupKey(add.path, add, ignoreCase)));
+  const left = Map.groupBy(records, (record) => recordKey(record, ignoreCase));
+  const unplanned = new Set();
+  for (const entry of [...entries].sort((a, b) => b.line - a.line)) {
+    const group = groupKey(entry.file, entry, ignoreCase);
+    const record = JSON.stringify([group, oneLine(entry.reason)]);
+    if (!named.has(group) || left.get(record)?.pop() !== undefined) unplanned.add(entry);
+  }
+  return entries.map((entry) => ({ ...entry, planned: !unplanned.has(entry) }));
 }
