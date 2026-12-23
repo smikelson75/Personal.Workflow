@@ -2,7 +2,7 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: P48 S05
+- Next: gate P48
 - Tests locked: `e870131`
 - Oracle: `core/tools/workflow-core/tests`
 - Reconciled: `03417bb4b73f91c3ebdf081f6731e069658e9234`
@@ -168,7 +168,7 @@
 | P45 | Existing files are formatted in their own commit before Dispatch | completed | R194, R127, R128, R137, R169 (formatting commit order), R199 (no formatting commit) | [phase-45](phase-45.md) |
 | P46 | A script enforces who may add a `Lint Exception` | completed | R197, R193 (exception rules in the focused check, `--at`), R99 (`retry` never adds lint settings) | [phase-46](phase-46.md) |
 | P47 | Old lint errors are planned; new tests pass lint, locked tests stay as they are | completed | R195, R196, R193, R199, R99, R147, R150, R169 (cleanup Cards), Q-bounded-tag-retry (lint and format misses), Q-no-whole-repository-lint, Q-locked-tests-stay-as-they-are | [phase-47](phase-47.md) |
-| P48 | `Review` judges unplanned `Lint Exception`s; `Branch Landing` counts them | in progress | R198, R200, R122, R149, Q-lint-costs-no-tokens-of-its-own | [phase-48](phase-48.md) |
+| P48 | `Review` judges unplanned `Lint Exception`s; `Branch Landing` counts them | gating | R198, R200, R122, R149, Q-lint-costs-no-tokens-of-its-own | [phase-48](phase-48.md) |
 
 ## P48 slices
 
@@ -178,4 +178,4 @@
 | S02 | `Branch Landing` gets its lint count line and the unplanned exceptions from one script | completed |
 | S03 | A script lists the unplanned `Lint Exception`s of a `Review` round | completed |
 | S04 | The skills record lint facts on Cards and show the lint lines at `Branch Landing` | completed |
-| S05 | The `Contract & Edge Cases` lens judges unplanned `Lint Exception`s, and a confirmed one gets a fix Card | ready |
+| S05 | The `Contract & Edge Cases` lens judges unplanned `Lint Exception`s, and a confirmed one gets a fix Card | completed |

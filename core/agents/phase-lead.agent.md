@@ -30,6 +30,7 @@ On a `senior` stop it receives the inputs listed in `## Senior stop`.
   - `Step 2` (headroom on real repository or product data): strictly >100x headroom drops it as `checked, holds (measured: <real value> vs limit <failure limit>; revisit if <concrete trigger>)`. 100x or less, or no real data, goes to `Step 3`.
   - `Step 3` (confirmed): a fix is cheaper than more proof.
 - Trigger coverage: for each confirmed finding, name the trigger, and every Card `Kind`, every lane or run mode, and every edge-case input in which it reaches the defect, not only the one the lens reported. The fix Card's `Restores` and `Goal` name all of them. Write one `Regression:` line for each one that a black-box test can show.
+- Avoidable Lint Exception: a finding with this name is confirmed when the change in its `proof:` satisfies the rule and keeps the behavior, and dropped when it does not. Its fix Card removes the comment, makes the code pass the rule, and changes no locked test; it needs no `Regression:` line. The sibling sweep leaves out each `Lint Exception` that is planned by an `add` line of a Card.
 - Drop every other note with a one-line reason.
 - Run a sibling sweep over the repository outside the `Oracle` and `.workflow/`, including files outside the diff, for other copies of each confirmed defect.
 - Group one fix Card per defect class. Set `Tier` to `junior` or `senior` in the `standard` lane, and to `main` in the `small` lane.
