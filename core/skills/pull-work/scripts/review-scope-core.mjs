@@ -1,4 +1,5 @@
-// Pure reading of a plan's Oracle paths and a Phase file's Cards, and the rules of the comparison base, for review-scope.mjs.
+// Pure reading of a plan's Oracle paths and a Phase file's Cards, the rules of the comparison base, the hunks of a
+// diff, and Git's raw output, for review-scope.mjs and review-exceptions.mjs.
 import { codeSpans } from './gate-core.mjs';
 
 const CODE_KIND = /^- \*\*Kind:\*\*\s*`?(build|fix|setup)\b/;
@@ -115,4 +116,89 @@ export function settleOverlap(merged, current, after) {
   // git ends the last line of a side before a marker; take that line end off again.
   if (tail !== null && tail.at(-1) !== 0x0a) text = text.replace(/\r?\n$/, '');
   return Buffer.from(text, 'latin1');
+}
+
+const HUNK = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm;
+const count = (text) => (text === undefined ? 1 : Number(text));
+
+// The hunks of a `git diff -U0` text: `start` and `count` are the new side.
+export function hunksOf(diffText) {
+  return [...diffText.matchAll(HUNK)].map((match) => ({
+    start: Number(match[2]),
+    count: count(match[3]),
+    oldCount: count(match[1]),
+  }));
+}
+
+// The lines below a `line` exception that its window holds: a comment can take several lines before its code.
+const LINES_BELOW = 4;
+
+// Whether a hunk changes the window of a Lint Exception that starts at `line`. A hunk with `count` 0 is a deletion
+// after line `start`.
+export function touches(hunks, { line, scope }) {
+  if (scope === 'file') return hunks.length > 0;
+  const last = scope === 'function' ? Infinity : line + LINES_BELOW;
+  return hunks.some(({ start, count: size }) =>
+    size === 0 ? start >= line && start < last : start <= last && start + size - 1 >= line,
+  );
+}
+
+// Where `line`, a line outside every hunk, stood before the diff. A hunk that starts above it also ends above it.
+export function oldLine(hunks, line) {
+  const above = hunks.filter(({ start }) => start < line);
+  return above.reduce((old, { count: size, oldCount }) => old - (size - oldCount), line);
+}
+
+// One side of a `--raw` change: null when the path is absent there or is a submodule.
+const sideOf = (mode, id) => (mode === '000000' || mode === '160000' ? null : { mode, id });
+
+// The output of `git diff-tree --stdin -r -z --raw`, as [sha, [{ status, path, before, after }]] per commit.
+export function rawChanges(text) {
+  const commits = [];
+  const fields = text.split('\0');
+  for (let i = 0; i < fields.length; i += 1) {
+    if (fields[i].startsWith(':')) {
+      const [oldMode, newMode, oldId, newId, status] = fields[i].slice(1).split(' ');
+      // The path is the next field, and may start with any character.
+      i += 1;
+      const change = { status, path: fields[i], before: sideOf(oldMode, oldId), after: sideOf(newMode, newId) };
+      commits.at(-1)[1].push(change);
+    } else if (fields[i] !== '') commits.push([fields[i], []]);
+  }
+  return commits;
+}
+
+// The output of `git cat-file --batch`, as [id, data] per object; `data` is null for a missing one.
+export function objectsOf(buffer) {
+  const objects = [];
+  let at = 0;
+  while (at < buffer.length) {
+    const end = buffer.indexOf(0x0a, at);
+    const [id, type, size] = buffer.toString('utf8', at, end).split(' ');
+    at = end + 1;
+    if (type === 'missing') objects.push([id, null]);
+    else {
+      objects.push([id, buffer.subarray(at, at + Number(size))]);
+      // A line end follows the data.
+      at += Number(size) + 1;
+    }
+  }
+  return objects;
+}
+
+const TYPE_BY_MODE = new Map([['40000', 'tree'], ['160000', 'commit']]);
+
+// The entries of a raw tree object, as a Map from name (latin1) to { mode, type, id }. `idSize` is the bytes of an ID.
+export function treeEntries(data, idSize) {
+  const entries = new Map();
+  let at = 0;
+  while (at < data.length) {
+    const space = data.indexOf(0x20, at);
+    const nul = data.indexOf(0, space + 1);
+    const mode = data.toString('latin1', at, space);
+    at = nul + 1 + idSize;
+    const id = data.toString('hex', nul + 1, at);
+    entries.set(data.toString('latin1', space + 1, nul), { mode, type: TYPE_BY_MODE.get(mode) ?? 'blob', id });
+  }
+  return entries;
 }

@@ -1,0 +1,561 @@
+# P48 - `Review` judges unplanned `Lint Exception`s; `Branch Landing` counts them
+
+- **Outcome:** with a `Lint Config` in the Project Repo, the `Contract & Edge Cases` lens gets every unplanned `Lint Exception` in its diff range and reports the avoidable ones, and every `Branch Landing` presentation by `/pull-work` shows one `Lint:` count line with one line per unplanned `Lint Exception` that remains. Without a `Lint Config` nothing changes.
+- **Covers:** R198, R200, R122 (the lens judges unplanned `Lint Exception`s), R149 (the lint lines stand after `Tracked Docs:`), Q-lint-costs-no-tokens-of-its-own
+- **Invariants:**
+  - ES modules (`.mjs`), zero dependencies, Node built-ins only; scripts run from the Project Repo root.
+  - A `-core.mjs` file is pure: no argv, environment, file, network, process, stdout, stderr, exit status, or clock. Its unit suite starts no process and touches no file.
+  - No file under `core/skills/pull-work/`, `core/skills/work-planner/`, or `core/agents/` names a lint or format tool. Synthetic add-ons in tests are named `acme-lint`, for stack `acme-stack`.
+  - No file spells the name of the agent-instructions file (locked `[R22-03]`).
+  - Without `lint.workflow.json` every script prints what it printed before, and starts no lint script.
+  - The facts that a later Conversation needs stand on the Cards of the phase file, in the fields `Lint checked` and `Lint stops`, which only `focused-lint.mjs record` writes. No new `.workflow/` file exists.
+- **Harness:**
+  - run: `node --test --test-reporter=tap`; select `--test-name-pattern="<regex of IDs>"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R198-03]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R198: that the lens reports an exception only when the code can satisfy the rule with the same behavior, and that `phase-lead` confirms it and the fix Card removes it, is agent behavior. S03 checks the list the lens gets, and S05 the lines that state the rest.
+  - R200: that the session records each engineer stop caused by lint is session behavior. S01 checks the script that records it, and S04 the lines that order it. A stop that is followed by a Lint setup stop before the Card's next Dispatch is not counted, because R193 leaves the phase file unchanged there.
+  - Q-lint-costs-no-tokens-of-its-own: that no agent, lens dispatch, or question is added is agent behavior. S02 checks that the landing script reaches no network, and S05 that the lens count stays three.
+- **Planning sweeps:**
+  - Locked tests: none
+  - Sibling rules: not applicable - no Card adds or changes a rule about a clean tree or reverting changes
+  - Path case: S01; S02; S03
+- **Card Check:** 1 Cards checked (S13); 0 faults fixed (none); 0 unresolved
+- **Gate:**
+  - suite: `node --test --test-reporter=tap "core/tools/workflow-check/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" "tests/integration/*.test.mjs" "tests/cli/*.test.mjs"`
+  - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace workflow-core P48` R200-01 R200-02 R200-03 R200-04 R200-05 R200-06 R200-07 R200-08 R200-09 R200-10 R200-11 Q-lint-costs-no-tokens-of-its-own-landing R198-01 R198-02 R198-03 R198-04 R198-05 R198-06 R200-12 R200-13 R200-14 R200-15 R149-18 R198-07 R198-08 R198-09 R198-10 R122-14 R194-35 R194-36 R194-37 R194-38
+  - lock: `git diff --exit-code <Tests locked> -- core/tools/workflow-core/tests`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - A script records on a Card what its lint check covered and which engineer stops lint caused
+
+- **Kind:** build
+- **Goal:** `focused-lint.mjs record <slug> <PNN> <SNN>` writes the number of files the Card's check covers and the Card's unplanned new `Lint Exception`s to the Card in the phase file, and `record ... --stop` adds 1 to the Card's count of engineer stops caused by lint.
+- **Depends on:** none
+- **Tier:** senior - creates the record module and Card fields that S02 and S03 read
+- **Scenarios:**
+  - Base: a repository with `Stack: acme-stack`, `Lint Config` `{"addon": "acme-lint"}`, and a `calc` Plan whose `phase-04.md` holds `build` Card S02 with `Files: edit src/total.mjs; edit src/legacy.mjs; edit docs/use.md`, followed by Card S03. The synthetic lint script covers existing `.mjs` files, records its arguments outside the repository, reports each line holding `lint-off` as a `Lint Exception`, and honors `--at <ref>`. The Card's edits are uncommitted.
+  - R200-01: Given S02's `Lint exceptions` field holds `add src/legacy.mjs - max-depth - function - parser`, and the working tree adds that exception to `src/legacy.mjs` and a `line` exception for `no-shadow` with the reason `callback API - fixed name` to `src/total.mjs`, when `record calc P04 S02` runs, then it exits 0, stdout is exactly `Lint recorded: S02 - 2 files, 1 unplanned`, S02's section ends with the lines `- **Lint checked:** 2 files` and ``  - unplanned `src/total.mjs` - no-shadow - line - callback API - fixed name``, and every other line of the phase file is unchanged; a second run leaves the file byte-identical.
+  - R200-02: Given `src/total.mjs` holds a `line` exception already at `HEAD`, when `record calc P04 S02` runs, then S02 gets `- **Lint checked:** 2 files` with no line under it; given S02 lists only `edit docs/use.md`, then stdout is exactly `Lint recorded: S02 - 0 files, 0 unplanned` and the phase file is unchanged.
+  - R200-03: Given the base, when `record calc P04 S02 --stop` runs twice, then S02 holds exactly one line `- **Lint stops:** 2`, the last stdout is `Lint recorded: S02 - 2 stops`, and no lint script started; when `record calc P04 S02` runs after that, then the `- **Lint stops:** 2` line is still there.
+  - R200-04: Given `test-fix` Card S05 with `Acceptance tests` `tests/acceptance/p04-s05.test.mjs` and the folder `tests/acceptance/fixtures/p04-s05/`, which holds an `.mjs` file, when `record calc P04 S05` runs, then S05 gets `- **Lint checked:** 1 files`.
+  - R200-05: Given no `lint.workflow.json`, when `record calc P04 S02` and `record calc P04 S02 --stop` run, then each exits 0 with empty stdout and the phase file is unchanged; given a lint script that exits 1 with the cause `acme tool is not installed`, then `record calc P04 S02` exits 3, stdout is exactly `Lint stopped: acme tool is not installed`, and the phase file is unchanged; given `record calc P04 S09`, then it exits 3 with `focused-lint: no Card S09 in .workflow/plans/calc/phase-04.md`; given `record calc P04`, or `record calc P04 S02 --halt`, then it exits 2 with a stderr line that starts `usage: node focused-lint.mjs` (failure).
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p48-s01.test.mjs`
+- **Files:** create `core/skills/pull-work/scripts/lint-record-core.mjs`, `core/skills/pull-work/scripts/lint-record.mjs`, `tests/unit/lint-record-core.test.mjs`; edit `core/skills/pull-work/scripts/focused-lint.mjs`, `core/skills/pull-work/scripts/lint-exception-core.mjs`, `core/skills/pull-work/scripts/lint-tests.mjs`, `tests/unit/lint-exception-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/focused-lint.mjs:115 - focused(): Card lookup, exception plan, the check run, and the baseline at HEAD`; `core/skills/pull-work/scripts/lint-tests.mjs:80 - lintTests(): a verb's work in its own module, returning code and lines`; `core/skills/pull-work/scripts/lint-exception-core.mjs:125 - exceptionMisses(): covered exceptions, new ones, and planned ones`; `tests/unit/lint-exception-core.test.mjs:1 - a unit suite of a pure lint module`
+- **Decisions:**
+  - `lint-exception-core.mjs` exports `unplannedExceptions({ files, exceptions, plan, before, ignoreCase })` -> the exceptions of covered `files` that are new against `before` by the counting rule of `exceptionMisses` and that no `add` line of `plan` names by path, rules, and scope, sorted by file, then line. It also exports the existing `newExceptions` counting as `newOnes({ files, exceptions, before, ignoreCase })` in the same order. Paths compare through `foldPath` when `ignoreCase` is `true`.
+  - `lint-record-core.mjs` exports three functions. `withLintCheck(phaseText, id, { files, unplanned })` returns the text with the Card's field `- **Lint checked:** <files> files` and one sub-bullet ``  - unplanned <code span of the path> - <rules joined by `, `> - <scope> - <reason with white space runs as one space>`` per exception. `withLintStop(phaseText, id)` returns `{ text, stops }` with `- **Lint stops:** <n>` raised by 1, from 0 when it is absent. `readLintRecord(sectionText)` returns `{ files, stops, unplanned: [{ path, rules, scope, reason }] }`, with 0, 0, and `[]` for absent fields and sorted `rules`.
+  - A field that is there is replaced in place, with its sub-bullets; a new one goes after the last line of the Card's section that is not blank. With `files` 0 the `Lint checked` field is left out, or removed when it is there. Every other line and the file's line ends stay as they are.
+  - The path stands in `codeSpan()` of `gate-core.mjs` without a leading `./`. The reader takes the leading code span first, then splits the rest on ` - `; the reason is the rest and may hold ` - `.
+  - `record` without `--stop`: for a `test-fix` Card the count is the number of covered files that `lintTests` with `check` finds, which it returns as a new field `files`, and there are no unplanned ones. For every other Card it runs `check` on the Card's lint paths and, as `check` does, on the same paths at `HEAD` when there is an exception. Lint errors, unformatted files, and broken exception rules do not change its exit code or output. A Card with no lint path starts no lint script.
+  - `record --stop` starts no lint script and works with an unusable lint setup.
+  - Exit codes: 0 done, 2 usage, 3 stop: no such Card, an invalid `Lint exceptions` line, or `Lint stopped: <cause>`. A stop writes nothing. The usage text gains `       node focused-lint.mjs record <slug> <PNN> <SNN> [--stop]`.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; change the output, exit codes, or lint script calls of any other `focused-lint.mjs` verb; add dependencies
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R200-01|R200-02|R200-03|R200-04|R200-05)\]" core/tools/workflow-core/tests/acceptance/p48-s01.test.mjs` and `node --test --test-reporter=tap tests/unit/lint-record-core.test.mjs tests/unit/lint-exception-core.test.mjs` exit 0; 5 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S02 - `Branch Landing` gets its lint count line and the unplanned exceptions from one script
+
+- **Kind:** build
+- **Goal:** `landing-lint.mjs` prints `Lint: Cards checked <c>; escalations <e>; Lint Exceptions <x> (<u> unplanned); cleanup Cards <k>` for the Phases completed on the `Working Branch`, and one line per unplanned `Lint Exception` that remains.
+- **Depends on:** S01
+- **Tier:** senior - pins how an exception on the branch is told planned or unplanned, which S03 reuses
+- **Scenarios:**
+  - Base: a repository on `workflow/calc-p04` with the `Lint Config` and the synthetic lint script of S01, and a `calc` Plan whose Phase P04 is completed on the branch and not on `main`; its Cards hold the `Lint checked` and `Lint stops` fields that S01 writes. Everything is committed.
+  - R200-06: Given P04 with 6 Cards, 5 of them with `- **Lint checked:** 1 files`, S03 with `- **Lint stops:** 1`, S01 a cleanup Card (`Kind: fix`, `Restores: cleanup - old lint errors in src/legacy.mjs`), and on the branch a new `function` exception that an `add` line of S02 names and a new `line` exception for `no-shadow` with the reason `callback API fixes the name` at line 7 of `src/api.mjs` that none names, when `landing-lint.mjs` runs, then it exits 0 and stdout is exactly `Lint: Cards checked 5; escalations 1; Lint Exceptions 2 (1 unplanned); cleanup Cards 1` and `- src/api.mjs:7 - no-shadow - callback API fixes the name`; a second run prints the same, and `git status --porcelain` is empty after both.
+  - R200-07: Given P04 with 3 Cards that hold `Lint checked`, no lint stop, and no exception, when it runs, then stdout is exactly `Lint: Cards checked 3; escalations 0; Lint Exceptions 0 (0 unplanned); cleanup Cards 0`.
+  - R200-08: Given `calc` P04 with 2 checked Cards and 1 stop, `ledger` P02 completed on the branch with 1 checked Card and 2 stops, and `calc` P03, which `main` already holds as completed, with 4 checked Cards, when it runs, then the line holds `Cards checked 3; escalations 3;`.
+  - R200-09: Given an exception that `main` holds and that moved to another line of its file, one that a branch commit added and a later one removed, and one in a file under the `Acceptance tests` folder `tests/acceptance/fixtures/p04-s02/`, when it runs, then the line holds `Lint Exceptions 0 (0 unplanned)`.
+  - R200-10: Given S02's `add src/total.mjs - no-shadow - line - x`, two new `line` exceptions for `no-shadow` in `src/total.mjs`, at line 9 with the reason `planned one` and at line 10 with the reason `added late`, and S03's record ``  - unplanned `src/total.mjs` - no-shadow - line - added late``, and unplanned ones at lines 2 and 10 of `src/api.mjs`, when it runs, then the first line holds `Lint Exceptions 4 (3 unplanned)` and the lines under it are, in this order, those of `src/api.mjs:2`, `src/api.mjs:10`, and `src/total.mjs:10`; when a later commit removes the exception at line 10 of `src/total.mjs` and S03's record stays, then the first line holds `Lint Exceptions 3 (2 unplanned)` and no line names `src/total.mjs`.
+  - R200-11: Given no `lint.workflow.json` at `HEAD`, when it runs, then it exits 0 with empty stdout and no lint script starts; given a lint script that exits 1 with the cause `acme tool is not installed`, then it exits 0 and stdout is exactly `Lint: not available - acme tool is not installed`; given an argument, then it exits 2 with a stderr line that starts `usage: node landing-lint.mjs` (failure).
+  - Q-lint-costs-no-tokens-of-its-own-landing: Given `landing-lint.mjs` and every file it imports, directly or through another file, when their source is read, then no file imports `node:http`, `node:https`, `node:http2`, `node:net`, `node:tls`, or `node:dgram`, and none calls `fetch(`.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p48-s02.test.mjs`
+- **Files:** create `core/skills/pull-work/scripts/landing-lint.mjs`, `core/skills/pull-work/scripts/branch-exceptions.mjs`; edit `core/skills/pull-work/scripts/lint-record-core.mjs`, `tests/unit/lint-record-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/landing-audit.mjs:58 - auditLines(): modified Products, their completed Phases, and the read-only command line`; `core/skills/pull-work/scripts/old-lint.mjs:44 - oldLint(): a library function that returns null, stopped, or entries`; `core/skills/pull-work/scripts/lint-paths.mjs:66 - pathsAtRef()`
+- **Decisions:**
+  - `branch-exceptions.mjs` exports `branchExceptions(root, base, paths)` -> `null` without a `Lint Config`, `{ stopped, addon }`, or `{ entries }` with `{ file, line, rules, scope, reason, planned }` for each `Lint Exception` that `paths` hold now and that is new against commit `base`, sorted by file, then line number. It runs `check` on the `paths` that exist, then `check --at <base>` on those that `base` holds, only when the first run found an exception; with no path it starts no lint script.
+  - Its `add` lines and records come from every Card of each file `.workflow/plans/<slug>/phase-<NN>.md` that differs between `base` and `HEAD`, of any Product, read from disk. A Card whose `Lint exceptions` field is invalid gives no `add` line.
+  - `lint-record-core.mjs` exports the pure rule `markPlanned({ entries, adds, records, ignoreCase })`. Entries with the same path, rules, and scope are one group. In a group that no `add` line names, every entry is unplanned. In every other group, an entry is unplanned only when its reason, with white space runs as one space, equals that of a record of the group, and each record marks at most one entry, from the highest line down; every other entry is planned. So a record whose exception a later Card removed marks no planned exception with another reason.
+  - The records of the mutation fix Cards of one phase file (title `Kill <PNN> mutation survivors, round <r>`) overlap, because their rounds share one commit: for each path, rules, scope, and reason they count as the highest number on any one of them, not as the sum.
+  - Paths compare without a leading `./`, and through `foldPath` when `core.ignorecase` is `true`; a unit case covers both.
+  - `landing-lint.mjs` takes no argument. `base` is `git merge-base main HEAD`. Its paths are those that `git diff --name-only --no-renames -z <base> HEAD` prints, without `.workflow/` and without those under an `Acceptance tests` entry that ends in `/` of a Card in a changed phase file.
+  - `<c>` counts Cards whose `Lint checked` is 1 or more, `<e>` sums `Lint stops`, and `<k>` counts `fix` Cards whose `Restores` starts with `cleanup - old lint errors in `, over the Cards of each Phase that `productState()` of `land.mjs` lists as `completed` for each of `modifiedProducts()`. `<x>` counts all entries and `<u>` the unplanned ones.
+  - An item line is `- <file>:<line> - <rules joined by ,> - <reason with white space runs as one space>`; without a rule or reason it shows `(no rule)` or `(no reason)`.
+  - Whether a `Lint Config` exists is read with `git cat-file -e HEAD:lint.workflow.json`. When `HEAD` holds it and the disk does not, the cause is `lint.workflow.json is not on disk`. Every other error while reading, such as a failed Git command, also gives `Lint: not available - <cause on one line>`, alone, with exit 0.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; change `landing-audit.mjs` or `land.mjs`; write a file; use an exit code other than 0 or 2; add dependencies
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R200-06|R200-07|R200-08|R200-09|R200-10|R200-11|Q-lint-costs-no-tokens-of-its-own-landing)\]" core/tools/workflow-core/tests/acceptance/p48-s02.test.mjs` and `node --test --test-reporter=tap tests/unit/lint-record-core.test.mjs` exit 0; 7 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S03 - A script lists the unplanned `Lint Exception`s of a `Review` round
+
+- **Kind:** build
+- **Goal:** `review-exceptions.mjs <sweep <slug> <PNN>|refix <slug> <pre-fix>|merge <slug> <merge>>` prints `Lint Exception: <path>:<line> - <rule> - <reason>` for each unplanned `Lint Exception` in the files of that `Review` scope, without those that an earlier round of the Phase judged and kept and that did not change.
+- **Depends on:** S02
+- **Tier:** senior - pins which exceptions a later round judges again
+- **Scenarios:**
+  - Base: the base of S02, with P04 `in progress` and `Oracle` `tests/acceptance`. `src/api.mjs` has 60 lines and gets, on the branch, an unplanned `line` exception for `no-shadow` with the reason `callback API fixes the name` at line 30.
+  - R198-01: Given also a new exception in `src/total.mjs` that an `add` line of S02 names, one in `src/old.mjs` that `main` holds, in a file the branch changes, and a new one in `tests/acceptance/p04-s02.test.mjs`, when `sweep calc P04` runs, then it exits 0 and stdout is exactly `Lint Exception: src/api.mjs:30 - no-shadow - callback API fixes the name`.
+  - R198-02: Given a pre-fix commit that holds the exception, when the round's commit changes only line 5 of `src/api.mjs`, then `refix calc <pre-fix>` exits 0 with empty stdout; when it inserts 2 lines at the top and changes nothing else, then stdout is empty too; when it changes the code line under the comment, or the comment's reason, then stdout is exactly that exception's line; when it adds a second unplanned exception at line 50, then only that one is printed.
+  - R198-03: Given the exception has the scope `function`, when the round changes only line 45, then `refix calc <pre-fix>` prints it; when the round changes only line 10, then it does not.
+  - R198-04: Given a later commit `docs(calc): block S07` whose body holds `Audit-Review: P04 sweep contract=1 trust=0 sibling=0 fix=0 dropped=0`, when `sweep calc P04` runs, then stdout is empty; when a commit after it changes the code line under the comment, then the exception is printed; given the trailer names `P03`, or the commit's scope is `ledger`, then the exception is printed; given the `- **Diagnosis:**` of Card S07 in the phase file of that commit names `src/api.mjs:30`, then the exception is printed although nothing changed, also when a later commit inserts 2 lines at the top of `src/api.mjs`, then as `src/api.mjs:32`.
+  - R198-05: Given a merge of `main` into the branch that changes line 5 of `src/api.mjs`, when `merge calc <merge>` runs, then stdout is empty; given a merge that changes the code line under the comment, then the exception is printed.
+  - R198-06: Given no `lint.workflow.json`, when `sweep calc P04` runs, then it exits 0 with empty stdout and no lint script starts; given a lint script that exits 1 with the cause `acme tool is not installed`, then it exits 3 and stdout is exactly `Lint stopped: acme tool is not installed` and `Continue: run /acme-lint in a fresh Conversation.`; given P04 holds only a `verify` Card with `Files: none`, then it exits 4 and stdout is exactly `Review scope: not a code Phase`; given `sweep calc`, then it exits 2 with a stderr line that starts `usage: node review-exceptions.mjs` (failure).
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p48-s03.test.mjs`
+- **Files:** create `core/skills/pull-work/scripts/review-exceptions.mjs`; edit `core/skills/pull-work/scripts/review-scope-core.mjs`, `tests/unit/review-scope.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/review-scope.mjs:298 - the direct-run block: arguments, stop lines, and exit codes`; `core/skills/pull-work/scripts/land.mjs:55 - reconcileUnchanged(): a sibling script started with node and read from stdout`; `core/skills/pull-work/scripts/landing-audit.mjs:34 - addRecords(): git log with subject and body, SCOPE and REVIEW`
+- **Decisions:**
+  - Without `lint.workflow.json` on disk it exits 0 at once. Otherwise it starts `review-scope.mjs` with its own arguments. When that ends with an exit code other than 0, `review-exceptions.mjs` passes its stdout, stderr, and exit code on. Else its paths are those of the `file: ` lines.
+  - The entries are the unplanned ones of `branchExceptions(root, <git merge-base main HEAD>, <paths>)`. A stop prints `stopLines(outcome, 'pull-work', <slug>)` and exits 3.
+  - The commit `judged` is what the last round saw. `refix`: the pre-fix commit. `merge`: `<merge>^1`. `sweep`: the newest commit of `main..HEAD` whose subject has the scope `<slug>` (`SCOPE`) and whose body has a line that `REVIEW` of `landing-audit-core.mjs` matches with this Phase; without one there is no `judged` commit. A commit that holds no `lint.workflow.json` is no `judged` commit either. Without `judged`, every entry is printed.
+  - With `judged`, an entry is printed only when `git --literal-pathspecs diff -U0 --no-renames --no-color --no-ext-diff <judged> HEAD -- <file>` touches its window: from its line to 4 lines below it for `line`, because a comment can take several lines before its code; from its line to the end of the file for `function`, because the lint result does not say where a function ends; the whole file for `file`. The list can so hold an entry whose own code did not change, and the lens leaves that one out (S05).
+  - A `sweep` whose `judged` commit has the subject `docs(<slug>): block SNN` follows a round that ended in a stop or a `Stall`, so the exceptions that round reported were neither fixed nor kept. An entry is then also printed when the section of Card SNN, in the phase file as the `judged` commit holds it, names `<file>:<line>` with no digit after it, where the line is the entry's line at the `judged` commit.
+  - `review-scope-core.mjs` exports the pure `hunksOf(diffText)` -> `[{ start, count, oldCount }]` of each `@@ -a[,b] +c[,d] @@` line (`start` and `count` are the new side, and a missing count is 1), `touches(hunks, { line, scope })`, and `oldLine(hunks, line)` for a line outside every hunk: the line minus the sum of `count - oldCount` of the hunks above it. A hunk with `count` 0 is a deletion after line `start` and touches the window only when it lies between two lines of the window.
+  - The rule and reason of a line follow S02's item line. The lines are sorted by file, then line number.
+  - Files that differ only in letter case are matched by `branchExceptions`, whose paths compare through `foldPath` when `core.ignorecase` is `true`; this script compares no path itself.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; change `review-scope.mjs`, or the output of a script that exists; print a planned exception; add dependencies
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R198-01|R198-02|R198-03|R198-04|R198-05|R198-06)\]" core/tools/workflow-core/tests/acceptance/p48-s03.test.mjs` and `node --test --test-reporter=tap tests/unit/review-scope.test.mjs` exit 0; 6 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S04 - The skills record lint facts on Cards and show the lint lines at `Branch Landing`
+
+- **Kind:** build
+- **Goal:** the steps that run `focused-lint.mjs record` after each passed Card and each engineer stop caused by lint, the `Branch Landing` step that runs `landing-lint.mjs`, and the two Card fields are stated as stable markers.
+- **Depends on:** S01, S02
+- **Tier:** junior - text edits whose lines and markers are pinned below
+- **Scenarios:**
+  - R200-12: Given `core/skills/pull-work/SKILL.md`, when `## Dispatch` is read, then exactly one bullet starts `- Lint record:` and holds `focused-lint.mjs record <slug> <PNN> <SNN>`, `--stop`, `lint:`, `format:`, `exception:`, `old lint error`, `main`, and `no question`; and step 7 of `## Dispatch`, the `- Junior stop:` and `- Senior stop` lines of `## Escalation`, step 4 of `## Fixture Repair`, and the `- Exit 3:` line of `## Mutation Fix Rounds` each name `- Lint record:`, and the `- Junior stop:`, `- Senior stop`, and `- Exit 3:` lines also hold `--stop`.
+  - R200-13: Given `core/skills/work-planner/SKILL.md`, when `### Setup Build` is read, then exactly one bullet starts `- Lint record:` and holds `focused-lint.mjs record <slug> <PNN> <SNN>` and `--stop`; and step 3 of `### Phase Review` holds `focused-lint.mjs record <slug> <PNN> <SNN>`.
+  - R200-14: Given PHASE-FORMAT's `## Card Schema`, when it is read, then it has one line each that starts `- **Lint checked**` and `- **Lint stops**`, and each names `focused-lint.mjs record`.
+  - R200-15: Given `## Branch Landing` of `core/skills/pull-work/SKILL.md`, when it is read, then one line starts `2c. Lint line:`, stands after the `2b. Landing Audit:` line and before the `   Then print` line, and holds `node .github/skills/pull-work/scripts/landing-lint.mjs` and `hold`; and no file under `core/skills/retire-product/` names `landing-lint` (failure guard).
+  - R149-18: Given the `   Then print` line, when it is read, then `Landing Audit`, `Tracked Docs:`, `2c`, and `ask one question` stand in it in this order.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p48-s04.test.mjs`
+- **Files:** edit `core/skills/pull-work/SKILL.md`, `core/skills/work-planner/SKILL.md`, `core/skills/work-planner/references/PHASE-FORMAT.md`
+- **Patterns:** `core/skills/pull-work/SKILL.md - the - Old lint errors: bullet of ## Dispatch`; `core/skills/pull-work/SKILL.md - the 2b. Landing Audit: step`; `core/skills/work-planner/references/PHASE-FORMAT.md - the - **Old lint fixes** schema line`
+- **Decisions:**
+  - `## Dispatch`, after `- Old lint errors:`: `- Lint record:` with a `Lint Config`, run `node .github/skills/pull-work/scripts/focused-lint.mjs record <slug> <PNN> <SNN>` once for each Card whose checks passed, before the commit that completes it, and commit the field it writes with the phase file. For each engineer stop that lint caused, run it with `--stop` once, before the Card's next Dispatch or its blocked commit: step 5's rerun printed a `lint:`, `format:`, or `exception:` line, or the stop report names such a line or an old lint error that the Card does not name. A stop of a mutation fix Card counts too, also when its round fails on such a line. A `main` Card's stop is no engineer stop. Exit 3 prints its lines in the Brief and stops no Card. It asks no question.
+  - Short clauses, each added at the end of its line, whose other text stays: step 7 of `## Dispatch` runs `- Lint record:` before the commit; `- Junior stop:` and `- Senior stop` run `- Lint record:` of Dispatch with `--stop` when lint caused the stop; step 4 of `## Fixture Repair` runs it for the approved card before its first commit; `- Exit 3:` of `## Mutation Fix Rounds` runs it when the round's checks passed, before `mutation-round.mjs check`, and with `--stop` when lint caused the stop or the failed check, before `mutation-round.mjs fail`.
+  - `### Setup Build` of `work-planner`, after `- Pass:`: `- Lint record:` with a `Lint Config`, run `node .github/skills/pull-work/scripts/focused-lint.mjs record <slug> <PNN> <SNN>` after a pass and before its commit; after a stop that a `lint:`, `format:`, or `exception:` line or an old lint error caused, run it with `--stop` before the second dispatch or the blocked commit; exit 3 prints its lines in the brief and stops no Card.
+  - Step 3 of `### Phase Review` adds: with a `Lint Config`, run `node .github/skills/pull-work/scripts/focused-lint.mjs record <slug> <PNN> <SNN>` for each `test-fix` card with `Scope: assertion` that is set `completed`, before the tests are committed.
+  - PHASE-FORMAT, after `- **Old lint fixes**`: `- **Lint checked** (optional, only with a Lint Config):` the number of files that the check after the Card covered, with one sub-bullet per unplanned `Lint Exception` that the Card added; written only by `focused-lint.mjs record`. `- **Lint stops** (optional, only with a Lint Config):` the number of engineer stops of the Card that lint caused; written only by `focused-lint.mjs record --stop`.
+  - `## Branch Landing`, a new line directly after the `2b. Landing Audit:` line: `2c. Lint line: run `node .github/skills/pull-work/scripts/landing-lint.mjs` (read-only; it writes no file) at every presentation, also a re-offer after `hold`, and keep its lines; it prints nothing without a `Lint Config`. A `Lint: not available - <cause>` line takes the count line's place, and `Branch Landing` is still presented.`
+  - The `   Then print` line reads: Then print the Landing Audit lines, then the `land.mjs status` lines and the `Tracked Docs:` line, then the lines of step 2c, and ask one question, `approve` or `hold`; with no Developer to answer, `hold`.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; name a lint or format tool; renumber a step; use the words `once more` in `## Fixture Repair`; edit a file under `core/skills/retire-product/`; add dependencies
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R200-12|R200-13|R200-14|R200-15|R149-18)\]" core/tools/workflow-core/tests/acceptance/p48-s04.test.mjs` exit 0; 5 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S05 - The `Contract & Edge Cases` lens judges unplanned `Lint Exception`s, and a confirmed one gets a fix Card
+
+- **Kind:** build
+- **Goal:** the `Review` step that gives the unplanned `Lint Exception`s to one lens, the finding form for an avoidable one, and its path through `phase-lead` to a fix Card are stated as stable markers.
+- **Depends on:** S03, S04
+- **Tier:** junior - text edits whose lines and markers are pinned below
+- **Scenarios:**
+  - R198-07: Given `core/skills/pull-work/SKILL.md`, when `## Review` is read, then exactly one bullet starts `- Lint Exceptions:`, stands after the `- Formatting commits:` bullet and before step 2, and holds `node .github/skills/pull-work/scripts/review-exceptions.mjs`, `sweep`, `refix`, `merge`, `Contract & Edge Cases`, `no other lens`, and `exit 3`; and step 1 of `## Branch Landing` names `- Lint Exceptions:`.
+  - R198-08: Given the line of `## Review` that starts `4. Drop every note`, when it is read, then it holds `avoidable Lint Exception` and `proof:`, and still holds `no failing input or proof` (failure).
+  - R198-09: Given `core/agents/phase-lead.agent.md`, when `## Review round` is read, then one bullet starts `- Avoidable Lint Exception:` and holds `removes the comment`, `locked test`, `Regression:`, and `planned`; and the `Exit 0: write one` line of `## Review` of the `pull-work` skill names `avoidable Lint Exception`.
+  - R198-10: Given the `- Lenses:` line of `## Review`, when it is read, then it holds `three` and `one parallel batch`, and the indented lens bullets are exactly three.
+  - R122-14: Given `core/agents/code-review.agent.md` and the `Every lens prompt` line of `## Review`, when they are read, then each holds `<path>:<line> - Contract & Edge Cases - avoidable Lint Exception <rule> - proof: <the change that satisfies the rule and keeps the behavior>` and `the one exception`; and the agent file still holds `Skip style, naming, and preference`.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p48-s05.test.mjs`
+- **Files:** edit `core/skills/pull-work/SKILL.md`, `core/agents/code-review.agent.md`, `core/agents/phase-lead.agent.md`
+- **Patterns:** `core/skills/pull-work/SKILL.md - the - Formatting commits: bullet of ## Review`; `core/agents/phase-lead.agent.md - the - Trigger coverage: bullet`; `core/agents/code-review.agent.md - the Review part: paragraph`
+- **Decisions:**
+  - `## Review`, directly after `- Formatting commits:`: `- Lint Exceptions:` with a `Lint Config`, run `node .github/skills/pull-work/scripts/review-exceptions.mjs <sweep <slug> <PNN>|refix <slug> <pre-fix>|merge <slug> <merge>>` with the arguments of the `review-scope.mjs` run, and give each printed line, without `Lint Exception: `, only to the `Contract & Edge Cases` lens; no other lens, agent, or dispatch gets or is added for them. Exit 3 stops as the Lint setup stop of Dispatch does, with `Next` unchanged. Exit 4 comes only with an exit 4 of `review-scope.mjs`.
+  - Step 1 of `## Branch Landing` adds at its end: each `review-scope.mjs merge` run is followed by `- Lint Exceptions:` of `## Review` with the same arguments.
+  - The indented `Contract & Edge Cases` lens bullet adds: it alone also gets the `- Lint Exceptions:` lines.
+  - The `Every lens prompt` line keeps its text and adds, before `return `none` with no finding`: the one exception to that style rule, for the `Contract & Edge Cases` lens: judge each listed `Lint Exception`, and report one only when the code can satisfy the rule with the same behavior, as `<path>:<line> - Contract & Edge Cases - avoidable Lint Exception <rule> - proof: <the change that satisfies the rule and keeps the behavior>`; on a re-review leave out one whose comment and covered code the range does not change.
+  - `code-review.agent.md`: a new paragraph after the `Review part:` paragraph states the same rule: only the `Contract & Edge Cases` lens gets a list of unplanned `Lint Exception`s, each as `<path>:<line> - <rule> - <reason>`; it judges those and no other `Lint Exception`; the finding form above; no finding without that proof; the re-review rule. It calls this `the one exception` to `Skip style, naming, and preference`. That sentence stays.
+  - Step 4 of `## Review` adds: a note about an `avoidable Lint Exception` with no `proof:` is dropped the same way, also when it holds a `failing input:`.
+  - `phase-lead.agent.md`, `## Review round`, after `- Trigger coverage:`: `- Avoidable Lint Exception:` a finding with this name is confirmed when the change in its `proof:` satisfies the rule and keeps the behavior, and dropped when it does not. Its fix Card removes the comment, makes the code pass the rule, and changes no locked test; it needs no `Regression:` line. The sibling sweep leaves out each `Lint Exception` that is planned by an `add` line of a Card.
+  - The `Exit 0: write one` line adds: for an `avoidable Lint Exception` finding, `Goal` says that the Card removes the comment at `<path>:<line>` and makes the code pass `<rule>` with the same behavior.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; name a lint or format tool; renumber a step; add a lens, an agent, or a dispatch; change the stop triggers of `phase-lead.agent.md`; add dependencies
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R198-07|R198-08|R198-09|R198-10|R122-14)\]" core/tools/workflow-core/tests/acceptance/p48-s05.test.mjs` exit 0; 5 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S06 - Kill P48 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `eaaf6db9021fba6974ede9ab124363affa38aff6`
+- **Targets:**
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:9:Regex#3` - `core/skills/pull-work/scripts/lint-record-core.mjs:9` Regex -> `/^\s+\s/`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:11:Regex` - `core/skills/pull-work/scripts/lint-record-core.mjs:11` Regex -> `` /(`+)(?!`).*?(?<!`)\1(?!`)/ ``
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:13:Regex` - `core/skills/pull-work/scripts/lint-record-core.mjs:13` Regex -> `/\r?\n/`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:ConditionalExpression#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:18` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:LogicalOperator` - `core/skills/pull-work/scripts/lint-record-core.mjs:18` LogicalOperator -> `index > start || index < end`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:18` EqualityOperator -> `index >= start`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:ConditionalExpression` - `core/skills/pull-work/scripts/lint-record-core.mjs:18` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:ConditionalExpression#5` - `core/skills/pull-work/scripts/lint-record-core.mjs:18` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#3` - `core/skills/pull-work/scripts/lint-record-core.mjs:18` EqualityOperator -> `index <= end`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:ConditionalExpression` - `core/skills/pull-work/scripts/lint-record-core.mjs:21` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:EqualityOperator` - `core/skills/pull-work/scripts/lint-record-core.mjs:21` EqualityOperator -> `at + size <= end`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:ArithmeticOperator` - `core/skills/pull-work/scripts/lint-record-core.mjs:21` ArithmeticOperator -> `at - size`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:39:ConditionalExpression` - `core/skills/pull-work/scripts/lint-record-core.mjs:39` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:39:UnaryOperator` - `core/skills/pull-work/scripts/lint-record-core.mjs:39` UnaryOperator -> `+1`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:47:ConditionalExpression#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:47` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:49:ConditionalExpression#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:49` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:49:EqualityOperator#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:49` EqualityOperator -> `added.length >= 0`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:57:Regex#3` - `core/skills/pull-work/scripts/lint-record-core.mjs:57` Regex -> `/^(?:\.\/+)/`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:57:Regex` - `core/skills/pull-work/scripts/lint-record-core.mjs:57` Regex -> `/(?:\.\/+)+/`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:57:Regex#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:57` Regex -> `/^(?:\.\/)+/`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:82:OptionalChaining` - `core/skills/pull-work/scripts/lint-record-core.mjs:82` OptionalChaining -> `LEADING_SPAN.exec(text)[0]`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:89:MethodExpression` - `core/skills/pull-work/scripts/lint-record-core.mjs:89` MethodExpression -> `scope`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:89:MethodExpression#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:89` MethodExpression -> `reason.join(' - ')`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:95:UnaryOperator` - `core/skills/pull-work/scripts/lint-record-core.mjs:95` UnaryOperator -> `+1`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:96:ArrayDeclaration` - `core/skills/pull-work/scripts/lint-record-core.mjs:96` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:96:MethodExpression` - `core/skills/pull-work/scripts/lint-record-core.mjs:96` MethodExpression -> `lines`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:100:MethodExpression` - `core/skills/pull-work/scripts/lint-record-core.mjs:100` MethodExpression -> `bullets`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:96:ArithmeticOperator` - `core/skills/pull-work/scripts/lint-record-core.mjs:96` ArithmeticOperator -> `field.at - 1`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:106:Regex` - `core/skills/pull-work/scripts/lint-record-core.mjs:106` Regex -> `/(?:\.\/+)+/`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:106:Regex#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:106` Regex -> `/^(?:\.\/)+/`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:114:ArrowFunction#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:114` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:116:MethodExpression` - `core/skills/pull-work/scripts/lint-record-core.mjs:116` MethodExpression -> `cards`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:118:EqualityOperator#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:118` EqualityOperator -> `same.length >= (shared.get(key)?.length ?? 0)`
+  - `core/skills/pull-work/scripts/lint-exception-core.mjs:135:BooleanLiteral` - `core/skills/pull-work/scripts/lint-exception-core.mjs:135` BooleanLiteral -> `true`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:121:Regex#5` - `core/skills/pull-work/scripts/review-scope-core.mjs:121` Regex -> `/^@@ -\d+(?:,(\d))? \+(\d+)(?:,(\d+))? @@/gm`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:121:Regex#10` - `core/skills/pull-work/scripts/review-scope-core.mjs:121` Regex -> `/^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d))? @@/gm`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:141:MethodExpression` - `core/skills/pull-work/scripts/review-scope-core.mjs:141` MethodExpression -> `"hunks.every(({\n  start,\n  count: size\n}) => size === 0 ? start >= line && start < last : start <= last && start + size - 1 >= line)"` (JSON string)
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:148:ConditionalExpression#2` - `core/skills/pull-work/scripts/review-scope-core.mjs:148` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:148:EqualityOperator#4` - `core/skills/pull-work/scripts/review-scope-core.mjs:148` EqualityOperator -> `start + size - 1 <= line`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:148:ArithmeticOperator` - `core/skills/pull-work/scripts/review-scope-core.mjs:148` ArithmeticOperator -> `start - size`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:148:ArithmeticOperator#2` - `core/skills/pull-work/scripts/review-scope-core.mjs:148` ArithmeticOperator -> `start + size + 1`
+- **No coverage:**
+  - `core/skills/pull-work/scripts/lint-record-core.mjs` - 5 no-coverage mutants on lines 76, 82-83, 89
+- **Waived:** 6
+- **Critique:** none
+- **Confirmed equivalents:** none
+- **Files:** edit `tests/unit/lint-exception-core.test.mjs`; edit `tests/unit/lint-record-core.test.mjs`; edit `tests/unit/review-scope.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/lint-exception-core.test.mjs tests/unit/lint-record-core.test.mjs tests/unit/review-scope.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+
+## S07 - Kill P48 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `167aa492f31da20a29eccf0d82b25257199f331f`
+- **Targets:**
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:9:Regex#3` - `core/skills/pull-work/scripts/lint-record-core.mjs:9` Regex -> `/^\s+\s/`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:11:Regex` - `core/skills/pull-work/scripts/lint-record-core.mjs:11` Regex -> `` /(`+)(?!`).*?(?<!`)\1(?!`)/ ``
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:13:Regex` - `core/skills/pull-work/scripts/lint-record-core.mjs:13` Regex -> `/\r?\n/`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:ConditionalExpression#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:18` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:LogicalOperator` - `core/skills/pull-work/scripts/lint-record-core.mjs:18` LogicalOperator -> `index > start || index < end`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:ConditionalExpression` - `core/skills/pull-work/scripts/lint-record-core.mjs:18` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:18` EqualityOperator -> `index >= start`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:ConditionalExpression#5` - `core/skills/pull-work/scripts/lint-record-core.mjs:18` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#3` - `core/skills/pull-work/scripts/lint-record-core.mjs:18` EqualityOperator -> `index <= end`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:EqualityOperator` - `core/skills/pull-work/scripts/lint-record-core.mjs:21` EqualityOperator -> `at + size <= end`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:ArithmeticOperator` - `core/skills/pull-work/scripts/lint-record-core.mjs:21` ArithmeticOperator -> `at - size`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:ConditionalExpression` - `core/skills/pull-work/scripts/lint-record-core.mjs:21` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:39:ConditionalExpression` - `core/skills/pull-work/scripts/lint-record-core.mjs:39` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:39:UnaryOperator` - `core/skills/pull-work/scripts/lint-record-core.mjs:39` UnaryOperator -> `+1`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:47:ConditionalExpression#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:47` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:49:EqualityOperator#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:49` EqualityOperator -> `added.length >= 0`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:49:ConditionalExpression#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:49` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:57:Regex#3` - `core/skills/pull-work/scripts/lint-record-core.mjs:57` Regex -> `/^(?:\.\/+)/`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:57:Regex` - `core/skills/pull-work/scripts/lint-record-core.mjs:57` Regex -> `/(?:\.\/+)+/`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:57:Regex#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:57` Regex -> `/^(?:\.\/)+/`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:82:OptionalChaining` - `core/skills/pull-work/scripts/lint-record-core.mjs:82` OptionalChaining -> `LEADING_SPAN.exec(text)[0]`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:95:UnaryOperator` - `core/skills/pull-work/scripts/lint-record-core.mjs:95` UnaryOperator -> `+1`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:89:MethodExpression#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:89` MethodExpression -> `reason.join(' - ')`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:89:MethodExpression` - `core/skills/pull-work/scripts/lint-record-core.mjs:89` MethodExpression -> `scope`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:96:MethodExpression` - `core/skills/pull-work/scripts/lint-record-core.mjs:96` MethodExpression -> `lines`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:96:ArrayDeclaration` - `core/skills/pull-work/scripts/lint-record-core.mjs:96` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:96:ArithmeticOperator` - `core/skills/pull-work/scripts/lint-record-core.mjs:96` ArithmeticOperator -> `field.at - 1`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:100:MethodExpression` - `core/skills/pull-work/scripts/lint-record-core.mjs:100` MethodExpression -> `bullets`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:106:Regex` - `core/skills/pull-work/scripts/lint-record-core.mjs:106` Regex -> `/(?:\.\/+)+/`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:106:Regex#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:106` Regex -> `/^(?:\.\/)+/`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:114:ArrowFunction#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:114` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:116:MethodExpression` - `core/skills/pull-work/scripts/lint-record-core.mjs:116` MethodExpression -> `cards`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:118:EqualityOperator#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:118` EqualityOperator -> `same.length >= (shared.get(key)?.length ?? 0)`
+  - `core/skills/pull-work/scripts/lint-exception-core.mjs:135:BooleanLiteral` - `core/skills/pull-work/scripts/lint-exception-core.mjs:135` BooleanLiteral -> `true`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:121:Regex#5` - `core/skills/pull-work/scripts/review-scope-core.mjs:121` Regex -> `/^@@ -\d+(?:,(\d))? \+(\d+)(?:,(\d+))? @@/gm`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:121:Regex#10` - `core/skills/pull-work/scripts/review-scope-core.mjs:121` Regex -> `/^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d))? @@/gm`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:141:MethodExpression` - `core/skills/pull-work/scripts/review-scope-core.mjs:141` MethodExpression -> `"hunks.every(({\n  start,\n  count: size\n}) => size === 0 ? start >= line && start < last : start <= last && start + size - 1 >= line)"` (JSON string)
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:148:ConditionalExpression#2` - `core/skills/pull-work/scripts/review-scope-core.mjs:148` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:148:EqualityOperator#4` - `core/skills/pull-work/scripts/review-scope-core.mjs:148` EqualityOperator -> `start + size - 1 <= line`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:148:ArithmeticOperator#2` - `core/skills/pull-work/scripts/review-scope-core.mjs:148` ArithmeticOperator -> `start + size + 1`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:148:ArithmeticOperator` - `core/skills/pull-work/scripts/review-scope-core.mjs:148` ArithmeticOperator -> `start - size`
+- **No coverage:**
+  - `core/skills/pull-work/scripts/lint-record-core.mjs` - 5 no-coverage mutants on lines 76, 82-83, 89
+- **Waived:** 6
+- **Critique:** none
+- **Confirmed equivalents:** none
+- **Claims:**
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:13:Regex` - each line given to bareLine has at most one line end and it is at the very end, so dropping $ changes nothing.
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#2` - the line at start is the ## heading (or start is -1), which never begins with a field label.
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#3` - the line at end is the next ## heading or past the array, so it never begins with a field label.
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:EqualityOperator` - at end the line is a heading or undefined, and SUB_BULLET matches neither.
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:ArithmeticOperator` - the loosened bound only reaches a heading or undefined, where SUB_BULLET already stops the loop.
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:ConditionalExpression` - SUB_BULLET alone stops the loop at the heading or past the array.
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:96:ArrayDeclaration` - the placeholder string is removed by the startsWith(UNPLANNED) filter.
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:118:EqualityOperator#2` - on a tie it only swaps in records with the same record key, and markPlanned reads them by that key alone.
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:148:ConditionalExpression#2` - for a line outside every hunk, start < line and start + size - 1 < line agree when size is above 0.
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:148:EqualityOperator#4` - <= differs only when the line is the last line of the hunk, which the contract of oldLine (a line outside every hunk) rules out.
+- **Waiver drafts:**
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:13:Regex` - `{"file":"core/skills/pull-work/scripts/lint-record-core.mjs","mutator":"Regex","source":"const bareLine = (line) => line.replace(/\\r?\\n$/, '');","diff":"/\\r?\\n/","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/lint-record-core.mjs:13:Regex`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#2` - `{"file":"core/skills/pull-work/scripts/lint-record-core.mjs","mutator":"EqualityOperator","source":"  const at = lines.findIndex((line, index) => index > start && index < end && line.startsWith(label));","diff":"index >= start","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#2`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#3` - `{"file":"core/skills/pull-work/scripts/lint-record-core.mjs","mutator":"EqualityOperator","source":"  const at = lines.findIndex((line, index) => index > start && index < end && line.startsWith(label));","diff":"index <= end","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#3`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:EqualityOperator` - `{"file":"core/skills/pull-work/scripts/lint-record-core.mjs","mutator":"EqualityOperator","source":"  while (at + size < end && SUB_BULLET.test(lines[at + size])) size += 1;","diff":"at + size <= end","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/lint-record-core.mjs:21:EqualityOperator`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:ArithmeticOperator` - `{"file":"core/skills/pull-work/scripts/lint-record-core.mjs","mutator":"ArithmeticOperator","source":"  while (at + size < end && SUB_BULLET.test(lines[at + size])) size += 1;","diff":"at - size","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/lint-record-core.mjs:21:ArithmeticOperator`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/lint-record-core.mjs","mutator":"ConditionalExpression","source":"  while (at + size < end && SUB_BULLET.test(lines[at + size])) size += 1;","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/lint-record-core.mjs:21:ConditionalExpression`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:96:ArrayDeclaration` - `{"file":"core/skills/pull-work/scripts/lint-record-core.mjs","mutator":"ArrayDeclaration","source":"  const bullets = field === null ? [] : lines.slice(field.at + 1, field.at + field.size);","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/lint-record-core.mjs:96:ArrayDeclaration`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:118:EqualityOperator#2` - `{"file":"core/skills/pull-work/scripts/lint-record-core.mjs","mutator":"EqualityOperator","source":"      if (same.length > (shared.get(key)?.length ?? 0)) shared.set(key, same);","diff":"same.length >= (shared.get(key)?.length ?? 0)","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/lint-record-core.mjs:118:EqualityOperator#2`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:148:ConditionalExpression#2` - `{"file":"core/skills/pull-work/scripts/review-scope-core.mjs","mutator":"ConditionalExpression","source":"  const above = hunks.filter(({ start, count: size }) => (size === 0 ? start < line : start + size - 1 < line));","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/review-scope-core.mjs:148:ConditionalExpression#2`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:148:EqualityOperator#4` - `{"file":"core/skills/pull-work/scripts/review-scope-core.mjs","mutator":"EqualityOperator","source":"  const above = hunks.filter(({ start, count: size }) => (size === 0 ? start < line : start + size - 1 < line));","diff":"start + size - 1 <= line","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/review-scope-core.mjs:148:EqualityOperator#4`
+- **Files:** edit `tests/unit/lint-exception-core.test.mjs`; edit `tests/unit/lint-record-core.test.mjs`; edit `tests/unit/review-scope.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/lint-exception-core.test.mjs tests/unit/lint-record-core.test.mjs tests/unit/review-scope.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `core/skills/pull-work/scripts/lint-record-core.mjs:13:Regex`, `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#2`, `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#3`, `core/skills/pull-work/scripts/lint-record-core.mjs:21:ConditionalExpression`, `core/skills/pull-work/scripts/lint-record-core.mjs:21:EqualityOperator`, `core/skills/pull-work/scripts/lint-record-core.mjs:21:ArithmeticOperator`, `core/skills/pull-work/scripts/lint-record-core.mjs:76:StringLiteral`, `core/skills/pull-work/scripts/lint-record-core.mjs:96:ArrayDeclaration`, `core/skills/pull-work/scripts/lint-record-core.mjs:118:EqualityOperator#2`, `core/skills/pull-work/scripts/review-scope-core.mjs:148:ConditionalExpression#2`, `core/skills/pull-work/scripts/review-scope-core.mjs:148:EqualityOperator#4`
+- **Rerun waived:** 6
+- **Rerun summary:** Mutation: stryker-node-esm - 3 files, 834 killed, 17 survived, 0 no coverage, score 98.0%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 1 failed - survivors remain: core/skills/pull-work/scripts/lint-record-core.mjs:76:StringLiteral
+
+## S08 - Kill P48 mutation survivors, round 2
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 2 of 3
+- **Round base:** `0f7add6385f1c8cd4b973f7a0da93a88e6fe0959`
+- **Targets:**
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:13:Regex` - `core/skills/pull-work/scripts/lint-record-core.mjs:13` Regex -> `/\r?\n/`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:18` EqualityOperator -> `index >= start`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#3` - `core/skills/pull-work/scripts/lint-record-core.mjs:18` EqualityOperator -> `index <= end`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:ConditionalExpression` - `core/skills/pull-work/scripts/lint-record-core.mjs:21` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:EqualityOperator` - `core/skills/pull-work/scripts/lint-record-core.mjs:21` EqualityOperator -> `at + size <= end`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:ArithmeticOperator` - `core/skills/pull-work/scripts/lint-record-core.mjs:21` ArithmeticOperator -> `at - size`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:76:StringLiteral` - `core/skills/pull-work/scripts/lint-record-core.mjs:76` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:96:ArrayDeclaration` - `core/skills/pull-work/scripts/lint-record-core.mjs:96` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:118:EqualityOperator#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:118` EqualityOperator -> `same.length >= (shared.get(key)?.length ?? 0)`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:148:ConditionalExpression#2` - `core/skills/pull-work/scripts/review-scope-core.mjs:148` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:148:EqualityOperator#4` - `core/skills/pull-work/scripts/review-scope-core.mjs:148` EqualityOperator -> `start + size - 1 <= line`
+- **Waived:** 6
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:13:Regex` - bareLine only gets the tail of a split after each line end, so its only line end is at the very end.
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#2` - the line at start is the Card heading, or the index is -1, so it cannot start with a field label.
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#3` - the line at end is the next heading, or past the array and never visited.
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:ConditionalExpression` - SUB_BULLET rejects both a heading and undefined, so the loop still stops at end.
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:EqualityOperator` - <= only adds a test of the line at end, which SUB_BULLET rejects.
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:ArithmeticOperator` - the looser bound changes nothing, because SUB_BULLET still stops the loop at end.
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:76:StringLiteral` - neither fallback string has a Lint stops line, so the count is 0 either way.
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:96:ArrayDeclaration` - the placeholder fails the unplanned-prefix filter.
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:148:ConditionalExpression#2` - same result for every line outside every hunk, which is the stated contract of the function.
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:148:EqualityOperator#4` - <= differs only when the line is the last line of a hunk, which the same contract excludes.
+- **Verdict:** reject
+- **Claims:**
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:13:Regex` - every line given to bareLine comes from a split after each line end, so a line end can only be at the very end and dropping $ changes nothing.
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#2` - the line at start is the Card heading, or start is -1, so it never starts with a field label.
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#3` - the line at end is the next heading or past the array, so it never starts with a field label.
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:ConditionalExpression` - without the bound the loop still stops at end, because SUB_BULLET matches neither a heading nor undefined.
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:EqualityOperator` - <= only adds a test of the line at end, which SUB_BULLET rejects.
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:ArithmeticOperator` - at - size < end only loosens the bound, and SUB_BULLET still stops the loop at end.
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:76:StringLiteral` - the fallback is used only for a missing Card; neither the empty string nor the placeholder has a Lint stops line, so the count is 0 and the text is returned unchanged.
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:96:ArrayDeclaration` - the placeholder string does not start with the unplanned prefix, so the filter removes it.
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:118:EqualityOperator#2` - on a tie it only swaps in as many records with the same key, and markPlanned reads records by that key alone.
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:148:ConditionalExpression#2` - for a line outside every hunk of size above 0, start < line and start + size - 1 < line give the same result.
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:148:EqualityOperator#4` - <= differs only when the line is the last line of a hunk, and oldLine takes only lines outside every hunk.
+- **Waiver drafts:**
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:13:Regex` - `{"file":"core/skills/pull-work/scripts/lint-record-core.mjs","mutator":"Regex","source":"const bareLine = (line) => line.replace(/\\r?\\n$/, '');","diff":"/\\r?\\n/","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/lint-record-core.mjs:13:Regex`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#2` - `{"file":"core/skills/pull-work/scripts/lint-record-core.mjs","mutator":"EqualityOperator","source":"  const at = lines.findIndex((line, index) => index > start && index < end && line.startsWith(label));","diff":"index >= start","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#2`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#3` - `{"file":"core/skills/pull-work/scripts/lint-record-core.mjs","mutator":"EqualityOperator","source":"  const at = lines.findIndex((line, index) => index > start && index < end && line.startsWith(label));","diff":"index <= end","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#3`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/lint-record-core.mjs","mutator":"ConditionalExpression","source":"  while (at + size < end && SUB_BULLET.test(lines[at + size])) size += 1;","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/lint-record-core.mjs:21:ConditionalExpression`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:EqualityOperator` - `{"file":"core/skills/pull-work/scripts/lint-record-core.mjs","mutator":"EqualityOperator","source":"  while (at + size < end && SUB_BULLET.test(lines[at + size])) size += 1;","diff":"at + size <= end","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/lint-record-core.mjs:21:EqualityOperator`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:21:ArithmeticOperator` - `{"file":"core/skills/pull-work/scripts/lint-record-core.mjs","mutator":"ArithmeticOperator","source":"  while (at + size < end && SUB_BULLET.test(lines[at + size])) size += 1;","diff":"at - size","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/lint-record-core.mjs:21:ArithmeticOperator`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:76:StringLiteral` - `{"file":"core/skills/pull-work/scripts/lint-record-core.mjs","mutator":"StringLiteral","source":"  const stops = countOf(cardSection(phaseText, id) ?? '', STOPS) + 1;","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/lint-record-core.mjs:76:StringLiteral`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:96:ArrayDeclaration` - `{"file":"core/skills/pull-work/scripts/lint-record-core.mjs","mutator":"ArrayDeclaration","source":"  const bullets = field === null ? [] : lines.slice(field.at + 1, field.at + field.size);","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/lint-record-core.mjs:96:ArrayDeclaration`
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:118:EqualityOperator#2` - `{"file":"core/skills/pull-work/scripts/lint-record-core.mjs","mutator":"EqualityOperator","source":"      if (same.length > (shared.get(key)?.length ?? 0)) shared.set(key, same);","diff":"same.length >= (shared.get(key)?.length ?? 0)","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/lint-record-core.mjs:118:EqualityOperator#2`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:148:ConditionalExpression#2` - `{"file":"core/skills/pull-work/scripts/review-scope-core.mjs","mutator":"ConditionalExpression","source":"  const above = hunks.filter(({ start, count: size }) => (size === 0 ? start < line : start + size - 1 < line));","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/review-scope-core.mjs:148:ConditionalExpression#2`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:148:EqualityOperator#4` - `{"file":"core/skills/pull-work/scripts/review-scope-core.mjs","mutator":"EqualityOperator","source":"  const above = hunks.filter(({ start, count: size }) => (size === 0 ? start < line : start + size - 1 < line));","diff":"start + size - 1 <= line","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/review-scope-core.mjs:148:EqualityOperator#4`
+- **Files:** edit `tests/unit/lint-exception-core.test.mjs`; edit `tests/unit/lint-record-core.test.mjs`; edit `tests/unit/review-scope.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/lint-exception-core.test.mjs tests/unit/lint-record-core.test.mjs tests/unit/review-scope.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `core/skills/pull-work/scripts/lint-record-core.mjs:13:Regex`, `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#2`, `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#3`, `core/skills/pull-work/scripts/lint-record-core.mjs:21:ConditionalExpression`, `core/skills/pull-work/scripts/lint-record-core.mjs:21:EqualityOperator`, `core/skills/pull-work/scripts/lint-record-core.mjs:21:ArithmeticOperator`, `core/skills/pull-work/scripts/lint-record-core.mjs:76:StringLiteral`, `core/skills/pull-work/scripts/lint-record-core.mjs:96:ArrayDeclaration`, `core/skills/pull-work/scripts/lint-record-core.mjs:118:EqualityOperator#2`, `core/skills/pull-work/scripts/review-scope-core.mjs:148:ConditionalExpression#2`, `core/skills/pull-work/scripts/review-scope-core.mjs:148:EqualityOperator#4`
+- **Rerun waived:** 6
+- **Rerun summary:** Mutation: stryker-node-esm - 3 files, 834 killed, 17 survived, 0 no coverage, score 98.0%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 2 failed - reviewer rejected: Rejected: core/skills/pull-work/scripts/lint-record-core.mjs:118:EqualityOperator#2 - for two mutation Cards with records of path a and ./a, the original returns the record with path a and the mutant ./a. A killing test must not assert incidental ordering; phaseRecords' only caller reads records by key.; Critique: tests/unit/lint-record-core.test.mjs:232 - deepEqual(..., [own, round]) pins that non-mutation records come before mutation records, which neither the spec nor the S02 Card requires. Compare without order, for example sort by reason, still checking that both records are returned.
+
+## S09 - Kill P48 mutation survivors, round 3
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 3 of 3
+- **Round base:** `ca089b77bfb1e8469497af8ad5021f9c3427df7b`
+- **Targets:**
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:118:EqualityOperator#2` - `core/skills/pull-work/scripts/lint-record-core.mjs:118` EqualityOperator -> `same.length >= (shared.get(key)?.length ?? 0)`
+- **Waived:** 6
+- **Critique:**
+  - Rejected: core/skills/pull-work/scripts/lint-record-core.mjs:118:EqualityOperator#2 - for two mutation Cards with records of path a and ./a, the original returns the record with path a and the mutant ./a. A killing test must not assert incidental ordering; phaseRecords' only caller reads records by key.
+  - Critique: tests/unit/lint-record-core.test.mjs:232 - deepEqual(..., [own, round]) pins that non-mutation records come before mutation records, which neither the spec nor the S02 Card requires. Compare without order, for example sort by reason, still checking that both records are returned.
+- **Confirmed equivalents:** none
+- **Verdict:** reject
+- **Claims:**
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:118:EqualityOperator#2` - on a tie it returns as many records with the same normalized path, rules, scope and reason, differing only in spelling, which no requirement fixes and which markPlanned normalizes away.
+- **Waiver drafts:**
+  - `core/skills/pull-work/scripts/lint-record-core.mjs:118:EqualityOperator#2` - `{"file":"core/skills/pull-work/scripts/lint-record-core.mjs","mutator":"EqualityOperator","source":"      if (same.length > (shared.get(key)?.length ?? 0)) shared.set(key, same);","diff":"same.length >= (shared.get(key)?.length ?? 0)","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/lint-record-core.mjs:118:EqualityOperator#2`
+- **Files:** edit `tests/unit/lint-exception-core.test.mjs`; edit `tests/unit/lint-record-core.test.mjs`; edit `tests/unit/review-scope.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/lint-exception-core.test.mjs tests/unit/lint-record-core.test.mjs tests/unit/review-scope.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `core/skills/pull-work/scripts/lint-record-core.mjs:13:Regex`, `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#3`, `core/skills/pull-work/scripts/lint-record-core.mjs:18:EqualityOperator#2`, `core/skills/pull-work/scripts/lint-record-core.mjs:21:EqualityOperator`, `core/skills/pull-work/scripts/lint-record-core.mjs:21:ConditionalExpression`, `core/skills/pull-work/scripts/lint-record-core.mjs:21:ArithmeticOperator`, `core/skills/pull-work/scripts/lint-record-core.mjs:76:StringLiteral`, `core/skills/pull-work/scripts/lint-record-core.mjs:96:ArrayDeclaration`, `core/skills/pull-work/scripts/lint-record-core.mjs:118:EqualityOperator#2`, `core/skills/pull-work/scripts/review-scope-core.mjs:148:ConditionalExpression#2`, `core/skills/pull-work/scripts/review-scope-core.mjs:148:EqualityOperator#4`
+- **Rerun waived:** 6
+- **Rerun summary:** Mutation: stryker-node-esm - 3 files, 834 killed, 17 survived, 0 no coverage, score 98.0%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 3 failed - reviewer rejected: Rejected: core/skills/pull-work/scripts/lint-record-core.mjs:118:EqualityOperator#2 - for two mutation Cards with records of path a and ./a and the same rules, scope and reason, the original returns the record with path a, the mutant the one with ./a.
+- **Diagnosis:** remaining survivors: `core/skills/pull-work/scripts/lint-record-core.mjs:118:EqualityOperator#2`; rounds: 3; last critique: Rejected: core/skills/pull-work/scripts/lint-record-core.mjs:118:EqualityOperator#2 - for two mutation Cards with records of path a and ./a, the original returns the record with path a and the mutant ./a. A killing test must not assert incidental ordering; phaseRecords' only caller reads records by key.; Critique: tests/unit/lint-record-core.test.mjs:232 - deepEqual(..., [own, round]) pins that non-mutation records come before mutation records, which neither the spec nor the S02 Card requires. Compare without order, for example sort by reason, still checking that both records are returned.
+
+## S10 - Remove the code in the lint record and review scope modules that no test can judge
+
+- **Kind:** fix
+- **Goal:** `lint-record-core.mjs` and `review-scope-core.mjs` hold no bound, fallback, or comparison whose change nothing can observe, and their unit suites kill every other mutant, so the Gate's mutation step passes with no new `Waiver`. The output of every script stays the same.
+- **Depends on:** none
+- **Tier:** junior - every edit is pinned
+- **Restores:** review - the mutation step of the P48 Gate stopped after S07, S08, and S09: 11 survivors stand on code whose change has no visible effect, `mutation-reviewer` rejected the claim for `lint-record-core.mjs` line 118, and the stop took back the unit tests that kill the other survivors
+- **Files:** edit `core/skills/pull-work/scripts/lint-record-core.mjs`, `core/skills/pull-work/scripts/review-scope-core.mjs`, `tests/unit/lint-exception-core.test.mjs`, `tests/unit/lint-record-core.test.mjs`, `tests/unit/review-scope.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/lint-exception-core.mjs:12 - cardSection(): cuts out the lines of one Card before it reads them`
+- **Decisions:**
+  - First write the checked unit suites. Run these three commands in Bash, not in PowerShell, and keep every test in them unchanged:
+    - `git cat-file blob 9583c42a9fc3cdccf84010853a591bc2a735d7ba > tests/unit/lint-exception-core.test.mjs`
+    - `git cat-file blob 4580dee292b926183f40565ca9e1e7b71fa08b59 > tests/unit/lint-record-core.test.mjs`
+    - `git cat-file blob fccb6f1ebcb34874bb15ca5d8db229ed30f47e0d > tests/unit/review-scope.test.mjs`
+  - They are the suites of the stopped rounds with two changes in `lint-record-core.test.mjs`: the case that compares the records of `phaseRecords` sorts them by reason first, and the assertion that calls `withLintStop` for a Card that is not there is gone. `focused-lint.mjs record` stops with exit 3 on such a Card before it calls `withLintStop`.
+  - Line numbers below are those of each file before any edit. Make exactly these edits. Lines 13 to 118 are in `core/skills/pull-work/scripts/lint-record-core.mjs`.
+  - Line 13: delete `bareLine`.
+  - Lines 16 to 18 become: ``// The field that starts with `label` in the lines of one Card section, with its sub-bullets: { at, size }, or null.``, `function findField(section, label) {`, and `  const at = section.findIndex((line) => line.startsWith(label));`
+  - Line 21 becomes two lines: ``  // After the last line there is no sub-bullet: `undefined` is tested as a word without an indent.`` and `  while (SUB_BULLET.test(section[at + size])) size += 1;`
+  - Line 43 becomes two lines: `  const section = lines.slice(start, end);` and `  const field = findField(section, label);`
+  - Lines 45 and 46 become one line: `    const [lineEnd] = /\r?\n?$/.exec(section[field.at + field.size - 1]);`
+  - Line 48: `    section.splice(field.at, field.size, ...text);`
+  - Lines 50 and 51: `    const last = section.findLastIndex((line) => line.trim() !== '');` and `    insertAfter(section, last, added, eol);`
+  - Line 53: `  return [...lines.slice(0, start), ...section, ...lines.slice(end)].join('');`
+  - Line 74: `// { text, stops } with the count of lint stops of a Card that is there raised by 1.`
+  - Line 76: `  const stops = countOf(cardSection(phaseText, id), STOPS) + 1;`
+  - Lines 95 and 96: `  const field = findField(lines, CHECKED);` and `  const unplannedOf = ({ at, size }) => lines.slice(at + 1, at + size).filter((line) => line.startsWith(UNPLANNED));`
+  - Line 100: `    unplanned: field === null ? [] : unplannedOf(field).map(readUnplanned),`
+  - Line 118 becomes two lines: `      const held = shared.get(key) ?? [];` and `      shared.set(key, [...held, ...same.slice(held.length)]);`
+  - `core/skills/pull-work/scripts/review-scope-core.mjs` line 146: ``// Where `line`, a line outside every hunk, stood before the diff. A hunk that starts above it also ends above it.``
+  - `core/skills/pull-work/scripts/review-scope-core.mjs` line 148: `  const above = hunks.filter(({ start }) => start < line);`
+  - Check: `git hash-object core/skills/pull-work/scripts/lint-record-core.mjs core/skills/pull-work/scripts/review-scope-core.mjs` prints `765aa260fa4b404efbede9aad9d7a99e76f5312f` and `29b304531d709e196a9383d0a61b02ff6f6e0971`. When it prints another value, compare your edits with this list again.
+- **Do not:** edit `core/tools/workflow-core/tests/**`, a tool config, `mutation.workflow.json`, or `.workflow/mutation-waivers.json`; change any other production line; run the mutation gate or any mutation tool; add dependencies; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/lint-exception-core.test.mjs tests/unit/lint-record-core.test.mjs tests/unit/review-scope.test.mjs` exits 0; 95 tests pass
+- **Stop and report if:** a blob does not exist; a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S11 - `review-scope.mjs` repeats `merge-base` and `merge-file` calls and passes its time limit under suite load
+
+- **Kind:** fix
+- **Goal:** `review-scope.mjs` runs `git merge-base` once per commit and `git merge-file` once per set of inputs in a run, so `[R194-31]` and `[R194-32]` have more room inside their 45 s child limit while the whole suite runs in parallel.
+- **Depends on:** S12
+- **Tier:** junior - two per-run caches in one file, like the five that exist
+- **Restores:** R194-35, R194-36, R194-31, R194-32; gate suite - `sweep calc P04` after 14 conflicting formatting commits is killed (`SIGKILL`) at the 45 s child limit when the whole suite runs in parallel
+- **Diagnosis:** the P48 Gate pass after S10 failed on `[R194-31]` alone (71 s for the test); alone it passes, in 18 to 51 s. P48 changed no line of `core/skills/pull-work/scripts/review-scope.mjs`, and `sweep` calls no function that S10 edited. P46 S14 cached three Git reads for the same symptom. In `[R194-31]` the script still starts 377 `git` processes: 107 `merge-base`, because `computeComparisonFile` calls `mergeBase(parent)` before `comparisonFile` looks in its cache, and 105 `merge-file`, because each nested range merges the same contents again.
+- **Files:** edit `core/skills/pull-work/scripts/review-scope.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/review-scope.mjs:96 - parentOf(): a per-run cache around one Git read`; `core/skills/pull-work/scripts/review-scope.mjs:280 - scopeLines(): clears the per-run caches`
+- **Decisions:**
+  - Add two module-level `Map` caches beside `parentByKey`: `mergeBaseByEnd`, used by `mergeBase` and keyed by `end`, and `mergeByContent`, used by `mergeFile` and keyed by the base64 text of `current`, `base`, and `other` joined by `\0`.
+  - `scopeLines` clears both caches where it clears the other five. A failed Git call in `mergeBase` still throws and caches nothing.
+  - The cached values are shared: no code changes a returned object or Buffer in place.
+  - No printed line and no exit code changes.
+  - A trial copy with these two caches printed the same lines. With 14 rounds, `sweep` started 194 `git` processes instead of 377 (`merge-base` 15 instead of 107, `merge-file` 14 instead of 105), and `refix` 193 instead of 284. With 4 rounds, `merge-file` started 4 times instead of 10. No whole suite ran on the trial copy.
+- **Do not:** edit `core/tools/workflow-core/tests/**` or raise a time limit there; change any output; add dependencies; run the mutation gate; commit
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R194-35|R194-36)\]" core/tools/workflow-core/tests/acceptance/p48-s12.test.mjs` and `node --test --test-reporter=tap --test-name-pattern="\[(R194-31|R194-32)\]" core/tools/workflow-core/tests/acceptance/p45-s07.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S12 - Regression cases for S11
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R194-35, R194-36
+- **Restores:** R194-35, R194-36
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p48-s12.test.mjs`
+- **Goal:** `review-scope.mjs` starts `git merge-base` at most once per commit and `git merge-file` at most once per set of inputs in one run (R194). The finding: for k conflicting formatting commits on one path, the script starts each of the two about k^2/2 times, so `[R194-31]` passes its time limit under suite load. Build the repository, run the script, and read the `GIT_TRACE2_EVENT` trace as `core/tools/workflow-core/tests/acceptance/p46-s15.test.mjs` does, with 4 rounds. The inputs of `merge-file` are temporary files with a new folder name per call, so compare the number of its `start` events and not its arguments; the 4 rounds hold 4 different sets of inputs. Each case expects exit 0, the one line `file: src/total.mjs`, and at least 1 and at most 4 `start` events of `merge-file`. Assert no time and no other Git command. Failing inputs:
+  - R194-35: `sweep calc P04` after the 4 rounds; it also prints 4 `Review part:` lines, starts `merge-base` at least once, and starts no two `merge-base` commands with equal arguments after the program name. Today: 10 `merge-file`, and 12 `merge-base` for 5 different commits.
+  - R194-36: `refix calc <pre-fix>` with the same 4 rounds after `<pre-fix>`. Today: 10 `merge-file`.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R194-35|R194-36)\]" core/tools/workflow-core/tests/acceptance/p48-s12.test.mjs` exits 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+
+## S13 - `review-scope.mjs` starts too many `git` processes for its time limit under suite load
+
+- **Kind:** build
+- **Goal:** Defect: `review-scope.mjs` starts so many `git` processes for 14 conflicting formatting commits (194) that `[R194-31]` is killed at its 45 s child limit while the whole suite runs in parallel. After this Card, in a range with no merge, only the `merge-file` starts (one per set of inputs) grow with the number of formatting commits, and the script prints the same lines.
+- **Depends on:** none
+- **Tier:** senior - replaces how the script reads and writes Git objects, in two files with unit tests
+- **Scenarios:**
+  - R194-37: Given a Working Branch with 4 rounds, each a commit that changes line 5 of `src/total.mjs` with trailing spaces and then a formatting commit that removes them, when `review-scope.mjs sweep calc P04` runs, then it exits 0, prints `file: src/total.mjs` and 4 `Review part:` lines whose ranges each change only `src/total.mjs`, and starts at most 30 `git` processes.
+  - R194-38: Given the same 4 rounds after a commit `<pre-fix>`, when `review-scope.mjs refix calc <pre-fix>` runs, then it exits 0, prints `file: src/total.mjs`, and starts at most 30 `git` processes.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p48-s13.test.mjs`
+- **Files:** edit `core/skills/pull-work/scripts/review-scope.mjs`; edit `core/skills/pull-work/scripts/review-scope-core.mjs`; edit `tests/unit/review-scope.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/review-scope.mjs:86 - readFileAt(): one ls-tree and one cat-file per file and commit, to replace`; `core/skills/pull-work/scripts/review-scope.mjs:129 - commitsOf(): one log per range end, to replace`; `core/skills/pull-work/scripts/review-scope.mjs:214 - writeTree(): four processes per tree, to replace`; `core/skills/pull-work/scripts/review-scope-core.mjs:134 - hunksOf(): a pure reader of Git output, with its cases in tests/unit/review-scope.test.mjs`
+- **Decisions:**
+  - No printed line, tree ID, or exit code changes. Paths from Git are compared exactly, as today.
+  - Three pure readers go into `review-scope-core.mjs`, each with unit cases: `rawChanges(text)` for `git diff-tree --stdin -r -z --raw` returns `[sha, [{ status, path, before, after }]]` per commit, where `before` and `after` are `{ mode, id }` or `null` for an absent side or a submodule (mode `160000`); `objectsOf(buffer)` for `git cat-file --batch` returns `[id, data]` per object, with `data` `null` for `missing`; `treeEntries(data, idSize)` for a raw tree object returns a `Map` from name (latin1) to `{ mode, type, id }`.
+  - Commits: one `git log --topo-order --reverse` for the range that ends at `HEAD`, without `--no-merges` and with `%P`, so the script sees merges and then drops them. When the range holds no merge, its commits are one chain: the formatting commits up to `end` are the start of that chain, and `merge-base` is the one of `HEAD`. When it holds a merge, `log` and `merge-base` run once per `end`, as today. Locked `[R194-15]`, `[R194-17]`, and `[R194-26]` fail when the chain is used for a range with a merge.
+  - Changes: one `diff-tree --stdin` for all non-merge commits of the `HEAD` range, with no `--diff-filter`. Status `M` replaces the filter. Its `before` and `after` replace the `ls-tree` calls at a formatting commit and its parent.
+  - Parents: one `git rev-parse <sha>^ <sha>^ ...` for all formatting commits. Locked `[R194-33]` and `[R194-34]` need at least one start of each of `rev-parse`, `ls-tree`, and `diff-tree`, and `[R194-35]` one of `merge-base`.
+  - Base files: one `git ls-tree -r -z <base>` per base commit. Contents: one `git cat-file --batch` for the blobs of all changed paths before the loop over paths; a blob that is still missing is read on demand.
+  - Trees: one function writes the trees of all jobs `{ base, files }` together. It writes all contents to one temp folder and hashes them with one `git hash-object -w --no-filters --stdin-paths`. Then, per folder level, one `cat-file --batch` reads the tree objects from the root down, and one `git mktree -z --batch` writes them from the deepest level up. An empty folder is left out of its parent. All `Review part:` trees are one call.
+  - Every new Git call goes through `mustRawGit`, because `git()` of `branch.mjs` keeps Node's 1 MB output limit. A missing object, or a path that needs a folder where a file stands, is an exit-3 `Review scope stopped:` line. The per-run caches are cleared at the start of `scopeLines`.
+  - A trial copy built this way started 32 `git` processes for `sweep` and 31 for `refix` with 14 rounds (194 and 193 today), and 22 and 21 with 4 rounds (64 and 63 today). `sweep` with 14 rounds took 3 s instead of 20 s. It printed the same lines as the current script in 47 runs on 15 generated histories, some with merges, and passed every suite that names `review-scope.mjs`. No whole suite ran on it.
+- **Do not:** edit `core/tools/workflow-core/tests/**` or raise a time limit there; change any output; write a ref, the index, or a working file; add dependencies; run the mutation gate; commit
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R194-37|R194-38)\]" core/tools/workflow-core/tests/acceptance/p48-s13.test.mjs` and `node --test --test-reporter=tap tests/unit/review-scope.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S14 - Kill P48 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `dbf6d0dc09babd6446f0b105e2535447fa1f2dcd`
+- **Targets:**
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:197:ArithmeticOperator` - `core/skills/pull-work/scripts/review-scope-core.mjs:197` ArithmeticOperator -> `space - 1`
+- **Waived:** 6
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:197:ArithmeticOperator` - in any tree Git can parse, the two extra bytes the mutant searches (space - 1 and space) are a mode digit and 0x20, never NUL, so both find the same NUL.
+- **Verdict:** approve
+- **Claims:**
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:197:ArithmeticOperator` - for any valid tree entry the two bytes before space + 1 are a mode digit and 0x20, never NUL, so both start offsets find the same NUL
+- **Waiver drafts:**
+  - `core/skills/pull-work/scripts/review-scope-core.mjs:197:ArithmeticOperator` - `{"file":"core/skills/pull-work/scripts/review-scope-core.mjs","mutator":"ArithmeticOperator","source":"    const nul = data.indexOf(0, space + 1);","diff":"space - 1","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/review-scope-core.mjs:197:ArithmeticOperator`
+- **Files:** edit `tests/unit/lint-exception-core.test.mjs`; edit `tests/unit/lint-record-core.test.mjs`; edit `tests/unit/review-scope.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/lint-exception-core.test.mjs tests/unit/lint-record-core.test.mjs tests/unit/review-scope.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Rerun survivors:** `core/skills/pull-work/scripts/review-scope-core.mjs:197:ArithmeticOperator`
+- **Rerun waived:** 6
+- **Rerun summary:** Mutation: stryker-node-esm - 3 files, 879 killed, 7 survived, 0 no coverage, score 99.2%
+- **Rerun log:** `reports/mutation/stryker.log`

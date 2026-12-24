@@ -119,17 +119,39 @@ const BROKEN = [
 
 const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
+// How paths are compared: the key of one path, and whether two name the same file.
+function pathRules(ignoreCase) {
+  const pathKey = (path) => foldPath(bare(path), ignoreCase);
+  return { pathKey, samePath: (a, b) => pathKey(a) === pathKey(b) };
+}
+
+// The exceptions in `files`, sorted by file, then line.
+const coveredBy = (files, exceptions) =>
+  exceptions
+    .filter((exception) => files.includes(exception.file))
+    .sort((a, b) => order(a.file, b.file) || a.line - b.line);
+
+// The exceptions of `files` that `before` does not account for, sorted by file, then line.
+export function newOnes({ files, exceptions, before = [], ignoreCase = false }) {
+  const covered = coveredBy(files, exceptions);
+  const added = newExceptions(covered, before, pathRules(ignoreCase).pathKey);
+  return covered.filter((exception) => added.has(exception));
+}
+
+// The new exceptions that no `add` line of `plan` names by path, rules, and scope.
+export function unplannedExceptions({ plan, ...options }) {
+  const { samePath } = pathRules(options.ignoreCase);
+  return newOnes(options).filter((exception) => addLines(exception, plan, samePath).length === 0);
+}
+
 // The `exception:` lines of the exceptions in `files`. `before` holds the exceptions at HEAD, or at the lock for the
 // `locked` paths, where an old exception needs no rule and no reason; with `ignoreCase`, paths that differ only in case
 // are one path.
 export function exceptionMisses(options) {
   const { files, exceptions, plan, before = [], engineer = null, ignoreCase = false, locked = [] } = options;
-  const pathKey = (path) => foldPath(bare(path), ignoreCase);
-  const samePath = (a, b) => pathKey(a) === pathKey(b);
-  const covered = exceptions
-    .filter((exception) => files.includes(exception.file))
-    .sort((a, b) => order(a.file, b.file) || a.line - b.line);
-  const added = newExceptions(covered, before, pathKey);
+  const { pathKey, samePath } = pathRules(ignoreCase);
+  const covered = coveredBy(files, exceptions);
+  const added = new Set(newOnes({ files, exceptions, before, ignoreCase }));
   const lockedKeys = new Set(locked.map(pathKey));
   return covered.flatMap((exception) => {
     const { file, line, rules } = exception;

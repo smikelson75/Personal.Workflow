@@ -5,9 +5,15 @@ import {
   codePhase,
   excluded,
   formatCase,
+  hunksOf,
+  objectsOf,
+  oldLine,
   oraclePaths,
+  rawChanges,
   sameContent,
   settleOverlap,
+  touches,
+  treeEntries,
   trustsMerge,
 } from '../../core/skills/pull-work/scripts/review-scope-core.mjs';
 
@@ -246,4 +252,131 @@ test('settleOverlap reads a marker-like line that is out of turn as content of i
 
 test('settleOverlap keeps current when only the start side has another line count', () => {
   assert.equal(settle(conflict(['a  \n'], ['a  \n', 'gone\n'], ['a\n'])), 'top\na  \nend\n');
+});
+
+test('hunksOf reads both sides of each hunk header, with a missing count as 1', () => {
+  const diff = 'diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -3 +3 @@ fn\n-a\n+b\n@@ -8,0 +9,2 @@\n+c\n+d\n@@ -12,3 +14,0 @@\n-@@ -1 +1 @@\n';
+  assert.deepEqual(hunksOf(diff), [
+    { start: 3, count: 1, oldCount: 1 },
+    { start: 9, count: 2, oldCount: 0 },
+    { start: 14, count: 0, oldCount: 3 },
+  ]);
+  assert.deepEqual(hunksOf(''), []);
+});
+
+const added = (start, count = 1) => ({ start, count, oldCount: 0 });
+const removed = (start) => ({ start, count: 0, oldCount: 1 });
+
+test('touches holds a line exception to its line and the 4 below it', () => {
+  const at = { line: 10, scope: 'line' };
+  for (const [hunk, expected] of [
+    [added(9), false],
+    [added(8, 3), true],
+    [added(10), true],
+    [added(14), true],
+    [added(15), false],
+    [removed(9), false],
+    [removed(10), true],
+    [removed(13), true],
+    [removed(14), false],
+  ]) {
+    assert.equal(touches([hunk], at), expected, JSON.stringify(hunk));
+  }
+});
+
+test('touches reads a function exception to the end of the file and a file exception as a whole', () => {
+  assert.equal(touches([added(900)], { line: 10, scope: 'function' }), true);
+  assert.equal(touches([removed(900)], { line: 10, scope: 'function' }), true);
+  assert.equal(touches([added(9)], { line: 10, scope: 'function' }), false);
+  assert.equal(touches([removed(0)], { line: 10, scope: 'file' }), true);
+  assert.equal(touches([], { line: 10, scope: 'file' }), false);
+});
+
+test('oldLine takes off what the hunks above a line added and removed', () => {
+  assert.equal(oldLine([added(1, 2)], 32), 30);
+  assert.equal(oldLine([removed(0)], 29), 30);
+  assert.equal(oldLine([{ start: 4, count: 1, oldCount: 3 }, added(6, 4)], 32), 30);
+  assert.equal(oldLine([added(40, 2), removed(32)], 32), 32);
+});
+
+test('hunksOf reads counts of several digits on both sides', () => {
+  assert.deepEqual(hunksOf('@@ -3,12 +4,15 @@\n'), [{ start: 4, count: 15, oldCount: 12 }]);
+});
+
+test('touches needs only one of several hunks in the window', () => {
+  assert.equal(touches([added(1), added(10), added(90)], { line: 10, scope: 'line' }), true);
+});
+
+test('oldLine counts a hunk that ends just above the line, and none below it', () => {
+  assert.equal(oldLine([added(10, 2)], 12), 10);
+  assert.equal(oldLine([added(10, 2)], 13), 11);
+  assert.equal(oldLine([added(10, 3)], 8), 8);
+  assert.equal(oldLine([removed(40)], 32), 32);
+});
+
+const ID = 'a'.repeat(40);
+const OTHER = 'b'.repeat(40);
+const ZERO = '0'.repeat(40);
+
+test('rawChanges reads each commit with its changes, and a path that looks like a header', () => {
+  const text = [
+    ID,
+    `:100644 100755 ${ID} ${OTHER} M`,
+    ':odd name\n',
+    `:000000 100644 ${ZERO} ${OTHER} A`,
+    OTHER,
+    OTHER,
+    `:100644 000000 ${ID} ${ZERO} D`,
+    'gone',
+    '',
+  ].join('\0');
+  assert.deepEqual(rawChanges(text), [
+    [
+      ID,
+      [
+        { status: 'M', path: ':odd name\n', before: { mode: '100644', id: ID }, after: { mode: '100755', id: OTHER } },
+        { status: 'A', path: OTHER, before: null, after: { mode: '100644', id: OTHER } },
+      ],
+    ],
+    [OTHER, [{ status: 'D', path: 'gone', before: { mode: '100644', id: ID }, after: null }]],
+  ]);
+  assert.deepEqual(rawChanges(''), []);
+});
+
+test('rawChanges gives null for a submodule side', () => {
+  const [[, changes]] = rawChanges([ID, `:160000 160000 ${ID} ${OTHER} M`, 'sub', `:160000 100644 ${ID} ${OTHER} T`, 'x', ''].join('\0'));
+  assert.deepEqual(changes, [
+    { status: 'M', path: 'sub', before: null, after: null },
+    { status: 'T', path: 'x', before: null, after: { mode: '100644', id: OTHER } },
+  ]);
+});
+
+test('objectsOf reads data by its size, an empty object, and a missing one', () => {
+  const out = Buffer.concat([
+    buf(`${ID} blob 4\n`),
+    Buffer.from([0xff, 0x0a, 0x00, 0x0a]),
+    buf(`\n${OTHER} missing\n${ZERO} blob 0\n\n`),
+  ]);
+  assert.deepEqual(objectsOf(out), [
+    [ID, Buffer.from([0xff, 0x0a, 0x00, 0x0a])],
+    [OTHER, null],
+    [ZERO, buf('')],
+  ]);
+  assert.deepEqual(objectsOf(buf('')), []);
+});
+
+test('treeEntries reads modes, types, names as bytes, and IDs of either size', () => {
+  for (const size of [20, 32]) {
+    const row = (mode, name, byte) => Buffer.concat([buf(`${mode} `), Buffer.from(name), Buffer.from([0]), Buffer.alloc(size, byte)]);
+    const data = Buffer.concat([row('100644', 'a b', 0x00), row('40000', '\u00e9', 0x20), row('160000', 'sub', 0xab)]);
+    assert.deepEqual(
+      [...treeEntries(data, size)],
+      [
+        ['a b', { mode: '100644', type: 'blob', id: '00'.repeat(size) }],
+        [Buffer.from('\u00e9').toString('latin1'), { mode: '40000', type: 'tree', id: '20'.repeat(size) }],
+        ['sub', { mode: '160000', type: 'commit', id: 'ab'.repeat(size) }],
+      ],
+    );
+  }
+  assert.equal(treeEntries(buf(''), 20).size, 0);
 });

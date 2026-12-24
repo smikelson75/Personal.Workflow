@@ -123,6 +123,17 @@
     },
     {
       "file": "core/skills/pull-work/scripts/review-scope-core.mjs",
+      "mutator": "ArithmeticOperator",
+      "source": "    const nul = data.indexOf(0, space + 1);",
+      "diff": "space - 1",
+      "occurrences": [
+        1
+      ],
+      "reason": "in any tree Git can parse, the two extra bytes the mutant searches (space - 1 and space) are a mode digit and 0x20, never NUL, so both find the same NUL.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/review-scope-core.mjs",
       "mutator": "Regex",
       "source": "      const match = /^\\s*(?:create|edit)\\s+(.+)$/s.exec(part);",
       "diff": "/^\\s*(?:create|edit)\\s(.+)$/s",

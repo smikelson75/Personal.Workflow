@@ -49,6 +49,8 @@ Write cards in plain, literal sentences. No pronouns pointing at other cards and
 - **Lint exceptions** (optional, only with a Lint Config): the Card's planned `Lint Exception`s, one sub-bullet each: `add <path> - <rule>[, <rule>...] - <line|function> - <reason>`, `add <path> - <rule>[, <rule>...] - file until <YYYY-MM-DD> - <reason>`, or `remove <path> - <rule>[, <rule>...] - <reason>`; a `file until` date is after the day of approval; approved with the Card at its Checkpoint.
 - **Suites** (cleanup Cards only): the existing suites that exercise the file, each a backticked path, or `none`.
 - **Old lint fixes** (optional, only with a Lint Config): the old lint errors this Card fixes, one sub-bullet `<path>:<line> <rule> - <message>` each; line numbers can move after formatting.
+- **Lint checked** (optional, only with a Lint Config): the number of files that the check after the Card covered, with one sub-bullet per unplanned `Lint Exception` that the Card added; written only by `focused-lint.mjs record`.
+- **Lint stops** (optional, only with a Lint Config): the number of engineer stops of the Card that lint caused; written only by `focused-lint.mjs record --stop`.
 - **Patterns:** `<path>:<line> - <what to copy from it>`, at least one per new file; name the function or text at that line, so the place is found when lines move
 - **Decisions:** pinned facts such as names, signatures, data shapes, and error categories, stated as facts and not as options
 - **Do not:** out-of-bounds files, behaviors, and dependencies; for engineer kinds this always includes the oracle paths

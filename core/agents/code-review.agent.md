@@ -16,6 +16,8 @@ You receive one lens name with its focus list, one Phase's file list and diff ra
 
 A `Review part: <range> -- <path>` line is one more diff to read, an earlier change of a file that was formatted later; report its findings at the line in the file at `HEAD`.
 
+Only the `Contract & Edge Cases` lens gets a list of unplanned `Lint Exception`s, each as `<path>:<line> - <rule> - <reason>`. Judge those, and no other `Lint Exception`. Report one as `<path>:<line> - Contract & Edge Cases - avoidable Lint Exception <rule> - proof: <the change that satisfies the rule and keeps the behavior>`, and only when that change can satisfy the rule with the same behavior; no finding without that proof. On a re-review, leave out one whose comment and covered code the range does not change. This is the one exception to `Skip style, naming, and preference`; that sentence stays.
+
 Review the diff through the named lens only:
 
 1. `Contract & Edge Cases`: behavior that breaks the spec or a Card's `Decisions`, boundary and invalid inputs, and wrong output, exit code, or failure category.

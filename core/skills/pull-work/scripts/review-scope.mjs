@@ -15,9 +15,12 @@ import {
   codePhase,
   excluded,
   formatCase,
+  objectsOf,
   oraclePaths,
+  rawChanges,
   sameContent,
   settleOverlap,
+  treeEntries,
   trustsMerge,
 } from './review-scope-core.mjs';
 
@@ -76,25 +79,55 @@ function inTempDir(work) {
   }
 }
 
-// { mode, data } of a file in a commit or tree, or null when the path is absent.
-function fileAt(rev, path) {
-  const key = `${rev}\0${path}`;
-  if (!fileAtKey.has(key)) fileAtKey.set(key, readFileAt(rev, path));
-  return fileAtKey.get(key);
+// [id, data] of each named object, in order, from one `cat-file`; a missing object stops the run.
+function readObjects(objects) {
+  const out = mustRawGit(['cat-file', '--batch'], { input: objects.map((name) => `${name}\n`).join('') });
+  return objectsOf(out).map(([id, data]) => {
+    if (data === null) throw stopped(`missing object ${id}`);
+    return [id, data];
+  });
 }
 
-function readFileAt(rev, path) {
-  // `-z` must stand before `--`, so `names` cannot add it here.
-  const entry = mustGit(['ls-tree', '-z', rev, '--', path])
-    .split('\0')
-    .map((row) => /^(\d+) blob ([0-9a-f]+)\t(.*)$/s.exec(row))
-    .find((match) => match !== null && match[3] === path);
-  return entry === undefined ? null : { mode: entry[1], data: mustRawGit(['cat-file', 'blob', entry[2]]) };
+// Reads the blobs that are not yet cached.
+function loadBlobs(ids) {
+  const wanted = [...new Set(ids)].filter((id) => !blobById.has(id));
+  if (wanted.length === 0) return;
+  for (const [id, data] of readObjects(wanted)) blobById.set(id, data);
 }
 
-// The commit sha of the first parent of `sha`, cached per run.
+// { mode, data } of a `{ mode, id }` entry, or null when the path is absent.
+function fileOf(entry) {
+  if (entry === null) return null;
+  loadBlobs([entry.id]);
+  return { mode: entry.mode, data: blobById.get(entry.id) };
+}
+
+// The files of a base commit, as a Map from path to { mode, id }. A submodule is not a file.
+function baseFiles(rev) {
+  if (!baseFilesByRev.has(rev)) {
+    const rows = mustRawGit(['ls-tree', '-r', '-z', rev]).toString().split('\0');
+    const files = rows
+      .map((row) => /^(\d+) blob ([0-9a-f]+)\t(.*)$/s.exec(row))
+      .filter((match) => match !== null)
+      .map((match) => [match[3], { mode: match[1], id: match[2] }]);
+    baseFilesByRev.set(rev, new Map(files));
+  }
+  return baseFilesByRev.get(rev);
+}
+
+// The most revisions for one `rev-parse`, to stay within the command line limit of Windows.
+const REVS_PER_CALL = 500;
+
+// The commit sha of the first parent of a formatting commit; all of them are read at the first call.
 function parentOf(sha) {
-  if (!parentByKey.has(sha)) parentByKey.set(sha, commitOf(`${sha}^`));
+  if (!parentByKey.has(sha)) {
+    const shas = headRange.commits.filter((c) => c.formatting && c.parents.length > 0).map((c) => c.sha);
+    for (let i = 0; i < shas.length; i += REVS_PER_CALL) {
+      const batch = shas.slice(i, i + REVS_PER_CALL);
+      const rows = mustRawGit(['rev-parse', ...batch.map((id) => `${id}^`)]).toString().split(/\r?\n/);
+      batch.forEach((id, n) => parentByKey.set(id, rows[n]));
+    }
+  }
   return parentByKey.get(sha);
 }
 
@@ -102,14 +135,18 @@ const dataOf = (file) => (file === null ? null : file.data);
 
 // `git merge-file`: { status, stdout }. Status 0 is clean, 1 to 127 counts the conflicts, anything else is an error.
 function mergeFile(current, base, other) {
-  return inTempDir((dir) => {
-    const inputs = [current, base, other].map((data, i) => {
-      const file = join(dir, ['current', 'base', 'other'][i]);
-      writeFileSync(file, data);
-      return file;
-    });
-    return rawGit(['merge-file', '-p', '--diff3', `--marker-size=${MARKER_SIZE}`, ...inputs]);
-  });
+  const key = [current, base, other].map((data) => data.toString('base64')).join('\0');
+  if (!mergeByContent.has(key)) {
+    mergeByContent.set(key, inTempDir((dir) => {
+      const inputs = [current, base, other].map((data, i) => {
+        const file = join(dir, ['current', 'base', 'other'][i]);
+        writeFileSync(file, data);
+        return file;
+      });
+      return rawGit(['merge-file', '-p', '--diff3', `--marker-size=${MARKER_SIZE}`, ...inputs]);
+    }));
+  }
+  return mergeByContent.get(key);
 }
 
 // The merge of current, start, and after by the overlap rule. Absent or binary content keeps current.
@@ -121,37 +158,72 @@ function mergeOverlap(current, start, after) {
   return { mode: current.mode, data: settleOverlap(res.stdout, current.data, after.data) };
 }
 
-// The non-merge commits of a range that ends at `end`, oldest first.
-function commitsOf(end, preFix) {
+// The commits of a range that ends at `end`, oldest first, merges included.
+function logOf(end, preFix) {
   const range = preFix === null ? [`main..${end}`] : [`${preFix}..${end}`, '--not', 'main'];
-  const log = mustGit(['log', '--no-show-signature', '--no-merges', '--topo-order', '--reverse', '--format=%H %s', ...range, '--']);
-  return log
+  const format = '--format=%H%x09%P%x09%s';
+  return mustRawGit(['log', '--no-show-signature', '--topo-order', '--reverse', format, ...range, '--'])
+    .toString()
     .split(/\r?\n/)
     .filter(Boolean)
     .map((row) => {
-      const space = row.indexOf(' ');
-      return { sha: row.slice(0, space), formatting: isFormatSubject(row.slice(space + 1)) };
+      const [sha, parents, ...subject] = row.split('\t');
+      return { sha, parents: parents.split(' ').filter(Boolean), formatting: isFormatSubject(subject.join('\t')) };
     });
+}
+
+const notMerge = (commit) => commit.parents.length < 2;
+
+// { linear, commits } of the range that ends at HEAD: its non-merge commits, and whether it holds no merge.
+function headOf(preFix) {
+  if (headRange === null) {
+    const all = logOf('HEAD', preFix);
+    headRange = { linear: all.every(notMerge), commits: all.filter(notMerge) };
+  }
+  return headRange;
+}
+
+// The non-merge commits of a range that ends at `end`. In a range with no merge they are one chain, so the range of
+// an earlier commit is the start of that chain.
+function commitsOf(end, preFix) {
+  const { linear, commits } = headOf(preFix);
+  if (end === 'HEAD') return commits;
+  if (linear) return commits.slice(0, commits.findIndex((commit) => commit.sha === end) + 1);
+  return logOf(end, preFix).filter(notMerge);
 }
 
 // Per-run caches, cleared at the start of each scope run: the formatting commits by end, and comparisonFile by
 // (base, end, path). Without them the recursion in comparisonFile repeats the same Git calls about 2^k times.
-// changedBy, fileAt, and the parent of a commit are cached too, so each Git read runs once per run.
+// The HEAD range, its changes and parents, the base files, and the blobs are cached too, so each Git read runs once.
 const formattingByEnd = new Map();
 const comparisonByKey = new Map();
-const changedByKey = new Map();
-const fileAtKey = new Map();
+const baseFilesByRev = new Map();
+const blobById = new Map();
 const parentByKey = new Map();
+const mergeBaseByEnd = new Map();
+const mergeByContent = new Map();
+let headRange = null;
+let changesBySha = null;
 
-function changedBy(sha, ...filter) {
-  const key = [sha, ...filter].join('\0');
-  if (!changedByKey.has(key)) {
-    changedByKey.set(key, names(['diff-tree', '--no-commit-id', '--name-only', '-r', ...filter, sha]));
+// The changes of a commit of the HEAD range; all of them are read at the first call.
+function changedBy(sha) {
+  if (changesBySha === null) {
+    const input = headRange.commits.map((commit) => `${commit.sha}\n`).join('');
+    const out = mustRawGit(['diff-tree', '--stdin', '-r', '-z', '--raw'], { input });
+    changesBySha = new Map(rawChanges(out.toString()));
   }
-  return changedByKey.get(key);
+  return changesBySha.get(sha) ?? [];
 }
 
-const mergeBase = (end) => mustGit(['merge-base', 'main', end]).trim();
+const pathsOf = (sha) => changedBy(sha).map((change) => change.path);
+const modifiedBy = (sha) => changedBy(sha).filter((change) => change.status === 'M');
+
+// Called only without a pre-fix. In a range with no merge, every end has the merge base of HEAD.
+function mergeBase(end) {
+  const at = headOf(null).linear ? 'HEAD' : end;
+  if (!mergeBaseByEnd.has(at)) mergeBaseByEnd.set(at, mustGit(['merge-base', 'main', at]).trim());
+  return mergeBaseByEnd.get(at);
+}
 
 function formattingOf(end, preFix) {
   const key = `${preFix ?? ''}\0${end}`;
@@ -172,14 +244,15 @@ function comparisonFile(ctx, base, end, path) {
 }
 
 function computeComparisonFile(ctx, base, end, path) {
-  let current = fileAt(base, path);
+  let current = fileOf(baseFiles(base).get(path) ?? null);
   const parts = [];
   const formatting = formattingOf(end, ctx.preFix);
   for (const { sha } of formatting) {
-    if (!changedBy(sha, '--diff-filter=M').includes(path)) continue;
+    const change = modifiedBy(sha).find((entry) => entry.path === path);
+    if (change === undefined) continue;
     const parent = parentOf(sha);
-    const before = fileAt(parent, path);
-    const after = fileAt(sha, path);
+    const before = fileOf(change.before);
+    const after = fileOf(change.after);
     const step = formatCase(dataOf(current), dataOf(before), dataOf(after));
     if (step === 'keep') continue;
     if (step === 'take') {
@@ -201,21 +274,113 @@ function computeComparisonFile(ctx, base, end, path) {
   return { file: current, parts };
 }
 
-// Writes the tree of `base` with the given files replaced (null removes a path), through a temporary index.
-function writeTree(base, files) {
+// Writes each content as a blob with one `hash-object`; returns the IDs in the same order.
+function writeBlobs(contents) {
+  if (contents.length === 0) return [];
   return inTempDir((dir) => {
-    const env = { ...process.env, GIT_INDEX_FILE: join(dir, 'index') };
-    mustRawGit(['read-tree', base], { env });
-    for (const [path, file] of files) {
-      if (file === null) {
-        mustRawGit(['update-index', '--force-remove', '--', path], { env });
-      } else {
-        const sha = mustRawGit(['hash-object', '-w', '--no-filters', '--stdin'], { input: file.data }).toString().trim();
-        mustRawGit(['update-index', '--add', '--cacheinfo', `${file.mode},${sha},${path}`], { env });
-      }
-    }
-    return mustRawGit(['write-tree'], { env }).toString().trim();
+    const rows = contents.map((data, i) => {
+      const file = join(dir, String(i));
+      writeFileSync(file, data);
+      return `${file}\n`;
+    });
+    const out = mustRawGit(['hash-object', '-w', '--no-filters', '--stdin-paths'], { input: rows.join('') });
+    return out.toString().split(/\r?\n/).filter(Boolean);
   });
+}
+
+// Applies the edits of a folder node that name its own entries: `id` is null for a removal, which leaves a folder.
+function editEntries({ entries, edits }) {
+  for (const { names: [name, ...rest], path, mode, id } of edits) {
+    if (rest.length > 0) continue;
+    const isFolder = entries.get(name)?.type === 'tree';
+    if (id === null) {
+      if (!isFolder) entries.delete(name);
+    } else if (isFolder) throw stopped(`a folder stands where a file is needed: ${path}`);
+    else entries.set(name, { mode, type: 'blob', id });
+  }
+}
+
+// The folder nodes below `folder` that its other edits reach.
+function subFolders(folder) {
+  const deeper = new Map();
+  for (const edit of folder.edits) {
+    const [name, ...rest] = edit.names;
+    if (rest.length === 0) continue;
+    if (!deeper.has(name)) deeper.set(name, []);
+    deeper.get(name).push({ ...edit, names: rest });
+  }
+  return [...deeper].flatMap(([name, edits]) => {
+    const entry = folder.entries.get(name);
+    if (entry?.type === 'tree') return [{ parent: folder, name, source: entry.id, edits }];
+    const added = edits.find((edit) => edit.id !== null);
+    if (added === undefined) return [];
+    if (entry !== undefined) throw stopped(`a file stands where a folder is needed: ${added.path}`);
+    return [{ parent: folder, name, source: null, edits }];
+  });
+}
+
+// Reads the entries of the folder nodes of one level from their `source` trees, with one `cat-file`.
+function readLevel(folders) {
+  const sources = [...new Set(folders.map((folder) => folder.source).filter((source) => source !== null))];
+  const trees = new Map();
+  if (sources.length > 0) readObjects(sources).forEach((tree, i) => trees.set(sources[i], tree));
+  for (const folder of folders) {
+    if (folder.source === null) folder.entries = new Map();
+    else {
+      const [id, data] = trees.get(folder.source);
+      folder.entries = treeEntries(data, id.length / 2);
+    }
+    editEntries(folder);
+  }
+}
+
+// The mode that Git writes for a tree entry: a file is 100644 or 100755.
+function treeMode({ mode, type }) {
+  if (type !== 'blob' || mode === '120000') return mode;
+  return Number.parseInt(mode, 8) & 0o100 ? '100755' : '100644';
+}
+
+// Writes the trees of one level with one `mktree` and puts each into its parent; an empty folder is left out.
+function writeLevel(folders) {
+  const rows = folders.map((folder) => {
+    const lines = [...folder.entries].map(([name, e]) => `${treeMode(e)} ${e.type} ${e.id}\t${name}\0`);
+    return `${lines.join('')}\0`;
+  });
+  const input = Buffer.from(rows.join(''), 'latin1');
+  const ids = mustRawGit(['mktree', '-z', '--batch'], { input }).toString().split(/\r?\n/);
+  folders.forEach((folder, i) => {
+    const { parent, name } = folder;
+    if (parent === null) folder.id = ids[i];
+    else if (folder.entries.size === 0) parent.entries.delete(name);
+    else parent.entries.set(name, { mode: '40000', type: 'tree', id: ids[i] });
+  });
+}
+
+// Writes, for each job { base, files }, the tree of `base` with the files replaced (null removes a path), and
+// returns the tree IDs. All jobs share the Git calls, whose number grows only with the depth of the paths.
+function writeTrees(jobs) {
+  if (jobs.length === 0) return [];
+  const added = jobs.flatMap((job) => job.files.map(([, file]) => file)).filter((file) => file !== null);
+  const blobIds = writeBlobs(added.map((file) => file.data));
+  const idOf = new Map(added.map((file, i) => [file, blobIds[i]]));
+  const roots = jobs.map(({ base, files }) => ({
+    parent: null,
+    source: `${base}^{tree}`,
+    edits: files.map(([path, file]) => ({
+      // Tree entry names are bytes, held as latin1.
+      names: Buffer.from(path).toString('latin1').split('/'),
+      path,
+      mode: file?.mode,
+      id: file === null ? null : idOf.get(file),
+    })),
+  }));
+  const levels = [];
+  for (let level = roots; level.length > 0; level = level.flatMap(subFolders)) {
+    readLevel(level);
+    levels.push(level);
+  }
+  levels.reverse().forEach(writeLevel);
+  return roots.map((root) => root.id);
 }
 
 // The comparison base of a range without its formatting commits: { tree, parts }, or null when no formatting
@@ -223,19 +388,24 @@ function writeTree(base, files) {
 function formattedBase(ctx, commits, base) {
   const formatting = commits.filter((commit) => commit.formatting);
   const own = (path) => !excluded(path, ctx.oracle);
-  if (!formatting.some(({ sha }) => changedBy(sha).some(own))) return null;
-  const paths = [...new Set(formatting.flatMap(({ sha }) => changedBy(sha, '--diff-filter=M')))].filter(own).sort();
-  const results = paths.map((path) => ({ path, ...comparisonFile(ctx, base(), 'HEAD', path) }));
-  const tree = writeTree(base(), results.map(({ path, file }) => [path, file]));
+  if (!formatting.some(({ sha }) => pathsOf(sha).some(own))) return null;
+  const changes = formatting.flatMap(({ sha }) => modifiedBy(sha)).filter((change) => own(change.path));
+  const paths = [...new Set(changes.map((change) => change.path))].sort();
+  const rev = base();
+  const entries = [...changes.flatMap(({ before, after }) => [before, after]), ...paths.map((p) => baseFiles(rev).get(p))];
+  loadBlobs(entries.filter(Boolean).map((entry) => entry.id));
+  const results = paths.map((path) => ({ path, ...comparisonFile(ctx, rev, 'HEAD', path) }));
+  const [tree] = writeTrees([{ base: rev, files: results.map(({ path, file }) => [path, file]) }]);
   const order = formatting.map((commit) => commit.sha);
   // Paths are already sorted, and the sort is stable: commit order, then path order.
   const parts = results.flatMap((result) => result.parts).sort((a, b) => order.indexOf(a.sha) - order.indexOf(b.sha));
   return { tree, parts };
 }
 
-// The `Review part:` line of a part: `<from>` is the parent's tree with `start` at the path.
-function partLine({ parent, path, start }) {
-  return `Review part: ${writeTree(parent, [[path, start]])}..${parent} -- ${path}`;
+// The `Review part:` lines of the parts: `<from>` is the parent's tree with `start` at the path.
+function partLines(parts) {
+  const froms = writeTrees(parts.map(({ parent, path, start }) => ({ base: parent, files: [[path, start]] })));
+  return parts.map(({ parent, path }, i) => `Review part: ${froms[i]}..${parent} -- ${path}`);
 }
 
 const differing = (tree) => names(['diff', '--name-only', tree, 'HEAD']);
@@ -253,7 +423,7 @@ function refixScope(preFix, oracle) {
   const sha = commitOf(preFix);
   const commits = commitsOf('HEAD', sha);
   const formatted = formattedBase({ oracle, preFix: sha }, commits, () => sha);
-  const paths = commits.filter((commit) => !commit.formatting).flatMap((commit) => changedBy(commit.sha));
+  const paths = commits.filter((commit) => !commit.formatting).flatMap((commit) => pathsOf(commit.sha));
   if (formatted === null) return { range: `${preFix}..HEAD`, paths };
   return { range: `${formatted.tree}..HEAD`, paths, parts: formatted.parts };
 }
@@ -275,9 +445,13 @@ function mergeScope(merge, oracle) {
 function scopeLines(verb, slug, target) {
   formattingByEnd.clear();
   comparisonByKey.clear();
-  changedByKey.clear();
-  fileAtKey.clear();
+  baseFilesByRev.clear();
+  blobById.clear();
   parentByKey.clear();
+  mergeBaseByEnd.clear();
+  mergeByContent.clear();
+  headRange = null;
+  changesBySha = null;
   const head = git(['symbolic-ref', '-q', '--short', 'HEAD']);
   if (head.status !== 0 || head.stdout.trim() === 'main') throw stopped('not on a Working Branch');
   const oracle = oraclePaths(readPlanFile(slug, 'plan.md'));
@@ -290,7 +464,7 @@ function scopeLines(verb, slug, target) {
   const parts = (scope.parts ?? []).filter((part) => files.includes(part.path));
   return [
     ...files.map((path) => `file: ${path}`),
-    ...parts.map(partLine),
+    ...partLines(parts),
     `Review scope: ${scope.range} (${files.length} files)`,
   ];
 }

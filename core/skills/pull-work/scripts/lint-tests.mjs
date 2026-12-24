@@ -76,7 +76,8 @@ function lintRuns(root, operation, ref, { fresh, locked, names }) {
 
 const stop = (line) => ({ code: 3, lines: [line] });
 
-// Returns { code, lines } and prints nothing. `setup` is the usable or stopped lint setup of the repository.
+// Returns { code, lines }, with the covered `files` unless it stopped, and prints nothing. `setup` is the usable or
+// stopped lint setup of the repository.
 export function lintTests(root, { operation, slug, entries, plan, setup }) {
   const ref = lockedRef(root, slug);
   if (ref !== 'HEAD' && !isCommit(root, ref)) return stop(`focused-lint: cannot read Tests locked ${ref}`);
@@ -101,5 +102,5 @@ export function lintTests(root, { operation, slug, entries, plan, setup }) {
     locked: split.locked,
   });
   const misses = [...missLines({ files, errors, unformatted: fresh.unformatted }), ...exceptionLines];
-  return { code: misses.length > 0 ? 1 : 0, lines: [...misses, `Lint checked: ${files.length} files`] };
+  return { code: misses.length > 0 ? 1 : 0, lines: [...misses, `Lint checked: ${files.length} files`], files };
 }

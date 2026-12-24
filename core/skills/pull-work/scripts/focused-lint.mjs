@@ -7,12 +7,14 @@
 //        node focused-lint.mjs old work-planner|pull-work <slug> <path>...
 //        node focused-lint.mjs tests check|fix <slug> <PNN> <SNN>
 //        node focused-lint.mjs remind
+//        node focused-lint.mjs record <slug> <PNN> <SNN> [--stop]
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { missLines } from './lint-core.mjs';
 import { cardSection, exceptionMisses, readExceptionPlan, settingsHits } from './lint-exception-core.mjs';
 import { formatCard } from './lint-format.mjs';
-import { ignoresCase, lintPaths, pathsAtRef } from './lint-paths.mjs';
+import { ignoresCase, lintPaths } from './lint-paths.mjs';
+import { baseline, recordCheck, recordStop } from './lint-record.mjs';
 import { LINT_CONFIG_FILE, lintSetup, runLint, setupStop, stopLines } from './lint-run.mjs';
 import { lintTests } from './lint-tests.mjs';
 import { readStack } from './mutation-contract.mjs';
@@ -27,6 +29,7 @@ const USAGE = [
   '       node focused-lint.mjs format <slug> <PNN> <SNN>',
   '       node focused-lint.mjs old work-planner|pull-work <slug> <path>...',
   '       node focused-lint.mjs tests check|fix <slug> <PNN> <SNN>',
+  '       node focused-lint.mjs record <slug> <PNN> <SNN> [--stop]',
 ].join('\n');
 const REMINDER = `Reminder: no Lint Config at ${LINT_CONFIG_FILE} - the focused lint check is off; the node-esm code-style add-on turns it on.`;
 const COMMANDS = ['work-planner', 'pull-work'];
@@ -76,16 +79,6 @@ function format(root, slug, card) {
   return print(code, lines);
 }
 
-// { before } with the exceptions the Card's paths hold at HEAD, or { stopped: <cause> }. Without an exception now,
-// none can be new, so nothing is read.
-function baseline(root, paths, { files, exceptions }, ignoreCase) {
-  if (!exceptions.some((exception) => files.includes(exception.file))) return { before: [] };
-  const basePaths = pathsAtRef(root, 'HEAD', paths, ignoreCase);
-  if (basePaths.length === 0) return { before: [] };
-  const outcome = runLint(root, 'check', basePaths, { at: 'HEAD' });
-  return outcome.stopped === undefined ? { before: outcome.result.exceptions } : { stopped: outcome.stopped };
-}
-
 // { slug, phase, id, engineer } of the arguments, or null on a usage error.
 function focusedArgs(operation, args) {
   const [slug, phase, id, ...option] = args;
@@ -96,12 +89,12 @@ function focusedArgs(operation, args) {
   return accepted ? { slug, phase, id, engineer } : null;
 }
 
-// { card, phaseText } of the Card in the phase file, or { missing: <stop line> }.
+// { card, phaseText, file } of the Card in the phase file, or { missing: <stop line> }.
 function findCard(slug, phase, id) {
   const file = `.workflow/plans/${slug}/phase-${phase.slice(1)}.md`;
   const phaseText = readText(file);
   const card = parseCards(phaseText).find((other) => other.id === id);
-  return card === undefined ? { missing: `focused-lint: no Card ${id} in ${file}` } : { card, phaseText };
+  return card === undefined ? { missing: `focused-lint: no Card ${id} in ${file}` } : { card, phaseText, file };
 }
 
 // { plan } of the Card's `Lint exceptions`, or { invalid: <stop line> }.
@@ -156,6 +149,28 @@ function tests([operation, ...args]) {
   return print(code, lines);
 }
 
+// Records the lint check of a Card, or with `--stop` one engineer stop caused by lint, on the Card.
+function record(args) {
+  const [, , , flag] = args;
+  const parsed = focusedArgs('check', args.slice(0, 3));
+  if (parsed === null || args.length > 4 || (args.length === 4 && flag !== '--stop')) return usage();
+  const { slug, phase, id } = parsed;
+  const root = process.cwd();
+  const setup = lintSetup(root);
+  if (setup === null) return 0;
+
+  const { card, phaseText, file, missing } = findCard(slug, phase, id);
+  if (missing !== undefined) return print(3, [missing]);
+  if (flag === '--stop') {
+    const stopped = recordStop(root, { file, card });
+    return print(stopped.code, stopped.lines);
+  }
+  const { plan, invalid } = exceptionPlan(phaseText, id);
+  if (invalid !== undefined) return print(3, [invalid]);
+  const { code, lines } = recordCheck(root, { file, slug, card, plan, setup });
+  return print(code, lines);
+}
+
 // Names the paths among the given ones that are the Lint Config or a lint settings path: 1 with lines, else 0.
 function settings(args) {
   const [command, slug, ...paths] = args;
@@ -186,6 +201,7 @@ function main([verb, ...args]) {
   if (verb === 'remind') return remind(args);
   if (verb === 'old') return old(args);
   if (verb === 'tests') return tests(args);
+  if (verb === 'record') return record(args);
   return OPERATIONS.includes(verb) ? focused(verb, args) : usage();
 }
 
