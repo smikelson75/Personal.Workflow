@@ -9,5 +9,11 @@
       "source": ".workflow/incubations/node-esm-focused-linting.md"
     }
   ],
-  "relief": null
+  "relief": {
+    "name": "card-check-searches-aun76",
+    "product": "workflow-core",
+    "route": "change",
+    "focus": "Add the four searches from .workflow/incubations/card-quality-and-rework.md (existing rule, sibling places, Card against Card, worked cases) to Card Check, so faults in Cards are found before approval and not as rework.",
+    "phases": 1
+  }
 }

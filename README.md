@@ -245,6 +245,7 @@ See [`language-addons/README.md`](./language-addons/README.md) for stack details
 | [`eslint-typescript`](./language-addons/node-typescript/eslint-typescript/SKILL.md) | Node.js TS | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `low` | Amending `tsconfig.json` strictness flags or legacy ESLint migrations (`medium`) |
 | [`vitest-typescript`](./language-addons/node-typescript/vitest-typescript/SKILL.md) | Node.js TS | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `low` | Custom build-output or server test harnesses (`medium`) |
 | [`stryker-typescript`](./language-addons/node-typescript/stryker-typescript/SKILL.md) | Node.js TS | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `medium` | Survivor backlogs or type-rejected mutants (`high`) |
+| [`eslint-node-esm`](./language-addons/node-esm/eslint-node-esm/SKILL.md) | Node.js ESM | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `low` | Diagnosing an unusable run from its `cause` (`medium`) |
 | [`stryker-node-esm`](./language-addons/node-esm/stryker-node-esm/SKILL.md) | Node.js ESM | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `medium` | Large survivor backlogs or debugging incomplete runs (`high`) |
 
 ## Deep-Dive Documentation

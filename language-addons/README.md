@@ -37,8 +37,8 @@ For end-to-end setup and a complete worked example in each language, see the wal
 
 | Skill | Purpose | Key Outputs in Target Repo |
 | --- | --- | --- |
+| [eslint-node-esm](./node-esm/eslint-node-esm/SKILL.md) | Checks, fixes, and formats only the given files with ESLint and Prettier, and lists their lint exceptions. It has no guided setup yet: `SKILL.md` lists the packages and settings files to add by hand. | none |
 | [stryker-node-esm](./node-esm/stryker-node-esm/SKILL.md) | Configures and runs StrykerJS with the TAP runner against `node:test` unit tests only. | `stryker.config.json`, `mutation.workflow.json`, Phase Gate mutation step |
-| code style | not applicable: node:test ESM repos here add only mutation | none |
 | test harness | not applicable: node:test needs no setup | none |
 
 ## Recommended Models
@@ -55,6 +55,7 @@ Code-style and test-harness add-ons mostly apply deterministic baselines and ver
 | `eslint-typescript` | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `low` | Amending existing `tsconfig.json` strictness flags or legacy ESLint migrations (`medium`) |
 | `vitest-typescript` | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `low` | Custom build-output or server test harnesses (`medium`) |
 | `stryker-typescript` | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `medium` | Triaging survivor backlogs or type-rejected mutants (`high`) |
+| `eslint-node-esm` | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `low` | Diagnosing an unusable run from its `cause` (`medium`) |
 | `stryker-node-esm` | `claude-sonnet-5.5` | `gpt-6.1-terra` | `gemini-4-neon` | `medium` | Triaging large survivor backlogs or debugging incomplete runs (`high`) |
 
 <!-- tracked-doc: home-repo-workflow -->

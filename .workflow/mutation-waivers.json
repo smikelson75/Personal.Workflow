@@ -902,6 +902,138 @@
       ],
       "reason": "the replacement text contains no R heading, so headingIds returns the same empty set as for the empty string.",
       "approvedBy": "developer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-check-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    if (character.length === length && isUtf8(character)) {",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "isUtf8 accepted none of the cut-off characters, checked for every lead byte >= 0xC0 with every possible shorter tail.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-check-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (isUtf8(bytes)) return { text: bytes.toString('utf8'), sequences: [] };",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "the byte loop returns the same text (BOM kept) and empty sequences for every scalar value and every valid input tried.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-check-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  while (length > 1 && bytes.toString('utf8', at, at + length) !== '\\ufffd') length -= 1;",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "invalidLength is reached only with a lead byte >= 0x80, whose one-byte read is U+FFFD, so the loop also stops at 1 without the guard; no differing input found.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-check-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "    line: Number.isInteger(line) && line >= 0 ? line : 0,",
+      "diff": "line > 0",
+      "occurrences": [
+        1
+      ],
+      "reason": "0 gives 0 both ways; ESLint does not report -0, and the printed JSON is 0 for both.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-check-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  return lead >= 0xc0 ? 2 : 1;",
+      "diff": "lead > 0xc0",
+      "occurrences": [
+        1
+      ],
+      "reason": "only lead 0xC0 differs, and it is escaped as one byte either way; no decode difference on any input of 0-2 bytes, all sequences of up to 5 edge bytes, or 300k random inputs.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-check-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  while (length > 1 && bytes.toString('utf8', at, at + length) !== '\\ufffd') length -= 1;",
+      "diff": "length >= 1",
+      "occurrences": [
+        1
+      ],
+      "reason": "length >= 1 adds only the test at length 1, where the read is U+FFFD and the loop stops; no differing input found.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-check-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "      index % 2 === 1 ? sequences[part.charCodeAt(0) - FIRST_SURROGATE] : Buffer.from(part, 'utf8')",
+      "diff": "\"\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "Buffer.from(part, empty string) gave the same bytes as utf8 for every UTF-16 code unit, lone surrogates included.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-exceptions-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "    .filter((directive) => directive.type === 'enable' && directive.range[0] > disable.range[0])",
+      "diff": "directive.range[0] >= disable.range[0]",
+      "occurrences": [
+        1
+      ],
+      "reason": ">= differs only for an enable at the disable's start offset, which readComments cannot produce, because each directive comes from its own comment and has one type.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-exceptions-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  return ends.reduce((last, end) => (end.range[0] > last.range[0] ? end : last));",
+      "diff": "end.range[0] >= last.range[0]",
+      "occurrences": [
+        1
+      ],
+      "reason": "ends holds references from one enables array, and two entries with equal start are the same object, so either branch returns it.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-exceptions-core.mjs",
+      "mutator": "Regex",
+      "source": "  const names = value.split(',').map((name) => name.trim().replace(/^(['\"]?)(.*)\\1$/s, '$2'));",
+      "diff": "/(['\"]?)(.*)\\1$/s",
+      "occurrences": [
+        1
+      ],
+      "reason": "with no m flag the optional quote group and dot-all .* always match at position 0, so dropping ^ changes nothing; a probe of 97,662 strings found 0 differences.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-exceptions-core.mjs",
+      "mutator": "Regex",
+      "source": "  const names = value.split(',').map((name) => name.trim().replace(/^(['\"]?)(.*)\\1$/s, '$2'));",
+      "diff": "/^(['\"])(.*)\\1$/s",
+      "occurrences": [
+        1
+      ],
+      "reason": "the mutant fails to match only where the original takes the empty quote group and replaces the name with itself; the same probe found 0 differences.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-exceptions-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "    const above = comment.above?.trim() ?? '';",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "above only feeds startsWith('format:'), and both fallbacks fail it, so the reason is empty either way.",
+      "approvedBy": "developer"
     }
   ]
 }

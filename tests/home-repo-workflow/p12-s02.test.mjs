@@ -42,7 +42,16 @@ test('[R131-09] Personal.Workflow declares Stack: node-esm with a dev-only packa
 
   const pkg = readJson('package.json');
   assert.equal(pkg.private, true);
-  assert.deepEqual(Object.keys(pkg.devDependencies ?? {}).sort(), ['@stryker-mutator/core', '@stryker-mutator/tap-runner']);
+  assert.deepEqual(Object.keys(pkg.devDependencies ?? {}).sort(), [
+    '@eslint/js',
+    '@stryker-mutator/core',
+    '@stryker-mutator/tap-runner',
+    'eslint',
+    'eslint-config-prettier',
+    'eslint-plugin-sonarjs',
+    'globals',
+    'prettier',
+  ]);
   for (const key of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
     assert.equal(key in pkg, false, `package.json must not hold ${key}`);
   }
@@ -118,7 +127,7 @@ test('[R131-10] in the Home layout, mutation-check and the Launch Script report 
     assert.equal(launch.status, 0, `${launch.stdout}${launch.stderr}`);
     const launchLines = launch.stdout.split(/\r?\n/);
     assert.ok(launchLines.includes('Stack: node-esm'), launch.stdout);
-    assert.ok(launchLines.includes('Language Add-on: node-esm (stryker-node-esm)'), launch.stdout);
+    assert.ok(launchLines.includes('Language Add-on: node-esm (eslint-node-esm, stryker-node-esm)'), launch.stdout);
   } finally {
     rmSync(bin, { recursive: true, force: true });
     home.cleanup();

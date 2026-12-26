@@ -6,7 +6,15 @@ import { fileURLToPath } from 'node:url';
 
 const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SKIPPED_DIRS = new Set(['tests', 'node_modules', '.git', 'reports', '.stryker-tmp']);
-const SKIPPED_FILES = new Set(['package.json', 'package-lock.json', 'mutation.workflow.json', 'stryker-config.json']);
+const SKIPPED_FILES = new Set([
+  'package.json',
+  'package-lock.json',
+  'mutation.workflow.json',
+  'stryker-config.json',
+  'lint.workflow.json',
+  '.prettierignore',
+  '.editorconfig',
+]);
 const USAGE = 'usage: node scripts/update-home.mjs <home-repo-path>';
 const REQUIRED_SOURCE = [
   'core/skills',
@@ -144,9 +152,9 @@ function validateAgent(text) {
   return null;
 }
 
-// Dev-setup files (package manifests, Stryker configs) never ship to the Home Repo.
+// Dev-setup files (package manifests, Stryker configs, lint and format settings files) never ship to the Home Repo.
 function isExcludedFile(name) {
-  return SKIPPED_FILES.has(name) || /^stryker\.config\./.test(name);
+  return SKIPPED_FILES.has(name) || /^stryker\.config\./.test(name) || /^(eslint\.config\.|prettier\.config\.|\.eslintrc|\.prettierrc)/.test(name);
 }
 
 function walk(rel) {
