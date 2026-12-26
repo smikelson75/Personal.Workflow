@@ -1,0 +1,9 @@
+dist/
+coverage/
+reports/
+.stryker-tmp/
+.github/skills/
+.agents/
+.worktrees/
+.claude/
+package-lock.json
