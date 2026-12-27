@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { SLUG_RE } from '../../behavior-spec/scripts/placement.mjs';
 import { BranchStop, changedPaths, checkHead, folderLines, git, syncMain } from '../../pull-work/scripts/branch.mjs';
 import { formatTrackedDocsLine } from '../../pull-work/scripts/doc-refresh.mjs';
+import { startedLine } from '../../pull-work/scripts/gate-suites.mjs';
 import { findTagged } from '../../pull-work/scripts/tracked-docs.mjs';
 import { untestedFromFold } from './fold-rules.mjs';
 
@@ -42,50 +43,50 @@ function aheadCount() {
 const mainMoved = () => git(['merge-base', '--is-ancestor', 'main', 'HEAD']).status !== 0;
 const isAncestor = (sha, of) => git(['merge-base', '--is-ancestor', sha, of]).status === 0;
 
+// The `--subject` and `--resynced` flags, which only `land` takes, and every other argument as a positional.
+function readArgs(verb, args) {
+  let subject = null;
+  let resynced = false;
+  const positionals = [];
+  const rest = args[Symbol.iterator]();
+  const subjectOf = (value) => {
+    if (!value?.trim()) throw new UsageError();
+    return value;
+  };
+
+  for (const arg of rest) {
+    if (verb === 'land' && arg === '--subject') subject = subjectOf(rest.next().value);
+    else if (verb === 'land' && arg.startsWith('--subject=')) subject = subjectOf(arg.slice('--subject='.length));
+    else if (verb === 'land' && arg === '--resynced') resynced = true;
+    else if (arg.startsWith('-')) throw new UsageError();
+    else positionals.push(arg);
+  }
+  return { positionals, subject, resynced };
+}
+
+// The distinct target slugs of the positionals after the slug: none, or `into <t1>[, <t2>...]`.
+function targetsOf(words) {
+  if (words.length === 0) return [];
+  if (words[0] !== 'into' || words.length === 1) throw new UsageError();
+  const parts = words
+    .slice(1)
+    .join(' ')
+    .split(',')
+    .map((s) => s.trim());
+  if (parts.some((p) => !SLUG_RE.test(p))) throw new UsageError();
+  return [...new Set(parts)];
+}
+
 export function parseArgs(argv) {
   if (!Array.isArray(argv) || argv.length < 2) throw new UsageError();
   const verb = argv[0];
   if (verb !== 'verify' && verb !== 'land') throw new UsageError();
 
-  let subject = null;
-  let resynced = false;
-  const positionals = [];
+  const { positionals, subject, resynced } = readArgs(verb, argv.slice(1));
+  const [slug, ...words] = positionals;
+  if (slug === undefined || !SLUG_RE.test(slug)) throw new UsageError();
 
-  for (let i = 1; i < argv.length; i++) {
-    const arg = argv[i];
-    if (verb === 'land' && arg === '--subject') {
-      if (i + 1 >= argv.length) throw new UsageError();
-      subject = argv[++i];
-      if (!subject.trim()) throw new UsageError();
-    } else if (verb === 'land' && arg.startsWith('--subject=')) {
-      subject = arg.slice('--subject='.length);
-      if (!subject.trim()) throw new UsageError();
-    } else if (verb === 'land' && arg === '--resynced') {
-      resynced = true;
-    } else if (arg.startsWith('-')) {
-      throw new UsageError();
-    } else {
-      positionals.push(arg);
-    }
-  }
-
-  if (positionals.length === 0) throw new UsageError();
-  const slug = positionals[0];
-  if (!SLUG_RE.test(slug)) throw new UsageError();
-
-  let targets = [];
-  if (positionals.length > 1) {
-    if (positionals[1] !== 'into' || positionals.length === 2) throw new UsageError();
-    const parts = positionals
-      .slice(2)
-      .join(' ')
-      .split(',')
-      .map((s) => s.trim());
-    if (parts.some((p) => !SLUG_RE.test(p))) throw new UsageError();
-    targets = [...new Set(parts)];
-  }
-
-  return { verb, slug, targets, subject, resynced };
+  return { verb, slug, targets: targetsOf(words), subject, resynced };
 }
 
 function ensureBranchReady(slug) {
@@ -141,43 +142,45 @@ function backticked(text) {
   return [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
 }
 
+function testFilesIn(folder) {
+  return readdirSync(folder, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.test.mjs'))
+    .map((entry) => `${folder}/${entry.name}`);
+}
+
+// The test files of one Oracle path: the file itself, or those of the folder and of its `acceptance` folder.
+function testFilesAt(path) {
+  if (!existsSync(path)) return [];
+  if (path.endsWith('.test.mjs')) return [path];
+  const accDir = `${path}/acceptance`;
+  return [...testFilesIn(path), ...(existsSync(accDir) ? testFilesIn(accDir) : [])];
+}
+
 function collectTestFiles(oraclePaths) {
-  const files = new Set();
-  for (const raw of oraclePaths) {
-    const p = raw.replace(/\/+$/, '');
-    if (!existsSync(p)) continue;
-    if (p.endsWith('.test.mjs')) {
-      files.add(p);
-      continue;
-    }
-    for (const entry of readdirSync(p, { withFileTypes: true })) {
-      if (entry.isFile() && entry.name.endsWith('.test.mjs')) {
-        files.add(`${p}/${entry.name}`);
-      }
-    }
-    const accDir = `${p}/acceptance`;
-    if (existsSync(accDir)) {
-      for (const entry of readdirSync(accDir, { withFileTypes: true })) {
-        if (entry.isFile() && entry.name.endsWith('.test.mjs')) {
-          files.add(`${accDir}/${entry.name}`);
-        }
-      }
-    }
-  }
-  return [...files].sort();
+  return [...new Set(oraclePaths.flatMap((raw) => testFilesAt(raw.replace(/\/+$/, ''))))].sort();
 }
 
 function normalizeLocation(rawLoc) {
   if (!rawLoc) return null;
-  let cleaned = rawLoc.trim().replace(/^['"]|['"]$/g, '').replace(/\\\\/g, '\\');
+  let cleaned = rawLoc
+    .trim()
+    .replace(/^['"]|['"]$/g, '')
+    .replace(/\\\\/g, '\\');
   cleaned = cleaned.replace(/:\d+:\d+$/, '').replace(/:\d+$/, '');
   const rel = relative(process.cwd(), cleaned).replace(/\\/g, '/');
   return rel || null;
 }
 
+// Reads one line of the YAML block of a `not ok` result into `current`.
+function readDetail(current, line) {
+  const loc = /^\s*location:\s*(.+?)\s*$/s.exec(line);
+  if (loc) current.location = normalizeLocation(loc[1]);
+  const ftype = /^\s*failureType:\s*['"]?([^'"]+)['"]?\s*$/.exec(line);
+  if (ftype) current.failureType = ftype[1];
+}
+
 function parseTapFailures(tapText, slug) {
   const failures = [];
-  const lines = tapText.split(/\r?\n/);
   let current = null;
   let inYaml = false;
 
@@ -191,63 +194,57 @@ function parseTapFailures(tapText, slug) {
     inYaml = false;
   };
 
-  for (const line of lines) {
+  for (const line of tapText.split(/\r?\n/)) {
     const notOk = /^\s*not ok \d+ - (.+?)\s*$/s.exec(line);
     if (notOk) {
       flush();
       current = { title: notOk[1], location: null, failureType: null };
+    } else if (!current) {
       continue;
-    }
-    if (current && !inYaml && /^\s*---\s*$/.test(line)) {
-      inYaml = true;
-      continue;
-    }
-    if (current && inYaml) {
-      if (/^\s*\.\.\.\s*$/.test(line)) {
-        flush();
-        continue;
-      }
-      const loc = /^\s*location:\s*(.+?)\s*$/s.exec(line);
-      if (loc) current.location = normalizeLocation(loc[1]);
-      const ftype = /^\s*failureType:\s*['"]?([^'"]+)['"]?\s*$/.exec(line);
-      if (ftype) current.failureType = ftype[1];
+    } else if (!inYaml) {
+      inYaml = /^\s*---\s*$/.test(line);
+    } else if (/^\s*\.\.\.\s*$/.test(line)) {
+      flush();
+    } else {
+      readDetail(current, line);
     }
   }
   flush();
   return failures;
 }
 
+// The command of a `- harness:` line: its backticked span, or the text before its ` - ` note.
+function harnessCommand(line) {
+  const cmdMatch = /^- harness:\s*`([^`]+)`/.exec(line);
+  return cmdMatch
+    ? cmdMatch[1]
+    : line
+        .replace(/^- harness:\s*/, '')
+        .replace(/\s+-\s+.*$/, '')
+        .trim();
+}
+
+// Runs the suite of a Plan's text, by its `- harness:` command or its Oracle tests; null when it names neither.
+function spawnSuite(text) {
+  const lines = text.split(/\r?\n/);
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+
+  const harnessLine = lines.find((l) => /^- harness:/.test(l));
+  if (harnessLine) {
+    const cmd = harnessCommand(harnessLine);
+    return cmd ? spawnSync(startedLine(cmd), { shell: true, encoding: 'utf8', env }) : null;
+  }
+  const oracleLine = lines.find((l) => /^- Oracle:/.test(l));
+  const files = oracleLine ? collectTestFiles(backticked(oracleLine)) : [];
+  if (files.length === 0) return null;
+  return spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...files], { encoding: 'utf8', env });
+}
+
 function runProductSuite(slug) {
   const planPath = planPathOf(slug);
-  if (!existsSync(planPath)) return { ran: false, ok: true, failures: [] };
-
-  const text = readFileSync(planPath, 'utf8');
-  const harnessLine = text.split(/\r?\n/).find((l) => /^- harness:/.test(l));
-  let res;
-
-  const childEnv = { ...process.env };
-  delete childEnv.NODE_TEST_CONTEXT;
-
-  if (harnessLine) {
-    const cmdMatch = /^- harness:\s*`([^`]+)`/.exec(harnessLine);
-    const cmd = cmdMatch
-      ? cmdMatch[1]
-      : harnessLine
-          .replace(/^- harness:\s*/, '')
-          .replace(/\s+-\s+.*$/, '')
-          .trim();
-    if (!cmd) return { ran: false, ok: true, failures: [] };
-    res = spawnSync(cmd, { shell: true, encoding: 'utf8', env: childEnv });
-  } else {
-    const oracleLine = text.split(/\r?\n/).find((l) => /^- Oracle:/.test(l));
-    if (!oracleLine) return { ran: false, ok: true, failures: [] };
-    const files = collectTestFiles(backticked(oracleLine));
-    if (files.length === 0) return { ran: false, ok: true, failures: [] };
-    res = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...files], {
-      encoding: 'utf8',
-      env: childEnv,
-    });
-  }
+  const res = existsSync(planPath) ? spawnSuite(readFileSync(planPath, 'utf8')) : null;
+  if (res === null) return { ran: false, ok: true, failures: [] };
 
   if (res.error) throw res.error;
   const failures = parseTapFailures(res.stdout ?? '', slug);
@@ -312,6 +309,48 @@ function untestedAfterFoldAt(targets) {
   });
 }
 
+function targetProblems(targets) {
+  const problems = [];
+  for (const t of targets) {
+    const recOk = !existsSync(planPathOf(t)) || reconcileUnchanged(t);
+    if (!recOk) problems.push(`- ${t}: spec unreconciled`);
+    for (const f of runProductSuite(t).failures) problems.push(`- ${f}`);
+  }
+  return problems;
+}
+
+// The failures of each sibling's suite at main, with the branch checked out again afterwards.
+function failuresAtMain(results, branch) {
+  const atMain = new Map();
+  mustGit(['switch', 'main']);
+  try {
+    for (const { sib } of results) atMain.set(sib, new Set(runProductSuite(sib).failures));
+  } finally {
+    mustGit(['switch', branch]);
+  }
+  return atMain;
+}
+
+// The sibling failures of the branch, split into those that main has too and the new ones.
+function siblingFailures(slug, targets, branch) {
+  const headResults = listSiblingProducts(slug, targets)
+    .map((sib) => ({ sib, failures: runProductSuite(sib).failures }))
+    .filter(({ failures }) => failures.length > 0);
+  const preExistingHolds = [];
+  const newSiblingFailures = [];
+  if (headResults.length === 0) return { preExistingHolds, newSiblingFailures };
+
+  const mainFailuresBySib = failuresAtMain(headResults, branch);
+  for (const { sib, failures } of headResults) {
+    const atMain = mainFailuresBySib.get(sib) ?? new Set();
+    for (const f of failures) {
+      if (atMain.has(f)) preExistingHolds.push(f);
+      else newSiblingFailures.push(f);
+    }
+  }
+  return { preExistingHolds, newSiblingFailures };
+}
+
 function verifyLines(slug, targets) {
   const branch = ensureBranchReady(slug);
   if (mainMoved()) {
@@ -326,53 +365,15 @@ function verifyLines(slug, targets) {
     };
   }
 
-  const targetProblems = [];
-  for (const t of targets) {
-    const recOk = !existsSync(planPathOf(t)) || reconcileUnchanged(t);
-    if (!recOk) targetProblems.push(`- ${t}: spec unreconciled`);
-    const suite = runProductSuite(t);
-    for (const f of suite.failures) targetProblems.push(`- ${f}`);
-  }
-  if (targetProblems.length > 0) {
+  const problems = targetProblems(targets);
+  if (problems.length > 0) {
     return {
       code: 3,
-      lines: [`Landing stopped (target-not-green): ${branch} stays open.`, ...targetProblems],
+      lines: [`Landing stopped (target-not-green): ${branch} stays open.`, ...problems],
     };
   }
 
-  const siblings = listSiblingProducts(slug, targets);
-  const headResults = [];
-  for (const sib of siblings) {
-    const suite = runProductSuite(sib);
-    if (suite.failures.length > 0) {
-      headResults.push({ sib, failures: suite.failures });
-    }
-  }
-
-  const preExistingHolds = [];
-  const newSiblingFailures = [];
-
-  if (headResults.length > 0) {
-    const mainFailuresBySib = new Map();
-    mustGit(['switch', 'main']);
-    try {
-      for (const { sib } of headResults) {
-        const suite = runProductSuite(sib);
-        mainFailuresBySib.set(sib, new Set(suite.failures));
-      }
-    } finally {
-      mustGit(['switch', branch]);
-    }
-
-    for (const { sib, failures } of headResults) {
-      const atMain = mainFailuresBySib.get(sib) ?? new Set();
-      for (const f of failures) {
-        if (atMain.has(f)) preExistingHolds.push(f);
-        else newSiblingFailures.push(f);
-      }
-    }
-  }
-
+  const { preExistingHolds, newSiblingFailures } = siblingFailures(slug, targets, branch);
   if (newSiblingFailures.length > 0) {
     return {
       code: 3,
@@ -385,7 +386,7 @@ function verifyLines(slug, targets) {
 
   const allSlugs = [slug, ...targets];
   const matchedDocs = findTagged(allSlugs).map((d) => d.path);
-  const branchDiff = new Set(nonEmpty(mustGit(['diff', '--name-only', 'main...HEAD']).stdout));
+  const branchDiff = new Set(mustGit(['diff', '--name-only', '-z', 'main...HEAD']).stdout.split('\0'));
   const refreshedDocs = matchedDocs.filter((p) => branchDiff.has(p));
   const counts = countDisposition(slug, targets);
   const untested = untestedAfterFoldAt(targets);
@@ -431,51 +432,44 @@ function defaultSubject(slug, targets) {
   return targets.length === 0 ? `refactor: retire ${slug}` : `refactor: fold ${slug} into ${targets.join(', ')}`;
 }
 
-function landLines(slug, targets, subjectArg, resynced) {
-  const branch = ensureBranchReady(slug);
-  if (mainMoved()) {
-    if (resynced) {
-      return {
-        code: 3,
-        lines: [
-          `Landing stopped (main-moved-during-landing): main moved ahead of ${branch}.`,
-          `Rerun /retire-product ${slug} to re-sync main and re-verify.`,
-        ],
-      };
-    }
+function mainMovedResult(slug, branch, resynced) {
+  if (resynced) {
     return {
-      code: 4,
+      code: 3,
       lines: [
-        `Landing paused (main-moved): main moved ahead of ${branch}.`,
-        `Re-sync main and re-verify before landing.`,
+        `Landing stopped (main-moved-during-landing): main moved ahead of ${branch}.`,
+        `Rerun /retire-product ${slug} to re-sync main and re-verify.`,
       ],
     };
   }
+  return {
+    code: 4,
+    lines: [
+      `Landing paused (main-moved): main moved ahead of ${branch}.`,
+      `Re-sync main and re-verify before landing.`,
+    ],
+  };
+}
 
-  const subject = subjectArg ?? defaultSubject(slug, targets);
-  const pre = mustGit(['rev-parse', 'main']).stdout.trim();
-  mustGit(['switch', 'main']);
-  mustGit(['merge', '--squash', branch]);
-  const commit = git(['commit', '-m', subject]);
-  if (commit.status !== 0) {
-    mustGit(['reset', '--hard', 'HEAD']);
-    const squashMsg = git(['rev-parse', '--git-path', 'SQUASH_MSG']).stdout.trim();
-    if (squashMsg !== '' && existsSync(squashMsg)) rmSync(squashMsg);
-    mustGit(['switch', branch]);
-    return {
-      code: 5,
-      lines: [
-        `Landing stopped (hook-rejected): main stays at ${pre.slice(0, 7)}; ${branch} is kept.`,
-        ...nonEmpty(commit.stdout),
-        ...nonEmpty(commit.stderr),
-      ].filter((line) => line.trim() !== ''),
-    };
-  }
+// Undoes a squash whose commit a hook rejected.
+function rejectedCommit(commit, pre, branch) {
+  mustGit(['reset', '--hard', 'HEAD']);
+  const squashMsg = git(['rev-parse', '--git-path', 'SQUASH_MSG']).stdout.trim();
+  if (squashMsg !== '' && existsSync(squashMsg)) rmSync(squashMsg);
+  mustGit(['switch', branch]);
+  return {
+    code: 5,
+    lines: [
+      `Landing stopped (hook-rejected): main stays at ${pre.slice(0, 7)}; ${branch} is kept.`,
+      ...nonEmpty(commit.stdout),
+      ...nonEmpty(commit.stderr),
+    ].filter((line) => line.trim() !== ''),
+  };
+}
 
-  const m = mustGit(['rev-parse', 'HEAD']).stdout.trim();
+// Writes the landed refs into each target's plan; returns the plans that changed.
+function syncPlans(targets, pre, m) {
   const m7 = short7(m);
-  mustGit(['branch', '-D', branch]);
-
   const diff = nonEmpty(mustGit(['diff', '--name-only', pre, m]).stdout);
   const updated = [];
   for (const t of targets) {
@@ -488,33 +482,51 @@ function landLines(slug, targets, subjectArg, resynced) {
       updated.push({ slug: t, path });
     }
   }
+  return updated;
+}
 
-  const lines = [`Landed: ${m7} ${subject}`];
-  if (updated.length === 0) {
-    lines.push('Ref sync: none');
-  } else {
-    const message =
-      updated.length === 1
-        ? `docs(${updated[0].slug}): sync plan refs after landing`
-        : 'docs: sync plan refs after landing';
-    mustGit(['add', ...updated.map((u) => u.path)]);
-    const sync = git(['commit', '-m', message]);
-    if (sync.status !== 0) {
-      const paths = updated.map((u) => u.path);
-      mustGit(['restore', '--staged', '--', ...paths]);
-      return {
-        code: 6,
-        lines: [
-          `Ref sync stopped (hook-rejected): ${m7} is on main; these plan files are updated but not committed:`,
-          ...paths.map((p) => `- ${p}`),
-          ...nonEmpty(sync.stdout).concat(nonEmpty(sync.stderr)).filter((line) => line.trim() !== ''),
-        ],
-      };
-    }
-    lines.push(`Ref sync: ${short7('HEAD')} ${message}`);
-  }
-  lines.push(`Deleted branch: ${branch}`);
-  return { code: 0, lines };
+// Commits the updated plans: the `Ref sync:` line, or the stop when a hook rejects the commit.
+function commitRefSync(updated, m7) {
+  if (updated.length === 0) return { code: 0, lines: ['Ref sync: none'] };
+  const message =
+    updated.length === 1
+      ? `docs(${updated[0].slug}): sync plan refs after landing`
+      : 'docs: sync plan refs after landing';
+  const paths = updated.map((u) => u.path);
+  mustGit(['add', ...paths]);
+  const sync = git(['commit', '-m', message]);
+  if (sync.status === 0) return { code: 0, lines: [`Ref sync: ${short7('HEAD')} ${message}`] };
+  mustGit(['restore', '--staged', '--', ...paths]);
+  return {
+    code: 6,
+    lines: [
+      `Ref sync stopped (hook-rejected): ${m7} is on main; these plan files are updated but not committed:`,
+      ...paths.map((p) => `- ${p}`),
+      ...nonEmpty(sync.stdout)
+        .concat(nonEmpty(sync.stderr))
+        .filter((line) => line.trim() !== ''),
+    ],
+  };
+}
+
+function landLines(slug, targets, subjectArg, resynced) {
+  const branch = ensureBranchReady(slug);
+  if (mainMoved()) return mainMovedResult(slug, branch, resynced);
+
+  const subject = subjectArg ?? defaultSubject(slug, targets);
+  const pre = mustGit(['rev-parse', 'main']).stdout.trim();
+  mustGit(['switch', 'main']);
+  mustGit(['merge', '--squash', branch]);
+  const commit = git(['commit', '-m', subject]);
+  if (commit.status !== 0) return rejectedCommit(commit, pre, branch);
+
+  const m = mustGit(['rev-parse', 'HEAD']).stdout.trim();
+  const m7 = short7(m);
+  mustGit(['branch', '-D', branch]);
+
+  const sync = commitRefSync(syncPlans(targets, pre, m), m7);
+  if (sync.code !== 0) return sync;
+  return { code: 0, lines: [`Landed: ${m7} ${subject}`, ...sync.lines, `Deleted branch: ${branch}`] };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -194,12 +194,14 @@ flowchart TD
     DS --> Commit
     DM --> Commit
 
-    Commit --> Gate["Phase Gate"]
+    Commit -->|every slice completed| CR["Review:<br/>three Review Lenses on every code Phase"]
+    Route -->|review due| CR
     Route -->|gate due| Gate
-    Gate -->|pass| CR["code-review agent:<br/>three Review Lenses on every code Phase"]
-    Gate -->|fail| Triage["Triage → fix Cards"] --> Build
-    CR -->|real findings| Triage
-    CR -->|clean| Done(["Phase complete —<br/>fresh session, /pull-work again"])
+    CR -->|"confirmed findings: fix Cards"| CR
+    CR -->|clean| Gate["Phase Gate:<br/>one mutation round, one full suite,<br/>traceability, locked tests"]
+    Gate -->|"a test breaks"| Late["Late Fix<br/>(max 3 rounds, same run)"] --> Gate
+    Gate -->|"missing test or<br/>changed oracle file"| Triage["Triage"]
+    Gate -->|pass| Done(["Phase complete —<br/>fresh session, /pull-work again"])
 
     Route -->|Escalate Only item| Ask["Stop and ask the user"]
 ```
@@ -212,14 +214,14 @@ Each approval, completed Slice, and passed Gate becomes its own Conventional Com
 
 > Deep dive: [docs/phase-gate/README.md](./phase-gate/README.md) breaks down each Gate step and its components on its own page.
 
-The standard-lane Gate runs the full suite, Traceability, the locked-test check, and mutation testing (the `small` lane runs the full suite only). Three safety nets keep agents from weakening tests to make code pass.
+At the end of a Phase, `Review` runs first. The standard-lane Gate then runs one mutation step, one full suite, Traceability, and the locked-test check (the `small` lane runs the full suite only). A test that breaks in the full suite is repaired in the same run as a `Late Fix`. Three safety nets keep agents from weakening tests to make code pass.
 
 ```mermaid
 flowchart TD
     subgraph Gate["Phase Gate (standard lane)"]
-        Suite["Full test suite"] --> Trace["Traceability check"]
+        Mut["Mutation testing<br/>(unit-only, via Language Add-on)"] --> Suite["Full test suite, once"]
+        Suite --> Trace["Traceability check"]
         Trace --> LockChk["Locked-test verification"]
-        LockChk --> Mut["Mutation testing<br/>(Stryker, unit-only, via Language Add-on)"]
     end
 
     subgraph Nets["Safety nets during implementation"]
@@ -228,7 +230,7 @@ flowchart TD
     end
 
     Hook -.backstopped by.-> LockChk
-    Mut -->|pass| CR["code-review on<br/>every code Phase"]
+    CR["Review on<br/>every code Phase"] -->|clean| Mut
 ```
 
 When new, spec-correct code makes an older locked test fail only because of a second unchecked fault in its fixture, a fixture repair runs without the user:
@@ -321,7 +323,7 @@ flowchart LR
 | `test-reviewer` | `pull-work` | Approves/rejects fixture repairs so the author never approves its own edit | Mid, `medium` |
 | `junior-engineer` | `pull-work` | One `junior` Card until its locked tests pass; no design decisions, never asks | Cheap or local, `medium` |
 | `senior-engineer` | `pull-work` / `work-planner` | One `senior`, setup, or escalated Card within its `Files`; never asks | Mid, `medium` |
-| `code-review` | `pull-work` (once per Phase, after the Gate) | High-confidence defects in every code `Phase`, through three Review Lenses | Mid, `medium` |
+| `code-review` | `pull-work` (before the mutation step and the full suite) | High-confidence defects in every code `Phase`, through three Review Lenses | Mid, `medium` |
 | `skill-reviewer` | `/skill-review` | Blind Deep Review of one Conversation → `report.json` | Strongest, `high` |
 | `card-reviewer` | `work-planner` | Read-only check that every Card agrees with the Behavior Spec and the files it edits, run before acceptance cases are written. | Mid, `medium` |
 

@@ -1,6 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DROPPED, formatAudit, parseCards, REVIEW, SCOPE, SIBLING } from '../../core/skills/pull-work/scripts/landing-audit-core.mjs';
+import {
+  DROPPED,
+  formatAudit,
+  parseCards,
+  REVIEW,
+  SCOPE,
+  SIBLING,
+} from '../../core/skills/pull-work/scripts/landing-audit-core.mjs';
 
 const card = (id, title, body = '') => ({ id, title, body });
 const review = (order, counts = {}, kind = 'sweep') => ({
@@ -105,7 +112,10 @@ test('a sibling sweep counts once per fix Card and only for fix Cards', () => {
     phase(
       'P01',
       [sibling(0, 'S02'), sibling(1, 'S02'), sibling(2, 'S01'), sibling(3, 'S09')],
-      [card('S01', 'Totals'), card('S02', 'Review round 2 fix: off by one', '- **Files:** edit `a`; delete `b`; create `c`')],
+      [
+        card('S01', 'Totals'),
+        card('S02', 'Review round 2 fix: off by one', '- **Files:** edit `a`; delete `b`; create `c`'),
+      ],
     ),
   ]);
   assert.deepEqual(lines.slice(2, 4), [
@@ -116,10 +126,14 @@ test('a sibling sweep counts once per fix Card and only for fix Cards', () => {
 
 test('an Oracle edit Card takes its last verdict, or none', () => {
   const lines = one([
-    phase('P01', [], [
-      card('S01', 'Repair fixtures for S03', '- **Verdict:** reject\n- **Verdict:** approve'),
-      card('S02', 'Regression cases for S03', '- **Verdict:** maybe'),
-    ]),
+    phase(
+      'P01',
+      [],
+      [
+        card('S01', 'Repair fixtures for S03', '- **Verdict:** reject\n- **Verdict:** approve'),
+        card('S02', 'Regression cases for S03', '- **Verdict:** maybe'),
+      ],
+    ),
   ]);
   assert.deepEqual(lines.slice(-3), [
     'Oracle: 2 autonomous edits, test-reviewer approve 1/2',
@@ -160,22 +174,45 @@ test('clean sweeps of several Phases share one clean line', () => {
 
 test('only Review fix Cards and Retry lines at the start of a line are counted as fixes', () => {
   const lines = one([
-    phase('P01', [swept(0, 'S02'), swept(1, 'S03')], [
-      card('S01', 'Totals', '- **Retry 10:** flaky temp path\n> - **Retry 2:** quoted'),
-      card(
-        'S02',
-        'Review round 12 fix: off by one',
-        '> - **Files:** edit `quoted`\n- **Files:** edit `a`; create `b`; delete old edit notes',
-      ),
-      card('S03', 'Review round 1 fix: empty input'),
-      card('S04', 'Undo Review round 1 fix: not a fix Card'),
-    ]),
+    phase(
+      'P01',
+      [swept(0, 'S02'), swept(1, 'S03')],
+      [
+        card('S01', 'Totals', '- **Retry 10:** flaky temp path\n> - **Retry 2:** quoted'),
+        card(
+          'S02',
+          'Review round 12 fix: off by one',
+          '> - **Files:** edit `quoted`\n- **Files:** edit `a`; create `b`; delete old edit notes',
+        ),
+        card('S03', 'Review round 1 fix: empty input'),
+        card('S04', 'Undo Review round 1 fix: not a fix Card'),
+      ],
+    ),
   ]);
   assert.deepEqual(lines.slice(2), [
     'Fixes: 2 fix Cards (S02, S03), 2 sibling sweeps, 1 senior retries',
     '- S02: off by one (2 files)',
     '- S03: empty input (0 files)',
     '- S01: senior retry 10 - flaky temp path',
+    'Oracle: unchanged since abc1234',
+  ]);
+});
+
+test('a Late Fix round title is a fix Card and its name is the text after the colon', () => {
+  const lines = one([
+    phase(
+      'P01',
+      [],
+      [
+        card('S01', 'Late Fix round 2: guard dropped', '- **Files:** edit `a`; edit `b`'),
+        card('S02', 'Late Fix round 2 guard dropped'),
+        card('S03', 'Stop the Late Fix round 1: not a fix Card'),
+      ],
+    ),
+  ]);
+  assert.deepEqual(lines.slice(2), [
+    'Fixes: 1 fix Cards (S01), 0 sibling sweeps, 0 senior retries',
+    '- S01: guard dropped (2 files)',
     'Oracle: unchanged since abc1234',
   ]);
 });
@@ -190,10 +227,11 @@ test('retries without a fix Card are reported without a Card list', () => {
 
 test('a Files or Retry line broken by a line separator is not read', () => {
   const lines = one([
-    phase('P01', [], [
-      card('S01', 'Review round 1 fix: a', '- **Files:** edit x y'),
-      card('S02', 'Totals', '- **Retry 1:** a b'),
-    ]),
+    phase(
+      'P01',
+      [],
+      [card('S01', 'Review round 1 fix: a', '- **Files:** edit x y'), card('S02', 'Totals', '- **Retry 1:** a b')],
+    ),
   ]);
   assert.deepEqual(lines.slice(2), [
     'Fixes: 1 fix Cards (S01), 0 sibling sweeps, 0 senior retries',
@@ -209,16 +247,20 @@ test('a Review fix title broken by a line break is not a fix Card', () => {
 
 test('only an exact Verdict line counts, and approvals are counted', () => {
   const lines = one([
-    phase('P01', [], [
-      card(
-        'S01',
-        'Repair fixtures for S04',
-        '- **Verdict:** approve\n> - **Verdict:** reject\n- **Verdict:** reject pending',
-      ),
-      card('S02', 'Repair fixtures for S05', '- **Verdict:** approve'),
-      card('S03', 'Regression cases for S05', '- **Verdict:** reject'),
-      card('S04', 'Totals'),
-    ]),
+    phase(
+      'P01',
+      [],
+      [
+        card(
+          'S01',
+          'Repair fixtures for S04',
+          '- **Verdict:** approve\n> - **Verdict:** reject\n- **Verdict:** reject pending',
+        ),
+        card('S02', 'Repair fixtures for S05', '- **Verdict:** approve'),
+        card('S03', 'Regression cases for S05', '- **Verdict:** reject'),
+        card('S04', 'Totals'),
+      ],
+    ),
   ]);
   assert.deepEqual(lines.slice(-4), [
     'Oracle: 3 autonomous edits, test-reviewer approve 2/3',
@@ -257,7 +299,11 @@ test('the audit trailers read multi-digit numbers and whole texts', () => {
 });
 
 test('an audit trailer must be the whole line', () => {
-  for (const [pattern, text] of [[REVIEW, REVIEW_LINE], [DROPPED, DROPPED_LINE], [SIBLING, SIBLING_LINE]]) {
+  for (const [pattern, text] of [
+    [REVIEW, REVIEW_LINE],
+    [DROPPED, DROPPED_LINE],
+    [SIBLING, SIBLING_LINE],
+  ]) {
     assert.equal(pattern.exec(`> ${text}`), null);
   }
   assert.equal(REVIEW.exec(`${REVIEW_LINE} more`), null);
@@ -269,4 +315,10 @@ test('a dropped trailer never yields part of its text', () => {
     const found = DROPPED.exec(`${DROPPED_LINE}${mark}tail`);
     assert.ok(found === null || found[2].endsWith('tail'));
   }
+});
+
+test('a Late Fix of a two-digit round counts as a fix, and only a sibling record counts as a sweep', () => {
+  const records = [{ type: 'dropped', card: 'S02', text: 'x', order: 0 }];
+  const lines = one([phase('P01', records, [card('S02', 'Late Fix round 12: totals')])]);
+  assert.ok(lines.includes('Fixes: 1 fix Cards (S02), 0 sibling sweeps, 0 senior retries'), lines.join('\n'));
 });

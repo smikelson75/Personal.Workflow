@@ -23,6 +23,182 @@
       "approvedBy": "developer"
     },
     {
+      "file": "core/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  const open = [];",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "the placeholder's `depth` is `undefined`, so it is never popped and never read.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "ArrowFunction",
+      "source": "export function traceReport({ ids, files, known, isForeign = () => false }) {",
+      "diff": "() => undefined",
+      "occurrences": [
+        1
+      ],
+      "reason": "the default's result is only negated.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (a.slug === b.slug) return 0;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "only the comparator result for equal slugs changes; those entries yield the same owner and part, and distinct slugs still sort the same.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  return { results, complete: planned !== null && planned === results.filter((result) => result.top).length };",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "the mutated part is `planned !== null`; `null === <number>` is already false.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  for (let index = at + 2; index < lines.length && lines[index] !== `${indent}  ...`; index += 1) {",
+      "diff": "index <= lines.length",
+      "occurrences": [
+        1
+      ],
+      "reason": "the extra pass runs the pattern on `undefined` (the text \"undefined\"), which does not match.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  return a.slug < b.slug ? -1 : 1;",
+      "diff": "a.slug <= b.slug",
+      "occurrences": [
+        1
+      ],
+      "reason": "equal slugs have already returned on line 175.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "MethodExpression",
+      "source": "    let next = span.length > 1 && span.startsWith(\"'\") && !span.includes('\"') ? `\"${span.slice(1, -1)}\"` : span;",
+      "diff": "span.endsWith(\"'\")",
+      "occurrences": [
+        1
+      ],
+      "reason": "the only spans longer than 1 with no `\"` are `'...'` pairs, which start and end with `'`.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "Regex",
+      "source": "    if (STATE_STEPS.has(step.trim().split(/\\s+/)[0])) state.push(step);",
+      "diff": "/\\s/",
+      "occurrences": [
+        1
+      ],
+      "reason": "element 0 of the split of a trimmed step is the same with `\\s` and `\\s+`.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "Regex",
+      "source": "const RESULT_LINE = /^(\\s*)(not ok|ok)\\b(?:[ \\t]+\\d+(?!\\w))?(?:[ \\t]+-(?=[ \\t]))?[ \\t]*(.*)$/s;",
+      "diff": "/^(\\s*)(not ok|ok)\\b(?:[ \\t]+\\d+(?!\\w))?(?:[ \\t]+-(?=[ \\t]))?[ \\t]*(.*)/s",
+      "occurrences": [
+        1
+      ],
+      "reason": "with the `s` flag, the greedy final `(.*)` always reaches the end, so `$` changes nothing.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "    let next = span.length > 1 && span.startsWith(\"'\") && !span.includes('\"') ? `\"${span.slice(1, -1)}\"` : span;",
+      "diff": "\"\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "for those same spans, `startsWith(\"\")` and `startsWith(\"'\")` are both true.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  if (run === undefined) return 'none';",
+      "diff": "\"\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the outcome is only compared with `failed`, `passed` and `silent`.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  return run.whole && run.status === 0 ? 'silent' : 'none';",
+      "diff": "\"\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the outcome is only compared with `failed`, `passed` and `silent`, as on line 384.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/landing-checks-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "        if (record.headAt !== best.headAt) return record.headAt < best.headAt ? record : best;",
+      "diff": "record.headAt <= best.headAt",
+      "occurrences": [
+        1
+      ],
+      "reason": "line 41 compares only when record.headAt !== best.headAt, and every step has an integer headAt >= 0, so < and <= agree",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/late-fix-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "      (commit.trailers ?? []).includes(`${card.phase} ${card.id}`) ||",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "a Card read from a phase file can never spell \"Stryker was here\".",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/late-fix-core.mjs",
+      "mutator": "BlockStatement",
+      "source": "  } catch {",
+      "diff": "{}",
+      "occurrences": [
+        1
+      ],
+      "reason": "`data` stays `undefined`, and the next check returns the same detail.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/late-fix-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "export function roundsUsed(phaseText, mergedText = '') {",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the default text has no `## ` line, so it yields no Cards, like `''`.",
+      "approvedBy": "developer"
+    },
+    {
       "file": "core/skills/pull-work/scripts/lint-core.mjs",
       "mutator": "Regex",
       "source": "const LINT_STACK_LINE = /^- \\*\\*Lint stack:\\*\\*\\s*(\\S.*)$/s;",
@@ -67,14 +243,80 @@
       "approvedBy": "mutation-reviewer"
     },
     {
-      "file": "core/skills/pull-work/scripts/mutation-round-core.mjs",
-      "mutator": "Regex",
-      "source": "    const match = /^[-*] (.*)$/s.exec(lines[i]);",
-      "diff": "/^[-*] (.*)/s",
+      "file": "core/skills/pull-work/scripts/mutation-result-core.mjs",
+      "mutator": "ArithmeticOperator",
+      "source": "    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;",
+      "diff": "j - 1",
       "occurrences": [
         1
       ],
-      "reason": "with the s flag (.*) consumes the whole line, so $ adds nothing; no input differs",
+      "reason": "`j - 1 < length` always holds, and the adjacency check stops the loop.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-result-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "    const union = new Set([...(byKey.get(key)?.occurrences ?? []), ...waiver.occurrences]);",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "a fuzz of 200,000 sorts found no difference after the filter.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-result-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "the mutated part is the bounds check; the adjacency check alone stops the loop.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-result-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (lines === null || !Number.isInteger(line) || line < 1 || line > lines.length) return null;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "a line past the end gives an `undefined` source, which `waiverBreach` rejects, so the result is still null.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-result-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;",
+      "diff": "j + 1 <= sorted.length",
+      "occurrences": [
+        1
+      ],
+      "reason": "at the last index, `undefined === sorted[j] + 1` is false.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-round-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  const parts = claim?.text.split(/\\s+\\|\\s+/) ?? [];",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "a list of 0 or 1 elements fails the `length !== 3` check either way.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-score-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  return (changed.get(file) ?? []).some(([first, last]) => line >= first && line <= last);",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "for an integer line (the contract's type), the comparison with `'S'` and `'t'` is false.",
       "approvedBy": "developer"
     },
     {
@@ -109,6 +351,39 @@
       ],
       "reason": "with the s flag and lazy (.+?), any match starting later implies a match at position 0; all 2,396,745 strings up to length 7 gave identical captures",
       "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/phase-record-core.mjs",
+      "mutator": "OptionalChaining",
+      "source": "    return record?.version === VERSION ? record : emptyRecord();",
+      "diff": "record.version",
+      "occurrences": [
+        1
+      ],
+      "reason": "only a parsed `null` differs, and the thrown error returns the same empty record.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/phase-step-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (fixes.length === 0) return null;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "with no fixes the result is still null; the mutant only makes extra `completedSince` queries, which are read-only.",
+      "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/phase-step-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  return card.kind === 'test-fix' ? 'ignored' : 'added';",
+      "diff": "\"\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "`ignored` is never matched by name.",
+      "approvedBy": "developer"
     },
     {
       "file": "core/skills/pull-work/scripts/plan-next-core.mjs",

@@ -46,15 +46,6 @@ function outputLines(text) {
   return trimmed === '' ? [] : trimmed.split(/\r?\n/);
 }
 
-function gitStatusPaths(repoDir) {
-  const res = spawnSync('git', ['status', '--porcelain'], {
-    cwd: repoDir,
-    encoding: 'utf8',
-  });
-  assert.equal(res.status, 0, `git status failed: ${res.stderr}`);
-  return outputLines(res.stdout).map((line) => line.slice(3).trim());
-}
-
 function cardSection(phaseText, id) {
   const lines = phaseText.split(/\r?\n/);
   let current = null;
@@ -96,9 +87,13 @@ function setupFixture() {
   writeGateState(stateFile);
 
   const repo = tempRepo();
+  // Every file added after this commit holds only changed lines.
+  const emptyBase = repo.commit('empty');
   repo.write('.gitignore', 'reports/\n');
   repo.write(AGENT_INSTRUCTIONS, '# Demo\nStack: fake-stack\n');
-  repo.write('src/a.mjs', 'export function add(a, b) {\n  return a + b;\n}\n');
+  // Lines 4 to 12, so that the survivor line 9 exists.
+  const pad = Array.from({ length: 9 }, (_, i) => `export const k${i + 4} = ${i + 4};\n`).join('');
+  repo.write('src/a.mjs', `export function add(a, b) {\n  return a + b;\n}\n${pad}`);
   repo.write('test/unit/a.test.mjs', INITIAL_UNIT_TEST);
   const baseSha = repo.commit('base');
 
@@ -112,7 +107,7 @@ function setupFixture() {
       '- Next: gate P01',
       `- Tests locked: \`${baseSha}\``,
       '- Oracle: `tests/acceptance`',
-      `- Phase base: \`${baseSha}\``,
+      `- Phase base: \`${emptyBase}\``,
       `- Reconciled: \`${baseSha}\``,
       '',
       '## P01 slices',
@@ -193,126 +188,68 @@ function setupFixture() {
   };
 }
 
-test('[R128-08] mutation-round fail reverts only open round changes and starts next round', () => {
+test('[R128-08] mutation-round fail reverts only the round changes and ends the round', () => {
   const fx = setupFixture();
   try {
+    // Uncommitted before the round opens, so it is not one of the round's changes.
+    const beforeRound = `${INITIAL_UNIT_TEST}// edit from before the round\n`;
+    fx.repo.write('test/unit/a.test.mjs', beforeRound);
+
     const openRes = runRound(fx.repo.dir, ['open', 'demo', 'P01'], fx.env);
     assert.equal(openRes.status, 3, `open failed (${openRes.status}): ${openRes.stderr}`);
     assert.deepEqual(outputLines(openRes.stdout), ['Dispatch: S03']);
 
-    const round1Content = `${INITIAL_UNIT_TEST}// round 1 edit\n`;
-    fx.repo.write('test/unit/a.test.mjs', round1Content);
-
-    const check1Res = runRound(fx.repo.dir, ['check', 'demo', 'P01'], fx.env);
-    assert.equal(check1Res.status, 3, `check 1 failed (${check1Res.status}): ${check1Res.stderr}`);
-    assert.deepEqual(outputLines(check1Res.stdout), ['Dispatch: S04']);
-
-    fx.repo.write('test/unit/a.test.mjs', `${INITIAL_UNIT_TEST}// round 2 edit\n`);
-    fx.repo.write('test/unit/b.test.mjs', "// round 2 new file\n");
+    fx.repo.write('test/unit/a.test.mjs', `${INITIAL_UNIT_TEST}// round edit\n`);
+    fx.repo.write('test/unit/b.test.mjs', '// round new file\n');
 
     const failRes = runRound(
       fx.repo.dir,
       ['fail', 'demo', 'P01', '--reason', 'Done when failed'],
       fx.env,
     );
-    assert.equal(failRes.status, 3, `fail failed (${failRes.status}): ${failRes.stderr}`);
-    assert.deepEqual(outputLines(failRes.stdout), ['Dispatch: S05']);
+    assert.equal(failRes.status, 0, `fail failed (${failRes.status}): ${failRes.stderr}`);
+    const out = outputLines(failRes.stdout);
+    assert.deepEqual(out.slice(0, -1), [
+      'Mutation round over: Done when failed',
+      'Mutation: fake-mut - 1 files, 1 killed, 1 unproven survivors, score 50.0% on changed lines',
+      'Mutation log: reports/m.log',
+      'Mutation fix round: closed 0 of 1 survivors, 0 equivalents',
+    ]);
+    assert.ok(out.at(-1).startsWith('Commit: '), failRes.stdout);
 
-    assert.equal(
-      readFileSync(join(fx.repo.dir, 'test/unit/a.test.mjs'), 'utf8'),
-      round1Content,
-    );
+    assert.equal(readFileSync(join(fx.repo.dir, 'test/unit/a.test.mjs'), 'utf8'), beforeRound);
     assert.equal(existsSync(join(fx.repo.dir, 'test/unit/b.test.mjs')), false);
 
     const phaseText = readFileSync(join(fx.repo.dir, '.workflow/plans/demo/phase-01.md'), 'utf8');
-    const s04Lines = cardSection(phaseText, 'S04');
-    assert.ok(s04Lines !== null, 'S04 section must exist');
+    const s03Lines = cardSection(phaseText, 'S03');
+    assert.ok(s03Lines !== null, 'S03 section must exist');
     assert.ok(
-      s04Lines.includes('- **Outcome:** round 2 failed - Done when failed'),
-      `S04 missing failed outcome: ${s04Lines.join('\n')}`,
+      s03Lines.includes('- **Outcome:** round over - Done when failed'),
+      `S03 missing failed outcome: ${s03Lines.join('\n')}`,
     );
+    assert.equal(cardSection(phaseText, 'S04'), null, 'no second fix Card may exist');
   } finally {
     fx.cleanup();
   }
 });
 
-test('[R128-09] mutation-round fail on round 3 exhausts, reverts all round edits, and blocks S05', () => {
-  const fx = setupFixture();
-  try {
-    const openRes = runRound(fx.repo.dir, ['open', 'demo', 'P01'], fx.env);
-    assert.equal(openRes.status, 3, `open failed (${openRes.status}): ${openRes.stderr}`);
-    assert.deepEqual(outputLines(openRes.stdout), ['Dispatch: S03']);
-
-    fx.repo.write('test/unit/a.test.mjs', `${INITIAL_UNIT_TEST}// round 1 edit\n`);
-    const check1Res = runRound(fx.repo.dir, ['check', 'demo', 'P01'], fx.env);
-    assert.equal(check1Res.status, 3, `check 1 failed (${check1Res.status}): ${check1Res.stderr}`);
-    assert.deepEqual(outputLines(check1Res.stdout), ['Dispatch: S04']);
-
-    fx.repo.write('test/unit/a.test.mjs', `${INITIAL_UNIT_TEST}// round 2 edit\n`);
-    const check2Res = runRound(fx.repo.dir, ['check', 'demo', 'P01'], fx.env);
-    assert.equal(check2Res.status, 3, `check 2 failed (${check2Res.status}): ${check2Res.stderr}`);
-    assert.deepEqual(outputLines(check2Res.stdout), ['Dispatch: S05']);
-
-    const failRes = runRound(
-      fx.repo.dir,
-      ['fail', 'demo', 'P01', '--reason', 'agent stopped'],
-      fx.env,
-    );
-    assert.equal(failRes.status, 5, `fail on round 3 failed (${failRes.status}): ${failRes.stderr}`);
-    assert.deepEqual(outputLines(failRes.stdout), [
-      'Mutation fixes exhausted: 3 rounds',
-      `Survivors: \`${SURVIVOR_ID}\``,
-      'Critique: none',
-      'Continue: run /work-planner demo in a fresh Conversation.',
-    ]);
-
-    const phaseText = readFileSync(join(fx.repo.dir, '.workflow/plans/demo/phase-01.md'), 'utf8');
-    assert.equal(cardSection(phaseText, 'S06'), null, 'S06 must not exist');
-    const s05Lines = cardSection(phaseText, 'S05');
-    assert.ok(s05Lines !== null, 'S05 section must exist');
-    const diagnosisLine = s05Lines.find((line) => line.startsWith('- **Diagnosis:**'));
-    assert.ok(diagnosisLine, 'S05 must have a - **Diagnosis:** line');
-    assert.ok(diagnosisLine.includes(SURVIVOR_ID), `Diagnosis missing survivor: ${diagnosisLine}`);
-    assert.ok(diagnosisLine.includes('rounds: 3'), `Diagnosis missing rounds: 3: ${diagnosisLine}`);
-
-    const planText = readFileSync(join(fx.repo.dir, '.workflow/plans/demo/plan.md'), 'utf8');
-    assert.ok(
-      planText.split(/\r?\n/).some((line) => /^\|\s*S05\s*\|.*\|\s*blocked\s*\|\s*$/.test(line)),
-      'S05 slice row must be blocked',
-    );
-    assert.ok(
-      planText.split(/\r?\n/).includes('- Next: blocked S05'),
-      'plan.md must hold - Next: blocked S05',
-    );
-
-    assert.equal(
-      readFileSync(join(fx.repo.dir, 'test/unit/a.test.mjs'), 'utf8'),
-      INITIAL_UNIT_TEST,
-    );
-    assert.deepEqual(gitStatusPaths(fx.repo.dir).sort(), [
-      '.workflow/plans/demo/phase-01.md',
-      '.workflow/plans/demo/plan.md',
-    ]);
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[Q-bounded-mutation-repair] mutation-round caps fix rounds at 3 and rejects further check', () => {
+test('[Q-bounded-mutation-repair] mutation-round runs one fix round and rejects a further check', () => {
   const fx = setupFixture();
   try {
     const openRes = runRound(fx.repo.dir, ['open', 'demo', 'P01'], fx.env);
     assert.equal(openRes.status, 3, `open failed (${openRes.status}): ${openRes.stderr}`);
 
-    let checkRes;
-    let checkCount = 0;
-    do {
-      checkRes = runRound(fx.repo.dir, ['check', 'demo', 'P01'], fx.env);
-      checkCount += 1;
-    } while (checkRes.status === 3 && checkCount < 5);
+    const checkRes = runRound(fx.repo.dir, ['check', 'demo', 'P01'], fx.env);
+    assert.equal(checkRes.status, 0, `check failed (${checkRes.status}): ${checkRes.stderr}`);
+    assert.equal(outputLines(checkRes.stdout)[0], 'Mutation round over: no test change and no claim');
 
-    assert.equal(checkCount, 3, `expected 3 check runs, got ${checkCount}`);
-    assert.equal(checkRes.status, 5, `third check should exit 5: ${checkRes.stderr}`);
+    const extraRes = runRound(fx.repo.dir, ['check', 'demo', 'P01'], fx.env);
+    assert.equal(extraRes.status, 2);
+    assert.deepEqual(outputLines(extraRes.stderr), ['no open mutation fix round']);
+
+    const again = runRound(fx.repo.dir, ['open', 'demo', 'P01'], fx.env);
+    assert.equal(again.status, 0, `second open failed: ${again.stdout}${again.stderr}`);
+    assert.deepEqual(outputLines(again.stdout).filter((line) => line.startsWith('Dispatch:')), []);
 
     const phaseText = readFileSync(join(fx.repo.dir, '.workflow/plans/demo/phase-01.md'), 'utf8');
     const fixCardIds = phaseText
@@ -320,11 +257,7 @@ test('[Q-bounded-mutation-repair] mutation-round caps fix rounds at 3 and reject
       .map((line) => /^## (S\d+) - Kill P01 mutation survivors, round \d+$/.exec(line))
       .filter((match) => match !== null)
       .map((match) => match[1]);
-    assert.deepEqual(fixCardIds, ['S03', 'S04', 'S05']);
-
-    const extraRes = runRound(fx.repo.dir, ['check', 'demo', 'P01'], fx.env);
-    assert.equal(extraRes.status, 2);
-    assert.deepEqual(outputLines(extraRes.stderr), ['no open mutation fix round']);
+    assert.deepEqual(fixCardIds, ['S03']);
   } finally {
     fx.cleanup();
   }

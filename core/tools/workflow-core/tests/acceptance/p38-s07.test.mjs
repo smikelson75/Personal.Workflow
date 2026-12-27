@@ -38,13 +38,13 @@ test('[R170-44] work-planner Commits has a Suite line check bullet with the chec
   ], 'Suite line check bullet');
 });
 
-test('[R170-45] Phase Review step 2 and Gate step 1 each hold Sibling deferral off:', () => {
+test('[R170-45] Phase Review step 2 and Gate step 2 each hold Sibling deferral off:', () => {
   const review = section(PLANNER, '### Phase Review').find((l) => l.startsWith('2. '));
   assert.ok(review, 'Phase Review has step 2');
   assert.ok(review.includes('Sibling deferral off:'), 'Phase Review step 2 lacks Sibling deferral off:');
-  const gate = section(PULL, '## Gate').find((l) => l.startsWith('1. '));
-  assert.ok(gate, 'Gate has step 1');
-  assert.ok(gate.includes('Sibling deferral off:'), 'Gate step 1 lacks Sibling deferral off:');
+  const gate = section(PULL, '## Gate').find((l) => l.startsWith('2. '));
+  assert.ok(gate, 'Gate has step 2');
+  assert.ok(gate.includes('Sibling deferral off:'), 'Gate step 2 lacks Sibling deferral off:');
 });
 
 test('[R170-46] the PHASE-FORMAT Skeleton passes suite-line.mjs check and Phase Header holds the deferral line', () => {

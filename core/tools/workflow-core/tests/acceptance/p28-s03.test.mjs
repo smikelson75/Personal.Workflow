@@ -76,13 +76,17 @@ function cardSection(phaseText, id) {
 
 function setupFixture() {
   const repo = tempRepo();
+  // Every file added after this commit holds only changed lines.
+  const emptyBase = repo.commit('empty');
   const extDir = mkdtempSync(join(tmpdir(), 'wfcore-gate-'));
   const cfgPath = join(extDir, 'gate.json');
   const countPath = join(extDir, 'count.log');
 
   repo.write('.gitignore', 'reports/\n');
   repo.write(AGENT_INSTRUCTIONS, '# Demo\nStack: fake-stack\n');
-  repo.write('src/a.mjs', 'export function add(a, b) {\n  return a + b;\n}\n');
+  // Lines 4 to 12, so that the survivor lines 3 and 9 exist.
+  const pad = Array.from({ length: 9 }, (_, i) => `export const k${i + 4} = ${i + 4};\n`).join('');
+  repo.write('src/a.mjs', `export function add(a, b) {\n  return a + b;\n}\n${pad}`);
   repo.write(
     'test/unit/a.test.mjs',
     'import assert from "node:assert/strict";\nimport { test } from "node:test";\nimport { add } from "../../src/a.mjs";\ntest("add", () => { assert.equal(add(1, 2), 3); });\n',
@@ -103,7 +107,7 @@ function setupFixture() {
       '- Next: gate P01',
       `- Tests locked: \`${baseSha}\``,
       '- Oracle: `tests/acceptance`',
-      `- Phase base: \`${baseSha}\``,
+      `- Phase base: \`${emptyBase}\``,
       `- Reconciled: \`${baseSha}\``,
       '',
       '## P01 slices',
@@ -199,15 +203,6 @@ function cardLine(repoDir, id, prefix) {
   return sec.find((line) => line.startsWith(prefix));
 }
 
-function openTwoRounds(fx) {
-  const open = runRound(fx.repo.dir, ['open', 'demo', 'P01'], fx.env());
-  assert.equal(open.status, 3, `open failed: ${open.stderr}`);
-  assert.deepEqual(outLines(open.stdout), ['Dispatch: S03']);
-  const fail = runRound(fx.repo.dir, ['fail', 'demo', 'P01', '--reason', 'stopped'], fx.env());
-  assert.equal(fail.status, 3, `fail failed: ${fail.stderr}`);
-  assert.deepEqual(outLines(fail.stdout), ['Dispatch: S04']);
-}
-
 test('[R150-05] mutation-round open writes a Done when scoped to the gate result unit suites', () => {
   const fx = setupFixture();
   fx.setGate(2, exit2Payload());
@@ -222,33 +217,20 @@ test('[R150-05] mutation-round open writes a Done when scoped to the gate result
   }
 });
 
-test('[R150-06] mutation-round fail opens round 2 with the same scoped Done when', () => {
-  const fx = setupFixture();
-  fx.setGate(2, exit2Payload());
-  try {
-    openTwoRounds(fx);
-    assert.equal(cardLine(fx.repo.dir, 'S03', '- **Done when:**'), SCOPED_DONE);
-    assert.equal(cardLine(fx.repo.dir, 'S04', '- **Done when:**'), SCOPED_DONE);
-  } finally {
-    fx.cleanup();
-  }
-});
-
 test('[R153-01] mutation fix Cards forbid running the mutation tool and name the config and Oracle', () => {
   const fx = setupFixture();
   fx.setGate(2, exit2Payload());
   try {
-    openTwoRounds(fx);
-    for (const id of ['S03', 'S04']) {
-      const line = cardLine(fx.repo.dir, id, '- **Do not:**');
-      assert.ok(line, `${id} must have a Do not line`);
-      assert.ok(
-        line.includes('run the mutation gate or any mutation tool; /pull-work reruns it'),
-        `${id} Do not lacks the mutation rule: ${line}`,
-      );
-      assert.ok(line.includes('mutation.workflow.json'), `${id}: ${line}`);
-      assert.ok(line.includes('tests/acceptance'), `${id}: ${line}`);
-    }
+    const open = runRound(fx.repo.dir, ['open', 'demo', 'P01'], fx.env());
+    assert.equal(open.status, 3, `open failed: ${open.stderr}`);
+    const line = cardLine(fx.repo.dir, 'S03', '- **Do not:**');
+    assert.ok(line, 'S03 must have a Do not line');
+    assert.ok(
+      line.includes('run the mutation gate or any mutation tool; /pull-work reruns it'),
+      `S03 Do not lacks the mutation rule: ${line}`,
+    );
+    assert.ok(line.includes('mutation.workflow.json'), line);
+    assert.ok(line.includes('tests/acceptance'), line);
   } finally {
     fx.cleanup();
   }

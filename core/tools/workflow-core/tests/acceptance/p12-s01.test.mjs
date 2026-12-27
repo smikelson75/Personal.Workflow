@@ -324,3 +324,18 @@ test('[R134-07] land.mjs sync stops with exit 3 on merge conflict leaving MERGE_
     repo.cleanup();
   }
 });
+
+test('[R135-28] land.mjs status lists a Product whose only change is a file with a non-ASCII name', () => {
+  const { repo } = setup();
+  try {
+    git(repo, 'switch', '-c', 'workflow/calc-p02');
+    repo.write('.workflow/plans/calc/é.md', 'note\n');
+    repo.commit('docs(calc): add note');
+
+    const res = repo.run(LAND, ['status']);
+    assert.equal(res.status, 0, `stdout: ${res.stdout}\nstderr: ${res.stderr}`);
+    assert.ok(lineList(res.stdout).includes('- calc: completed none; green; Next: plan P02'), res.stdout);
+  } finally {
+    repo.cleanup();
+  }
+});

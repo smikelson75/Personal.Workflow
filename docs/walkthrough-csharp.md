@@ -286,13 +286,14 @@ Start a fresh Conversation and type:
    - `main` cards establish core domain types (tokens, parser, evaluator) in `CalcRepl.Core`; `junior` cards implement individual behaviors (in parallel when files don't overlap).
    - Each completed slice is verified and committed (`feat(calc-repl): <slice name>`).
 
-2. **Phase Gate & Review (automatic):**
-   - Runs the phase Gate:
-     1. **Suite & Style:** `dotnet build -c Release && dotnet format --verify-no-changes && dotnet test -c Release` (it names no test path, so `/work-planner` marks it `deferral: off - no test path or glob` and every pass runs the whole line)
-     2. **Traceability:** verifies every owned scenario ID has a passing tagged test
-     3. **Lock check:** `git diff --exit-code <Tests locked> -- tests/CalcRepl.AcceptanceTests`
-     4. **Mutation:** runs the add-on named in `mutation.workflow.json` (skipped until `/stryker-dotnet` has written it)
-   - Runs three `code-review` agents in one parallel batch, one per Review Lens, on the Phase's code and completes the phase.
+2. **Review & Phase Gate (automatic):**
+   - Runs three `code-review` agents in one parallel batch, one per Review Lens, on the Phase's code, and fixes what they confirm.
+   - Then runs the phase Gate, in this order:
+     1. **Mutation:** runs the add-on named in `mutation.workflow.json`, with at most one fix round (skipped until `/stryker-dotnet` has written it)
+     2. **Suite & Style, once:** `dotnet build -c Release && dotnet format --verify-no-changes && dotnet test -c Release` (it names no test path, so `/work-planner` marks it `deferral: off - no test path or glob`). A test that breaks here is repaired in the same run as a `Late Fix`
+     3. **Traceability:** verifies every owned scenario ID has a passing tagged test
+     4. **Lock check:** `git diff --exit-code <Tests locked> -- tests/CalcRepl.AcceptanceTests`
+   - Completes the phase.
 
 It stops with a Phase completion brief.
 

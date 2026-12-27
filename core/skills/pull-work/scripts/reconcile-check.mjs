@@ -20,7 +20,7 @@ const planPathOf = (slug) => `.workflow/plans/${slug}/plan.md`;
 
 // Spec text at a git ref, or null when the spec is absent at that ref.
 function gitShow(ref, path) {
-  const res = spawnSync('git', ['show', `${ref}:${path}`], { encoding: 'utf8' });
+  const res = spawnSync('git', ['show', `${ref}:${path}`], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   return res.status === 0 ? res.stdout : null;
 }
 

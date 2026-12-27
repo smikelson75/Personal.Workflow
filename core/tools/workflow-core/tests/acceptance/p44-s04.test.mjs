@@ -43,6 +43,8 @@ const SURVIVORS = [
 
 function setupFixture({ lintConfig = true } = {}) {
   const repo = tempRepo();
+  // Every file added after this commit holds only changed lines.
+  const emptyBase = repo.commit('empty');
   const extDir = mkdtempSync(join(tmpdir(), 'wfcore-p44-s04-'));
   const gateFile = join(extDir, 'gate.json');
   const lintFile = join(extDir, 'lint.json');
@@ -91,7 +93,7 @@ function setupFixture({ lintConfig = true } = {}) {
       '- Next: gate P01',
       `- Tests locked: \`${baseSha}\``,
       '- Oracle: `tests/acceptance`',
-      `- Phase base: \`${baseSha}\``,
+      `- Phase base: \`${emptyBase}\``,
       `- Reconciled: \`${baseSha}\``,
       '',
       '## P01 slices',
@@ -191,12 +193,10 @@ test('[R193-21] open with an unusable lint setup stops with the Lint stopped lin
   }
 });
 
-test('[R193-22] fail with a lint setup that became unusable reverts the round and stops', () => {
+test('[R193-22] fail with a lint setup that became unusable still reverts the round and ends it', () => {
   const fx = setupFixture();
   try {
     const suiteBefore = fx.read(UNIT_SUITE);
-    const phaseBefore = fx.read(PHASE_FILE);
-    const planBefore = fx.read(PLAN_FILE);
 
     const opened = fx.run(['open', 'demo', 'P01']);
     assert.equal(opened.status, 3, `open failed: ${opened.stdout}\n${opened.stderr}`);
@@ -206,20 +206,17 @@ test('[R193-22] fail with a lint setup that became unusable reverts the round an
 
     const res = fx.run(['fail', 'demo', 'P01', '--reason', 'lint miss']);
 
-    assert.equal(res.status, 1, `stdout: ${res.stdout}\nstderr: ${res.stderr}`);
-    assert.deepEqual(outLines(res.stdout), STOP_LINES);
+    assert.equal(res.status, 0, `stdout: ${res.stdout}\nstderr: ${res.stderr}`);
+    assert.equal(outLines(res.stdout)[0], 'Mutation round over: lint miss');
     assert.deepEqual(outLines(res.stdout).filter((line) => line.startsWith('Dispatch:')), []);
     assert.equal(fx.read(UNIT_SUITE), suiteBefore);
-    assert.equal(fx.read(PHASE_FILE), phaseBefore);
-    assert.equal(fx.read(PLAN_FILE), planBefore);
-    git(fx.repo.dir, ['diff', '--exit-code', 'HEAD', '--', UNIT_SUITE, PLAN_FILE, PHASE_FILE]);
-    assert.equal(gitStatus(fx.repo.dir), '');
+    git(fx.repo.dir, ['diff', '--exit-code', 'HEAD', '--', UNIT_SUITE]);
   } finally {
     fx.cleanup();
   }
 });
 
-test('[R193-23] open and fail still dispatch with a usable lint setup and with no Lint Config', () => {
+test('[R193-23] open dispatches and fail ends the round with a usable lint setup and with no Lint Config', () => {
   for (const lintConfig of [true, false]) {
     const label = lintConfig ? 'usable lint setup' : 'no lint.workflow.json';
     const fx = setupFixture({ lintConfig });
@@ -229,8 +226,8 @@ test('[R193-23] open and fail still dispatch with a usable lint setup and with n
       assert.deepEqual(outLines(opened.stdout), ['Dispatch: S02'], label);
 
       const failed = fx.run(['fail', 'demo', 'P01', '--reason', 'lint miss']);
-      assert.equal(failed.status, 3, `${label}: ${failed.stdout}\n${failed.stderr}`);
-      assert.deepEqual(outLines(failed.stdout), ['Dispatch: S03'], label);
+      assert.equal(failed.status, 0, `${label}: ${failed.stdout}\n${failed.stderr}`);
+      assert.equal(outLines(failed.stdout)[0], 'Mutation round over: lint miss', label);
     } finally {
       fx.cleanup();
     }

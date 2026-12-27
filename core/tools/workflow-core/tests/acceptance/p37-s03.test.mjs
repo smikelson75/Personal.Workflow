@@ -1,163 +1,59 @@
-// Acceptance tests for P37 S03: later passes of a Phase skip the sibling suites.
+// Acceptance tests for P37 S03: every run is the full suite, and each sibling Product's paths run as a part of their own.
 import assert from 'node:assert/strict';
-import { rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { gateRepo, id, phaseText, planText } from '../../support/gate-repo.mjs';
+import { gateRepo, id, planText } from '../../support/gate-repo.mjs';
 
 const CALC = 'tests/calc/sum.test.mjs';
 const UNIT = 'tests/unit/parser.test.mjs';
 const LEDGER = 'tests/ledger/total.test.mjs';
-const ALL = [CALC, LEDGER, UNIT];
-const REDUCED = [CALC, UNIT];
 
-const fix = (gate, name = 'fix.txt', subject = 'fix(calc): quote parser path') => {
-  gate.write(name, `${name}\n`);
-  gate.commit(subject);
-};
+const CALC_TITLE = `[${id('R3', '01')}] sum adds`;
+const UNIT_TITLE = 'parser reads a row';
+const LEDGER_TITLE = `[${id('R2', '01')}] ledger total`;
 
-// Runs the first pass and checks that it was full, so a script that always prints one mode cannot pass.
-const firstPass = (gate, expected = ALL, status = 0) => {
-  const res = gate.run('run', 'calc', 'P04');
-  assert.equal(res.lines[0], 'Gate suites: full');
-  assert.equal(res.status, status);
-  assert.deepEqual(gate.ran(), expected);
-  return res;
-};
+// The titles with a result line in each `.tap` file of the results folder, by file name.
+function partTitles(gate) {
+  const folder = gate.results();
+  const names = readdirSync(folder).filter((name) => name.endsWith('.tap')).sort();
+  return Object.fromEntries(
+    names.map((name) => {
+      const text = readFileSync(join(folder, name), 'utf8').replaceAll('\\', '');
+      return [name, [...text.matchAll(/^\s*(?:not )?ok \d+ - (.*?)\r?$/gm)].map((match) => match[1]).sort()];
+    }),
+  );
+}
 
-test('[R170-05] a later pass after a passed full pass defers the ledger suite', () => {
-  const gate = gateRepo();
-  try {
-    firstPass(gate);
-    fix(gate);
+// Two runs with a fix commit between them: each is a full run that runs every file once, split into `parts`.
+function twoFullRuns(gate, files, parts) {
+  const wanted = Object.fromEntries(Object.entries(parts).map(([name, titles]) => [name, [...titles].sort()]));
+  for (const pass of ['first', 'second']) {
     const res = gate.run('run', 'calc', 'P04');
-    assert.equal(res.lines[0], 'Gate suites: deferred ledger');
-    assert.equal(res.status, 0);
-    assert.deepEqual(gate.ran(), REDUCED);
-  } finally {
-    gate.cleanup();
+    assert.equal(res.lines[0], 'Gate suites: full', `${pass}: ${res.stdout}`);
+    assert.equal(res.status, 0, `${pass}: ${res.stdout}`);
+    assert.deepEqual(gate.ran(), files, pass);
+    assert.deepEqual(partTitles(gate), wanted, pass);
+    gate.write('fix.txt', `${pass}\n`);
+    gate.commit('fix(calc): quote parser path');
   }
-});
+}
 
-test('[R170-06] a failed full pass still lets the next pass defer the ledger suite', () => {
-  const gate = gateRepo();
-  try {
-    gate.tests(CALC, [{ title: `[${id('R3', '01')}] sum adds`, fail: true }]);
-    gate.commit('docs(calc): break sum');
-    firstPass(gate, ALL, 1);
-    fix(gate);
-    const res = gate.run('run', 'calc', 'P04');
-    assert.equal(res.lines[0], 'Gate suites: deferred ledger');
-    assert.deepEqual(gate.ran(), REDUCED);
-  } finally {
-    gate.cleanup();
-  }
-});
-
-test('[R170-07] two sibling Plans are both deferred, in ascending order', () => {
+test('[R170-07] two sibling Plans each run as a part of their own on every run', () => {
   const suite = 'node --test "tests/calc/*.test.mjs" "tests/unit/*.test.mjs" "tests/ledger/*.test.mjs" "tests/audit/*.test.mjs"';
   const gate = gateRepo({ products: { ledger: 'tests/ledger', audit: 'tests/audit' }, suite });
   try {
-    firstPass(gate, ['tests/audit/total.test.mjs', CALC, LEDGER, UNIT]);
-    fix(gate);
-    const res = gate.run('run', 'calc', 'P04');
-    assert.equal(res.lines[0], 'Gate suites: deferred audit, ledger');
-    assert.deepEqual(gate.ran(), REDUCED);
+    twoFullRuns(gate, ['tests/audit/total.test.mjs', CALC, LEDGER, UNIT], {
+      'audit-1.tap': [`[${id('R2', '01')}] audit total`],
+      'ledger-1.tap': [LEDGER_TITLE],
+      'own-1.tap': [CALC_TITLE, UNIT_TITLE],
+    });
   } finally {
     gate.cleanup();
   }
 });
 
-test('[R170-08] a main merge makes the next pass full and the one after it reduced', () => {
-  const gate = gateRepo();
-  try {
-    firstPass(gate);
-    gate.mergeMain();
-    const merged = gate.run('run', 'calc', 'P04');
-    assert.equal(merged.lines[0], 'Gate suites: full');
-    assert.deepEqual(gate.ran(), ALL);
-    const after = gate.run('run', 'calc', 'P04');
-    assert.equal(after.lines[0], 'Gate suites: deferred ledger');
-    assert.deepEqual(gate.ran(), REDUCED);
-  } finally {
-    gate.cleanup();
-  }
-});
-
-test('[R170-09] --full runs every file after a full pass', () => {
-  const gate = gateRepo();
-  try {
-    firstPass(gate);
-    const reduced = gate.run('run', 'calc', 'P04');
-    assert.equal(reduced.lines[0], 'Gate suites: deferred ledger');
-    assert.deepEqual(gate.ran(), REDUCED);
-    const forced = gate.run('run', 'calc', 'P04', '--full');
-    assert.equal(forced.lines[0], 'Gate suites: full');
-    assert.equal(forced.status, 0);
-    assert.deepEqual(gate.ran(), ALL);
-  } finally {
-    gate.cleanup();
-  }
-});
-
-test('[R170-10] missing or unreadable state makes the pass full', () => {
-  const gate = gateRepo();
-  try {
-    firstPass(gate);
-    const state = join(gate.results(), 'state.json');
-    rmSync(state);
-    const deleted = gate.run('run', 'calc', 'P04');
-    assert.equal(deleted.lines[0], 'Gate suites: full');
-    assert.deepEqual(gate.ran(), ALL);
-    const reduced = gate.run('run', 'calc', 'P04');
-    assert.equal(reduced.lines[0], 'Gate suites: deferred ledger');
-    assert.deepEqual(gate.ran(), REDUCED);
-    writeFileSync(state, '{');
-    const broken = gate.run('run', 'calc', 'P04');
-    assert.equal(broken.lines[0], 'Gate suites: full');
-    assert.deepEqual(gate.ran(), ALL);
-  } finally {
-    gate.cleanup();
-  }
-});
-
-test('[R170-11] a full pass of P04 does not make a P05 pass reduced', () => {
-  const gate = gateRepo();
-  try {
-    firstPass(gate);
-    gate.write(
-      '.workflow/plans/calc/plan.md',
-      planText({ oracle: 'tests/calc', phases: [['P04', 'completed'], ['P05', 'gating']], next: 'gate P05' }),
-    );
-    gate.write('.workflow/plans/calc/phase-05.md', phaseText({ phase: 'P05' }));
-    gate.commit('docs(calc): start P05');
-    const other = gate.run('run', 'calc', 'P05');
-    assert.equal(other.lines[0], 'Gate suites: full');
-    assert.deepEqual(gate.ran(), ALL);
-    const same = gate.run('run', 'calc', 'P04');
-    assert.equal(same.lines[0], 'Gate suites: deferred ledger');
-    assert.deepEqual(gate.ran(), REDUCED);
-  } finally {
-    gate.cleanup();
-  }
-});
-
-test('[R170-12] a full pass at a commit that a reset removed makes the pass full', () => {
-  const gate = gateRepo();
-  try {
-    fix(gate, 'first.txt', 'fix(calc): first');
-    firstPass(gate);
-    gate.git('reset', '--hard', 'HEAD~1');
-    fix(gate, 'second.txt', 'fix(calc): second');
-    const res = gate.run('run', 'calc', 'P04');
-    assert.equal(res.lines[0], 'Gate suites: full');
-    assert.deepEqual(gate.ran(), ALL);
-  } finally {
-    gate.cleanup();
-  }
-});
-
-test('[R170-13] a path no Plan names and a path both Plans name are never deferred', () => {
+test('[R170-13] a path no Plan names and a path both Plans name run in the active part', () => {
   const suite =
     'node --test "tests/calc/*.test.mjs" "tests/unit/*.test.mjs" "tests/ledger/*.test.mjs" "tests/shared/*.test.mjs" "tests/both/*.test.mjs"';
   const gate = gateRepo({ suite });
@@ -167,26 +63,22 @@ test('[R170-13] a path no Plan names and a path both Plans name are never deferr
     gate.tests('tests/shared/a.test.mjs', [{ title: 'shared a' }]);
     gate.tests('tests/both/b.test.mjs', [{ title: 'both b' }]);
     gate.commit('docs(calc): add shared and both');
-    const shared = 'tests/shared/a.test.mjs';
-    const both = 'tests/both/b.test.mjs';
-    firstPass(gate, [both, CALC, LEDGER, shared, UNIT]);
-    fix(gate);
-    const res = gate.run('run', 'calc', 'P04');
-    assert.equal(res.lines[0], 'Gate suites: deferred ledger');
-    assert.deepEqual(gate.ran(), [both, CALC, shared, UNIT]);
+    twoFullRuns(gate, ['tests/both/b.test.mjs', CALC, LEDGER, 'tests/shared/a.test.mjs', UNIT], {
+      'ledger-1.tap': [LEDGER_TITLE],
+      'own-1.tap': [CALC_TITLE, UNIT_TITLE, 'shared a', 'both b'],
+    });
   } finally {
     gate.cleanup();
   }
 });
 
-test('[R170-14] a recursive glob runs every file except the ledger ones in the second pass', () => {
+test('[R170-14] a recursive glob is split and runs every file once on every run', () => {
   const gate = gateRepo({ suite: 'node --test "tests/**/*.test.mjs"' });
   try {
-    firstPass(gate);
-    fix(gate);
-    const res = gate.run('run', 'calc', 'P04');
-    assert.equal(res.lines[0], 'Gate suites: deferred ledger');
-    assert.deepEqual(gate.ran(), REDUCED);
+    twoFullRuns(gate, [CALC, LEDGER, UNIT], {
+      'ledger-1.tap': [LEDGER_TITLE],
+      'own-1.tap': [CALC_TITLE, UNIT_TITLE],
+    });
   } finally {
     gate.cleanup();
   }

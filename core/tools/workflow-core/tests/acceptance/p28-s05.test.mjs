@@ -24,18 +24,16 @@ test('[R150-07] review fix Card line runs done-when.mjs own, not the full suite'
   assert.ok(!line.includes('the full suite carrying'));
 });
 
-test('[Q-one-full-suite] Gate runs the full suite exactly once per Gate pass', () => {
+test('[Q-one-full-suite] Gate runs the full suite once per Phase', () => {
   const matches = section('Gate').filter((l) => l.startsWith('- Full suite once:'));
   assert.equal(matches.length, 1);
-  assert.ok(matches[0].includes('exactly once per Gate pass'));
+  assert.match(matches[0].replace(/`/g, ''), /(one run|once) per phase/i);
+  assert.ok(!matches[0].includes('per Gate pass'));
   assert.ok(matches[0].includes('Done when'));
 });
 
-test('[R151-05] Gate prints Fix commit lines, Triage names them, Commits has triage row', () => {
-  const gate = lineStarting(section('Gate'), '- Fix commits:');
-  assert.ok(gate, 'Gate has a Fix commits line');
-  assert.ok(gate.includes('node .github/skills/pull-work/scripts/fix-commits.mjs <slug> <PNN>'));
-  assert.ok(gate.includes('Fix commit:'));
+test('[R151-05] No line runs fix-commits.mjs, Triage names Fix commit lines, Commits has triage row', () => {
+  assert.ok(!lines(SKILL).some((l) => l.includes('fix-commits.mjs')), 'a line still names fix-commits.mjs');
   assert.ok(section('Triage').some((l) => l.includes('Fix commit:')), 'Triage mentions Fix commit:');
   const row = section('Commits').find((l) => l.startsWith('|')
     && l.split('|').some((c) => c.trim() === '`docs(<slug>): triage PNN`'));

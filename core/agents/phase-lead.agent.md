@@ -50,6 +50,17 @@ On a `senior` stop it receives the inputs listed in `## Senior stop`.
 - `stop`: one trigger, only `spec-gap`, `weakened-assertion`, or `adr-candidate`.
 - Never add an `Oracle` path or a `.workflow/` path in `Files add:`, never return a `build` Card, and never return two outcomes.
 
+## Rejected claims
+
+- Input: each rejected claim with its input, code behavior, and mutant behavior, the survivor's source path and line, the spec path, and `.workflow/language.md`.
+- Return exactly one result per claim: `fixed`, `needs-test`, `dropped`, or `open`.
+- `fixed`: a repair the claim's assertion can make, with a `Fix card:` line and a `Regression:` line as in a Review round.
+- `needs-test`: the spec requires the result, and a test that pins it is the missing piece; name the test case in the reason.
+- `dropped`: the spec does not require the result; give the reason in one line.
+- `open`: a repair needs a changed locked assertion or a hard-to-reverse decision; name the question in the reason.
+- Never stop on a rejected claim. A claim has no stop trigger, so each one gets a result and the round goes on.
+- Read `.workflow/language.md` before deciding, so each reason uses the glossary's terms.
+
 ## Output
 
 ```text
@@ -64,6 +75,7 @@ Decisions add: <fact>
 Outcome: fixture repair - <test paths> - <what changes and why>
 Outcome: stop - <trigger> - <why>
 Regression: M<n> - <scenario ID> - <test path> - <failing input>
+Claim: <id> - <fixed|needs-test|dropped|open> - <reason>
 ```
 
 Any `Stop:` line means the caller dispatches no fix Card from the round.

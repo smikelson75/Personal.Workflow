@@ -56,6 +56,8 @@ function setupFixture({ survivors, nextLine = '- Next: gate P01' }) {
   );
 
   const repo = tempRepo();
+  // Every file added after this commit holds only changed lines.
+  const emptyBase = repo.commit('empty');
   repo.write('.gitignore', 'reports/\n');
   repo.write(AGENT_INSTRUCTIONS, '# Demo\nStack: fake-stack\n');
   repo.write(
@@ -95,7 +97,7 @@ function setupFixture({ survivors, nextLine = '- Next: gate P01' }) {
       nextLine,
       `- Tests locked: \`${baseSha}\``,
       '- Oracle: `tests/acceptance`',
-      `- Phase base: \`${baseSha}\``,
+      `- Phase base: \`${emptyBase}\``,
       `- Reconciled: \`${baseSha}\``,
       '',
       '## P01 slices',
@@ -164,7 +166,7 @@ function setupFixture({ survivors, nextLine = '- Next: gate P01' }) {
   };
 }
 
-test('[R129-13] an over-cap batch with a reason holding U+2028 still asks the over-cap question', () => {
+test('[R129-13] a confirmed reason holding U+2028 is saved and printed whole', () => {
   const equivalents = [
     [survivor(2, 'ConditionalExpression', 'false'), 'calc(0) falls through to the same value'],
     [survivor(3, 'EqualityOperator', 'n >= 100'), `100 is returned${LINE_SEPARATOR}by both forms`],
@@ -181,40 +183,41 @@ test('[R129-13] an over-cap batch with a reason holding U+2028 still asks the ov
     assert.equal(checkRes.status, 4, `check failed (${checkRes.status}): ${checkRes.stderr}`);
 
     const confirmed = equivalents.flatMap(([s, reason]) => ['--confirmed', `${s.id}=${reason}`]);
-    const res = runRound(fx.repo.dir, ['verdict', 'demo', 'P01', 'approve', ...confirmed], fx.env);
+    const res = runRound(fx.repo.dir, ['verdict', 'demo', 'P01', ...confirmed], fx.env);
 
-    assert.equal(res.status, 6, `expected the over-cap question, got:\n${res.stdout}${res.stderr}`);
+    assert.equal(res.status, 0, `verdict failed:\n${res.stdout}${res.stderr}`);
     const out = outputLines(res.stdout);
-    assert.equal(out[0], 'Question: 4 confirmed equivalents exceed the cap of 3');
     assert.deepEqual(
-      out.slice(1).sort(),
+      out.filter((line) => line.startsWith('Equivalent: ')).sort(),
       equivalents.map(([s, reason]) => `Equivalent: ${s.id} - ${reason}`).sort(),
     );
-    assert.match(fx.read(PLAN), /^\|\s*S02\s*\|.*\|\s*in progress\s*\|$/m);
+    assert.ok(out.every((line) => !line.startsWith('Question:')), res.stdout);
+    const { waivers } = JSON.parse(fx.read('.workflow/mutation-waivers.json'));
+    assert.deepEqual(
+      waivers.map((waiver) => waiver.reason).sort(),
+      equivalents.map(([, reason]) => reason).sort(),
+    );
+    assert.match(fx.read(PLAN), /^\|\s*S02\s*\|.*\|\s*completed\s*\|$/m);
   } finally {
     fx.cleanup();
   }
 });
 
-test('[R128-19] exhaustion replaces a whole Next line that holds U+2028', () => {
-  const nextLine = `- Next: gate P01 (retry the run${LINE_SEPARATOR}stale trailing note)`;
+test('[R128-19] a failed round leaves a Next line that holds U+2028 as it was', () => {
+  const nextLine = `- Next: gate P01 (retry the run${LINE_SEPARATOR}trailing note)`;
   const fx = setupFixture({ survivors: [survivor(2, 'ConditionalExpression', 'false')], nextLine });
   try {
     const openRes = runRound(fx.repo.dir, ['open', 'demo', 'P01'], fx.env);
     assert.equal(openRes.status, 3, `open failed (${openRes.status}): ${openRes.stderr}`);
-    for (const round of [1, 2]) {
-      const res = runRound(fx.repo.dir, ['check', 'demo', 'P01'], fx.env);
-      assert.equal(res.status, 3, `check ${round} failed (${res.status}): ${res.stderr}`);
-    }
 
-    const last = runRound(fx.repo.dir, ['check', 'demo', 'P01'], fx.env);
-    assert.equal(last.status, 5, `last round should exhaust (${last.status}): ${last.stderr}`);
+    const res = runRound(fx.repo.dir, ['fail', 'demo', 'P01', '--reason', 'card stopped'], fx.env);
+    assert.equal(res.status, 0, `fail should end the round (${res.status}): ${res.stderr}`);
 
     const planText = fx.read(PLAN);
     const nextLines = planText.split(/\r?\n/).filter((line) => line.startsWith('- Next:'));
-    assert.deepEqual(nextLines, ['- Next: blocked S04']);
-    assert.ok(!planText.includes('stale trailing note'), `old Next text remains:\n${planText}`);
-    assert.ok(!planText.includes(LINE_SEPARATOR), 'the old line separator remains');
+    assert.deepEqual(nextLines, [nextLine]);
+    assert.match(planText, /^\|\s*S02\s*\|.*\|\s*completed\s*\|$/m);
+    assert.ok(!planText.includes('blocked'), `nothing may be blocked:\n${planText}`);
   } finally {
     fx.cleanup();
   }

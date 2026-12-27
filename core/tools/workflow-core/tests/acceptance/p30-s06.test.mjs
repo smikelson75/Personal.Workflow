@@ -84,7 +84,7 @@ function phaseText(cards) {
   ].join('\n');
 }
 
-function planText(baseSha, rows) {
+function planText(baseSha, rows, phaseBase = baseSha) {
   return [
     '# Demo plan',
     '',
@@ -93,7 +93,7 @@ function planText(baseSha, rows) {
     '- Next: gate P01',
     `- Tests locked: \`${baseSha}\``,
     '- Oracle: `tests/acceptance`',
-    `- Phase base: \`${baseSha}\``,
+    `- Phase base: \`${phaseBase}\``,
     `- Reconciled: \`${baseSha}\``,
     '',
     '## P01 slices',
@@ -161,6 +161,8 @@ test('[R128-18] mutation-round open refuses a second open while the fix Card sli
     const cfgPath = join(extDir, 'gate.json');
     const countPath = join(extDir, 'count.log');
     writeFileSync(cfgPath, JSON.stringify({ exitCode: 2, payload: PAYLOAD }));
+    // Every file added after this commit holds only changed lines.
+    const emptyBase = repo.commit('empty');
 
     const open = () => {
       const env = { ...process.env, FAKE_GATE_CFG: cfgPath, FAKE_GATE_COUNT: countPath };
@@ -184,7 +186,7 @@ test('[R128-18] mutation-round open refuses a second open while the fix Card sli
     repo.write('.github/skills/fake-mut/scripts/mutation-gate.mjs', GATE_BODY);
     const baseSha = repo.commit('base');
 
-    repo.write(PLAN_FILE, planText(baseSha, [['S01', 'First slice', 'completed']]));
+    repo.write(PLAN_FILE, planText(baseSha, [['S01', 'First slice', 'completed']], emptyBase));
     repo.write(PHASE_FILE, phaseText([['S01', 'First slice', 'src/a.mjs']]));
     repo.commit('phase setup');
 

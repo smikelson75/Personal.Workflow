@@ -19,12 +19,12 @@ test('[R14-09] Phase Format Known failures line names owner PNN and the test tit
 });
 
 test('[R14-10] pull-work traceability step names Known failures', () => {
-  const line = lineStarting(PULL_WORK, '2. traceability');
+  const line = lineStarting(PULL_WORK, '3. traceability');
   assert.ok(line.includes('Known failures'), 'traceability step must contain "Known failures"');
 });
 
 test('[R14-11] pull-work suite step runs gate-suites.mjs and names Known failures', () => {
-  const line = lineStarting(PULL_WORK, '1. full suite passes');
+  const line = lineStarting(PULL_WORK, '2. full suite');
   for (const marker of ['gate-suites.mjs run <slug> <PNN>', 'Known failures']) {
     assert.ok(line.includes(marker), `suite step must contain "${marker}"`);
   }

@@ -1,46 +1,67 @@
-// Runs the Gate's mutation step and manages the mutation fix round Cards of a phase.
-// Exit 0: pass (Brief lines). 1: stopped. 2: usage or a precondition miss, on stderr.
-//   3: `Dispatch: SNN`. 4: `Review: SNN`. 5: exhausted. 6: over-cap question.
-// Usage: node mutation-round.mjs <open|check|fail|verdict|cap> <slug> <PNN> [options]
+// Runs the Gate's mutation step: one gate run, at most one mutation fix round Card, and its checks. `late` measures
+// only what the `Late Fix`es changed, and opens no round.
+// Exit 0: the step or the round is over (summary lines). 1: stopped. 2: usage or a precondition miss, on stderr.
+//   3: `Dispatch: SNN`. 4: `Review: SNN`. 5: rejected claims wait for `settle`.
+// Usage: node mutation-round.mjs <open|check|fail|verdict|settle|late> <slug> <PNN> [options]
 //   (run from the repository root)
-import { existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  DEFAULT_WAIVER_CAP,
-  WAIVER_FILE,
-  readConfig,
-  readWaivers,
-  resolveAddon,
-  sourceLines,
-  writeWaivers,
-} from './mutation-contract.mjs';
-import { codeSpan, codeSpans, foldPath, globRegex, touchesNested } from './gate-core.mjs';
+import { WAIVER_FILE, readWaivers, sourceLines, writeWaivers } from './mutation-contract.mjs';
+import { cardDoneWhen, codeSpan, codeSpans, foldPath, globRegex, materialize, touchesNested } from './gate-core.mjs';
 import { headerLines, pickRunner, scopeRunner } from './suite-line-core.mjs';
-import { MALFORMED_PREFIX, guardrailBullets, isBreach, isQueueFile, stoppedLines } from './mutation-round-core.mjs';
+import {
+  MALFORMED_PREFIX,
+  applySettle,
+  endedRecord,
+  isBreach,
+  isQueueFile,
+  oneLine,
+  parseSettle,
+  parseVerdict,
+  rerunFailedLine,
+  settleLine,
+  skippedLine,
+  stoppedLines,
+  summaryLines,
+} from './mutation-round-core.mjs';
+import { changedLinesOf, isChanged, scoreOf } from './mutation-score-core.mjs';
+import { readRecord, recordFolder, writeRecord } from './phase-record.mjs';
 import { entryLine } from './old-lint-core.mjs';
 import { oldLint } from './old-lint.mjs';
 import {
+  claimsToSettle,
   groupEquivalents,
   mergeWaivers,
-  noCoverageCount,
   noCoverageLines,
   splitWaived,
-  survivorText,
   survivorWaiver,
   targetLines as survivorTargetLines,
+  unprovenTargets,
   waiverKey,
   waiversLine,
 } from './mutation-result-core.mjs';
 import { setupStop, stopLines } from './lint-run.mjs';
 import { formatCard } from './lint-format.mjs';
+import { lateEntry } from './late-fix-core.mjs';
+import { lateSince } from './late-fix.mjs';
+import { startedLine } from './gate-suites.mjs';
+import { splitPaths } from './lint-core.mjs';
 
-const MAX_ROUNDS = 3;
-const USAGE = 'usage: node mutation-round.mjs <open|check|fail|verdict|cap> <slug> <PNN> [options]';
+const USAGE = 'usage: node mutation-round.mjs <open|check|fail|verdict|settle|late> <slug> <PNN> [options]';
 const PLANS = '.workflow/plans';
-const VERBS = ['open', 'check', 'fail', 'verdict', 'cap'];
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 class Stop {
@@ -54,10 +75,19 @@ class Stop {
 function parseArgs(argv) {
   const [verb, slug, phase, ...rest] = argv;
   const valid =
-    VERBS.includes(verb) && slug !== undefined && !slug.startsWith('-') && phase !== undefined && /^P\d+$/.test(phase);
-  if (!valid) throw new Stop(2, [USAGE], 'stderr');
-  return { verb, slug, phase: `P${phase.slice(1).padStart(2, '0')}`, number: phase.slice(1).padStart(2, '0'), rest };
+    Object.hasOwn(VERBS, verb) &&
+    slug !== undefined &&
+    !slug.startsWith('-') &&
+    phase !== undefined &&
+    /^P\d+$/.test(phase);
+  if (!valid) throw usage();
+  const number = phase.slice(1).padStart(2, '0');
+  return { verb, slug, phase: `P${number}`, number, rest };
 }
+
+const usage = () => new Stop(2, [USAGE], 'stderr');
+
+const print = (lines) => process.stdout.write(`${lines.join('\n')}\n`);
 
 function git(args, options = {}) {
   return spawnSync('git', args, { cwd: process.cwd(), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...options });
@@ -179,7 +209,8 @@ const cardIds = (text, pattern) =>
     .map((m) => m[1]);
 
 // Fix-round Card ids of a phase text.
-const roundIds = (text, phase) => cardIds(text, new RegExp(`^## (S\\d+) - Kill ${phase} mutation survivors, round \\d+\\s*$`));
+const roundIds = (text, phase) =>
+  cardIds(text, new RegExp(`^## (S\\d+) - Kill ${phase} mutation survivors, round \\d+\\s*$`));
 
 function inProgressIds(planText) {
   return planText
@@ -212,69 +243,217 @@ function gateValue(text, label) {
   return null;
 }
 
-// How many survivors the Waiver File matched in one mutation-run.mjs run, from its stdout.
-function waivedCount(status, stdout) {
-  const pattern = status === 2 ? /^Waived: (\d+)$/ : /^Mutation waivers: \d+ persisted, (\d+) matched this run/;
-  return Number(cardIds(stdout, pattern)[0] ?? 0);
+// ---- the step's gate run ----
+
+const factsFile = (slug, phase, name = 'facts.json') => join(recordFolder(slug, phase), name);
+
+// The facts that mutation-run.mjs wrote for a gate run of the step, or null. Without a name: the last completed run.
+function readFacts(slug, phase, name) {
+  try {
+    return JSON.parse(readFileSync(factsFile(slug, phase, name), 'utf8'));
+  } catch {
+    return null;
+  }
 }
 
-function open(slug, phase, number) {
-  const file = `${PLANS}/${slug}/phase-${number}.md`;
-  const planFile = `${PLANS}/${slug}/plan.md`;
-  const phaseText = readText(file, 'phase file');
-  const planText = readText(planFile, 'plan');
+const headSha = () => git(['rev-parse', 'HEAD']).stdout.trim();
 
-  const mine = thisRunIds(file, phaseText, phase);
+// The number of lines of a file; a file that cannot be read never counts as changed on every line.
+function lineCount(lines) {
+  if (lines === null) return Infinity;
+  return lines.at(-1) === '' ? lines.length - 1 : lines.length;
+}
+
+// The diff from `since` to HEAD of `paths` alone, so the output of other files cannot cut it off. It runs in batches
+// that fit a command line, and not at all without a path: an empty pathspec would diff everything. A failed or cut-off
+// diff stops.
+function diffOf(since, paths) {
+  if (paths.length === 0) return '';
+  const args = [
+    ...['--literal-pathspecs', '-c', 'core.quotepath=off'],
+    ...['-c', 'diff.noprefix=false', '-c', 'diff.mnemonicPrefix=false'],
+    // The flags override user config and attributes that would hide or reshape lines.
+    ...[
+      'diff',
+      '-U0',
+      '--inter-hunk-context=0',
+      '--text',
+      '--no-renames',
+      '--no-color',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--src-prefix=a/',
+      '--dst-prefix=b/',
+      since,
+      'HEAD',
+      '--',
+    ],
+  ];
+  const outputs = splitPaths(['git', ...args], paths).map((batch) => {
+    const res = git([...args, ...batch]);
+    if (res.status === 0 && !res.error) return res.stdout;
+    const cause = res.error?.code ?? (res.stderr.trim().split(/\r?\n/)[0] || `exit ${res.status}`);
+    throw new Stop(2, [`git diff failed: ${cause}`], 'stderr');
+  });
+  return outputs.join('');
+}
+
+// What the gate run of `facts` measured on the changed lines. `scoreFor(n)` is its score with n unproven survivors.
+function measure({ since, result }) {
+  const paths = new Set([...result.files, ...result.survivors.map((survivor) => survivor.file)]);
+  const changed = changedLinesOf(diffOf(since, [...paths]));
+  const onChanged = (survivor) => isChanged(changed, survivor.file, survivor.line);
+  const linesOf = sourceLines(process.cwd());
+  const survivorsOnChanged = result.survivors.filter(onChanged).length;
+  const lineCounts = new Map(result.files.map((file) => [file, lineCount(linesOf(file))]));
+  const scoreFor = (unproven) => scoreOf({ ...result, unproven, survivorsOnChanged, changed, lineCounts });
+  return { onChanged, linesOf, scoreFor };
+}
+
+// The `Mutation waivers:` line, or null when the Waiver File holds no Waiver.
+function waiverSummary(matched, added) {
+  const { waivers = [] } = readWaivers(process.cwd());
+  return waivers.length === 0 ? null : waiversLine(waivers.length, matched, added);
+}
+
+// The summary lines of a recorded step that ran the gate script.
+function stepLines(ctx, mutation, equivalents = []) {
+  const facts = readFacts(ctx.slug, ctx.phase);
+  const added = equivalents.filter((e) => e.waiver !== null).length;
+  return summaryLines(mutation, {
+    log: facts?.result.log ?? null,
+    waivers: waiverSummary(facts?.waived.length ?? 0, added),
+    equivalents,
+  });
+}
+
+// The lines of a step that already ended, built again from its record. Starts no gate script.
+function recordedLines(ctx, mutation) {
+  if (mutation.addon === null) return [skippedLine(gateValue(ctx.phaseText, 'mutation')?.replace(/`/g, '') ?? '')];
+  const last = roundIds(ctx.phaseText, ctx.phase).at(-1);
+  const roundRan = mutation.targets !== null && last !== undefined;
+  return stepLines(ctx, mutation, roundRan ? cardEquivalents(new Doc(ctx.file), [last]) : []);
+}
+
+// One run of mutation-run.mjs for the step: { status, stdout, stderr, facts }.
+function gateRun(slug, phase, name, since) {
+  const facts = factsFile(slug, phase, name);
+  mkdirSync(dirname(facts), { recursive: true });
+  rmSync(facts, { force: true });
+  const from = since === undefined ? [] : ['--since', since];
+  const args = [join(HERE, 'mutation-run.mjs'), slug, phase, ...from, '--facts', facts];
+  const res = spawnSync(process.execPath, args, { encoding: 'utf8' });
+  return {
+    status: res.status,
+    stdout: res.stdout ?? '',
+    stderr: res.stderr ?? '',
+    facts: readFacts(slug, phase, name),
+  };
+}
+
+// Records a step that ran no gate script and prints mutation-run.mjs's line.
+function endSkipped(ctx, record, stdout) {
+  const questions = record.mutation?.questions ?? [];
+  const mutation = { head: headSha(), addon: null, ...(questions.length === 0 ? {} : { questions }) };
+  writeRecord(ctx.slug, ctx.phase, endedRecord(record, mutation));
+  process.stdout.write(stdout);
+  return 0;
+}
+
+// The targets of the step's gate run and the record of the step so far.
+function firstResult(record, facts) {
+  const { onChanged, linesOf, scoreFor } = measure(facts);
+  const { waivers = [] } = readWaivers(process.cwd());
+  const targets = splitWaived(facts.result.survivors, waivers, linesOf).open.filter(onChanged);
+  const mutation = {
+    head: headSha(),
+    addon: facts.addon,
+    state: 'round',
+    files: facts.result.files.length,
+    killed: facts.result.counts.killed,
+    score: scoreFor(targets.length),
+    targets: targets.length === 0 ? null : targets.length,
+    closed: targets.length === 0 ? null : 0,
+    unproven: targets.map((s) => s.id),
+    claims: [],
+    questions: record.mutation?.questions ?? [],
+  };
+  return { targets, mutation };
+}
+
+function parseAgain(rest) {
+  if (rest.length === 0) return false;
+  if (rest.length === 1 && rest[0] === '--again') return true;
+  throw usage();
+}
+
+function openStep(args) {
+  const again = parseAgain(args.rest);
+  const phaseText = readText(args.file, 'phase file');
+  const planText = readText(args.planFile, 'plan');
+  const ctx = { ...args, phaseText, planText, mine: thisRunIds(args.file, phaseText, args.phase) };
+
   const progress = inProgressIds(planText);
-  const open = mine.find((id) => progress.includes(id));
-  if (open) throw new Stop(2, [`mutation fix round already open: ${open}`], 'stderr');
-
-  const res = spawnSync(process.execPath, [join(HERE, 'mutation-run.mjs'), slug, phase], { encoding: 'utf8' });
-  const stdout = res.stdout ?? '';
-  if (res.status === 0) {
-    process.stdout.write(stdout);
+  const running = ctx.mine.find((id) => progress.includes(id));
+  if (running) throw new Stop(2, [`mutation fix round already open: ${running}`], 'stderr');
+  const record = readRecord(ctx.slug, ctx.phase);
+  if (!again && record.mutation?.state === 'ended') {
+    print(recordedLines(ctx, record.mutation));
     return 0;
   }
-  if (res.status === 1) {
-    revertRounds({ file, planFile, mine });
-    process.stdout.write(stdout);
+  return firstRun(ctx, record);
+}
+
+// The step's gate run: ends the step, or opens its one round.
+function firstRun(ctx, record) {
+  const run = gateRun(ctx.slug, ctx.phase);
+  if (run.status === 1) {
+    revertRounds(ctx);
+    process.stdout.write(run.stdout);
     return 1;
   }
-  const line = stdout.split(/\r?\n/).find((l) => l.startsWith('Mutation result: '));
-  if (res.status !== 2 || line === undefined) {
-    const err = res.stderr ?? '';
-    process.stderr.write(err === '' ? `mutation-run.mjs failed with exit ${res.status}\n` : err);
+  if (run.status === 0 && run.facts === null) return endSkipped(ctx, record, run.stdout);
+  if (![0, 2].includes(run.status) || run.facts === null) {
+    process.stderr.write(run.stderr === '' ? `mutation-run.mjs failed with exit ${run.status}\n` : run.stderr);
     return 2;
   }
-  const result = JSON.parse(line.slice('Mutation result: '.length));
 
+  const { targets, mutation } = firstResult(record, run.facts);
+  if (targets.length === 0) {
+    writeRecord(ctx.slug, ctx.phase, endedRecord(record, mutation));
+    print(stepLines(ctx, mutation));
+    return 0;
+  }
+  const code = openCard(ctx, run.facts, targets);
+  if (code === 3) writeRecord(ctx.slug, ctx.phase, { ...record, mutation });
+  return code;
+}
+
+// Writes the round's Card and plan row. Returns 3, or 1 when a lint stop ended the run.
+function openCard(ctx, facts, targets) {
+  const { phase, file, planFile, phaseText, planText } = ctx;
   const suite = gateValue(phaseText, 'suite');
   const oracleLine = planText.split(/\r?\n/).find((l) => l.startsWith('- Oracle:'));
   const oracle = oracleLine ? oracleLine.slice('- Oracle:'.length).replace(/`/g, '').trim() : '';
   if (suite === null || firstTick(suite) === null) throw new Stop(2, [`no Gate suite line in ${file}`], 'stderr');
 
-  const round = mine.length + 1;
   const ids = cardIds(phaseText, /^## S(\d+)\b/).map(Number);
   const id = `S${String(Math.max(0, ...ids) + 1).padStart(2, '0')}`;
-  const ctx = { slug, file, planFile, mine };
+  const { unitSuites } = facts.result;
   if (stoppedByLint(ctx)) return 1;
-  const formatted = formatRound(ctx, id, result.unitSuites);
+  const formatted = formatRound(ctx, id, unitSuites);
   if (formatted === null) return 1;
-  const fixes = oldFixesFor(ctx, result.unitSuites);
+  const fixes = oldFixesFor(ctx, unitSuites);
   if (fixes === null) return 1;
-  const base = roundBase();
-  const crit = Array.isArray(result.critique) ? result.critique : [];
 
   const card = buildCard({
     phase,
     id,
-    round,
-    base,
-    targetLines: survivorTargetLines(result.survivors),
-    noCoverage: noCoverageLines(result.survivors),
-    waived: waivedCount(res.status, stdout),
-    crit,
-    unitSuites: result.unitSuites,
+    base: roundBase(),
+    targetLines: survivorTargetLines(targets),
+    noCoverage: noCoverageLines(targets),
+    waived: facts.waived.length,
+    unitSuites,
     phaseText,
     oracle,
     oldFixes: fixes,
@@ -282,9 +461,9 @@ function open(slug, phase, number) {
 
   const eol = phaseText.includes('\r\n') ? '\r\n' : '\n';
   writeFileSync(file, `${phaseText.replace(/\s+$/, '')}${eol}${eol}${card.join(eol)}${eol}`);
-  addPlanRow(planFile, planText, phase, id, round);
+  addPlanRow(planFile, planText, phase, id);
 
-  process.stdout.write(`${[...formatted, `Dispatch: ${id}`].join('\n')}\n`);
+  print([...formatted, `Dispatch: ${id}`]);
   return 3;
 }
 
@@ -312,16 +491,7 @@ function isRealDir(path) {
   }
 }
 
-// The add-on's Fix-round guardrails for a Project Repo; [] unless the config names an add-on.
-function guardrailsFor(root) {
-  const config = readConfig(root);
-  if (config.kind !== 'addon') return [];
-  const addon = resolveAddon(root, config.addon);
-  if (addon === null) return [];
-  return guardrailBullets(readFileSync(join(addon.dir, 'SKILL.md'), 'utf8'));
-}
-
-function buildCard({ phase, id, round, base, targetLines, noCoverage = [], waived = 0, crit, unitSuites, phaseText, oracle, guardrails = [], oldFixes = [] }) {
+function buildCard({ phase, id, base, targetLines, noCoverage, waived, unitSuites, phaseText, oracle, oldFixes }) {
   const { suite, run } = headerLines(phaseText);
   const runner = pickRunner({ suite, run, exists: existsSync });
   if (runner.stop !== undefined) throw new Stop(1, [`done-when: no usable runner - ${runner.stop}`]);
@@ -329,36 +499,37 @@ function buildCard({ phase, id, round, base, targetLines, noCoverage = [], waive
   try {
     done = scopeRunner(runner, unitSuites, { isDir });
   } catch (error) {
-    if (error instanceof Error && UNQUOTABLE.test(error.message)) throw new Stop(1, [`Mutation stopped: ${error.message}`]);
+    if (error instanceof Error && UNQUOTABLE.test(error.message))
+      throw new Stop(1, [`Mutation stopped: ${error.message}`]);
     throw error;
   }
   return [
-    `## ${id} - Kill ${phase} mutation survivors, round ${round}`,
+    `## ${id} - Kill ${phase} mutation survivors, round 1`,
     '',
     '- **Kind:** fix',
     `- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.${noCoverage.length === 0 ? '' : ' A unit-suite assertion covers each line range under No coverage.'}`,
     '- **Depends on:** none',
     '- **Tier:** senior - mutation fix round',
     '- **Review:** none',
-    `- **Restores:** mutation - round ${round} of ${MAX_ROUNDS}`,
+    '- **Restores:** mutation - round 1 of 1',
     `- **Round base:** \`${base}\``,
     ...(targetLines.length === 0 ? ['- **Targets:** none'] : ['- **Targets:**', ...targetLines]),
     ...(noCoverage.length === 0 ? [] : ['- **No coverage:**', ...noCoverage]),
     ...(waived >= 1 ? [`- **Waived:** ${waived}`] : []),
-    ...(crit.length === 0 ? ['- **Critique:** none'] : ['- **Critique:**', ...crit.map((c) => `  - ${c}`)]),
-    ...(guardrails.length === 0 ? [] : ['- **Guardrails:**', ...guardrails.map((g) => `  - ${g}`)]),
+    '- **Critique:** none',
     ...(oldFixes.length === 0 ? [] : ['- **Old lint fixes:**', ...oldFixes.map((f) => `  - ${f}`)]),
     '- **Confirmed equivalents:** none',
     `- **Files:** ${unitSuites.map((e) => `edit ${codeSpan(e)}`).join('; ')}`,
     '- **Patterns:** none',
-    '- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code' + (oldFixes.length === 0 ? '' : '; fix each line under Old lint fixes without changing what an assertion checks'),
+    '- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code' +
+      (oldFixes.length === 0 ? '' : '; fix each line under Old lint fixes without changing what an assertion checks'),
     `- **Do not:** edit production code, \`${oracle}\`, a tool config, or \`mutation.workflow.json\`; run the mutation gate or any mutation tool; /pull-work reruns it; commit`,
     `- **Done when:** ${codeSpan(done)} exits 0`,
     '- **Stop and report if:** a file outside Files must change; same failure after 3 attempts',
   ];
 }
 
-function addPlanRow(planFile, planText, phase, id, round) {
+function addPlanRow(planFile, planText, phase, id) {
   const planEol = planText.includes('\r\n') ? '\r\n' : '\n';
   const lines = planText.split(/\r?\n/);
   const heading = lines.findIndex((l) => new RegExp(`^## ${phase} slices\\s*$`).test(l));
@@ -369,11 +540,11 @@ function addPlanRow(planFile, planText, phase, id, round) {
     if (/^\|/.test(lines[i])) last = i;
   }
   if (last === -1) throw new Stop(2, [`no ${phase} slices table in ${planFile}`], 'stderr');
-  lines.splice(last + 1, 0, `| ${id} | Kill ${phase} mutation survivors, round ${round} | in progress |`);
+  lines.splice(last + 1, 0, `| ${id} | Kill ${phase} mutation survivors, round 1 | in progress |`);
   writeFileSync(planFile, lines.join(planEol));
 }
 
-// ---- check ----
+// ---- Card files ----
 
 const ticks = (text) => codeSpans(text);
 
@@ -458,16 +629,9 @@ function setRowCompleted(planFile, id) {
   const text = readFileSync(planFile, 'utf8');
   const out = text
     .split(/(\r?\n)/)
-    .map((l) => (new RegExp(`^\\|\\s*${id}\\s*\\|`).test(l) ? l.replace(/\|\s*in progress\s*\|\s*$/, '| completed |') : l))
-    .join('');
-  writeFileSync(planFile, out);
-}
-
-function setRowStatus(planFile, id, status) {
-  const text = readFileSync(planFile, 'utf8');
-  const out = text
-    .split(/(\r?\n)/)
-    .map((l) => (new RegExp(`^\\|\\s*${id}\\s*\\|`).test(l) ? l.replace(/\|[^|]*\|\s*$/, `| ${status} |`) : l))
+    .map((l) =>
+      new RegExp(`^\\|\\s*${id}\\s*\\|`).test(l) ? l.replace(/\|\s*in progress\s*\|\s*$/, '| completed |') : l,
+    )
     .join('');
   writeFileSync(planFile, out);
 }
@@ -485,118 +649,6 @@ function restoreTo(base, paths) {
   }
 }
 
-// Fails the open round and writes the next round's Card, or exhausts. `known` maps survivor id to its Targets line.
-function failRound(
-  ctx,
-  doc,
-  id,
-  reason,
-  {
-    revert = [],
-    base = null,
-    critique = [],
-    lastCritique = null,
-    known = new Map(),
-    exhaust = false,
-    suffix = '',
-    guardrails = [],
-  } = {},
-) {
-  if (revert.length > 0) restoreTo(base, revert);
-  const round = ctx.mine.length;
-  doc.appendToCard(id, [`- **Outcome:** round ${round} failed - ${reason}`]);
-
-  const targetLines = (idList) =>
-    idList.map((t) => {
-      if (known.has(t)) return known.get(t);
-      for (const c of ctx.mine) {
-        const f = doc.field(c, 'Targets');
-        const hit = f?.subs.find((s) => ticks(s)[0] === t);
-        if (hit) return hit;
-      }
-      return `  - \`${t}\``;
-    });
-
-  const confirmed = new Set(ctx.mine.flatMap((c) => doc.ids(c, 'Confirmed equivalents')));
-  // A confirmed equivalent also settles every survivor that shares its Waiver draft.
-  for (const { ids } of runDrafts(ctx, doc)) {
-    if (ids.some((t) => confirmed.has(t))) for (const t of ids) confirmed.add(t);
-  }
-  let targets = null;
-  let noCoverage = null;
-  const waived = lastWaived(ctx, doc);
-  for (const c of ctx.mine) {
-    const f = doc.field(c, 'Rerun survivors');
-    if (f !== null) {
-      targets = ticks(f.line);
-      noCoverage = doc.field(c, 'Rerun no coverage')?.subs ?? [];
-    }
-  }
-  if (targets === null) targets = doc.ids(id, 'Targets');
-  if (noCoverage === null) noCoverage = doc.field(id, 'No coverage')?.subs ?? [];
-  targets = targets.filter((t) => !confirmed.has(t));
-
-  if (exhaust || ctx.mine.length >= MAX_ROUNDS) {
-    revertRounds(ctx, { keepPlans: true });
-    const critField = doc.field(id, 'Critique');
-    const critLines = critField === null ? [] : critField.subs.map((s) => s.replace(/^\s+- /, '').trim());
-    const shown = lastCritique ?? critLines;
-    const lastCrit = shown.length > 0 ? shown.join('; ') : 'none';
-    const remaining = survivorText(targets, noCoverage, { ticks: true }) || 'none';
-    doc.appendToCard(id, [
-      `- **Diagnosis:** remaining survivors: ${remaining}; rounds: ${round}; last critique: ${lastCrit}${suffix}`,
-    ]);
-    doc.save();
-    // After revertRounds, which would otherwise undo the write.
-    const equiv = equivalents(ctx, doc);
-    const waiverLines = persistWaivers(ctx,equiv.length <= waiverCap() ? equiv : [], 'mutation-reviewer', waived);
-    setRowStatus(ctx.planFile, id, 'blocked');
-    const planText = readFileSync(ctx.planFile, 'utf8');
-    writeFileSync(ctx.planFile, planText.replace(/^- Next:(?:[^\r\n]|\r(?!\n))*/m, `- Next: blocked ${id}`));
-    process.stdout.write(
-      [
-        `Mutation fixes exhausted: ${round} rounds`,
-        `Survivors: ${remaining}`,
-        `Critique: ${lastCrit}`,
-        ...waiverLines,
-        `Continue: run /work-planner ${ctx.slug} in a fresh Conversation.`,
-      ].join('\n') + '\n',
-    );
-    return 5;
-  }
-  if (stoppedByLint(ctx)) return 1;
-  const nextId = `S${String(Math.max(0, ...cardIds(doc.lines.join('\n'), /^## S(\d+)\b/).map(Number)) + 1).padStart(2, '0')}`;
-  const unitSuites = ticks(doc.field(id, 'Files').line);
-  const formatted = formatRound(ctx, nextId, unitSuites);
-  if (formatted === null) return 1;
-  const fixes = oldFixesFor(ctx, unitSuites);
-  if (fixes === null) return 1;
-  doc.save();
-  setRowCompleted(ctx.planFile, id);
-
-  const next = {
-    phase: ctx.phase,
-    round: ctx.mine.length + 1,
-    id: nextId,
-    base: roundBase(),
-    targetLines: targetLines(targets),
-    noCoverage: [...noCoverage],
-    waived,
-    crit: critique,
-    unitSuites,
-    phaseText: doc.lines.join('\n'),
-    oracle: ctx.oracles.join('`, `'),
-    guardrails,
-    oldFixes: fixes,
-  };
-  const card = buildCard(next);
-  const text = readFileSync(ctx.file, 'utf8');
-  writeFileSync(ctx.file, `${text.replace(/\s+$/, '')}${doc.eol}${doc.eol}${card.join(doc.eol)}${doc.eol}`);
-  addPlanRow(ctx.planFile, readFileSync(ctx.planFile, 'utf8'), ctx.phase, next.id, next.round);
-  process.stdout.write(`${[...formatted, `Dispatch: ${next.id}`].join('\n')}\n`);
-  return 3;
-}
-
 // The Waiver drafts sub-bullets for the accepted claims: one per distinct key, over every rerun survivor with it.
 function draftLines(accepted, survivors, linesOf) {
   const keyed = survivors
@@ -612,216 +664,173 @@ function draftLines(accepted, survivors, linesOf) {
     const json = JSON.stringify({ ...claimed.waiver, occurrences })
       .replace(/\u2028/g, '\\u2028')
       .replace(/\u2029/g, '\\u2029');
-    const ids = same.filter((entry) => entry.survivor.status !== 'no-coverage').map((entry) => codeSpan(entry.survivor.id));
+    const ids = same
+      .filter((entry) => entry.survivor.status !== 'no-coverage')
+      .map((entry) => codeSpan(entry.survivor.id));
     drafts.set(claimed.key, `  - ${codeSpan(cid)} - ${codeSpan(json)} - ${same.length} survivors: ${ids.join(', ')}`);
   }
   return [...drafts.values()];
 }
 
-// { ids, waiver, survivors } of every Waiver draft across this-run Cards, in Card order.
-function runDrafts(ctx, doc) {
-  return ctx.mine.flatMap((c) =>
+// { ids, waiver, survivors } of every Waiver draft across the Cards `cards`, in Card order.
+function runDrafts(doc, cards) {
+  return cards.flatMap((c) =>
     (doc.field(c, 'Waiver drafts')?.subs ?? []).map((line) => {
-      const [, json, ...ids] = ticks(line);
+      const [, json, ...covered] = ticks(line);
       // The count is the last match: the draft's source text may hold the same words.
       const count = [...line.matchAll(/ - (\d+) survivors: /g)].at(-1)[1];
-      return { ids, waiver: JSON.parse(json), survivors: Number(count) };
+      return { ids: covered, waiver: JSON.parse(json), survivors: Number(count) };
     }),
   );
 }
 
-function check(slug, phase, number, rest) {
-  const claims = [];
-  for (let i = 0; i < rest.length; i += 1) {
-    const eq = rest[i] === '--claim' && rest[i + 1] !== undefined ? rest[i + 1].indexOf('=') : -1;
-    if (eq <= 0) throw new Stop(2, [USAGE], 'stderr');
-    claims.push([rest[i + 1].slice(0, eq), rest[i + 1].slice(eq + 1)]);
-    i += 1;
-  }
-  const file = `${PLANS}/${slug}/phase-${number}.md`;
-  const planFile = `${PLANS}/${slug}/plan.md`;
-  const phaseText = readText(file, 'phase file');
-  const planText = readText(planFile, 'plan');
-  const oracleLine = planText.split(/\r?\n/).find((l) => l.startsWith('- Oracle:')) ?? '';
-  const oracleRaw = oracleLine.slice('- Oracle:'.length);
-  const oracles = ticks(oracleRaw).length > 0 ? ticks(oracleRaw) : oracleRaw.split(',').map((s) => s.trim()).filter(Boolean);
-  const ctx = { slug, phase, file, planFile, phaseText, planText, oracles, mine: thisRunIds(file, phaseText, phase) };
-  const id = openRound(ctx);
-  const doc = new Doc(file);
+// ---- the open round: check, fail, verdict ----
 
+function oraclesOf(planText) {
+  const line = planText.split(/\r?\n/).find((l) => l.startsWith('- Oracle:')) ?? '';
+  const raw = line.slice('- Oracle:'.length);
+  if (ticks(raw).length > 0) return ticks(raw);
+  return raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+// The open round: its Card, the Card's Round base, and the step's record.
+function loadRound(args) {
+  const phaseText = readText(args.file, 'phase file');
+  const planText = readText(args.planFile, 'plan');
+  const ctx = { ...args, planText, mine: thisRunIds(args.file, phaseText, args.phase) };
+  const id = openRound(ctx);
+  const doc = new Doc(args.file);
   const baseField = doc.field(id, 'Round base');
   const base = baseField ? ticks(baseField.line)[0] : undefined;
   if (base === undefined) throw new Stop(2, [`no Round base on ${id}`], 'stderr');
-  const entries = ticks(doc.field(id, 'Files')?.line ?? '');
+  return { ...ctx, id, doc, base, record: readRecord(args.slug, args.phase) };
+}
 
+// The paths that differ from the Round base, without the plan's own folder.
+function roundChanges({ slug, base }) {
   const diff = git(['diff', '--name-only', '--no-renames', '-z', base, roundBase()]).stdout.split('\0').filter(Boolean);
   const own = `${PLANS}/${slug}/`;
-  const changed = withoutCommittedQueue(diff.filter((p) => !p.startsWith(own)).sort());
-  const underOracle = (p) => oracles.some((o) => p === o.replace(/\/$/, '') || p.startsWith(`${o.replace(/\/$/, '')}/`));
+  return withoutCommittedQueue(diff.filter((p) => !p.startsWith(own)).sort());
+}
+
+// The recorded step of the open round, or null when the record was lost.
+const openMutation = (record) => (record.mutation?.state === 'round' ? record.mutation : null);
+
+const commitLine = (ctx, type, text) => `Commit: ${type}(${ctx.slug}): ${text}`;
+
+const recordCommit = (ctx) => commitLine(ctx, 'docs', `record ${ctx.phase} mutation round`);
+
+// Records the end of the open round, or its wait for `settle` when `changes` says so, and returns the step's summary
+// lines; [] when the record was lost.
+function endRound(ctx, changes = {}, equivalents = []) {
+  const open = openMutation(ctx.record);
+  if (open === null) return [];
+  const mutation = { ...open, state: 'ended', claims: [], ...changes, head: headSha() };
+  writeRecord(ctx.slug, ctx.phase, { ...endedRecord(ctx.record, mutation), mutation });
+  return stepLines(ctx, mutation, equivalents);
+}
+
+// Ends the open round with no result: reverts `changed` to the Round base and counts every target as unproven.
+function roundOver(ctx, reason, changed) {
+  restoreTo(ctx.base, changed);
+  ctx.doc.appendToCard(ctx.id, [`- **Outcome:** round over - ${reason}`]);
+  ctx.doc.save();
+  setRowCompleted(ctx.planFile, ctx.id);
+  print([`Mutation round over: ${reason}`, ...endRound(ctx), recordCommit(ctx)]);
+  return 0;
+}
+
+function parseClaims(rest) {
+  const claims = [];
+  for (let i = 0; i < rest.length; i += 2) {
+    const eq = rest[i] === '--claim' && rest[i + 1] !== undefined ? rest[i + 1].indexOf('=') : -1;
+    if (eq <= 0) throw usage();
+    claims.push([rest[i + 1].slice(0, eq), rest[i + 1].slice(eq + 1)]);
+  }
+  return claims;
+}
+
+// The claims about a target of the Card; each other one is named on stderr and ignored.
+function acceptedClaims({ doc, id }, claims) {
+  const targets = new Set(doc.ids(id, 'Targets'));
+  for (const [cid] of claims) {
+    if (!targets.has(cid)) process.stderr.write(`claim ignored: ${cid} is not under Targets of ${id}\n`);
+  }
+  return claims.filter(([cid]) => targets.has(cid));
+}
+
+// Writes the Claims and their Waiver drafts, over the targets of the step's gate run, to the Card.
+function writeClaims(ctx, accepted) {
+  const open = new Set(openMutation(ctx.record)?.unproven ?? []);
+  const facts = readFacts(ctx.slug, ctx.phase);
+  const targets = (facts?.result.survivors ?? []).filter((s) => open.has(s.id));
+  const drafts = draftLines(accepted, targets, sourceLines(process.cwd()));
+  ctx.doc.insertAfterField(ctx.id, 'Confirmed equivalents', [
+    '- **Claims:**',
+    ...accepted.map(([cid, reason]) => `  - \`${cid}\` - ${reason}`),
+    ...(drafts.length === 0 ? [] : ['- **Waiver drafts:**', ...drafts]),
+  ]);
+}
+
+// The first changed path that the round may not change, or undefined.
+function strayPath(ctx, changed) {
+  const entries = ticks(ctx.doc.field(ctx.id, 'Files')?.line ?? '');
+  const oracles = oraclesOf(ctx.planText).map((o) => o.replace(/\/$/, ''));
+  const underOracle = (p) => oracles.some((o) => p === o || p.startsWith(`${o}/`));
   const ignoreCase = ignoresCase();
-  const bad = changed.find(
+  return changed.find(
     (p) =>
       p === 'mutation.workflow.json' || p === WAIVER_FILE || underOracle(p) || !matchesFiles(p, entries, ignoreCase),
   );
-  if (bad !== undefined) {
-    return failRound(ctx, doc, id, `changed ${bad} outside unitSuites`, { revert: changed, base });
-  }
-
-  const res = spawnSync(process.execPath, [join(HERE, 'mutation-run.mjs'), slug, phase], { encoding: 'utf8' });
-  const stdout = res.stdout ?? '';
-  if (res.status === 1) {
-    const lines = stoppedLines(stdout);
-    if (lines.length === 0 || isBreach(lines)) {
-      revertRounds(ctx);
-      process.stdout.write(stdout);
-      return 1;
-    }
-    return failRound(ctx, doc, id, 'gate rerun exited 1', {
-      revert: changed,
-      base,
-      critique: lines,
-      lastCritique: lines,
-      guardrails: guardrailsFor(process.cwd()),
-    });
-  }
-  let survivors = [];
-  let targetsLine = '- **Rerun survivors:** none';
-  const summaryLines = [];
-  if (res.status === 0) {
-    const lines = stdout.split(/\r?\n/);
-    const summary = lines.find((l) => l.startsWith('Mutation: '));
-    if (summary !== undefined) summaryLines.push(`- **Rerun summary:** ${summary.slice('Mutation: '.length)}`);
-    const log = lines.find((l) => l.startsWith('Mutation log: '));
-    if (log !== undefined) summaryLines.push(`- **Rerun log:** \`${log.slice('Mutation log: '.length).trim()}\``);
-  } else {
-    const line = stdout.split(/\r?\n/).find((l) => l.startsWith('Mutation result: '));
-    if (res.status !== 2 || line === undefined) {
-      const err = res.stderr ?? '';
-      process.stderr.write(err === '' ? `mutation-run.mjs failed with exit ${res.status}\n` : err);
-      return 2;
-    }
-    const result = JSON.parse(line.slice('Mutation result: '.length));
-    survivors = result.survivors;
-    const config = readConfig(process.cwd());
-    const c = result.counts ?? {};
-    const [killed, timeout, survived, noCoverage] = [c.killed, c.timeout, c.survived, c.noCoverage].map((n) => n ?? 0);
-    const denom = killed + timeout + survived + noCoverage;
-    const score = denom === 0 ? '100.0' : (((killed + timeout) / denom) * 100).toFixed(1);
-    const targetIds = survivors.filter((s) => s.status !== 'no-coverage').map((s) => s.id);
-    targetsLine = `- **Rerun survivors:** ${targetIds.length === 0 ? 'none' : targetIds.map((t) => `\`${t}\``).join(', ')}`;
-    summaryLines.push(
-      `- **Rerun summary:** Mutation: ${config.addon} - ${result.files.length} files, ${killed} killed, ${survived} survived, ${noCoverage} no coverage, score ${score}%`,
-    );
-    if (typeof result.log === 'string') summaryLines.push(`- **Rerun log:** \`${result.log}\``);
-  }
-
-  const underTargets = new Set(doc.ids(id, 'Targets'));
-  const accepted = claims.filter(([cid]) => underTargets.has(cid));
-  for (const [cid] of claims) {
-    if (!underTargets.has(cid)) process.stderr.write(`claim ignored: ${cid} is not under Targets of ${id}\n`);
-  }
-  const linesOf = sourceLines(process.cwd());
-  if (accepted.length > 0) {
-    const drafts = draftLines(accepted, survivors, linesOf);
-    doc.insertAfterField(id, 'Confirmed equivalents', [
-      '- **Claims:**',
-      ...accepted.map(([cid, reason]) => `  - \`${cid}\` - ${reason}`),
-      ...(drafts.length === 0 ? [] : ['- **Waiver drafts:**', ...drafts]),
-    ]);
-  }
-  const known = new Map(survivors.map((s) => [s.id, survivorTargetLines([s])[0] ?? `  - \`${s.id}\``]));
-  const accounted = new Set(ctx.mine.flatMap((c) => [...doc.ids(c, 'Claims'), ...doc.ids(c, 'Confirmed equivalents')]));
-  const unaccounted = runDrafts(ctx, doc).reduce(
-    (left, draft) => splitWaived(left, [draft.waiver], linesOf).open,
-    survivors.filter((s) => !accounted.has(s.id)),
-  );
-  const unresolved = unaccounted.filter((s) => s.status !== 'no-coverage').map((s) => s.id);
-  const ncRemain = noCoverageLines(unaccounted);
-  const waived = waivedCount(res.status, stdout);
-  doc.appendToCard(id, [
-    targetsLine,
-    ...(ncRemain.length === 0 ? [] : ['- **Rerun no coverage:**', ...ncRemain]),
-    ...(waived >= 1 ? [`- **Rerun waived:** ${waived}`] : []),
-    ...summaryLines,
-  ]);
-  if (unresolved.length === 0 && ncRemain.length === 0) {
-    doc.save();
-    process.stdout.write(`Review: ${id}\n`);
-    return 4;
-  }
-  return failRound(ctx, doc, id, `survivors remain: ${survivorText(unresolved, ncRemain)}`, { known });
 }
 
-function fail(slug, phase, number, rest) {
-  if (rest.length !== 2 || rest[0] !== '--reason' || rest[1].trim() === '') throw new Stop(2, [USAGE], 'stderr');
-  const reason = rest[1].trim();
-  const file = `${PLANS}/${slug}/phase-${number}.md`;
-  const planFile = `${PLANS}/${slug}/plan.md`;
-  const phaseText = readText(file, 'phase file');
-  const planText = readText(planFile, 'plan');
-  const oracleLine = planText.split(/\r?\n/).find((l) => l.startsWith('- Oracle:')) ?? '';
-  const oracleRaw = oracleLine.slice('- Oracle:'.length);
-  const oracles = ticks(oracleRaw).length > 0 ? ticks(oracleRaw) : oracleRaw.split(',').map((s) => s.trim()).filter(Boolean);
-  const ctx = { slug, phase, file, planFile, phaseText, planText, oracles, mine: thisRunIds(file, phaseText, phase) };
-  const id = openRound(ctx);
-  const doc = new Doc(file);
-  const baseField = doc.field(id, 'Round base');
-  const base = baseField ? ticks(baseField.line)[0] : undefined;
-  if (base === undefined) throw new Stop(2, [`no Round base on ${id}`], 'stderr');
-  const own = `${PLANS}/${slug}/`;
-  const diff = git(['diff', '--name-only', '--no-renames', '-z', base, roundBase()]).stdout.split('\0').filter(Boolean);
-  const changed = withoutCommittedQueue(diff.filter((p) => !p.startsWith(own)).sort());
-  return failRound(ctx, doc, id, reason, { revert: changed, base });
+function check(args) {
+  const claims = parseClaims(args.rest);
+  const ctx = loadRound(args);
+  const changed = roundChanges(ctx);
+  const stray = strayPath(ctx, changed);
+  if (stray !== undefined) return roundOver(ctx, `changed ${stray} outside unitSuites`, changed);
+
+  const accepted = acceptedClaims(ctx, claims);
+  if (changed.length === 0 && accepted.length === 0) return roundOver(ctx, 'no test change and no claim', changed);
+  if (accepted.length > 0) writeClaims(ctx, accepted);
+  ctx.doc.save();
+  print([`Review: ${ctx.id}`]);
+  return 4;
 }
 
-// ---- verdict and cap ----
-
-function loadRound(slug, phase, number) {
-  const file = `${PLANS}/${slug}/phase-${number}.md`;
-  const planFile = `${PLANS}/${slug}/plan.md`;
-  const phaseText = readText(file, 'phase file');
-  const planText = readText(planFile, 'plan');
-  const oracleLine = planText.split(/\r?\n/).find((l) => l.startsWith('- Oracle:')) ?? '';
-  const oracleRaw = oracleLine.slice('- Oracle:'.length);
-  const oracles = ticks(oracleRaw).length > 0 ? ticks(oracleRaw) : oracleRaw.split(',').map((s) => s.trim()).filter(Boolean);
-  const ctx = { slug, phase, file, planFile, phaseText, planText, oracles, mine: thisRunIds(file, phaseText, phase) };
-  const id = openRound(ctx);
-  return { ctx, id, doc: new Doc(file) };
+function fail(args) {
+  const { rest } = args;
+  if (rest.length !== 2 || rest[0] !== '--reason' || rest[1].trim() === '') throw usage();
+  const ctx = loadRound(args);
+  return roundOver(ctx, oneLine(rest[1]), roundChanges(ctx));
 }
 
-// The equivalents confirmed across this-run Cards, one per Waiver key.
-function equivalents(ctx, doc) {
+// The equivalents confirmed across the Cards `ids`, one per Waiver key.
+function cardEquivalents(doc, ids) {
   const out = [];
-  for (const c of ctx.mine) {
-    const f = doc.field(c, 'Confirmed equivalents');
-    if (f === null) continue;
-    for (const s of f.subs) {
+  for (const c of ids) {
+    for (const s of doc.field(c, 'Confirmed equivalents')?.subs ?? []) {
       const m = /^\s+- `([^`]+)`(?: - (.*))?$/s.exec(s);
       if (m) out.push([m[1], m[2] ?? '']);
     }
   }
-  return groupEquivalents(out, runDrafts(ctx, doc));
+  return groupEquivalents(out, runDrafts(doc, ids));
 }
 
-function fieldValue(doc, id, label) {
-  const f = doc.field(id, label);
-  return f === null ? null : f.line.slice(`- **${label}:**`.length).trim();
-}
-
-// The waived count of the last gate run recorded on this run's Cards.
-function lastWaived(ctx, doc) {
-  let waived = Number(fieldValue(doc, ctx.mine[0], 'Waived') ?? 0);
-  for (const c of ctx.mine) {
-    if (doc.field(c, 'Rerun survivors') !== null) waived = Number(fieldValue(doc, c, 'Rerun waived') ?? 0);
-  }
-  return waived;
-}
-
-// Writes the persistable equivalents into the Waiver File; returns its count line, or [] when it holds no Waiver.
-function persistWaivers(ctx, equiv, approvedBy, matched) {
+// Writes the persistable equivalents into the Waiver File.
+function persistWaivers(ctx, equivalents) {
   const root = process.cwd();
-  const added = equiv.filter((e) => e.waiver !== null).map((e) => ({ ...e.waiver, reason: e.reason, approvedBy }));
-  let read = readWaivers(root);
+  for (const e of equivalents) {
+    if (e.waiver === null) process.stderr.write(`not persisted: ${e.id} has no source line\n`);
+  }
+  const added = equivalents
+    .filter((e) => e.waiver !== null)
+    .map((e) => ({ ...e.waiver, reason: e.reason, approvedBy: 'mutation-reviewer' }));
+  const read = readWaivers(root);
   // Never overwrite a Waiver File that cannot be merged.
   if (read.breach !== undefined) {
     revertRounds(ctx);
@@ -830,109 +839,252 @@ function persistWaivers(ctx, equiv, approvedBy, matched) {
       `Continue: repair ${WAIVER_FILE} by hand or restore it from git, then rerun /pull-work ${ctx.slug}.`,
     ]);
   }
-  if (added.length > 0) {
-    writeWaivers(root, mergeWaivers(read.waivers, added, sourceLines(root)));
-    read = readWaivers(root);
-  }
-  return read.waivers.length === 0 ? [] : [waiversLine(read.waivers.length, matched, added.length)];
+  if (added.length > 0) writeWaivers(root, mergeWaivers(read.waivers, added, sourceLines(root)));
 }
 
-function warnNotPersisted(equiv) {
-  for (const e of equiv) {
-    if (e.waiver === null) process.stderr.write(`not persisted: ${e.id} has no source line\n`);
-  }
+function readVerdict(rest) {
+  const options = parseVerdict(rest);
+  if (options.problem === undefined) return options;
+  throw options.problem === null ? usage() : new Stop(2, [options.problem], 'stderr');
 }
 
-function passRound(ctx, doc, equiv, approved) {
-  const waiverLines = persistWaivers(ctx, equiv, approved ? 'developer' : 'mutation-reviewer', lastWaived(ctx, doc));
-  for (const c of ctx.mine) setRowCompleted(ctx.planFile, c);
-  const out = [];
-  let summary = null;
-  let log = null;
-  for (const c of ctx.mine) {
-    summary = fieldValue(doc, c, 'Rerun summary') ?? summary;
-    log = fieldValue(doc, c, 'Rerun log') ?? log;
+function checkClaimIds({ doc, id }, { confirmed, rejected }) {
+  const claims = new Set(doc.ids(id, 'Claims'));
+  const ids = [...confirmed.map(([cid]) => cid), ...rejected.map((claim) => claim.id)];
+  const unknown = ids.find((cid) => !claims.has(cid));
+  if (unknown !== undefined) throw new Stop(2, [`${unknown} is no claim of ${id}`], 'stderr');
+}
+
+function writeConfirmed({ doc, id }, confirmed) {
+  const field = doc.field(id, 'Confirmed equivalents');
+  if (confirmed.length === 0 || field === null) return;
+  doc.lines[field.index] = '- **Confirmed equivalents:**';
+  doc.lines.splice(field.next, 0, ...confirmed.map(([cid, reason]) => `  - \`${cid}\` - ${reason}`));
+}
+
+function writeTakenBack({ doc, id }, tookBack) {
+  if (tookBack.length === 0) return;
+  doc.insertAfterField(id, 'Confirmed equivalents', ['- **Taken back:**', ...tookBack.map((t) => `  - ${t}`)]);
+}
+
+// The paths of `paths` that the Card's Files hold.
+function inCardFiles(ctx, paths) {
+  const entries = ticks(ctx.doc.field(ctx.id, 'Files')?.line ?? '');
+  const ignoreCase = ignoresCase();
+  return paths.filter((path) => !isNested(path) && matchesFiles(path, entries, ignoreCase));
+}
+
+// Runs each command of the Card's `Done when` once, up to the first that fails; its output goes to stderr.
+function doneWhenPasses(ctx) {
+  const doneWhen = cardDoneWhen(readFileSync(ctx.file, 'utf8'), ctx.id);
+  const commands = typeof doneWhen === 'string' ? materialize(doneWhen, null) : [];
+  if (commands.length === 0) throw new Stop(2, [`no Done when on ${ctx.id}`], 'stderr');
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  const options = { shell: true, env, stdio: ['ignore', 2, 2] };
+  return commands.every((command) => spawnSync(startedLine(command), options).status === 0);
+}
+
+const RERUN_FACTS = 'rerun-facts.json';
+
+// The one rerun of the gate script. A completed run returns { facts }, which becomes the step's last run only when
+// promoteRerun runs; a failed one returns { failed: <line> }. A contract breach reverts the round and stops.
+function rerunGate(ctx) {
+  const run = gateRun(ctx.slug, ctx.phase, RERUN_FACTS);
+  if ([0, 2].includes(run.status) && run.facts !== null) {
+    return { facts: run.facts };
   }
-  if (summary !== null) out.push(summary.startsWith('Mutation: ') ? summary : `Mutation: ${summary}`);
-  if (log !== null) out.push(`Mutation log: ${log.replace(/`/g, '')}`);
-  out.push(...waiverLines);
-  const first = doc.ids(ctx.mine[0], 'Targets').length + noCoverageCount(doc.field(ctx.mine[0], 'No coverage')?.subs ?? []);
-  out.push(`Mutation fixes: ${ctx.mine.length} rounds, ${first - equiv.reduce((sum, e) => sum + e.survivors, 0)} survivors killed, ${equiv.length} equivalents`);
-  for (const { id: eid, reason } of equiv) out.push(`Equivalent: ${eid} - ${reason}${approved ? ' (Developer-approved)' : ''}`);
-  process.stdout.write(`${out.join('\n')}\n`);
+  if (run.status !== 1) {
+    const text = run.stderr === '' ? `mutation-run.mjs failed with exit ${run.status}` : run.stderr.trimEnd();
+    throw new Stop(2, [text], 'stderr');
+  }
+  if (isBreach(stoppedLines(run.stdout))) {
+    revertRounds(ctx);
+    throw new Stop(1, [run.stdout.trimEnd()]);
+  }
+  return { failed: rerunFailedLine(run.stdout) };
+}
+
+// Makes the rerun's facts the step's last run. Called only after the round's changes are computed, so a stop before
+// that keeps the facts of the step's first run.
+function promoteRerun(ctx) {
+  renameSync(factsFile(ctx.slug, ctx.phase, RERUN_FACTS), factsFile(ctx.slug, ctx.phase));
+}
+
+// Checks a take-back and reruns the gate script when a test change is left. Returns { facts, note, rerun }: the facts
+// of the last completed gate run, the line that says why the round's tests were reverted, or null, and whether those
+// facts come from a rerun that promoteRerun must keep.
+function judgeTests(ctx, tookBack) {
+  const first = readFacts(ctx.slug, ctx.phase);
+  const tests = inCardFiles(ctx, roundChanges(ctx));
+  const reverted = (note) => {
+    restoreTo(ctx.base, tests);
+    return { facts: first, note, rerun: false };
+  };
+  if (tookBack.length > 0 && !doneWhenPasses(ctx)) {
+    return reverted("Mutation round: Done when failed - the round's tests were reverted");
+  }
+  if (tests.length === 0) return { facts: first, note: null, rerun: false };
+  const rerun = rerunGate(ctx);
+  return rerun.failed === undefined ? { facts: rerun.facts, note: null, rerun: true } : reverted(rerun.failed);
+}
+
+// The targets of the round as { id, key, file, line }, from the step's first gate run.
+function roundTargets(ids, first) {
+  const survivors = new Map((first?.result.survivors ?? []).map((s) => [s.id, s]));
+  const linesOf = sourceLines(process.cwd());
+  return ids.map((id) => {
+    const survivor = survivors.get(id);
+    const waiver = survivor === undefined ? null : survivorWaiver(survivor, linesOf(survivor.file));
+    const key = waiver === null ? null : waiverKey(waiver);
+    return { id, key, file: survivor?.file, line: survivor?.line };
+  });
+}
+
+// The record's fields after the verdict: what the last completed gate run `last` leaves unproven among `targets`.
+function verdictResult(open, { targets, last, equivalents, claims }) {
+  const unproven = unprovenTargets(targets, {
+    reported: new Set(last?.result.survivors.map((s) => s.id) ?? open.unproven),
+    confirmed: new Set(equivalents.map((e) => e.id)),
+    keys: new Set(equivalents.filter((e) => e.waiver !== null).map((e) => waiverKey(e.waiver))),
+  });
+  const measured =
+    last === null
+      ? {}
+      : {
+          files: last.result.files.length,
+          killed: last.result.counts.killed,
+          score: measure(last).scoreFor(unproven.length),
+        };
+  const state = claims.length === 0 ? 'ended' : 'settle';
+  return { ...measured, unproven, closed: open.targets - unproven.length, state, claims };
+}
+
+function verdict(args) {
+  const { confirmed, rejected, tookBack } = readVerdict(args.rest);
+  const ctx = loadRound(args);
+  checkClaimIds(ctx, { confirmed, rejected });
+  if (tookBack.length === 0 && ctx.doc.field(ctx.id, 'Claims') === null && roundChanges(ctx).length === 0) {
+    throw new Stop(2, [`round ${ctx.id} is not awaiting review`], 'stderr');
+  }
+  const open = openMutation(ctx.record);
+  // Read before the rerun replaces the facts of the step's first run.
+  const targets = roundTargets(open?.unproven ?? [], readFacts(ctx.slug, ctx.phase));
+  const { facts, note, rerun } = judgeTests(ctx, tookBack);
+
+  writeConfirmed(ctx, confirmed);
+  writeTakenBack(ctx, tookBack);
+  const equivalents = cardEquivalents(ctx.doc, [ctx.id]);
+  const claims = claimsToSettle(rejected, targets);
+  const changes = open === null ? {} : verdictResult(open, { targets, last: facts, equivalents, claims });
+  if (rerun) promoteRerun(ctx);
+  persistWaivers(ctx, equivalents);
+  ctx.doc.save();
+  setRowCompleted(ctx.planFile, ctx.id);
+
+  const commit =
+    inCardFiles(ctx, changedEntries()).length === 0
+      ? recordCommit(ctx)
+      : commitLine(ctx, 'test', `kill ${ctx.phase} mutation survivors`);
+  print([
+    ...(note === null ? [] : [note]),
+    ...endRound(ctx, changes, equivalents),
+    ...rejected.map(settleLine),
+    commit,
+  ]);
+  return changes.state === 'settle' ? 5 : 0;
+}
+
+// Records the result of each rejected claim and ends the step. A claim with no result stays unproven.
+function settle(args) {
+  const parsed = parseSettle(args.rest);
+  if (parsed.problem !== undefined) throw parsed.problem === null ? usage() : new Stop(2, [parsed.problem], 'stderr');
+  const record = readRecord(args.slug, args.phase);
+  const open = record.mutation;
+  if (open?.state !== 'settle') throw new Stop(2, [`no rejected claims to settle in ${args.phase}`], 'stderr');
+  const claims = open.claims ?? [];
+  const unknown = parsed.results.find(({ id }) => !claims.some((claim) => claim.id === id));
+  if (unknown !== undefined) throw new Stop(2, [`${unknown.id} is no rejected claim of ${args.phase}`], 'stderr');
+
+  const outcome = applySettle(open, claims, parsed.results);
+  const facts = readFacts(args.slug, args.phase);
+  const unproven = outcome.unproven;
+  const mutation = {
+    ...open,
+    unproven,
+    questions: outcome.questions,
+    closed: open.targets - unproven.length,
+    score: facts === null ? open.score : measure(facts).scoreFor(unproven.length),
+  };
+  writeRecord(args.slug, args.phase, endedRecord(record, mutation));
+  const dropped = outcome.dropped.map(({ id, reason }) => `Claim dropped: ${id} - ${reason}`);
+  const last = roundIds(readText(args.file, 'phase file'), args.phase).at(-1);
+  const equivalents = last === undefined ? [] : cardEquivalents(new Doc(args.file), [last]);
+  print([...dropped, ...stepLines({ slug: args.slug, phase: args.phase }, mutation, equivalents)]);
   return 0;
 }
 
-// The waiver cap: the Mutation Config waiverCap, else the default.
-const waiverCap = () => readConfig(process.cwd()).waiverCap ?? DEFAULT_WAIVER_CAP;
+// ---- the run after a Late Fix ----
 
-function verdict(slug, phase, number, rest) {
-  const [decision, ...flags] = rest;
-  if (decision !== 'approve' && decision !== 'reject') throw new Stop(2, [USAGE], 'stderr');
-  const confirmed = [];
-  const critique = [];
-  for (let i = 0; i < flags.length; i += 2) {
-    const value = flags[i + 1];
-    if (value === undefined) throw new Stop(2, [USAGE], 'stderr');
-    if (flags[i] === '--confirmed') {
-      const eq = value.indexOf('=');
-      if (eq <= 0) throw new Stop(2, [USAGE], 'stderr');
-      const cid = value.slice(0, eq);
-      // A Waiver's reason is one line.
-      const reason = value
-        .slice(eq + 1)
-        .replace(/\s+/g, (run) => (/[\r\n]/.test(run) ? ' ' : run))
-        .trim();
-      if (reason === '') throw new Stop(2, [`no reason for ${cid}`], 'stderr');
-      confirmed.push([cid, reason]);
-    } else if (flags[i] === '--critique') {
-      critique.push(value);
-    } else {
-      throw new Stop(2, [USAGE], 'stderr');
-    }
-  }
-  const { ctx, id, doc } = loadRound(slug, phase, number);
-  if (doc.field(id, 'Rerun survivors') === null) throw new Stop(2, [`round ${id} is not awaiting review`], 'stderr');
+const LATE_FACTS = 'late-facts.json';
 
-  const conf = doc.field(id, 'Confirmed equivalents');
-  if (confirmed.length > 0 && conf !== null) {
-    const subs = confirmed.map(([cid, reason]) => `  - \`${cid}\` - ${reason}`);
-    doc.lines[conf.index] = '- **Confirmed equivalents:**';
-    doc.lines.splice(conf.next, 0, ...subs);
-  }
-  doc.insertAfterField(id, 'Confirmed equivalents', [`- **Verdict:** ${decision}`]);
-  warnNotPersisted(equivalents(ctx, doc));
-  if (decision === 'reject') {
-    return failRound(ctx, doc, id, `reviewer rejected: ${critique.join('; ')}`, { critique });
-  }
-  doc.save();
-  const equiv = equivalents(ctx, doc);
-  if (equiv.length > waiverCap()) {
-    process.stdout.write(
-      [`Question: ${equiv.length} confirmed equivalents exceed the cap of ${waiverCap()}`, ...equiv.map((e) => `Equivalent: ${e.id} - ${e.reason}`)].join('\n') + '\n',
-    );
-    return 6;
-  }
-  return passRound(ctx, doc, equiv, false);
+// The survivors of a `Late Fix` run that no Waiver covers and that lie on a line changed since its start.
+function lateSurvivors(facts) {
+  const { onChanged, linesOf } = measure(facts);
+  const { waivers = [] } = readWaivers(process.cwd());
+  return splitWaived(facts.result.survivors, waivers, linesOf)
+    .open.filter(onChanged)
+    .map((survivor) => survivor.id);
 }
 
-function cap(slug, phase, number, rest) {
-  if (rest.length !== 1 || (rest[0] !== 'approve' && rest[0] !== 'decline')) throw new Stop(2, [USAGE], 'stderr');
-  const { ctx, id, doc } = loadRound(slug, phase, number);
-  const equiv = equivalents(ctx, doc);
-  if (fieldValue(doc, id, 'Verdict') !== 'approve' || equiv.length <= waiverCap()) {
-    throw new Stop(2, [`round ${id} is not awaiting the cap question`], 'stderr');
+// What the gate run over the changes since `since` adds to the record's `late` entry. A run that did not complete
+// leaves the Cards `cards` not measured; a contract breach stops.
+function measureLate(ctx, entry, { since, cards }) {
+  const run = gateRun(ctx.slug, ctx.phase, LATE_FACTS, since);
+  if (run.status === 0 && run.facts === null) return {};
+  if ([0, 2].includes(run.status) && run.facts !== null) {
+    return { survivors: [...new Set([...entry.survivors, ...lateSurvivors(run.facts)])] };
   }
-  warnNotPersisted(equiv);
-  if (rest[0] === 'approve') return passRound(ctx, doc, equiv, true);
-  const suffix = `; over-cap equivalents: ${equiv.map((e) => `\`${e.id}\` - ${e.reason}`).join(', ')}`;
-  return failRound(ctx, doc, id, 'over-cap equivalents declined', { exhaust: true, suffix });
+  if (run.status !== 1) {
+    const text = run.stderr === '' ? `mutation-run.mjs failed with exit ${run.status}` : run.stderr.trimEnd();
+    throw new Stop(2, [text], 'stderr');
+  }
+  const stopped = stoppedLines(run.stdout);
+  if (isBreach(stopped)) throw new Stop(1, [run.stdout.trimEnd()]);
+  const cause = stopped[0]?.replace(/^Mutation stopped: /, '') ?? 'no result';
+  print([`Mutation of Late Fix ${cards.join(', ')} failed: ${cause}`]);
+  return { notMeasured: [...new Set([...entry.notMeasured, ...cards])] };
 }
+
+// Measures the `Late Fix` commits made since the last such run, or since the full run.
+function late(args) {
+  if (args.rest.length > 0) throw usage();
+  const planText = readText(args.planFile, 'plan');
+  const record = readRecord(args.slug, args.phase);
+  const entry = lateEntry(record);
+  const from = entry.measured ?? record.suite?.head;
+  const found = from ? lateSince(args.slug, args.phase, from) : null;
+  if (found === null) throw new Stop(2, ['no full run to measure Late Fixes from'], 'stderr');
+  const head = headSha();
+  const small = /^- Lane:\s*small\b/m.test(planText);
+  const changes =
+    small || found.commits.length === 0
+      ? {}
+      : measureLate(args, entry, {
+          since: found.commits[0].parents[0],
+          cards: [...new Set(found.commits.map(({ card }) => card.id))],
+        });
+  writeRecord(args.slug, args.phase, { ...record, late: { ...entry, ...changes, measured: head } });
+  return 0;
+}
+
+const VERBS = { open: openStep, check, fail, verdict, settle, late };
 
 try {
   const { verb, slug, phase, number, rest } = parseArgs(process.argv.slice(2));
-  const verbs = { open: () => open(slug, phase, number), check, fail, verdict, cap };
-  process.exitCode = verb === 'open' ? open(slug, phase, number) : verbs[verb](slug, phase, number, rest);
+  const file = `${PLANS}/${slug}/phase-${number}.md`;
+  const planFile = `${PLANS}/${slug}/plan.md`;
+  process.exitCode = VERBS[verb]({ slug, phase, file, planFile, rest });
 } catch (err) {
   if (!(err instanceof Stop)) throw err;
   const out = err.stream === 'stderr' ? process.stderr : process.stdout;

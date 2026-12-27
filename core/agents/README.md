@@ -14,11 +14,11 @@ The `core/agents/` folder defines the custom subagents used by `work-planner` an
 | `planner` | [planner.agent.md](./planner.agent.md) | Optional stand-in for `work-planner`'s Plan mode on the strongest model for large or architecture-heavy first plans. | Strongest | `high` | Yes |
 | `code-review` | [code-review.agent.md](./code-review.agent.md) | Read-only review of one Phase's code through three Review Lenses; returns only findings with a failing input or proof. | Mid | `medium` | No |
 | `skill-reviewer` | [skill-reviewer.agent.md](./skill-reviewer.agent.md) | Deep Review for `/skill-review`: reads one Conversation's input folder in full and writes the blind `report.json`; writes nothing else. | Strongest | `high` | No |
-| `mutation-reviewer` | [mutation-reviewer.agent.md](./mutation-reviewer.agent.md) | Read-only judge of one mutation fix round's unit-suite diff and equivalence claims. | Mid | `medium` | No |
+| `mutation-reviewer` | [mutation-reviewer.agent.md](./mutation-reviewer.agent.md) | Read-only judge of one mutation fix round's unit-suite diff and equivalence claims, before the rerun of the gate script. | Mid | `medium` | No |
 | `card-reviewer` | [card-reviewer.agent.md](./card-reviewer.agent.md) | Read-only check that every Card agrees with the Behavior Spec and the files it edits, run before acceptance cases are written. | Mid | `medium` | No |
-| `phase-lead` | [phase-lead.agent.md](./phase-lead.agent.md) | Read-only merge of one Review round's lens outputs: verifies each finding with the proof ladder, sweeps sibling copies, and returns fix Cards or one stop trigger. On a `senior-engineer` stop, returns one outcome: retry, fixture repair, or stop. | Strongest | `high` | No |
+| `phase-lead` | [phase-lead.agent.md](./phase-lead.agent.md) | Read-only merge of one Review round's lens outputs: verifies each finding with the proof ladder, sweeps sibling copies, and returns fix Cards or one stop trigger. On a `senior-engineer` stop, returns one outcome: retry, fixture repair, or stop. On rejected mutation claims, returns one result per claim: fixed, needs-test, dropped, or open. | Strongest | `high` | No |
 
-`pull-work` invokes `code-review` three times in one parallel batch, one per `Review Lens`, on every code Phase after the Gate passes, and a Card's `Review` line changes nothing. Copilot CLI uses its built-in `code-review` in preference to this file, and Claude Code runs this file.
+`pull-work` invokes `code-review` three times in one parallel batch, one per `Review Lens`, on every code Phase. The order is `Review`, one mutation round, one full suite, traceability, and the locked-test check. The `small` lane runs `Review` and the full suite. A suite break is a `Late Fix`. A Card's `Review` line changes nothing. Copilot CLI uses its built-in `code-review` in preference to this file, and Claude Code runs this file.
 
 ## Pinned Model Lists
 

@@ -1,21 +1,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  aloneRuns,
+  breakLines,
+  cmdQuotes,
+  covers,
   deferralNote,
-  deferredDue,
-  deferredReport,
-  emptyState,
   gateSettings,
+  judge,
   latestCompleted,
+  mergeResults,
   partCommand,
-  passMode,
-  readState,
+  readRuns,
   readPassFile,
   readTap,
   report,
+  rerunResult,
   reverifyLines,
   splitSuite,
-  tracedNames,
+  stepCommands,
   traceIds,
   traceReport,
 } from '../../core/skills/pull-work/scripts/gate-suites-core.mjs';
@@ -26,8 +29,7 @@ const others = [
   { slug: 'beta', oracles: ['tests/shared/', './tests/beta'] },
 ];
 const read = (suite) => readSuite(suite, { exists: () => false });
-const split = (suite, options = {}) =>
-  splitSuite(read(suite), { suite, active: ['tests/own'], others, ...options });
+const split = (suite, options = {}) => splitSuite(read(suite), { suite, active: ['tests/own'], others, ...options });
 const options = { known: [], excludeSpan: null };
 const direct = (text) => ({ steps: [text], runnerAt: 0, direct: true });
 
@@ -72,7 +74,10 @@ test('splitSuite gives each sibling its paths in a command of its own and keeps 
 test('splitSuite leaves out a part with no path, and gives a whole line as written when it is marked or refused', () => {
   const only = split('node --test tests/beta/b.mjs');
   assert.equal(only.own, null);
-  assert.deepEqual(only.siblings.map((part) => part.slug), ['beta']);
+  assert.deepEqual(
+    only.siblings.map((part) => part.slug),
+    ['beta'],
+  );
   const marked = split('node --test tests/beta/b.mjs tests/own/a.mjs', { marked: true });
   assert.deepEqual(marked.siblings, []);
   assert.equal(marked.whole, true);
@@ -98,13 +103,23 @@ test('deferralNote names the reason only for an unmarked refused line with an Or
 });
 
 test('report puts the note directly after the Gate suites line', () => {
-  const lines = report({ results: [], failed: false, folder: 'f', note: 'Sibling deferral off: x' });
+  const lines = report({
+    tests: 0,
+    breaks: [],
+    alone: [],
+    unnamed: false,
+    fixCommits: [],
+    folder: 'f',
+    note: 'Sibling deferral off: x',
+  });
   assert.deepEqual(lines.slice(0, 2), ['Gate suites: full', 'Sibling deferral off: x']);
 });
 
-
 test('a path under entries of two siblings goes to the first slug, and the active Product wins over both', () => {
-  assert.deepEqual(split('node --test tests/shared/a.mjs').siblings.map((part) => part.slug), ['beta']);
+  assert.deepEqual(
+    split('node --test tests/shared/a.mjs').siblings.map((part) => part.slug),
+    ['beta'],
+  );
   assert.deepEqual(split('node --test tests/shared/a.mjs', { active: ['tests/shared'] }).siblings, []);
 });
 
@@ -182,10 +197,14 @@ test('partCommand puts TAP and a quoted skip pattern into each Node step of a sh
 test('partCommand puts the exclude span at the end of the runner step, or of the last step of a whole line', () => {
   const settings = { known: ['a'], excludeSpan: '--skip <ids>' };
   const { own } = split('npm run lint && npx mocha tests/own/a.js && npm run after');
-  assert.deepEqual(partCommand(own, settings), { shell: 'npm run lint && npx mocha tests/own/a.js --skip ^a$ && npm run after' });
+  assert.deepEqual(partCommand(own, settings), {
+    shell: 'npm run lint && npx mocha tests/own/a.js --skip ^a$ && npm run after',
+  });
   const whole = split('npm run lint && npm test');
   assert.deepEqual(partCommand(whole.own, settings), { shell: 'npm run lint && npm test --skip ^a$' });
-  assert.deepEqual(partCommand(whole.own, { ...settings, excludeSpan: null }), { stop: 'cannot exclude a Known Failure' });
+  assert.deepEqual(partCommand(whole.own, { ...settings, excludeSpan: null }), {
+    stop: 'cannot exclude a Known Failure',
+  });
   assert.deepEqual(partCommand(whole.own, { ...settings, known: [] }), { shell: 'npm run lint && npm test' });
 });
 
@@ -198,7 +217,6 @@ test('partCommand starts a whole one-step Node runner from tokens, and a part wi
   });
   assert.deepEqual(partCommand(direct('npm test'), options), { shell: 'npm test' });
 });
-
 
 test('readTap reads results, directives, and escapes, and tells whether the text is complete', () => {
   const tap = [
@@ -228,65 +246,6 @@ test('readTap calls a text without a plan line, or with a short count, incomplet
   assert.equal(readTap('ok 1 - a').complete, false);
   assert.equal(readTap('ok 1 - a\n1..2').complete, false);
   assert.equal(readTap('1..0').complete, true);
-});
-
-test('readState counts a file that does not parse or has another version as no state', () => {
-  assert.deepEqual(readState('{'), emptyState());
-  assert.deepEqual(readState('null'), emptyState());
-  assert.deepEqual(readState('{"version":2,"full":{}}'), emptyState());
-  const state = { ...emptyState(), full: { head: 'a', base: null } };
-  assert.deepEqual(readState(JSON.stringify(state)), state);
-});
-
-test('passMode is reduced only after a full pass on the same base and an ancestor head', () => {
-  const full = { ...emptyState(), full: { head: 'a', base: 'm1' } };
-  const ok = { siblings: ['ledger'], forced: false, base: 'm1', headKnown: true };
-  assert.equal(passMode(full, ok), 'reduced');
-  assert.equal(passMode(full, { ...ok, siblings: [] }), 'full');
-  assert.equal(passMode(full, { ...ok, forced: true }), 'full');
-  assert.equal(passMode(full, { ...ok, headKnown: false }), 'full');
-  assert.equal(passMode(full, { ...ok, base: null }), 'full');
-  assert.equal(passMode(full, { ...ok, base: 'm2' }), 'full');
-  assert.equal(passMode(emptyState(), ok), 'full');
-  assert.equal(passMode(null, ok), 'full');
-});
-
-test('report prints at most 20 failing titles and counts the rest', () => {
-  const results = Array.from({ length: 22 }, (_, i) => ({ title: `t${i}`, failed: true, top: true }));
-  const lines = report({ results, failed: true, folder: 'f' });
-  assert.equal(lines[1], 'Suite: fail - 22 failing');
-  assert.equal(lines.length, 2 + 20 + 1 + 1);
-  assert.equal(lines.at(-2), '- 2 more');
-});
-
-test('report names the deferred Products and counts column-0 results on a pass', () => {
-  const results = [{ top: true }, { top: false }];
-  assert.deepEqual(report({ deferred: ['a', 'b'], results, failed: false, folder: 'f' }), [
-    'Gate suites: deferred a, b',
-    'Suite: pass - 1 tests',
-    'Suite results: f',
-  ]);
-});
-
-test('deferredDue needs a sibling part and a last pass that was not full', () => {
-  assert.equal(deferredDue(emptyState(), true), true);
-  assert.equal(deferredDue({ ...emptyState(), last: { mode: 'reduced', head: 'a' } }, true), true);
-  assert.equal(deferredDue({ ...emptyState(), last: { mode: 'full', head: 'a' } }, true), false);
-  assert.equal(deferredDue(emptyState(), false), false);
-});
-
-test('deferredReport names every Product on a pass, and the failing ones, titles, and fix commits on a failure', () => {
-  const run = { slugs: ['a', 'b'], results: [{ title: 't', failed: true }, { title: 'u', failed: false }], folder: 'f' };
-  assert.deepEqual(deferredReport({ ...run, failed: [], results: [], fixCommits: [] }), [
-    'Deferred suites: pass - a, b',
-    'Suite results: f',
-  ]);
-  assert.deepEqual(deferredReport({ ...run, failed: ['b'], fixCommits: ['Fix commit: 1 x'] }), [
-    'Deferred suites: fail - b',
-    '- t',
-    'Fix commit: 1 x',
-    'Suite results: f',
-  ]);
 });
 
 test('traceIds reads each ID once from the first traceability line after the Gate', () => {
@@ -326,14 +285,25 @@ test('traceReport covers an ID only from a passing own result and lists unlisted
     code: 1,
     lines: ['no passing test for: R3-02'],
   });
-  assert.deepEqual(traceReport({ ids, files: [{ own: true, results: [pass('[R3-01] a'), pass('[R3-02] b')] }], known: [] }), {
-    code: 0,
-    lines: ['Traceability: pass - 2 IDs'],
-  });
+  assert.deepEqual(
+    traceReport({ ids, files: [{ own: true, results: [pass('[R3-01] a'), pass('[R3-02] b')] }], known: [] }),
+    {
+      code: 0,
+      lines: ['Traceability: pass - 2 IDs'],
+    },
+  );
 });
 
 test('traceReport leaves out a failing test that a later-owned Known Failure lists, with or without escapes', () => {
-  const files = [{ own: true, results: [{ title: '[R3-01] a', passed: true, failed: false, top: true }, { title: 'old a # x', passed: false, failed: true, top: true }] }];
+  const files = [
+    {
+      own: true,
+      results: [
+        { title: '[R3-01] a', passed: true, failed: false, top: true },
+        { title: 'old a # x', passed: false, failed: true, top: true },
+      ],
+    },
+  ];
   assert.deepEqual(traceReport({ ids: ['R3-01'], files, known: ['old a \\# x'] }), {
     code: 0,
     lines: ['Traceability: pass - 1 IDs'],
@@ -353,28 +323,40 @@ test('latestCompleted picks the highest-numbered completed row, or none', () => 
   assert.equal(latestCompleted(new Map()), null);
 });
 
-test('reverifyLines names the Phases and the merges not under a listed full pass, and none otherwise', () => {
+test('covers takes the same command text, or a run that held every file of a split line', () => {
+  const run = { command: 'a', files: ['t/one', 't/two'] };
+  assert.equal(covers(run, { command: 'a', files: null }), true);
+  assert.equal(covers(run, { command: 'b', files: ['t/two'] }), true);
+  assert.equal(covers(run, { command: 'b', files: ['t/two', 't/three'] }), false);
+  assert.equal(covers(run, { command: 'b', files: null }), false);
+  assert.equal(covers(run, { command: 'b', files: [] }), false);
+  assert.equal(covers({ command: 'a', files: null }, { command: 'b', files: ['t/one'] }), false);
+});
+
+test('reverifyLines names each uncovered Phase and the merges that no passing run holds, and none otherwise', () => {
   const isAncestor = (sha, head) => sha === 'm1' && head === 'h1';
-  const phases = [{ slug: 'calc', phase: 'P04', full: { head: 'h1', base: 'b1', passed: true } }];
-  assert.deepEqual(reverifyLines({ phases, mergeBase: 'b2', merges: ['m1', 'm2'], isAncestor }), [
+  const calc = { slug: 'calc', phase: 'P04', covered: false, passed: 'h1' };
+  const merges = ['m1', 'm2'];
+  assert.deepEqual(reverifyLines({ phases: [calc], merges, isAncestor }), ['Re-verify: calc P04', 'Merge: m2']);
+  assert.deepEqual(reverifyLines({ phases: [calc], merges: [], isAncestor }), ['Re-verify: calc P04']);
+  assert.deepEqual(reverifyLines({ phases: [{ ...calc, covered: true }], merges, isAncestor }), ['Re-verify: none']);
+  assert.deepEqual(reverifyLines({ phases: [], merges, isAncestor }), ['Re-verify: none']);
+});
+
+test('reverifyLines asks no run without a head about a merge', () => {
+  const phases = [{ slug: 'calc', phase: 'P04', covered: false, passed: null }];
+  assert.deepEqual(reverifyLines({ phases, merges: ['m1'], isAncestor: () => true }), [
     'Re-verify: calc P04',
-    'Merge: m2',
+    'Merge: m1',
   ]);
-  assert.deepEqual(reverifyLines({ phases, mergeBase: 'b1', merges: ['m1', 'm2'], isAncestor }), ['Re-verify: none']);
-  assert.deepEqual(reverifyLines({ phases, mergeBase: 'b2', merges: [], isAncestor }), ['Re-verify: none']);
-  assert.deepEqual(reverifyLines({ phases: [], mergeBase: 'b2', merges: ['m1'], isAncestor }), ['Re-verify: none']);
-  assert.deepEqual(
-    reverifyLines({ phases: [{ slug: 'calc', phase: 'P04', full: null }], mergeBase: 'b2', merges: ['m1'], isAncestor }),
-    ['Re-verify: calc P04', 'Merge: m1'],
-  );
 });
 
 test('gateSettings reads the suite and exclude lines only at their own indent, with any spacing after the label', () => {
   const nested = ['    - suite: `no`', '    - run: exclude `no`'];
-  const read = (lines) => gateSettings([...nested, ...lines].join('\n'), 'P04');
-  assert.equal(read(['  - suite:`a`']).suite, 'a');
-  assert.equal(read(['  - suite:   `b`']).suite, 'b');
-  assert.equal(read(['  - run: `t`; exclude `--skip <ids>`']).excludeSpan, '--skip <ids>');
+  const settingsOf = (lines) => gateSettings([...nested, ...lines].join('\n'), 'P04');
+  assert.equal(settingsOf(['  - suite:`a`']).suite, 'a');
+  assert.equal(settingsOf(['  - suite:   `b`']).suite, 'b');
+  assert.equal(settingsOf(['  - run: `t`; exclude `--skip <ids>`']).excludeSpan, '--skip <ids>');
 });
 
 test('gateSettings takes a Known Failure only from a whole entry line of the Known failures list', () => {
@@ -395,10 +377,8 @@ test('gateSettings takes a Known Failure only from a whole entry line of the Kno
   assert.deepEqual(gateSettings(noCard, 'P04').known, ['on the last line']);
 });
 
-
 test('splitSuite matches a parent folder path and an Oracle entry with trailing slashes as written', () => {
-  const run = (suite, oracles) =>
-    splitSuite(read(suite), { suite, active: [], others: [{ slug: 'beta', oracles }] });
+  const run = (suite, oracles) => splitSuite(read(suite), { suite, active: [], others: [{ slug: 'beta', oracles }] });
   assert.deepEqual(run('node --test ../config/a.mjs', ['.config']).siblings, []);
   assert.equal(run('node --test tests/beta/b.mjs', ['tests/beta//']).siblings[0].slug, 'beta');
 });
@@ -409,7 +389,10 @@ test('splitSuite orders siblings by slug from any input order, and the first slu
     const many = order.map((slug) => ({ slug, oracles: ['tests/shared', `tests/${slug}`] }));
     const suite = 'node --test tests/gamma tests/beta tests/alpha tests/shared';
     const { siblings } = split(suite, { active: [], others: many });
-    assert.deepEqual(siblings.map((part) => part.slug), slugs);
+    assert.deepEqual(
+      siblings.map((part) => part.slug),
+      slugs,
+    );
     assert.ok(siblings[0].part.text.includes('tests/shared'));
   }
 });
@@ -418,7 +401,10 @@ test('a glob from the repository root is split by file', () => {
   const expand = () => ['tests/beta/b.mjs'];
   for (const glob of ['**/*.mjs', './././**/*.mjs']) {
     const { siblings } = split(`node --test "${glob}"`, { expand });
-    assert.deepEqual(siblings.map(({ part }) => part.text), ['node --test tests/beta/b.mjs']);
+    assert.deepEqual(
+      siblings.map(({ part }) => part.text),
+      ['node --test tests/beta/b.mjs'],
+    );
   }
 });
 
@@ -430,13 +416,26 @@ test('a glob that lies above no Oracle entry stays as written even when its file
 
 test('a glob in the folder of a repository-root Oracle entry is not above it and stays as written', () => {
   const suite = 'node --test "/*.mjs"';
-  const { siblings } = split(suite, { active: [], others: [{ slug: 'beta', oracles: ['./'] }], expand: () => ['/a.mjs'] });
-  assert.deepEqual(siblings.map(({ part }) => part.text), [suite]);
+  const { siblings } = split(suite, {
+    active: [],
+    others: [{ slug: 'beta', oracles: ['./'] }],
+    expand: () => ['/a.mjs'],
+  });
+  assert.deepEqual(
+    siblings.map(({ part }) => part.text),
+    [suite],
+  );
 });
 
 test('a glob above only a sibling Oracle entry is split by file', () => {
-  const { siblings } = split('node --test "tests/**/*.mjs"', { active: ['spec/own'], expand: () => ['tests/beta/b.mjs'] });
-  assert.deepEqual(siblings.map((part) => part.slug), ['beta']);
+  const { siblings } = split('node --test "tests/**/*.mjs"', {
+    active: ['spec/own'],
+    expand: () => ['tests/beta/b.mjs'],
+  });
+  assert.deepEqual(
+    siblings.map((part) => part.slug),
+    ['beta'],
+  );
 });
 
 test('a line with a flag after its paths is refused, so it is kept whole and never split into files', () => {
@@ -451,7 +450,10 @@ test('a part keeps the runner text of the line, and several paths of one owner s
   assert.deepEqual(partCommand(mixed.own, options), {
     argv: ['node', '--test', '--test-reporter=tap', 'tests/own/a.mjs'],
   });
-  assert.deepEqual(mixed.siblings.map((part) => part.part.text), ['node --test tests/beta/b.mjs', 'node --test tests/zeta/c.mjs']);
+  assert.deepEqual(
+    mixed.siblings.map((part) => part.part.text),
+    ['node --test tests/beta/b.mjs', 'node --test tests/zeta/c.mjs'],
+  );
 });
 
 test('a sibling glob expanded to files starts those files, quoted where needed', () => {
@@ -472,7 +474,9 @@ test('partCommand stops when any one Known Failure holds a double quote', () => 
 });
 
 test('a one-step Node part reads single and double quoted spans into its argv, with a lone quote left literal', () => {
-  const quoted = split("node --test --test-name-pattern='a b' --import=\"./x y.mjs\" 'tests/own/*.mjs' tests/own/it's.mjs");
+  const quoted = split(
+    "node --test --test-name-pattern='a b' --import=\"./x y.mjs\" 'tests/own/*.mjs' tests/own/it's.mjs",
+  );
   assert.deepEqual(partCommand(quoted.own, options).argv, [
     'node',
     '--test',
@@ -530,10 +534,12 @@ test('partCommand adds no skip pattern to a Node runner without Known Failures',
   });
 });
 
-
 test('readTap drops the number and dash of a result however they are spaced', () => {
   const { results } = readTap('ok  7 - a\nok 12 - b\nok 13  - c\nok 1 - d\re\r');
-  assert.deepEqual(results.map((result) => result.title), ['a', 'b', 'c', 'd\re']);
+  assert.deepEqual(
+    results.map((result) => result.title),
+    ['a', 'b', 'c', 'd\re'],
+  );
 });
 
 test('readTap adds up the plan lines and reads a plan only at the start of a line', () => {
@@ -541,11 +547,6 @@ test('readTap adds up the plan lines and reads a plan only at the start of a lin
   assert.equal(readTap('# range 1..5\nok 1 - a\n1..1').complete, true);
   const ten = Array.from({ length: 10 }, (_, i) => `ok ${i + 1} - t`);
   assert.equal(readTap([...ten, '1..10'].join('\n')).complete, true);
-});
-
-test('passMode is full when neither the saved pass nor the run has a merge base', () => {
-  const state = { ...emptyState(), full: { head: 'a', base: null } };
-  assert.equal(passMode(state, { siblings: ['ledger'], forced: false, base: null, headKnown: true }), 'full');
 });
 
 test('traceIds reads a two-digit rule number and only a line that starts with the Gate label', () => {
@@ -577,85 +578,6 @@ test('traceReport separates the IDs that have no passing test', () => {
   ]);
 });
 
-test('report of a full pass says so, and 20 failing titles need no count line', () => {
-  const results = Array.from({ length: 20 }, (_, i) => ({ title: `t${i}`, failed: true, top: true }));
-  const lines = report({ results, failed: true, folder: 'f' });
-  assert.equal(lines[0], 'Gate suites: full');
-  assert.deepEqual(lines.slice(-2), ['- t19', 'Suite results: f']);
-});
-
-test('reverifyLines names the Phases without a passing full pass when another one is covered', () => {
-  const phases = [
-    { slug: 'calc', phase: 'P04', full: null },
-    { slug: 'ledger', phase: 'P02', full: { head: 'h1', base: 'b2', passed: true } },
-  ];
-  const isAncestor = () => false;
-  assert.deepEqual(reverifyLines({ phases, mergeBase: 'b2', merges: ['m1'], isAncestor }), [
-    'Re-verify: calc P04',
-    'Merge: m1',
-  ]);
-});
-
-test('reverifyLines does not count a failing or unmarked full pass as covering', () => {
-  const isAncestor = () => true;
-  for (const full of [
-    { head: 'h1', base: 'b2', passed: false },
-    { head: 'h1', base: 'b2' },
-  ]) {
-    assert.deepEqual(
-      reverifyLines({ phases: [{ slug: 'calc', phase: 'P04', full }], mergeBase: 'b2', merges: ['m1'], isAncestor }),
-      ['Re-verify: calc P04', 'Merge: m1'],
-    );
-  }
-});
-
-test('reverifyLines counts no full pass as covering when there is no merge base', () => {
-  const phases = [{ slug: 'calc', phase: 'P04', full: { head: 'h1', base: null, passed: true } }];
-  assert.deepEqual(reverifyLines({ phases, mergeBase: null, merges: ['m1'], isAncestor: () => false }), [
-    'Re-verify: calc P04',
-    'Merge: m1',
-  ]);
-});
-
-test('reverifyLines treats a missing full pass as uncovered even when the merge base is undefined', () => {
-  const phases = [{ slug: 'calc', phase: 'P04', full: null }];
-  assert.deepEqual(reverifyLines({ phases, mergeBase: undefined, merges: ['m1'], isAncestor: () => false }), [
-    'Re-verify: calc P04',
-    'Merge: m1',
-  ]);
-});
-
-test('reverifyLines ignores a passing full pass without a head when it asks which merges are covered', () => {
-  const phases = [{ slug: 'calc', phase: 'P04', full: { base: 'b1', passed: true } }];
-  const isAncestor = (sha, head) => head === undefined;
-  assert.deepEqual(reverifyLines({ phases, mergeBase: 'b2', merges: ['m1'], isAncestor }), [
-    'Re-verify: calc P04',
-    'Merge: m1',
-  ]);
-});
-
-test('reverifyLines lists every merge when no listed Phase saved a full pass', () => {
-  const phases = [{ slug: 'calc', phase: 'P04', full: null }];
-  assert.deepEqual(reverifyLines({ phases, mergeBase: 'b2', merges: ['m1'], isAncestor: () => true }), [
-    'Re-verify: calc P04',
-    'Merge: m1',
-  ]);
-});
-
-test('tracedNames keeps only the own files after a reduced pass, and every name otherwise', () => {
-  const names = ['ledger-1.tap', 'own-1.tap', 'own-2.tap'];
-  assert.deepEqual(tracedNames(names, 'reduced'), ['own-1.tap', 'own-2.tap']);
-  const odd = ['own-10.tap', 'own-1.tap.tap', 'not-own-1.tap', 'own-.tap'];
-  assert.deepEqual(tracedNames(odd, 'reduced'), ['own-10.tap']);
-  assert.deepEqual(tracedNames(names, 'full'), names);
-  assert.deepEqual(tracedNames(names, undefined), names);
-});
-
-test('deferredReport separates the failing Products', () => {
-  const lines = deferredReport({ slugs: ['a', 'b'], failed: ['a', 'b'], results: [], fixCommits: [], folder: 'f' });
-  assert.equal(lines[0], 'Deferred suites: fail - a, b');
-});
-
 test('traceReport covers no ID from a passing own result that isForeign names, and still lists its failures', () => {
   const pass = (title) => ({ title, passed: true, failed: false, top: true });
   const fail = (title) => ({ title, passed: false, failed: true, top: true });
@@ -665,10 +587,13 @@ test('traceReport covers no ID from a passing own result that isForeign names, a
     code: 1,
     lines: ['unlisted failing test: [R3-04] shared', 'no passing test for: R3-04'],
   });
-  assert.deepEqual(traceReport({ ids: ['R3-04'], files: [{ own: true, results: [pass('[R3-04] own')] }], known: [], isForeign }), {
-    code: 0,
-    lines: ['Traceability: pass - 1 IDs'],
-  });
+  assert.deepEqual(
+    traceReport({ ids: ['R3-04'], files: [{ own: true, results: [pass('[R3-04] own')] }], known: [], isForeign }),
+    {
+      code: 0,
+      lines: ['Traceability: pass - 1 IDs'],
+    },
+  );
 });
 
 test('a part is direct only when it is the one step of the line', () => {
@@ -681,7 +606,9 @@ test('a part is direct only when it is the one step of the line', () => {
 });
 
 test('a whole one-step Node line reads a single-quoted span with spaces as one word, and each gap once', () => {
-  const { own } = split("node --test  --test-name-pattern='a b'   tests/own/c.mjs  'tests/own/d e.mjs'", { marked: true });
+  const { own } = split("node --test  --test-name-pattern='a b'   tests/own/c.mjs  'tests/own/d e.mjs'", {
+    marked: true,
+  });
   assert.deepEqual(partCommand(own, options).argv, [
     'node',
     '--test',
@@ -697,17 +624,25 @@ test('a split Node part still starts the file written after an empty quoted word
   const argv = partCommand(own, options).argv;
   assert.deepEqual(argv.slice(0, 3), ['node', '--test', '--test-reporter=tap']);
   assert.equal(argv.at(-1), 'tests/own/a.mjs');
-  assert.equal(argv.slice(3).some((word) => word.includes('"')), false);
+  assert.equal(
+    argv.slice(3).some((word) => word.includes('"')),
+    false,
+  );
 });
 
 test('a whole one-step Node line reads a single-quoted span that holds a double quote and spaces as one word', () => {
   const { own } = split("node --test 'a \"b  c'  d", { marked: true });
-  assert.deepEqual(partCommand(own, options).argv, ['node', '--test', '--test-reporter=tap', 'a \"b  c', 'd']);
+  assert.deepEqual(partCommand(own, options).argv, ['node', '--test', '--test-reporter=tap', 'a "b  c', 'd']);
 });
 
 test('a whole one-step Node line with an unclosed double quote is still read, and the words before it reach the runner', () => {
   const { own } = split('node --test --test-name-pattern=x "tests/own/a b', { marked: true });
-  assert.deepEqual(partCommand(own, options).argv.slice(0, 4), ['node', '--test', '--test-reporter=tap', '--test-name-pattern=x']);
+  assert.deepEqual(partCommand(own, options).argv.slice(0, 4), [
+    'node',
+    '--test',
+    '--test-reporter=tap',
+    '--test-name-pattern=x',
+  ]);
 });
 
 test('a marked Node line whose last file name follows an unclosed double quote still starts that file name whole', () => {
@@ -717,8 +652,12 @@ test('a marked Node line whose last file name follows an unclosed double quote s
 
 test('cmd.exe writes a single-quoted word as a double-quoted one and keeps single quotes inside double quotes', () => {
   const mocha = (suite) => partCommand(split(suite).own, { ...options, cmd: true });
-  assert.deepEqual(mocha(`npx mocha --grep='ab' "tests/own/*.js"`), { shell: 'npx mocha --grep="ab" "tests/own/*.js"' });
-  assert.deepEqual(mocha(`npx mocha --grep="a 'b' c" "tests/own/*.js"`), { shell: `npx mocha --grep="a 'b' c" "tests/own/*.js"` });
+  assert.deepEqual(mocha(`npx mocha --grep='ab' "tests/own/*.js"`), {
+    shell: 'npx mocha --grep="ab" "tests/own/*.js"',
+  });
+  assert.deepEqual(mocha(`npx mocha --grep="a 'b' c" "tests/own/*.js"`), {
+    shell: `npx mocha --grep="a 'b' c" "tests/own/*.js"`,
+  });
   assert.equal(mocha(`npx mocha --grep="x"'ab' "tests/own/*.js"`).shell, 'npx mocha --grep="xab" "tests/own/*.js"');
 });
 
@@ -791,4 +730,338 @@ test('cmd.exe joins a double-quoted span to the double-quoted span before it als
   assert.deepEqual(partCommand(own, { ...options, cmd: true }), {
     shell: `npm run x && node --test --test-reporter=tap tests/own/a.mjs --test-name-pattern="ab`,
   });
+});
+
+const result = (title, status, extra = {}) => ({
+  title,
+  passed: status === 'ok',
+  failed: status === 'not ok',
+  ...extra,
+});
+
+test('readTap reads the file a location line names, only from the block of its own result', () => {
+  const tap = [
+    'not ok 1 - a',
+    '  ---',
+    "  location: 'C:\\\\repo\\\\it''s.test.mjs:12:3'",
+    '  ...',
+    'not ok 2 - b',
+    '  ---',
+    '  error: x',
+    '  ...',
+    'not ok 3 - c',
+  ].join('\n');
+  assert.deepEqual(
+    readTap(tap).results.map((entry) => entry.location),
+    ["C:\\repo\\it's.test.mjs", null, null],
+  );
+});
+
+test('readRuns lists failing tests that are no Known Failure and covers a parent of listed ones', () => {
+  const text = [
+    '    not ok 1 - [R1-04] nested',
+    '    ok 2 - fine',
+    'not ok 1 - group',
+    '    not ok 1 - old',
+    'not ok 2 - holder of old',
+    'not ok 3 - [Q-a-b] named',
+    '1..3',
+  ].join('\n');
+  const { tests, failing, unnamed } = readRuns([{ status: 1, text }], ['old']);
+  assert.equal(tests, 3);
+  assert.equal(unnamed, false);
+  assert.deepEqual(
+    failing.map(({ title, id, covered }) => [title, id, covered]),
+    [
+      ['[R1-04] nested', 'R1-04', false],
+      ['group', null, true],
+      ['holder of old', null, false],
+      ['[Q-a-b] named', 'Q-a-b', false],
+    ],
+  );
+});
+
+test('readRuns calls a failed command unnamed when it names no failing test but a Known one', () => {
+  assert.equal(readRuns([{ status: 1, text: 'lint broke' }], []).unnamed, true);
+  assert.equal(readRuns([{ status: 1, text: 'not ok 1 - old' }], ['old']).unnamed, true);
+  assert.equal(readRuns([{ status: 0, text: 'ok 1 - a' }], []).unnamed, false);
+});
+
+test('aloneRuns selects IDs per file, runs a file whole for a test without one, and skips covered tests', () => {
+  const tests = [
+    { id: 'R1-01', covered: false, paths: ['b'] },
+    { id: 'R1-01', covered: false, paths: ['b'] },
+    { id: 'R1-02', covered: false, paths: ['b', 'a'] },
+    { id: null, covered: false, paths: ['a'] },
+    { id: null, covered: true, paths: ['c'] },
+  ];
+  assert.deepEqual(aloneRuns(tests), [
+    { path: 'a', ids: ['R1-02'], whole: true },
+    { path: 'b', ids: ['R1-01', 'R1-02'], whole: false },
+  ]);
+});
+
+test('judge passes a reported pass, or a silent pass of a whole file, and breaks everything else', () => {
+  const runs = new Map([
+    ['whole', { status: 0, whole: true, results: [] }],
+    ['ids', { status: 0, whole: false, results: [result('p', 'ok'), result('f', 'not ok'), result('f', 'ok')] }],
+  ]);
+  const of = (title, ...paths) => ({ title, id: null, paths });
+  const verdict = judge(
+    [of('p', 'ids'), of('f', 'ids'), of('gone', 'ids'), of('gone', 'whole'), of('p', 'never'), of('p', 'ids', 'never')],
+    runs,
+  );
+  assert.deepEqual(
+    verdict.alone.map(({ title, path }) => [title, path]),
+    [
+      ['p', 'ids'],
+      ['gone', 'whole'],
+      ['p', 'ids'],
+    ],
+  );
+  assert.deepEqual(
+    verdict.breaks.map(({ title, path }) => [title, path]),
+    [
+      ['f', 'ids'],
+      ['gone', 'ids'],
+      ['p', 'never'],
+    ],
+  );
+});
+
+test('report orders the passes by itself, fix commits, and breaks, and counts the breaks', () => {
+  const entry = (title) => ({ path: 'x.test.mjs', title, id: null });
+  const lines = report({
+    tests: 4,
+    breaks: [entry('b')],
+    alone: [entry('a')],
+    unnamed: true,
+    fixCommits: ['Fix commit: 1 x'],
+    folder: 'f',
+  });
+  assert.deepEqual(lines, [
+    'Gate suites: full',
+    'Suite: fail - 1 failing',
+    'Passed by itself: x.test.mjs - a',
+    'Fix commit: 1 x',
+    'Break: x.test.mjs - b',
+    'Break: the full suite failed and named no failing test',
+    'Suite results: f',
+  ]);
+  assert.equal(
+    report({ tests: 4, breaks: [], alone: [], unnamed: false, fixCommits: [], folder: 'f' })[1],
+    'Suite: pass - 4 tests',
+  );
+});
+
+test('stepCommands keeps the shell changes before each step and leaves a line it cannot cut', () => {
+  assert.deepEqual(stepCommands('lint && cd tools && export A=1 && node --test && echo done 2>&1'), [
+    'lint',
+    'cd tools && export A=1 && node --test',
+    'cd tools && export A=1 && echo done 2>&1',
+  ]);
+  for (const line of ['a || b && c', 'a; b && c', '(a && b)', "a --grep 'x && y'", 'cd x && cd y']) {
+    assert.deepEqual(stepCommands(line), [line]);
+  }
+});
+
+test('mergeResults lets the last result of a title win and keeps whose result it was', () => {
+  const files = [
+    { own: true, results: [result('a', 'not ok'), result('b', 'ok')] },
+    { own: false, results: [result('s', 'not ok'), result('quiet', 'not ok')] },
+  ];
+  const [own, sibling] = mergeResults({
+    files,
+    alone: [[result('a', 'ok'), result('s', 'ok'), result('b', 'not ok'), result('new', 'ok')]],
+    passed: ['quiet'],
+    rerun: [[result('a', 'not ok')]],
+  });
+  const shape = (group) => group.results.map(({ title, passed, failed }) => [title, passed, failed]);
+  assert.deepEqual(shape(own), [
+    ['a', false, true],
+    ['b', false, true],
+    ['new', true, false],
+  ]);
+  assert.deepEqual(shape(sibling), [
+    ['s', true, false],
+    ['quiet', false, false],
+  ]);
+});
+
+test('rerunResult drops a passing break, adds a new failing test, and leaves out a Known Failure', () => {
+  const suite = { head: 'h', breaks: [{ path: 'a.test.mjs', title: 'old', id: null }], unnamed: false };
+  const run = (text, status) => [{ path: 'a.test.mjs', whole: true, status, text }];
+  const passed = rerunResult(suite, run('ok 1 - old\n1..1\n', 0), []);
+  assert.deepEqual([passed.suite.breaks, passed.tests, passed.failed], [[], 1, 0]);
+  const other = rerunResult(suite, run('ok 1 - old\nnot ok 2 - new\nnot ok 3 - known\n1..3\n', 1), ['known']);
+  assert.deepEqual(other.suite.breaks, [{ path: 'a.test.mjs', title: 'new', id: null }]);
+  assert.deepEqual([other.tests, other.failed], [3, 1]);
+  const lost = rerunResult(suite, run('1..0\n', 1), []);
+  assert.deepEqual([lost.suite.breaks.length, lost.suite.unnamed], [1, true]);
+});
+
+test('readTap takes a location only from a whole location line inside the block of its result', () => {
+  const at = (...lines) => readTap(['not ok 1 - t', ...lines].join('\n')).results[0].location;
+  const block = (line) => at('  ---', line, '  ...');
+  assert.equal(block("  location: '/p/a.mjs:12:34' "), '/p/a.mjs');
+  assert.equal(block("  location: '/p/v:1:2/a.mjs:3:4'"), '/p/v:1:2/a.mjs');
+  assert.equal(block("  location: '/p/a.mjs:1:1' and more"), null);
+  assert.equal(block("  note location: '/p/a.mjs:1:1'"), null);
+  assert.equal(at('  diagnostic', "  location: '/p/a.mjs:1:1'"), null);
+  assert.equal(at('  ---', '  code: 1', '  ...', "  location: '/p/a.mjs:1:1'"), null);
+  assert.equal(at('  ---', '  code: 1'), null);
+});
+
+test('readTap finds a location that follows other keys of its block', () => {
+  const text = [
+    'not ok 1 - first',
+    '  ---',
+    "  location: '/p/first.mjs:1:1'",
+    '  ...',
+    'not ok 2 - second',
+    '  ---',
+    '  duration_ms: 1',
+    '',
+    "  location: '/p/second.mjs:2:2'",
+    '  ...',
+  ].join('\n');
+  assert.equal(readTap(text).results[1].location, '/p/second.mjs');
+});
+
+const failingOf = (...lines) => readRuns([{ status: 1, text: lines.join('\n') }], ['known']).failing;
+
+test('a scenario ID is read only from the start of a title, with a rule number of any length', () => {
+  assert.equal(failingOf('not ok 1 - [R12-3] x')[0].id, 'R12-3');
+  assert.equal(failingOf('not ok 1 - see [R1-1]')[0].id, null);
+});
+
+test('a parent is covered only without an ID and with failing nested tests that are all listed', () => {
+  const parent = (title, ...nested) => failingOf(...nested, `not ok 9 - ${title}`).at(-1).covered;
+  assert.equal(parent('p', '    not ok 1 - c'), true);
+  assert.equal(parent('[R1-1] p', '    not ok 1 - c'), false);
+  assert.equal(parent('p', '    ok 1 - c'), false);
+  assert.equal(parent('p', '    not ok 1 - c', '    not ok 2 - known'), false);
+});
+
+test('one unnamed failed command among passing ones makes the run unnamed', () => {
+  const runs = [
+    { status: 1, text: '' },
+    { status: 0, text: 'ok 1 - a' },
+  ];
+  assert.equal(readRuns(runs, []).unnamed, true);
+  assert.equal(
+    rerunResult(
+      { breaks: [] },
+      runs.map((run) => ({ ...run, path: 'p' })),
+      [],
+    ).suite.unnamed,
+    true,
+  );
+});
+
+test('stepCommands keeps each kind of shell change before the steps after it', () => {
+  for (const change of ['pushd a', 'set X=1', 'source env.sh', '. env.sh']) {
+    assert.deepEqual(stepCommands(`${change} && npm test`), [`${change} && npm test`], change);
+  }
+  const commands = stepCommands('npm run a &&  cd b && npm test').map((command) => command.trim());
+  assert.deepEqual(commands, ['npm run a', 'cd b && npm test']);
+});
+
+test('stepCommands cuts around quoted joiners and never around a background command', () => {
+  for (const quoted of ['node -e "a;b"', "node -e 'a;b'"]) {
+    assert.deepEqual(stepCommands(`${quoted} && npm test`), [quoted, 'npm test']);
+  }
+  const line = 'npm run a & npm run b && npm test';
+  assert.deepEqual(stepCommands(line), [line]);
+});
+
+test('stepCommands cuts a line whose & is quoted for a shell that reads escaped quotes', () => {
+  // A POSIX shell reads two words, `a">` and `&"b`: the `>` and the `&` are both text.
+  const quoted = String.raw`echo "a\">""&\"b"`;
+  assert.deepEqual(stepCommands(`${quoted} && npm test`), [quoted, 'npm test']);
+});
+
+test('the files of a split part are words only, however a path token is spaced', () => {
+  const token = { text: 'tests/own/a.mjs', raw: 'tests/own/a.mjs  tests/own/b.mjs' };
+  const lenient = { ok: true, prefix: [{ raw: 'node' }, { raw: '--test' }], paths: [token], before: '', after: '' };
+  const { own } = splitSuite(lenient, { suite: 'x', active: ['tests/own'], others: [] });
+  assert.deepEqual(own.files, ['tests/own/a.mjs', 'tests/own/b.mjs']);
+});
+
+test('judge breaks only the file that reports the failure, even when another file passes the title', () => {
+  const run = (status, results) => ({ status, whole: false, results });
+  const runs = new Map([
+    ['a', run(1, [{ title: 't', passed: false, failed: true }])],
+    ['b', run(0, [{ title: 't', passed: true, failed: false }])],
+    ['c', run(0, [])],
+  ]);
+  for (const paths of [
+    ['a', 'b'],
+    ['a', 'c'],
+  ]) {
+    assert.deepEqual(judge([{ title: 't', id: null, paths }], runs), {
+      breaks: [{ path: 'a', title: 't', id: null }],
+      alone: [],
+    });
+  }
+});
+
+const rerun = (breaks, ...runs) =>
+  rerunResult(
+    { breaks },
+    runs.map((lines) => ({ path: 'p', whole: true, status: 0, text: lines.join('\n') })),
+    ['known'],
+  );
+
+test('rerunResult counts only the leaf tests that passed or failed', () => {
+  assert.equal(rerun([], ['    ok 1 - child', 'ok 1 - parent', 'ok 2 - later # SKIP']).tests, 1);
+});
+
+test('rerunResult counts a test that failed in any run once, and never a Known Failure', () => {
+  assert.equal(rerun([], ['not ok 1 - t'], ['ok 1 - t']).failed, 1);
+  assert.equal(rerun([], ['not ok 1 - known']).failed, 0);
+});
+
+test('rerunResult lists each open break once and drops one whose whole file passed without it', () => {
+  const open = { path: 'p', title: 't', id: null };
+  assert.equal(rerun([open], ['not ok 1 - t']).suite.breaks.length, 1);
+  assert.equal(rerun([], ['not ok 1 - t'], ['not ok 1 - t']).suite.breaks.length, 1);
+  assert.deepEqual(rerun([open], ['ok 1 - other']).suite.breaks, []);
+});
+
+test('report fails for a named break alone, and breakLines gives no line without a break', () => {
+  const lines = report({
+    tests: 3,
+    breaks: [{ path: 'p', title: 't' }],
+    alone: [],
+    unnamed: false,
+    fixCommits: [],
+    folder: 'f',
+  });
+  assert.equal(lines[1], 'Suite: fail - 1 failing');
+  assert.deepEqual(breakLines({ breaks: [], unnamed: false }), []);
+});
+
+const passing = { title: 't', passed: true, failed: false };
+const failing = { title: 't', passed: false, failed: true };
+const skipped = { title: 't', passed: false, failed: false };
+const merged = (files, later) =>
+  mergeResults({ files: [{ own: false, results: files }], alone: [], passed: [], rerun: [later] });
+
+test('mergeResults takes no result from a skipped test and keeps a failure of the same file', () => {
+  const [own, other] = merged([], [skipped]);
+  assert.deepEqual([own.results, other.results], [[], []]);
+  assert.equal(merged([], [failing, passing])[0].results[0].failed, true);
+});
+
+test('mergeResults leaves a skipped entry skipped when its title passes later', () => {
+  const [own, other] = merged([skipped], [passing]);
+  assert.deepEqual(other.results, [{ ...skipped, own: false }]);
+  assert.deepEqual(own.results, [{ ...passing, own: true }]);
+});
+
+test('cmdQuotes writes paired single-quoted spans in double quotes and keeps every other span', () => {
+  assert.equal(cmdQuotes("node --test 'a $b/`c`.mjs' 'x/*.mjs'"), 'node --test "a $b/`c`.mjs" "x/*.mjs"');
+  assert.equal(cmdQuotes(`run "it's" 'say "hi"' don't`), `run "it's" 'say "hi"' don't`);
+  assert.equal(cmdQuotes(`--grep="x"'ab'`), '--grep="xab"');
 });

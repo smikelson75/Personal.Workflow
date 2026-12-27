@@ -13,7 +13,6 @@ const PLAN_FILE = '.workflow/plans/demo/plan.md';
 const WAIVER_FILE = '.workflow/mutation-waivers.json';
 const INITIAL_A =
   'import assert from "node:assert/strict";\nimport { test } from "node:test";\nimport { a } from "../../src/a.mjs";\ntest("a", () => assert.equal(a(1), 2));\n';
-const CONTINUE_LINE = 'Continue: run /work-planner demo in a fresh Conversation.';
 
 // src/a.mjs: line 1 header, line k (2..11) is `  const v<k-1> = n + <k-1>;`, line 12 closes.
 function aLine(k) {
@@ -93,6 +92,8 @@ function readWaiverText(fx) {
 
 function setupFixture({ config = '{"addon": "fake-mut"}\n', waivers = null, files = {} } = {}) {
   const repo = tempRepo();
+  // Every file added after this commit holds only changed lines.
+  const emptyBase = repo.commit('empty');
   const extDir = mkdtempSync(join(tmpdir(), 'wfcore-p33-s04-'));
   const responseFile = join(extDir, 'gate-response.json');
 
@@ -118,7 +119,7 @@ function setupFixture({ config = '{"addon": "fake-mut"}\n', waivers = null, file
       '- Next: gate P01',
       `- Tests locked: \`${baseSha}\``,
       '- Oracle: `tests/acceptance`',
-      `- Phase base: \`${baseSha}\``,
+      `- Phase base: \`${emptyBase}\``,
       `- Reconciled: \`${baseSha}\``,
       '',
       '## P01 slices',
@@ -248,12 +249,12 @@ function toReview(fx, first, rerun, claims) {
 }
 
 function approve(fx, confirmed) {
-  return runRound(fx.repo.dir, ['verdict', 'demo', 'P01', 'approve', ...claimArgs(confirmed, '--confirmed')], fx.env);
+  return runRound(fx.repo.dir, ['verdict', 'demo', 'P01', ...claimArgs(confirmed, '--confirmed')], fx.env);
 }
 
 const COND = (n) => surv(`src/a.mjs:${n}:1:Cond`, 'true');
 
-test('[R158-04] approve within the cap writes the 2 confirmed equivalents to a new Waiver File and counts them', () => {
+test('[R158-04] verdict writes the 2 confirmed equivalents to a new Waiver File and counts them', () => {
   const fx = setupFixture();
   try {
     const arith = surv('src/a.mjs:3:1:Arith', 'n - 1');
@@ -284,81 +285,50 @@ test('[R158-04] approve within the cap writes the 2 confirmed equivalents to a n
   }
 });
 
-test('[R158-05] over the default cap nothing is written at exit 6, and cap approve writes 4 developer Waivers', () => {
-  const fx = setupFixture();
-  try {
-    const survivors = [2, 3, 4, 5].map(COND);
-    const claims = survivors.map((s, i) => [s.id, `reason ${i + 1}`]);
-    toReview(fx, survivors, survivors, claims);
-
-    const verdictRes = approve(fx, claims);
-    assert.equal(verdictRes.status, 6, `${verdictRes.stdout}${verdictRes.stderr}`);
-    assert.equal(stdoutLines(verdictRes.stdout)[0], 'Question: 4 confirmed equivalents exceed the cap of 3');
-    assert.equal(existsSync(join(fx.repo.dir, WAIVER_FILE)), false);
-
-    const capRes = runRound(fx.repo.dir, ['cap', 'demo', 'P01', 'approve'], fx.env);
-    assert.equal(capRes.status, 0, `${capRes.stdout}${capRes.stderr}`);
-    const expected = waiverText(
-      survivors.map((s, i) => waiver('src/a.mjs', 'Cond', aLine(s.line), 'true', [1], `reason ${i + 1}`, 'developer')),
-    );
-    assert.equal(readWaiverText(fx), expected);
-    assert.ok(stdoutLines(capRes.stdout).includes('Mutation waivers: 4 persisted, 0 matched this run, 4 new'), capRes.stdout);
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R158-06] cap decline leaves the committed Waiver File byte-identical and prints its count before Continue', () => {
+test('[R158-06] a failed round leaves the committed Waiver File byte-identical and prints its count', () => {
   const committed = [waiver('src/b.mjs', 'Cond', '  return n;', 'true', [1], 'kept')];
   const fx = setupFixture({ waivers: committed });
   try {
     const survivors = [2, 3, 4, 5].map(COND);
     const claims = survivors.map((s, i) => [s.id, `reason ${i + 1}`]);
     toReview(fx, survivors, survivors, claims);
-    assert.equal(approve(fx, claims).status, 6);
 
-    const res = runRound(fx.repo.dir, ['cap', 'demo', 'P01', 'decline'], fx.env);
-    assert.equal(res.status, 5, `${res.stdout}${res.stderr}`);
+    const res = runRound(fx.repo.dir, ['fail', 'demo', 'P01', '--reason', 'no verdict'], fx.env);
+    assert.equal(res.status, 0, `${res.stdout}${res.stderr}`);
     assert.equal(readWaiverText(fx), fx.waiverFileText);
-
-    const out = stdoutLines(res.stdout);
-    assert.equal(out[out.length - 1], CONTINUE_LINE);
-    assert.equal(out[out.length - 2], 'Mutation waivers: 1 persisted, 0 matched this run, 0 new');
+    assert.deepEqual(stdoutLines(res.stdout), [
+      'Mutation round over: no verdict',
+      'Mutation: fake-mut - 1 files, 0 killed, 4 unproven survivors, score 0.0% on changed lines',
+      'Mutation log: reports/m.log',
+      'Mutation waivers: 1 persisted, 0 matched this run, 0 new',
+      'Mutation fix round: closed 0 of 4 survivors, 0 equivalents',
+      'Commit: docs(demo): record P01 mutation round',
+    ]);
     assert.deepEqual(gitStatusPaths(fx.repo.dir), [PHASE_FILE, PLAN_FILE]);
   } finally {
     fx.cleanup();
   }
 });
 
-test('[R158-07] exhaustion within the cap writes the round 1 equivalent; a contract breach writes nothing', () => {
+test('[R158-07] a failed rerun keeps the confirmed equivalent; a contract breach writes nothing', () => {
   const equivalent = COND(2);
   const other = surv('src/a.mjs:3:1:Arith', 'n - 1');
-  const rejectRound1 = (fx) => {
+  const review = (fx) =>
     toReview(fx, [equivalent, other], [equivalent, other], [
       [equivalent.id, 'dead branch'],
       [other.id, 'maybe'],
     ]);
-    const res = runRound(
-      fx.repo.dir,
-      ['verdict', 'demo', 'P01', 'reject', '--confirmed', `${equivalent.id}=dead branch`, '--critique', 'the second claim is wrong'],
-      fx.env,
-    );
-    assert.equal(res.status, 3, `${res.stdout}${res.stderr}`);
-    assert.deepEqual(stdoutLines(res.stdout), ['Dispatch: S04']);
-  };
 
   const fx = setupFixture();
   try {
-    rejectRound1(fx);
+    review(fx);
     fx.setGate(1, exit1('4 mutants errored at runtime'));
-    editRound(fx.repo, 2);
-    const r2 = runRound(fx.repo.dir, ['check', 'demo', 'P01'], fx.env);
-    assert.equal(r2.status, 3, `${r2.stdout}${r2.stderr}`);
-    assert.deepEqual(stdoutLines(r2.stdout), ['Dispatch: S05']);
-    editRound(fx.repo, 3);
-    const r3 = runRound(fx.repo.dir, ['check', 'demo', 'P01'], fx.env);
-    assert.equal(r3.status, 5, `${r3.stdout}${r3.stderr}`);
-
+    const res = approve(fx, [[equivalent.id, 'dead branch']]);
+    assert.equal(res.status, 0, `${res.stdout}${res.stderr}`);
+    assert.equal(
+      stdoutLines(res.stdout)[0],
+      "Mutation rerun failed: 4 mutants errored at runtime - the round's tests were reverted",
+    );
     assert.equal(
       readWaiverText(fx),
       waiverText([waiver('src/a.mjs', 'Cond', aLine(2), 'true', [1], 'dead branch')]),
@@ -371,10 +341,9 @@ test('[R158-07] exhaustion within the cap writes the round 1 equivalent; a contr
 
   const fx2 = setupFixture();
   try {
-    rejectRound1(fx2);
+    review(fx2);
     fx2.setGate(7, exit1('unused'));
-    editRound(fx2.repo, 2);
-    const res = runRound(fx2.repo.dir, ['check', 'demo', 'P01'], fx2.env);
+    const res = approve(fx2, [[equivalent.id, 'dead branch']]);
     assert.equal(res.status, 1, `${res.stdout}${res.stderr}`);
     assert.equal(existsSync(join(fx2.repo.dir, WAIVER_FILE)), false);
   } finally {
@@ -460,22 +429,19 @@ test('[R160-04] waiverCap 5 with 6 matched Waivers and 4 new equivalents asks no
   }
 });
 
-test('[Q-zero-repeated-equivalent-approvals] after the Developer approved 2 equivalents at cap 0, a later run asks and judges nothing', () => {
-  const fx = setupFixture({ config: '{"addon": "fake-mut", "waiverCap": 0}\n' });
+test('[Q-zero-repeated-equivalent-approvals] after 2 equivalents were saved, a later run asks and judges nothing', () => {
+  const fx = setupFixture();
   try {
     const survivors = [COND(2), surv('src/a.mjs:3:1:Arith', 'n - 1')];
     const claims = survivors.map((s, i) => [s.id, `reason ${i + 1}`]);
     toReview(fx, survivors, survivors, claims);
 
     const verdictRes = approve(fx, claims);
-    assert.equal(verdictRes.status, 6, `${verdictRes.stdout}${verdictRes.stderr}`);
-    assert.equal(stdoutLines(verdictRes.stdout)[0], 'Question: 2 confirmed equivalents exceed the cap of 0');
-    const capRes = runRound(fx.repo.dir, ['cap', 'demo', 'P01', 'approve'], fx.env);
-    assert.equal(capRes.status, 0, `${capRes.stdout}${capRes.stderr}`);
+    assert.equal(verdictRes.status, 0, `${verdictRes.stdout}${verdictRes.stderr}`);
     fx.repo.commit('test(demo): kill P01 mutation survivors');
 
     fx.setGate(2, result(survivors));
-    const again = runRound(fx.repo.dir, ['open', 'demo', 'P01'], fx.env);
+    const again = runRound(fx.repo.dir, ['open', 'demo', 'P01', '--again'], fx.env);
     assert.equal(again.status, 0, `${again.stdout}${again.stderr}`);
     const out = stdoutLines(again.stdout);
     for (const prefix of ['Dispatch:', 'Review:', 'Question:', 'Equivalent:']) {

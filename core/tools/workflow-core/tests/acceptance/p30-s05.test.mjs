@@ -84,6 +84,8 @@ const show = (value) => JSON.stringify(value).replace(/[^ -~]/g, (c) => `U+${c.c
 // Opens round 1 on a fake-mut fixture whose Gate suite line ends in the given prose, and returns the Done when line.
 function openWithProse(prose) {
   const repo = tempRepo();
+  // Every file added after this commit holds only changed lines.
+  const emptyBase = repo.commit('empty');
   const extDir = mkdtempSync(join(tmpdir(), 'wfcore-gate-'));
   try {
     const cfgPath = join(extDir, 'gate.json');
@@ -108,7 +110,7 @@ function openWithProse(prose) {
         '- Next: gate P01',
         `- Tests locked: \`${baseSha}\``,
         '- Oracle: `tests/acceptance`',
-        `- Phase base: \`${baseSha}\``,
+        `- Phase base: \`${emptyBase}\``,
         `- Reconciled: \`${baseSha}\``,
         '',
         '## P01 slices',

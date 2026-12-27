@@ -58,7 +58,7 @@ test('[R135-20] landing prints Re-verify: none after a full pass that follows th
   }
 });
 
-test('[R135-21] landing without a state file names the Phase after a merge and prints none without one', () => {
+test('[R135-21] landing without a state file names the Phase, with or without a merge', () => {
   const merged = gateRepo();
   try {
     completeP04(merged);
@@ -76,7 +76,7 @@ test('[R135-21] landing without a state file names the Phase after a merge and p
     rmSync(plain.results(), { recursive: true, force: true });
     const res = plain.run('landing');
     assert.equal(res.status, 0);
-    assert.deepEqual(res.lines, ['Re-verify: none']);
+    assert.deepEqual(res.lines, ['Re-verify: calc P04']);
   } finally {
     plain.cleanup();
   }

@@ -1,8 +1,8 @@
-# Gate Step 3 — Locked Tests
+# Gate Step 4 — Locked Tests
 
 [← Phase Gate hub](./README.md)
 
-The third Gate step proves the oracle was not weakened: `git diff --exit-code <Tests locked> -- <oracle paths>` must show the acceptance tests byte-identical to the commit where they were locked. This is the backstop behind the real-time guard hook — together they stop an implementer from making code pass by changing what the tests expect.
+The fourth and last Gate step proves the oracle was not weakened: `git diff --exit-code <Tests locked> -- <oracle paths>` must show the acceptance tests byte-identical to the commit where they were locked. This is the backstop behind the real-time guard hook — together they stop an implementer from making code pass by changing what the tests expect.
 
 ## The Pieces
 
@@ -36,7 +36,7 @@ flowchart TD
     Hook -->|"edit targets oracle path<br/>tracked at the lock ref"| Deny["deny + reason:<br/>'Stop and report instead of editing it'"]
     Hook -->|not an oracle path,<br/>or repair/review window open| Allow["allow"]
     Allow --> Diff
-    Diff -->|exit 0| PASS(["Step passes → Mutation"])
+    Diff -->|exit 0| PASS(["Step passes → Phase completed"])
     Diff -->|oracle changed| FAIL(["Gate fails → Triage:<br/>report to the user; never write a<br/>Card that accepts the change"])
 ```
 
@@ -45,7 +45,7 @@ flowchart TD
 [guard-locked-tests.mjs](../../core/hooks/scripts/guard-locked-tests.mjs) runs before every tool call ([claude-settings.json](../../core/claude-settings.json) wires it as a `PreToolUse` command hook, 10s timeout):
 
 1. Ignore non-edit tools (`edit|create|write|patch|replace|insert`), then extract every target path from the tool arguments (including patch-format `*** Update File:` and `*** Move to:` lines).
-2. For each path, find its repository root. Deny any edit of the Waiver File `.workflow/mutation-waivers.json`, with or without a plan; only [Gate Step 4](./04-mutation-testing.md) writes it. Then read every `.workflow/plans/*/plan.md` there: collect `Tests locked`, `Oracle`, and `Next`.
+2. For each path, find its repository root. Deny any edit of the Waiver File `.workflow/mutation-waivers.json`, with or without a plan; only the [mutation step](./04-mutation-testing.md) writes it. Then read every `.workflow/plans/*/plan.md` there: collect `Tests locked`, `Oracle`, and `Next`.
 3. **Allow windows:** a plan whose `Next` is `phase review …` is skipped entirely (Phase Review may change tests); a plan whose `Next` is `fixture repair SNN` allows only that Card's `Acceptance tests` paths, read from the newest phase file.
 4. Deny when the path is under an `Oracle` root, outside the allowed repair paths, and tracked at the lock ref — new test files for a future Card are not blocked.
 5. **Fail open by design:** any internal error allows the call, because a broken guard must not block every edit — the Gate's diff is the backstop. The same is true when `node` is missing from the PATH, or when Claude Code is started without the guard settings / Copilot CLI runs in an untrusted folder.
@@ -54,7 +54,7 @@ flowchart TD
 
 `Next: fixture repair SNN` opens a narrow window (no user involved) for a `test-fix` Card of one of two kinds:
 
-- **`Scope: fixture`:** a locked test fails because its fixture had a second, unchecked fault, or because of its harness environment (environment variables, spawn options, temp folders, working folder). A harness-environment repair may touch a shared support file that the Card's `Acceptance tests` name. A `senior-engineer` stop can raise this Card as well as Triage.
+- **`Scope: fixture`:** a locked test fails because its fixture had a second, unchecked fault, or because of its harness environment (environment variables, spawn options, temp folders, working folder). A harness-environment repair may touch a shared support file that the Card's `Acceptance tests` name. A `senior-engineer` stop can raise this Card as well as a `Late Fix`.
 - **`Scope: regression`:** a Review fix gets new tagged cases that show the defect, with no existing line changed. Every regression Card of a Review round is locked before any fix Card of that round starts.
 
 ```mermaid

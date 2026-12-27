@@ -27,9 +27,13 @@ test('[R150-42] a fix round stops when the suite line and the Harness run comman
   try {
     repo.write('.gitignore', 'reports/\n');
     repo.write(['AGENTS', 'md'].join('.'), '# Calc\nStack: fake-stack\n');
-    repo.write('src/total.mjs', 'export function total(n) {\n  return n + 1;\n}\n');
+    repo.write('src/total.mjs', 'export function total(n) {\n  return n;\n}\n');
     repo.write(SUITE, SUITE_TEXT);
     const base = repo.commit('base');
+    // The survivor line 2 is changed on a Working Branch, so it is a changed line.
+    const branched = spawnSync('git', ['switch', '-c', 'workflow/calc-p01'], { cwd: repo.dir, encoding: 'utf8' });
+    assert.equal(branched.status, 0, branched.stderr);
+    repo.write('src/total.mjs', 'export function total(n) {\n  return n + 1;\n}\n');
     repo.write(
       PLAN,
       [

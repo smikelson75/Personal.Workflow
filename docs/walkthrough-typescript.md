@@ -283,13 +283,14 @@ Start a fresh Conversation and type:
    - `main` cards build core structure/types in the main session; `junior` cards run in parallel on the `junior-engineer` subagent.
    - Each slice runs only its own tests, for example `npm run typecheck && npm run lint && npm run format:check && npm run build && npx vitest run -t "\[(...)\]" tests/acceptance/p01-s02.test.ts`, runs [fixture-leak.mjs](../core/skills/pull-work/scripts/fixture-leak.mjs) on `junior` and `senior` cards, and commits (`feat(calc-repl): <slice name>`).
 
-2. **Phase Gate & Review (automatic):**
-   - Runs all 4 gate checks:
-     1. **Suite:** `npm run typecheck && npm run lint && npm run format:check && npm run build && npx vitest run tests/`, with Vitest set to report TAP (the line names its test path, so it passes the suite line check in `/work-planner`)
-     2. **Traceability:** `node .github/skills/pull-work/scripts/gate-suites.mjs trace calc-repl P01`, which reads the saved suite results and starts no test
-     3. **Lock check:** `git diff --exit-code <Tests locked> -- tests/acceptance`
-     4. **Mutation:** runs the add-on named in `mutation.workflow.json` (skipped until `/stryker-typescript` has written it) *(note: `TypeRejected` mutants are reported as a sign of strong types, not failures)*
-   - Runs three `code-review` agents in one parallel batch, one per Review Lens, on the Phase's code and completes the phase.
+2. **Review & Phase Gate (automatic):**
+   - Runs three `code-review` agents in one parallel batch, one per Review Lens, on the Phase's code, and fixes what they confirm.
+   - Then runs the 4 gate steps, in this order:
+     1. **Mutation:** runs the add-on named in `mutation.workflow.json`, with at most one fix round (skipped until `/stryker-typescript` has written it) *(note: `TypeRejected` mutants are reported as a sign of strong types, not failures)*
+     2. **Suite, once:** `npm run typecheck && npm run lint && npm run format:check && npm run build && npx vitest run tests/`, with Vitest set to report TAP (the line names its test path, so it passes the suite line check in `/work-planner`). A test that breaks here is repaired in the same run as a `Late Fix`
+     3. **Traceability:** `node .github/skills/pull-work/scripts/gate-suites.mjs trace calc-repl P01`, which reads the saved suite results and starts no test
+     4. **Lock check:** `git diff --exit-code <Tests locked> -- tests/acceptance`
+   - Completes the phase.
 
 It stops with a Phase completion brief.
 

@@ -1,6 +1,6 @@
 // Pure parsing of a Phase file's Cards and formatting of the audit block, for landing-audit.mjs.
 const CARD_HEAD = /^## (S\d+) - (.+)$/;
-const FIX_TITLE = /^Review round \d+ fix: (.+)$/;
+const FIX_TITLE = /^(?:Review round \d+ fix|Late Fix round \d+): (.+)$/;
 const FILES_LINE = /^- \*\*Files:\*\*(.*)$/;
 const RETRY_LINE = /^- \*\*Retry (\d+):\*\* (.+)$/;
 const VERDICT_LINE = /^- \*\*Verdict:\*\* (approve|reject)$/;
@@ -9,7 +9,8 @@ const ORACLE_KINDS = [
   ['Regression cases for ', 'regression case'],
 ];
 export const SCOPE = /^[a-z]+\(([^)]+)\)!?:/;
-export const REVIEW = /^Audit-Review: (P\d+) (sweep|refix|merge) contract=(\d+) trust=(\d+) sibling=(\d+) fix=(\d+) dropped=(\d+)$/;
+export const REVIEW =
+  /^Audit-Review: (P\d+) (sweep|refix|merge) contract=(\d+) trust=(\d+) sibling=(\d+) fix=(\d+) dropped=(\d+)$/;
 export const DROPPED = /^Audit-Dropped: (P\d+) (\S+:\d+ - .+)$/;
 export const SIBLING = /^Audit-Sibling: (P\d+) (S\d+)$/;
 
@@ -70,10 +71,13 @@ function reviewLines(products, prefix, multi) {
       );
     }
   }
-  return [...lines, ...phases.filter((phase) => !isRecorded(phase)).map((phase) => `Review: ${phase.label}: not recorded`)];
+  return [
+    ...lines,
+    ...phases.filter((phase) => !isRecorded(phase)).map((phase) => `Review: ${phase.label}: not recorded`),
+  ];
 }
 
-function fixLines(products, cards, multi) {
+function fixLines(products, cards) {
   const fixes = cards.filter((card) => card.defect !== null);
   const retries = cards.flatMap((card) => card.retries.map((retry) => ({ ...retry, name: card.name })));
   if (fixes.length === 0 && retries.length === 0) return ['Fixes: none'];
@@ -122,7 +126,7 @@ export function formatAudit({ multi, products }) {
   return [
     'Landing Audit:',
     ...reviewLines(products, prefix, multi),
-    ...fixLines(products, cards, multi),
+    ...fixLines(products, cards),
     ...oracleLines(products, cards, multi),
   ];
 }

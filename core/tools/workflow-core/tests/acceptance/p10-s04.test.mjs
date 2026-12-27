@@ -48,15 +48,6 @@ function gitStatusPaths(repoDir) {
     .sort();
 }
 
-function cardSection(phaseText, id) {
-  const lines = phaseText.split(/\r?\n/);
-  const start = lines.findIndex((line) => line.startsWith(`## ${id} - `));
-  assert.notEqual(start, -1, `missing Card ${id} in phase file`);
-  const rest = lines.slice(start + 1);
-  const next = rest.findIndex((line) => line.startsWith('## '));
-  return (next === -1 ? rest : rest.slice(0, next)).join('\n');
-}
-
 function makeSurvivor(id) {
   const [file, lineStr, , mutator] = id.split(':');
   return {
@@ -71,6 +62,8 @@ function makeSurvivor(id) {
 
 function setupFixture() {
   const repo = tempRepo();
+  // Every file added after this commit holds only changed lines.
+  const emptyBase = repo.commit('empty');
   const gateDir = mkdtempSync(join(tmpdir(), 'wfcore-gate-'));
   const gateResponseFile = join(gateDir, 'gate-response.json');
 
@@ -83,6 +76,8 @@ function setupFixture() {
       '  if (n === 0) return 0;',
       '  return n + 1;',
       '}',
+      // Lines 5 to 12, so that every survivor line exists.
+      ...Array.from({ length: 8 }, (_, i) => `export const k${i + 5} = ${i + 5};`),
       '',
     ].join('\n'),
   );
@@ -111,7 +106,7 @@ function setupFixture() {
       '- Next: gate P01',
       `- Tests locked: \`${baseSha}\``,
       '- Oracle: `tests/acceptance`',
-      `- Phase base: \`${baseSha}\``,
+      `- Phase base: \`${emptyBase}\``,
       `- Reconciled: \`${baseSha}\``,
       '',
       '## P01 slices',
@@ -189,7 +184,7 @@ function setupFixture() {
   };
 }
 
-test('[R129-01] verdict approve on clean rerun prints R127 summary, marks S03 completed, and leaves edit uncommitted', () => {
+test('[R129-01] verdict on a clean rerun prints the summary, marks S03 completed, and leaves the edit uncommitted', () => {
   const fx = setupFixture();
   try {
     fx.setGate(2, {
@@ -229,12 +224,13 @@ test('[R129-01] verdict approve on clean rerun prints R127 summary, marks S03 co
     assert.equal(checkRes.status, 4, checkRes.stderr);
     assert.deepEqual(stdoutLines(checkRes.stdout), ['Review: S03']);
 
-    const verdictRes = runRound(fx.repo.dir, ['verdict', 'demo', 'P01', 'approve'], fx.env);
+    const verdictRes = runRound(fx.repo.dir, ['verdict', 'demo', 'P01'], fx.env);
     assert.equal(verdictRes.status, 0, verdictRes.stderr);
     assert.deepEqual(stdoutLines(verdictRes.stdout), [
-      'Mutation: fake-mut - 1 files, 3 killed, 0 survived, 0 no coverage, score 100.0%',
+      'Mutation: fake-mut - 1 files, 3 killed, 0 unproven survivors, score 100.0% on changed lines',
       'Mutation log: reports/m.log',
-      'Mutation fixes: 1 rounds, 2 survivors killed, 0 equivalents',
+      'Mutation fix round: closed 2 of 2 survivors, 0 equivalents',
+      'Commit: test(demo): kill P01 mutation survivors',
     ]);
 
     const planText = readFileSync(join(fx.repo.dir, '.workflow/plans/demo/plan.md'), 'utf8');
@@ -246,56 +242,7 @@ test('[R129-01] verdict approve on clean rerun prints R127 summary, marks S03 co
   }
 });
 
-test('[R129-02] verdict reject writes Outcome on S03, opens S04 with Critique, and keeps unit-suite edit', () => {
-  const fx = setupFixture();
-  try {
-    fx.setGate(2, {
-      files: ['src/a.mjs'],
-      unitSuites: ['test/unit/**/*.test.mjs'],
-      counts: { killed: 1, survived: 1 },
-      survivors: [makeSurvivor('src/a.mjs:3:7:Cond')],
-      cause: null,
-      log: 'reports/m.log',
-    });
-    assert.equal(runRound(fx.repo.dir, ['open', 'demo', 'P01'], fx.env).status, 3);
-
-    const editedTest = "// round 1 edit\nexport const kept = true;\n";
-    fx.repo.write('test/unit/a.test.mjs', editedTest);
-
-    fx.setGate(0, {
-      files: ['src/a.mjs'],
-      unitSuites: ['test/unit/**/*.test.mjs'],
-      counts: { killed: 2, survived: 0 },
-      survivors: [],
-      cause: null,
-      log: 'reports/m.log',
-    });
-    assert.equal(runRound(fx.repo.dir, ['check', 'demo', 'P01'], fx.env).status, 4);
-
-    const critique = 'test/unit/a.test.mjs:14 asserts the timestamp in the error text';
-    const res = runRound(
-      fx.repo.dir,
-      ['verdict', 'demo', 'P01', 'reject', '--critique', critique],
-      fx.env,
-    );
-    assert.equal(res.status, 3, res.stderr);
-    assert.deepEqual(stdoutLines(res.stdout), ['Dispatch: S04']);
-
-    const phaseText = readFileSync(join(fx.repo.dir, '.workflow/plans/demo/phase-01.md'), 'utf8');
-    const s03 = cardSection(phaseText, 'S03');
-    const s04 = cardSection(phaseText, 'S04');
-    assert.ok(
-      s03.includes(`- **Outcome:** round 1 failed - reviewer rejected: ${critique}`),
-      `S03 missing expected Outcome:\n${s03}`,
-    );
-    assert.ok(s04.includes(`  - ${critique}`), `S04 missing Critique sub-bullet:\n${s04}`);
-    assert.equal(readFileSync(join(fx.repo.dir, 'test/unit/a.test.mjs'), 'utf8'), editedTest);
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R129-03] verdict approve with 2 confirmed equivalents waives them without asking Question', () => {
+test('[R129-03] verdict with 2 confirmed equivalents waives them without asking Question', () => {
   const fx = setupFixture();
   try {
     const id1 = 'src/a.mjs:3:7:Cond';
@@ -311,14 +258,6 @@ test('[R129-03] verdict approve with 2 confirmed equivalents waives them without
     assert.equal(runRound(fx.repo.dir, ['open', 'demo', 'P01'], fx.env).status, 3);
 
     fx.repo.write('test/unit/a.test.mjs', '// touched\n');
-    fx.setGate(2, {
-      files: ['src/a.mjs'],
-      unitSuites: ['test/unit/**/*.test.mjs'],
-      counts: { killed: 1, survived: 2 },
-      survivors: [makeSurvivor(id1), makeSurvivor(id2)],
-      cause: null,
-      log: 'reports/m.log',
-    });
     const checkRes = runRound(
       fx.repo.dir,
       ['check', 'demo', 'P01', '--claim', `${id1}=dead branch`, '--claim', `${id2}=returns 0 either way`],
@@ -332,7 +271,6 @@ test('[R129-03] verdict approve with 2 confirmed equivalents waives them without
         'verdict',
         'demo',
         'P01',
-        'approve',
         '--confirmed',
         `${id1}=dead branch`,
         '--confirmed',
@@ -342,15 +280,15 @@ test('[R129-03] verdict approve with 2 confirmed equivalents waives them without
     );
     assert.equal(res.status, 0, res.stderr);
     const out = stdoutLines(res.stdout);
-    assert.ok(out.includes(`Equivalent: ${id1} - dead branch`), `missing id1 Equivalent in:\n${res.stdout}`);
-    assert.ok(
-      out.includes(`Equivalent: ${id2} - returns 0 either way`),
-      `missing id2 Equivalent in:\n${res.stdout}`,
-    );
-    assert.ok(
-      out.includes('Mutation fixes: 1 rounds, 0 survivors killed, 2 equivalents'),
-      `missing Mutation fixes line in:\n${res.stdout}`,
-    );
+    assert.deepEqual(out, [
+      'Mutation: fake-mut - 1 files, 1 killed, 0 unproven survivors, score 100.0% on changed lines',
+      'Mutation log: reports/m.log',
+      'Mutation waivers: 2 persisted, 0 matched this run, 2 new',
+      'Mutation fix round: closed 2 of 2 survivors, 2 equivalents',
+      `Equivalent: ${id1} - dead branch`,
+      `Equivalent: ${id2} - returns 0 either way`,
+      'Commit: test(demo): kill P01 mutation survivors',
+    ]);
     assert.ok(
       out.every((line) => !line.startsWith('Question:')),
       `unexpected Question line in:\n${res.stdout}`,
@@ -360,169 +298,7 @@ test('[R129-03] verdict approve with 2 confirmed equivalents waives them without
   }
 });
 
-test('[R129-04] verdict approve over 3 equivalents exits 6 and cap approve appends (Developer-approved)', () => {
-  const fx = setupFixture();
-  try {
-    const claims = [
-      ['src/a.mjs:3:1:Cond', 'reason 1'],
-      ['src/a.mjs:5:1:Arith', 'reason 2'],
-      ['src/a.mjs:7:1:Logic', 'reason 3'],
-      ['src/a.mjs:9:1:Unary', 'reason 4'],
-    ];
-    fx.setGate(2, {
-      files: ['src/a.mjs'],
-      unitSuites: ['test/unit/**/*.test.mjs'],
-      counts: { killed: 0, survived: 4 },
-      survivors: claims.map(([id]) => makeSurvivor(id)),
-      cause: null,
-      log: 'reports/m.log',
-    });
-    assert.equal(runRound(fx.repo.dir, ['open', 'demo', 'P01'], fx.env).status, 3);
-
-    fx.repo.write('test/unit/a.test.mjs', '// touched\n');
-    const claimArgs = claims.flatMap(([id, r]) => ['--claim', `${id}=${r}`]);
-    const checkRes = runRound(fx.repo.dir, ['check', 'demo', 'P01', ...claimArgs], fx.env);
-    assert.equal(checkRes.status, 4, checkRes.stderr);
-
-    const confirmedArgs = claims.flatMap(([id, r]) => ['--confirmed', `${id}=${r}`]);
-    const verdictRes = runRound(
-      fx.repo.dir,
-      ['verdict', 'demo', 'P01', 'approve', ...confirmedArgs],
-      fx.env,
-    );
-    assert.equal(verdictRes.status, 6, verdictRes.stderr);
-    const qOut = stdoutLines(verdictRes.stdout);
-    assert.equal(qOut[0], 'Question: 4 confirmed equivalents exceed the cap of 3');
-    const qEq = qOut.filter((line) => line.startsWith('Equivalent: '));
-    assert.equal(qEq.length, 4);
-    for (const [id, r] of claims) {
-      assert.ok(qEq.includes(`Equivalent: ${id} - ${r}`), `missing Equivalent line for ${id}`);
-    }
-
-    const capRes = runRound(fx.repo.dir, ['cap', 'demo', 'P01', 'approve'], fx.env);
-    assert.equal(capRes.status, 0, capRes.stderr);
-    const cOut = stdoutLines(capRes.stdout);
-    const cEq = cOut.filter((line) => line.startsWith('Equivalent: '));
-    assert.equal(cEq.length, 4);
-    for (const line of cEq) {
-      assert.ok(line.endsWith(' (Developer-approved)'), `expected (Developer-approved) suffix: ${line}`);
-    }
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R129-05] cap decline exits 5, reverts unit suites to HEAD, blocks S03 with over-cap diagnosis', () => {
-  const fx = setupFixture();
-  try {
-    const headUnit = readFileSync(join(fx.repo.dir, 'test/unit/a.test.mjs'), 'utf8');
-    const claims = [
-      ['src/a.mjs:3:1:Cond', 'reason 1'],
-      ['src/a.mjs:5:1:Arith', 'reason 2'],
-      ['src/a.mjs:7:1:Logic', 'reason 3'],
-      ['src/a.mjs:9:1:Unary', 'reason 4'],
-    ];
-    fx.setGate(2, {
-      files: ['src/a.mjs'],
-      unitSuites: ['test/unit/**/*.test.mjs'],
-      counts: { killed: 0, survived: 4 },
-      survivors: claims.map(([id]) => makeSurvivor(id)),
-      cause: null,
-      log: 'reports/m.log',
-    });
-    assert.equal(runRound(fx.repo.dir, ['open', 'demo', 'P01'], fx.env).status, 3);
-
-    fx.repo.write('test/unit/a.test.mjs', '// round 1 edit\n');
-    const claimArgs = claims.flatMap(([id, r]) => ['--claim', `${id}=${r}`]);
-    assert.equal(runRound(fx.repo.dir, ['check', 'demo', 'P01', ...claimArgs], fx.env).status, 4);
-
-    const confirmedArgs = claims.flatMap(([id, r]) => ['--confirmed', `${id}=${r}`]);
-    assert.equal(
-      runRound(fx.repo.dir, ['verdict', 'demo', 'P01', 'approve', ...confirmedArgs], fx.env).status,
-      6,
-    );
-
-    const capRes = runRound(fx.repo.dir, ['cap', 'demo', 'P01', 'decline'], fx.env);
-    assert.equal(capRes.status, 5, capRes.stderr);
-    assert.equal(readFileSync(join(fx.repo.dir, 'test/unit/a.test.mjs'), 'utf8'), headUnit);
-
-    const planText = readFileSync(join(fx.repo.dir, '.workflow/plans/demo/plan.md'), 'utf8');
-    assert.match(planText, /^\|\s*S03\s*\|.*\|\s*blocked\s*\|$/m);
-
-    const phaseText = readFileSync(join(fx.repo.dir, '.workflow/plans/demo/phase-01.md'), 'utf8');
-    const s03 = cardSection(phaseText, 'S03');
-    const diagLine = s03.split(/\r?\n/).find((line) => line.startsWith('- **Diagnosis:**'));
-    assert.ok(diagLine, `missing Diagnosis line in S03:\n${s03}`);
-    assert.ok(diagLine.includes('over-cap equivalents:'), `Diagnosis missing over-cap equivalents: ${diagLine}`);
-
-    assert.deepEqual(gitStatusPaths(fx.repo.dir), [
-      '.workflow/plans/demo/phase-01.md',
-      '.workflow/plans/demo/plan.md',
-    ]);
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R129-06] confirmed equivalent from round 1 carries into round 2 without needing a new claim', () => {
-  const fx = setupFixture();
-  try {
-    const condId = 'src/a.mjs:3:7:Cond';
-    const arithId = 'src/a.mjs:9:2:Arith';
-    fx.setGate(2, {
-      files: ['src/a.mjs'],
-      unitSuites: ['test/unit/**/*.test.mjs'],
-      counts: { killed: 1, survived: 2 },
-      survivors: [makeSurvivor(condId), makeSurvivor(arithId)],
-      cause: null,
-      log: 'reports/m.log',
-    });
-    assert.equal(runRound(fx.repo.dir, ['open', 'demo', 'P01'], fx.env).status, 3);
-
-    fx.repo.write('test/unit/a.test.mjs', '// round 1 edit\n');
-    fx.setGate(2, {
-      files: ['src/a.mjs'],
-      unitSuites: ['test/unit/**/*.test.mjs'],
-      counts: { killed: 2, survived: 1 },
-      survivors: [makeSurvivor(arithId)],
-      cause: null,
-      log: 'reports/m.log',
-    });
-    assert.equal(
-      runRound(
-        fx.repo.dir,
-        ['check', 'demo', 'P01', '--claim', `${arithId}=n is never negative`],
-        fx.env,
-      ).status,
-      4,
-    );
-
-    const rejectRes = runRound(
-      fx.repo.dir,
-      [
-        'verdict',
-        'demo',
-        'P01',
-        'reject',
-        '--confirmed',
-        `${arithId}=n is never negative`,
-        '--critique',
-        'test/unit/a.test.mjs:10 is tautological',
-      ],
-      fx.env,
-    );
-    assert.equal(rejectRes.status, 3, rejectRes.stderr);
-
-    fx.repo.write('test/unit/a.test.mjs', '// round 2 edit\n');
-    const check2Res = runRound(fx.repo.dir, ['check', 'demo', 'P01'], fx.env);
-    assert.equal(check2Res.status, 4, check2Res.stderr);
-    assert.deepEqual(stdoutLines(check2Res.stdout), ['Review: S04']);
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R128-10] verdict without Rerun survivors and cap without over-cap approve both exit 2', () => {
+test('[R128-10] verdict approve, cap, and a confirmed id that is no claim each exit 2 and change nothing', () => {
   const fx = setupFixture();
   try {
     fx.setGate(2, {
@@ -534,14 +310,24 @@ test('[R128-10] verdict without Rerun survivors and cap without over-cap approve
       log: 'reports/m.log',
     });
     assert.equal(runRound(fx.repo.dir, ['open', 'demo', 'P01'], fx.env).status, 3);
+    const read = (rel) => readFileSync(join(fx.repo.dir, rel), 'utf8');
+    const phaseBefore = read('.workflow/plans/demo/phase-01.md');
+    const planBefore = read('.workflow/plans/demo/plan.md');
 
-    const verdictRes = runRound(fx.repo.dir, ['verdict', 'demo', 'P01', 'approve'], fx.env);
-    assert.equal(verdictRes.status, 2);
-    assert.equal(verdictRes.stderr.trim(), 'round S03 is not awaiting review');
+    for (const args of [['verdict', 'demo', 'P01', 'approve'], ['cap', 'demo', 'P01', 'approve']]) {
+      const res = runRound(fx.repo.dir, args, fx.env);
+      assert.equal(res.status, 2, `${args.join(' ')}: ${res.stdout}${res.stderr}`);
+      assert.ok(res.stderr.startsWith('usage: node mutation-round.mjs '), `${args.join(' ')}: ${res.stderr}`);
+    }
+    const noClaim = runRound(fx.repo.dir, ['verdict', 'demo', 'P01', '--confirmed', 'src/a.mjs:3:7:Cond=x'], fx.env);
+    assert.equal(noClaim.status, 2, `${noClaim.stdout}${noClaim.stderr}`);
 
-    const capRes = runRound(fx.repo.dir, ['cap', 'demo', 'P01', 'approve'], fx.env);
-    assert.equal(capRes.status, 2);
-    assert.equal(capRes.stderr.trim(), 'round S03 is not awaiting the cap question');
+    assert.equal(read('.workflow/plans/demo/phase-01.md'), phaseBefore);
+    assert.equal(read('.workflow/plans/demo/plan.md'), planBefore);
+    assert.deepEqual(gitStatusPaths(fx.repo.dir), [
+      '.workflow/plans/demo/phase-01.md',
+      '.workflow/plans/demo/plan.md',
+    ]);
   } finally {
     fx.cleanup();
   }

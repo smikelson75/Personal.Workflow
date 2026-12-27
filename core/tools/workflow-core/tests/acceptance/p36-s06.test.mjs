@@ -39,17 +39,17 @@ test('[R173-01] Review Lock first line runs regression Cards one at a time in Ca
   ]);
 });
 
-test('[R173-02] Review Then dispatch line names one parallel batch, Card order for shared paths, main inline one at a time, and Gate once', () => {
+test('[R173-02] Review Then dispatch line names one parallel batch, Card order for shared paths, main inline one at a time, and no Gate run', () => {
   lineWith(review(), '- Then dispatch:', [
     'one parallel batch',
     'Card order',
     'main',
     'inline',
     'one at a time',
-    'Gate',
-    'once',
     'completed',
   ]);
+  const row = review().find((l) => l.startsWith('- Then dispatch:'));
+  assert.ok(!norm(row).includes('gate runs once'), '"- Then dispatch:" line must not say that Gate runs once');
 });
 
 test('[R173-03] Review Rejected regression line dispatches 0 fix Cards, keeps locked tests, and sets Next: phase review PNN', () => {

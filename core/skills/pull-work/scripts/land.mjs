@@ -15,6 +15,8 @@ const NEXT_GREEN = /^(done|plan P\d+|carry-forward)$/;
 const planPathOf = (slug) => `.workflow/plans/${slug}/plan.md`;
 const nonEmpty = (text) => text.split(/\r?\n/).filter((line) => line !== '');
 
+const completedText = (p) => (p.completed.length > 0 ? p.completed.join(', ') : 'none');
+
 // A stop with exit 4: nothing to land.
 export class NothingToLand extends Error {
   constructor(line) {
@@ -26,10 +28,11 @@ export class NothingToLand extends Error {
 
 // Sorted unique slugs of the Products the branch changes against main.
 export function modifiedProducts() {
-  const res = git(['diff', '--name-only', 'main...HEAD']);
+  const res = git(['diff', '--name-only', '-z', 'main...HEAD']);
   if (res.status !== 0) throw new Error(`git diff failed: ${res.stderr.trim()}`);
   const slugs = new Set();
-  for (const path of nonEmpty(res.stdout)) {
+  // With `-z` each name is NUL-ended and unquoted.
+  for (const path of res.stdout.split('\0').filter((name) => name !== '')) {
     const plan = /^\.workflow\/plans\/([^/]+)\//.exec(path);
     const spec = /^\.workflow\/specs\/(.+)-spec\.md$/.exec(path);
     if (plan) slugs.add(plan[1]);
@@ -45,7 +48,10 @@ export function phaseRows(text) {
   for (const line of text.split(/\r?\n/)) {
     if (/^## /.test(line)) inPhases = /^## Phases\b/.test(line);
     else if (inPhases && line.startsWith('|')) {
-      const cells = line.split('|').slice(1, -1).map((cell) => cell.trim());
+      const cells = line
+        .split('|')
+        .slice(1, -1)
+        .map((cell) => cell.trim());
       if (cells.length >= 3 && /^P\d+$/.test(cells[0])) rows.set(cells[0], cells[2]);
     }
   }
@@ -80,7 +86,8 @@ export function productState(slug) {
   return { slug, hasPlan: true, next, green, completed };
 }
 
-const range = (completed) => (completed.length === 1 ? completed[0] : `${completed[0]}-${completed[completed.length - 1]}`);
+const range = (completed) =>
+  completed.length === 1 ? completed[0] : `${completed[0]}-${completed[completed.length - 1]}`;
 
 // The squash commit subject for the landed Products.
 export function landSubject(products, branch) {
@@ -139,7 +146,7 @@ function statusLines() {
   }
   const lines = state.products.map((p) =>
     p.hasPlan
-      ? `- ${p.slug}: completed ${p.completed.length > 0 ? p.completed.join(', ') : 'none'}; green; Next: ${p.next}`
+      ? `- ${p.slug}: completed ${completedText(p)}; green; Next: ${p.next}`
       : `- ${p.slug}: spec only; no Plan`,
   );
   return {
@@ -205,6 +212,64 @@ function syncedPlan(text, m7, specEdited, pre) {
     }, '');
 }
 
+// The stop when the squash commit is rejected: main is reset and the Working Branch is kept.
+function rejectedLanding(branch, pre, commit) {
+  mustGit(['reset', '--hard', 'HEAD']);
+  const squashMsg = git(['rev-parse', '--git-path', 'SQUASH_MSG']).stdout.trim();
+  if (squashMsg !== '' && existsSync(squashMsg)) rmSync(squashMsg);
+  mustGit(['switch', branch]);
+  return {
+    code: 5,
+    lines: [
+      `Landing stopped (hook-rejected): main stays at ${pre.slice(0, 7)}; ${branch} is kept.`,
+      ...nonEmpty(commit.stdout),
+      ...nonEmpty(commit.stderr),
+    ].filter((line) => line.trim() !== ''),
+  };
+}
+
+// Writes the ref lines of each Plan that changed; returns the Plans written.
+function syncPlanRefs(slugs, m7, pre, m) {
+  const diff = nonEmpty(mustGit(['diff', '--name-only', pre, m]).stdout);
+  const updated = [];
+  for (const s of slugs) {
+    const path = planPathOf(s);
+    if (!existsSync(path)) continue;
+    const text = readFileSync(path, 'utf8');
+    const next = syncedPlan(text, m7, diff.includes(`.workflow/specs/${s}-spec.md`), pre);
+    if (next !== text) {
+      writeFileSync(path, next);
+      updated.push({ slug: s, path });
+    }
+  }
+  return updated;
+}
+
+// Commits the synced Plan files. A hook rejection unstages them and returns the stop to report.
+function commitRefSync(updated, m7) {
+  const message =
+    updated.length === 1
+      ? `docs(${updated[0].slug}): sync plan refs after landing`
+      : 'docs: sync plan refs after landing';
+  mustGit(['add', ...updated.map((u) => u.path)]);
+  const sync = git(['commit', '-m', message]);
+  if (sync.status === 0) return { message };
+  const paths = updated.map((u) => u.path);
+  mustGit(['restore', '--staged', '--', ...paths]);
+  return {
+    stop: {
+      code: 6,
+      lines: [
+        `Ref sync stopped (hook-rejected): ${m7} is on main; these plan files are updated but not committed:`,
+        ...paths.map((p) => `- ${p}`),
+        ...nonEmpty(sync.stdout)
+          .concat(nonEmpty(sync.stderr))
+          .filter((line) => line.trim() !== ''),
+      ],
+    },
+  };
+}
+
 function landLines(slug, subjectArg) {
   const branch = checkHead('pull-work', null);
   if (branch === 'main') throw new NothingToLand('Nothing to land: HEAD is on main.');
@@ -231,55 +296,18 @@ function landLines(slug, subjectArg) {
   mustGit(['switch', 'main']);
   mustGit(['merge', '--squash', branch]);
   const commit = git(['commit', '-m', subject]);
-  if (commit.status !== 0) {
-    mustGit(['reset', '--hard', 'HEAD']);
-    const squashMsg = git(['rev-parse', '--git-path', 'SQUASH_MSG']).stdout.trim();
-    if (squashMsg !== '' && existsSync(squashMsg)) rmSync(squashMsg);
-    mustGit(['switch', branch]);
-    return {
-      code: 5,
-      lines: [
-        `Landing stopped (hook-rejected): main stays at ${pre.slice(0, 7)}; ${branch} is kept.`,
-        ...nonEmpty(commit.stdout),
-        ...nonEmpty(commit.stderr),
-      ].filter((line) => line.trim() !== ''),
-    };
-  }
+  if (commit.status !== 0) return rejectedLanding(branch, pre, commit);
   const m = mustGit(['rev-parse', 'HEAD']).stdout.trim();
   const m7 = short7(m);
   mustGit(['branch', '-D', branch]);
-  const diff = nonEmpty(mustGit(['diff', '--name-only', pre, m]).stdout);
-  const updated = [];
-  for (const s of slugs) {
-    const path = planPathOf(s);
-    if (!existsSync(path)) continue;
-    const text = readFileSync(path, 'utf8');
-    const next = syncedPlan(text, m7, diff.includes(`.workflow/specs/${s}-spec.md`), pre);
-    if (next !== text) {
-      writeFileSync(path, next);
-      updated.push({ slug: s, path });
-    }
-  }
+  const updated = syncPlanRefs(slugs, m7, pre, m);
   const lines = [`Landed: ${m7} ${subject}`];
   if (updated.length === 0) {
     lines.push('Ref sync: none');
   } else {
-    const message = updated.length === 1 ? `docs(${updated[0].slug}): sync plan refs after landing` : 'docs: sync plan refs after landing';
-    mustGit(['add', ...updated.map((u) => u.path)]);
-    const sync = git(['commit', '-m', message]);
-    if (sync.status !== 0) {
-      const paths = updated.map((u) => u.path);
-      mustGit(['restore', '--staged', '--', ...paths]);
-      return {
-        code: 6,
-        lines: [
-          `Ref sync stopped (hook-rejected): ${m7} is on main; these plan files are updated but not committed:`,
-          ...paths.map((p) => `- ${p}`),
-          ...nonEmpty(sync.stdout).concat(nonEmpty(sync.stderr)).filter((line) => line.trim() !== ''),
-        ],
-      };
-    }
-    lines.push(`Ref sync: ${short7('HEAD')} ${message}`);
+    const sync = commitRefSync(updated, m7);
+    if (sync.stop) return sync.stop;
+    lines.push(`Ref sync: ${short7('HEAD')} ${sync.message}`);
   }
   lines.push(`Deleted branch: ${branch}`);
   return { code: 0, lines };

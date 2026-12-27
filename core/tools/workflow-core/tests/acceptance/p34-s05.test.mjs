@@ -32,6 +32,8 @@ const survivors = {
 // A clean repo at `gate P01`; `gate(status, payload, notes)` sets what the next gate run prints and whether it writes notes.md.
 function withRound(fn) {
   const repo = tempRepo();
+  // Every file added after this commit holds only changed lines.
+  const emptyBase = repo.commit('empty');
   const ext = mkdtempSync(join(tmpdir(), 'wfcore-p34-s05-'));
   const response = join(ext, 'response.json');
   try {
@@ -44,7 +46,7 @@ function withRound(fn) {
       PLAN,
       [
         '# Calc plan', '', '- Lane: standard', '- Next: gate P01', `- Tests locked: \`${base}\``,
-        '- Oracle: `tests/acceptance`', `- Phase base: \`${base}\``, '', '## P01 slices', '',
+        '- Oracle: `tests/acceptance`', `- Phase base: \`${emptyBase}\``, '', '## P01 slices', '',
         '| # | Slice | Status |', '|---|-------|--------|', '| S01 | Total | completed |', '',
       ].join('\n'),
     );
@@ -107,7 +109,8 @@ test('[R127-20] a file created during a fix-round rerun survives the stop, and e
     assert.equal(fx.round('open').status, 3);
     fx.write(SUITE, `${SUITE_TEXT}test('more', () => {});\n`);
     fx.gate(0, { ...survivors, survivors: [], counts: { killed: 2, survived: 0 } }, true);
-    const res = fx.round('check');
+    assert.equal(fx.round('check').status, 4);
+    const res = fx.round('verdict');
     assert.equal(res.status, 1, res.stderr);
     assert.deepEqual(res.lines.slice(-3), [
       `${CHANGED} notes.md`,
@@ -133,19 +136,18 @@ test('[R127-21] a stop on the first gate run leaves files that were already ther
   });
 });
 
-test('[R128-21] exhaustion reverts the unit suites and keeps paths that appeared while the reviewer worked', () => {
+test('[R128-21] a failed rerun reverts the unit suites and keeps paths that appeared while the reviewer worked', () => {
   withRound((fx) => {
     fx.gate(2, survivors);
     assert.equal(fx.round('open').status, 3);
-    assert.equal(fx.round('fail', '--reason', 'card stopped').status, 3);
-    assert.equal(fx.round('fail', '--reason', 'card stopped').status, 3);
     fx.write(SUITE, `${SUITE_TEXT}test('more', () => {});\n`);
-    fx.gate(0, { ...survivors, survivors: [], counts: { killed: 2, survived: 0 } });
     assert.equal(fx.round('check').status, 4);
     fx.write('notes.md', 'mine\n');
     nest(fx, '.worktrees/fix');
-    const res = fx.round('verdict', 'reject', '--critique', 'weak assertion');
-    assert.equal(res.status, 5, res.stderr);
+    fx.gate(1, { ...survivors, survivors: [], cause: 'tool crashed' });
+    const res = fx.round('verdict');
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(res.lines[0], "Mutation rerun failed: tool crashed - the round's tests were reverted");
     assert.equal(fx.text(SUITE), SUITE_TEXT);
     assert.equal(fx.text('notes.md'), 'mine\n');
     assert.equal(fx.text('.worktrees/fix/a.txt'), 'work\n');
@@ -161,20 +163,20 @@ test('[R128-22] a nested repository made while a fix Card runs is kept, and a st
       nest(fx, '.worktrees/fix', committed);
       fx.write('src/total.mjs', 'export const total = 0;\n');
       const res = fx.round('check');
-      assert.equal(res.status, 3, res.stderr);
-      assert.deepEqual(res.lines, ['Dispatch: S03']);
-      assert.match(fx.text(PHASE), /round 1 failed - changed src\/total\.mjs outside unitSuites/);
+      assert.equal(res.status, 0, res.stderr);
+      assert.equal(res.lines[0], 'Mutation round over: changed src/total.mjs outside unitSuites');
+      assert.match(fx.text(PHASE), /round over - changed src\/total\.mjs outside unitSuites/);
       assert.equal(fx.text('src/total.mjs'), fx.head('src/total.mjs'));
       assert.equal(fx.text('.worktrees/fix/a.txt'), 'work\n');
     });
   }
 });
 
-test('[R127-22] pull-work leaves the named paths in place at Gate step 4, at fix-round Exit 1, and in its clean handoff', () => {
+test('[R127-22] pull-work leaves the named paths in place at Gate step 1, at fix-round Exit 1, and in its clean handoff', () => {
   const text = lines(SKILL);
   const rounds = text.indexOf('## Mutation Fix Rounds');
   const marked = (line) => line?.includes(`\`${CHANGED}\``);
-  assert.ok(marked(text.find((line) => line.startsWith('4. mutation: '))), 'Gate step 4');
+  assert.ok(marked(text.find((line) => line.startsWith('1. mutation'))), 'Gate step 1');
   assert.ok(marked(text.slice(rounds).find((line) => line.startsWith('- Exit 1: '))), 'fix-round Exit 1');
   assert.ok(marked(text.find((line) => line.startsWith('Clean handoff: '))), 'Clean handoff');
 });
@@ -228,8 +230,9 @@ test('[R127-24] a breach on the rerun reverts a bracketed Files path and keeps t
     assert.equal(opened.status, 3, opened.stderr);
     assert.ok(fx.text(PHASE).includes(`- **Files:** edit \`${own}\``), fx.text(PHASE));
     fx.write(own, edited);
+    assert.equal(fx.round('check').status, 4);
     fx.gate(3, survivors);
-    const res = fx.round('check');
+    const res = fx.round('verdict');
     assert.equal(res.status, 1, `${res.lines.join('\n')}\n${res.stderr}`);
     assert.equal(fx.text(own), fx.head(own), own);
     assert.equal(fx.text(other), edited, other);

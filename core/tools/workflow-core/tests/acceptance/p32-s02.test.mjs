@@ -62,6 +62,8 @@ const GATE_SCRIPT = [
 
 function setupFixture() {
   const repo = tempRepo();
+  // Every file added after this commit holds only changed lines.
+  const emptyBase = repo.commit('empty');
   const extDir = mkdtempSync(join(tmpdir(), 'wfcore-p32-s02-'));
   const responseFile = join(extDir, 'gate-response.json');
 
@@ -84,7 +86,7 @@ function setupFixture() {
       '- Next: gate P01',
       `- Tests locked: \`${baseSha}\``,
       '- Oracle: `tests/acceptance`',
-      `- Phase base: \`${baseSha}\``,
+      `- Phase base: \`${emptyBase}\``,
       `- Reconciled: \`${baseSha}\``,
       '',
       '## P01 slices',
@@ -211,6 +213,13 @@ function openRoundOne(fx) {
   assert.deepEqual(stdoutLines(res.stdout), ['Dispatch: S03']);
 }
 
+// Edits the unit suite and passes the checks, so the next gate run is the verdict's rerun.
+function passChecks(fx, text) {
+  fx.repo.write(UNIT_TEST, text);
+  const res = runRound(fx.repo.dir, ['check', 'demo', 'P01'], fx.env);
+  assert.equal(res.status, 4, `check failed: ${res.stdout}${res.stderr}`);
+}
+
 test('[R161-01] open stops on a survivor with no diff, with no Card and a clean tree', () => {
   const fx = setupFixture();
   try {
@@ -250,17 +259,17 @@ test('[R161-02] open stops on survivors with an empty unitSuites, with no Card a
   }
 });
 
-test('[R161-03] check stops on a rerun survivor with an empty diff and reverts the unit suite', () => {
+test('[R161-03] verdict stops on a rerun survivor with an empty diff and reverts the unit suite', () => {
   const fx = setupFixture();
   try {
     const { repo, env, setGate } = fx;
     openRoundOne(fx);
     const headUnit = spawnSync('git', ['show', `HEAD:${UNIT_TEST}`], { cwd: repo.dir, encoding: 'utf8' }).stdout;
-    repo.write(UNIT_TEST, `${headUnit}// round 1 edit\n`);
+    passChecks(fx, `${headUnit}// round 1 edit\n`);
 
     setGate(2, result([COND, { ...ARITH, diff: '' }]));
-    const res = runRound(repo.dir, ['check', 'demo', 'P01'], env);
-    assert.equal(res.status, 1, `check should exit 1: ${res.stdout}${res.stderr}`);
+    const res = runRound(repo.dir, ['verdict', 'demo', 'P01'], env);
+    assert.equal(res.status, 1, `verdict should exit 1: ${res.stdout}${res.stderr}`);
     const first = stdoutLines(res.stdout)[0];
     assert.ok(first.startsWith('Mutation stopped: gate script broke the Mutation Contract - '), first);
     assert.ok(first.endsWith('survivor src/a.mjs:3:10:Arith has no diff'), first);
@@ -272,17 +281,17 @@ test('[R161-03] check stops on a rerun survivor with an empty diff and reverts t
   }
 });
 
-test('[R126-16] check never retries a breach found with an exit 1 rerun', () => {
+test('[R126-16] verdict treats a breach found with an exit 1 rerun as a stop', () => {
   const fx = setupFixture();
   try {
     const { repo, env, setGate } = fx;
     openRoundOne(fx);
     const headUnit = spawnSync('git', ['show', `HEAD:${UNIT_TEST}`], { cwd: repo.dir, encoding: 'utf8' }).stdout;
-    repo.write(UNIT_TEST, `${headUnit}// round 1 edit\n`);
+    passChecks(fx, `${headUnit}// round 1 edit\n`);
 
     setGate(1, result([withoutDiff(COND)], { cause: 'tool crashed', counts: { killed: 0, survived: 0 } }));
-    const res = runRound(repo.dir, ['check', 'demo', 'P01'], env);
-    assert.equal(res.status, 1, `check should exit 1: ${res.stdout}${res.stderr}`);
+    const res = runRound(repo.dir, ['verdict', 'demo', 'P01'], env);
+    assert.equal(res.status, 1, `verdict should exit 1: ${res.stdout}${res.stderr}`);
     assert.equal(stdoutLines(res.stdout)[0], NO_DIFF_LINE);
     assert.equal(hasCard(readText(repo, PHASE_FILE), 'S04'), false, 'no second round may open');
     assert.equal(readText(repo, UNIT_TEST), headUnit);

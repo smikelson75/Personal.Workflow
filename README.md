@@ -185,7 +185,7 @@ Optionally copy the **Language Add-ons** for your stack from [`language-addons/`
 - *(Optional)* **`/incubate`** — explore an early idea, external pattern, or hunch through conversation, web research, and plain-text ASCII visuals in a living note (`.workflow/incubations/<slug>.md`) before deciding whether it is worth building.
 1. **`/brain-storm`** — refine your idea one question at a time into a finalized Session and Glossary in `.workflow/`.
 2. **`/behavior-spec`** — turn the Session Chain into a black-box Behavior Spec at `.workflow/specs/<slug>-spec.md`.
-3. **`/pull-work`** — plan the Phase, author failing acceptance tests, review once at the Phase Review Checkpoint, and let the workflow build, commit, gate, and review each Slice. Start a fresh session and run `/pull-work` again for the next Phase.
+3. **`/pull-work`** — plan the Phase, author failing acceptance tests, review once at the Phase Review Checkpoint, and let the workflow build and commit each Slice, then review and gate the Phase. Start a fresh session and run `/pull-work` again for the next Phase.
 
 - *(Optional)* **`/queue`** prints the active Feature, the live stage of each of its Products, the open Relief when there is one, the queued Features, the parked Incubations, and one command to run next. It reads `.workflow/feature-queue.json` and Git history with a script, uses no model work, and changes no file. `/queue <idea or change>` proposes Feature and Relief changes, gives each new entry a name with a random ending such as `fix-total-k3f9a`, shows the status they would give through `queue.mjs preview`, and asks one `approve`, `change`, or `cancel` question. After `approve`, `queue.mjs apply` commits only `.workflow/feature-queue.json` and leaves every other change in the tree as it was. A Relief is one urgent fix on one Product: it waits until every open Working Branch that was cut before it has landed, then pauses the active Feature until its own Phase lands on `main`.
 
@@ -209,9 +209,10 @@ Hunch ──▶ (optional) /incubate ──▶ /brain-storm ──▶ /behavior-
                                         └── checked by workflow-check        ├─ Lock tests & write ADRs (adr-writer)
                                                                              ├─ Build Slices (junior-engineer for junior / main for main)
                                                                              ├─ Commit each Slice (conventional-commit rules)
-                                                                             └─ Phase Gate (suite, traceability, lock, mutation)
-                                                                                ├─ code-review (three Review Lenses on every code Phase)
-                                                                                └─ phase-lead (bounded Review fix rounds)
+                                                                             ├─ Review: code-review (three Review Lenses on every code Phase)
+                                                                             │  └─ phase-lead (bounded Review fix rounds)
+                                                                             └─ Phase Gate (one mutation round, one full suite, traceability, lock)
+                                                                                └─ Late Fix (repairs a suite break in the same run)
 ```
 
 ## Recommended Models and Effort Settings

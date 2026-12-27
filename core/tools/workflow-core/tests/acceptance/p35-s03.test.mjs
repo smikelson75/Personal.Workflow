@@ -32,6 +32,8 @@ const survivors = {
 // A clean repo at `gate P01`; `gate(status, payload, notes)` sets what the next gate run prints and whether it writes notes.md.
 function withRound(fn) {
   const repo = tempRepo();
+  // Every file added after this commit holds only changed lines.
+  const emptyBase = repo.commit('empty');
   const ext = mkdtempSync(join(tmpdir(), 'wfcore-p35-s03-'));
   const response = join(ext, 'response.json');
   try {
@@ -44,7 +46,7 @@ function withRound(fn) {
       PLAN,
       [
         '# Calc plan', '', '- Lane: standard', '- Next: gate P01', `- Tests locked: \`${base}\``,
-        '- Oracle: `tests/acceptance`', `- Phase base: \`${base}\``, '', '## P01 slices', '',
+        '- Oracle: `tests/acceptance`', `- Phase base: \`${emptyBase}\``, '', '## P01 slices', '',
         '| # | Slice | Status |', '|---|-------|--------|', '| S01 | Total | completed |', '',
       ].join('\n'),
     );
@@ -116,19 +118,18 @@ function survives(fx, path) {
   assert.equal(git(join(fx.dir, path), 'log', '--format=%s'), 'work\n');
 }
 
-test('[R127-28] a reject at round 3 keeps a nested repository standing at or below the suite path', () => {
+test('[R127-28] a failed rerun keeps a nested repository standing at or below the suite path', () => {
   for (const path of LOCATIONS) {
     withRound((fx) => {
       fx.gate(2, survivors);
       assert.equal(fx.round('open').status, 3);
-      assert.equal(fx.round('fail', '--reason', 'card stopped').status, 3);
-      assert.equal(fx.round('fail', '--reason', 'card stopped').status, 3);
       fx.write(SUITE, `${SUITE_TEXT}test('more', () => {});\n`);
-      fx.gate(0, { ...survivors, survivors: [], counts: { killed: 2, survived: 0 } });
       assert.equal(fx.round('check').status, 4);
       replaceSuite(fx, path);
-      const res = fx.round('verdict', 'reject', '--critique', 'weak assertion');
-      assert.equal(res.status, 5, `${path}: ${res.stderr}`);
+      fx.gate(1, { ...survivors, survivors: [], cause: 'tool crashed' });
+      const res = fx.round('verdict');
+      assert.equal(res.status, 0, `${path}: ${res.stderr}`);
+      assert.equal(res.lines[0], "Mutation rerun failed: tool crashed - the round's tests were reverted", path);
       survives(fx, path);
     });
   }
@@ -141,8 +142,8 @@ test('[R127-29] a fail keeps a nested repository standing at or below the suite 
       assert.equal(fx.round('open').status, 3);
       replaceSuite(fx, path);
       const res = fx.round('fail', '--reason', 'card stopped');
-      assert.equal(res.status, 3, `${path}: ${res.stderr}`);
-      assert.ok(res.lines.includes('Dispatch: S03'), res.lines.join('\n'));
+      assert.equal(res.status, 0, `${path}: ${res.stderr}`);
+      assert.ok(res.lines.includes('Mutation round over: card stopped'), res.lines.join('\n'));
       survives(fx, path);
     });
   }
@@ -156,7 +157,7 @@ test('[R127-30] a fail reverts an edited file and keeps a nested repository stag
     nest(fx, 'nested');
     git(fx.dir, 'add', 'nested');
     const res = fx.round('fail', '--reason', 'card stopped');
-    assert.equal(res.status, 3, res.stderr);
+    assert.equal(res.status, 0, res.stderr);
     assert.equal(fx.text('src/total.mjs'), fx.head('src/total.mjs'));
     survives(fx, 'nested');
   });
@@ -175,8 +176,8 @@ test('[R127-31] a fail keeps a nested repository below a suite path that differs
     assert.equal(fx.round('open').status, 3);
     replaceSuite(fx, path);
     const res = fx.round('fail', '--reason', 'card stopped');
-    assert.equal(res.status, 3, res.stderr);
-    assert.ok(res.lines.includes('Dispatch: S03'), res.lines.join('\n'));
+    assert.equal(res.status, 0, res.stderr);
+    assert.ok(res.lines.includes('Mutation round over: card stopped'), res.lines.join('\n'));
     survives(fx, path);
   });
 });

@@ -21,22 +21,20 @@ function section(rel, headingPrefix) {
   return all.slice(start + 1, end);
 }
 
-test('[R128-20] pull-work commit rows and Exit 0 / Exit 5 bullets hold the Waiver File path', () => {
+test('[R128-20] pull-work mutation commit rows and the Exit 0 bullet hold the Waiver File path', () => {
   const rows = section(PULL, '## Commits').filter((l) => l.startsWith('|'));
-  for (const msg of ['test(<slug>): kill PNN mutation survivors', 'docs(<slug>): block SNN mutation fixes']) {
+  for (const msg of ['test(<slug>): kill PNN mutation survivors', 'docs(<slug>): record PNN mutation round']) {
     const row = rows.find((r) => r.includes(msg));
     assert.ok(row !== undefined, `## Commits table must have a row holding "${msg}"`);
     assert.ok(row.includes(WAIVER_PATH), `row for "${msg}" must hold "${WAIVER_PATH}"`);
   }
   const roundLines = section(PULL, '## Mutation Fix Rounds');
-  for (const start of ['- Exit 0:', '- Exit 5:']) {
-    const line = roundLines.find((l) => l.startsWith(start));
-    assert.ok(line !== undefined, `## Mutation Fix Rounds must have a line starting "${start}"`);
-    assert.ok(line.includes(WAIVER_PATH), `"${start}" line must hold "${WAIVER_PATH}"`);
-  }
+  const exit0 = roundLines.find((l) => l.startsWith('- Exit 0:'));
+  assert.ok(exit0 !== undefined, '## Mutation Fix Rounds must have a line starting "- Exit 0:"');
+  assert.ok(exit0.includes(WAIVER_PATH), `"- Exit 0:" line must hold "${WAIVER_PATH}"`);
 });
 
-test('[R127-19] skills and PHASE-FORMAT name the Waiver File counts, labels, waiverCap, and Slicing bullet', () => {
+test('[R127-19] skills and PHASE-FORMAT name the Waiver File counts, labels, step 2a waiverCap, and Slicing bullet', () => {
   const stop = lines(PULL).find((l) => l.startsWith('At every Gate stop'));
   assert.ok(stop !== undefined, `${PULL} must have a line starting "At every Gate stop"`);
   assert.ok(stop.includes('Mutation waivers:'), '"At every Gate stop" line must hold "Mutation waivers:"');
@@ -45,7 +43,6 @@ test('[R127-19] skills and PHASE-FORMAT name the Waiver File counts, labels, wai
   for (const start of ['- `Waived`:', '- `Waiver drafts`:', '- `Rerun waived`:']) {
     assert.ok(card.some((l) => l.startsWith(start)), `## Mutation Fix Card must have a bullet starting "${start}"`);
   }
-  assert.ok(card.some((l) => l.includes('waiverCap')), '## Mutation Fix Card must hold "waiverCap"');
 
   const slicing = section(PLANNER, '## Slicing');
   assert.ok(slicing.some((l) => l.includes(WAIVER_PATH)), `## Slicing must hold "${WAIVER_PATH}"`);

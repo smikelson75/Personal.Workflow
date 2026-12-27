@@ -174,3 +174,39 @@ test('[R134-05] clean Working Branch that already contains main does not merge o
     repo.cleanup();
   }
 });
+
+test('[R134-08] merge conflict stops list a file with a non-ASCII name by its real name', () => {
+  const { repo } = setup({ next: 'P02 S03' });
+  try {
+    repo.write('docs/é.md', 'v0\n');
+    repo.commit('docs: add doc');
+
+    git(repo, 'switch', '-c', 'workflow/calc-p02');
+    repo.write('docs/é.md', 'v1\n');
+    repo.commit('docs: branch doc change');
+
+    git(repo, 'switch', 'main');
+    repo.write('docs/é.md', 'v2\n');
+    repo.commit('docs: main doc change');
+
+    git(repo, 'switch', 'workflow/calc-p02');
+
+    const first = repo.run(ROUTE, ['pull-work', 'calc']);
+    assert.equal(first.status, 3, first.stderr);
+    assert.deepEqual(lineList(first.stdout), [
+      'Merge conflict stops /pull-work: main did not merge cleanly into workflow/calc-p02.',
+      '- docs/é.md',
+      'Resolve the conflicts, commit the merge, then rerun /pull-work calc.',
+    ]);
+
+    const second = repo.run(ROUTE, ['pull-work', 'calc']);
+    assert.equal(second.status, 3, second.stderr);
+    assert.deepEqual(lineList(second.stdout), [
+      'Merge in progress stops /pull-work on workflow/calc-p02:',
+      '- docs/é.md',
+      'Resolve the conflicts, commit the merge, then rerun /pull-work calc.',
+    ]);
+  } finally {
+    repo.cleanup();
+  }
+});

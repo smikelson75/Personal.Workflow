@@ -263,6 +263,8 @@ const mutationCard = (id, title, depends, files) => [
 // A Phase with a synthetic mutation add-on whose gate prints the response the case sets.
 function mutationFixture() {
   const repo = ignoreCaseRepo();
+  // Every file added after this commit holds only changed lines.
+  const emptyBase = repo.commit('empty');
   const outside = mkdtempSync(join(tmpdir(), 'wfcore-mut-'));
   const responseFile = join(outside, 'gate-response.json');
 
@@ -281,7 +283,7 @@ function mutationFixture() {
       '- Next: gate P01',
       `- Tests locked: \`${baseSha}\``,
       '- Oracle: `tests/acceptance`',
-      `- Phase base: \`${baseSha}\``,
+      `- Phase base: \`${emptyBase}\``,
       `- Reconciled: \`${baseSha}\``,
       '',
       '## P01 slices',
@@ -348,7 +350,7 @@ function mutationFixture() {
   };
 }
 
-// Opens a round with `unitSuites`, edits the unit test, reruns the gate with exit 0, and expects the round kept.
+// Opens a round with `unitSuites`, edits the unit test, and expects the checks to keep the edit for review.
 function assertRoundKept(unitSuites) {
   const fx = mutationFixture();
   try {
@@ -365,7 +367,6 @@ function assertRoundKept(unitSuites) {
     assert.deepEqual(opened.lines, ['Dispatch: S03'], opened.note);
 
     fx.repo.write(UNIT_TEST, EDITED_TEXT);
-    fx.setGate(0, { ...base, counts: { killed: 1, survived: 0 }, survivors: [] });
     const checked = fx.run('check');
 
     assert.equal(checked.status, 4, checked.note);

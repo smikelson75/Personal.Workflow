@@ -122,3 +122,29 @@ test('[R20-06] a missing spec file is reported', () => {
     repo.cleanup();
   }
 });
+
+test('[R20-14] a spec of 1.2 MB is read whole by status and candidates', () => {
+  const largeSpec = (version) => `${specText(version)}${'  - one more rule line of a large spec\n'.repeat(32000)}`;
+  const repo = tempRepo();
+  try {
+    repo.write('.workflow/specs/demo-spec.md', largeSpec('v1'));
+    const specCommit = repo.commit('docs(demo): spec');
+    repo.write('.workflow/plans/demo/plan.md', planText('done', specCommit));
+    repo.commit('docs(demo): plan');
+
+    const status = repo.run(SCRIPT, ['status', 'demo']);
+    assert.equal(status.status, 0, status.stderr);
+    assert.equal(status.stdout.trim(), 'unchanged');
+
+    repo.write('.workflow/specs/demo-spec.md', largeSpec('v2'));
+    repo.commit('docs(demo): amend spec');
+    const res = repo.run(SCRIPT, ['candidates']);
+    assert.equal(res.status, 0, res.stderr);
+    assert.deepEqual(
+      res.stdout.split(/\r?\n/).filter((l) => l !== ''),
+      ['demo\tspec changed'],
+    );
+  } finally {
+    repo.cleanup();
+  }
+});

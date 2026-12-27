@@ -1,0 +1,15 @@
+{
+  "shared": [
+    "package.json",
+    "package-lock.json",
+    "core/tools/workflow-check/tests/support/cpu-time.mjs",
+    "core/tools/workflow-check/tests/support/fixtures.mjs",
+    "core/tools/workflow-check/tests/support/harness.mjs",
+    "core/tools/workflow-check/tests/support/retired-skeleton.mjs",
+    "core/tools/workflow-check/tests/support/skill-command.mjs",
+    "core/tools/workflow-core/support/gate-repo.mjs",
+    "core/tools/workflow-core/support/harness.mjs",
+    "core/tools/workflow-core/tests/support/queue-repo.mjs",
+    "tests/skill-review/fixtures/block-network.mjs"
+  ]
+}

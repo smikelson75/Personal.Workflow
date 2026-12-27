@@ -67,12 +67,19 @@ const GATE_SCRIPT = [
 
 function setupFixture() {
   const repo = tempRepo();
+  // Every file added after this commit holds only changed lines.
+  const emptyBase = repo.commit('empty');
   const extDir = mkdtempSync(join(tmpdir(), 'wfcore-p32-s03-'));
   const responseFile = join(extDir, 'gate-response.json');
 
   repo.write('.gitignore', 'reports/\n');
   repo.write(AGENT_INSTRUCTIONS, '# Demo\nStack: fake-stack\n');
-  repo.write('src/a.mjs', 'export function a(n) {\n  return n > 0 ? n + 1 : 0;\n}\n');
+  // Enough lines in each file that every survivor line exists.
+  const rows = (name, from, to) =>
+    Array.from({ length: to - from + 1 }, (_, i) => `export const ${name}${from + i} = ${from + i};\n`).join('');
+  repo.write('src/a.mjs', `export function a(n) {\n  return n > 0 ? n + 1 : 0;\n}\n${rows('k', 4, 12)}`);
+  repo.write('src/report.mjs', rows('r', 1, 100));
+  repo.write('src/format.mjs', rows('f', 1, 100));
   repo.write(
     'test/unit/a.test.mjs',
     'import assert from "node:assert/strict";\nimport { test } from "node:test";\nimport { a } from "../../src/a.mjs";\ntest("a", () => assert.equal(a(1), 2));\n',
@@ -89,7 +96,7 @@ function setupFixture() {
       '- Next: gate P01',
       `- Tests locked: \`${baseSha}\``,
       '- Oracle: `tests/acceptance`',
-      `- Phase base: \`${baseSha}\``,
+      `- Phase base: \`${emptyBase}\``,
       `- Reconciled: \`${baseSha}\``,
       '',
       '## P01 slices',
@@ -172,7 +179,6 @@ function setupFixture() {
 
   return { repo, env, setGate, cleanup };
 }
-
 
 function survived(id, line, diff, mutator = 'Cond') {
   return { id, file: 'src/a.mjs', line, mutator, status: 'survived', diff };

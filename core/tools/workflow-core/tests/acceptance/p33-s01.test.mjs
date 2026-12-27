@@ -6,7 +6,6 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { repoRoot, tempRepo } from '../../support/harness.mjs';
 
-const ROUND = join(repoRoot, 'core', 'skills', 'pull-work', 'scripts', 'mutation-round.mjs');
 const RUN = join(repoRoot, 'core', 'skills', 'pull-work', 'scripts', 'mutation-run.mjs');
 const CHECK = join(repoRoot, 'core', 'skills', 'work-planner', 'scripts', 'mutation-check.mjs');
 const AGENT_INSTRUCTIONS = ['AGENTS', 'md'].join('.');
@@ -32,15 +31,6 @@ function stdoutLines(stdout) {
   return trimmed === '' ? [] : trimmed.split(/\r?\n/);
 }
 
-// Non-empty source lines 1-12 of src/a.mjs; lines 1-3 keep the unit test passing.
-const SOURCE_A = [
-  'export function a(n) {',
-  '  return n > 0 ? n + 1 : 0;',
-  '}',
-  ...Array.from({ length: 9 }, (_, i) => `export const k${i + 4} = ${i + 4};`),
-  '',
-].join('\n');
-
 function setupFixture(configText) {
   const repo = tempRepo();
   const extDir = mkdtempSync(join(tmpdir(), 'wfcore-p33-s01-'));
@@ -49,7 +39,7 @@ function setupFixture(configText) {
 
   repo.write('.gitignore', 'reports/\n');
   repo.write(AGENT_INSTRUCTIONS, '# Demo\nStack: fake-stack\n');
-  repo.write('src/a.mjs', SOURCE_A);
+  repo.write('src/a.mjs', 'export function a(n) {\n  return n > 0 ? n + 1 : 0;\n}\n');
   repo.write('test/unit/a.test.mjs', INITIAL_A);
   const baseSha = repo.commit('base');
 
@@ -147,23 +137,6 @@ function setupFixture(configText) {
   return { repo, env, setGate, runLog, cleanup };
 }
 
-const MUTATORS = ['Arith', 'Cond', 'Regex', 'Bool', 'Str', 'Eq'];
-
-function survivorsFor(count) {
-  return Array.from({ length: count }, (_, i) => {
-    const line = i + 4;
-    const mutator = MUTATORS[i];
-    return {
-      id: `src/a.mjs:${line}:1:${mutator}`,
-      file: 'src/a.mjs',
-      line,
-      mutator,
-      status: 'survived',
-      diff: `k${line} = ${line + 100}`,
-    };
-  });
-}
-
 function result(survivors) {
   return {
     files: ['src/a.mjs'],
@@ -173,26 +146,6 @@ function result(survivors) {
     cause: null,
     log: 'reports/m.log',
   };
-}
-
-// Opens round 1, claims every survivor in round 2's check, and leaves the round awaiting a verdict.
-function reachReview(fx, count) {
-  const survivors = survivorsFor(count);
-  fx.setGate(2, result(survivors));
-  const open = runNode(ROUND, fx.repo.dir, ['open', 'demo', 'P01'], fx.env);
-  assert.equal(open.status, 3, `open failed: ${open.stdout}${open.stderr}`);
-  assert.deepEqual(stdoutLines(open.stdout), ['Dispatch: S03']);
-
-  fx.repo.write('test/unit/a.test.mjs', `${INITIAL_A}// round 1 edit\n`);
-  const claims = survivors.flatMap((s) => ['--claim', `${s.id}=same result`]);
-  const check = runNode(ROUND, fx.repo.dir, ['check', 'demo', 'P01', ...claims], fx.env);
-  assert.equal(check.status, 4, `check failed: ${check.stdout}${check.stderr}`);
-  assert.deepEqual(stdoutLines(check.stdout), ['Review: S03']);
-  return survivors;
-}
-
-function verdictArgs(survivors) {
-  return ['verdict', 'demo', 'P01', 'approve', ...survivors.flatMap((s) => ['--confirmed', `${s.id}=confirmed ${s.line}`])];
 }
 
 test('[R126-17] mutation-run stops on an invalid waiverCap before the gate script runs', () => {
@@ -218,51 +171,6 @@ test('[R126-17] mutation-run stops on an invalid waiverCap before the gate scrip
     assert.equal(res.status, 1, `${res.stdout}${res.stderr}`);
     assert.equal(stdoutLines(res.stdout)[0], INVALID_LINE);
     assert.equal(existsSync(fx.runLog), false, 'gate script ran');
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R160-01] waiverCap 0 asks the cap question for one confirmed equivalent and decline exits 5', () => {
-  const fx = setupFixture('{"addon": "fake-mut", "waiverCap": 0}\n');
-  try {
-    const survivors = reachReview(fx, 1);
-    const res = runNode(ROUND, fx.repo.dir, verdictArgs(survivors), fx.env);
-    assert.equal(res.status, 6, `verdict: ${res.stdout}${res.stderr}`);
-    assert.equal(stdoutLines(res.stdout)[0], 'Question: 1 confirmed equivalents exceed the cap of 0');
-
-    const decline = runNode(ROUND, fx.repo.dir, ['cap', 'demo', 'P01', 'decline'], fx.env);
-    assert.equal(decline.status, 5, `cap decline: ${decline.stdout}${decline.stderr}`);
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R160-02] waiverCap 5 accepts 4 confirmed equivalents without a question', () => {
-  const fx = setupFixture('{"addon": "fake-mut", "waiverCap": 5}\n');
-  try {
-    const survivors = reachReview(fx, 4);
-    const res = runNode(ROUND, fx.repo.dir, verdictArgs(survivors), fx.env);
-    assert.equal(res.status, 0, `verdict: ${res.stdout}${res.stderr}`);
-    assert.deepEqual(
-      stdoutLines(res.stdout).filter((l) => l.startsWith('Question:')),
-      [],
-    );
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R160-03] waiverCap 5 asks the cap question for 6 confirmed equivalents and approve exits 0', () => {
-  const fx = setupFixture('{"addon": "fake-mut", "waiverCap": 5}\n');
-  try {
-    const survivors = reachReview(fx, 6);
-    const res = runNode(ROUND, fx.repo.dir, verdictArgs(survivors), fx.env);
-    assert.equal(res.status, 6, `verdict: ${res.stdout}${res.stderr}`);
-    assert.equal(stdoutLines(res.stdout)[0], 'Question: 6 confirmed equivalents exceed the cap of 5');
-
-    const approve = runNode(ROUND, fx.repo.dir, ['cap', 'demo', 'P01', 'approve'], fx.env);
-    assert.equal(approve.status, 0, `cap approve: ${approve.stdout}${approve.stderr}`);
   } finally {
     fx.cleanup();
   }

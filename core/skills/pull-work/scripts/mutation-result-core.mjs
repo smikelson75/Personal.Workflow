@@ -17,20 +17,34 @@ const APPROVERS = ['mutation-reviewer', 'developer'];
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
+const isLineList = (value) => Array.isArray(value) && value.every((n) => Number.isInteger(n) && n >= 1);
+
+// Returns the breach detail of a result's optional killedLines, else null; `files` and `counts` must be valid.
+export function killedLinesBreach({ files, counts, killedLines }) {
+  if (killedLines === undefined) return null;
+  const valid =
+    isObject(killedLines) &&
+    Object.entries(killedLines).every(([file, lines]) => files.includes(file) && isLineList(lines)) &&
+    Object.values(killedLines).flat().length === counts.killed + (counts.timeout ?? 0);
+  return valid ? null : 'result field killedLines is invalid';
+}
+
 function isRepoRelative(path) {
   if (typeof path !== 'string' || path.includes('\\') || /^[A-Za-z]:/.test(path)) return false;
   // An empty path or a leading slash gives an empty segment.
   return path.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..');
 }
 
+function occurrencesBreach(value) {
+  if (!Array.isArray(value) || value.length === 0 || !value.every((n) => Number.isInteger(n) && n >= 1)) {
+    return 'is not a non-empty array of integers >= 1';
+  }
+  return value.every((n, i) => i === 0 || n > value[i - 1]) ? null : 'is not ascending';
+}
+
 function fieldBreach(key, value) {
   if (key === 'file') return isRepoRelative(value) ? null : 'is not a repo-relative path';
-  if (key === 'occurrences') {
-    if (!Array.isArray(value) || value.length === 0 || !value.every((n) => Number.isInteger(n) && n >= 1)) {
-      return 'is not a non-empty array of integers >= 1';
-    }
-    return value.every((n, i) => i === 0 || n > value[i - 1]) ? null : 'is not ascending';
-  }
+  if (key === 'occurrences') return occurrencesBreach(value);
   if (key === 'approvedBy') return APPROVERS.includes(value) ? null : 'is not mutation-reviewer or developer';
   if (typeof value !== 'string' || value === '') return 'is not a non-empty string';
   if (key === 'source' && value.includes('\n')) return 'holds a line break';
@@ -98,7 +112,11 @@ export function splitWaived(survivors, waivers, linesOf) {
   return { open, waived };
 }
 
-const inCodeUnitOrder = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+function inCodeUnitOrder(a, b) {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+}
 
 // Merges `added` into `existing` by key, then prunes occurrences the source lines no longer hold; sorted.
 export function mergeWaivers(existing, added, linesOf) {
@@ -156,6 +174,26 @@ export function groupEquivalents(confirmed, drafts) {
   return [...groups.values()];
 }
 
+// The ids of the targets `{ id, key }` that the last gate run still reports and that no confirmation covers, by id or
+// by Waiver key; a null key is covered by id only.
+export function unprovenTargets(targets, { reported, confirmed, keys }) {
+  return targets
+    .filter(({ id, key }) => reported.has(id) && !confirmed.has(id) && !(key !== null && keys.has(key)))
+    .map(({ id }) => id);
+}
+
+// The rejected claims that wait to be settled: each with the ids of the targets `{ id, key, file, line }` that share
+// its Waiver key, and its own place. A claim about no target is left out.
+export function claimsToSettle(rejected, targets) {
+  return rejected.flatMap(({ id, input, code, mutant }) => {
+    const target = targets.find((t) => t.id === id);
+    if (target === undefined) return [];
+    const same = target.key === null ? [target] : targets.filter((t) => t.key === target.key);
+    const covers = same.map((t) => t.id);
+    return [{ id, covers, path: target.file, line: target.line, input, code, mutant }];
+  });
+}
+
 export function waiversLine(persisted, matched, added) {
   return `Mutation waivers: ${persisted} persisted, ${matched} matched this run, ${added} new`;
 }
@@ -174,7 +212,9 @@ const isNoCoverage = (survivor) => survivor.status === 'no-coverage';
 // The code of a Targets line: a code span, or a JSON string marked as such when it breaks lines or pads its ends.
 function diffText(diff) {
   if (/[\n\r\u2028\u2029]/.test(diff) || diff !== diff.trim()) {
-    const json = JSON.stringify(diff).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+    const json = JSON.stringify(diff)
+      .replace(/\u2028/g, '\\u2028')
+      .replace(/\u2029/g, '\\u2029');
     return `${codeSpan(json)} (JSON string)`;
   }
   return codeSpan(diff);
@@ -191,7 +231,7 @@ export function targetLines(survivors) {
 function lineRanges(lines) {
   const sorted = [...new Set(lines)].sort((a, b) => a - b);
   const parts = [];
-  for (let i = 0; i < sorted.length; ) {
+  for (let i = 0; i < sorted.length;) {
     let j = i;
     while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;
     parts.push(j > i ? `${sorted[i]}-${sorted[j]}` : `${sorted[i]}`);
@@ -208,13 +248,11 @@ export function noCoverageLines(survivors) {
     if (!byFile.has(survivor.file)) byFile.set(survivor.file, []);
     byFile.get(survivor.file).push(survivor);
   }
-  return [...byFile.keys()]
-    .sort()
-    .map((file) => {
-      const group = byFile.get(file);
-      const ranges = lineRanges(group.map((s) => s.line));
-      return `  - ${codeSpan(file)} - ${group.length} no-coverage mutants on lines ${ranges}`;
-    });
+  return [...byFile.keys()].sort().map((file) => {
+    const group = byFile.get(file);
+    const ranges = lineRanges(group.map((s) => s.line));
+    return `  - ${codeSpan(file)} - ${group.length} no-coverage mutants on lines ${ranges}`;
+  });
 }
 
 // The sum of the counts in No coverage lines, read from the last ` - <n> no-coverage mutants on lines ` of each line.
@@ -230,5 +268,7 @@ export function noCoverageCount(lines) {
 // A survivor list as text: the ids joined with ", ", then each No coverage line without bullet and backticks, joined with "; ".
 export function survivorText(ids, lines, { ticks = false } = {}) {
   const idPart = ids.map((id) => (ticks ? codeSpan(id) : id)).join(', ');
-  return [idPart, ...lines.map((line) => line.replace(/^\s*- /, '').replace(/`/g, ''))].filter((part) => part !== '').join('; ');
+  return [idPart, ...lines.map((line) => line.replace(/^\s*- /, '').replace(/`/g, ''))]
+    .filter((part) => part !== '')
+    .join('; ');
 }

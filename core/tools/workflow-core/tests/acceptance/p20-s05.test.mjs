@@ -153,3 +153,43 @@ test('[R143-11] verify prints Untested after fold: none for a retirement with no
     repo.cleanup();
   }
 });
+
+test('[R143-16] verify stops on a failing test of a target harness line that holds a single-quoted glob', () => {
+  const repo = initRepo('calc-repl-walkthroughs', {
+    outgoingIds: [2],
+    suites: { 'tests/ga/p01-s01.test.mjs': suiteText([2]) },
+  });
+  try {
+    repo.write('.workflow/specs/ledger-spec.md', specText('ledger', [1]));
+    repo.write(
+      'tests/ledger/ledger.test.mjs',
+      `import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+test('[R${1}-01] ledger total', () => {
+  assert.equal(1, 2);
+});
+`,
+    );
+    const sha = repo.commit('chore: add the ledger spec and tests').slice(0, 7);
+    const harness = "- harness: `node --test --test-reporter=tap 'tests/ledger/*.test.mjs'`";
+    repo.write(
+      '.workflow/plans/ledger/plan.md',
+      `${planText({ slug: 'ledger', sha, oracle: 'tests/ledger', covers: 'R1' })}${harness}\n`,
+    );
+    repo.commit('docs: init the ledger plan');
+    const main = git(repo, 'rev-parse', 'main');
+    const apply = repo.run(APPLY, ['apply', 'calc-repl-walkthroughs', 'into', 'ledger']);
+    assert.equal(apply.status, 0, `apply: ${apply.stdout}\n${apply.stderr}`);
+
+    const res = repo.run(LAND, ['verify', 'calc-repl-walkthroughs', 'into', 'ledger']);
+    const output = `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`;
+    assert.match(res.stdout, /^Landing stopped \(target-not-green\): workflow\/retire-calc-repl-walkthroughs /m, output);
+    assert.match(res.stdout, /^- .* > \[R1-01\] ledger total$/m, output);
+    assert.equal(res.status, 3, output);
+    assert.equal(git(repo, 'rev-parse', 'main'), main);
+    assert.equal(git(repo, 'branch', '--show-current'), 'workflow/retire-calc-repl-walkthroughs');
+  } finally {
+    repo.cleanup();
+  }
+});

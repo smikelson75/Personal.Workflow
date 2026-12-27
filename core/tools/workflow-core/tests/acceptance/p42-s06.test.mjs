@@ -33,6 +33,8 @@ const survivors = {
 // A clean repo at `gate P01` whose HEAD holds the Feature Queue; `gate(status, payload)` sets what the next gate run prints.
 function withRound(fn) {
   const repo = tempRepo();
+  // Every file added after this commit holds only changed lines.
+  const emptyBase = repo.commit('empty');
   const ext = mkdtempSync(join(tmpdir(), 'wfcore-p42-s06-'));
   const response = join(ext, 'response.json');
   try {
@@ -46,7 +48,7 @@ function withRound(fn) {
       PLAN,
       [
         '# Calc plan', '', '- Lane: standard', '- Next: gate P01', `- Tests locked: \`${base}\``,
-        '- Oracle: `tests/acceptance`', `- Phase base: \`${base}\``, '', '## P01 slices', '',
+        '- Oracle: `tests/acceptance`', `- Phase base: \`${emptyBase}\``, '', '## P01 slices', '',
         '| # | Slice | Status |', '|---|-------|--------|', '| S01 | Total | completed |', '',
       ].join('\n'),
     );
@@ -112,7 +114,7 @@ test('[R128-23] a Feature Queue change committed during the round is not a stray
     const out = `${res.lines.join('\n')}\n${res.stderr}`;
     assert.equal(res.status, 4, out);
     assert.ok(!out.includes(`changed ${QUEUE}`), out);
-    assert.ok(!/round 1 failed/.test(fx.text(PHASE)), fx.text(PHASE));
+    assert.ok(!/round over/.test(fx.text(PHASE)), fx.text(PHASE));
     assert.equal(git(fx.dir, 'rev-parse', 'HEAD'), head);
     assert.equal(fx.text(QUEUE), QUEUE_NEW);
     assert.equal(fx.head(QUEUE), QUEUE_NEW);
@@ -126,9 +128,9 @@ test('[R128-24] an uncommitted Feature Queue change fails the round and is rever
     assert.equal(fx.round('open').status, 3);
     fx.write(QUEUE, QUEUE_NEW);
     const res = fx.round('check');
-    assert.equal(res.status, 3, `${res.lines.join('\n')}\n${res.stderr}`);
-    assert.deepEqual(res.lines, ['Dispatch: S03']);
-    assert.match(fx.text(PHASE), /round 1 failed - changed \.workflow\/feature-queue\.json outside unitSuites/);
+    assert.equal(res.status, 0, `${res.lines.join('\n')}\n${res.stderr}`);
+    assert.equal(res.lines[0], 'Mutation round over: changed .workflow/feature-queue.json outside unitSuites');
+    assert.match(fx.text(PHASE), /round over - changed \.workflow\/feature-queue\.json outside unitSuites/);
     assert.equal(fx.text(QUEUE), QUEUE_BASE);
     assert.equal(fx.head(QUEUE), QUEUE_BASE);
   });
@@ -141,8 +143,8 @@ test('[R128-25] failing the round keeps a Feature Queue change that was committe
     commitQueue(fx);
     const head = git(fx.dir, 'rev-parse', 'HEAD');
     const res = fx.round('fail', '--reason', 'engineer stopped');
-    assert.equal(res.status, 3, `${res.lines.join('\n')}\n${res.stderr}`);
-    assert.match(fx.text(PHASE), /round 1 failed - engineer stopped/);
+    assert.equal(res.status, 0, `${res.lines.join('\n')}\n${res.stderr}`);
+    assert.match(fx.text(PHASE), /round over - engineer stopped/);
     assert.equal(git(fx.dir, 'rev-parse', 'HEAD'), head);
     assert.equal(fx.text(QUEUE), QUEUE_NEW);
     assert.equal(fx.head(QUEUE), QUEUE_NEW);

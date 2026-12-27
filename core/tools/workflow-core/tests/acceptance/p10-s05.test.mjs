@@ -69,13 +69,17 @@ test('[R129-07] mutation-reviewer agent has read-only frontmatter and never-asks
   );
 });
 
-test('[R129-08] mutation-reviewer ## Output section holds Verdict, Confirmed, Rejected, and Critique lines', () => {
+test('[R129-08] mutation-reviewer ## Output holds Confirmed, Rejected, and Rejected test lines, no Verdict or Critique', () => {
   const { body } = agentParts(AGENT);
   const output = section(body, '## Output');
-  for (const prefix of ['Verdict: ', 'Confirmed: ', 'Rejected: ', 'Critique: ']) {
-    assert.ok(
-      output.some((l) => l.startsWith(prefix)),
-      `## Output must have a line starting "${prefix}"`,
-    );
+  for (const line of [
+    'Confirmed: <id> - <one-line reason>',
+    'Rejected: <id> - input: <input> - code: <behavior>; mutant: <behavior>',
+    'Rejected test: <path>:<line> - <test case> - <why>',
+  ]) {
+    assert.ok(output.includes(line), `## Output must have the line "${line}"`);
+  }
+  for (const prefix of ['Verdict:', 'Critique:']) {
+    assert.ok(!body.some((l) => l.startsWith(prefix)), `${AGENT} must have no line starting "${prefix}"`);
   }
 });

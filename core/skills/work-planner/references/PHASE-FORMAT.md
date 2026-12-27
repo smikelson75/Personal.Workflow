@@ -44,6 +44,7 @@ Write cards in plain, literal sentences. No pronouns pointing at other cards and
 - **Tier:** `junior` (`junior-engineer` agent; the default) | `senior` (`senior-engineer` agent) | `main` (the `/pull-work` session, inline) - one-line reason; the former value `delegate` runs as `junior`
 - **Scenarios** (`build`, `verify` only): `R3-01: Given <concrete>, when <concrete>, then <concrete>`, one per line. This card owns them. The Given names only the fault; the rest of the fixture is implicitly valid under the whole spec.
 - **Restores:** (`fix` and `test-fix` only): scenario IDs owned by other cards, plus the gate finding being addressed; or `review - <finding>` for a defect from Review that no black-box test can express; or `cleanup - old lint errors in <path>` for a cleanup Card. Each entry is `<ID>`, `<ID>` in a backticked path (a sibling `Product`'s test), or a backticked path (a failing test with no scenario ID, run whole).
+- **Late Fix:** (`Late Fix` Cards only): `round <r>`; the Card also carries `- **Pre-fix:** <sha>`, `HEAD` before the round.
 - **Acceptance tests** (`build`, `verify`, `test-fix`): repo-relative paths in backticks, with no aliases, written during phase review, including fixtures (a folder ends in `/`). Each card's tests live in files no other card uses. They are locked; implementers never edit them. The locked-test guard hook reads this line during Fixture Repair.
 - **Files:** `create <path>` / `edit <path>`, the complete list (or `none` for `verify` cards). When a mutation Language Add-on is installed, `build` cards that add or edit mutated production code include the matching unit-test file path(s) here.
 - **Lint exceptions** (optional, only with a Lint Config): the Card's planned `Lint Exception`s, one sub-bullet each: `add <path> - <rule>[, <rule>...] - <line|function> - <reason>`, `add <path> - <rule>[, <rule>...] - file until <YYYY-MM-DD> - <reason>`, or `remove <path> - <rule>[, <rule>...] - <reason>`; a `file until` date is after the day of approval; approved with the Card at its Checkpoint.
@@ -67,19 +68,20 @@ Write cards in plain, literal sentences. No pronouns pointing at other cards and
 - `Targets`: one line per `survived` survivor the round must kill: its `id`, `file:line`, mutator, and exact mutated code; code holding a line break or outer spaces is a JSON string, marked `(JSON string)`
 - `No coverage`: optional; one line per file with its count of `no-coverage` survivors and their line ranges; they have no `id` on the Card and cannot be claimed in that round
 - `Waived`: optional; the count of survivors a persisted `Waiver` removed, never their details
-- `Critique`: the reviewer's critique of the previous round, the rerun's `Mutation stopped:` lines after an `exit 1` round, or `none`
-- `Guardrails`: optional; the resolved add-on's `## Fix-round guardrails` bullets, only on the Card right after an `exit 1` round
+- `Critique`: `none` on a new Card
 - `Claims`: equivalent-mutant claims made by the implementer, each with a reason
 - `Waiver drafts`: optional; one line per claimed `Waiver` key with the JSON that `mutation-round.mjs` persists if the claim is confirmed, and the survivors it covers
 - `Confirmed equivalents`: claims the reviewer accepted, or `none`
-- `Rerun survivors`: the `survived` survivor `id`s still alive after the rerun, or `none`; `id`s only
-- `Rerun no coverage`: optional; the `No coverage` lines still left after the rerun
-- `Rerun waived`: optional; the rerun's `Waived` count
-- `Rerun summary`: the `Mutation:` summary line of the rerun
-- `Rerun log`: path to the rerun's log
-- `Verdict`: the reviewer's decision; `approve` accepts the round
+- `Rerun survivors`: the `survived` survivor `id`s still alive after the rerun, or `none`; `id`s only. Only Cards of the earlier flow hold this label, and no script writes it now.
+- `Rerun no coverage`: optional; the `No coverage` lines still left after the rerun. Only Cards of the earlier flow hold this label, and no script writes it now.
+- `Rerun waived`: optional; the rerun's `Waived` count. Only Cards of the earlier flow hold this label, and no script writes it now.
+- `Rerun summary`: the `Mutation:` summary line of the rerun. Only Cards of the earlier flow hold this label, and no script writes it now.
+- `Rerun log`: path to the rerun's log. Only Cards of the earlier flow hold this label, and no script writes it now.
+- `Verdict`: the reviewer's decision; `approve` accepts the round. Only Cards of the earlier flow hold this label, and no script writes it now.
+- `Taken back`: optional; one sub-bullet `<path> - <test case>` per test that the session took back, written only for `--took-back`
+- `Outcome`: optional; `round over - <reason>`, written only when a round ends without a passed verdict
 
-Caps per Gate run: at most 3 fix rounds, and at most `waiverCap` (Mutation Config, default 3) newly confirmed equivalents without a Developer question.
+A mutation step has at most one fix round, and every confirmed equivalent is saved with no Developer question.
 
 Its `Done when` runs only the gate result's `unitSuites`, and its `Do not` holds `run the mutation gate or any mutation tool; /pull-work reruns it`.
 
@@ -91,7 +93,7 @@ A newly written `Done when` holds no `{regression-exclude}`, and a Card written 
 
 With `lint.workflow.json` at the Project Repo root, `tap --card` adds the command `focused-lint.mjs check <slug> <PNN> <SNN>` after the Card's own; it is never written on the Card.
 
-Every materialized command runs through `node .github/skills/pull-work/scripts/done-when.mjs tap --card <slug> <PNN> <SNN> --exclude "<IDs>"`, so a `node --test` command reports TAP only. A mutation fix Card's `Done when` is `done-when.mjs mutation <slug> <PNN> <unitSuites...>` and a review fix Card's is the output of `node .github/skills/pull-work/scripts/done-when.mjs own <slug> <PNN> <SNN>`; neither runs the phase `Gate` suite, which runs once per Gate pass.
+Every materialized command runs through `node .github/skills/pull-work/scripts/done-when.mjs tap --card <slug> <PNN> <SNN> --exclude "<IDs>"`, so a `node --test` command reports TAP only. A mutation fix Card's `Done when` is `done-when.mjs mutation <slug> <PNN> <unitSuites...>` and a review fix Card's is the output of `node .github/skills/pull-work/scripts/done-when.mjs own <slug> <PNN> <SNN>`; neither runs the phase `Gate` suite, which runs once per `Phase`.
 
 ## Pre-Dispatch Check
 

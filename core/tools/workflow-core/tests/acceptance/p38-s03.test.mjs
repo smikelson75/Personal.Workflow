@@ -65,9 +65,6 @@ test('[R170-37] an unsplittable unmarked line runs whole on every pass and is re
       assert.equal(res.lines[1], 'Sibling deferral off: dot is not a test path or glob', res.stdout);
       assert.deepEqual(gate.ran(), [CALC, LEDGER]);
     }
-    const deferred = gate.run('deferred', 'calc', 'P04');
-    assert.ok(deferred.lines.includes('No deferred suite run is due.'), deferred.stdout);
-    assert.deepEqual(gate.ran(), []);
   } finally {
     gate.cleanup();
   }
@@ -111,16 +108,13 @@ test('[R170-40] a splittable line with a build step runs the build before the te
   try {
     addPackage(gate);
     gate.ran();
-    const full = gate.run('run', 'calc', 'P04');
-    assert.equal(full.lines[0], 'Gate suites: full', full.stdout);
-    assert.equal(ordered(gate)[0], 'build');
-    touch(gate);
-    const reduced = gate.run('run', 'calc', 'P04');
-    assert.equal(reduced.lines[0], 'Gate suites: deferred ledger', reduced.stdout);
-    assert.deepEqual(ordered(gate), ['build', CALC]);
-    const deferred = gate.run('deferred', 'calc', 'P04');
-    assert.equal(deferred.status, 0, deferred.stdout);
-    assert.deepEqual(ordered(gate), ['build', LEDGER]);
+    for (let pass = 1; pass <= 2; pass += 1) {
+      const res = gate.run('run', 'calc', 'P04');
+      assert.equal(res.status, 0, res.stdout);
+      assert.equal(res.lines[0], 'Gate suites: full', res.stdout);
+      assert.deepEqual(ordered(gate), ['build', CALC, 'build', LEDGER], `pass ${pass}`);
+      touch(gate);
+    }
   } finally {
     gate.cleanup();
   }
@@ -162,7 +156,7 @@ test('[R170-43] a Known Failure of another Phase does not fail a line with a bui
     gate.ran();
     const res = gate.run('run', 'calc', 'P04');
     assert.equal(res.status, 0, res.stdout);
-    assert.ok(!res.lines.includes('- old total'), res.stdout);
+    assert.ok(!res.stdout.includes('old total'), res.stdout);
   } finally {
     gate.cleanup();
   }

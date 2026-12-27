@@ -6,8 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { codeSpans } from './gate-core.mjs';
 import { asRuntimePath, isWorkflowSource } from './workflow-source.mjs';
 
-export const TAG_RE =
-  /^<!-- tracked-doc: ([a-z0-9]+(?:-[a-z0-9]+)*(?:, [a-z0-9]+(?:-[a-z0-9]+)*)*) -->$/;
+export const TAG_RE = /^<!-- tracked-doc: ([a-z0-9]+(?:-[a-z0-9]+)*(?:, [a-z0-9]+(?:-[a-z0-9]+)*)*) -->$/;
 
 const USAGE = 'usage: node tracked-docs.mjs <find <slug>...|check|tag <path> <slug>>';
 
@@ -17,23 +16,21 @@ function git(args) {
   return { status: res.status, stdout: res.stdout, stderr: res.stderr };
 }
 
-const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+function byText(a, b) {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+}
 
 const specExists = (slug) => existsSync(`.workflow/specs/${slug}-spec.md`);
 
 // Every line starting a tag, across tracked Markdown files.
 export function tagLines() {
-  const res = git(['grep', '-n', '-I', '-e', '^<!-- tracked-doc:', '--', '*.md']);
+  const res = git(['grep', '-n', '-z', '-I', '-e', '^<!-- tracked-doc:', '--', '*.md']);
   if (res.status === 1) return [];
   if (res.status !== 0) throw new Error(`git grep failed: ${res.stderr.trim()}`);
-  const out = [];
-  for (const raw of res.stdout.split('\n')) {
-    const row = raw.replace(/\r$/, '');
-    if (row === '') continue;
-    const m = /^(.*?):(\d+):(.*)$/s.exec(row);
-    if (m) out.push({ path: m[1], line: Number(m[2]), text: m[3] });
-  }
-  return out;
+  // With `-z` a NUL ends the name and the line number, and the name is not quoted.
+  const rows = res.stdout.matchAll(/([^\0]+)\0(\d+)\0([^\n]*)\n/g);
+  return [...rows].map(([, path, line, text]) => ({ path, line: Number(line), text: text.replace(/\r$/, '') }));
 }
 
 function byPath(lines) {
@@ -84,43 +81,48 @@ function planFindings(file, marker, label, workflowSource) {
   return findings;
 }
 
-export function checkRepo() {
+// The findings for the tag lines of one doc.
+function tagFindings(path, lines) {
+  const findings = lines.slice(1).map((t) => ({ path, line: t.line, msg: 'more than one tag line' }));
+  const first = lines[0];
+  const m = TAG_RE.exec(first.text);
+  if (!m) return [...findings, { path, line: first.line, msg: 'malformed tag line' }];
+  const slugs = m[1].split(', ');
+  const seen = new Set();
+  const dups = new Set();
+  for (const s of slugs) (seen.has(s) ? dups : seen).add(s);
+  for (const s of dups) findings.push({ path, line: first.line, msg: `duplicate slug ${s}` });
+  for (const s of seen) {
+    if (!specExists(s)) findings.push({ path, line: first.line, msg: `unknown Product ${s}` });
+  }
+  return findings;
+}
+
+// The findings for the plan and phase files of one Plan folder.
+function planFolderFindings(base, workflowSource) {
   const findings = [];
-  const workflowSource = isWorkflowSource();
-  for (const [path, lines] of byPath(tagLines())) {
-    lines.slice(1).forEach((t) => findings.push({ path, line: t.line, msg: 'more than one tag line' }));
-    const first = lines[0];
-    const m = TAG_RE.exec(first.text);
-    if (!m) {
-      findings.push({ path, line: first.line, msg: 'malformed tag line' });
-      continue;
-    }
-    const slugs = m[1].split(', ');
-    const seen = new Set();
-    const dups = new Set();
-    for (const s of slugs) (seen.has(s) ? dups : seen).add(s);
-    for (const s of dups) findings.push({ path, line: first.line, msg: `duplicate slug ${s}` });
-    for (const s of new Set(slugs)) {
-      if (!specExists(s)) findings.push({ path, line: first.line, msg: `unknown Product ${s}` });
+  if (existsSync(`${base}/plan.md`)) {
+    findings.push(...planFindings(`${base}/plan.md`, '- Oracle:', 'Oracle names', workflowSource));
+  }
+  for (const f of readdirSync(base)) {
+    if (/^phase-.*\.md$/.test(f)) {
+      findings.push(
+        ...planFindings(`${base}/${f}`, '- **Acceptance tests:**', 'Acceptance tests name', workflowSource),
+      );
     }
   }
+  return findings;
+}
+
+export function checkRepo() {
+  const workflowSource = isWorkflowSource();
+  const findings = [...byPath(tagLines())].flatMap(([path, lines]) => tagFindings(path, lines));
   if (existsSync('.workflow/plans')) {
     for (const dir of readdirSync('.workflow/plans', { withFileTypes: true })) {
-      if (!dir.isDirectory()) continue;
-      const base = `.workflow/plans/${dir.name}`;
-      if (existsSync(`${base}/plan.md`)) {
-        findings.push(...planFindings(`${base}/plan.md`, '- Oracle:', 'Oracle names', workflowSource));
-      }
-      for (const f of readdirSync(base)) {
-        if (/^phase-.*\.md$/.test(f)) {
-          findings.push(...planFindings(`${base}/${f}`, '- **Acceptance tests:**', 'Acceptance tests name', workflowSource));
-        }
-      }
+      if (dir.isDirectory()) findings.push(...planFolderFindings(`.workflow/plans/${dir.name}`, workflowSource));
     }
   }
-  return findings
-    .sort((a, b) => byText(a.path, b.path) || a.line - b.line)
-    .map((f) => `${f.path}:${f.line}: ${f.msg}`);
+  return findings.sort((a, b) => byText(a.path, b.path) || a.line - b.line).map((f) => `${f.path}:${f.line}: ${f.msg}`);
 }
 
 class TagError extends Error {}
@@ -150,28 +152,37 @@ export function tagDoc(path, slug) {
   return { result: 'tagged', slugs: [slug] };
 }
 
+// Runs one verb, whose arguments are already checked.
+function runVerb(verb, rest) {
+  if (verb === 'find') {
+    const rows = findTagged(rest).map((f) => `${f.path}: ${f.slugs}`);
+    if (rows.length) process.stdout.write(`${rows.join('\n')}\n`);
+  } else if (verb === 'check') {
+    const rows = checkRepo();
+    if (rows.length) {
+      process.stdout.write(`${rows.join('\n')}\n`);
+      process.exitCode = 1;
+    }
+  } else {
+    const out = tagDoc(rest[0], rest[1]);
+    process.stdout.write(
+      out.result === 'tagged' ? `tagged ${rest[0]}: ${out.slugs.join(', ')}\n` : `unchanged ${rest[0]}\n`,
+    );
+  }
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [verb, ...rest] = process.argv.slice(2);
-  if (!((verb === 'find' && rest.length >= 1) || (verb === 'check' && rest.length === 0) || (verb === 'tag' && rest.length === 2))) {
+  if (!(
+    (verb === 'find' && rest.length >= 1) ||
+    (verb === 'check' && rest.length === 0) ||
+    (verb === 'tag' && rest.length === 2)
+  )) {
     process.stderr.write(`${USAGE}\n`);
     process.exitCode = 2;
   } else {
     try {
-      if (verb === 'find') {
-        const rows = findTagged(rest).map((f) => `${f.path}: ${f.slugs}`);
-        if (rows.length) process.stdout.write(`${rows.join('\n')}\n`);
-      } else if (verb === 'check') {
-        const rows = checkRepo();
-        if (rows.length) {
-          process.stdout.write(`${rows.join('\n')}\n`);
-          process.exitCode = 1;
-        }
-      } else {
-        const out = tagDoc(rest[0], rest[1]);
-        process.stdout.write(
-          out.result === 'tagged' ? `tagged ${rest[0]}: ${out.slugs.join(', ')}\n` : `unchanged ${rest[0]}\n`,
-        );
-      }
+      runVerb(verb, rest);
     } catch (err) {
       process.stderr.write(`${err.message}\n`);
       process.exitCode = 1;

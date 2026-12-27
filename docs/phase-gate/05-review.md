@@ -1,8 +1,8 @@
-# After a Passing Gate — Review
+# Before the Gate Steps — Review
 
 [← Phase Gate hub](./README.md)
 
-A fully passing Gate sets `Next: review PNN`. Review runs on every code Phase through three `Review Lens`es, dispatched as three `code-review` agents in one parallel batch, and it is deliberately narrow: only high-confidence defects, and every finding must carry a `failing input:` or `proof:` or it is dropped. When findings survive, one read-only `phase-lead` dispatch per round settles them, and `/pull-work` fixes what is confirmed in up to 5 bounded fix rounds without asking. A Card's `Review` line changes nothing, and there is no `Review: required` flag.
+When every Slice of a Phase is `completed`, `/pull-work` sets `Next: review PNN`. Review runs on every code Phase, before the mutation step and the full suite, through three `Review Lens`es, dispatched as three `code-review` agents in one parallel batch. It is deliberately narrow: only high-confidence defects, and every finding must carry a `failing input:` or `proof:` or it is dropped. When findings survive, one read-only `phase-lead` dispatch per round settles them, and `/pull-work` fixes what is confirmed in up to 5 bounded fix rounds without asking. A Card's `Review` line changes nothing, and there is no `Review: required` flag.
 
 ## The Pieces
 
@@ -15,19 +15,18 @@ A fully passing Gate sets `Next: review PNN`. Review runs on every code Phase th
 | [fixture-leak.mjs](../../core/skills/pull-work/scripts/fixture-leak.mjs) | pull-work script | Runs after every passing `junior`/`senior` Card: flags test string literals (≥ 8 chars, absent from the spec) that reappear verbatim in product code — the signature of code special-cased to pass a test. It skips contract strings (names the spec or tooling defines) and test files, and writes no `Review` line: a hit is printed in the Brief and is only a clue for the `Cross-File & Sibling Consistency` lens; the slice still completes |
 | `phase-lead` agent | [agents README](../../core/agents/README.md) | Read-only, never asks the Developer. Merges findings with one cause, verifies each with the proof ladder, sweeps sibling copies, and returns `Merged:`, `Confirmed:`, `Dropped:`, `Fix card:`, `Regression:`, and `Stop:` lines |
 | `code-review` agent | [agents README](../../core/agents/README.md) | Read-only reviewer, invoked once per Review Lens, returning only high-confidence defects; Copilot CLI substitutes its built-in code review, Claude Code runs the agent file |
-| [gate-suites.mjs](../../core/skills/pull-work/scripts/gate-suites.mjs) `deferred` | pull-work script | Runs the sibling `Product` suites that later Gate passes left out, once, after a clean Review |
 | [plan-check.mjs](../../core/skills/pull-work/scripts/plan-check.mjs) | pull-work script | Pre-completion check: Phase marked completed, no leftover slice table, gap line correct |
 
 ## How a Round Works
 
 ```mermaid
 flowchart TD
-    Gate(["Gate passed → Next: review PNN"]) --> Round["review-round.mjs status &lt;slug&gt; &lt;PNN&gt;"]
+    Gate(["Every slice completed → Next: review PNN"]) --> Round["review-round.mjs status &lt;slug&gt; &lt;PNN&gt;"]
     Round -->|"Review: sweep"| Scope["review-scope.mjs sweep &lt;slug&gt; &lt;PNN&gt;"]
     Round -->|"Review: refix &lt;sha&gt;"| Refix["review-scope.mjs refix &lt;slug&gt; &lt;pre-fix&gt;"]
     Scope --> S{"exit"}
     Refix --> S
-    S -->|"4: no code"| Done["Deferred suite run,<br/>then complete the phase"]
+    S -->|"4: no code"| Done["Review completed;<br/>Next: gate PNN"]
     S -->|"3"| Stop["Stop; Next unchanged"]
     S -->|"0: file: lines + Review scope:"| Dispatch["Three code-review agents, one parallel batch:<br/>Contract &amp; Edge Cases, Trust, OS &amp; Resource Safety,<br/>Cross-File &amp; Sibling Consistency<br/>git diff &lt;range&gt; -- &lt;files&gt; + each Review part: diff<br/>+ spec + each card's Decisions<br/>(re-review also gets HEAD contents;<br/>only Contract &amp; Edge Cases gets the unplanned<br/>Lint Exceptions, with a lint.workflow.json)"]
     Dispatch --> Findings["Findings — each must carry<br/>'failing input: &lt;concrete input&gt;' or 'proof: &lt;concrete mismatch&gt;'"]
@@ -37,7 +36,7 @@ flowchart TD
     Lead -->|"Stop: line"| Blocked["Review stopped Card, blocked;<br/>Next: blocked SNN"]
     Lead -->|"no Fix card: line"| Done
     Lead -->|"Fix card: lines"| Open["review-round.mjs open &lt;slug&gt; &lt;PNN&gt; &lt;n&gt;"]
-    Open -->|"exit 0"| Fix["Write fix Cards (Pre-fix: sha),<br/>lock every regression case first,<br/>dispatch with no question;<br/>Gate reruns, then Review re-enters"]
+    Open -->|"exit 0"| Fix["Write fix Cards (Pre-fix: sha),<br/>lock every regression case first,<br/>dispatch with no question;<br/>then Review re-enters, with no suite<br/>and no mutation run between"]
     Open -->|"exit 5"| Stall["Review stalled after 5 fix rounds,<br/>blocked; Next: blocked SNN"]
     Fix --> Round
 ```
@@ -75,10 +74,14 @@ Any `Stop:` line means no fix Card is dispatched from that round, and the Brief 
 
 ### What a round records for the Landing Audit
 
-Each round ends with a commit whose body carries git trailers: one `Audit-Review:` line with the finding counts, one `Audit-Dropped:` line per drop, and one `Audit-Sibling:` line per fix Card that reaches outside the round's files. Each trailer line is at most 100 characters and is never wrapped. The carrying commit is the review-round plan commit when there are fix Cards, the block commit on a stop or stall, the `docs(<slug>): triage PNN` commit after a failed deferred suite run, and otherwise the Phase's completion commit. A post-merge round with drops and no fix Card or stop makes one empty commit for its trailers; a post-merge round with no findings adds no commit. At Branch Landing, [landing-audit.mjs](../../core/skills/pull-work/scripts/landing-audit.mjs) reads these trailers and the phase files, writes nothing, and its `Landing Audit:` block is shown before the landing summary. With a `lint.workflow.json`, [landing-lint.mjs](../../core/skills/pull-work/scripts/landing-lint.mjs) then adds, after the `Tracked Docs:` line, one `Lint:` count line and one line per unplanned `Lint Exception` that remains, or `Lint: not available - <cause>`, which does not stop the landing.
+Each round ends with a commit whose body carries git trailers: one `Audit-Review:` line with the finding counts, one `Audit-Dropped:` line per drop, and one `Audit-Sibling:` line per fix Card that reaches outside the round's files. Each trailer line is at most 100 characters and is never wrapped. The carrying commit is the review-round plan commit when there are fix Cards, the block commit on a stop or stall, and otherwise the Review completion commit `docs(<slug>): complete PNN review`. A post-merge round with drops and no fix Card or stop makes one empty commit for its trailers; a post-merge round with no findings adds no commit. At Branch Landing, [landing-audit.mjs](../../core/skills/pull-work/scripts/landing-audit.mjs) reads these trailers and the phase files, writes nothing, and its `Landing Audit:` block is shown before the landing summary. With a `lint.workflow.json`, [landing-lint.mjs](../../core/skills/pull-work/scripts/landing-lint.mjs) then adds, after the `Tracked Docs:` line, one `Lint:` count line and one line per unplanned `Lint Exception` that remains, or `Lint: not available - <cause>`, which does not stop the landing. Last, [landing-checks.mjs](../../core/skills/pull-work/scripts/landing-checks.mjs) prints short count lines of the final checks: the mutation score on changed lines, the tests that passed only by themselves, the `Late Fix`es, and the open spec questions. Each count line appears only when it has something to show, and none of them stops the landing.
 
 ## Completing the Phase
 
-With no actionable finding: record non-review cross-phase reminders under `## Carry-forward` in `plan.md`, run `gate-suites.mjs deferred <slug> <PNN>`, and only after it passes set the Phase `completed`, run [plan-check.mjs](../../core/skills/pull-work/scripts/plan-check.mjs) and fix every line it prints, then commit. `Next` becomes `plan PNN+1` mid-plan, `carry-forward` on the final Phase with open reminders, or `done` once every requirement and quality threshold has a passing scenario. A failed deferred run sets the Phase back to `gating` with `Next: triage PNN`; a second failure in the same `/pull-work` run prints a `Stall:` line and stops. Until the deferred run passes or goes to Triage, `Next` stays `review PNN`. Fix rounds instead return to the full [Gate](./README.md) after their Cards land, and the next Review round checks only the fixes against the state at `HEAD`.
+With no actionable finding: record non-review cross-phase reminders under `## Carry-forward` in `plan.md`, set `Next: gate PNN`, and commit `docs(<slug>): complete PNN review`. That completes Review, not the Phase. The [Gate steps](./README.md) follow: mutation testing, one full suite, traceability, and the locked-test check.
+
+After a fix round, the next Review round follows directly. It checks only the fixes against the state at `HEAD`, and no suite and no mutation run happens between the rounds. A [Late Fix](./06-triage.md#late-fix) after the full suite gets its own Review of only its changes; those rounds count as `Late Fix` rounds.
+
+When the last Gate step passes (the full suite in the `small` lane), `/pull-work` sets the Phase `completed`, runs [plan-check.mjs](../../core/skills/pull-work/scripts/plan-check.mjs), fixes every line it prints, and commits. `Next` becomes `plan PNN+1` mid-plan, `carry-forward` on the final Phase with open reminders, or `done` once every requirement and quality threshold has a passing scenario.
 
 <!-- tracked-doc: workflow-core -->

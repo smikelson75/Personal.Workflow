@@ -30,7 +30,7 @@ test('[R170-02] a failing sibling test is listed and the run exits 1', () => {
     assert.equal(res.status, 1);
     assert.equal(res.lines[0], 'Gate suites: full');
     assert.equal(res.lines[1], 'Suite: fail - 1 failing');
-    assert.equal(res.lines[2], `- [${id('R2', '02')}] totals add up`);
+    assert.equal(res.lines[2], `Break: tests/ledger/total.test.mjs - [${id('R2', '02')}] totals add up`);
   } finally {
     gate.cleanup();
   }
@@ -66,7 +66,7 @@ test('[R170-04] only a Known Failure owned by the gated Phase is listed as faili
     const res = gate.run('run', 'calc', 'P04');
     assert.equal(res.status, 1);
     assert.equal(res.lines[1], 'Suite: fail - 1 failing');
-    assert.equal(res.lines[2], '- old total');
+    assert.equal(res.lines[2], 'Break: tests/calc/old.test.mjs - old total');
     assert.ok(!res.stdout.includes('legacy import keeps BOM'));
   } finally {
     gate.cleanup();

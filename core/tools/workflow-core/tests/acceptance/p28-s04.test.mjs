@@ -1,75 +1,62 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
 import test from 'node:test';
-import { repoRoot, tempRepo } from '../../support/harness.mjs';
+import { gateRepo, id } from '../../support/gate-repo.mjs';
 
-const SCRIPT = join(repoRoot, 'core', 'skills', 'pull-work', 'scripts', 'fix-commits.mjs');
+const LEDGER = 'tests/ledger/total.test.mjs';
+const LEDGER_TITLE = `[${id('R2', '01')}] ledger total`;
+const BREAK = `Break: ${LEDGER} - ${LEDGER_TITLE}`;
+const GATE_USAGE =
+  'usage: node gate-suites.mjs run <slug> <PNN> | trace <slug> <PNN> | rerun <slug> <PNN> | landing\n';
 
-function git(dir, ...args) {
-  const res = spawnSync('git', args, { cwd: dir, encoding: 'utf8' });
-  assert.equal(res.status, 0, `git ${args.join(' ')} failed: ${res.stderr}`);
-  return res.stdout.trim();
+// Commits each subject on a gate repository, breaks its ledger test, and runs the full suite once.
+function breakAfter(subjects) {
+  const gate = gateRepo();
+  try {
+    const shas = subjects.map((subject) => gate.commit(subject).slice(0, 7));
+    gate.tests(LEDGER, [{ title: LEDGER_TITLE, fail: true }]);
+    gate.commit('test(calc): break the ledger total');
+    return { gate, shas, res: gate.run('run', 'calc', 'P04') };
+  } catch (error) {
+    gate.cleanup();
+    throw error;
+  }
 }
 
-function build(subjects) {
-  const repo = tempRepo();
-  const shas = subjects.map((subject) => {
-    git(repo.dir, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '--allow-empty', '-m', subject);
-    return git(repo.dir, 'rev-parse', '--short=7', 'HEAD');
-  });
-  return { repo, shas };
-}
-
-function run(dir, args) {
-  const res = spawnSync(process.execPath, [SCRIPT, ...args], { cwd: dir, encoding: 'utf8' });
-  return { status: res.status, stdout: res.stdout, stderr: res.stderr };
+// Asserts the whole output of a run with one break: the `Fix commit:` lines stand before the `Break:` line.
+function assertBreakOutput(res, fixLines) {
+  assert.equal(res.status, 1, res.stdout + res.stderr);
+  assert.deepEqual(res.lines.slice(0, -1), ['Gate suites: full', 'Suite: fail - 1 failing', ...fixLines, BREAK]);
+  assert.ok(res.lines.at(-1).startsWith('Suite results: '), res.stdout);
 }
 
 test('[R151-01] lists fix commits after the start boundary, oldest first', () => {
-  const subjects = [
-    'docs(calc): start P04',
+  const { gate, shas, res } = breakAfter([
     'feat(calc): totals',
     'docs(calc): plan P04 review round 1',
     'fix(calc): quote parser path',
     'fix(calc): guard empty total',
-  ];
-  const { repo, shas } = build(subjects);
-  try {
-    const res = run(repo.dir, ['calc', 'P04']);
-    assert.equal(res.status, 0);
-    assert.equal(
-      res.stdout,
-      `Fix commit: ${shas[3]} fix(calc): quote parser path\nFix commit: ${shas[4]} fix(calc): guard empty total\n`,
-    );
-    assert.equal(res.stderr, '');
-  } finally {
-    repo.cleanup();
-  }
-});
-
-test('[R151-02] prints nothing when no fix commit follows the boundary', () => {
-  const { repo } = build(['docs(calc): start P04', 'feat(calc): totals', 'feat(calc): report']);
-  try {
-    const res = run(repo.dir, ['calc', 'P04']);
-    assert.equal(res.status, 0);
-    assert.equal(res.stdout, '');
-    assert.equal(res.stderr, '');
-  } finally {
-    repo.cleanup();
-  }
-});
-
-test('[R151-03] only fix commits of the product after the last triage boundary; another Phase boundary does not reset', () => {
-  const first = build([
-    'docs(calc): start P04',
-    'fix(calc): old fix',
-    'docs(calc): triage P04',
-    'fix(ledger): other product',
-    'fix(calc): new fix',
   ]);
-  const second = build([
-    'docs(calc): start P04',
+  try {
+    assertBreakOutput(res, [
+      `Fix commit: ${shas[2]} fix(calc): quote parser path`,
+      `Fix commit: ${shas[3]} fix(calc): guard empty total`,
+    ]);
+  } finally {
+    gate.cleanup();
+  }
+});
+
+test('[R151-02] prints no fix line when no fix commit follows the boundary', () => {
+  const { gate, res } = breakAfter(['feat(calc): totals', 'feat(calc): report']);
+  try {
+    assertBreakOutput(res, []);
+  } finally {
+    gate.cleanup();
+  }
+});
+
+test('[R151-03] only fix commits of the product; a triage or another Phase boundary does not reset', () => {
+  const { gate, shas, res } = breakAfter([
     'fix(calc): old fix',
     'docs(calc): triage P04',
     'fix(ledger): other product',
@@ -78,46 +65,45 @@ test('[R151-03] only fix commits of the product after the last triage boundary; 
     'fix(calc): after p03 boundary',
   ]);
   try {
-    const a = run(first.repo.dir, ['calc', 'P04']);
-    assert.equal(a.status, 0);
-    assert.equal(a.stdout, `Fix commit: ${first.shas[4]} fix(calc): new fix\n`);
-    assert.equal(a.stderr, '');
-
-    const b = run(second.repo.dir, ['calc', 'P04']);
-    assert.equal(b.status, 0);
-    assert.equal(
-      b.stdout,
-      `Fix commit: ${second.shas[4]} fix(calc): new fix\nFix commit: ${second.shas[6]} fix(calc): after p03 boundary\n`,
-    );
-    assert.equal(b.stderr, '');
+    assertBreakOutput(res, [
+      `Fix commit: ${shas[0]} fix(calc): old fix`,
+      `Fix commit: ${shas[3]} fix(calc): new fix`,
+      `Fix commit: ${shas[5]} fix(calc): after p03 boundary`,
+    ]);
   } finally {
-    first.repo.cleanup();
-    second.repo.cleanup();
+    gate.cleanup();
   }
 });
 
-test('[R151-04] bad usage exits 2 with the usage line and changes nothing', () => {
-  const { repo } = build(['docs(calc): start P04', 'fix(calc): quote parser path']);
+test('[R151-04] bad usage of the gate script exits 2 with the usage line, runs no test, and changes nothing', () => {
+  const gate = gateRepo();
   try {
-    repo.write('untracked.txt', 'x\n');
-    for (const args of [['calc'], ['calc', '4']]) {
-      const headBefore = git(repo.dir, 'rev-parse', 'HEAD');
-      const statusBefore = git(repo.dir, 'status', '--porcelain');
-      const res = run(repo.dir, args);
+    gate.write('untracked.txt', 'x\n');
+    const calls = [
+      ['run', 'calc'],
+      ['run', 'calc', '4'],
+      ['run', 'calc', 'P04', '--full'],
+      ['deferred', 'calc', 'P04'],
+      ['deferred', 'calc', 'P04', '--second'],
+    ];
+    for (const args of calls) {
+      const headBefore = gate.git('rev-parse', 'HEAD');
+      const statusBefore = gate.git('status', '--porcelain');
+      const res = gate.run(...args);
       assert.equal(res.status, 2, `args ${args.join(' ')}`);
-      assert.equal(res.stderr, 'usage: node fix-commits.mjs <slug> <PNN>\n');
-      assert.equal(res.stdout, '');
-      assert.equal(git(repo.dir, 'status', '--porcelain'), statusBefore);
-      assert.equal(git(repo.dir, 'rev-parse', 'HEAD'), headBefore);
+      assert.equal(res.stderr, GATE_USAGE, `args ${args.join(' ')}`);
+      assert.equal(res.stdout, '', `args ${args.join(' ')}`);
+      assert.deepEqual(gate.ran(), [], `args ${args.join(' ')}`);
+      assert.equal(gate.git('status', '--porcelain'), statusBefore);
+      assert.equal(gate.git('rev-parse', 'HEAD'), headBefore);
     }
   } finally {
-    repo.cleanup();
+    gate.cleanup();
   }
 });
 
 test('[R151-06] a mid-Phase start commit does not reset the boundary and drop earlier fix commits', () => {
-  const { repo, shas } = build([
-    'docs(calc): start P04',
+  const { gate, shas, res } = breakAfter([
     'docs(calc): plan P04 review round 1',
     'fix(calc): a',
     'docs(calc): block S12',
@@ -126,11 +112,8 @@ test('[R151-06] a mid-Phase start commit does not reset the boundary and drop ea
     'fix(calc): b',
   ]);
   try {
-    const res = run(repo.dir, ['calc', 'P04']);
-    assert.equal(res.status, 0);
-    assert.equal(res.stdout, `Fix commit: ${shas[2]} fix(calc): a\nFix commit: ${shas[6]} fix(calc): b\n`);
-    assert.equal(res.stderr, '');
+    assertBreakOutput(res, [`Fix commit: ${shas[1]} fix(calc): a`, `Fix commit: ${shas[5]} fix(calc): b`]);
   } finally {
-    repo.cleanup();
+    gate.cleanup();
   }
 });

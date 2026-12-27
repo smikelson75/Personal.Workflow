@@ -401,3 +401,14 @@ test('[R198-06] without a Lint Config, with an unusable add-on, outside a code P
     );
   });
 });
+
+test('[R198-11] refix prints a changed exception of a file with the -diff attribute', () => {
+  withRepo({}, (fx) => {
+    const preFix = git(fx.repo, 'rev-parse', 'HEAD');
+    commitApi(fx, branchApi({}, { reason: 'the caller fixes the name' }));
+    fx.repo.write('.git/info/attributes', `${API} -diff\n`);
+    assert.equal(git(fx.repo, 'status', '--porcelain'), '', 'fixture: the attribute changes no file');
+
+    assertPrints(run(fx, 'refix', 'calc', preFix), [printed(30, 'the caller fixes the name')]);
+  });
+});

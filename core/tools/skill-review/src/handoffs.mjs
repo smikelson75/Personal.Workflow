@@ -42,10 +42,20 @@ function collectArtifacts(projectRoot) {
     }
   }
   for (const name of listMdFiles(join(projectRoot, '.workflow', 'specs'), '-spec.md')) {
-    out.push({ writingSkill: 'behavior-spec', usingSkill: 'work-planner', artifact: `.workflow/specs/${name}`, isFolder: false });
+    out.push({
+      writingSkill: 'behavior-spec',
+      usingSkill: 'work-planner',
+      artifact: `.workflow/specs/${name}`,
+      isFolder: false,
+    });
   }
   for (const slug of listSubdirs(join(projectRoot, '.workflow', 'plans'))) {
-    out.push({ writingSkill: 'work-planner', usingSkill: 'pull-work', artifact: `.workflow/plans/${slug}/`, isFolder: true });
+    out.push({
+      writingSkill: 'work-planner',
+      usingSkill: 'pull-work',
+      artifact: `.workflow/plans/${slug}/`,
+      isFolder: true,
+    });
   }
   return out.map((a) => ({ ...a, target: normPath(join(projectRoot, a.artifact), a.isFolder) }));
 }
@@ -55,13 +65,18 @@ function matchesArtifact(projectRoot, touchPath, artifact) {
   return artifact.isFolder ? normTouch.startsWith(artifact.target) : normTouch === artifact.target;
 }
 
+function compareText(a, b) {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
 function compareEnd(a, b) {
   const ta = Date.parse(a.timestamp);
   const tb = Date.parse(b.timestamp);
   if (!Number.isNaN(ta) && !Number.isNaN(tb) && ta !== tb) return ta - tb;
-  if (a.timestamp !== b.timestamp) return a.timestamp < b.timestamp ? -1 : 1;
-  if (a.harness !== b.harness) return a.harness < b.harness ? -1 : 1;
-  return a.conversation < b.conversation ? -1 : a.conversation > b.conversation ? 1 : 0;
+  if (a.timestamp !== b.timestamp) return compareText(a.timestamp, b.timestamp);
+  if (a.harness !== b.harness) return compareText(a.harness, b.harness);
+  return compareText(a.conversation, b.conversation);
 }
 
 const COMMIT_COMMAND = /\bgit\b[^\n;&|]*\bcommit\b/;
@@ -73,12 +88,20 @@ const SHELL_TOOLS_CLAUDE = new Set(['Bash', 'PowerShell']);
 // The shell command strings a record launched, in either harness's shape.
 function shellCommands(rec) {
   const out = [];
-  if (rec.type === 'tool.execution_start' && SHELL_TOOLS_COPILOT.has(rec.data?.toolName)) {
-    if (typeof rec.data?.arguments?.command === 'string') out.push(rec.data.arguments.command);
+  if (
+    rec.type === 'tool.execution_start' &&
+    SHELL_TOOLS_COPILOT.has(rec.data?.toolName) &&
+    typeof rec.data?.arguments?.command === 'string'
+  ) {
+    out.push(rec.data.arguments.command);
   }
   if (rec.type === 'assistant' && Array.isArray(rec.message?.content)) {
     for (const block of rec.message.content) {
-      if (block?.type === 'tool_use' && SHELL_TOOLS_CLAUDE.has(block.name) && typeof block.input?.command === 'string') {
+      if (
+        block?.type === 'tool_use' &&
+        SHELL_TOOLS_CLAUDE.has(block.name) &&
+        typeof block.input?.command === 'string'
+      ) {
         out.push(block.input.command);
       }
     }
@@ -96,6 +119,24 @@ function commitTimesOf(projectRoot, artifact) {
     .filter((ms) => !Number.isNaN(ms));
 }
 
+// The record on a 1-based line of a Conversation when it has a timestamp, else null.
+function timedRecord(conv, line) {
+  const rec = parseLine(conv.lines[line - 1]);
+  return rec && typeof rec.timestamp === 'string' && rec.timestamp ? rec : null;
+}
+
+function readsArtifact({ projectRoot, rec, harness, art }) {
+  const { touches } = classify(rec, harness);
+  return touches.some((t) => !t.write && matchesArtifact(projectRoot, t.path, art));
+}
+
+// True for a shell record that holds a commit call at a time `committedNear` accepts.
+function isCommitNear(rec, committedNear) {
+  const ms = Date.parse(rec.timestamp);
+  const commitCall = shellCommands(rec).some((cmd) => COMMIT_COMMAND.test(cmd));
+  return commitCall && !Number.isNaN(ms) && committedNear(ms);
+}
+
 // Touches of `art` inside uses of `skill`: write true for writes, false for reads.
 // A write also includes a shell record holding a commit call near a commit of the artifact.
 function touchesIn({ projectRoot, uses, skill, art, write }) {
@@ -108,15 +149,11 @@ function touchesIn({ projectRoot, uses, skill, art, write }) {
   for (const { conv, use } of uses) {
     if (use.skill !== skill) continue;
     for (let line = use.start; line <= use.end; line++) {
-      const rec = parseLine(conv.lines[line - 1]);
-      if (!rec || typeof rec.timestamp !== 'string' || !rec.timestamp) continue;
+      const rec = timedRecord(conv, line);
+      if (!rec) continue;
       const { touches } = classify(rec, conv.harness);
       let hit = touches.some((t) => Boolean(t.write) === write && matchesArtifact(projectRoot, t.path, art));
-      if (!hit && write) {
-        const ms = Date.parse(rec.timestamp);
-        const commitCall = shellCommands(rec).some((cmd) => COMMIT_COMMAND.test(cmd));
-        hit = commitCall && !Number.isNaN(ms) && committedNear(ms);
-      }
+      if (!hit && write) hit = isCommitNear(rec, committedNear);
       if (hit) {
         found.push({
           timestamp: rec.timestamp,
@@ -164,26 +201,22 @@ function readsInUse({ projectRoot, uses, art, using }) {
   if (!using) return 0;
   const hit = uses.find(
     ({ conv, use }) =>
-      conv.harness === using.harness && conv.id === using.conversation && use.start <= using.line && using.line <= use.end,
+      conv.harness === using.harness &&
+      conv.id === using.conversation &&
+      use.start <= using.line &&
+      using.line <= use.end,
   );
   if (!hit) return 0;
   let n = 0;
   for (let line = hit.use.start; line <= hit.use.end; line++) {
-    const rec = parseLine(hit.conv.lines[line - 1]);
-    if (!rec || typeof rec.timestamp !== 'string' || !rec.timestamp) continue;
-    const { touches } = classify(rec, hit.conv.harness);
-    if (touches.some((t) => !t.write && matchesArtifact(projectRoot, t.path, art))) n++;
+    const rec = timedRecord(hit.conv, line);
+    if (rec && readsArtifact({ projectRoot, rec, harness: hit.conv.harness, art })) n++;
   }
   return n;
 }
 
-export function findHandoffs({ projectRoot, groups, skill = null, handoffs = [] }) {
-  if (!projectRoot) return [];
-  const artifacts = collectArtifacts(projectRoot);
-  if (!artifacts.length) return [];
-
-  const reviewed = new Set((handoffs ?? []).filter((h) => h?.state === 'reviewed').map((h) => h.id));
-
+// Every skill use of the groups' Conversations, without the skill-review uses.
+function skillUses(groups) {
   const uses = [];
   for (const { convs, start } of groups) {
     for (const conv of convs) {
@@ -192,6 +225,52 @@ export function findHandoffs({ projectRoot, groups, skill = null, handoffs = [] 
       }
     }
   }
+  return uses;
+}
+
+// The pending Handoff entry of an artifact, or null when no use of its writing skill wrote it.
+function handoffEntry({ projectRoot, uses, art, id }) {
+  const writes = touchesIn({ projectRoot, uses, skill: art.writingSkill, art, write: true });
+  if (!writes.length) return null;
+  writes.sort(compareEnd);
+  const w = writes[0];
+
+  const writtenMs = Date.parse(w.timestamp);
+  const reads = touchesIn({ projectRoot, uses, skill: art.usingSkill, art, write: false }).filter(
+    (r) => Date.parse(r.timestamp) > writtenMs,
+  );
+  reads.sort(compareEnd);
+  const r = reads[0];
+
+  const using = r ? { harness: r.harness, conversation: r.conversation, file: r.file, line: r.line } : null;
+  const { bytes, sections } = artifactSize(projectRoot, art);
+  const revisionsAfterWrite = revisionsAfter(projectRoot, art.artifact, w.timestamp);
+  const inUse = readsInUse({ projectRoot, uses, art, using });
+  const flags = [];
+  if (revisionsAfterWrite >= 1) flags.push({ kind: 'artifact-revised' });
+  if (inUse >= 3) flags.push({ kind: 'artifact-reread' });
+
+  return {
+    id,
+    writingSkill: art.writingSkill,
+    usingSkill: art.usingSkill,
+    artifact: art.artifact,
+    state: 'pending',
+    writtenAt: w.timestamp,
+    writing: { harness: w.harness, conversation: w.conversation, file: w.file, line: w.line },
+    using,
+    signals: { bytes, sections, revisionsAfterWrite, readsInUse: inUse },
+    flags,
+  };
+}
+
+export function findHandoffs({ projectRoot, groups, skill = null, handoffs = [] }) {
+  if (!projectRoot) return [];
+  const artifacts = collectArtifacts(projectRoot);
+  if (!artifacts.length) return [];
+
+  const reviewed = new Set((handoffs ?? []).filter((h) => h?.state === 'reviewed').map((h) => h.id));
+  const uses = skillUses(groups);
 
   const entries = [];
   for (const art of artifacts) {
@@ -199,45 +278,16 @@ export function findHandoffs({ projectRoot, groups, skill = null, handoffs = [] 
     if (reviewed.has(id)) continue;
     if (skill !== null && art.writingSkill !== skill && art.usingSkill !== skill) continue;
 
-    const writes = touchesIn({ projectRoot, uses, skill: art.writingSkill, art, write: true });
-    if (!writes.length) continue;
-    writes.sort(compareEnd);
-    const w = writes[0];
-
-    const writtenMs = Date.parse(w.timestamp);
-    const reads = touchesIn({ projectRoot, uses, skill: art.usingSkill, art, write: false })
-      .filter((r) => Date.parse(r.timestamp) > writtenMs);
-    reads.sort(compareEnd);
-    const r = reads[0];
-
-    const using = r ? { harness: r.harness, conversation: r.conversation, file: r.file, line: r.line } : null;
-    const { bytes, sections } = artifactSize(projectRoot, art);
-    const revisionsAfterWrite = revisionsAfter(projectRoot, art.artifact, w.timestamp);
-    const inUse = readsInUse({ projectRoot, uses, art, using });
-    const flags = [];
-    if (revisionsAfterWrite >= 1) flags.push({ kind: 'artifact-revised' });
-    if (inUse >= 3) flags.push({ kind: 'artifact-reread' });
-
-    entries.push({
-      id,
-      writingSkill: art.writingSkill,
-      usingSkill: art.usingSkill,
-      artifact: art.artifact,
-      state: 'pending',
-      writtenAt: w.timestamp,
-      writing: { harness: w.harness, conversation: w.conversation, file: w.file, line: w.line },
-      using,
-      signals: { bytes, sections, revisionsAfterWrite, readsInUse: inUse },
-      flags,
-    });
+    const entry = handoffEntry({ projectRoot, uses, art, id });
+    if (entry) entries.push(entry);
   }
 
-  entries.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  entries.sort((a, b) => compareText(a.id, b.id));
   return entries;
 }
 
 function gitOut(projectRoot, args) {
-  const res = spawnSync('git', ['-C', projectRoot, ...args], { encoding: 'utf8' });
+  const res = spawnSync('git', ['-C', projectRoot, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   return res.status === 0 ? res.stdout : null;
 }
 
@@ -280,26 +330,31 @@ function isCompaction(rec, harness) {
 
 const wholeSeconds = (ms) => Math.floor(ms / 1000);
 
+// The highest read count of the artifact in one context of one use.
+function usePeak({ projectRoot, conv, use, art }) {
+  let count = 0;
+  let peak = 0;
+  for (let line = use.start; line <= use.end; line++) {
+    const rec = parseLine(conv.lines[line - 1]);
+    if (!rec) continue;
+    if (isCompaction(rec, conv.harness)) {
+      count = 0;
+      continue;
+    }
+    if (typeof rec.timestamp !== 'string' || !rec.timestamp) continue;
+    if (readsArtifact({ projectRoot, rec, harness: conv.harness, art })) {
+      count++;
+      if (count > peak) peak = count;
+    }
+  }
+  return peak;
+}
+
 // The highest read count of the artifact in one context of one use, with the first use that reaches it.
 function rereadPeak({ projectRoot, ownUses, art }) {
   let best = null;
   for (const { conv, use } of ownUses) {
-    let count = 0;
-    let peak = 0;
-    for (let line = use.start; line <= use.end; line++) {
-      const rec = parseLine(conv.lines[line - 1]);
-      if (!rec) continue;
-      if (isCompaction(rec, conv.harness)) {
-        count = 0;
-        continue;
-      }
-      if (typeof rec.timestamp !== 'string' || !rec.timestamp) continue;
-      const { touches } = classify(rec, conv.harness);
-      if (touches.some((t) => !t.write && matchesArtifact(projectRoot, t.path, art))) {
-        count++;
-        if (count > peak) peak = count;
-      }
-    }
+    const peak = usePeak({ projectRoot, conv, use, art });
     if (peak > (best?.n ?? 0)) best = { n: peak, conv, use };
   }
   return best;
@@ -343,23 +398,8 @@ function rereadOf({ projectRoot, uses, ownUses, skill, art }) {
   return { reread: { n: peak.n, r } };
 }
 
-// Handoff artifacts the Conversation read in a use of `skill`, as committed before the Conversation started.
-export function handoffsReadBy({ projectRoot, groups, conv, skill }) {
-  if (!projectRoot || !conv) return [];
-  const start = firstStart(conv);
-  if (!start) return [];
-  const artifacts = collectArtifacts(projectRoot).filter((a) => a.usingSkill === skill);
-  if (!artifacts.length) return [];
-
-  const uses = [];
-  for (const group of groups) {
-    for (const c of group.convs) {
-      for (const use of segmentUses(c, group.start)) {
-        if (use.skill !== 'skill-review') uses.push({ conv: c, use });
-      }
-    }
-  }
-  const ownUses = uses.filter(({ conv: c }) => c.harness === conv.harness && c.id === conv.id);
+// The first record time and the Conversation of each `harness\nconversation` key of the groups.
+function conversationIndex(groups) {
   const startOf = new Map();
   const convOf = new Map();
   for (const group of groups) {
@@ -368,36 +408,74 @@ export function handoffsReadBy({ projectRoot, groups, conv, skill }) {
       convOf.set(`${c.harness}\n${c.id}`, c);
     }
   }
+  return { startOf, convOf };
+}
+
+// The .md files of the artifact as of `commit`, as {name, text}; a file git cannot show is left out.
+function committedFiles({ projectRoot, art, commit, rel, name }) {
+  if (!art.isFolder) {
+    const text = gitOut(projectRoot, ['show', `${commit}:${rel}`]);
+    return text === null ? [] : [{ name, text }];
+  }
+  const files = [];
+  const listing = gitOut(projectRoot, ['ls-tree', '--name-only', commit, `${rel}/`]) ?? '';
+  for (const path of listing
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.endsWith('.md'))) {
+    const text = gitOut(projectRoot, ['show', `${commit}:${path}`]);
+    if (text !== null) files.push({ name: basename(path), text });
+  }
+  return files;
+}
+
+// The record of one artifact the Conversation read, or null when it did not, or nothing was committed before it.
+function artifactRead({ projectRoot, uses, ownUses, index, start, skill, art }) {
+  if (!touchesIn({ projectRoot, uses: ownUses, skill, art, write: false }).length) return null;
+  const writes = touchesIn({ projectRoot, uses, skill: art.writingSkill, art, write: true });
+  if (!writes.length) return null;
+  const picked = writtenStartOf(writes, start, index.startOf);
+  const writtenStart = picked.start;
+  const writtenBy = picked.key === null ? null : index.convOf.get(picked.key);
+
+  const rel = art.artifact.replace(/\/$/, '');
+  const commit = (gitOut(projectRoot, ['log', '-1', '--format=%H', `--before=${start}`, '--', rel]) ?? '').trim();
+  if (!commit) return null;
+
+  const name = `${art.writingSkill}--${rel.replace(/\//g, '__')}`;
+  const files = committedFiles({ projectRoot, art, commit, rel, name });
+  if (!files.length) return null;
+  const { reread } = rereadOf({ projectRoot, uses, ownUses, skill, art });
+  return {
+    writingSkill: art.writingSkill,
+    artifact: art.artifact,
+    commit,
+    name,
+    isFolder: art.isFolder,
+    files,
+    writtenStart,
+    writtenBy,
+    reread,
+  };
+}
+
+// Handoff artifacts the Conversation read in a use of `skill`, as committed before the Conversation started.
+export function handoffsReadBy({ projectRoot, groups, conv, skill }) {
+  if (!projectRoot || !conv) return [];
+  const start = firstStart(conv);
+  if (!start) return [];
+  const artifacts = collectArtifacts(projectRoot).filter((a) => a.usingSkill === skill);
+  if (!artifacts.length) return [];
+
+  const uses = skillUses(groups);
+  const ownUses = uses.filter(({ conv: c }) => c.harness === conv.harness && c.id === conv.id);
+  const index = conversationIndex(groups);
 
   const out = [];
   for (const art of artifacts) {
-    if (!touchesIn({ projectRoot, uses: ownUses, skill, art, write: false }).length) continue;
-    const writes = touchesIn({ projectRoot, uses, skill: art.writingSkill, art, write: true });
-    if (!writes.length) continue;
-    const picked = writtenStartOf(writes, start, startOf);
-    const writtenStart = picked.start;
-    const writtenBy = picked.key === null ? null : convOf.get(picked.key);
-
-    const rel = art.artifact.replace(/\/$/, '');
-    const commit = (gitOut(projectRoot, ['log', '-1', '--format=%H', `--before=${start}`, '--', rel]) ?? '').trim();
-    if (!commit) continue;
-
-    const name = `${art.writingSkill}--${rel.replace(/\//g, '__')}`;
-    let files = [];
-    if (art.isFolder) {
-      const listing = gitOut(projectRoot, ['ls-tree', '--name-only', commit, `${rel}/`]) ?? '';
-      for (const path of listing.split('\n').map((l) => l.trim()).filter((l) => l.endsWith('.md'))) {
-        const text = gitOut(projectRoot, ['show', `${commit}:${path}`]);
-        if (text !== null) files.push({ name: basename(path), text });
-      }
-    } else {
-      const text = gitOut(projectRoot, ['show', `${commit}:${rel}`]);
-      if (text !== null) files = [{ name, text }];
-    }
-    if (!files.length) continue;
-    const { reread } = rereadOf({ projectRoot, uses, ownUses, skill, art });
-    out.push({ writingSkill: art.writingSkill, artifact: art.artifact, commit, name, isFolder: art.isFolder, files, writtenStart, writtenBy, reread });
+    const read = artifactRead({ projectRoot, uses, ownUses, index, start, skill, art });
+    if (read) out.push(read);
   }
-  out.sort((a, b) => (a.artifact < b.artifact ? -1 : a.artifact > b.artifact ? 1 : 0));
+  out.sort((a, b) => compareText(a.artifact, b.artifact));
   return out;
 }

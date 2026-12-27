@@ -22,19 +22,20 @@ function section(rel, headingPrefix) {
   return all.slice(start + 1, end);
 }
 
-test('[R128-11] pull-work Mutation Fix Rounds section holds all five mutation-round.mjs commands', () => {
+test('[R128-11] pull-work Mutation Fix Rounds section holds all six mutation-round.mjs commands and no cap command', () => {
   const body = section(SKILL, '## Mutation Fix Rounds').join('\n');
-  for (const verb of ['open', 'check', 'fail', 'verdict', 'cap']) {
+  for (const verb of ['open', 'check', 'fail', 'verdict', 'settle', 'late']) {
     const cmd = `node .github/skills/pull-work/scripts/mutation-round.mjs ${verb} <slug> <PNN>`;
     assert.ok(body.includes(cmd), `## Mutation Fix Rounds must hold "${cmd}"`);
   }
+  assert.ok(!body.includes('mutation-round.mjs cap'), '## Mutation Fix Rounds must not hold "mutation-round.mjs cap"');
 });
 
-test('[R128-12] pull-work Gate step 4 routes to Mutation Fix Rounds and Triage drops mutant rows', () => {
-  const step4 = lines(SKILL).find((l) => l.startsWith('4. mutation'));
-  assert.ok(step4 !== undefined, `${SKILL} must have a line starting "4. mutation"`);
-  assert.ok(step4.includes('Mutation Fix Rounds'), 'step 4 must hold "Mutation Fix Rounds"');
-  assert.ok(!step4.includes('triage'), 'step 4 must not hold "triage"');
+test('[R128-12] pull-work Gate step 1 routes to Mutation Fix Rounds and Triage drops mutant rows', () => {
+  const step1 = lines(SKILL).find((l) => l.startsWith('1. mutation'));
+  assert.ok(step1 !== undefined, `${SKILL} must have a line starting "1. mutation"`);
+  assert.ok(step1.includes('Mutation Fix Rounds'), 'step 1 must hold "Mutation Fix Rounds"');
+  assert.ok(!step1.includes('triage'), 'step 1 must not hold "triage"');
 
   const triageLines = section(SKILL, '## Triage');
   for (const line of triageLines) {
@@ -42,15 +43,19 @@ test('[R128-12] pull-work Gate step 4 routes to Mutation Fix Rounds and Triage d
   }
 });
 
-test('[R128-13] pull-work Commits table has rows for mutation survivor fixes and blocked fixes', () => {
+test('[R128-13] pull-work Commits table has rows for a mutation round with and without a kept test', () => {
   const rows = section(SKILL, '## Commits').filter((l) => l.startsWith('|'));
   assert.ok(
     rows.some((r) => r.includes('test(<slug>): kill PNN mutation survivors')),
     '## Commits table must have a row holding "test(<slug>): kill PNN mutation survivors"',
   );
   assert.ok(
-    rows.some((r) => r.includes('docs(<slug>): block SNN mutation fixes')),
-    '## Commits table must have a row holding "docs(<slug>): block SNN mutation fixes"',
+    rows.some((r) => r.includes('docs(<slug>): record PNN mutation round')),
+    '## Commits table must have a row holding "docs(<slug>): record PNN mutation round"',
+  );
+  assert.ok(
+    !rows.some((r) => r.includes('block SNN mutation fixes')),
+    '## Commits table must have no row holding "block SNN mutation fixes"',
   );
 });
 
@@ -74,16 +79,17 @@ test('[R129-10] pull-work names mutation-reviewer on exactly one line starting -
   );
 });
 
-test('[R129-11] pull-work - Exit 6: holds decline and Escalate Only holds exit 6', () => {
+test('[R129-11] pull-work has no - Exit 6: line and Escalate Only has no waiver cap line', () => {
   const roundLines = section(SKILL, '## Mutation Fix Rounds');
-  const exit6 = roundLines.find((l) => l.startsWith('- Exit 6:'));
-  assert.ok(exit6 !== undefined, '## Mutation Fix Rounds must have a line starting "- Exit 6:"');
-  assert.ok(exit6.includes('decline'), '"- Exit 6:" line must hold "decline"');
+  assert.ok(
+    !roundLines.some((l) => l.startsWith('- Exit 6:')),
+    '## Mutation Fix Rounds must have no line starting "- Exit 6:"',
+  );
 
   const escalateLines = section(SKILL, '## Escalate Only');
   assert.ok(
-    escalateLines.some((l) => l.includes('exit 6')),
-    '## Escalate Only must have a line holding "exit 6"',
+    !escalateLines.some((l) => l.includes('waiver cap')),
+    '## Escalate Only must have no line holding "waiver cap"',
   );
 });
 
@@ -161,9 +167,9 @@ test('[Q-clean-mutation-pass] exit 0 gate prints at most 2 Mutation lines and SK
     repo.cleanup();
   }
 
-  const step4 = lines(SKILL).find((l) => l.startsWith('4. mutation'));
-  assert.ok(step4 !== undefined, `${SKILL} must have a line starting "4. mutation"`);
-  assert.ok(step4.includes('0 continues'), 'step 4 must hold "0 continues"');
+  const exit0 = section(SKILL, '## Mutation Fix Rounds').find((l) => l.startsWith('- Exit 0:'));
+  assert.ok(exit0 !== undefined, '## Mutation Fix Rounds must have a line starting "- Exit 0:"');
+  assert.ok(exit0.includes('continue the Gate'), '"- Exit 0:" line must hold "continue the Gate"');
 
   const reviewerLines = lines(SKILL).filter((l) => l.includes('mutation-reviewer'));
   assert.equal(reviewerLines.length, 1, `${SKILL} must name "mutation-reviewer" on one line`);

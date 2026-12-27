@@ -8,7 +8,7 @@ import { repoRoot, tempRepo } from '../../support/harness.mjs';
 
 const SCRIPT = 'core/skills/pull-work/scripts/mutation-round.mjs';
 const AGENT_INSTRUCTIONS = ['AGENTS', 'md'].join('.');
-const USAGE = 'usage: node mutation-round.mjs <open|check|fail|verdict|cap> <slug> <PNN> [options]';
+const USAGE_START = 'usage: node mutation-round.mjs ';
 
 const GATE_BODY = `
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -92,6 +92,11 @@ function setupFixture() {
   repo.write('.github/skills/fake-mut/scripts/mutation-gate.mjs', GATE_BODY);
 
   const baseSha = repo.commit('base');
+  // The survivor lines 3 and 9 are changed on a Working Branch, so both are changed lines.
+  const branched = spawnSync('git', ['switch', '-c', 'workflow/demo-p01'], { cwd: repo.dir, encoding: 'utf8' });
+  assert.equal(branched.status, 0, branched.stderr);
+  const pad = Array.from({ length: 8 }, (_, i) => `export const k${i + 5} = ${i + 5};\n`).join('');
+  repo.write('src/a.mjs', `export function add(a, b) {\n  const sum = a + b;\n  return sum;\n}\n${pad}`);
 
   repo.write(
     '.workflow/plans/demo/plan.md',
@@ -300,7 +305,8 @@ test('[R128-03] mutation-round rejects duplicate open round and bad verb or miss
     for (const badArgs of [['run', 'demo', 'P01'], ['open', 'demo']]) {
       const bad = runRound(fx.repo.dir, badArgs, fx.env());
       assert.equal(bad.status, 2, `args ${badArgs.join(' ')} should exit 2`);
-      assert.deepEqual(outLines(bad.stderr), [USAGE]);
+      assert.equal(outLines(bad.stderr).length, 1, bad.stderr);
+      assert.ok(bad.stderr.startsWith(USAGE_START), bad.stderr);
     }
   } finally {
     fx.cleanup();

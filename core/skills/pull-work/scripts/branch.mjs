@@ -13,7 +13,7 @@ export class BranchStop extends Error {
 }
 
 export function git(args) {
-  const res = spawnSync('git', args, { encoding: 'utf8' });
+  const res = spawnSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (res.error) throw res.error;
   return { status: res.status, stdout: res.stdout, stderr: res.stderr };
 }
@@ -42,9 +42,7 @@ export function folderLines(paths) {
     const folder = dir === '.' ? './' : `${dir}/`;
     folders.set(folder, [...(folders.get(folder) ?? []), posix.basename(path)]);
   }
-  return [...folders.keys()]
-    .sort()
-    .map((folder) => `- ${folder}: ${folders.get(folder).sort().join(', ')}`);
+  return [...folders.keys()].sort().map((folder) => `- ${folder}: ${folders.get(folder).sort().join(', ')}`);
 }
 
 // The workflow/ branches that may hold the slug's Phase work (all of them for a null slug).
@@ -95,9 +93,9 @@ export function syncMain(command, slug, branch) {
   if (git(['merge-base', '--is-ancestor', 'main', 'HEAD']).status === 0) return null;
   const res = git(['merge', '--no-ff', '--no-edit', '-m', `chore: merge main into ${branch}`, 'main']);
   if (res.status === 0) return git(['rev-parse', 'HEAD']).stdout.trim();
-  const files = git(['diff', '--name-only', '--diff-filter=U'])
-    .stdout.split(/\r?\n/)
-    .filter((line) => line !== '')
+  const files = git(['diff', '--name-only', '-z', '--diff-filter=U'])
+    .stdout.split('\0')
+    .filter((name) => name !== '')
     .sort();
   if (files.length > 0) {
     throw new BranchStop([
@@ -147,7 +145,8 @@ const RETIRE_CMD = ['retire', 'product'].join('-');
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const argv = process.argv.slice(2);
   const [verb, slug, phase, ...rest] = argv;
-  const isCut = verb === 'cut' && rest.length === 0 && /^[a-z0-9][a-z0-9-]*$/.test(slug ?? '') && /^P\d{2}$/.test(phase ?? '');
+  const isCut =
+    verb === 'cut' && rest.length === 0 && /^[a-z0-9][a-z0-9-]*$/.test(slug ?? '') && /^P\d{2}$/.test(phase ?? '');
   const isHead = verb === 'head' && argv.length === 2 && /^[a-z0-9][a-z0-9-]*$/.test(slug ?? '');
   if (!isCut && !isHead) {
     process.stderr.write(`${USAGE}\n`);
@@ -178,9 +177,9 @@ export function checkHead(command, slug) {
     throw new BranchStop([`Branch 'main' not found: /${command} requires a local 'main' branch.`]);
   }
   if (git(['rev-parse', '-q', '--verify', 'MERGE_HEAD']).status === 0) {
-    const files = git(['diff', '--name-only', '--diff-filter=U'])
-      .stdout.split(/\r?\n/)
-      .filter((line) => line !== '')
+    const files = git(['diff', '--name-only', '-z', '--diff-filter=U'])
+      .stdout.split('\0')
+      .filter((name) => name !== '')
       .sort();
     throw new BranchStop([
       `Merge in progress stops /${command} on ${branch}:`,

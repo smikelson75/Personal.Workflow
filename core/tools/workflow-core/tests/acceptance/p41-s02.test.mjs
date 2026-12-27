@@ -279,3 +279,23 @@ test('[R187-03] a focus with no Session is the lead of the brain-storm command',
     repo.cleanup();
   }
 });
+
+test('[R186-30] a reconciled spec of 1.2 MB leaves a Product with a build Card at building', () => {
+  const repo = queueRepo();
+  try {
+    start(repo, [{ name: 'calc-work', products: ['calc'], focus: 'calc work' }]);
+    const session = 'context-2026-12-10-0900.md';
+    repo.session(session);
+    repo.commit('docs: session');
+    repo.spec('calc', [session], { note: 'one more rule of a large spec. '.repeat(40000) });
+    repo.commit('docs(calc): spec');
+    repo.plan('calc', { next: 'P02 S01', rows: [['P01', 'completed'], ['P02', 'in progress']] });
+    repo.phase('calc', 'P02', [['S01', 'build']]);
+    repo.commit('docs(calc): plan');
+    const lines = statusLines(repo);
+    assert.ok(lines.includes('- calc: building (Next: P02 S01)'), JSON.stringify(lines));
+    assert.equal(lines.at(-1), 'Next: /pull-work calc');
+  } finally {
+    repo.cleanup();
+  }
+});

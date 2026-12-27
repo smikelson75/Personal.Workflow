@@ -149,21 +149,20 @@ test('[R171-08] trace reads the IDs of a phase header written with a trace.mjs c
   }
 });
 
-test('[Q-one-suite-run-per-gate-pass] each test file runs once per pass, and no sibling file in a reduced pass', () => {
+test('[Q-one-suite-run-per-gate-pass] each run starts every part once, and trace starts no test', () => {
   const gate = repoWith();
   try {
-    const own = ['tests/calc/sum.test.mjs', 'tests/unit/parser.test.mjs'];
-    assert.equal(gate.run('run', 'calc', 'P04').status, 0);
-    assert.equal(gate.run('trace', 'calc', 'P04').status, 0);
-    assert.deepEqual(gate.ran(), [...own, 'tests/ledger/total.test.mjs'].sort());
-
-    gate.write('notes.txt', 'fix\n');
-    gate.commit('fix(calc): later');
-    const second = gate.run('run', 'calc', 'P04');
-    assert.equal(second.status, 0);
-    assert.equal(second.lines[0], 'Gate suites: deferred ledger');
-    assert.equal(gate.run('trace', 'calc', 'P04').status, 0);
-    assert.deepEqual(gate.ran(), own);
+    const all = ['tests/calc/sum.test.mjs', 'tests/ledger/total.test.mjs', 'tests/unit/parser.test.mjs'];
+    for (const pass of ['first', 'second']) {
+      const res = gate.run('run', 'calc', 'P04');
+      assert.equal(res.status, 0, `${pass}: ${res.stdout}`);
+      assert.deepEqual(res.lines.filter((line) => line.startsWith('Gate suites:')), ['Gate suites: full'], pass);
+      assert.deepEqual(gate.ran(), all, pass);
+      assert.equal(gate.run('trace', 'calc', 'P04').status, 0, pass);
+      assert.deepEqual(gate.ran(), [], pass);
+      gate.write('notes.txt', `${pass}\n`);
+      gate.commit('fix(calc): later');
+    }
   } finally {
     gate.cleanup();
   }

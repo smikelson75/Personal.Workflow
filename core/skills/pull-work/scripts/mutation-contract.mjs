@@ -9,8 +9,6 @@ export const WAIVER_FILE = '.workflow/mutation-waivers.json';
 const ADDON_NAME = /^[a-z0-9][a-z0-9-]*$/;
 const KNOWN_KEYS = ['addon', 'args', 'waiverCap'];
 
-export const DEFAULT_WAIVER_CAP = 3;
-
 const MUTATION_STACK_LINE = /^- \*\*Mutation stack:\*\*\s*(\S.*)$/s;
 const STACK_LINE = /^\s*(?:[-*]\s+)?stack:(.*)$/is;
 
@@ -53,7 +51,12 @@ export function readStack(root) {
   for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
     const match = STACK_LINE.exec(line);
     if (match) {
-      return { ids: match[1].split(',').map((s) => s.trim()).filter(Boolean) };
+      return {
+        ids: match[1]
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+      };
     }
   }
   return { ids: [] };

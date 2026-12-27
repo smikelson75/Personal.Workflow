@@ -10,7 +10,7 @@ Type `/pull-work` in your main session. It checks that the working tree is clean
 2. Failing acceptance tests get written per card: by the main session for small phases, by `test-author` in parallel otherwise.
 3. You review the cards, tests, tiers, and ADR candidates once per phase. Your approval is the permission to commit: the tests are committed and locked (`standard` lane) without a second question, and the main session writes the approved ADRs with [adr-writer](../adr-writer/README.md).
 4. Coding starts right away. `junior` cards go to the cheap `junior-engineer` agent and `senior` cards to `senior-engineer`, in parallel where files allow; the main session implements `main` cards itself. Each slice is committed as it completes.
-5. The phase gate runs: full suite, traceability, locked-test check, and mutation testing (`small` lane: full suite only). Then `code-review` reviews every code Phase with three lenses. Triage turns failures and real findings into fix cards.
+5. The phase gate runs `Review` first, then one mutation round, one full suite, traceability, and the locked-test check. `Review` runs `code-review` with three lenses on every code Phase. The `small` lane runs `Review` and the full suite. A suite break is a `Late Fix`. Triage turns failures and real findings into fix cards.
 
 When new, spec-correct code makes an older locked test fail only because that test's fixture had a second, unchecked fault, a fixture repair runs without you. `test-author` fixes only the fixture, a command confirms no assertion changed, and `test-reviewer` approves the change before the tests are re-locked. Any change to what a test expects comes to you at phase review. A hook ([guard-locked-tests.mjs](../../hooks/scripts/guard-locked-tests.mjs)) denies edits to locked tests at every other time. The full list of times you are asked is in [pull-work](../pull-work/SKILL.md)'s `Escalate Only`.
 
@@ -53,7 +53,7 @@ Subagents exist only where they cost less than doing the work in place, because 
 | `junior-engineer` | cheap (local once configured) | `medium` | `junior` cards only. A closed-world card plus locked tests act as the oracle; no design work. |
 | `test-author` | mid | `medium` | Writing and running tests is volume work; the card's scenarios already hold the judgment. Skipped for small phases. |
 | `test-reviewer` | mid | `medium` | Approves fixture repairs to locked tests, so the agent that changes a test never approves its own change. |
-| `code-review` | built-in | default | Reviews every code Phase with three lenses, once per phase, after the gate. |
+| `code-review` | built-in | default | Reviews every code Phase with three lenses, once per phase, before the mutation round and the full suite. |
 | `planner` | strongest | `high` | Optional. Pick it yourself for a large or architecture-heavy first plan, where slice boundaries matter most. |
 
 ### Notes

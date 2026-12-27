@@ -131,3 +131,75 @@ test('[R141-29] a folder row override applies to every file under the folder', (
     repo.cleanup();
   }
 });
+
+test('[R141-35] a Keep doc with a non-ASCII name gets its Keep row and no leftover row', () => {
+  const repo = setupRepo();
+  try {
+    repo.write('docs/café.md', '<!-- tracked-doc: calc -->\n');
+    repo.commit('docs: add tagged doc');
+
+    const res = repo.run(BLAST_RADIUS, ['plan', 'calc']);
+    assert.equal(res.status, 0, `stdout: ${res.stdout}\nstderr: ${res.stderr}`);
+    assert.ok(section(res.stdout, 'Keep:').split(/\r?\n/).includes('- docs/café.md: tag removed'), res.stdout);
+    const refs = leftoverSection(res.stdout);
+    assert.ok(!refs.includes('caf'), refs);
+  } finally {
+    repo.cleanup();
+  }
+});
+
+test('[R141-36] an outgoing suite with a non-ASCII name gets no leftover row', () => {
+  const repo = setupRepo();
+  try {
+    repo.write('tests/acceptance/ü.test.mjs', `test('[R${1}-03] calc u', () => {});\n`);
+    repo.commit('test: add calc suite');
+
+    const res = repo.run(BLAST_RADIUS, ['plan', 'calc']);
+    assert.equal(res.status, 0, `stdout: ${res.stdout}\nstderr: ${res.stderr}`);
+    const refs = leftoverSection(res.stdout);
+    assert.ok(!refs.includes('.test.mjs'), refs);
+  } finally {
+    repo.cleanup();
+  }
+});
+
+test('[R141-37] ADR and locked files with non-ASCII names get report rows under their real paths', () => {
+  const repo = setupRepo();
+  try {
+    repo.write('.workflow/adr/0001-é.md', 'Chose calc.\n');
+    repo.write('.github/tools/workflow-core/tests/acceptance/ñ.test.mjs', `test('[R${10}-02] calc', () => {});\n`);
+    repo.commit('docs: add records naming calc');
+
+    const res = repo.run(BLAST_RADIUS, ['plan', 'calc']);
+    assert.equal(res.status, 0, `stdout: ${res.stdout}\nstderr: ${res.stderr}`);
+    const rows = leftoverSection(res.stdout).split(/\r?\n/);
+    assert.ok(rows.includes('- .workflow/adr/0001-é.md (1): lines 1 - report'), res.stdout);
+    assert.ok(
+      rows.includes('- .github/tools/workflow-core/tests/acceptance/ñ.test.mjs (1): lines 1 - report'),
+      res.stdout,
+    );
+  } finally {
+    repo.cleanup();
+  }
+});
+
+test('[R142-27] apply removes or rewrites a sweep line in a doc with a non-ASCII name', () => {
+  const cases = [
+    { args: ['apply', 'calc'], expected: 'Notes.\n' },
+    { args: ['apply', 'calc', 'into', 'workflow-core'], expected: 'Notes.\nRun workflow-core daily.\n' },
+  ];
+  for (const { args, expected } of cases) {
+    const repo = setupRepo();
+    try {
+      repo.write('docs/résumé.md', 'Notes.\nRun calc daily.\n');
+      repo.commit('docs: add doc naming calc');
+
+      const res = repo.run(RETIRE_APPLY, args);
+      assert.equal(res.status, 0, `stdout: ${res.stdout}\nstderr: ${res.stderr}`);
+      assert.equal(git(repo, 'branch', '--show-current'), 'workflow/retire-calc');
+      assert.equal(readFileSync(join(repo.dir, 'docs/résumé.md'), 'utf8'), expected, args.join(' '));
+    } finally {
+      repo.cleanup();
+    }
+  }
+});

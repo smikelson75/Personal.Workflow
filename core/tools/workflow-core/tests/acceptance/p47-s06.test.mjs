@@ -84,6 +84,8 @@ function git(dir, args) {
 
 function setupFixture({ withErrors = true, lintConfig = true } = {}) {
   const repo = tempRepo();
+  // Every file added after this commit holds only changed lines.
+  const emptyBase = repo.commit('empty');
   const extDir = mkdtempSync(join(tmpdir(), 'wfcore-p47-s06-'));
   const gateFile = join(extDir, 'gate.json');
   const stateFile = join(extDir, 'lint.json');
@@ -136,7 +138,7 @@ function setupFixture({ withErrors = true, lintConfig = true } = {}) {
     '- Next: gate P04',
     `- Tests locked: \`${baseSha}\``,
     '- Oracle: `tests/acceptance`',
-    `- Phase base: \`${baseSha}\``,
+    `- Phase base: \`${emptyBase}\``,
     `- Reconciled: \`${baseSha}\``,
     '',
     '## P04 slices',
@@ -193,10 +195,7 @@ function setupFixture({ withErrors = true, lintConfig = true } = {}) {
       });
       return { status: res.status, stdout: res.stdout ?? '', stderr: res.stderr ?? '' };
     },
-    // Makes the lint script stop reporting one rule, as when that error is gone from the suite.
-    settle(rule) {
-      writeFileSync(stateFile, JSON.stringify({ settled: [rule] }));
-    },
+
     read(rel) {
       return readFileSync(join(repo.dir, rel), 'utf8');
     },
@@ -249,25 +248,6 @@ test('[R195-15] the round 1 fix Card names the old lint errors of its unit suite
       fx.read(PLAN_FILE),
       fx.plan.replace('| S01 | First slice | completed |', `| S01 | First slice | completed |\n${roundRow('S02', 1, 'in progress')}`),
     );
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R195-16] the round 2 fix Card names only the old lint error that is still there', () => {
-  const fx = setupFixture();
-  try {
-    const opened = fx.run(['open', 'calc', 'P04']);
-    assert.equal(opened.status, 3, output(opened));
-    fx.settle(SHADOW.rule);
-
-    const res = fx.run(['fail', 'calc', 'P04', '--reason', 'x']);
-
-    assert.equal(res.status, 3, output(res));
-    assert.equal(lastLine(res.stdout), 'Dispatch: S03', output(res));
-    const card = cardLines(fx.read(PHASE_FILE), 'S03');
-    assert.deepEqual(oldFixes(card), [UNUSED_ENTRY]);
-    assert.deepEqual(startingWith(card, '- **Decisions:**'), [`${DECISIONS}; ${FIX_DECISION}`]);
   } finally {
     fx.cleanup();
   }

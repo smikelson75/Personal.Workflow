@@ -35,7 +35,7 @@ test('[R170-47] a double-quoted glob starts a file whose name holds a dollar sig
   }
 });
 
-test('[R170-48] single-quoted globs start each file once, and the reduced pass starts only calc', () => {
+test('[R170-48] single-quoted globs start each file once on every run', () => {
   const gate = gateRepo({ suite: "node --test 'tests/calc/*.test.mjs' 'tests/ledger/*.test.mjs'" });
   try {
     gate.ran();
@@ -43,9 +43,9 @@ test('[R170-48] single-quoted globs start each file once, and the reduced pass s
     assert.equal(full.lines[0], 'Gate suites: full', full.stdout);
     assert.deepEqual(gate.ran(), [CALC, LEDGER]);
     touch(gate);
-    const reduced = gate.run('run', 'calc', 'P04');
-    assert.equal(reduced.lines[0], 'Gate suites: deferred ledger', reduced.stdout);
-    assert.deepEqual(gate.ran(), [CALC]);
+    const second = gate.run('run', 'calc', 'P04');
+    assert.equal(second.lines[0], 'Gate suites: full', second.stdout);
+    assert.deepEqual(gate.ran(), [CALC, LEDGER]);
   } finally {
     gate.cleanup();
   }

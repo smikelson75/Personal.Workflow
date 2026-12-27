@@ -54,6 +54,8 @@ const UPPER = '  return s.toUpperCase();';
 
 function setupFixture({ files = {}, waivers } = {}) {
   const repo = tempRepo();
+  // Every file added after this commit holds only changed lines.
+  const emptyBase = repo.commit('empty');
   const extDir = mkdtempSync(join(tmpdir(), 'wfcore-p33-s02-'));
   const responseFile = join(extDir, 'gate-response.json');
   const runLog = join(extDir, 'gate-runs.log');
@@ -83,7 +85,7 @@ function setupFixture({ files = {}, waivers } = {}) {
       '- Next: gate P01',
       `- Tests locked: \`${baseSha}\``,
       '- Oracle: `tests/acceptance`',
-      `- Phase base: \`${baseSha}\``,
+      `- Phase base: \`${emptyBase}\``,
       `- Reconciled: \`${baseSha}\``,
       '',
       '## P01 slices',
@@ -304,7 +306,7 @@ test('[R158-01] survivors that all match a Waiver let the Gate pass with counts 
     const res = openDemo(fx);
     assert.equal(res.status, 0, `${res.stdout}${res.stderr}`);
     assert.deepEqual(stdoutLines(res.stdout), [
-      'Mutation: fake-mut - 1 files, 8 killed, 2 survived, 0 no coverage, score 80.0%',
+      'Mutation: fake-mut - 1 files, 8 killed, 0 unproven survivors, score 100.0% on changed lines',
       'Mutation log: reports/m.log',
       'Mutation waivers: 2 persisted, 2 matched this run, 0 new',
     ]);
@@ -412,9 +414,11 @@ test('[Q-clean-mutation-pass-waivers] a clean first gate run prints at most 3 Mu
     const res = openDemo(fx);
     assert.equal(res.status, 0, `${res.stdout}${res.stderr}`);
     const lines = stdoutLines(res.stdout);
-    assert.equal(lines.length, 3, res.stdout);
-    for (const line of lines) assert.ok(line.startsWith('Mutation'), line);
-    assert.equal(lines[2], last);
+    assert.deepEqual(lines, [
+      'Mutation: fake-mut - 1 files, 10 killed, 0 unproven survivors, score 100.0% on changed lines',
+      'Mutation log: reports/m.log',
+      last,
+    ]);
   } finally {
     fx.cleanup();
   }

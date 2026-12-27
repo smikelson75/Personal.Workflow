@@ -69,6 +69,8 @@ function waiver(file, mutator, source, diff, occurrences, reason = 'persisted re
 // opts.files: extra files written before the base commit. opts.waivers: array written as a valid Waiver File.
 function setupFixture({ files = {}, waivers = null, unitSuites = null } = {}) {
   const repo = tempRepo();
+  // Every file added after this commit holds only changed lines.
+  const emptyBase = repo.commit('empty');
   const extDir = mkdtempSync(join(tmpdir(), 'wfcore-p33-s03-'));
   const responseFile = join(extDir, 'gate-response.json');
 
@@ -95,7 +97,7 @@ function setupFixture({ files = {}, waivers = null, unitSuites = null } = {}) {
       '- Next: gate P01',
       `- Tests locked: \`${baseSha}\``,
       '- Oracle: `tests/acceptance`',
-      `- Phase base: \`${baseSha}\``,
+      `- Phase base: \`${emptyBase}\``,
       `- Reconciled: \`${baseSha}\``,
       '',
       '## P01 slices',
@@ -274,14 +276,13 @@ test('[R159-03] one claim covers every survivor with the same Waiver key and the
   try {
     const two = [surv('src/paths.mjs:2:1:Regex', 'survived', 'x'), surv('src/paths.mjs:5:1:Regex', 'survived', 'x')];
     openRound1(fx, result(two));
-    fx.setGate(2, result(two));
     const res = check(fx, 1, ['--claim', 'src/paths.mjs:2:1:Regex=same result']);
     assert.equal(res.status, 4, `check: ${res.stdout}${res.stderr}`);
     assert.deepEqual(stdoutLines(res.stdout), ['Review: S03']);
 
     const verdictRes = runRound(
       fx.repo.dir,
-      ['verdict', 'demo', 'P01', 'approve', '--confirmed', 'src/paths.mjs:2:1:Regex=same result'],
+      ['verdict', 'demo', 'P01', '--confirmed', 'src/paths.mjs:2:1:Regex=same result'],
       fx.env,
     );
     assert.equal(verdictRes.status, 0, `verdict: ${verdictRes.stdout}${verdictRes.stderr}`);
@@ -291,8 +292,8 @@ test('[R159-03] one claim covers every survivor with the same Waiver key and the
       ['Equivalent: src/paths.mjs:2:1:Regex - same result'],
     );
     assert.deepEqual(
-      lines.filter((l) => l.startsWith('Mutation fixes: ')),
-      ['Mutation fixes: 1 rounds, 0 survivors killed, 1 equivalents'],
+      lines.filter((l) => l.startsWith('Mutation fix round: ')),
+      ['Mutation fix round: closed 2 of 2 survivors, 1 equivalents'],
     );
     assert.equal(
       lines.some((l) => l.startsWith('Question:')),
@@ -312,64 +313,28 @@ test('[R159-04] a survivor with the same line text but another diff is not cover
       surv('src/paths.mjs:8:1:Regex', 'survived', 'y'),
     ];
     openRound1(fx, result(three));
-    fx.setGate(2, result(three));
     const res = check(fx, 1, ['--claim', 'src/paths.mjs:2:1:Regex=same result']);
-    assert.equal(res.status, 3, `check: ${res.stdout}${res.stderr}`);
-    assert.deepEqual(stdoutLines(res.stdout), ['Dispatch: S04']);
-    const s03 = readCard(fx.repo, 'S03');
+    assert.equal(res.status, 4, `check: ${res.stdout}${res.stderr}`);
+
+    const verdictRes = runRound(
+      fx.repo.dir,
+      ['verdict', 'demo', 'P01', '--confirmed', 'src/paths.mjs:2:1:Regex=same result'],
+      fx.env,
+    );
+    assert.equal(verdictRes.status, 0, `verdict: ${verdictRes.stdout}${verdictRes.stderr}`);
+    const lines = stdoutLines(verdictRes.stdout);
     assert.ok(
-      s03.includes('- **Outcome:** round 1 failed - survivors remain: src/paths.mjs:8:1:Regex'),
-      `S03 Outcome wrong:\n${s03.join('\n')}`,
+      lines.includes('Mutation fix round: closed 2 of 3 survivors, 1 equivalents'),
+      verdictRes.stdout,
     );
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R129-14] equivalents confirmed again in a later round count once each, within the cap', () => {
-  const fx = setupFixture();
-  try {
-    const x = 'src/a.mjs:2:1:Cond';
-    const y = 'src/b.mjs:2:1:Arith';
-    const both = () => result([surv(x, 'survived', 'true'), surv(y, 'survived', 'n + 1')]);
-    openRound1(fx, both());
-
-    fx.setGate(2, both());
-    let res = check(fx, 1, ['--claim', `${x}=r1 x`, '--claim', `${y}=r1 y`]);
-    assert.equal(res.status, 4, `round 1 check: ${res.stdout}${res.stderr}`);
-    assert.deepEqual(stdoutLines(res.stdout), ['Review: S03']);
-
-    res = runRound(
-      fx.repo.dir,
-      ['verdict', 'demo', 'P01', 'reject', '--confirmed', `${x}=r1 x`, '--confirmed', `${y}=r1 y`, '--critique', 'weak'],
-      fx.env,
+    assert.ok(
+      lines.includes('Mutation: fake-mut - 1 files, 0 killed, 1 unproven survivors, score 0.0% on changed lines'),
+      verdictRes.stdout,
     );
-    assert.equal(res.status, 3, `reject: ${res.stdout}${res.stderr}`);
-    assert.deepEqual(stdoutLines(res.stdout), ['Dispatch: S04']);
-
-    fx.setGate(2, both());
-    res = check(fx, 2, ['--claim', `${x}=r2 x`, '--claim', `${y}=r2 y`]);
-    assert.equal(res.status, 4, `round 2 check: ${res.stdout}${res.stderr}`);
-    assert.deepEqual(stdoutLines(res.stdout), ['Review: S04']);
-
-    res = runRound(
-      fx.repo.dir,
-      ['verdict', 'demo', 'P01', 'approve', '--confirmed', `${x}=r2 x`, '--confirmed', `${y}=r2 y`],
-      fx.env,
-    );
-    assert.equal(res.status, 0, `approve: ${res.stdout}${res.stderr}`);
-    const lines = stdoutLines(res.stdout);
-    assert.equal(
-      lines.some((l) => l.startsWith('Question:')),
-      false,
-    );
+    const { waivers } = JSON.parse(readFileSync(join(fx.repo.dir, WAIVER_FILE), 'utf8'));
     assert.deepEqual(
-      lines.filter((l) => l.startsWith('Equivalent: ')),
-      [`Equivalent: ${x} - r2 x`, `Equivalent: ${y} - r2 y`],
-    );
-    assert.deepEqual(
-      lines.filter((l) => l.startsWith('Mutation fixes: ')),
-      ['Mutation fixes: 2 rounds, 0 survivors killed, 2 equivalents'],
+      waivers.map(({ diff, occurrences }) => ({ diff, occurrences })),
+      [{ diff: 'x', occurrences: [1, 2] }],
     );
   } finally {
     fx.cleanup();
@@ -384,44 +349,52 @@ test('[R157-04] a fix Card that creates the Waiver File fails the round even whe
       '.workflow/*.json',
     ]);
     openRound1(fx, payload);
-    fx.setGate(2, payload);
     fx.repo.write(WAIVER_FILE, '{"waivers": []}\n');
     const res = check(fx, 1);
-    assert.equal(res.status, 3, `check: ${res.stdout}${res.stderr}`);
+    assert.equal(res.status, 0, `check: ${res.stdout}${res.stderr}`);
+    assert.equal(
+      stdoutLines(res.stdout)[0],
+      'Mutation round over: changed .workflow/mutation-waivers.json outside unitSuites',
+    );
     const s03 = readCard(fx.repo, 'S03');
     assert.ok(
-      s03.includes('- **Outcome:** round 1 failed - changed .workflow/mutation-waivers.json outside unitSuites'),
+      s03.includes('- **Outcome:** round over - changed .workflow/mutation-waivers.json outside unitSuites'),
       `S03 Outcome wrong:\n${s03.join('\n')}`,
     );
     assert.equal(existsSync(join(fx.repo.dir, WAIVER_FILE)), false, 'the Waiver File must be removed');
+    assert.equal(readFileSync(join(fx.repo.dir, 'test/unit/a.test.mjs'), 'utf8'), INITIAL_A);
   } finally {
     fx.cleanup();
   }
 });
 
-test('[R157-08] a Waiver File found malformed at persist time stops with the repair line and reverts the round', () => {
-  const fx = setupFixture({ waivers: [] });
-  try {
-    openRound1(fx, result([surv('src/b.mjs:2:1:Arith', 'survived', 'n + 1')]));
-    fx.setGate(0, result([]));
-    const res = check(fx, 1);
-    assert.equal(res.status, 4, `check: ${res.stdout}${res.stderr}`);
-    assert.deepEqual(stdoutLines(res.stdout), ['Review: S03']);
-    fx.repo.write(WAIVER_FILE, '[');
+test('[R157-08] a Waiver File found malformed at verdict stops with the repair line and reverts the round', () => {
+  // Without a test edit no rerun happens, so the file is first read when it is written; with one, at the rerun.
+  for (const edit of [false, true]) {
+    const fx = setupFixture({ waivers: [] });
+    try {
+      const id = 'src/b.mjs:2:1:Arith';
+      openRound1(fx, result([surv(id, 'survived', 'n + 1')]));
+      if (edit) editRound(fx.repo, 1);
+      const res = runRound(fx.repo.dir, ['check', 'demo', 'P01', '--claim', `${id}=same result`], fx.env);
+      assert.equal(res.status, 4, `check: ${res.stdout}${res.stderr}`);
+      assert.deepEqual(stdoutLines(res.stdout), ['Review: S03']);
+      fx.repo.write(WAIVER_FILE, '[');
 
-    const verdictRes = runRound(fx.repo.dir, ['verdict', 'demo', 'P01', 'approve'], fx.env);
-    assert.equal(verdictRes.status, 1, `verdict: ${verdictRes.stdout}${verdictRes.stderr}`);
-    assert.deepEqual(stdoutLines(verdictRes.stdout).slice(-2), [
-      'Mutation stopped: Waiver File is malformed - not one JSON object',
-      'Continue: repair .workflow/mutation-waivers.json by hand or restore it from git, then rerun /pull-work demo.',
-    ]);
-    const status = spawnSync('git', ['status', '--porcelain', '--untracked-files=all'], {
-      cwd: fx.repo.dir,
-      encoding: 'utf8',
-    });
-    assert.equal(status.status, 0, status.stderr);
-    assert.equal(status.stdout, '');
-  } finally {
-    fx.cleanup();
+      const verdictRes = runRound(fx.repo.dir, ['verdict', 'demo', 'P01', '--confirmed', `${id}=same result`], fx.env);
+      assert.equal(verdictRes.status, 1, `edit ${edit}: ${verdictRes.stdout}${verdictRes.stderr}`);
+      assert.deepEqual(stdoutLines(verdictRes.stdout).slice(-2), [
+        'Mutation stopped: Waiver File is malformed - not one JSON object',
+        'Continue: repair .workflow/mutation-waivers.json by hand or restore it from git, then rerun /pull-work demo.',
+      ]);
+      const status = spawnSync('git', ['status', '--porcelain', '--untracked-files=all'], {
+        cwd: fx.repo.dir,
+        encoding: 'utf8',
+      });
+      assert.equal(status.status, 0, status.stderr);
+      assert.equal(status.stdout, '', `edit ${edit}`);
+    } finally {
+      fx.cleanup();
+    }
   }
 });

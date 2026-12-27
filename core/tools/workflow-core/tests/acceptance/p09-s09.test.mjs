@@ -18,13 +18,17 @@ function briefSection(rel) {
   return all.slice(start + 1, end).join('\n');
 }
 
-test('[R127-10] pull-work has one line starting "4. mutation" that runs mutation-run.mjs', () => {
-  const matches = lines(SKILL).filter((l) => l.startsWith('4. mutation'));
-  assert.equal(matches.length, 1, `${SKILL} must have exactly one line starting "4. mutation"`);
-  assert.ok(
-    matches[0].includes('node .github/skills/pull-work/scripts/mutation-run.mjs <slug> <PNN>'),
-    'the "4. mutation" line must hold "node .github/skills/pull-work/scripts/mutation-run.mjs <slug> <PNN>"',
-  );
+test('[R127-10] pull-work has one line starting "1. mutation", and Mutation Fix Rounds opens the step with mutation-round.mjs open', () => {
+  const all = lines(SKILL);
+  const matches = all.filter((l) => l.startsWith('1. mutation'));
+  assert.equal(matches.length, 1, `${SKILL} must have exactly one line starting "1. mutation"`);
+
+  const start = all.indexOf('## Mutation Fix Rounds');
+  assert.ok(start !== -1, `${SKILL} must have a "## Mutation Fix Rounds" heading`);
+  const end = all.findIndex((l, i) => i > start && /^## /.test(l));
+  const rounds = all.slice(start + 1, end === -1 ? all.length : end).join('\n');
+  const open = 'node .github/skills/pull-work/scripts/mutation-round.mjs open <slug> <PNN>';
+  assert.ok(rounds.includes(open), `## Mutation Fix Rounds must hold "${open}"`);
 });
 
 test('[R127-11] pull-work documents Mutation stopped: with Next: gate PNN and Brief names Mutation: and Mutation log:', () => {

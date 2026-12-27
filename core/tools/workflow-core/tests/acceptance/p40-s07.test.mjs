@@ -31,6 +31,8 @@ const outLines = (res) => res.stdout.split(/\r?\n/).filter(Boolean);
 // A Gate repository in the copy layout, with the fake add-on under `addonRoot` and one mutated file `source`.
 function gateRepo({ addonRoot, source, files }) {
   const repo = tempRepo();
+  // Every file added after this commit holds only changed lines.
+  const emptyBase = repo.commit('empty');
   repo.write('.gitignore', 'reports/\n');
   repo.write(AGENT_INSTRUCTIONS, '# Demo\nStack: fake-stack\n');
   repo.write(source, 'export function a(n) {\n  return n > 0;\n}\n');
@@ -47,7 +49,7 @@ function gateRepo({ addonRoot, source, files }) {
       '- Next: gate P01',
       `- Tests locked: \`${sha}\``,
       '- Oracle: `tests/acceptance`',
-      `- Phase base: \`${sha}\``,
+      `- Phase base: \`${emptyBase}\``,
       `- Reconciled: \`${sha}\``,
       '',
       '## P01 slices',
@@ -243,7 +245,7 @@ test('[R184-06] a Waiver for the old path of a moved file no longer matches and 
     );
     const checked = round('check', 'demo', 'P01', '--claim', `${id}=same branch`);
     assert.equal(checked.status, 4, `${checked.stdout}${checked.stderr}`);
-    const approved = round('verdict', 'demo', 'P01', 'approve', '--confirmed', `${id}=same branch`);
+    const approved = round('verdict', 'demo', 'P01', '--confirmed', `${id}=same branch`);
     assert.equal(approved.status, 0, `${approved.stdout}${approved.stderr}`);
     const written = JSON.parse(readFileSync(join(fx.repo.dir, WAIVER_FILE), 'utf8'));
     assert.deepEqual(written, { waivers: [waiver(now, 'same branch')] });

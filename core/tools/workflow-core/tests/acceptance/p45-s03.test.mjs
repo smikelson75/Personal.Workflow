@@ -56,6 +56,8 @@ const SURVIVORS = [
 
 function setupFixture({ formatCause = null } = {}) {
   const repo = tempRepo();
+  // Every file added after this commit holds only changed lines.
+  const emptyBase = repo.commit('empty');
   const extDir = mkdtempSync(join(tmpdir(), 'wfcore-p45-s03-'));
   const gateFile = join(extDir, 'gate.json');
   const lintFile = join(extDir, 'lint.json');
@@ -104,7 +106,7 @@ function setupFixture({ formatCause = null } = {}) {
       '- Next: gate P01',
       `- Tests locked: \`${baseSha}\``,
       '- Oracle: `tests/acceptance`',
-      `- Phase base: \`${baseSha}\``,
+      `- Phase base: \`${emptyBase}\``,
       `- Reconciled: \`${baseSha}\``,
       '',
       '## P01 slices',
@@ -224,22 +226,17 @@ test('[R194-19] open formats and commits the unit suites before it prints Dispat
   }
 });
 
-test('[R194-20] exhausted fix rounds keep the one formatting commit and the formatted suite', () => {
+test('[R194-20] a failed round keeps the one formatting commit and the formatted suite', () => {
   const fx = setupFixture();
   try {
     const opened = fx.run(['open', 'demo', 'P01']);
     assert.equal(opened.status, 3, output(opened));
 
-    const results = [1, 2, 3].map((n) => {
-      fx.repo.write(UNIT_SUITE, `${fx.read(UNIT_SUITE)}test("edit ${n}", () => {});   \n`);
-      return fx.run(['fail', 'demo', 'P01', '--reason', 'lint miss']);
-    });
+    fx.repo.write(UNIT_SUITE, `${fx.read(UNIT_SUITE)}test("edit", () => {});   \n`);
+    const res = fx.run(['fail', 'demo', 'P01', '--reason', 'lint miss']);
 
-    assert.deepEqual(
-      results.map((res) => res.status),
-      [3, 3, 5],
-      results.map(output).join('\n'),
-    );
+    assert.equal(res.status, 0, output(res));
+    assert.equal(outLines(res.stdout).at(-1), 'Commit: docs(demo): record P01 mutation round', output(res));
     assert.equal(subjects(fx.repo.dir).filter((s) => s.startsWith('style(demo): ')).length, 1);
     git(fx.repo.dir, ['diff', '--exit-code', 'HEAD', '--', UNIT_SUITE]);
     assert.equal(showFile(fx.repo.dir, 'HEAD', UNIT_SUITE), FORMATTED_SUITE);

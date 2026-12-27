@@ -70,7 +70,20 @@ function unjudged(entries, verb, slug, target) {
   const section = verb === 'sweep' ? blockedSection(judged, slug, target) : '';
   return entries.filter((entry) => {
     const file = fromRoot(entry.file);
-    const diff = ['--literal-pathspecs', 'diff', '-U0', '--no-renames', '--no-color', '--no-ext-diff'];
+    // The flags override user config and attributes that would hide or reshape lines.
+    const diff = [
+      '--literal-pathspecs',
+      'diff',
+      '-U0',
+      '--inter-hunk-context=0',
+      '--text',
+      '--no-renames',
+      '--no-color',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--src-prefix=a/',
+      '--dst-prefix=b/',
+    ];
     const hunks = hunksOf(mustGit([...diff, judged, 'HEAD', '--', file]));
     return touches(hunks, entry) || names(section, file, oldLine(hunks, entry.line));
   });
@@ -90,7 +103,8 @@ function run(argv) {
   if (!existsSync(join(root, LINT_CONFIG_FILE))) return 0;
   const [verb, slug, target] = argv;
   const slugOk = /^[a-z0-9][a-z0-9-]*$/.test(slug ?? '');
-  const targetOk = verb === 'sweep' ? /^P\d{2,}$/.test(target ?? '') : (verb === 'refix' || verb === 'merge') && Boolean(target);
+  const targetOk =
+    verb === 'sweep' ? /^P\d{2,}$/.test(target ?? '') : (verb === 'refix' || verb === 'merge') && Boolean(target);
   if (!(argv.length === 3 && slugOk && targetOk)) {
     process.stderr.write(`${USAGE}\n`);
     return 2;
@@ -106,7 +120,9 @@ function run(argv) {
     process.stderr.write(scope.stderr);
     return scope.status ?? 1;
   }
-  const paths = scope.stdout.split('\n').flatMap((line) => (line.startsWith('file: ') ? [line.slice('file: '.length)] : []));
+  const paths = scope.stdout
+    .split('\n')
+    .flatMap((line) => (line.startsWith('file: ') ? [line.slice('file: '.length)] : []));
 
   const outcome = branchExceptions(root, mustGit(['merge-base', 'main', 'HEAD']).trim(), paths);
   if (outcome === null) return 0;

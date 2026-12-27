@@ -1,0 +1,1448 @@
+# P49 - `Review` and one mutation round run before one full suite; a suite break is a `Late Fix` in the same run
+
+- **Outcome:** after the last planned Card of a `Phase`, `/pull-work` runs `Review`, one mutation round, and one full suite, in that order. It repairs a suite break itself as a `Late Fix`, never stops because of a mutation survivor, and shows short count lines at `Branch Landing`.
+- **Covers:** R122, R126 (`killedLines`, `waiverCap` without effect), R127, R128, R129, R135, R137, R140, R145, R146, R149, R150, R151, R153, R155, R156, R158, R159, R161, R170, R171, R201, R202, R203, R204, R205, R206, R207, Q-clean-mutation-pass, Q-bounded-mutation-repair, Q-bounded-autonomy, Q-no-courier-bounce, Q-one-full-suite-run-per-phase, Q-bounded-late-fix-es, Q-mutation-score-target, Q-no-trip-back-to-planning-observational-not-a-gate, Q-no-lost-confirmations
+- **Invariants:**
+  - ES modules (`.mjs`), zero dependencies, Node built-ins only; scripts run from the Project Repo root. `S` = `core/skills/pull-work/scripts`.
+  - A `-core.mjs` file is pure: no argv, environment, file, network, process, stdout, stderr, exit status, or clock. Its unit suite starts no process and touches no file.
+  - Exit codes: 0 done, 1 failed or stopped step, 2 usage on stderr, 3 stop line on stdout. A script with a further code names it in its header comment.
+  - The local record is the only new state. It lives in the folder that `git rev-parse --git-path workflow-core/gate/<slug>-<PNN>` prints, never in `.workflow/`, a commit message, or the working tree. A record that cannot be read means that results do not stand.
+  - No file under `core/skills/pull-work/`, `core/skills/work-planner/`, or `core/agents/` names a mutation, lint, or format tool. No file spells the name of the agent-instructions file (locked `[R22-03]`).
+  - `mutation-run.mjs` imports only `mutation-contract.mjs`, `mutation-result-core.mjs`, and `gate-core.mjs`, and without its new options its stdout stays byte-identical: the locked `home-repo-workflow` `[R130-11]` copies only those files and asserts its `Mutation:` line. The new Brief lines come from `mutation-round.mjs`.
+  - No mutation `Language Add-on` and no `Oracle` of another `Product` changes.
+- **Harness:**
+  - run: `node --test --test-reporter=tap`; select `--test-name-pattern="<regex of IDs>"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R201-01]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R122, R146, R201, R204: that `/pull-work` dispatches the lenses, `phase-lead`, and the engineers in the stated order is session behavior. S08 checks the script that names each next step, and S12 the lines that order it.
+  - R128, R129: that the session takes back exactly the rejected test case is session behavior. S06 checks that the `Done when` runs after it, and S12 the line that orders it.
+  - Q-no-trip-back-to-planning-observational-not-a-gate: read from the Conversations of the first `Phase` built with the new order.
+- **Planning sweeps:**
+  - Locked tests: [R128-04] core/tools/workflow-core/tests/acceptance/p10-s02.test.mjs - S01; [R128-05] core/tools/workflow-core/tests/acceptance/p10-s02.test.mjs - S01; [R128-06] core/tools/workflow-core/tests/acceptance/p10-s02.test.mjs - S01; [R128-07] core/tools/workflow-core/tests/acceptance/p10-s02.test.mjs - S01; [R127-13] core/tools/workflow-core/tests/acceptance/p10-s02.test.mjs - S01; [R128-16] core/tools/workflow-core/tests/acceptance/p10-s02.test.mjs - S01; [R128-08] core/tools/workflow-core/tests/acceptance/p10-s03.test.mjs - S01; [R128-09] core/tools/workflow-core/tests/acceptance/p10-s03.test.mjs - S01; [Q-bounded-mutation-repair] core/tools/workflow-core/tests/acceptance/p10-s03.test.mjs - S01; [R129-01] core/tools/workflow-core/tests/acceptance/p10-s04.test.mjs - S01; [R129-02] core/tools/workflow-core/tests/acceptance/p10-s04.test.mjs - S01; [R129-03] core/tools/workflow-core/tests/acceptance/p10-s04.test.mjs - S01; [R129-04] core/tools/workflow-core/tests/acceptance/p10-s04.test.mjs - S01; [R129-05] core/tools/workflow-core/tests/acceptance/p10-s04.test.mjs - S01; [R129-06] core/tools/workflow-core/tests/acceptance/p10-s04.test.mjs - S01; [R128-10] core/tools/workflow-core/tests/acceptance/p10-s04.test.mjs - S01; [R150-06] core/tools/workflow-core/tests/acceptance/p28-s03.test.mjs - S01; [R153-01] core/tools/workflow-core/tests/acceptance/p28-s03.test.mjs - S01; [R155-01] core/tools/workflow-core/tests/acceptance/p29-s02.test.mjs - S01; [Q-no-wiped-tests] core/tools/workflow-core/tests/acceptance/p29-s02.test.mjs - S01; [R128-17] core/tools/workflow-core/tests/acceptance/p29-s02.test.mjs - S01; [R155-02] core/tools/workflow-core/tests/acceptance/p29-s02.test.mjs - S01; [R155-04] core/tools/workflow-core/tests/acceptance/p29-s02.test.mjs - S01; [R156-01] core/tools/workflow-core/tests/acceptance/p29-s03.test.mjs - S01; [R156-02] core/tools/workflow-core/tests/acceptance/p29-s03.test.mjs - S01; [R156-03] core/tools/workflow-core/tests/acceptance/p29-s03.test.mjs - S01; [R156-04] core/tools/workflow-core/tests/acceptance/p29-s03.test.mjs - S01; [R126-14] core/tools/workflow-core/tests/acceptance/p29-s03.test.mjs - S01; [R156-05] core/tools/workflow-core/tests/acceptance/p29-s03.test.mjs - S01; [R156-07] core/tools/workflow-core/tests/acceptance/p30-s03.test.mjs - S01; [R128-18] core/tools/workflow-core/tests/acceptance/p30-s06.test.mjs - S01; [R129-13] core/tools/workflow-core/tests/acceptance/p30-s07.test.mjs - S01; [R128-19] core/tools/workflow-core/tests/acceptance/p30-s07.test.mjs - S01; [R161-03] core/tools/workflow-core/tests/acceptance/p32-s02.test.mjs - S01; [R126-16] core/tools/workflow-core/tests/acceptance/p32-s02.test.mjs - S01; [R153-07] core/tools/workflow-core/tests/acceptance/p32-s04.test.mjs - S01; [R153-08] core/tools/workflow-core/tests/acceptance/p32-s04.test.mjs - S01; [R153-09] core/tools/workflow-core/tests/acceptance/p32-s04.test.mjs - S01; [R153-10] core/tools/workflow-core/tests/acceptance/p32-s04.test.mjs - S01; [R127-18] core/tools/workflow-core/tests/acceptance/p32-s04.test.mjs - S01; [Q-compact-fix-cards] core/tools/workflow-core/tests/acceptance/p32-s04.test.mjs - S01; [R160-01] core/tools/workflow-core/tests/acceptance/p33-s01.test.mjs - S01; [R160-02] core/tools/workflow-core/tests/acceptance/p33-s01.test.mjs - S01; [R160-03] core/tools/workflow-core/tests/acceptance/p33-s01.test.mjs - S01; [R158-01] core/tools/workflow-core/tests/acceptance/p33-s02.test.mjs - S01; [Q-clean-mutation-pass-waivers] core/tools/workflow-core/tests/acceptance/p33-s02.test.mjs - S01; [R159-03] core/tools/workflow-core/tests/acceptance/p33-s03.test.mjs - S01; [R159-04] core/tools/workflow-core/tests/acceptance/p33-s03.test.mjs - S01; [R129-14] core/tools/workflow-core/tests/acceptance/p33-s03.test.mjs - S01; [R157-04] core/tools/workflow-core/tests/acceptance/p33-s03.test.mjs - S01; [R157-08] core/tools/workflow-core/tests/acceptance/p33-s03.test.mjs - S01; [R158-04] core/tools/workflow-core/tests/acceptance/p33-s04.test.mjs - S01; [R158-05] core/tools/workflow-core/tests/acceptance/p33-s04.test.mjs - S01; [R158-06] core/tools/workflow-core/tests/acceptance/p33-s04.test.mjs - S01; [R158-07] core/tools/workflow-core/tests/acceptance/p33-s04.test.mjs - S01; [Q-zero-repeated-equivalent-approvals] core/tools/workflow-core/tests/acceptance/p33-s04.test.mjs - S01; [R127-20] core/tools/workflow-core/tests/acceptance/p34-s05.test.mjs - S01; [R128-21] core/tools/workflow-core/tests/acceptance/p34-s05.test.mjs - S01; [R128-22] core/tools/workflow-core/tests/acceptance/p34-s05.test.mjs - S01; [R127-22] core/tools/workflow-core/tests/acceptance/p34-s05.test.mjs - S01; [R127-24] core/tools/workflow-core/tests/acceptance/p34-s05.test.mjs - S01; [R127-28] core/tools/workflow-core/tests/acceptance/p35-s03.test.mjs - S01; [R127-29] core/tools/workflow-core/tests/acceptance/p35-s03.test.mjs - S01; [R127-30] core/tools/workflow-core/tests/acceptance/p35-s03.test.mjs - S01; [R127-31] core/tools/workflow-core/tests/acceptance/p35-s03.test.mjs - S01; [R184-06] core/tools/workflow-core/tests/acceptance/p40-s07.test.mjs - S01; [R128-23] core/tools/workflow-core/tests/acceptance/p42-s06.test.mjs - S01; [R128-24] core/tools/workflow-core/tests/acceptance/p42-s06.test.mjs - S01; [R128-25] core/tools/workflow-core/tests/acceptance/p42-s06.test.mjs - S01; [R193-22] core/tools/workflow-core/tests/acceptance/p44-s04.test.mjs - S01; [R193-23] core/tools/workflow-core/tests/acceptance/p44-s04.test.mjs - S01; [R194-20] core/tools/workflow-core/tests/acceptance/p45-s03.test.mjs - S01; [R195-16] core/tools/workflow-core/tests/acceptance/p47-s06.test.mjs - S01; [R128-03] core/tools/workflow-core/tests/acceptance/p10-s01.test.mjs - S01; [R150-42] core/tools/workflow-core/tests/acceptance/p38-s06.test.mjs - S01; [R151-01] core/tools/workflow-core/tests/acceptance/p28-s04.test.mjs - S02; [R151-02] core/tools/workflow-core/tests/acceptance/p28-s04.test.mjs - S02; [R151-03] core/tools/workflow-core/tests/acceptance/p28-s04.test.mjs - S02; [R151-04] core/tools/workflow-core/tests/acceptance/p28-s04.test.mjs - S02; [R151-06] core/tools/workflow-core/tests/acceptance/p28-s04.test.mjs - S02; [R170-02] core/tools/workflow-core/tests/acceptance/p37-s02.test.mjs - S02; [R170-04] core/tools/workflow-core/tests/acceptance/p37-s02.test.mjs - S02; [R170-05] core/tools/workflow-core/tests/acceptance/p37-s03.test.mjs - S02; [R170-06] core/tools/workflow-core/tests/acceptance/p37-s03.test.mjs - S02; [R170-07] core/tools/workflow-core/tests/acceptance/p37-s03.test.mjs - S02; [R170-08] core/tools/workflow-core/tests/acceptance/p37-s03.test.mjs - S02; [R170-09] core/tools/workflow-core/tests/acceptance/p37-s03.test.mjs - S02; [R170-10] core/tools/workflow-core/tests/acceptance/p37-s03.test.mjs - S02; [R170-11] core/tools/workflow-core/tests/acceptance/p37-s03.test.mjs - S02; [R170-12] core/tools/workflow-core/tests/acceptance/p37-s03.test.mjs - S02; [R170-13] core/tools/workflow-core/tests/acceptance/p37-s03.test.mjs - S02; [R170-14] core/tools/workflow-core/tests/acceptance/p37-s03.test.mjs - S02; [Q-one-suite-run-per-gate-pass] core/tools/workflow-core/tests/acceptance/p37-s04.test.mjs - S02; [R170-15] core/tools/workflow-core/tests/acceptance/p37-s05.test.mjs - S02; [R170-16] core/tools/workflow-core/tests/acceptance/p37-s05.test.mjs - S02; [R170-17] core/tools/workflow-core/tests/acceptance/p37-s05.test.mjs - S02; [R170-18] core/tools/workflow-core/tests/acceptance/p37-s05.test.mjs - S02; [R170-19] core/tools/workflow-core/tests/acceptance/p37-s05.test.mjs - S02; [R170-20] core/tools/workflow-core/tests/acceptance/p37-s05.test.mjs - S02; [R170-21] core/tools/workflow-core/tests/acceptance/p37-s05.test.mjs - S02; [R151-07] core/tools/workflow-core/tests/acceptance/p37-s05.test.mjs - S02; [R151-08] core/tools/workflow-core/tests/acceptance/p37-s05.test.mjs - S02; [R171-11] core/tools/workflow-core/tests/acceptance/p37-s14.test.mjs - S02; [R170-37] core/tools/workflow-core/tests/acceptance/p38-s03.test.mjs - S02; [R170-40] core/tools/workflow-core/tests/acceptance/p38-s03.test.mjs - S02; [R170-43] core/tools/workflow-core/tests/acceptance/p38-s03.test.mjs - S02; [R170-48] core/tools/workflow-core/tests/acceptance/p38-s11.test.mjs - S02; [R135-21] core/tools/workflow-core/tests/acceptance/p37-s06.test.mjs - S02; [R127-10] core/tools/workflow-core/tests/acceptance/p09-s09.test.mjs - S03; [R128-11] core/tools/workflow-core/tests/acceptance/p10-s06.test.mjs - S03; [R128-12] core/tools/workflow-core/tests/acceptance/p10-s06.test.mjs - S03; [R128-13] core/tools/workflow-core/tests/acceptance/p10-s06.test.mjs - S03; [R129-11] core/tools/workflow-core/tests/acceptance/p10-s06.test.mjs - S03; [Q-clean-mutation-pass] core/tools/workflow-core/tests/acceptance/p10-s06.test.mjs - S03; [R129-12] core/tools/workflow-core/tests/acceptance/p24-s01.test.mjs - S03; [Q-one-full-suite] core/tools/workflow-core/tests/acceptance/p28-s05.test.mjs - S03; [R151-05] core/tools/workflow-core/tests/acceptance/p28-s05.test.mjs - S03; [R127-14] core/tools/workflow-core/tests/acceptance/p29-s04.test.mjs - S03; [R156-06] core/tools/workflow-core/tests/acceptance/p29-s04.test.mjs - S03; [R128-20] core/tools/workflow-core/tests/acceptance/p33-s06.test.mjs - S03; [R127-19] core/tools/workflow-core/tests/acceptance/p33-s06.test.mjs - S03; [R173-02] core/tools/workflow-core/tests/acceptance/p36-s06.test.mjs - S03; [R170-22] core/tools/workflow-core/tests/acceptance/p37-s07.test.mjs - S03; [R170-23] core/tools/workflow-core/tests/acceptance/p37-s07.test.mjs - S03; [R170-24] core/tools/workflow-core/tests/acceptance/p37-s07.test.mjs - S03; [R171-09] core/tools/workflow-core/tests/acceptance/p37-s07.test.mjs - S03; [R92-13] core/tools/workflow-core/tests/acceptance/p37-s07.test.mjs - S03; [R140-10] core/tools/workflow-core/tests/acceptance/p37-s07.test.mjs - S03; [R170-45] core/tools/workflow-core/tests/acceptance/p38-s07.test.mjs - S03; [R14-10] core/tools/workflow-core/tests/acceptance/p02-s02.test.mjs - S03; [R14-11] core/tools/workflow-core/tests/acceptance/p02-s02.test.mjs - S03; [R129-08] core/tools/workflow-core/tests/acceptance/p10-s05.test.mjs - S14; [R128-26] core/tools/workflow-core/tests/acceptance/p46-s16.test.mjs - S01; [R128-27] core/tools/workflow-core/tests/acceptance/p46-s16.test.mjs - S01; [R159-05] core/tools/workflow-core/tests/acceptance/p33-s04.test.mjs - S01; [R159-06] core/tools/workflow-core/tests/acceptance/p33-s04.test.mjs - S01; [R160-04] core/tools/workflow-core/tests/acceptance/p33-s04.test.mjs - S01
+  - Sibling rules: not applicable - no Card adds or changes a rule about a clean tree or reverting changes; S05 keeps today's revert boundary
+  - Path case: S05; S09
+- **Old lint errors:** 17 in 7 files; in Cards: S04 (1), S05 (6), S07 (3); cleanup Cards: S15 (core/skills/pull-work/scripts/gate-suites-core.mjs, 4), S16 (core/skills/pull-work/scripts/landing-audit-core.mjs, 1), S17 (core/skills/pull-work/scripts/mutation-result-core.mjs, 2)
+- **Card Check:** 17 Cards checked (S01, S02, S03, S04, S05, S06, S07, S08, S09, S10, S11, S12, S13, S14, S15, S16, S17); 41 faults fixed (S04, S05, S07, S08, S09, S10, S11, S12); 0 unresolved
+- **Gate:**
+  - suite: `node --test --test-reporter=tap "core/tools/workflow-check/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" "tests/integration/*.test.mjs" "tests/cli/*.test.mjs"`
+  - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace workflow-core P49` R126-21 R126-22 R137-13 R127-32 R205-01 R205-02 R127-33 R205-03 R128-28 R128-29 R128-30 R129-17 R126-23 R128-31 R128-32 R158-08 R155-05 R155-06 R128-33 R128-34 R129-15 Q-no-lost-confirmations-49 R202-06 Q-one-full-suite-run-per-phase R202-01 R202-02 R202-03 R202-05 R202-04 R201-01 R151-09 R171-14 R170-56 R170-57 R170-64 R170-65 R170-58 R170-59 R170-60 R170-61 R140-11 R135-26 R170-62 Q-bounded-late-fixes R201-09 R201-10 R201-02 R201-03 R201-04 R206-01 R206-02 R206-03 R203-01 R203-02 R201-05 R204-01 R204-06 R204-02 R204-03 R204-04 R129-16 R207-01 Q-mutation-score-target R207-02 R207-03 R207-04 R207-05 R207-06 R207-07 R170-63 R122-15 R128-35 R204-05 R201-06 R201-07 R146-08 R201-11 R135-27 R207-08 R201-08 R149-19 R149-20 R149-21 R150-51 R127-34 R127-35 R207-09 R207-10 R207-11 R207-12 R128-36 R128-37 R143-16 R202-07 R140-12 R205-04 R205-05 R205-06 R205-07 R203-03 R198-11 R141-35 R141-36 R141-37 R142-27 R135-28 R134-08 R205-08 R203-04 R202-08 R20-14 R186-30 R128-38 R128-39
+  - lock: `git diff --exit-code <Tests locked> -- core/tools/workflow-core/tests`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - Locked fix-round tests expect one mutation round with no stop, no cap, and the reviewer before the rerun
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** the locked tests of `mutation-round.mjs` assert the one-round flow of S05 and S06, and tests of rounds 2 and 3, exhaustion, and the cap question are gone.
+- **Depends on:** none
+- **Tier:** senior - many files share one changed flow
+- **Restores:** R128-04, R128-05, R128-06, R128-07, R127-13, R128-16, R128-08, R128-09, Q-bounded-mutation-repair, R129-01, R129-02, R129-03, R129-04, R129-05, R129-06, R128-10, R150-06, R153-01, R155-01, Q-no-wiped-tests, R128-17, R155-02, R155-04, R156-01, R156-02, R156-03, R156-04, R126-14, R156-05, R156-07, R128-18, R129-13, R128-19, R161-03, R126-16, R153-07, R153-08, R153-09, R153-10, R127-18, Q-compact-fix-cards, R160-01, R160-02, R160-03, R158-01, Q-clean-mutation-pass-waivers, R159-03, R159-04, R129-14, R157-04, R157-08, R158-04, R158-05, R158-06, R158-07, Q-zero-repeated-equivalent-approvals, R127-20, R128-21, R128-22, R127-22, R127-24, R127-28, R127-29, R127-30, R127-31, R184-06, R128-23, R128-24, R128-25, R193-22, R193-23, R194-20, R195-16, R128-03, R150-42, R128-26, R128-27, R159-05, R159-06, R160-04
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p10-s02.test.mjs`, `core/tools/workflow-core/tests/acceptance/p10-s03.test.mjs`, `core/tools/workflow-core/tests/acceptance/p10-s04.test.mjs`, `core/tools/workflow-core/tests/acceptance/p28-s03.test.mjs`, `core/tools/workflow-core/tests/acceptance/p29-s02.test.mjs`, `core/tools/workflow-core/tests/acceptance/p29-s03.test.mjs`, `core/tools/workflow-core/tests/acceptance/p30-s05.test.mjs`, `core/tools/workflow-core/tests/acceptance/p30-s06.test.mjs`, `core/tools/workflow-core/tests/acceptance/p30-s07.test.mjs`, `core/tools/workflow-core/tests/acceptance/p32-s02.test.mjs`, `core/tools/workflow-core/tests/acceptance/p32-s03.test.mjs`, `core/tools/workflow-core/tests/acceptance/p32-s04.test.mjs`, `core/tools/workflow-core/tests/acceptance/p33-s01.test.mjs`, `core/tools/workflow-core/tests/acceptance/p33-s02.test.mjs`, `core/tools/workflow-core/tests/acceptance/p33-s03.test.mjs`, `core/tools/workflow-core/tests/acceptance/p33-s04.test.mjs`, `core/tools/workflow-core/tests/acceptance/p34-s05.test.mjs`, `core/tools/workflow-core/tests/acceptance/p35-s03.test.mjs`, `core/tools/workflow-core/tests/acceptance/p40-s07.test.mjs`, `core/tools/workflow-core/tests/acceptance/p42-s06.test.mjs`, `core/tools/workflow-core/tests/acceptance/p44-s04.test.mjs`, `core/tools/workflow-core/tests/acceptance/p45-s03.test.mjs`, `core/tools/workflow-core/tests/acceptance/p46-s16.test.mjs`, `core/tools/workflow-core/tests/acceptance/p47-s06.test.mjs`, `core/tools/workflow-core/tests/acceptance/p10-s01.test.mjs`, `core/tools/workflow-core/tests/acceptance/p28-s29.test.mjs`, `core/tools/workflow-core/tests/acceptance/p28-s33.test.mjs`, `core/tools/workflow-core/tests/acceptance/p38-s06.test.mjs`
+- **Files:** none
+- **Decisions:**
+  - The flow and every line come from the Decisions of S05 and S06. A test that calls `check` and then reads a rerun result now calls `check` (exit 4) and then `verdict`.
+  - Removed whole, because the behavior is gone: tests whose only subject is round 2 or 3, exhaustion, `cap`, exit 6, or guardrails on a following Card. `[R127-22]` in `p34-s05.test.mjs` reads the skill text and follows S12. The rule that a test also covers (a revert boundary, a nested repository, a case-insensitive path, a line separator, the Waiver merge) moves to the one-round flow and keeps its ID.
+  - A test in a listed file that passes unchanged under S05 and S06 is not edited. A listed file that needs no change leaves this Card's `Acceptance tests`.
+  - A survivor is a target only on a line that the branch changed. A fixture whose survivors must be targets therefore commits its production file on `main` and changes those lines on a `Working Branch`.
+- **Do not:** edit a test of another `Product`; weaken an assertion about a revert, a nested repository, or the Waiver File
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R128-04|R128-05|R128-06|R128-07|R127-13|R128-16|R128-08|R128-09|Q-bounded-mutation-repair|R129-01|R129-02|R129-03|R129-04|R129-05|R129-06|R128-10|R150-06|R153-01|R155-01|Q-no-wiped-tests|R128-17|R155-02|R155-04|R156-01|R156-02|R156-03|R156-04|R126-14|R156-05|R156-07|R128-18|R129-13|R128-19|R161-03|R126-16|R153-07|R153-08|R153-09|R153-10|R127-18|Q-compact-fix-cards|R160-01|R160-02|R160-03|R158-01|Q-clean-mutation-pass-waivers|R159-03|R159-04|R129-14|R157-04|R157-08|R158-04|R158-05|R158-06|R158-07|Q-zero-repeated-equivalent-approvals|R127-20|R128-21|R128-22|R127-22|R127-24|R127-28|R127-29|R127-30|R127-31|R184-06|R128-23|R128-24|R128-25|R193-22|R193-23|R194-20|R195-16|R128-03|R150-42|R128-26|R128-27|R159-05|R159-06|R160-04)\]" core/tools/workflow-core/tests/acceptance/p10-s02.test.mjs core/tools/workflow-core/tests/acceptance/p10-s03.test.mjs core/tools/workflow-core/tests/acceptance/p10-s04.test.mjs core/tools/workflow-core/tests/acceptance/p28-s03.test.mjs core/tools/workflow-core/tests/acceptance/p29-s02.test.mjs core/tools/workflow-core/tests/acceptance/p29-s03.test.mjs core/tools/workflow-core/tests/acceptance/p30-s05.test.mjs core/tools/workflow-core/tests/acceptance/p30-s06.test.mjs core/tools/workflow-core/tests/acceptance/p30-s07.test.mjs core/tools/workflow-core/tests/acceptance/p32-s02.test.mjs core/tools/workflow-core/tests/acceptance/p32-s03.test.mjs core/tools/workflow-core/tests/acceptance/p32-s04.test.mjs core/tools/workflow-core/tests/acceptance/p33-s01.test.mjs core/tools/workflow-core/tests/acceptance/p33-s02.test.mjs core/tools/workflow-core/tests/acceptance/p33-s03.test.mjs core/tools/workflow-core/tests/acceptance/p33-s04.test.mjs core/tools/workflow-core/tests/acceptance/p34-s05.test.mjs core/tools/workflow-core/tests/acceptance/p35-s03.test.mjs core/tools/workflow-core/tests/acceptance/p40-s07.test.mjs core/tools/workflow-core/tests/acceptance/p42-s06.test.mjs core/tools/workflow-core/tests/acceptance/p44-s04.test.mjs core/tools/workflow-core/tests/acceptance/p45-s03.test.mjs core/tools/workflow-core/tests/acceptance/p46-s16.test.mjs core/tools/workflow-core/tests/acceptance/p47-s06.test.mjs core/tools/workflow-core/tests/acceptance/p10-s01.test.mjs core/tools/workflow-core/tests/acceptance/p28-s29.test.mjs core/tools/workflow-core/tests/acceptance/p28-s33.test.mjs core/tools/workflow-core/tests/acceptance/p38-s06.test.mjs` exits 0; 56 target tests run
+- **Stop and report if:** a test needs a behavior that no Card pins; a file outside Acceptance tests must change
+- **Lint checked:** 28 files
+
+## S02 - Locked suite tests expect one full suite run with no deferral
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** the locked tests of `gate-suites.mjs` and `fix-commits.mjs` assert the one full run, its record, and the landing check of S07 and S08, and tests of reduced passes and deferred runs are gone.
+- **Depends on:** none
+- **Tier:** senior - the kept rules of deleted tests must move to the new verbs
+- **Restores:** R151-01, R151-02, R151-03, R151-04, R151-06, R170-02, R170-04, R170-05, R170-06, R170-07, R170-08, R170-09, R170-10, R170-11, R170-12, R170-13, R170-14, Q-one-suite-run-per-gate-pass, R170-15, R170-16, R170-17, R170-18, R170-19, R170-20, R170-21, R151-07, R151-08, R171-11, R170-37, R170-40, R170-43, R170-48, R135-21
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p28-s04.test.mjs`, `core/tools/workflow-core/tests/acceptance/p37-s02.test.mjs`, `core/tools/workflow-core/tests/acceptance/p37-s03.test.mjs`, `core/tools/workflow-core/tests/acceptance/p37-s04.test.mjs`, `core/tools/workflow-core/tests/acceptance/p37-s05.test.mjs`, `core/tools/workflow-core/tests/acceptance/p38-s03.test.mjs`, `core/tools/workflow-core/tests/acceptance/p38-s11.test.mjs`, `core/tools/workflow-core/tests/acceptance/p37-s06.test.mjs`
+- **Files:** none
+- **Decisions:**
+  - `run` always runs every part. `deferred`, `--full`, and `--second` are usage errors (exit 2). The record has `version: 2` (S07).
+  - Removed whole: tests whose only subject is a reduced pass, the `deferred` verb, or its `Stall:` line. The `fix-commits.mjs` command line is gone; its selection is tested through the `Fix commit:` lines of `run` (S07).
+  - A failing fixture test now also fails by itself, so `run` prints it as a `Break:` line.
+  - A test in a listed file that passes unchanged is not edited.
+  - `p37-s14.test.mjs` is deleted, because its only test covered the deferred run.
+  - `landing` with no saved results prints `Re-verify:` for the `Phase`, also without a merge (R170: missing results do not stand).
+- **Do not:** weaken an assertion about splitting, quoting, `Known failures`, or a cut-off TAP file
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R151-01|R151-02|R151-03|R151-04|R151-06|R170-02|R170-04|R170-05|R170-06|R170-07|R170-08|R170-09|R170-10|R170-11|R170-12|R170-13|R170-14|Q-one-suite-run-per-gate-pass|R170-15|R170-16|R170-17|R170-18|R170-19|R170-20|R170-21|R151-07|R151-08|R171-11|R170-37|R170-40|R170-43|R170-48|R135-21)\]" core/tools/workflow-core/tests/acceptance/p28-s04.test.mjs core/tools/workflow-core/tests/acceptance/p37-s02.test.mjs core/tools/workflow-core/tests/acceptance/p37-s03.test.mjs core/tools/workflow-core/tests/acceptance/p37-s04.test.mjs core/tools/workflow-core/tests/acceptance/p37-s05.test.mjs core/tools/workflow-core/tests/acceptance/p38-s03.test.mjs core/tools/workflow-core/tests/acceptance/p38-s11.test.mjs core/tools/workflow-core/tests/acceptance/p37-s06.test.mjs` exits 0; 19 target tests run
+- **Stop and report if:** a test needs a behavior that no Card pins; a file outside Acceptance tests must change
+- **Lint checked:** 8 files
+
+## S03 - Locked skill text tests expect the new order
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** the locked tests that read `core/skills/pull-work/SKILL.md` and the two format files assert the markers of S12 in place of those of the old order.
+- **Depends on:** none
+- **Tier:** senior - each kept marker must stay asserted
+- **Restores:** R127-10, R128-11, R128-12, R128-13, R129-11, Q-clean-mutation-pass, R129-12, Q-one-full-suite, R151-05, R127-14, R156-06, R128-20, R127-19, R173-02, R170-22, R170-23, R170-24, R171-09, R92-13, R140-10, R170-45, R14-10, R14-11
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p09-s09.test.mjs`, `core/tools/workflow-core/tests/acceptance/p10-s06.test.mjs`, `core/tools/workflow-core/tests/acceptance/p24-s01.test.mjs`, `core/tools/workflow-core/tests/acceptance/p28-s05.test.mjs`, `core/tools/workflow-core/tests/acceptance/p29-s04.test.mjs`, `core/tools/workflow-core/tests/acceptance/p33-s06.test.mjs`, `core/tools/workflow-core/tests/acceptance/p36-s06.test.mjs`, `core/tools/workflow-core/tests/acceptance/p37-s07.test.mjs`, `core/tools/workflow-core/tests/acceptance/p38-s07.test.mjs`, `core/tools/workflow-core/tests/acceptance/p02-s02.test.mjs`
+- **Files:** none
+- **Decisions:**
+  - The labels, commands, and line texts come from the Decisions of S12. A label or line that S12 does not name stays as it is, so its test is not edited.
+- **Do not:** assert whole sentences; add a marker that S12 does not pin
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R127-10|R128-11|R128-12|R128-13|R129-11|Q-clean-mutation-pass|R129-12|Q-one-full-suite|R151-05|R127-14|R156-06|R128-20|R127-19|R173-02|R170-22|R170-23|R170-24|R171-09|R92-13|R140-10|R170-45|R14-10|R14-11)\]" core/tools/workflow-core/tests/acceptance/p09-s09.test.mjs core/tools/workflow-core/tests/acceptance/p10-s06.test.mjs core/tools/workflow-core/tests/acceptance/p24-s01.test.mjs core/tools/workflow-core/tests/acceptance/p28-s05.test.mjs core/tools/workflow-core/tests/acceptance/p29-s04.test.mjs core/tools/workflow-core/tests/acceptance/p33-s06.test.mjs core/tools/workflow-core/tests/acceptance/p36-s06.test.mjs core/tools/workflow-core/tests/acceptance/p37-s07.test.mjs core/tools/workflow-core/tests/acceptance/p38-s07.test.mjs core/tools/workflow-core/tests/acceptance/p02-s02.test.mjs` exits 0; 23 target tests run
+- **Stop and report if:** a test needs a behavior that no Card pins; a file outside Acceptance tests must change
+- **Lint checked:** 10 files
+
+## S04 - The gate result is read by changed line, and one pure module makes the score
+
+- **Kind:** build
+- **Goal:** `mutation-run.mjs --facts <path>` writes the whole gate result to a file, a `killedLines` that breaks its rules is a contract breach, and pure functions turn a result and the changed lines into targets, a score, and a verdict.
+- **Depends on:** S01, S17
+- **Tier:** senior - S05, S06, S10, and S11 build on these functions and the facts file
+- **Scenarios:**
+  - Base: a repository on `workflow/calc-p04` with the add-on `fake-mut`, whose gate script prints a canned result and records its arguments outside the repository.
+  - R126-21: Given a result with 41 killed, 0 timeouts, and a `killedLines` that holds 40 entries, when `mutation-run.mjs calc P04` runs, then it exits 1 and its first line is `Mutation stopped: gate script broke the Mutation Contract - result field killedLines is invalid`; the same holds for a key that is not in `files`, a line `0`, and a value that is no array (failure).
+  - R126-22: Given a result with 2 killed, 1 timeout, and `killedLines` `{"src/total.mjs": [3, 3, 9]}`, when `mutation-run.mjs calc P04` runs, then it exits 0 and its stdout equals the stdout for the same result without `killedLines`.
+  - R137-13: Given commit `C` on the branch, when `mutation-run.mjs calc P04 --since C` runs, then the gate script gets `--since` with the full sha of `C`; without the option it gets `git merge-base main HEAD`; `--since` with a name that is no commit exits 2 with the usage line and starts no gate script (failure).
+  - R127-32: Given an `exit 2` result with 3 survivors of which 1 matches a `Waiver`, when `mutation-run.mjs calc P04 --facts <path outside the repository>` runs, then the file holds one JSON object with `addon` `fake-mut`, `since` the sha used, `status` 2, `result` the gate result unchanged, and `waived` the 1 survivor's `id`; stdout is the same as without the option, and `git status --porcelain` is empty.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p49-s04.test.mjs`
+- **Files:** create `core/skills/pull-work/scripts/mutation-score-core.mjs`, `tests/unit/mutation-score-core.test.mjs`; edit `core/skills/pull-work/scripts/mutation-run.mjs`, `core/skills/pull-work/scripts/mutation-result-core.mjs`, `tests/unit/mutation-result-core.test.mjs`
+- **Old lint fixes:**
+  - core/skills/pull-work/scripts/mutation-run.mjs:130 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 28 to the 15 allowed.
+- **Patterns:** `core/skills/pull-work/scripts/mutation-result-core.mjs:5 - resultBreach(): a breach detail or null`; `core/skills/pull-work/scripts/mutation-run.mjs:154 - runGate(): the breach order`; `core/skills/pull-work/scripts/review-scope-core.mjs:125 - hunksOf(): reading -U0 hunks`; `tests/unit/mutation-result-core.test.mjs:1 - a unit suite of a pure mutation module`
+- **Decisions:**
+  - `mutation-result-core.mjs` exports `killedLinesBreach(result)` -> `result field killedLines is invalid` or `null`; `runGate` calls it directly after `badField`. An absent `killedLines` is valid.
+  - `mutation-run.mjs <slug> <PNN> [--since <ref>] [--facts <path>]`, options in any order, each at most once. `--facts` writes only when the gate script ran and broke no contract rule, also on its `exit 1`. No other output changes.
+  - `mutation-score-core.mjs` exports:
+    - `changedLinesOf(diffText)` -> `Map` of path to an array of `[first, last]`, from `git -c core.quotepath=off diff --no-renames --no-ext-diff --no-color -U0 <since> HEAD` output; a path in quotes is unquoted; a deleted file has no entry; a hunk `+c,0` adds nothing.
+    - `isChanged(changed, file, line)` -> boolean.
+    - `scoreOf({ files, counts, killedLines, unproven, survivorsOnChanged, changed, lineCounts })` -> `null` when there is nothing to score, else `{ value, limit, verdict }`: `value` a string with one decimal, `limit` `true` for an upper limit, `verdict` one of `below the 90% target`, `meets the 90% target`, `90% target not verified`. `unproven` and `survivorsOnChanged` are numbers; the second counts every survivor of the result on a changed line, waived and settled ones included. `lineCounts` maps a file to its number of lines. Kills are `counts.killed + counts.timeout`, or with `killedLines` the entries on changed lines. The verdict compares the rounded number.
+    - Nothing to score: no file of `files` has a changed line; or `killedLines` is given, it has no entry on a changed line, and `survivorsOnChanged` is 0.
+    - `scoreText(score)` -> `score <s>% on changed lines` or `score at most <s>% on changed lines`.
+  - `unproven` 0 gives `100.0`, exact, also without `killedLines`.
+- **Do not:** edit `core/tools/workflow-core/tests/**` or `tests/home-repo-workflow/**`; import `mutation-score-core.mjs` in `mutation-run.mjs`; change a line that `mutation-run.mjs` prints today
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R126-21|R126-22|R137-13|R127-32)\]" core/tools/workflow-core/tests/acceptance/p49-s04.test.mjs` and `node --test --test-reporter=tap tests/unit/mutation-score-core.test.mjs tests/unit/mutation-result-core.test.mjs` exit 0; 4 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 5 files
+
+## S05 - The mutation step opens at most one round and its checks run no gate script
+
+- **Kind:** build
+- **Goal:** `mutation-round.mjs open` makes the step's first gate run, targets only unwaived survivors on changed lines, and records the result; `check` and `fail` judge only the round's own changes, and a failed round ends the step with exit 0.
+- **Depends on:** S01, S04
+- **Tier:** senior - rewrites the flow that S06, S10, and S11 extend
+- **Scenarios:**
+  - Base: `calc` P04 on `workflow/calc-p04` with `fake-mut`; `git diff` reports lines 10 to 14 of `src/total.mjs` as changed; the unit suite is `tests/unit/total.test.mjs`.
+  - R205-01: Given survivors on lines 12 and 40, when `open calc P04` runs, then it exits 3, prints `Dispatch: S03`, the gate script ran once, and S03's `Targets` hold only the survivor on line 12.
+  - R205-02: Given every survivor lies on an unchanged line, when `open` runs, then it exits 0, adds no Card, and prints a `Mutation:` line with `0 unproven survivors, score 100.0% on changed lines`.
+  - R127-33: Given a gate result with 3 changed files, 41 killed, and 1 timeout, when `open` runs, then its lines are exactly `Mutation: fake-mut - 3 files, 41 killed, 0 unproven survivors, score 100.0% on changed lines` and `Mutation log: <log>`.
+  - R205-03: Given a branch that only deleted lines from `src/total.mjs`, when `open` runs, then the line is `Mutation: fake-mut - 1 files, nothing to score on changed lines`; with `files: []` it is `Mutation: fake-mut - nothing to mutate`; with a header line `mutation: none` it is `Mutation: none` and no gate script runs.
+  - R128-28: Given S03's engineer edited only `tests/unit/total.test.mjs`, when `check calc P04` runs, then it exits 4, prints `Review: S03`, and the gate script did not run again.
+  - R128-29: Given S03's engineer also edited `src/total.mjs`, when `check` runs, then it exits 0, `src/total.mjs` and `tests/unit/` equal `HEAD`, S03 is `completed` in the slice table, `Next` is unchanged, no gate script ran, stdout starts with `Mutation round over: changed src/total.mjs outside unitSuites` and ends with `Commit: docs(calc): record P04 mutation round`, and the `Mutation:` line counts every target as unproven (failure).
+  - R128-30: Given S03 is open, when `fail calc P04 --reason "no verdict"` runs, then it exits 0 as in R128-29 with `Mutation round over: no verdict`, and a second `open` exits 0, starts no gate script, and prints the same `Mutation:` line (failure).
+  - R129-17: Given S03's engineer changed no file and `check` gets no `--claim`, when `check calc P04` runs, then it exits 0 with `Mutation round over: no test change and no claim` and prints no `Review:` line (failure).
+  - R126-23: Given `"waiverCap": 0` in the `Mutation Config`, when `open` runs with 1 target, then it exits 3 as without the key; `cap calc P04 approve` exits 2 with the usage line.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p49-s05.test.mjs`
+- **Files:** create `core/skills/pull-work/scripts/phase-record.mjs`, `core/skills/pull-work/scripts/phase-record-core.mjs`, `tests/unit/phase-record-core.test.mjs`; edit `core/skills/pull-work/scripts/mutation-round.mjs`, `core/skills/pull-work/scripts/mutation-round-core.mjs`, `core/skills/pull-work/scripts/mutation-contract.mjs`, `core/skills/work-planner/scripts/mutation-check.mjs`, `tests/unit/mutation-round-core.test.mjs`
+- **Old lint fixes:**
+  - core/skills/pull-work/scripts/mutation-round.mjs:229 no-shadow - 'open' is already declared in the upper scope on line 221 column 10.
+  - core/skills/pull-work/scripts/mutation-round.mjs:361 max-params - Function 'addPlanRow' has too many parameters (5). Maximum allowed is 4.
+  - core/skills/pull-work/scripts/mutation-round.mjs:489 max-params - Function 'failRound' has too many parameters (5). Maximum allowed is 4.
+  - core/skills/pull-work/scripts/mutation-round.mjs:489 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 22 to the 15 allowed.
+  - core/skills/pull-work/scripts/mutation-round.mjs:633 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 40 to the 15 allowed.
+  - core/skills/pull-work/scripts/mutation-round.mjs:869 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 20 to the 15 allowed.
+- **Patterns:** `core/skills/pull-work/scripts/mutation-round.mjs:213 - open(): the first run, the lint stops, and the Card`; `core/skills/pull-work/scripts/gate-suites.mjs:134 - openResults(): the git-path folder`; `core/skills/pull-work/scripts/gate-suites-core.mjs:367 - readState(): an unreadable state is the empty one`
+- **Decisions:**
+  - `phase-record.mjs` exports `readRecord(slug, phase)`, `writeRecord(slug, phase, record)`, and `recordFolder(slug, phase)`; the file is `state.json` in that folder. `phase-record-core.mjs` exports `emptyRecord()` = `{ version: 2, mutation: null, suite: null, late: null }` and `parseRecord(text)`, which returns the empty record for text that does not parse or has another `version`. So a state of the old order never counts.
+  - `record.mutation` = `{ head, addon, state: 'ended'|'round'|'settle', files, killed, score, targets, closed, unproven, claims, questions }`. `score` is the value of `scoreOf` or `null`; `targets` and `closed` are the numbers of the `Mutation fix round:` line, or `null` when no round ran; `unproven` is an array of survivor ids; `claims` holds the rejected claims that wait for S10, each `{ id, covers, path, line, input, code, mutant }`, where `covers` is the array of target ids with the same `Waiver` key; `questions` starts as `[]`, and an `open --again` keeps the questions of the record it replaces. `head` is `HEAD` when the step ended. A step that ends covers every earlier `Late Fix`, so it also sets `survivors` and `notMeasured` of a `record.late` to `[]`. A skipped or `none` line is recorded as `{ head, state: 'ended', addon: null }`.
+  - `open`: with `state: 'ended'` it prints the recorded lines again and starts nothing; S08's `phase-step.mjs` decides when a new step is due and passes `--again`, which ignores the record. It runs `mutation-run.mjs` once with `--facts` to a file in the record folder and never needs a run before it. An `exit 1` stops as today and records nothing. On `main`, where `git merge-base main HEAD` is `HEAD`, the changed lines are counted from the plan's `Phase base`, as `mutation-run.mjs` does today.
+  - Targets: survivors that `splitWaived` leaves open and that lie on a changed line, no-coverage ones included. None left: the step ends like `exit 0`.
+  - The Card stays as today, with `round 1` in its title, `- **Restores:** mutation - round 1 of 1`, `Critique: none`, and no `Guardrails`. `check` takes the same `--claim` options, writes `Claims` and `Waiver drafts` from the first run's facts, and starts no gate script. It prints `Review: SNN` with exit 4 only when a path in the Card's `Files` differs from the `Round base` or a claim was accepted; otherwise the round is over with the reason `no test change and no claim`.
+  - A round that is over (failed checks or `fail`) reverts the round's paths to its `Round base` as today, writes `- **Outcome:** round over - <reason>`, sets the Card `completed`, and prints `Mutation round over: <reason>`, the summary lines, then `Commit: <subject>`. No verb writes `blocked` or changes `Next`. `check` and `fail` need no usable lint setup, because they write no next Card. Every usage error exits 2 with one line that starts `usage: node mutation-round.mjs `.
+  - Summary lines, in order: `Mutation:`, `Mutation log:`, `Mutation waivers:` when the `Waiver File` holds a `Waiver`, `Mutation fix round: closed <c> of <t> survivors, <e> equivalents` after a round, and one `Equivalent: <id> - <reason>` per new equivalent. With a score the first line is `Mutation: <A> - <n> files, <killed> killed, <u> unproven survivors, <scoreText>`.
+  - The verb `cap`, exits 5 and 6 of the old flow, `MAX_ROUNDS`, `DEFAULT_WAIVER_CAP`, and every read of `waiverCap` other than its shape check are removed. `mutation-check.mjs` keeps a valid `waiverCap` as today.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; change what `mutation-run.mjs` prints; delete or stage a nested Git repository
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R205-01|R205-02|R127-33|R205-03|R128-28|R128-29|R128-30|R129-17|R126-23)\]" core/tools/workflow-core/tests/acceptance/p49-s05.test.mjs` and `node --test --test-reporter=tap tests/unit/phase-record-core.test.mjs tests/unit/mutation-round-core.test.mjs` exit 0; 9 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 8 files
+
+## S06 - The verdict saves equivalents, reruns the gate once, and ends the round
+
+- **Kind:** build
+- **Goal:** `mutation-round.mjs verdict` takes the reviewer's result before the rerun, saves every confirmed equivalent as a `Waiver`, reruns the gate script once when new tests remain, and ends the step with the unproven survivors counted.
+- **Depends on:** S05, S17
+- **Tier:** senior - decides which test changes stay
+- **Scenarios:**
+  - Base: `calc` P04 with fix Card S03 open and 12 targets on changed lines; `check` printed `Review: S03`.
+  - R128-31: Given new tests that kill all 12, when `verdict calc P04` runs, then the gate script runs exactly once more, exit is 0, S03 is `completed`, stdout holds `Mutation fix round: closed 12 of 12 survivors, 0 equivalents`, and the last line is `Commit: test(calc): kill P04 mutation survivors`.
+  - R128-32: Given 48 targets of which the rerun still reports 13 and 3 of those are confirmed, when `verdict` runs with 3 `--confirmed` options, then it exits 0, prints `closed 38 of 48 survivors, 3 equivalents` and `10 unproven survivors`, adds no second Card, and leaves `Next` unchanged.
+  - R158-08: Given 25 confirmed equivalents with 25 different keys and `"waiverCap": 3`, when `verdict` runs, then the `Waiver File` holds 25 `Waiver`s, each with `approvedBy` `mutation-reviewer`, stdout has 25 `Equivalent:` lines, and no line starts with `Question:`.
+  - R155-05: Given 2 confirmed equivalents and a rerun that exits `1` with cause `4 mutants errored at runtime`, when `verdict` runs, then it exits 0, `tests/unit/` equals its state before the round, the `Waiver File` holds the 2, stdout starts with `Mutation rerun failed: 4 mutants errored at runtime - the round's tests were reverted`, `10 unproven survivors` are counted from the first run's numbers, and the last line is `Commit: docs(calc): record P04 mutation round` (failure).
+  - R155-06: Given a rerun whose survivor has no `diff`, when `verdict` runs, then it exits 1 with `Mutation stopped: gate script broke the Mutation Contract - survivor <id> has no diff`, every change of the round is reverted, and the `Waiver File` is unchanged (failure).
+  - R128-33: Given the session removed 1 of 3 new test cases, when `verdict calc P04 --took-back "tests/unit/total.test.mjs - total of none"` runs, then the Card's `Done when` runs once before the rerun, the rerun sees the other 2, and they stay; given that `Done when` fails, then all test changes of the round are reverted and no rerun runs.
+  - R128-34: Given the round changed no test and 1 claim is confirmed, when `verdict` runs, then no gate script runs, the `Waiver` is written, and the last line is `Commit: docs(calc): record P04 mutation round`.
+  - R129-15: Given `verdict calc P04 --rejected "<id>=len = -1 | throws | returns 0"`, when it runs, then it exits 5, no `Waiver` holds that survivor, and stdout has `Settle: <id> - input: len = -1 - code: throws; mutant: returns 0` directly before the `Commit:` line.
+  - Q-no-lost-confirmations-49: Given R155-05's run, when a later `open --again` reports the same 2 survivors, then they are filtered and are no targets.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p49-s06.test.mjs`
+- **Files:** edit `core/skills/pull-work/scripts/mutation-round.mjs`, `core/skills/pull-work/scripts/mutation-round-core.mjs`, `core/skills/pull-work/scripts/mutation-result-core.mjs`, `tests/unit/mutation-round-core.test.mjs`, `tests/unit/mutation-result-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/mutation-round.mjs:823 - persistWaivers(): never overwrites a malformed Waiver File`; `core/skills/pull-work/scripts/mutation-result-core.mjs:148 - groupEquivalents(): one equivalent per Waiver key`
+- **Decisions:**
+  - `verdict <slug> <PNN> [--confirmed "<id>=<reason>"]... [--rejected "<id>=<input> | <code behavior> | <mutant behavior>"]... [--took-back "<path> - <test case>"]...`. The words `approve` and `reject` and the option `--critique` are usage errors. A confirmed or rejected id that is no claim of the Card exits 2 and changes nothing.
+  - Order: check the options; run the Card's `Done when` when `--took-back` is given; rerun the gate script when a path in the Card's `Files` still differs from the `Round base`; write the `Waiver File`; write the record; print. A contract breach stops before the `Waiver File` is written.
+  - `--took-back` is written to the Card as `- **Taken back:** <path> - <test case>`, one sub-bullet each.
+  - A target is unproven when the last completed gate run still reports its id, its `Waiver` key is not confirmed, and S10 has not settled it. Without a rerun the first run is the last. `closed` = targets minus unproven. A target that a confirmed key covers counts as closed.
+  - The `Commit:` subject is `test(<slug>): kill <PNN> mutation survivors` when a unit suite differs from `HEAD`, else `docs(<slug>): record <PNN> mutation round`.
+  - Exit 5 means that rejected claims wait for `settle` (S10); the record then has `state: 'settle'`. Every other end is exit 0 with `state: 'ended'`.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; start the gate script more than once in `verdict`; save an unproven survivor as a `Waiver`
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R128-31|R128-32|R158-08|R155-05|R155-06|R128-33|R128-34|R129-15|Q-no-lost-confirmations-49)\]" core/tools/workflow-core/tests/acceptance/p49-s06.test.mjs` and `node --test --test-reporter=tap tests/unit/mutation-round-core.test.mjs tests/unit/mutation-result-core.test.mjs` exit 0; 10 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 5 files
+
+## S07 - One full suite run records its breaks, and a failed test runs once by itself first
+
+- **Kind:** build
+- **Goal:** `gate-suites.mjs run` runs the whole suite line once, runs each failing test once by itself, names what is still broken with the fix commits, and `trace` reads the merged results.
+- **Depends on:** S02, S05, S15
+- **Tier:** senior - S08 and S09 build on its record
+- **Scenarios:**
+  - Base: `calc` P04 on `workflow/calc-p04` with the `Oracle` `tests/calc` and the sibling `ledger` with `tests/ledger`; each test file logs its path once per run.
+  - R202-06: Given a suite line with the marker `deferral: off - <reason>` whose runner prints no `location:`, and `[R3-02]` fails once, when `run` runs, then `tests/calc/sum.test.mjs` runs once by itself and `Passed by itself:` names it.
+  - Q-one-full-suite-run-per-phase: Given a passing suite, when `run calc P04` runs, then it exits 0, each file ran once, `tests/ledger/total.test.mjs` included, and stdout holds `Gate suites: full` once.
+  - R202-01: Given `[R3-02]` in `tests/calc/sum.test.mjs` fails only while another test file runs, when `run` runs, then it exits 0, `tests/calc/sum.test.mjs` ran twice, no other file ran twice, and stdout holds `Passed by itself: tests/calc/sum.test.mjs - [R3-02] sum of two` and `Suite: pass - <n> tests`.
+  - R202-02: Given `[R1-04]` always fails and `[R3-02]` passes by itself, when `run` runs, then it exits 1 with exactly one `Break:` line, `Break: tests/calc/guard.test.mjs - [R1-04] guard`, one `Passed by itself:` line, and each of the two files ran at most twice (failure).
+  - R202-03: Given two failing tests with IDs in one file and one failing test without an ID in another, when `run` runs, then the first file's own run selects both IDs and no third test of that file, the second file runs whole, and no two of these runs overlap in time.
+  - R202-05: Given a parent test without an ID under which `[R1-04]` and a nested test without an ID both fail, when `run` runs, then that file runs whole once by itself.
+  - R202-04: Given only a `Known failures` test of a later owner fails, when `run` runs, then it exits 0 and nothing runs by itself.
+  - R201-01: Given a test file that cannot be loaded because a module is missing and a runner line that names no failing test, when `run` runs, then it exits 1 with the line `Break: the full suite failed and named no failing test` (failure).
+  - R151-09: Given `fix(calc): quote parser path` and `fix(calc): guard empty total` completed since `docs(calc): start P04`, when `run` leaves a break, then two `Fix commit: <sha7> <subject>` lines, oldest first, stand before the first `Break:` line; given the only failing test passed by itself, then no such line is printed; on a second full run only the commits after the first run's `HEAD` are named; in the `small` lane the start is `test(calc): add P04 acceptance tests`.
+  - R171-14: Given `[R3-04]` failed in the full run and passed by itself, when `trace calc P04` runs, then it exits 0 and starts no test; given `HEAD` moved by a commit that changes only `.workflow/`, then it still exits 0; given a record with `version` 1, then it exits 3 with `Traceability stopped: no suite results - no results for this pass` (failure).
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p49-s07.test.mjs`
+- **Files:** edit `core/skills/pull-work/scripts/gate-suites.mjs`, `core/skills/pull-work/scripts/gate-suites-core.mjs`, `core/skills/pull-work/scripts/fix-commits.mjs`, `core/skills/pull-work/scripts/fix-commits-core.mjs`, `core/skills/pull-work/scripts/phase-record-core.mjs`, `tests/unit/gate-suites-core.test.mjs`, `tests/unit/fix-commits-core.test.mjs`, `tests/unit/phase-record-core.test.mjs`
+- **Old lint fixes:**
+  - core/skills/pull-work/scripts/gate-suites.mjs:361 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 17 to the 15 allowed.
+  - tests/unit/gate-suites-core.test.mjs:374 no-shadow - 'read' is already declared in the upper scope on line 28 column 7.
+  - tests/unit/gate-suites-core.test.mjs:705 no-useless-escape - Unnecessary escape character: \".
+- **Patterns:** `core/skills/pull-work/scripts/gate-suites.mjs:174 - runSuites(): parts, results, and state`; `core/skills/pull-work/scripts/done-when.mjs:94 - selectOption(): selecting IDs for any runner`; `core/skills/pull-work/scripts/suite-line-core.mjs:166 - scopeRunner(): a runner line for named files`; `core/skills/pull-work/scripts/gate-suites.mjs:271 - foreignCheck(): finding a title in test files`
+- **Decisions:**
+  - Usage: `run <slug> <PNN> | trace <slug> <PNN> | rerun <slug> <PNN> | landing`; The usage line names all four verbs from this Card on; until S09 builds `rerun`, that verb exits 2 with it. S08 changes `landing`. The reduced pass, `deferred`, `--full`, `--second`, `passMode`, `deferredDue`, `deferredReport`, and `tracedNames` are removed. `fix-commits.mjs` keeps only `readCommits`, and `selectFixCommits` always takes `since` (a sha, or `null` for the start commit, which is `docs(<slug>): start <PNN>` or, in the `small` lane, `test(<slug>): add <PNN> acceptance tests`).
+  - `record.suite` = `{ head, command, files, ended, breaks, alone, unnamed }`. It is set to `null` before the first part starts and written after the runs by themselves. `files` is the sorted list of test files the line selects, or `null` for a line that is marked or not splittable. `breaks` and `alone` are arrays of `{ path, title, id }`, `id` `null` without a scenario ID. `unnamed` is `true` when a command failed and no failing test can be named. `ended` is `true` once every part and every run by itself ended. A full run keeps `record.late` and sets only its `rerun` to `null`.
+  - The file of a failing test: the `location:` of its TAP block when it has one, else the selected files whose text, with every `\` removed, holds the title with every `\` removed; with `files` `null` it is searched in every tracked or new `*.test.*` or `*.spec.*` file of the repository. A title found in no file, or a failing command with no failing title that is no `Known failure`, makes the run `unnamed`.
+  - What runs by itself: a failing title with an ID is selected by the ID; a failing title without an ID, at any level, runs its whole file, except a parent whose failing nested results all lead to failing titles that are selected or run on their own; a file that must run whole is not also run by ID. One child process at a time, one per file, each with its output in `alone-<n>.tap`.
+  - A test passed by itself when its title passes in that output, or when its whole-file run exits 0 and reports it nowhere as failing.
+  - Output order: `Gate suites: full`, the `Sibling deferral off:` line when there is one, `Suite: pass - <n> tests` or `Suite: fail - <n> failing` (`<n>` = the breaks), the `Passed by itself:` lines, the `Fix commit:` lines, the `Break:` lines, `Suite results: <folder>`.
+  - An **open break** is an entry of `breaks` or `unnamed` `true`; every Card of this `Phase` that asks for a break means both.
+  - `trace` accepts results that stand; until S08 that means that only `.workflow/` paths changed since `suite.head`. For each title the last result wins, in the order full run, `alone-<n>.tap`, `rerun-<n>.tap`. It exits 1 when the record holds an open break. The `Traceability stopped:` line for results that do not stand keeps naming the short sha of the run and of `HEAD`.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; run a test by itself a second time in one full run; change how a line is split or quoted
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R202-06|Q-one-full-suite-run-per-phase|R202-01|R202-02|R202-03|R202-05|R202-04|R201-01|R151-09|R171-14)\]" core/tools/workflow-core/tests/acceptance/p49-s07.test.mjs` and `node --test --test-reporter=tap tests/unit/gate-suites-core.test.mjs tests/unit/fix-commits-core.test.mjs tests/unit/phase-record-core.test.mjs` exit 0; 12 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 8 files
+
+## S08 - One script names the next end-of-Phase step and says whether suite results stand
+
+- **Kind:** build
+- **Goal:** `phase-step.mjs <slug> <PNN>` prints the first step of the new order that has not ended, from Git, the Plan, and the local record, and `gate-suites.mjs landing` names each `Phase` that no standing results cover.
+- **Depends on:** S06, S07, S15
+- **Tier:** senior - the order and the cancel rules of R170 live here
+- **Scenarios:**
+  - Base: `calc` P04 in the `standard` lane, every Card `completed`, on `workflow/calc-p04`.
+  - R170-56: Given no commit `docs(calc): complete P04 review` on the branch, when `phase-step.mjs calc P04` runs, then it prints `Step: review`, also with `Next: gate P04` and a version 1 record that holds a full pass.
+  - R170-57: Given that commit and an empty record, then it prints `Step: mutation`; given `mutation.state` is `ended`, then `Step: suite`; given standing suite results without a break, then `Step: trace`; given an open break and no `Late Fix` Card for it, then `Step: late-fix`.
+  - R170-64: Given mutation Card S10 is `in progress` and the record is gone, then it prints `Step: mutation round S10` and not `Step: cards` (failure).
+  - R170-65: Given a full run whose record has no entry in `breaks` and `unnamed` `true`, then it prints `Step: late-fix`, and after the completion commit `landing` prints `Re-verify: calc P04` (failure).
+  - R170-58: Given a `small`-lane Plan whose review commit exists, then it prints `Step: suite`, and with standing results and no break `Step: complete`.
+  - R170-59: Given `build` Card S09, added by `/work-planner` and completed after the review commit `C`, then it prints `Step: review refix <C>`; after a second review commit it prints `Step: mutation --again`; given S09 is a `verify` Card with `Files: none`, then it prints no `Step: mutation --again`.
+  - R170-60: Given a gone record and the commit `test(calc): kill P04 mutation survivors` after the review commit, then it prints `Step: suite` and not `Step: mutation`; given an added code Card completed after that commit and a second review commit, then `Step: mutation --again`.
+  - R170-61: Given a full pass on `H`, when a commit that changes only `.workflow/sessions/x.md` follows, then the results stand; when a commit that changes only `docs/notes.md` follows, or a merge of `main`, then `phase-step.mjs` prints `Step: suite` and `landing` prints `Re-verify: calc P04` (failure).
+  - R140-11: Given a full pass and then `docs(calc): refresh tracked docs` that changes only a matched `Tracked Doc`, or the same change with the subject `docs(calc): update the usage notes`, then the results stand; when that commit also changes `src/total.mjs`, then they do not.
+  - R135-26: Given `calc` P04 with a full pass and `ledger` P02 completed later on the branch, when P02's full pass selects every test file of P04's line, then `landing` prints `Re-verify: none`; when it leaves one out, or P04's line has the deferral marker and another text, then `Re-verify: calc P04`.
+  - R170-62: Given a completed P04 with standing results, when `main` moves and is merged, then `landing` prints `Re-verify: calc P04` and `Merge: <sha>`, and `phase-step.mjs` never prints `Step: mutation` for it.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p49-s08.test.mjs`
+- **Files:** create `core/skills/pull-work/scripts/phase-step.mjs`, `core/skills/pull-work/scripts/phase-step-core.mjs`, `core/skills/pull-work/scripts/late-fix-core.mjs`, `tests/unit/phase-step-core.test.mjs`, `tests/unit/late-fix-core.test.mjs`; edit `core/skills/pull-work/scripts/gate-suites.mjs`, `core/skills/pull-work/scripts/gate-suites-core.mjs`, `core/skills/pull-work/scripts/phase-record.mjs`, `tests/unit/gate-suites-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/gate-suites.mjs:329 - landing(): merges, modified Products, latest completed Phase`; `core/skills/pull-work/scripts/land.mjs:46 - phaseRows()`; `core/skills/pull-work/scripts/tracked-docs.mjs:45 - findTagged()`; `core/skills/pull-work/scripts/review-round.mjs:47 - roundState(): counting from Card titles`
+- **Decisions:**
+  - `Review` completion is recorded by a commit with exactly the subject `docs(<slug>): complete <PNN> review`, which sets `Next: gate <PNN>` (S12). The newest such commit in `main..HEAD` counts. This is how the new order tells its own `Phase`s from those of the old order.
+  - Cards completed since a commit are the `completed` rows of the slice table now that are not `completed` in `plan.md` at that commit. Kinds: a `Late Fix` Card has the field `- **Late Fix:** round <r>`; a round Card's title starts `Review round`; a mutation Card's title starts `Kill <PNN> mutation survivors`; then every other `test-fix` Card is ignored; any other Card is an added Card. The first kind that matches wins, so a `test-fix` Card with the `Late Fix` field is a `Late Fix` Card. `phase-step.mjs` prints exactly one `Step:` line, exits 0, and prints every commit as its full sha.
+  - Order of the decision: an unfinished mutation Card `SNN` -> `Step: mutation round SNN`, also when the record is gone; another unfinished Card -> `Step: cards`; no review commit, or a round Card completed since it -> `Step: review`; a `Late Fix` Card with a path outside `.workflow/` and every `Oracle` completed since it -> `Step: review refix <Pre-fix>`, with the `Pre-fix` of the lowest such Card of the newest `Late Fix` round; an added Card since it -> `Step: review refix <that commit>`; mutation not ended (`standard` lane only) -> `Step: mutation`, or `Step: mutation --again` when an added Card whose `Files` name a path outside `.workflow/` and every `Oracle` completed after `record.mutation.head`; `state` `settle` -> `Step: settle`; a `Late Fix` Card completed since `record.suite.head`, with no cancelling commit other than a `Late Fix` commit to a shared file -> S09's `Late Fix` steps; no standing results -> `Step: suite`; an open break -> `Step: late-fix`; `Step: trace` in the `standard` lane, `Step: complete` in the `small` lane.
+  - With no `record.mutation`, the step counts as ended when a commit `test(<slug>): kill <PNN> mutation survivors` or `docs(<slug>): record <PNN> mutation round` follows the first review commit and no added Card that changes code was completed since that commit; when one was, the step is `Step: mutation --again`.
+  - `late-fix-core.mjs` exports `lateFixCards(phaseText)`, `isLateFixCommit(commit, cards)`, and `standing(commits, { cards, shared, docs })`, which returns `null` or `{ sha, reason }` of the first cancelling commit, `reason` `shared` for a `Late Fix` commit that changes a listed shared file and `other` for the rest; an `other` commit wins over an earlier `shared` one. A `Late Fix` commit has the trailer `Late-Fix: <PNN> <SNN>` naming a marked Card, or the formatting subject for a marked Card (`isFormatSubject`). A merge commit always cancels. A refresh commit is a commit of type `docs` with any subject that changes only docs that `findTagged` matches.
+  - `phase-record.mjs` exports `standingFor(slug, phase)`, which reads `suite.head..HEAD` with `--first-parent`; `phase-step.mjs`, `trace`, and `landing` all use it. A `suite.head` that is not in `HEAD`'s history, or a git failure, means not standing.
+  - Covered: a record of any `Phase` on the branch stands, has no open break, and either its `command` is the same text, or both lines are splittable and unmarked and its `files` hold every file that the other line selects now.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; write a file from `phase-step.mjs`; decide from `Next` alone
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R170-56|R170-57|R170-64|R170-65|R170-58|R170-59|R170-60|R170-61|R140-11|R135-26|R170-62)\]" core/tools/workflow-core/tests/acceptance/p49-s08.test.mjs` and `node --test --test-reporter=tap tests/unit/phase-step-core.test.mjs tests/unit/late-fix-core.test.mjs tests/unit/gate-suites-core.test.mjs` exit 0; 11 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 9 files
+
+## S09 - `Late Fix` rounds are counted, measured, and rerun without a second full suite
+
+- **Kind:** build
+- **Goal:** `late-fix.mjs` opens at most 3 rounds, `mutation-round.mjs late` measures only the round's files, and `gate-suites.mjs rerun` runs only the broken tests and the `Late Fix`es' own tests, or one full suite when a listed shared file changed.
+- **Depends on:** S08, S15
+- **Tier:** senior - three scripts share one round state
+- **Scenarios:**
+  - Base: `calc` P04 with a full run on `H` that left the break `[R1-04]` in `tests/calc/guard.test.mjs`; `Late Fix` S14 (`round 1`, `Files: edit src/total.mjs; edit tests/unit/total.test.mjs`) is committed with the trailer `Late-Fix: P04 S14`.
+  - Q-bounded-late-fixes: Given `Late Fix` Cards of rounds 1 to 3, when `late-fix.mjs open calc P04` runs, then it exits 5 with `Stall: late fixes did not converge after 3 rounds - 1 breaks remain`; with rounds 1 and 2 it exits 0 with `Late Fix round: 3 of 3`, `Pre-fix: <HEAD>`, and one `Break:` line per open break (failure).
+  - R201-09: Given a full run with `unnamed` `true` and no entry in `breaks`, when `open` runs, then it exits 0 with `Late Fix round: 1 of 3` and `Break: the full suite failed and named no failing test` (failure).
+  - R201-10: Given `tests/unit/total.test.mjs` also holds a failing `Known failures` test of a later owner, when `rerun` runs and `[R1-04]` passes, then it exits 0 and no `Break:` line is printed.
+  - R201-02: Given a Card `Late Fix stopped: spec-gap` after round 3, or a merge of `main` after round 3, when `open` runs, then it prints `Late Fix round: 1 of 3`.
+  - R201-03: Given S14 repaired the guard, when `gate-suites.mjs rerun calc P04` runs, then exactly `tests/calc/guard.test.mjs` with `[R1-04]` and `tests/unit/total.test.mjs` ran, it exits 0 with `Late Fix rerun: pass - 2 tests`, and no `tests/ledger/` file ran.
+  - R201-04: Given `[R1-04]` still fails, when `rerun` runs, then it exits 1 with `Late Fix rerun: fail - 1 of 2 tests`, the `Fix commit:` line of S14, and the `Break:` line, and runs nothing by itself; given `[R1-04]` passes and a test of `tests/unit/total.test.mjs` fails, then it exits 1, that test is the only `Break:` line, and `phase-step.mjs` prints `Step: late-fix` (failure).
+  - R206-01: Given `suite.workflow.json` lists `tests/support/harness.mjs` and S14 also changed `tests/support/Harness.mjs` with `core.ignorecase` `true`, when `rerun` runs, then its first line is `Shared file changed: tests/support/harness.mjs - full suite runs again`, every suite file ran once, and `Gate suites: full` is printed.
+  - R206-02: Given `{"shared": ["tests/**"]}`, when `rerun` runs, then its first line is `Shared files: suite.workflow.json is not valid - tests/** is a glob; full suite runs again` and the full suite ran; given no `suite.workflow.json`, then its first line is `Shared files: no list at suite.workflow.json`, no full suite ran, and a later `rerun` of the `Phase` does not print it (failure).
+  - R206-03: `suite.workflow.json` of this repository holds exactly the 11 paths of R206, and each exists.
+  - R203-01: Given P04 also changed `src/tax.mjs` before `H`, when `mutation-round.mjs late calc P04` runs, then the gate script gets `--since` with the parent of S14's first commit, a survivor on a line that S14 changed is recorded, no Card is added, and exit is 0; a second `late` starts no gate script.
+  - R203-02: Given the gate script exits 1 with cause `timeouts 3 of 20 attempted mutants (15.0%) exceed the 10% limit`, when `late` runs, then it exits 0 with `Mutation of Late Fix S14 failed: timeouts 3 of 20 attempted mutants (15.0%) exceed the 10% limit`; a contract breach exits 1 with its `Mutation stopped:` lines (failure).
+  - R201-05: Given S14 is completed, when `phase-step.mjs calc P04` runs, then it prints in turn `Step: review refix <pre-fix>`, after the review commit `Step: late mutation`, after `late` `Step: rerun`, and after a passing `rerun` `Step: trace`; for a round 2 that a lens finding started, `<pre-fix>` is that of round 2; for a round that changed only a path of `calc`'s `Oracle` it prints `Step: rerun` at once; for a round that changed a listed shared file it still prints `Step: late mutation` and then `Step: rerun`, never `Step: suite`.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p49-s09.test.mjs`
+- **Files:** create `core/skills/pull-work/scripts/late-fix.mjs`, `suite.workflow.json`; edit `core/skills/pull-work/scripts/late-fix-core.mjs`, `core/skills/pull-work/scripts/gate-suites.mjs`, `core/skills/pull-work/scripts/gate-suites-core.mjs`, `core/skills/pull-work/scripts/mutation-round.mjs`, `core/skills/pull-work/scripts/phase-step.mjs`, `core/skills/pull-work/scripts/phase-step-core.mjs`, `tests/unit/late-fix-core.test.mjs`, `tests/unit/gate-suites-core.test.mjs`, `tests/unit/phase-step-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/review-round.mjs:75 - lines(): the round window and its Stall`; `core/skills/pull-work/scripts/own-tests-core.mjs:200 - ownTests(): a Card's own tests`; `core/skills/pull-work/scripts/gate-core.mjs:208 - foldPath()`; `core/skills/pull-work/scripts/mutation-contract.mjs:103 - readConfig(): one valid shape or a detail`
+- **Decisions:**
+  - `Pre-fix:` is the full sha of `HEAD`.
+  - `late-fix.mjs open <slug> <PNN>`; exit 3 `Late Fix stopped: no open break` when the record holds no open break; an `unnamed` run counts as one break and prints `Break: the full suite failed and named no failing test`. `--finding` skips that stop, for a round that a lens finding starts.
+  - Count: rounds of `Late Fix` Cards after the last stop Card and not yet in the phase file at the newest first-parent merge of `main`. A stop Card's title starts `Late Fix stopped: ` or is `Late Fix stalled after 3 rounds`, or it is a `Late Fix` Card with a `- **Diagnosis:**` field.
+  - `record.late` = `{ measured, survivors, notMeasured, rerun, noList }`: `measured` the `HEAD` of the last `late` run, `survivors` an array of ids, `notMeasured` an array of Card IDs, `rerun` the `HEAD` of the last `rerun`, `noList` `true` once the no-list line was printed.
+  - `late`: `--since` is the parent of the oldest `Late Fix` commit after `measured`, or after `record.suite.head` without it. Survivors are counted when `splitWaived` leaves them open and they lie on a line changed since that commit. A line that is `none` or skipped, and the `small` lane, record `measured` and print nothing.
+  - `rerun` selects each break by its ID, or its whole file, and, through `ownTests`, the own tests of each `Late Fix` Card completed since `record.suite.head`; one process per command, output in `rerun-<n>.tap`; a passing test leaves `breaks`, and a failing test that is no break yet joins them, unless it is a `Known failure` that the full run also leaves out. `<n>` counts the distinct tests that ran.
+  - The shared list is read from the commit before the round (`git show <pre-fix>:suite.workflow.json`). Changed, renamed, and deleted paths of the round's commits are compared through `foldPath`. `sharedList(text)` in `late-fix-core.mjs` returns `{ shared }` or `{ detail }`: `not one JSON object`, `unknown key "<k>"`, `shared is not an array`, `<path> is a glob`, `<path> is not a repo-relative path`.
+  - An `unnamed` run also takes the full suite in place of the rerun, with no `Shared file` line.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; add a fix Card, claim, or reviewer for a `late` survivor; run a full suite for any other reason
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(Q-bounded-late-fixes|R201-09|R201-10|R201-02|R201-03|R201-04|R206-01|R206-02|R206-03|R203-01|R203-02|R201-05)\]" core/tools/workflow-core/tests/acceptance/p49-s09.test.mjs` and `node --test --test-reporter=tap tests/unit/late-fix-core.test.mjs tests/unit/gate-suites-core.test.mjs tests/unit/phase-step-core.test.mjs` exit 0; 12 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 10 files
+
+## S10 - `phase-lead` settles rejected claims, and the reviewer judges before the rerun
+
+- **Kind:** build
+- **Goal:** `mutation-round.mjs settle` records the result of each rejected claim and ends the step, and the two agent files state what each agent gets and returns.
+- **Depends on:** S06, S08, S14
+- **Tier:** junior - one verb over an existing record, and pinned agent lines
+- **Scenarios:**
+  - Base: `calc` P04 whose `verdict` exited 5 with 4 rejected claims of 10 unproven survivors, 20 targets, and `state` `settle`.
+  - R204-01: Given the results `fixed`, `needs-test`, `dropped`, and `open` for the 4, when `settle calc P04` runs with them, then it exits 0, prints `8 unproven survivors` in the `Mutation:` line and `closed 12 of 20 survivors`, prints `Claim dropped: <id> - <reason>` for the dropped one, and the record holds 1 question with path, line, input, code, and mutant behavior.
+  - R204-06: Given a rejected claim whose `Waiver` key covers 3 of the 10 unproven targets, when it is settled as `dropped`, then `7 unproven survivors` are counted.
+  - R204-02: Given `settle calc P04` with no `--result`, when it runs, then it exits 0, all 4 stay unproven, no question is recorded, and `phase-step.mjs` no longer prints `Step: settle` (failure).
+  - R204-03: Given a `--result` for an id that is no rejected claim, or the word `maybe`, when `settle` runs, then it exits 2 and the record is unchanged; `git status --porcelain` is empty after every `settle` (failure).
+  - R204-04: `phase-lead.agent.md` has a `## Rejected claims` section that names `fixed`, `needs-test`, `dropped`, `open`, and `.workflow/language.md`, and says `never stop`; its Output has the line `Claim: <id> - <fixed|needs-test|dropped|open> - <reason>`.
+  - R129-16: `mutation-reviewer.agent.md` names `before the rerun`, has the Output lines `Confirmed: <id> - <one-line reason>`, `Rejected: <id> - input: <input> - code: <behavior>; mutant: <behavior>`, and `Rejected test: <path>:<line> - <test case> - <why>`, and has no line starting `Verdict:` or `Critique:`.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p49-s10.test.mjs`
+- **Files:** edit `core/skills/pull-work/scripts/mutation-round.mjs`, `core/skills/pull-work/scripts/mutation-round-core.mjs`, `tests/unit/mutation-round-core.test.mjs`, `core/agents/phase-lead.agent.md`, `core/agents/mutation-reviewer.agent.md`, `core/agents/README.md`
+- **Patterns:** `core/skills/pull-work/scripts/mutation-round.mjs:870 - verdict(): option parsing and one-line reasons`; `core/agents/phase-lead.agent.md:47 - ## Senior stop: a second input and outcome set`
+- **Decisions:**
+  - `settle <slug> <PNN> [--result "<id>=<word>[ - <reason>]"]...`. `fixed` and `dropped` settle every target that the claim covers, which is every target with the same `Waiver` key: they leave `unproven`, count as closed, and get no `Waiver`. `needs-test` and `open` leave it unproven. `open` adds the claim to `record.mutation.questions` as `{ id, path, line, input, code, mutant }`, in place of an entry with the same `id`. A rejected claim without a result stays unproven.
+  - `settle` recomputes the score with the new `unproven`, sets `state` to `ended`, and prints the summary lines of S05 and no `Commit:` line. With another `state` it exits 2.
+  - `phase-lead` returns `fixed` with a `Fix card:` line and a `Regression:` line, as in a `Review` round. A repair that needs a changed locked assertion or a hard-to-reverse decision is `open`.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; name a mutation tool; add a stop trigger for a claim
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R204-01|R204-06|R204-02|R204-03|R204-04|R129-16)\]" core/tools/workflow-core/tests/acceptance/p49-s10.test.mjs` and `node --test --test-reporter=tap tests/unit/mutation-round-core.test.mjs` exit 0; 6 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S11 - `Branch Landing` gets its final-check lines from one script
+
+- **Kind:** build
+- **Goal:** `landing-checks.mjs` prints the lines of R207 for the `Working Branch` from the local records and writes nothing.
+- **Depends on:** S09, S10
+- **Tier:** junior - a read-only printer like `landing-lint.mjs`, with every line pinned
+- **Scenarios:**
+  - Base: `calc` P04 `completed` on `workflow/calc-p04` with a saved record.
+  - R207-01: Given an upper limit of 97.8, 48 targets, and 10 unproven survivors, then the only line is `Mutation: score at most 97.8% on changed lines - 90% target not verified; fix round closed 38 of 48 survivors; 10 unproven`.
+  - Q-mutation-score-target: Given an exact score of 84.2, 20 targets, 12 unproven survivors of the round, and 2 more from `Late Fix` S14, then the lines are `Mutation: score 84.2% on changed lines - below the 90% target; fix round closed 8 of 20 survivors; 14 unproven, 2 of them from Late Fixes` and `Late Fixes: 1 (S14)`, and exit is 0.
+  - R207-02: Given a first run with no survivor and a clean full suite, then the only line is `Mutation: score 100.0% on changed lines - meets the 90% target; 0 unproven`; given `mutation: none`, or a `small`-lane Plan with an enabled Gate line, and nothing else to count, then stdout is empty.
+  - R207-03: Given no score and 1 survivor of S14, then the first line is `Mutation: no score on changed lines; 1 unproven, 1 of them from Late Fixes`; given S14 was not measured, then the line ends with `; S14 not measured`.
+  - R207-04: Given 1 test that passed by itself and 1 open question, then the lines `Tests that passed only by themselves: 1`, `Open spec questions: 1`, and `- src/tax.mjs:7 - input: "" - code: throws; mutant: returns 0` stand in the order of R207.
+  - R207-05: Given `calc` P04 and `ledger` P02 completed on the branch, then the `Mutation:` line comes from the record whose step ended last, and the other counts are summed, with `Late Fixes: 2 (calc S14, ledger S08)`.
+  - R207-06: Given a new full run after the record was lost, then the first line is `Mutation: not available - no saved result`; given `record.mutation` is `7` while the suite results stand, then the only line is `Final checks: not available - mutation record is not valid` and exit is 0 (failure).
+  - R207-07: Given two runs in a row, then both print the same lines, no test runs, and `git status --porcelain` is empty; `core/skills/retire-product/SKILL.md` does not name `landing-checks.mjs`.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p49-s11.test.mjs`
+- **Files:** create `core/skills/pull-work/scripts/landing-checks.mjs`, `core/skills/pull-work/scripts/landing-checks-core.mjs`, `tests/unit/landing-checks-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/landing-lint.mjs:80 - landingLines(): one read-only printer with a not-available line`; `core/skills/pull-work/scripts/landing-audit.mjs:66 - auditLines(): completed Phases per modified Product`; `core/skills/pull-work/scripts/landing-audit-core.mjs:127 - formatAudit(): the multi-Product prefix`
+- **Decisions:**
+  - No argument; an argument exits 2 with a usage line. Every other end exits 0. It covers every `Phase` completed on the branch of every modified `Product` (`productState().completed`).
+  - `landing-checks-core.mjs` exports `finalLines({ multi, records })` and `recordFault(record)` (`<part> record is not valid` for `mutation` or `late`, else `null`).
+  - The step that ended last is the record whose `mutation.head` is nearest to `HEAD` in first-parent order. Survivors and unmeasured Cards of `Late Fix`es count only from records whose `Late Fix`es follow that step.
+  - A skipped or `none` step gives no `Mutation:` line. A record with `mutation: null` whose Gate line is enabled gives the `not available` line only for a `standard`-lane Plan; a `small`-lane `Phase` has no mutation step and gives no `Mutation:` line.
+  - `Late Fixes:` counts the `completed` Cards with a `- **Late Fix:**` field from the phase files, in Card order, `test-fix` Cards included.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; write a file; start a test or a gate script
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R207-01|Q-mutation-score-target|R207-02|R207-03|R207-04|R207-05|R207-06|R207-07)\]" core/tools/workflow-core/tests/acceptance/p49-s11.test.mjs` and `node --test --test-reporter=tap tests/unit/landing-checks-core.test.mjs` exit 0; 8 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S12 - The skills and formats state the new order, the one round, and `Late Fix`es
+
+- **Kind:** build
+- **Goal:** `pull-work/SKILL.md` runs each end-of-`Phase` step that `phase-step.mjs` names, handles a suite break as a `Late Fix`, and shows the final-check lines; the format files describe the same flow.
+- **Depends on:** S03, S09, S10, S11
+- **Tier:** senior - one long instruction file with many locked markers
+- **Scenarios:**
+  - R170-63: `## Gate` has one line starting `- Order:` that names `phase-step.mjs <slug> <PNN>`, and `## Route` sends the modes `gate` and `review` to it; the steps in `## Gate` start, in this order, with `1. mutation`, `2. full suite`, `3. traceability`, `4. locked oracle files`.
+  - R122-15: `## Review` holds `docs(<slug>): complete PNN review` with `Next: gate PNN`, says `before the mutation step and the full suite`, and the last paragraph of `## Dispatch` sets `Next: review PNN` when every slice is `completed` and says that `Next` stays as it is once `Review` completed.
+  - R128-35: `## Mutation Fix Rounds` holds the commands `open`, `check`, `fail`, `verdict`, `settle`, and `late` of `mutation-round.mjs`, no `cap`, no `- Exit 6:` line, and one `- Take back:` line naming `--took-back`; `## Escalate Only` has no `waiver cap` line.
+  - R204-05: `## Mutation Fix Rounds` has one `- Settle:` line that names `phase-lead`, `once`, `settle`, and `Review`.
+  - R201-06: `## Late Fix` holds lines starting `- Applies:`, `- Round:`, `- Review:`, `- Mutation:`, `- Rerun:`, `- Stop:`, and `- Limit:`, which together name `late-fix.mjs open`, `--finding` (on the `- Review:` line), `Late-Fix: <PNN> <SNN>`, `- **Late Fix:** round <r>`, `mutation-round.mjs late`, `gate-suites.mjs rerun`, `sibling-test-setup`, `Late Fix stopped: <reason>`, and `Next: blocked SNN`.
+  - R201-07: no line of `pull-work/SKILL.md` holds `gate-suites.mjs deferred`, `Deferred suites`, `--full`, or `fix-commits.mjs`; `## Triage` sends a failing test to `## Late Fix` and keeps its rows for a missing test and a changed oracle file.
+  - R146-08: no line of `pull-work/SKILL.md` holds `Reviews every code `Phase` after the gate passes`, `Pass sets `Next: review PNN``, `Runs only when Gate step 4 exits 2`, `Mutation fixes:`, or `leaves out the sibling suites`; the `- Exit 5:` line of `## Mutation Fix Rounds` names `Settle` and no `block SNN`.
+  - R201-11: the `- Round:` line names `main` with `small`, and `suite.workflow.json`; the `- Settle:` line names `Review round`; the `- Exit 4:` line names `--rejected` and `--took-back` and no `approve|reject`; the `- Exit 0:` line names `Commit:`; `## Brief` names `Passed by itself:` and `Late Fix rerun:`.
+  - R135-27: in `## Branch Landing`, step 1 and the `- Exit 3 (`refresh-gate-failed`` line each name `## Late Fix` and the `standard` lane, and no `--full`.
+  - R207-08: `## Branch Landing` runs `landing-checks.mjs` in a step 2d, and its `Then print` line names the Landing Audit, `Tracked Docs:`, step 2c, step 2d, and the question in this order.
+  - R201-08: `PHASE-FORMAT.md` has a `- **Late Fix**` field in the Card Schema and no `at most 3 fix rounds`; `PLAN-FORMAT.md` says that `review PNN` means every slice is `completed` and `gate PNN` means that `Review` completed.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p49-s12.test.mjs`
+- **Files:** edit `core/skills/pull-work/SKILL.md`, `core/skills/work-planner/SKILL.md`, `core/skills/work-planner/references/PHASE-FORMAT.md`, `core/skills/work-planner/references/PLAN-FORMAT.md`
+- **Patterns:** `core/skills/pull-work/SKILL.md:131 - ## Mutation Fix Rounds: one bullet per exit code`; `core/skills/pull-work/SKILL.md:77 - ## Escalation: labeled bullets for each path`
+- **Decisions:**
+  - Every line that states the old order is rewritten, also when no locked test names it: in `## Gate` the lane sentence (the `small` lane runs only step 2), the `Pass sets` line (a pass leads to the completion commit, a break to `## Late Fix`, a missing test or changed oracle file to `Next: triage PNN`), and the `- Full suite once:` line (one run per `Phase`, no reduced pass); in `## Mutation Fix Rounds` the opening sentence (it runs at `Step: mutation`, and `open` makes the first gate run), the `- Exit 0:` line (commit with the printed `Commit:` subject), the `- Rerun exit 1:` line (the script reverts the round's tests and ends the step; no next round), the `- Exit 4:` line (dispatch the reviewer before the rerun, take back each rejected test, run `verdict` with `--confirmed`, `--rejected`, and `--took-back` as S06 pins them, and pass no `approve`, `reject`, or `--critique`), and the `- Exit 5:` line (rejected claims wait: commit the round with the printed subject, then `- Settle:`); in `## Review` the opening sentence, the end of the `- Then dispatch:` line, the `- Audit commit:` line (a clean round and `review-scope.mjs` exit 4 put their trailers on the `complete PNN review` commit; no deferred run), the removed `- Deferred suites:` line, and the paragraph `After a round's Cards pass` (the re-review follows the round directly, with no suite and no mutation run between); in `## Brief` the `Gate suites:` and `Mutation fixes:` lines (`Mutation fix round:`), with every printed `Passed by itself:` and `Late Fix rerun:` line copied into the Brief. Every other line keeps its text. `mutation-reviewer` stays on exactly one line, which starts `- Exit 4:`.
+  - `Review` completion, clean or on `review-scope.mjs` exit 4, is one commit `docs(<slug>): complete <PNN> review` that carries the round's `Audit-` trailers. `Step: review refix <sha>` runs `review-scope.mjs refix <slug> <sha>`. The Phase's completion commit follows `Traceability` and the lock check.
+  - `- Applies:` states R201's condition and its three Card forms. `- Round:` runs `late-fix.mjs open`, writes one Card per shared cause titled `## SNN - Late Fix round <r>: <cause>` (`## SNN - Repair fixtures for <SMM>` for `Scope: fixture`), each with `- **Late Fix:** round <r>`, `- **Pre-fix:** <sha>`, and `Restores` naming each broken test, commits `docs(<slug>): plan PNN late fix round <r>`, and dispatches as in `## Dispatch`; each commit of the Card except the formatting commit ends with the trailer.
+  - `- Settle:` dispatches `phase-lead` once with all rejected claims, runs `settle`, and turns each `Fix card:` line into a Card `Review round <r>: <defect>` opened with `review-round.mjs open`, so that it counts toward the 5 `Review` rounds and starts no second mutation run.
+  - `- Round:` also says that every `Late Fix` Card is a `main` Card in the `small` lane, and that no `Late Fix` names `suite.workflow.json` in `Files`.
+  - `1. mutation` continues an interrupted round at `Step: mutation round SNN` with `- Exit 3:`, never through `## Dispatch`.
+  - `- Review:` routes the three lenses' findings on a `Late Fix` round through `phase-lead` as `## Review` does, but each `Fix card:` line becomes a Card of the next `Late Fix` round, opened with `late-fix.mjs open <slug> <PNN> --finding` before the mutation run and the rerun; `review-round.mjs open` is never run for it.
+  - `- Stop:` adds one `blocked` Card `## SNN - Late Fix stopped: <reason>`, or `## SNN - Late Fix stalled after 3 rounds`, whose `Diagnosis` names every open break, dispatches no `Late Fix` of the round, commits `docs(<slug>): block SNN`, and ends with the `/work-planner` Continue line. The reasons are `spec-gap`, `weakened-assertion`, `adr-candidate`, `sibling-test-setup`, and `SNN exhausted its retries`.
+  - `## Commits` rows: `mutation survivors killed` keeps its message; `mutation round without a kept test` gets `docs(<slug>): record PNN mutation round`; `Review completed` gets `docs(<slug>): complete PNN review`; the row for blocked mutation fixes is removed.
+  - Branch Landing step 1: a `Merge:` line is reviewed first with `review-scope.mjs merge`, then each `Re-verify:` `Phase` runs `gate-suites.mjs run` and, in the `standard` lane only, `trace` and the lock check, with no mutation step in any lane. Doc-refresh exit 3 runs the same for every modified `Product`. In both places a break sets that `Phase` back to `gating` with `Next: gate PNN` and goes to `## Late Fix`; only a missing test or a changed oracle file goes to `Next: triage PNN`.
+  - Kept texts that locked tests read: the sentence that `/pull-work` never parks a `code-review` finding in `## Carry-forward`, the `plan-check.mjs` line in `## Review`, and the Brief line that starts `At every Gate stop`. `2. full suite` and `3. traceability` name `Known failures`.
+  - Further pins: `1. mutation` names `## Mutation Fix Rounds` and keeps `Changed during the mutation run:` in backticks, as `- Exit 1:` and `Clean handoff:` do; `- Rerun exit 1:` says `revert` and names no `Dispatch: SNN` and no `Guardrails`; the `docs(<slug>): record PNN mutation round` row names `.workflow/mutation-waivers.json`; the doc-refresh exit 3 line spells `gate-suites.mjs run <slug> <PNN>`; PHASE-FORMAT's `## Mutation Fix Card` has no `Guardrails` bullet and no `Mutation stopped:` in its `Critique` bullet.
+  - `work-planner/SKILL.md` changes only where it names the old order or the waiver cap.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; name a mutation, lint, or format tool; repeat a rule that a script enforces
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R170-63|R122-15|R128-35|R204-05|R201-06|R201-07|R146-08|R201-11|R135-27|R207-08|R201-08)\]" core/tools/workflow-core/tests/acceptance/p49-s12.test.mjs` exits 0; 11 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S13 - The `Landing Audit` counts `Late Fix`es like other fix Cards
+
+- **Kind:** build
+- **Goal:** `landing-audit.mjs` lists completed `Late Fix` Cards in its `Fixes` part, and a `Late Fix` Card gets R150's own tests.
+- **Depends on:** S08, S16
+- **Tier:** junior - one more title form in an existing parser
+- **Scenarios:**
+  - R149-19: Given `calc` P04 with `Review` fix Card S07 and S14 titled `Late Fix round 1: guard dropped` with 2 `Files`, when `landing-audit.mjs` runs, then `Fixes:` counts 2 fix Cards `(S07, S14)` and holds `- S14: guard dropped (2 files)`.
+  - R149-20: Given S15 `Repair fixtures for S02` with `- **Late Fix:** round 1` and `- **Verdict:** approve`, when it runs, then the `Oracle:` line counts 1 autonomous edit.
+  - R149-21: Given a commit `docs(calc): complete P04 review` with the trailer `Audit-Review: P04 refix contract=1 trust=0 sibling=0 fix=1 dropped=0`, when it runs, then the `Review:` line counts 1 finding and 1 re-review round.
+  - R150-51: Given S14 with `Restores: R1-04` and `Files: edit src/guard.mjs; edit tests/unit/guard.test.mjs`, when `done-when.mjs own calc P04 S14` runs, then it prints one line that selects `R1-04` and one that runs `tests/unit/guard.test.mjs`.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p49-s13.test.mjs`
+- **Files:** edit `core/skills/pull-work/scripts/landing-audit-core.mjs`, `tests/unit/landing-audit.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/landing-audit-core.mjs:3 - FIX_TITLE and ORACLE_KINDS: Card titles the audit reads`
+- **Decisions:**
+  - `FIX_TITLE` also matches `Late Fix round <r>: <cause>`; the first capture stays the text after the colon. A stop Card is no fix Card.
+  - R150-51, R149-20, and R149-21 may already pass; at least R149-19 fails before the change.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; change a line of the audit for a branch with no `Late Fix`
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R149-19|R149-20|R149-21|R150-51)\]" core/tools/workflow-core/tests/acceptance/p49-s13.test.mjs` and `node --test --test-reporter=tap tests/unit/landing-audit.test.mjs` exit 0; 4 target tests run
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 2 files
+
+## S14 - Locked agent text tests expect the reviewer's new Output lines
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** the locked tests of `mutation-reviewer.agent.md` assert the Output lines of S10.
+- **Depends on:** none
+- **Tier:** junior - one file with pinned lines
+- **Restores:** R129-08
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p10-s05.test.mjs`
+- **Files:** none
+- **Decisions:** the Output lines are those of scenario R129-16; the read-only and frontmatter assertions stay as they are
+- **Do not:** change an assertion about tools, model, or the OS temp folder
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R129-08)\]" core/tools/workflow-core/tests/acceptance/p10-s05.test.mjs` exits 0; 1 target tests run
+- **Stop and report if:** a test needs a behavior that no Card pins; a file outside Acceptance tests must change
+- **Lint checked:** 1 files
+
+## S15 - Clean up lint errors in core/skills/pull-work/scripts/gate-suites-core.mjs
+
+- **Kind:** fix
+- **Goal:** `core/skills/pull-work/scripts/gate-suites-core.mjs` passes the lint rules below with the same behavior.
+- **Depends on:** none
+- **Tier:** junior - named errors in one file, no behavior change
+- **Restores:** cleanup - old lint errors in core/skills/pull-work/scripts/gate-suites-core.mjs
+- **Files:** edit `core/skills/pull-work/scripts/gate-suites-core.mjs`
+- **Suites:** `tests/unit/gate-suites-core.test.mjs`
+- **Old lint fixes:**
+  - core/skills/pull-work/scripts/gate-suites-core.mjs:85 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 17 to the 15 allowed.
+  - core/skills/pull-work/scripts/gate-suites-core.mjs:163 sonarjs/no-nested-conditional - Extract this nested ternary operation into an independent statement.
+  - core/skills/pull-work/scripts/gate-suites-core.mjs:320 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 22 to the 15 allowed.
+  - core/skills/pull-work/scripts/gate-suites-core.mjs:327 max-depth - Blocks are nested too deeply (5). Maximum allowed is 4.
+- **Patterns:** none
+- **Decisions:** exported names, their parameters, and every returned text stay as they are; a function is split only inside this file
+- **Do not:** edit `core/tools/workflow-core/tests/**`; add a `Lint Exception`; change an exported function's result
+- **Done when:** `node --test --test-reporter=tap tests/unit/gate-suites-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S16 - Clean up lint errors in core/skills/pull-work/scripts/landing-audit-core.mjs
+
+- **Kind:** fix
+- **Goal:** `core/skills/pull-work/scripts/landing-audit-core.mjs` passes the lint rules below with the same behavior.
+- **Depends on:** none
+- **Tier:** junior - named errors in one file, no behavior change
+- **Restores:** cleanup - old lint errors in core/skills/pull-work/scripts/landing-audit-core.mjs
+- **Files:** edit `core/skills/pull-work/scripts/landing-audit-core.mjs`
+- **Suites:** `tests/unit/landing-audit.test.mjs`, `tests/cli/landing-audit-cli.test.mjs`, `core/tools/workflow-core/tests/acceptance/p27-s01.test.mjs`
+- **Old lint fixes:**
+  - core/skills/pull-work/scripts/landing-audit-core.mjs:76 no-unused-vars - 'multi' is defined but never used. Allowed unused args must match /^_/u.
+- **Patterns:** none
+- **Decisions:** exported names, their parameters, and every returned text stay as they are; a function is split only inside this file
+- **Do not:** edit `core/tools/workflow-core/tests/**`; add a `Lint Exception`; change an exported function's result
+- **Done when:** `node --test --test-reporter=tap tests/unit/landing-audit.test.mjs tests/cli/landing-audit-cli.test.mjs core/tools/workflow-core/tests/acceptance/p27-s01.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S17 - Clean up lint errors in core/skills/pull-work/scripts/mutation-result-core.mjs
+
+- **Kind:** fix
+- **Goal:** `core/skills/pull-work/scripts/mutation-result-core.mjs` passes the lint rules below with the same behavior.
+- **Depends on:** none
+- **Tier:** junior - named errors in one file, no behavior change
+- **Restores:** cleanup - old lint errors in core/skills/pull-work/scripts/mutation-result-core.mjs
+- **Files:** edit `core/skills/pull-work/scripts/mutation-result-core.mjs`
+- **Suites:** `tests/unit/mutation-result-core.test.mjs`
+- **Old lint fixes:**
+  - core/skills/pull-work/scripts/mutation-result-core.mjs:26 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 16 to the 15 allowed.
+  - core/skills/pull-work/scripts/mutation-result-core.mjs:101 sonarjs/no-nested-conditional - Extract this nested ternary operation into an independent statement.
+- **Patterns:** none
+- **Decisions:** exported names, their parameters, and every returned text stay as they are; a function is split only inside this file
+- **Do not:** edit `core/tools/workflow-core/tests/**`; add a `Lint Exception`; change an exported function's result
+- **Done when:** `node --test --test-reporter=tap tests/unit/mutation-result-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S18 - Kill P49 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `94ed2695e536a454fe104b316326191fa95cab19`
+- **Targets:**
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:11:ConditionalExpression#5` - `core/skills/pull-work/scripts/landing-checks-core.mjs:11` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:11:ConditionalExpression#8` - `core/skills/pull-work/scripts/landing-checks-core.mjs:11` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:11:LogicalOperator#3` - `core/skills/pull-work/scripts/landing-checks-core.mjs:11` LogicalOperator -> `isObject(mutation) || typeof mutation.head === 'string'`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:14:ConditionalExpression#5` - `core/skills/pull-work/scripts/landing-checks-core.mjs:14` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:23:LogicalOperator` - `core/skills/pull-work/scripts/landing-checks-core.mjs:23` LogicalOperator -> `isObject(record.state.mutation) || record.headAt >= 0`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:23:ConditionalExpression#3` - `core/skills/pull-work/scripts/landing-checks-core.mjs:23` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:24:EqualityOperator#2` - `core/skills/pull-work/scripts/landing-checks-core.mjs:24` EqualityOperator -> `record.headAt <= best.headAt`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:24:ConditionalExpression#4` - `core/skills/pull-work/scripts/landing-checks-core.mjs:24` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:31:ConditionalExpression` - `core/skills/pull-work/scripts/landing-checks-core.mjs:31` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:30:ArrowFunction` - `core/skills/pull-work/scripts/landing-checks-core.mjs:30` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:31:LogicalOperator#2` - `core/skills/pull-work/scripts/landing-checks-core.mjs:31` LogicalOperator -> `last === null && record.measuredAt >= 0 && record.measuredAt < last.headAt`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:31:ConditionalExpression#3` - `core/skills/pull-work/scripts/landing-checks-core.mjs:31` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:31:ConditionalExpression#6` - `core/skills/pull-work/scripts/landing-checks-core.mjs:31` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:31:ConditionalExpression#5` - `core/skills/pull-work/scripts/landing-checks-core.mjs:31` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:31:EqualityOperator#2` - `core/skills/pull-work/scripts/landing-checks-core.mjs:31` EqualityOperator -> `record.measuredAt < 0`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:31:EqualityOperator#3` - `core/skills/pull-work/scripts/landing-checks-core.mjs:31` EqualityOperator -> `record.measuredAt > 0`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:31:EqualityOperator#4` - `core/skills/pull-work/scripts/landing-checks-core.mjs:31` EqualityOperator -> `record.measuredAt <= last.headAt`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:38:MethodExpression` - `core/skills/pull-work/scripts/landing-checks-core.mjs:38` MethodExpression -> `records.every(record => record.state.mutation == null && record.enabled && record.lane === 'standard')`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:39:ConditionalExpression` - `core/skills/pull-work/scripts/landing-checks-core.mjs:39` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:46:ArrowFunction` - `core/skills/pull-work/scripts/landing-checks-core.mjs:46` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:45:ArrowFunction` - `core/skills/pull-work/scripts/landing-checks-core.mjs:45` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:52:ConditionalExpression#5` - `core/skills/pull-work/scripts/landing-checks-core.mjs:52` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:52:ConditionalExpression#6` - `core/skills/pull-work/scripts/landing-checks-core.mjs:52` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:53:ConditionalExpression` - `core/skills/pull-work/scripts/landing-checks-core.mjs:53` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:55:ConditionalExpression#2` - `core/skills/pull-work/scripts/landing-checks-core.mjs:55` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:59:ConditionalExpression` - `core/skills/pull-work/scripts/landing-checks-core.mjs:59` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:58:ArithmeticOperator` - `core/skills/pull-work/scripts/landing-checks-core.mjs:58` ArithmeticOperator -> `count(step.unproven) - fromLate`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:61:StringLiteral#2` - `core/skills/pull-work/scripts/landing-checks-core.mjs:61` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:60:ConditionalExpression` - `core/skills/pull-work/scripts/landing-checks-core.mjs:60` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:70:ConditionalExpression#2` - `core/skills/pull-work/scripts/landing-checks-core.mjs:70` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:74:ArithmeticOperator` - `core/skills/pull-work/scripts/landing-checks-core.mjs:74` ArithmeticOperator -> `sum - count(record.state.suite?.alone)`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:74:ArrowFunction` - `core/skills/pull-work/scripts/landing-checks-core.mjs:74` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:83:ConditionalExpression` - `core/skills/pull-work/scripts/landing-checks-core.mjs:83` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:7:Regex` - `core/skills/pull-work/scripts/late-fix-core.mjs:7` Regex -> `/## (S\d{2,}) - (.*)$/`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:7:Regex#5` - `core/skills/pull-work/scripts/late-fix-core.mjs:7` Regex -> `/^## (S\d{2,}) - (.*)/`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:8:Regex` - `core/skills/pull-work/scripts/late-fix-core.mjs:8` Regex -> `/# (P\d{2,}) - /`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:9:Regex` - `core/skills/pull-work/scripts/late-fix-core.mjs:9` Regex -> `/- \*\*Late Fix:\*\*\s*round (\d+)\b/`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:9:Regex#5` - `core/skills/pull-work/scripts/late-fix-core.mjs:9` Regex -> `/^- \*\*Late Fix:\*\*\sround (\d+)\b/`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:9:Regex#4` - `core/skills/pull-work/scripts/late-fix-core.mjs:9` Regex -> `/^- \*\*Late Fix:\*\*\s*round (\d)\b/`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:10:Regex` - `core/skills/pull-work/scripts/late-fix-core.mjs:10` Regex -> `` /- \*\*Pre-fix:\*\*\s*`?([^\s`]+)`?\s*$/ ``
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:10:Regex#9` - `core/skills/pull-work/scripts/late-fix-core.mjs:10` Regex -> `` /^- \*\*Pre-fix:\*\*\s*`?([^\s`]+)`?\s*/ ``
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:10:Regex#3` - `core/skills/pull-work/scripts/late-fix-core.mjs:10` Regex -> `` /^- \*\*Pre-fix:\*\*\s*`([^\s`]+)`?\s*$/ ``
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:10:Regex#11` - `core/skills/pull-work/scripts/late-fix-core.mjs:10` Regex -> `` /^- \*\*Pre-fix:\*\*\s`?([^\s`]+)`?\s*$/ ``
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:10:Regex#10` - `core/skills/pull-work/scripts/late-fix-core.mjs:10` Regex -> `` /^- \*\*Pre-fix:\*\*\s*`?([^\s`]+)`\s*$/ ``
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:10:Regex#7` - `core/skills/pull-work/scripts/late-fix-core.mjs:10` Regex -> `` /^- \*\*Pre-fix:\*\*\s*`?([^\s`]+)`?\S*$/ ``
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:11:Regex` - `core/skills/pull-work/scripts/late-fix-core.mjs:11` Regex -> `/^docs(\([)]*\))?!?: /`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:11:Regex#4` - `core/skills/pull-work/scripts/late-fix-core.mjs:11` Regex -> `/^docs(\([^)]\))?!?: /`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:11:Regex#5` - `core/skills/pull-work/scripts/late-fix-core.mjs:11` Regex -> `/docs(\([^)]*\))?!?: /`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:25:StringLiteral` - `core/skills/pull-work/scripts/late-fix-core.mjs:25` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:53:Regex` - `core/skills/pull-work/scripts/late-fix-core.mjs:53` Regex -> `/\r/`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:66:StringLiteral` - `core/skills/pull-work/scripts/late-fix-core.mjs:66` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:74:ConditionalExpression` - `core/skills/pull-work/scripts/late-fix-core.mjs:74` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:76:Regex` - `core/skills/pull-work/scripts/late-fix-core.mjs:76` Regex -> `/[A-Za-z]:/`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:83:ConditionalExpression` - `core/skills/pull-work/scripts/late-fix-core.mjs:83` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:94:BlockStatement` - `core/skills/pull-work/scripts/late-fix-core.mjs:94` BlockStatement -> `{}`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:97:ConditionalExpression#2` - `core/skills/pull-work/scripts/late-fix-core.mjs:97` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:97:ConditionalExpression#5` - `core/skills/pull-work/scripts/late-fix-core.mjs:97` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:97:LogicalOperator` - `core/skills/pull-work/scripts/late-fix-core.mjs:97` LogicalOperator -> `data === null && typeof data !== 'object'`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:97:ConditionalExpression` - `core/skills/pull-work/scripts/late-fix-core.mjs:97` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:123:MethodExpression` - `core/skills/pull-work/scripts/late-fix-core.mjs:123` MethodExpression -> `` cards.every(card => (commit.trailers ?? []).includes(`${card.phase} ${card.id}`) || isFormatSubject(commit.subject) && commit.subject.endsWith(` ${card.id}`) && (card.slug === undefined || commit.subject.startsWith(`style(${card.slug}): `))) ``
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:128:MethodExpression` - `core/skills/pull-work/scripts/late-fix-core.mjs:128` MethodExpression -> `` commit.subject.endsWith(`style(${card.slug}): `) ``
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:135:MethodExpression` - `core/skills/pull-work/scripts/late-fix-core.mjs:135` MethodExpression -> `commit.paths.some(path => path.startsWith('.workflow/'))`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:138:MethodExpression` - `core/skills/pull-work/scripts/late-fix-core.mjs:138` MethodExpression -> `commit.paths.every(path => listed.includes(foldPath(path, ignoreCase)))`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:61:Regex#2` - `core/skills/pull-work/scripts/mutation-round-core.mjs:61` Regex -> `/\s/g`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:79:OptionalChaining` - `core/skills/pull-work/scripts/mutation-round-core.mjs:79` OptionalChaining -> `claim.text`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:79:Regex#4` - `core/skills/pull-work/scripts/mutation-round-core.mjs:79` Regex -> `/\s\|\s+/`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:79:Regex#3` - `core/skills/pull-work/scripts/mutation-round-core.mjs:79` Regex -> `/\s+\|\s/`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:80:StringLiteral` - `core/skills/pull-work/scripts/mutation-round-core.mjs:80` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:88:Regex` - `core/skills/pull-work/scripts/mutation-round-core.mjs:88` Regex -> `/.+? - ./`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:109:MethodExpression` - `core/skills/pull-work/scripts/mutation-round-core.mjs:109` MethodExpression -> `"options.rejected.every(({\n  id\n}) => confirmed.has(id))"` (JSON string)
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:129:ConditionalExpression#4` - `core/skills/pull-work/scripts/mutation-round-core.mjs:129` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:156:OptionalChaining` - `core/skills/pull-work/scripts/mutation-round-core.mjs:156` OptionalChaining -> `stoppedLines(stdout)[0].slice`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:4:Regex` - `core/skills/pull-work/scripts/phase-step-core.mjs:4` Regex -> `/\|\s*(S\d+)\s*\|.*\|\s*([^|]*?)\s*\|\s*$/`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:4:Regex#13` - `core/skills/pull-work/scripts/phase-step-core.mjs:4` Regex -> `/^\|\s*(S\d+)\s*\|.*\|\s*([^|]*?)\s*\|\s*/`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:4:Regex#17` - `core/skills/pull-work/scripts/phase-step-core.mjs:4` Regex -> `/^\|\s*(S\d+)\s\|.*\|\s*([^|]*?)\s*\|\s*$/`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:4:Regex#3` - `core/skills/pull-work/scripts/phase-step-core.mjs:4` Regex -> `/^\|\s(S\d+)\s*\|.*\|\s*([^|]*?)\s*\|\s*$/`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:4:Regex#8` - `core/skills/pull-work/scripts/phase-step-core.mjs:4` Regex -> `/^\|\s*(S\d+)\s*\|.*\|\s([^|]*?)\s*\|\s*$/`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:4:Regex#14` - `core/skills/pull-work/scripts/phase-step-core.mjs:4` Regex -> `/^\|\s*(S\d+)\s*\|.*\|\s*([^|]*?)\s\|\s*$/`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:4:Regex#11` - `core/skills/pull-work/scripts/phase-step-core.mjs:4` Regex -> `/^\|\s*(S\d+)\s*\|.*\|\s*([^|]*?)\s*\|\S*$/`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:9:BooleanLiteral` - `core/skills/pull-work/scripts/phase-step-core.mjs:9` BooleanLiteral -> `true`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:11:MethodExpression#2` - `core/skills/pull-work/scripts/phase-step-core.mjs:11` MethodExpression -> `line`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:20:ConditionalExpression#2` - `core/skills/pull-work/scripts/phase-step-core.mjs:20` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:34:MethodExpression` - `core/skills/pull-work/scripts/phase-step-core.mjs:34` MethodExpression -> `card.files.map(path => path.replace(/^\.\//, '')).every(path => !path.startsWith('.workflow/') && !matchesEntry(path, oracles, ignoreCase))`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:29:StringLiteral#2` - `core/skills/pull-work/scripts/phase-step-core.mjs:29` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:35:Regex` - `core/skills/pull-work/scripts/phase-step-core.mjs:35` Regex -> `/\.\//`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:35:StringLiteral` - `core/skills/pull-work/scripts/phase-step-core.mjs:35` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:40:MethodExpression` - `core/skills/pull-work/scripts/phase-step-core.mjs:40` MethodExpression -> `cards`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:40:ConditionalExpression#2` - `core/skills/pull-work/scripts/phase-step-core.mjs:40` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:40:LogicalOperator` - `core/skills/pull-work/scripts/phase-step-core.mjs:40` LogicalOperator -> `rows.has(card.id) || rows.get(card.id) !== 'completed'`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:40:ConditionalExpression#3` - `core/skills/pull-work/scripts/phase-step-core.mjs:40` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:40:StringLiteral` - `core/skills/pull-work/scripts/phase-step-core.mjs:40` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:43:MethodExpression` - `core/skills/pull-work/scripts/phase-step-core.mjs:43` MethodExpression -> `[...rows.values()].every(status => status !== 'completed')`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:49:ConditionalExpression` - `core/skills/pull-work/scripts/phase-step-core.mjs:49` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:49:EqualityOperator#2` - `core/skills/pull-work/scripts/phase-step-core.mjs:49` EqualityOperator -> `index >= 0`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:49:UnaryOperator` - `core/skills/pull-work/scripts/phase-step-core.mjs:49` UnaryOperator -> `+1`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:66:ConditionalExpression` - `core/skills/pull-work/scripts/phase-step-core.mjs:66` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:87:MethodExpression` - `core/skills/pull-work/scripts/phase-step-core.mjs:87` MethodExpression -> `completedSince(head)`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:87:ConditionalExpression#2` - `core/skills/pull-work/scripts/phase-step-core.mjs:87` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:88:ConditionalExpression` - `core/skills/pull-work/scripts/phase-step-core.mjs:88` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:92:ArrowFunction` - `core/skills/pull-work/scripts/phase-step-core.mjs:92` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:93:ArrowFunction` - `core/skills/pull-work/scripts/phase-step-core.mjs:93` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11` - `core/skills/pull-work/scripts/gate-suites-core.mjs:10` Regex -> `/^(\s*)(not ok|ok)\b(?:[ \t]+\d+(?!\w))?(?:[ \t]+-(?=[ \t]))?[ \t]*(.*)/s`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:12:Regex#6` - `core/skills/pull-work/scripts/gate-suites-core.mjs:12` Regex -> `/^\s*location: '(.*)'\s*/`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:12:Regex` - `core/skills/pull-work/scripts/gate-suites-core.mjs:12` Regex -> `/\s*location: '(.*)'\s*$/`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:12:Regex#4` - `core/skills/pull-work/scripts/gate-suites-core.mjs:12` Regex -> `/^\s*location: '(.*)'\S*$/`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:13:Regex` - `core/skills/pull-work/scripts/gate-suites-core.mjs:13` Regex -> `/\[(R\d+-\d+|Q-[a-z0-9-]+)\]/`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:13:Regex#7` - `core/skills/pull-work/scripts/gate-suites-core.mjs:13` Regex -> `/^\[(R\d-\d+|Q-[a-z0-9-]+)\]/`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:15:StringLiteral#2` - `core/skills/pull-work/scripts/gate-suites-core.mjs:15` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:15:StringLiteral#4` - `core/skills/pull-work/scripts/gate-suites-core.mjs:15` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:15:StringLiteral#5` - `core/skills/pull-work/scripts/gate-suites-core.mjs:15` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:15:StringLiteral#6` - `core/skills/pull-work/scripts/gate-suites-core.mjs:15` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:16:Regex#2` - `core/skills/pull-work/scripts/gate-suites-core.mjs:16` Regex -> `/"[^"]"|'[^']*'/g`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:16:Regex#4` - `core/skills/pull-work/scripts/gate-suites-core.mjs:16` Regex -> `/"[^"]*"|'[^']'/g`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:16:Regex` - `core/skills/pull-work/scripts/gate-suites-core.mjs:16` Regex -> `/"["]*"|'[^']*'/g`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:16:Regex#3` - `core/skills/pull-work/scripts/gate-suites-core.mjs:16` Regex -> `/"[^"]*"|'[']*'/g`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:18:Regex` - `core/skills/pull-work/scripts/gate-suites-core.mjs:18` Regex -> `/["';|()]|(?<![<>])&(?![^<>])/`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:18:Regex#2` - `core/skills/pull-work/scripts/gate-suites-core.mjs:18` Regex -> `/["';|()]|(?<![<>])&(?=[<>])/`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:98:ConditionalExpression#2` - `core/skills/pull-work/scripts/gate-suites-core.mjs:98` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:133:MethodExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:133` MethodExpression -> `span.endsWith("'")`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:133:StringLiteral` - `core/skills/pull-work/scripts/gate-suites-core.mjs:133` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:175:ConditionalExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:175` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:176:EqualityOperator` - `core/skills/pull-work/scripts/gate-suites-core.mjs:176` EqualityOperator -> `a.slug <= b.slug`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:272:ConditionalExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:272` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:273:ConditionalExpression#3` - `core/skills/pull-work/scripts/gate-suites-core.mjs:273` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:273:AssignmentOperator` - `core/skills/pull-work/scripts/gate-suites-core.mjs:273` AssignmentOperator -> `index -= 1`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:273:ConditionalExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:273` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:273:EqualityOperator` - `core/skills/pull-work/scripts/gate-suites-core.mjs:273` EqualityOperator -> `index <= lines.length`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:273:StringLiteral` - `core/skills/pull-work/scripts/gate-suites-core.mjs:273` StringLiteral -> ``` `` ```
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:279:Regex#4` - `core/skills/pull-work/scripts/gate-suites-core.mjs:279` Regex -> `/:\d+:\d+/`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:279:Regex#3` - `core/skills/pull-work/scripts/gate-suites-core.mjs:279` Regex -> `/:\d+:\d$/`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:307:ConditionalExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:307` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:314:StringLiteral` - `core/skills/pull-work/scripts/gate-suites-core.mjs:314` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:324:Regex#2` - `core/skills/pull-work/scripts/gate-suites-core.mjs:324` Regex -> `/\s/`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:324:MethodExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:324` MethodExpression -> `step`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:332:ArrayDeclaration` - `core/skills/pull-work/scripts/gate-suites-core.mjs:332` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:348:MethodExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:348` MethodExpression -> `nested`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:349:LogicalOperator` - `core/skills/pull-work/scripts/gate-suites-core.mjs:349` LogicalOperator -> `id === null || failed.length > 0`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:349:ConditionalExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:349` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:349:ConditionalExpression#5` - `core/skills/pull-work/scripts/gate-suites-core.mjs:349` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:349:EqualityOperator#3` - `core/skills/pull-work/scripts/gate-suites-core.mjs:349` EqualityOperator -> `failed.length >= 0`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:349:MethodExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:349` MethodExpression -> `failed.some(other => !isKnown(other.title))`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:362:MethodExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:362` MethodExpression -> `"found.every(({\n  status,\n  failing\n}) => status !== 0 && failing.length === 0)"` (JSON string)
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:384:StringLiteral` - `core/skills/pull-work/scripts/gate-suites-core.mjs:384` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:386:StringLiteral` - `core/skills/pull-work/scripts/gate-suites-core.mjs:386` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:388:StringLiteral#2` - `core/skills/pull-work/scripts/gate-suites-core.mjs:388` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:399:ArrowFunction` - `core/skills/pull-work/scripts/gate-suites-core.mjs:399` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:399:ConditionalExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:399` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:399:StringLiteral` - `core/skills/pull-work/scripts/gate-suites-core.mjs:399` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:402:ConditionalExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:402` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:403:ConditionalExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:403` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:411:ConditionalExpression#3` - `core/skills/pull-work/scripts/gate-suites-core.mjs:411` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:410:MethodExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:410` MethodExpression -> `nest(readTap(text).results)`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:411:LogicalOperator` - `core/skills/pull-work/scripts/gate-suites-core.mjs:411` LogicalOperator -> `nested.length === 0 || result.passed || result.failed`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:411:ConditionalExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:411` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:411:ConditionalExpression#4` - `core/skills/pull-work/scripts/gate-suites-core.mjs:411` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:419:StringLiteral#2` - `core/skills/pull-work/scripts/gate-suites-core.mjs:419` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:423:ConditionalExpression#2` - `core/skills/pull-work/scripts/gate-suites-core.mjs:423` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:423:ObjectLiteral` - `core/skills/pull-work/scripts/gate-suites-core.mjs:423` ObjectLiteral -> `{}`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:424:ObjectLiteral` - `core/skills/pull-work/scripts/gate-suites-core.mjs:424` ObjectLiteral -> `{}`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:438:BooleanLiteral` - `core/skills/pull-work/scripts/gate-suites-core.mjs:438` BooleanLiteral -> `false`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:438:ConditionalExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:438` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:438:BooleanLiteral#2` - `core/skills/pull-work/scripts/gate-suites-core.mjs:438` BooleanLiteral -> `isKnown(title)`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:441:MethodExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:441` MethodExpression -> `"runs.every(({\n  status,\n  text\n}) => readRuns([{\n  status,\n  text\n}], known).unnamed)"` (JSON string)
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:451:ConditionalExpression#3` - `core/skills/pull-work/scripts/gate-suites-core.mjs:451` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:451:LogicalOperator` - `core/skills/pull-work/scripts/gate-suites-core.mjs:451` LogicalOperator -> `unnamed && breaks.length > 0`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:466:ArrayDeclaration#2` - `core/skills/pull-work/scripts/gate-suites-core.mjs:466` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:497:ConditionalExpression#2` - `core/skills/pull-work/scripts/gate-suites-core.mjs:497` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:497:ConditionalExpression#5` - `core/skills/pull-work/scripts/gate-suites-core.mjs:497` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:497:BooleanLiteral` - `core/skills/pull-work/scripts/gate-suites-core.mjs:497` BooleanLiteral -> `false`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:502:ConditionalExpression#2` - `core/skills/pull-work/scripts/gate-suites-core.mjs:502` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:526:ArrowFunction` - `core/skills/pull-work/scripts/gate-suites-core.mjs:526` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/landing-audit-core.mjs:3:Regex#5` - `core/skills/pull-work/scripts/landing-audit-core.mjs:3` Regex -> `/^(?:Review round \d+ fix|Late Fix round \d): (.+)$/`
+  - `core/skills/pull-work/scripts/landing-audit-core.mjs:88:MethodExpression` - `core/skills/pull-work/scripts/landing-audit-core.mjs:88` MethodExpression -> `phase.records`
+  - `core/skills/pull-work/scripts/landing-audit-core.mjs:89:ConditionalExpression#2` - `core/skills/pull-work/scripts/landing-audit-core.mjs:89` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:27:MethodExpression` - `core/skills/pull-work/scripts/mutation-result-core.mjs:27` MethodExpression -> `Object.entries(killedLines).some(([file, lines]) => files.includes(file) && isLineList(lines))`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#6` - `core/skills/pull-work/scripts/mutation-result-core.mjs:95` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#7` - `core/skills/pull-work/scripts/mutation-result-core.mjs:95` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:126:ArrayDeclaration#2` - `core/skills/pull-work/scripts/mutation-result-core.mjs:126` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:181:ConditionalExpression#4` - `core/skills/pull-work/scripts/mutation-result-core.mjs:181` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:EqualityOperator` - `core/skills/pull-work/scripts/mutation-result-core.mjs:236` EqualityOperator -> `j + 1 <= sorted.length`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-result-core.mjs:236` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ArithmeticOperator` - `core/skills/pull-work/scripts/mutation-result-core.mjs:236` ArithmeticOperator -> `j - 1`
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:6:StringLiteral` - `core/skills/pull-work/scripts/mutation-score-core.mjs:6` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:6:StringLiteral#5` - `core/skills/pull-work/scripts/mutation-score-core.mjs:6` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:6:StringLiteral#7` - `core/skills/pull-work/scripts/mutation-score-core.mjs:6` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:6:StringLiteral#2` - `core/skills/pull-work/scripts/mutation-score-core.mjs:6` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:6:StringLiteral#6` - `core/skills/pull-work/scripts/mutation-score-core.mjs:6` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:10:MethodExpression` - `core/skills/pull-work/scripts/mutation-score-core.mjs:10` MethodExpression -> `text.endsWith('"')`
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:6:StringLiteral#4` - `core/skills/pull-work/scripts/mutation-score-core.mjs:6` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:21:Regex` - `core/skills/pull-work/scripts/mutation-score-core.mjs:21` Regex -> `/@@ /m`
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:23:Regex` - `core/skills/pull-work/scripts/mutation-score-core.mjs:23` Regex -> `/\+\+\+ ([^\r\n]*?)\t?\r?$/m`
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:24:ConditionalExpression#4` - `core/skills/pull-work/scripts/mutation-score-core.mjs:24` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:24:StringLiteral` - `core/skills/pull-work/scripts/mutation-score-core.mjs:24` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:31:Regex` - `core/skills/pull-work/scripts/mutation-score-core.mjs:31` Regex -> `/(?=diff --git )/m`
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:33:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-score-core.mjs:33` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:43:ArrayDeclaration` - `core/skills/pull-work/scripts/mutation-score-core.mjs:43` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:48:ArrayDeclaration` - `core/skills/pull-work/scripts/mutation-score-core.mjs:48` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:48:ArithmeticOperator#2` - `core/skills/pull-work/scripts/mutation-score-core.mjs:48` ArithmeticOperator -> `sum + last + first`
+  - `core/skills/pull-work/scripts/phase-record-core.mjs:21:OptionalChaining` - `core/skills/pull-work/scripts/phase-record-core.mjs:21` OptionalChaining -> `record.version`
+- **No coverage:**
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs` - 13 no-coverage mutants on lines 45, 48-49, 53, 55-56, 59-60, 83
+  - `core/skills/pull-work/scripts/late-fix-core.mjs` - 2 no-coverage mutants on lines 57, 125
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs` - 2 no-coverage mutants on lines 79, 156
+  - `core/skills/pull-work/scripts/phase-step-core.mjs` - 8 no-coverage mutants on lines 21
+- **Critique:** none
+- **Confirmed equivalents:** none
+- **Claims:**
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11` - with the s flag the greedy `(.*)` always runs to the end of the string, so the trailing `$` changes nothing
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:133:MethodExpression` - the only spans longer than one character without a double quote are paired single-quoted spans, which both start and end with a single quote
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:133:StringLiteral` - every string starts with "", but the only spans longer than one character without a double quote already start with a single quote
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:175:ConditionalExpression` - only the order of entries with the same slug can change, and ownerOf and the sibling parts use only the slug, so those entries are interchangeable
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:176:EqualityOperator` - line 175 has already returned for equal slugs, so `<=` and `<` agree
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:273:EqualityOperator` - the one extra pass reads undefined, which the location pattern cannot match, so the result is still null
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:307:ConditionalExpression` - when planned is null, the comparison of null with the result count is already false
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:324:Regex#2` - only element 0 of the split of a trimmed step is read, and it is the same for one or many whitespace characters
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:332:ArrayDeclaration` - the placeholder string has no depth, so it stays at the bottom of the stack and is never popped or read
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:384:StringLiteral` - callers compare the outcome only with failed, passed and silent, so none and an empty string act the same
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:388:StringLiteral#2` - callers compare the outcome only with failed, passed and silent, so none and an empty string act the same
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:526:ArrowFunction` - the default result is only negated, and false and undefined negate the same
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#6` - a line below 1 reads undefined as its source, and waiverBreach then rejects the Waiver, so the result is still null
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#7` - a line past the end reads undefined as its source, and waiverBreach then rejects the Waiver, so the result is still null
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:126:ArrayDeclaration#2` - the placeholder string never satisfies `n <= copies`, so the filter removes it, and as the first element it does not change how the numbers sort
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:EqualityOperator` - at the end of the array sorted[j + 1] is undefined, which never equals a number, so the loop stops at the same index
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ConditionalExpression` - at the end of the array sorted[j + 1] is undefined, which never equals a number, so the second condition alone stops the loop
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ArithmeticOperator` - `j - 1 < sorted.length` holds wherever the loop can be, and the second condition alone stops it
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:43:ArrayDeclaration` - a numeric line compared with the characters of the placeholder string is always false, the same as for an empty array
+  - `core/skills/pull-work/scripts/phase-record-core.mjs:21:OptionalChaining` - the only value that differs is a parsed null, where the thrown error is caught and returns the same empty record
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:66:StringLiteral` - the default text is only read for `## ` lines, and neither value has one
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:94:BlockStatement` - with an empty catch data stays undefined, and the next check returns the same detail
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:29:StringLiteral#2` - kinds are only compared with mutation, round, late and added, so ignored is never matched by name
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:88:ConditionalExpression` - with no fixes every pending list is empty, so lateStep returns null either way
+- **Waiver drafts:**
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"Regex","source":"const RESULT_LINE = /^(\\s*)(not ok|ok)\\b(?:[ \\t]+\\d+(?!\\w))?(?:[ \\t]+-(?=[ \\t]))?[ \\t]*(.*)$/s;","diff":"/^(\\s*)(not ok|ok)\\b(?:[ \\t]+\\d+(?!\\w))?(?:[ \\t]+-(?=[ \\t]))?[ \\t]*(.*)/s","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:133:MethodExpression` - `` {"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"MethodExpression","source":"    let next = span.length > 1 && span.startsWith(\"'\") && !span.includes('\"') ? `\"${span.slice(1, -1)}\"` : span;","diff":"span.endsWith(\"'\")","occurrences":[1]} `` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:133:MethodExpression`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:133:StringLiteral` - `` {"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"StringLiteral","source":"    let next = span.length > 1 && span.startsWith(\"'\") && !span.includes('\"') ? `\"${span.slice(1, -1)}\"` : span;","diff":"\"\"","occurrences":[1]} `` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:133:StringLiteral`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:175:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"ConditionalExpression","source":"  if (a.slug === b.slug) return 0;","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:175:ConditionalExpression`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:176:EqualityOperator` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"EqualityOperator","source":"  return a.slug < b.slug ? -1 : 1;","diff":"a.slug <= b.slug","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:176:EqualityOperator`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:273:EqualityOperator` - `` {"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"EqualityOperator","source":"  for (let index = at + 2; index < lines.length && lines[index] !== `${indent}  ...`; index += 1) {","diff":"index <= lines.length","occurrences":[1]} `` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:273:EqualityOperator`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:307:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"ConditionalExpression","source":"  return { results, complete: planned !== null && planned === results.filter((result) => result.top).length };","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:307:ConditionalExpression`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:324:Regex#2` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"Regex","source":"    if (STATE_STEPS.has(step.trim().split(/\\s+/)[0])) state.push(step);","diff":"/\\s/","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:324:Regex#2`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:332:ArrayDeclaration` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"ArrayDeclaration","source":"  const open = [];","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:332:ArrayDeclaration`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:384:StringLiteral` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"StringLiteral","source":"  if (run === undefined) return 'none';","diff":"\"\"","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:384:StringLiteral`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:388:StringLiteral#2` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"StringLiteral","source":"  return run.whole && run.status === 0 ? 'silent' : 'none';","diff":"\"\"","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:388:StringLiteral#2`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:526:ArrowFunction` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"ArrowFunction","source":"export function traceReport({ ids, files, known, isForeign = () => false }) {","diff":"() => undefined","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:526:ArrowFunction`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#6` - `{"file":"core/skills/pull-work/scripts/mutation-result-core.mjs","mutator":"ConditionalExpression","source":"  if (lines === null || !Number.isInteger(line) || line < 1 || line > lines.length) return null;","diff":"false","occurrences":[1]}` - 2 survivors: `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#6`, `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#7`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:126:ArrayDeclaration#2` - `{"file":"core/skills/pull-work/scripts/mutation-result-core.mjs","mutator":"ArrayDeclaration","source":"    const union = new Set([...(byKey.get(key)?.occurrences ?? []), ...waiver.occurrences]);","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-result-core.mjs:126:ArrayDeclaration#2`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:EqualityOperator` - `{"file":"core/skills/pull-work/scripts/mutation-result-core.mjs","mutator":"EqualityOperator","source":"    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;","diff":"j + 1 <= sorted.length","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-result-core.mjs:236:EqualityOperator`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/mutation-result-core.mjs","mutator":"ConditionalExpression","source":"    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ConditionalExpression`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ArithmeticOperator` - `{"file":"core/skills/pull-work/scripts/mutation-result-core.mjs","mutator":"ArithmeticOperator","source":"    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;","diff":"j - 1","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ArithmeticOperator`
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:43:ArrayDeclaration` - `{"file":"core/skills/pull-work/scripts/mutation-score-core.mjs","mutator":"ArrayDeclaration","source":"  return (changed.get(file) ?? []).some(([first, last]) => line >= first && line <= last);","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-score-core.mjs:43:ArrayDeclaration`
+  - `core/skills/pull-work/scripts/phase-record-core.mjs:21:OptionalChaining` - `{"file":"core/skills/pull-work/scripts/phase-record-core.mjs","mutator":"OptionalChaining","source":"    return record?.version === VERSION ? record : emptyRecord();","diff":"record.version","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/phase-record-core.mjs:21:OptionalChaining`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:66:StringLiteral` - `{"file":"core/skills/pull-work/scripts/late-fix-core.mjs","mutator":"StringLiteral","source":"export function roundsUsed(phaseText, mergedText = '') {","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/late-fix-core.mjs:66:StringLiteral`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:94:BlockStatement` - `{"file":"core/skills/pull-work/scripts/late-fix-core.mjs","mutator":"BlockStatement","source":"  } catch {","diff":"{}","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/late-fix-core.mjs:94:BlockStatement`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:29:StringLiteral#2` - `{"file":"core/skills/pull-work/scripts/phase-step-core.mjs","mutator":"StringLiteral","source":"  return card.kind === 'test-fix' ? 'ignored' : 'added';","diff":"\"\"","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/phase-step-core.mjs:29:StringLiteral#2`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:88:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/phase-step-core.mjs","mutator":"ConditionalExpression","source":"  if (fixes.length === 0) return null;","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/phase-step-core.mjs:88:ConditionalExpression`
+- **Files:** edit `tests/unit/fix-commits-core.test.mjs`; edit `tests/unit/gate-suites-core.test.mjs`; edit `tests/unit/landing-audit.test.mjs`; edit `tests/unit/landing-checks-core.test.mjs`; edit `tests/unit/late-fix-core.test.mjs`; edit `tests/unit/mutation-result-core.test.mjs`; edit `tests/unit/mutation-round-core.test.mjs`; edit `tests/unit/mutation-score-core.test.mjs`; edit `tests/unit/phase-record-core.test.mjs`; edit `tests/unit/phase-step-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/fix-commits-core.test.mjs tests/unit/gate-suites-core.test.mjs tests/unit/landing-audit.test.mjs tests/unit/landing-checks-core.test.mjs tests/unit/late-fix-core.test.mjs tests/unit/mutation-result-core.test.mjs tests/unit/mutation-round-core.test.mjs tests/unit/mutation-score-core.test.mjs tests/unit/phase-record-core.test.mjs tests/unit/phase-step-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Lint checked:** 10 files
+- **Rerun survivors:** `core/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11`, `core/skills/pull-work/scripts/gate-suites-core.mjs:133:StringLiteral`, `core/skills/pull-work/scripts/gate-suites-core.mjs:133:MethodExpression`, `core/skills/pull-work/scripts/gate-suites-core.mjs:175:ConditionalExpression`, `core/skills/pull-work/scripts/gate-suites-core.mjs:176:EqualityOperator`, `core/skills/pull-work/scripts/gate-suites-core.mjs:273:EqualityOperator`, `core/skills/pull-work/scripts/gate-suites-core.mjs:307:ConditionalExpression`, `core/skills/pull-work/scripts/gate-suites-core.mjs:314:StringLiteral`, `core/skills/pull-work/scripts/gate-suites-core.mjs:324:Regex#2`, `core/skills/pull-work/scripts/gate-suites-core.mjs:332:ArrayDeclaration`, `core/skills/pull-work/scripts/gate-suites-core.mjs:384:StringLiteral`, `core/skills/pull-work/scripts/gate-suites-core.mjs:388:StringLiteral#2`, `core/skills/pull-work/scripts/gate-suites-core.mjs:526:ArrowFunction`, `core/skills/pull-work/scripts/landing-checks-core.mjs:24:EqualityOperator#2`, `core/skills/pull-work/scripts/late-fix-core.mjs:66:StringLiteral`, `core/skills/pull-work/scripts/late-fix-core.mjs:94:BlockStatement`, `core/skills/pull-work/scripts/late-fix-core.mjs:125:ArrayDeclaration`, `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#6`, `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#7`, `core/skills/pull-work/scripts/mutation-result-core.mjs:126:ArrayDeclaration#2`, `core/skills/pull-work/scripts/mutation-result-core.mjs:236:EqualityOperator`, `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ConditionalExpression`, `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ArithmeticOperator`, `core/skills/pull-work/scripts/mutation-round-core.mjs:79:ArrayDeclaration`, `core/skills/pull-work/scripts/mutation-score-core.mjs:43:ArrayDeclaration`, `core/skills/pull-work/scripts/phase-record-core.mjs:21:OptionalChaining`, `core/skills/pull-work/scripts/phase-step-core.mjs:29:StringLiteral#2`, `core/skills/pull-work/scripts/phase-step-core.mjs:88:ConditionalExpression`
+- **Rerun summary:** Mutation: stryker-node-esm - 10 files, 2992 killed, 28 survived, 0 no coverage, score 99.1%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 1 failed - survivors remain: core/skills/pull-work/scripts/gate-suites-core.mjs:314:StringLiteral, core/skills/pull-work/scripts/landing-checks-core.mjs:24:EqualityOperator#2, core/skills/pull-work/scripts/late-fix-core.mjs:125:ArrayDeclaration, core/skills/pull-work/scripts/mutation-round-core.mjs:79:ArrayDeclaration
+
+## S19 - Kill P49 mutation survivors, round 2
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 2 of 3
+- **Round base:** `9d58388e776764583da36b83fa191720fd73650d`
+- **Targets:**
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11` - `core/skills/pull-work/scripts/gate-suites-core.mjs:10` Regex -> `/^(\s*)(not ok|ok)\b(?:[ \t]+\d+(?!\w))?(?:[ \t]+-(?=[ \t]))?[ \t]*(.*)/s`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:133:StringLiteral` - `core/skills/pull-work/scripts/gate-suites-core.mjs:133` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:133:MethodExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:133` MethodExpression -> `span.endsWith("'")`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:175:ConditionalExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:175` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:176:EqualityOperator` - `core/skills/pull-work/scripts/gate-suites-core.mjs:176` EqualityOperator -> `a.slug <= b.slug`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:273:EqualityOperator` - `core/skills/pull-work/scripts/gate-suites-core.mjs:273` EqualityOperator -> `index <= lines.length`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:307:ConditionalExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:307` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:314:StringLiteral` - `core/skills/pull-work/scripts/gate-suites-core.mjs:314` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:324:Regex#2` - `core/skills/pull-work/scripts/gate-suites-core.mjs:324` Regex -> `/\s/`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:332:ArrayDeclaration` - `core/skills/pull-work/scripts/gate-suites-core.mjs:332` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:384:StringLiteral` - `core/skills/pull-work/scripts/gate-suites-core.mjs:384` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:388:StringLiteral#2` - `core/skills/pull-work/scripts/gate-suites-core.mjs:388` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:526:ArrowFunction` - `core/skills/pull-work/scripts/gate-suites-core.mjs:526` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:24:EqualityOperator#2` - `core/skills/pull-work/scripts/landing-checks-core.mjs:24` EqualityOperator -> `record.headAt <= best.headAt`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:66:StringLiteral` - `core/skills/pull-work/scripts/late-fix-core.mjs:66` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:94:BlockStatement` - `core/skills/pull-work/scripts/late-fix-core.mjs:94` BlockStatement -> `{}`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:125:ArrayDeclaration` - `core/skills/pull-work/scripts/late-fix-core.mjs:125` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#6` - `core/skills/pull-work/scripts/mutation-result-core.mjs:95` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#7` - `core/skills/pull-work/scripts/mutation-result-core.mjs:95` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:126:ArrayDeclaration#2` - `core/skills/pull-work/scripts/mutation-result-core.mjs:126` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:EqualityOperator` - `core/skills/pull-work/scripts/mutation-result-core.mjs:236` EqualityOperator -> `j + 1 <= sorted.length`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-result-core.mjs:236` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ArithmeticOperator` - `core/skills/pull-work/scripts/mutation-result-core.mjs:236` ArithmeticOperator -> `j - 1`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:79:ArrayDeclaration` - `core/skills/pull-work/scripts/mutation-round-core.mjs:79` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:43:ArrayDeclaration` - `core/skills/pull-work/scripts/mutation-score-core.mjs:43` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/phase-record-core.mjs:21:OptionalChaining` - `core/skills/pull-work/scripts/phase-record-core.mjs:21` OptionalChaining -> `record.version`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:29:StringLiteral#2` - `core/skills/pull-work/scripts/phase-step-core.mjs:29` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:88:ConditionalExpression` - `core/skills/pull-work/scripts/phase-step-core.mjs:88` ConditionalExpression -> `false`
+- **Critique:** none
+- **Confirmed equivalents:** none
+- **Claims:**
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11` - with the s flag the greedy `(.*)` always runs to the end of the string, so the trailing `$` changes nothing
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:133:MethodExpression` - the only spans longer than one character without a double quote are paired single-quoted spans, which both start and end with a single quote
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:133:StringLiteral` - every string starts with "", but the only spans longer than one character without a double quote already start with a single quote
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:175:ConditionalExpression` - only the order of entries with the same slug can change, and ownerOf and the sibling parts use only the slug, so those entries are interchangeable
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:176:EqualityOperator` - line 175 has already returned for equal slugs, so `<=` and `<` agree
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:273:EqualityOperator` - the one extra pass reads undefined, which the location pattern cannot match, so the result is still null
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:307:ConditionalExpression` - when planned is null, the comparison of null with the result count is already false
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:324:Regex#2` - only element 0 of the split of a trimmed step is read, and it is the same for one or many whitespace characters
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:332:ArrayDeclaration` - the placeholder string has no depth, so it stays at the bottom of the stack and is never popped or read
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:384:StringLiteral` - callers compare the outcome only with failed, passed and silent, so none and an empty string act the same
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:388:StringLiteral#2` - callers compare the outcome only with failed, passed and silent, so none and an empty string act the same
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:526:ArrowFunction` - the default result is only negated, and false and undefined negate the same
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#6` - a line below 1 reads undefined as its source, and waiverBreach then rejects the Waiver, so the result is still null
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#7` - a line past the end reads undefined as its source, and waiverBreach then rejects the Waiver, so the result is still null
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:126:ArrayDeclaration#2` - the placeholder string never satisfies `n <= copies`, so the filter removes it, and as the first element it does not change how the numbers sort
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:EqualityOperator` - at the end of the array sorted[j + 1] is undefined, which never equals a number, so the loop stops at the same index
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ConditionalExpression` - at the end of the array sorted[j + 1] is undefined, which never equals a number, so the second condition alone stops the loop
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ArithmeticOperator` - `j - 1 < sorted.length` holds wherever the loop can be, and the second condition alone stops it
+  - `core/skills/pull-work/scripts/phase-record-core.mjs:21:OptionalChaining` - the only value that differs is a parsed null, where the thrown error is caught and returns the same empty record
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:66:StringLiteral` - the default text is only read for `## ` lines, and neither value has one
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:94:BlockStatement` - with an empty catch data stays undefined, and the next check returns the same detail
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:29:StringLiteral#2` - kinds are only compared with mutation, round, late and added, so ignored is never matched by name
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:88:ConditionalExpression` - with no fixes every pending list is empty, so lateStep returns null either way
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:43:ArrayDeclaration` - an integer line compared with the characters of the placeholder string is always false, the same as for an empty array
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:125:ArrayDeclaration` - the fallback is searched only for `<phase> <card id>`, and a Card read from a phase file has a phase of P and digits or null and an id of S and digits, so it never matches the placeholder
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:79:ArrayDeclaration` - the fallback is used only without a claim, and a list of one element fails the `parts.length !== 3` check just as an empty list does
+- **Waiver drafts:**
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"Regex","source":"const RESULT_LINE = /^(\\s*)(not ok|ok)\\b(?:[ \\t]+\\d+(?!\\w))?(?:[ \\t]+-(?=[ \\t]))?[ \\t]*(.*)$/s;","diff":"/^(\\s*)(not ok|ok)\\b(?:[ \\t]+\\d+(?!\\w))?(?:[ \\t]+-(?=[ \\t]))?[ \\t]*(.*)/s","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:133:MethodExpression` - `` {"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"MethodExpression","source":"    let next = span.length > 1 && span.startsWith(\"'\") && !span.includes('\"') ? `\"${span.slice(1, -1)}\"` : span;","diff":"span.endsWith(\"'\")","occurrences":[1]} `` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:133:MethodExpression`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:133:StringLiteral` - `` {"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"StringLiteral","source":"    let next = span.length > 1 && span.startsWith(\"'\") && !span.includes('\"') ? `\"${span.slice(1, -1)}\"` : span;","diff":"\"\"","occurrences":[1]} `` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:133:StringLiteral`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:175:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"ConditionalExpression","source":"  if (a.slug === b.slug) return 0;","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:175:ConditionalExpression`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:176:EqualityOperator` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"EqualityOperator","source":"  return a.slug < b.slug ? -1 : 1;","diff":"a.slug <= b.slug","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:176:EqualityOperator`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:273:EqualityOperator` - `` {"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"EqualityOperator","source":"  for (let index = at + 2; index < lines.length && lines[index] !== `${indent}  ...`; index += 1) {","diff":"index <= lines.length","occurrences":[1]} `` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:273:EqualityOperator`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:307:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"ConditionalExpression","source":"  return { results, complete: planned !== null && planned === results.filter((result) => result.top).length };","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:307:ConditionalExpression`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:324:Regex#2` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"Regex","source":"    if (STATE_STEPS.has(step.trim().split(/\\s+/)[0])) state.push(step);","diff":"/\\s/","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:324:Regex#2`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:332:ArrayDeclaration` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"ArrayDeclaration","source":"  const open = [];","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:332:ArrayDeclaration`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:384:StringLiteral` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"StringLiteral","source":"  if (run === undefined) return 'none';","diff":"\"\"","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:384:StringLiteral`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:388:StringLiteral#2` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"StringLiteral","source":"  return run.whole && run.status === 0 ? 'silent' : 'none';","diff":"\"\"","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:388:StringLiteral#2`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:526:ArrowFunction` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"ArrowFunction","source":"export function traceReport({ ids, files, known, isForeign = () => false }) {","diff":"() => undefined","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:526:ArrowFunction`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#6` - `{"file":"core/skills/pull-work/scripts/mutation-result-core.mjs","mutator":"ConditionalExpression","source":"  if (lines === null || !Number.isInteger(line) || line < 1 || line > lines.length) return null;","diff":"false","occurrences":[1]}` - 2 survivors: `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#7`, `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#6`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:126:ArrayDeclaration#2` - `{"file":"core/skills/pull-work/scripts/mutation-result-core.mjs","mutator":"ArrayDeclaration","source":"    const union = new Set([...(byKey.get(key)?.occurrences ?? []), ...waiver.occurrences]);","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-result-core.mjs:126:ArrayDeclaration#2`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:EqualityOperator` - `{"file":"core/skills/pull-work/scripts/mutation-result-core.mjs","mutator":"EqualityOperator","source":"    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;","diff":"j + 1 <= sorted.length","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-result-core.mjs:236:EqualityOperator`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/mutation-result-core.mjs","mutator":"ConditionalExpression","source":"    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ConditionalExpression`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ArithmeticOperator` - `{"file":"core/skills/pull-work/scripts/mutation-result-core.mjs","mutator":"ArithmeticOperator","source":"    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;","diff":"j - 1","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ArithmeticOperator`
+  - `core/skills/pull-work/scripts/phase-record-core.mjs:21:OptionalChaining` - `{"file":"core/skills/pull-work/scripts/phase-record-core.mjs","mutator":"OptionalChaining","source":"    return record?.version === VERSION ? record : emptyRecord();","diff":"record.version","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/phase-record-core.mjs:21:OptionalChaining`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:66:StringLiteral` - `{"file":"core/skills/pull-work/scripts/late-fix-core.mjs","mutator":"StringLiteral","source":"export function roundsUsed(phaseText, mergedText = '') {","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/late-fix-core.mjs:66:StringLiteral`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:94:BlockStatement` - `{"file":"core/skills/pull-work/scripts/late-fix-core.mjs","mutator":"BlockStatement","source":"  } catch {","diff":"{}","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/late-fix-core.mjs:94:BlockStatement`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:29:StringLiteral#2` - `{"file":"core/skills/pull-work/scripts/phase-step-core.mjs","mutator":"StringLiteral","source":"  return card.kind === 'test-fix' ? 'ignored' : 'added';","diff":"\"\"","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/phase-step-core.mjs:29:StringLiteral#2`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:88:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/phase-step-core.mjs","mutator":"ConditionalExpression","source":"  if (fixes.length === 0) return null;","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/phase-step-core.mjs:88:ConditionalExpression`
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:43:ArrayDeclaration` - `{"file":"core/skills/pull-work/scripts/mutation-score-core.mjs","mutator":"ArrayDeclaration","source":"  return (changed.get(file) ?? []).some(([first, last]) => line >= first && line <= last);","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-score-core.mjs:43:ArrayDeclaration`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:125:ArrayDeclaration` - `` {"file":"core/skills/pull-work/scripts/late-fix-core.mjs","mutator":"ArrayDeclaration","source":"      (commit.trailers ?? []).includes(`${card.phase} ${card.id}`) ||","diff":"[\"Stryker was here\"]","occurrences":[1]} `` - 1 survivors: `core/skills/pull-work/scripts/late-fix-core.mjs:125:ArrayDeclaration`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:79:ArrayDeclaration` - `{"file":"core/skills/pull-work/scripts/mutation-round-core.mjs","mutator":"ArrayDeclaration","source":"  const parts = claim?.text.split(/\\s+\\|\\s+/) ?? [];","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-round-core.mjs:79:ArrayDeclaration`
+- **Files:** edit `tests/unit/fix-commits-core.test.mjs`; edit `tests/unit/gate-suites-core.test.mjs`; edit `tests/unit/landing-audit.test.mjs`; edit `tests/unit/landing-checks-core.test.mjs`; edit `tests/unit/late-fix-core.test.mjs`; edit `tests/unit/mutation-result-core.test.mjs`; edit `tests/unit/mutation-round-core.test.mjs`; edit `tests/unit/mutation-score-core.test.mjs`; edit `tests/unit/phase-record-core.test.mjs`; edit `tests/unit/phase-step-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/fix-commits-core.test.mjs tests/unit/gate-suites-core.test.mjs tests/unit/landing-audit.test.mjs tests/unit/landing-checks-core.test.mjs tests/unit/late-fix-core.test.mjs tests/unit/mutation-result-core.test.mjs tests/unit/mutation-round-core.test.mjs tests/unit/mutation-score-core.test.mjs tests/unit/phase-record-core.test.mjs tests/unit/phase-step-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Lint checked:** 10 files
+- **Rerun survivors:** `core/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11`, `core/skills/pull-work/scripts/gate-suites-core.mjs:133:MethodExpression`, `core/skills/pull-work/scripts/gate-suites-core.mjs:133:StringLiteral`, `core/skills/pull-work/scripts/gate-suites-core.mjs:175:ConditionalExpression`, `core/skills/pull-work/scripts/gate-suites-core.mjs:176:EqualityOperator`, `core/skills/pull-work/scripts/gate-suites-core.mjs:273:EqualityOperator`, `core/skills/pull-work/scripts/gate-suites-core.mjs:307:ConditionalExpression`, `core/skills/pull-work/scripts/gate-suites-core.mjs:324:Regex#2`, `core/skills/pull-work/scripts/gate-suites-core.mjs:332:ArrayDeclaration`, `core/skills/pull-work/scripts/gate-suites-core.mjs:384:StringLiteral`, `core/skills/pull-work/scripts/gate-suites-core.mjs:388:StringLiteral#2`, `core/skills/pull-work/scripts/gate-suites-core.mjs:526:ArrowFunction`, `core/skills/pull-work/scripts/landing-checks-core.mjs:24:EqualityOperator#2`, `core/skills/pull-work/scripts/late-fix-core.mjs:66:StringLiteral`, `core/skills/pull-work/scripts/late-fix-core.mjs:94:BlockStatement`, `core/skills/pull-work/scripts/late-fix-core.mjs:125:ArrayDeclaration`, `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#7`, `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#6`, `core/skills/pull-work/scripts/mutation-result-core.mjs:126:ArrayDeclaration#2`, `core/skills/pull-work/scripts/mutation-result-core.mjs:236:EqualityOperator`, `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ConditionalExpression`, `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ArithmeticOperator`, `core/skills/pull-work/scripts/mutation-round-core.mjs:79:ArrayDeclaration`, `core/skills/pull-work/scripts/mutation-score-core.mjs:43:ArrayDeclaration`, `core/skills/pull-work/scripts/phase-record-core.mjs:21:OptionalChaining`, `core/skills/pull-work/scripts/phase-step-core.mjs:29:StringLiteral#2`, `core/skills/pull-work/scripts/phase-step-core.mjs:88:ConditionalExpression`
+- **Rerun summary:** Mutation: stryker-node-esm - 10 files, 2993 killed, 27 survived, 0 no coverage, score 99.1%
+- **Rerun log:** `reports/mutation/stryker.log`
+- **Outcome:** round 2 failed - survivors remain: core/skills/pull-work/scripts/landing-checks-core.mjs:24:EqualityOperator#2
+
+## S20 - Kill P49 mutation survivors, round 3
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 3 of 3
+- **Round base:** `f5674ed79e214b81c2baa2322493073750a8c10c`
+- **Targets:**
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11` - `core/skills/pull-work/scripts/gate-suites-core.mjs:10` Regex -> `/^(\s*)(not ok|ok)\b(?:[ \t]+\d+(?!\w))?(?:[ \t]+-(?=[ \t]))?[ \t]*(.*)/s`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:133:MethodExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:133` MethodExpression -> `span.endsWith("'")`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:133:StringLiteral` - `core/skills/pull-work/scripts/gate-suites-core.mjs:133` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:175:ConditionalExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:175` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:176:EqualityOperator` - `core/skills/pull-work/scripts/gate-suites-core.mjs:176` EqualityOperator -> `a.slug <= b.slug`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:273:EqualityOperator` - `core/skills/pull-work/scripts/gate-suites-core.mjs:273` EqualityOperator -> `index <= lines.length`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:307:ConditionalExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:307` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:324:Regex#2` - `core/skills/pull-work/scripts/gate-suites-core.mjs:324` Regex -> `/\s/`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:332:ArrayDeclaration` - `core/skills/pull-work/scripts/gate-suites-core.mjs:332` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:384:StringLiteral` - `core/skills/pull-work/scripts/gate-suites-core.mjs:384` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:388:StringLiteral#2` - `core/skills/pull-work/scripts/gate-suites-core.mjs:388` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:526:ArrowFunction` - `core/skills/pull-work/scripts/gate-suites-core.mjs:526` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:24:EqualityOperator#2` - `core/skills/pull-work/scripts/landing-checks-core.mjs:24` EqualityOperator -> `record.headAt <= best.headAt`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:66:StringLiteral` - `core/skills/pull-work/scripts/late-fix-core.mjs:66` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:94:BlockStatement` - `core/skills/pull-work/scripts/late-fix-core.mjs:94` BlockStatement -> `{}`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:125:ArrayDeclaration` - `core/skills/pull-work/scripts/late-fix-core.mjs:125` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#7` - `core/skills/pull-work/scripts/mutation-result-core.mjs:95` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#6` - `core/skills/pull-work/scripts/mutation-result-core.mjs:95` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:126:ArrayDeclaration#2` - `core/skills/pull-work/scripts/mutation-result-core.mjs:126` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:EqualityOperator` - `core/skills/pull-work/scripts/mutation-result-core.mjs:236` EqualityOperator -> `j + 1 <= sorted.length`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-result-core.mjs:236` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ArithmeticOperator` - `core/skills/pull-work/scripts/mutation-result-core.mjs:236` ArithmeticOperator -> `j - 1`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:79:ArrayDeclaration` - `core/skills/pull-work/scripts/mutation-round-core.mjs:79` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:43:ArrayDeclaration` - `core/skills/pull-work/scripts/mutation-score-core.mjs:43` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/phase-record-core.mjs:21:OptionalChaining` - `core/skills/pull-work/scripts/phase-record-core.mjs:21` OptionalChaining -> `record.version`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:29:StringLiteral#2` - `core/skills/pull-work/scripts/phase-step-core.mjs:29` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:88:ConditionalExpression` - `core/skills/pull-work/scripts/phase-step-core.mjs:88` ConditionalExpression -> `false`
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11` - with the `s` flag, the greedy final `(.*)` always reaches the end, so `$` changes nothing.
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:133:MethodExpression` - the only spans longer than 1 with no `"` are `'...'` pairs, which start and end with `'`.
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:133:StringLiteral` - for those same spans, `startsWith("")` and `startsWith("'")` are both true.
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:175:ConditionalExpression` - only the comparator result for equal slugs changes; those entries yield the same owner and part, and distinct slugs still sort the same.
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:176:EqualityOperator` - equal slugs have already returned on line 175.
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:273:EqualityOperator` - the extra pass runs the pattern on `undefined` (the text "undefined"), which does not match.
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:307:ConditionalExpression` - the mutated part is `planned !== null`; `null === <number>` is already false.
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:324:Regex#2` - element 0 of the split of a trimmed step is the same with `\s` and `\s+`.
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:332:ArrayDeclaration` - the placeholder's `depth` is `undefined`, so it is never popped and never read.
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:384:StringLiteral` - the outcome is only compared with `failed`, `passed` and `silent`.
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:388:StringLiteral#2` - the outcome is only compared with `failed`, `passed` and `silent`, as on line 384.
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:526:ArrowFunction` - the default's result is only negated.
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#6` - a line below 1 gives an `undefined` source, which `waiverBreach` rejects, so the result is still null.
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#7` - a line past the end gives an `undefined` source, which `waiverBreach` rejects, so the result is still null.
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:EqualityOperator` - at the last index, `undefined === sorted[j] + 1` is false.
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ConditionalExpression` - the mutated part is the bounds check; the adjacency check alone stops the loop.
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ArithmeticOperator` - `j - 1 < length` always holds, and the adjacency check stops the loop.
+  - `core/skills/pull-work/scripts/phase-record-core.mjs:21:OptionalChaining` - only a parsed `null` differs, and the thrown error returns the same empty record.
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:66:StringLiteral` - the default text has no `## ` line, so it yields no Cards, like `''`.
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:94:BlockStatement` - `data` stays `undefined`, and the next check returns the same detail.
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:29:StringLiteral#2` - `ignored` is never matched by name.
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:88:ConditionalExpression` - with no fixes the result is still null; the mutant only makes extra `completedSince` queries, which are read-only.
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:43:ArrayDeclaration` - for an integer line (the contract's type), the comparison with `'S'` and `'t'` is false.
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:125:ArrayDeclaration` - a Card read from a phase file can never spell "Stryker was here".
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:79:ArrayDeclaration` - a list of 0 or 1 elements fails the `length !== 3` check either way.
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:126:ArrayDeclaration#2` - a fuzz of 200,000 sorts found no difference after the filter.
+- **Verdict:** approve
+- **Claims:**
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11` - with the s flag the greedy `(.*)` always runs to the end of the string, so the trailing `$` changes nothing
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:133:MethodExpression` - the only spans longer than one character without a double quote are paired single-quoted spans, which both start and end with a single quote
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:133:StringLiteral` - every string starts with "", but the only spans longer than one character without a double quote already start with a single quote
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:175:ConditionalExpression` - only the order of entries with the same slug can change, and ownerOf and the sibling parts use only the slug, so those entries are interchangeable
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:176:EqualityOperator` - line 175 has already returned for equal slugs, so `<=` and `<` agree
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:273:EqualityOperator` - the one extra pass reads undefined, which the location pattern cannot match, so the result is still null
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:307:ConditionalExpression` - when planned is null, the comparison of null with the result count is already false
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:324:Regex#2` - only element 0 of the split of a trimmed step is read, and it is the same for one or many whitespace characters
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:332:ArrayDeclaration` - the placeholder string has no depth, so it stays at the bottom of the stack and is never popped or read
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:384:StringLiteral` - callers compare the outcome only with failed, passed and silent, so none and an empty string act the same
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:388:StringLiteral#2` - callers compare the outcome only with failed, passed and silent, so none and an empty string act the same
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:526:ArrowFunction` - the default result is only negated, and false and undefined negate the same
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#6` - a line below 1 reads undefined as its source, and waiverBreach then rejects the Waiver, so the result is still null
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#7` - a line past the end reads undefined as its source, and waiverBreach then rejects the Waiver, so the result is still null
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:EqualityOperator` - at the end of the array sorted[j + 1] is undefined, which never equals a number, so the loop stops at the same index
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ConditionalExpression` - at the end of the array sorted[j + 1] is undefined, which never equals a number, so the second condition alone stops the loop
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ArithmeticOperator` - `j - 1 < sorted.length` holds wherever the loop can be, and the second condition alone stops it
+  - `core/skills/pull-work/scripts/phase-record-core.mjs:21:OptionalChaining` - the only value that differs is a parsed null, where the thrown error is caught and returns the same empty record
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:66:StringLiteral` - the default text is only read for `## ` lines, and neither value has one
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:94:BlockStatement` - with an empty catch data stays undefined, and the next check returns the same detail
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:29:StringLiteral#2` - kinds are only compared with mutation, round, late and added, so ignored is never matched by name
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:88:ConditionalExpression` - with no fixes every pending list is empty, so lateStep returns null either way
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:43:ArrayDeclaration` - an integer line compared with the characters of the placeholder string is always false, the same as for an empty array
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:125:ArrayDeclaration` - the fallback is searched only for `<phase> <card id>`, and a Card read from a phase file has a phase of P and digits or null and an id of S and digits, so it never matches the placeholder
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:79:ArrayDeclaration` - the fallback is used only without a claim, and a list of one element fails the `parts.length !== 3` check just as an empty list does
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:126:ArrayDeclaration#2` - the placeholder is first in the set and compares as equal to every number, so the numbers still sort ascending, and the `n <= copies` filter then removes it
+- **Waiver drafts:**
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"Regex","source":"const RESULT_LINE = /^(\\s*)(not ok|ok)\\b(?:[ \\t]+\\d+(?!\\w))?(?:[ \\t]+-(?=[ \\t]))?[ \\t]*(.*)$/s;","diff":"/^(\\s*)(not ok|ok)\\b(?:[ \\t]+\\d+(?!\\w))?(?:[ \\t]+-(?=[ \\t]))?[ \\t]*(.*)/s","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:133:MethodExpression` - `` {"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"MethodExpression","source":"    let next = span.length > 1 && span.startsWith(\"'\") && !span.includes('\"') ? `\"${span.slice(1, -1)}\"` : span;","diff":"span.endsWith(\"'\")","occurrences":[1]} `` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:133:MethodExpression`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:133:StringLiteral` - `` {"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"StringLiteral","source":"    let next = span.length > 1 && span.startsWith(\"'\") && !span.includes('\"') ? `\"${span.slice(1, -1)}\"` : span;","diff":"\"\"","occurrences":[1]} `` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:133:StringLiteral`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:175:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"ConditionalExpression","source":"  if (a.slug === b.slug) return 0;","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:175:ConditionalExpression`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:176:EqualityOperator` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"EqualityOperator","source":"  return a.slug < b.slug ? -1 : 1;","diff":"a.slug <= b.slug","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:176:EqualityOperator`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:273:EqualityOperator` - `` {"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"EqualityOperator","source":"  for (let index = at + 2; index < lines.length && lines[index] !== `${indent}  ...`; index += 1) {","diff":"index <= lines.length","occurrences":[1]} `` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:273:EqualityOperator`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:307:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"ConditionalExpression","source":"  return { results, complete: planned !== null && planned === results.filter((result) => result.top).length };","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:307:ConditionalExpression`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:324:Regex#2` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"Regex","source":"    if (STATE_STEPS.has(step.trim().split(/\\s+/)[0])) state.push(step);","diff":"/\\s/","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:324:Regex#2`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:332:ArrayDeclaration` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"ArrayDeclaration","source":"  const open = [];","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:332:ArrayDeclaration`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:384:StringLiteral` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"StringLiteral","source":"  if (run === undefined) return 'none';","diff":"\"\"","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:384:StringLiteral`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:388:StringLiteral#2` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"StringLiteral","source":"  return run.whole && run.status === 0 ? 'silent' : 'none';","diff":"\"\"","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:388:StringLiteral#2`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:526:ArrowFunction` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"ArrowFunction","source":"export function traceReport({ ids, files, known, isForeign = () => false }) {","diff":"() => undefined","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:526:ArrowFunction`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#6` - `{"file":"core/skills/pull-work/scripts/mutation-result-core.mjs","mutator":"ConditionalExpression","source":"  if (lines === null || !Number.isInteger(line) || line < 1 || line > lines.length) return null;","diff":"false","occurrences":[1]}` - 2 survivors: `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#6`, `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#7`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:EqualityOperator` - `{"file":"core/skills/pull-work/scripts/mutation-result-core.mjs","mutator":"EqualityOperator","source":"    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;","diff":"j + 1 <= sorted.length","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-result-core.mjs:236:EqualityOperator`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/mutation-result-core.mjs","mutator":"ConditionalExpression","source":"    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ConditionalExpression`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ArithmeticOperator` - `{"file":"core/skills/pull-work/scripts/mutation-result-core.mjs","mutator":"ArithmeticOperator","source":"    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;","diff":"j - 1","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ArithmeticOperator`
+  - `core/skills/pull-work/scripts/phase-record-core.mjs:21:OptionalChaining` - `{"file":"core/skills/pull-work/scripts/phase-record-core.mjs","mutator":"OptionalChaining","source":"    return record?.version === VERSION ? record : emptyRecord();","diff":"record.version","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/phase-record-core.mjs:21:OptionalChaining`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:66:StringLiteral` - `{"file":"core/skills/pull-work/scripts/late-fix-core.mjs","mutator":"StringLiteral","source":"export function roundsUsed(phaseText, mergedText = '') {","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/late-fix-core.mjs:66:StringLiteral`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:94:BlockStatement` - `{"file":"core/skills/pull-work/scripts/late-fix-core.mjs","mutator":"BlockStatement","source":"  } catch {","diff":"{}","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/late-fix-core.mjs:94:BlockStatement`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:29:StringLiteral#2` - `{"file":"core/skills/pull-work/scripts/phase-step-core.mjs","mutator":"StringLiteral","source":"  return card.kind === 'test-fix' ? 'ignored' : 'added';","diff":"\"\"","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/phase-step-core.mjs:29:StringLiteral#2`
+  - `core/skills/pull-work/scripts/phase-step-core.mjs:88:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/phase-step-core.mjs","mutator":"ConditionalExpression","source":"  if (fixes.length === 0) return null;","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/phase-step-core.mjs:88:ConditionalExpression`
+  - `core/skills/pull-work/scripts/mutation-score-core.mjs:43:ArrayDeclaration` - `{"file":"core/skills/pull-work/scripts/mutation-score-core.mjs","mutator":"ArrayDeclaration","source":"  return (changed.get(file) ?? []).some(([first, last]) => line >= first && line <= last);","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-score-core.mjs:43:ArrayDeclaration`
+  - `core/skills/pull-work/scripts/late-fix-core.mjs:125:ArrayDeclaration` - `` {"file":"core/skills/pull-work/scripts/late-fix-core.mjs","mutator":"ArrayDeclaration","source":"      (commit.trailers ?? []).includes(`${card.phase} ${card.id}`) ||","diff":"[\"Stryker was here\"]","occurrences":[1]} `` - 1 survivors: `core/skills/pull-work/scripts/late-fix-core.mjs:125:ArrayDeclaration`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:79:ArrayDeclaration` - `{"file":"core/skills/pull-work/scripts/mutation-round-core.mjs","mutator":"ArrayDeclaration","source":"  const parts = claim?.text.split(/\\s+\\|\\s+/) ?? [];","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-round-core.mjs:79:ArrayDeclaration`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:126:ArrayDeclaration#2` - `{"file":"core/skills/pull-work/scripts/mutation-result-core.mjs","mutator":"ArrayDeclaration","source":"    const union = new Set([...(byKey.get(key)?.occurrences ?? []), ...waiver.occurrences]);","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-result-core.mjs:126:ArrayDeclaration#2`
+- **Files:** edit `tests/unit/fix-commits-core.test.mjs`; edit `tests/unit/gate-suites-core.test.mjs`; edit `tests/unit/landing-audit.test.mjs`; edit `tests/unit/landing-checks-core.test.mjs`; edit `tests/unit/late-fix-core.test.mjs`; edit `tests/unit/mutation-result-core.test.mjs`; edit `tests/unit/mutation-round-core.test.mjs`; edit `tests/unit/mutation-score-core.test.mjs`; edit `tests/unit/phase-record-core.test.mjs`; edit `tests/unit/phase-step-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/fix-commits-core.test.mjs tests/unit/gate-suites-core.test.mjs tests/unit/landing-audit.test.mjs tests/unit/landing-checks-core.test.mjs tests/unit/late-fix-core.test.mjs tests/unit/mutation-result-core.test.mjs tests/unit/mutation-round-core.test.mjs tests/unit/mutation-score-core.test.mjs tests/unit/phase-record-core.test.mjs tests/unit/phase-step-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Lint checked:** 10 files
+- **Rerun survivors:** `core/skills/pull-work/scripts/gate-suites-core.mjs:10:Regex#11`, `core/skills/pull-work/scripts/gate-suites-core.mjs:133:StringLiteral`, `core/skills/pull-work/scripts/gate-suites-core.mjs:133:MethodExpression`, `core/skills/pull-work/scripts/gate-suites-core.mjs:175:ConditionalExpression`, `core/skills/pull-work/scripts/gate-suites-core.mjs:176:EqualityOperator`, `core/skills/pull-work/scripts/gate-suites-core.mjs:273:EqualityOperator`, `core/skills/pull-work/scripts/gate-suites-core.mjs:307:ConditionalExpression`, `core/skills/pull-work/scripts/gate-suites-core.mjs:324:Regex#2`, `core/skills/pull-work/scripts/gate-suites-core.mjs:332:ArrayDeclaration`, `core/skills/pull-work/scripts/gate-suites-core.mjs:384:StringLiteral`, `core/skills/pull-work/scripts/gate-suites-core.mjs:388:StringLiteral#2`, `core/skills/pull-work/scripts/gate-suites-core.mjs:526:ArrowFunction`, `core/skills/pull-work/scripts/late-fix-core.mjs:66:StringLiteral`, `core/skills/pull-work/scripts/late-fix-core.mjs:94:BlockStatement`, `core/skills/pull-work/scripts/late-fix-core.mjs:125:ArrayDeclaration`, `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#6`, `core/skills/pull-work/scripts/mutation-result-core.mjs:95:ConditionalExpression#7`, `core/skills/pull-work/scripts/mutation-result-core.mjs:126:ArrayDeclaration#2`, `core/skills/pull-work/scripts/mutation-result-core.mjs:236:EqualityOperator`, `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ConditionalExpression`, `core/skills/pull-work/scripts/mutation-result-core.mjs:236:ArithmeticOperator`, `core/skills/pull-work/scripts/mutation-round-core.mjs:79:ArrayDeclaration`, `core/skills/pull-work/scripts/mutation-score-core.mjs:43:ArrayDeclaration`, `core/skills/pull-work/scripts/phase-record-core.mjs:21:OptionalChaining`, `core/skills/pull-work/scripts/phase-step-core.mjs:29:StringLiteral#2`, `core/skills/pull-work/scripts/phase-step-core.mjs:88:ConditionalExpression`
+- **Rerun summary:** Mutation: stryker-node-esm - 10 files, 2994 killed, 26 survived, 0 no coverage, score 99.1%
+- **Rerun log:** `reports/mutation/stryker.log`
+
+## S21 - Regression cases for S22
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R127-34, R127-35
+- **Restores:** R127-34, R127-35
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p49-s10.test.mjs`
+- **Goal:** `mutation-round.mjs settle` shows the equivalents that the round confirmed (R127, R205). The finding: `settle` prints the summary without them, so the lines say `0 equivalents` and `0 new` and hold no `Equivalent:` line. Failing inputs:
+  - R127-34 (`p49-s10.test.mjs`): `verdict` with 3 `--confirmed` and 1 `--rejected` exits 5, then `settle calc P04 --result "<id>=needs-test"`: exit 0, `3 equivalents` in the `Mutation fix round:` line, 3 `Equivalent:` lines, and `3 new` in the `Mutation waivers:` line.
+  - R127-35 (`p49-s10.test.mjs`): the same verdict, then `settle calc P04` with no `--result`: the same 3 equivalents, 3 `Equivalent:` lines, and `3 new`.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R127-34|R127-35)\]" core/tools/workflow-core/tests/acceptance/p49-s10.test.mjs` exit 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S22 - Review round 1 fix: `settle` summary lines leave out the confirmed equivalents
+
+- **Kind:** fix
+- **Goal:** `settle` prints the same equivalents as `verdict` did and a later `open` does; reaches mutation fix Cards; `standard` lane; `settle` directly after `verdict` exit 5 and at a later `Step: settle`; with and without `--result`; any verdict with 1 or more confirmed claims and 1 or more rejected
+- **Depends on:** S21
+- **Tier:** junior - one call that lacks an argument, with the pattern in the same file
+- **Restores:** review - `settle` prints the summary without the round's confirmed equivalents (`0 equivalents`, `0 new`, no `Equivalent:` line); reaches mutation fix Cards; `standard` lane; `settle` directly after `verdict` exit 5 and at a later `Step: settle`; with and without `--result`; any verdict with 1 or more confirmed claims and 1 or more rejected
+- **Pre-fix:** 35cfad7f3c992236c4088940d0c89e07d29edcbd
+- **Files:** edit `core/skills/pull-work/scripts/mutation-round.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/mutation-round.mjs:298 - recordedLines(): reads the confirmed equivalents of the last round Card`
+- **Decisions:**
+  - `settle` reads the equivalents from the Card as `recordedLines` does and passes them to `stepLines`. The record shape, exit codes, and the `Claim dropped:` lines do not change.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; add dependencies; run the mutation gate; commit
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R127-34|R127-35)\]" core/tools/workflow-core/tests/acceptance/p49-s10.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S23 - Regression cases for S24
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R207-09
+- **Restores:** R207-09
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p49-s11.test.mjs`
+- **Goal:** `landing-checks.mjs` shows the score when two mutation steps ended on the same commit and only one has a score (R207, Developer decision of 2026-12-27). The finding: the first-listed record wins the tie also when its step was skipped, so no `Mutation:` line is printed. Failing inputs:
+  - R207-09 (`p49-s11.test.mjs`): `calc` P04 with the Gate line `mutation: none` and a record with `addon` `null`, and `ledger` P02 with a score of 84.2, both completed on the branch and both with the same `mutation.head`: stdout holds the `Mutation:` line of `ledger` with `84.2%`.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R207-09)\]" core/tools/workflow-core/tests/acceptance/p49-s11.test.mjs` exit 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S24 - Review round 1 fix: tie between mutation steps on one commit
+
+- **Kind:** fix
+- **Goal:** on a tie the record with a score gives the `Mutation:` line; reaches `landing-checks.mjs` with 2 or more completed Phases; a first-listed step recorded for a `none`, `skipped - ...`, or `unsupported for ...` line, or for a `Mutation Config` of `none`
+- **Depends on:** S23
+- **Tier:** junior - one comparison in a pure function
+- **Restores:** review - with two steps that ended on the same commit, a first-listed skipped or `none` step hides the scored one; reaches `landing-checks.mjs` with 2 or more completed Phases; a first-listed step recorded for a `none`, `skipped - ...`, or `unsupported for ...` line, or for a `Mutation Config` of `none`
+- **Pre-fix:** 35cfad7f3c992236c4088940d0c89e07d29edcbd
+- **Files:** edit `core/skills/pull-work/scripts/landing-checks-core.mjs`; edit `tests/unit/landing-checks-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/landing-checks-core.mjs:22 - lastStep(): the nearest step head`
+- **Decisions:**
+  - Developer decision of 2026-12-27, not yet in R207: when two mutation steps ended on the same commit, a record with a score beats a skipped or `none` step; otherwise the first-listed record wins.
+  - The existing unit test `of two scored steps that ended on the same commit, the first-listed record gives the Mutation line` stays as it is. Add unit cases for both list orders of a scored and a skipped step.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; add dependencies; run the mutation gate; commit
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R207-09)\]" core/tools/workflow-core/tests/acceptance/p49-s11.test.mjs` and `node --test --test-reporter=tap tests/unit/landing-checks-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 2 files
+
+## S25 - Regression cases for S26
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R207-10, R207-11, R207-12
+- **Restores:** R207-10, R207-11, R207-12
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p49-s11.test.mjs`
+- **Goal:** `landing-checks.mjs` prints no `Mutation:` line for a Gate mutation line that runs no gate script (R127, R207). The finding: every value other than empty and a plain `none` counts as enabled, so a lost record gives a false `Mutation: not available - no saved result`. Each case is a completed `standard`-lane Phase whose record has `mutation` `null` and nothing else to count, and expects empty stdout and exit 0. Failing inputs:
+  - R207-10 (`p49-s11.test.mjs`): Gate line `- mutation: skipped - no Mutation Config at mutation.workflow.json`.
+  - R207-11 (`p49-s11.test.mjs`): Gate line `- mutation: unsupported for rust`.
+  - R207-12 (`p49-s11.test.mjs`): Gate line with `none` written in backticks.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R207-10|R207-11|R207-12)\]" core/tools/workflow-core/tests/acceptance/p49-s11.test.mjs` exit 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S26 - Review round 1 fix: Gate mutation line that runs no gate script counted as enabled
+
+- **Kind:** fix
+- **Goal:** `landing-checks.mjs` treats these lines as `mutation-run.mjs` does; reaches `standard`-lane completed Phases with a lost record; `skipped - ...`; `unsupported for ...`; any of the three values in backticks
+- **Depends on:** S25
+- **Tier:** junior - one shared check for a pinned list of values
+- **Restores:** review - `enabled` counts Gate mutation lines that run no gate script as enabled, so a lost record gives a false `Mutation: not available - no saved result`; reaches `standard`-lane completed Phases with a lost record; `skipped - ...`; `unsupported for ...`; any of the three values in backticks
+- **Pre-fix:** 35cfad7f3c992236c4088940d0c89e07d29edcbd
+- **Files:** edit `core/skills/pull-work/scripts/landing-checks.mjs`; edit `core/skills/pull-work/scripts/landing-checks-core.mjs`; edit `tests/unit/landing-checks-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/mutation-run.mjs:78 - run(): the values that start no gate script, after the backticks are removed`
+- **Decisions:**
+  - The check is a pure exported function in `landing-checks-core.mjs`: with backticks removed and outer spaces trimmed, an empty value, `none`, `skipped - ...`, and `unsupported for ...` are not enabled; every other value is.
+  - `mutation-run.mjs` may import only `mutation-contract.mjs`, `mutation-result-core.mjs`, and `gate-core.mjs`; it stays unchanged.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; add dependencies; run the mutation gate; commit
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R207-10|R207-11|R207-12)\]" core/tools/workflow-core/tests/acceptance/p49-s11.test.mjs` and `node --test --test-reporter=tap tests/unit/landing-checks-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S27 - Regression cases for S28
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R128-36, R128-37, R143-16
+- **Restores:** R128-36, R128-37, R143-16
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p49-s06.test.mjs`, `core/tools/workflow-core/tests/acceptance/p20-s05.test.mjs`
+- **Goal:** a command line stored in a Plan or Card runs with its single-quoted words on Windows too (R128, R143). The finding: `cmd.exe` gets the single quotes unchanged, so the command finds no file. `verdict --took-back` then reverts good tests, and `/retire-product` counts a red `Product` as green. The cases fail today only on Windows. Failing inputs:
+  - R128-36 (`p49-s06.test.mjs`): the unit suite is `tests/unit/$id.test.mjs`, and `verdict calc P04 --took-back "tests/unit/$id.test.mjs - <case>"` runs with a passing `Done when`: the gate script reruns, and the remaining tests of the round stay.
+  - R128-37 (`p49-s06.test.mjs`): the same with a unit suite whose file name holds a backtick.
+  - R143-16 (`p20-s05.test.mjs`): a target Plan with the line ``- harness: `node --test --test-reporter=tap 'tests/ledger/*.test.mjs'` `` and one failing test: the run stops with `target-not-green`.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R128-36|R128-37|R143-16)\]" core/tools/workflow-core/tests/acceptance/p49-s06.test.mjs core/tools/workflow-core/tests/acceptance/p20-s05.test.mjs` exit 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 2 files
+
+## S28 - Review round 1 fix: stored command line started in cmd.exe without quote conversion
+
+- **Kind:** fix
+- **Goal:** each stored command line runs the same files on Windows as in a POSIX shell; reaches mutation fix Cards at `verdict --took-back`; the target and sibling suites of `/retire-product`; Windows with cmd.exe as the shell; a unit suite path holding `$` or a backtick; a `- harness:` command with a single-quoted path or glob
+- **Depends on:** S27
+- **Tier:** senior - one shared quoting rule for three scripts of two skills
+- **Restores:** review - a stored command line runs through cmd.exe with its `'...'` words unconverted; reaches mutation fix Cards at `verdict --took-back`; the target and sibling suites of `/retire-product`; Windows with cmd.exe as the shell; a unit suite path holding `$` or a backtick; a `- harness:` command with a single-quoted path or glob
+- **Pre-fix:** 35cfad7f3c992236c4088940d0c89e07d29edcbd
+- **Files:** edit `core/skills/pull-work/scripts/mutation-round.mjs`; edit `core/skills/pull-work/scripts/gate-suites.mjs`; edit `core/skills/pull-work/scripts/gate-suites-core.mjs`; edit `core/skills/retire-product/scripts/retire-land.mjs`; edit `tests/unit/gate-suites-core.test.mjs`
+- **Old lint fixes:**
+  - core/skills/retire-product/scripts/retire-land.mjs:45 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 29 to the 15 allowed.
+  - core/skills/retire-product/scripts/retire-land.mjs:144 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 21 to the 15 allowed.
+  - core/skills/retire-product/scripts/retire-land.mjs:178 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 18 to the 15 allowed.
+  - core/skills/retire-product/scripts/retire-land.mjs:315 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 28 to the 15 allowed.
+  - core/skills/retire-product/scripts/retire-land.mjs:434 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 18 to the 15 allowed.
+- **Patterns:** `core/skills/pull-work/scripts/gate-suites-core.mjs:130 - cmdQuotes(): converts paired single-quoted spans for cmd.exe`; `core/skills/pull-work/scripts/gate-suites.mjs:72 - startsInCmd: when the shell is cmd.exe`
+- **Decisions:**
+  - Reuse `cmdQuotes` and the `startsInCmd` check; export them from one place and write no second copy. `gate-suites-core.mjs` stays pure (no environment or platform read).
+  - On POSIX, and for a line without single quotes, the started command is the same text as today.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; add dependencies; run the mutation gate; commit
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R128-36|R128-37|R143-16)\]" core/tools/workflow-core/tests/acceptance/p49-s06.test.mjs core/tools/workflow-core/tests/acceptance/p20-s05.test.mjs` and `node --test --test-reporter=tap tests/unit/gate-suites-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 5 files
+
+## S29 - Regression cases for S30
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R202-07, R140-12
+- **Restores:** R202-07, R140-12
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p49-s07.test.mjs`, `core/tools/workflow-core/tests/acceptance/p49-s08.test.mjs`
+- **Goal:** a file whose name holds non-ASCII characters is found by its real name (R140, R202). The finding: Git prints such names quoted with octal escapes, and the scripts use that text as a path. Failing inputs:
+  - R202-07 (`p49-s07.test.mjs`): the marked suite line of R202-06 whose runner prints no `location:`, and a test in `tests/calc/café.test.mjs` that fails once: `run` exits 0 and prints its `Passed by itself:` line with that path.
+  - R140-12 (`p49-s08.test.mjs`): a full pass and then `docs(calc): refresh tracked docs` that changes only the tagged `docs/café.md`: the results stand.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R202-07|R140-12)\]" core/tools/workflow-core/tests/acceptance/p49-s07.test.mjs core/tools/workflow-core/tests/acceptance/p49-s08.test.mjs` exit 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 2 files
+
+## S30 - Review round 1 fix: quoted Git names used as paths
+
+- **Kind:** fix
+- **Goal:** these scripts read the real name of every file that Git lists; reaches `gate-suites.mjs run` in both lanes and the full run that replaces a `rerun`; marked or unsplittable suite lines whose runner prints no `location:`; the `Tracked Docs` refresh of `/pull-work` and `/retire-product`; names with non-ASCII characters
+- **Depends on:** S29, S28
+- **Tier:** senior - Git output readers in three scripts that must agree
+- **Restores:** review - Git's C-quoted names are used as real paths, so a file with a non-ASCII name is not found; reaches `gate-suites.mjs run` in both lanes and the full run that replaces a `rerun`; marked or unsplittable suite lines whose runner prints no `location:`; the `Tracked Docs` refresh of `/pull-work` and `/retire-product`; names with non-ASCII characters
+- **Pre-fix:** 35cfad7f3c992236c4088940d0c89e07d29edcbd
+- **Files:** edit `core/skills/pull-work/scripts/gate-suites.mjs`; edit `core/skills/pull-work/scripts/tracked-docs.mjs`; edit `core/skills/retire-product/scripts/retire-land.mjs`
+- **Old lint fixes:**
+  - core/skills/pull-work/scripts/tracked-docs.mjs:20 sonarjs/no-nested-conditional - Extract this nested ternary operation into an independent statement.
+  - core/skills/pull-work/scripts/tracked-docs.mjs:87 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 31 to the 15 allowed.
+  - core/skills/pull-work/scripts/tracked-docs.mjs:162 max-depth - Blocks are nested too deeply (5). Maximum allowed is 4.
+  - core/skills/pull-work/scripts/tracked-docs.mjs:165 max-depth - Blocks are nested too deeply (5). Maximum allowed is 4.
+- **Patterns:** `core/skills/pull-work/scripts/gate-suites.mjs:219 - repositoryTests(): the Git listing`; `core/skills/pull-work/scripts/tracked-docs.mjs:25 - tagLines(): the Git grep`
+- **Decisions:**
+  - Read names unquoted, with `-z` or `-c core.quotePath=false`; with `-z`, split at NUL. `git grep -z` puts a NUL after the name, so the reader of `tagLines` changes with it.
+  - `tracked-docs.mjs` and `retire-land.mjs:388` compare names with each other and change together.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; add dependencies; run the mutation gate; commit
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R202-07|R140-12)\]" core/tools/workflow-core/tests/acceptance/p49-s07.test.mjs core/tools/workflow-core/tests/acceptance/p49-s08.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S31 - Regression cases for S32
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R205-04, R205-05, R205-06, R205-07, R203-03, R198-11
+- **Restores:** R205-04, R205-05, R205-06, R205-07, R203-03, R198-11
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p49-s05.test.mjs`, `core/tools/workflow-core/tests/acceptance/p49-s09.test.mjs`, `core/tools/workflow-core/tests/acceptance/p48-s03.test.mjs`
+- **Goal:** the changed lines are read right whatever the user's diff config and attributes are (R198, R203, R205). The finding: the parsed `git diff -U0` does not override them, so the step ends with nothing to score, gives a false score, or targets an unchanged line, and a changed `Lint Exception` can be missed. Failing inputs:
+  - R205-04 (`p49-s05.test.mjs`): `git config diff.dstPrefix new/`, then `open` with a survivor on changed line 12: exit 3 with that target.
+  - R205-05 (`p49-s05.test.mjs`): the attribute `*.mjs -diff`, then the same `open`: the same result.
+  - R205-06 (`p49-s05.test.mjs`): the attribute `*.mjs diff=up` with `diff.up.textconv` `sort -r`, then the same `open`: the same result.
+  - R205-07 (`p49-s05.test.mjs`): `git config diff.interHunkContext 30`, changed lines 12 and 30, and survivors on lines 12 and 20, then `open`: only the survivor on line 12 is a target.
+  - R203-03 (`p49-s09.test.mjs`): `git config diff.dstPrefix new/`, then `late` with a survivor on a line that S14 changed: the record holds the survivor.
+  - R198-11 (`p48-s03.test.mjs`): the attribute `-diff` for the source file, then `refix` with a changed `Lint Exception`: its `Lint Exception:` line is printed.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R205-04|R205-05|R205-06|R205-07|R203-03|R198-11)\]" core/tools/workflow-core/tests/acceptance/p49-s05.test.mjs core/tools/workflow-core/tests/acceptance/p49-s09.test.mjs core/tools/workflow-core/tests/acceptance/p48-s03.test.mjs` exit 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S32 - Review round 1 fix: parsed diff does not override user diff config and attributes
+
+- **Kind:** fix
+- **Goal:** both scripts read the same hunks with any user diff setting; reaches `open`, `open --again`, `verdict`, `settle`, and `late` (all use `measure`); `standard` lane; `review-exceptions.mjs` sweep, refix, and merge after an earlier round; the config keys `diff.dstPrefix` and `diff.interHunkContext`, the attribute `-diff`, and a `textconv` driver
+- **Depends on:** S31
+- **Tier:** junior - one pinned option set in two calls
+- **Restores:** review - a `git diff -U0` whose hunks are parsed does not override the user's diff config and attributes, so the changed lines are wrong; reaches `open`, `open --again`, `verdict`, `settle`, and `late` (all use `measure`); `standard` lane; `review-exceptions.mjs` sweep, refix, and merge after an earlier round; the config keys `diff.dstPrefix` and `diff.interHunkContext`, the attribute `-diff`, and a `textconv` driver
+- **Pre-fix:** 35cfad7f3c992236c4088940d0c89e07d29edcbd
+- **Files:** edit `core/skills/pull-work/scripts/mutation-round.mjs`; edit `core/skills/pull-work/scripts/review-exceptions.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/oracle-edit.mjs:42 - cardLines(): the full option set`
+- **Decisions:**
+  - Both calls use the full option set of `cardLines` in `oracle-edit.mjs`: `-U0 --inter-hunk-context=0 --text --no-renames --no-color --no-ext-diff --no-textconv --src-prefix=a/ --dst-prefix=b/`. `measure` keeps `core.quotepath=off`.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; add dependencies; run the mutation gate; commit
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R205-04|R205-05|R205-06|R205-07|R203-03|R198-11)\]" core/tools/workflow-core/tests/acceptance/p49-s05.test.mjs core/tools/workflow-core/tests/acceptance/p49-s09.test.mjs core/tools/workflow-core/tests/acceptance/p48-s03.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 2 files
+
+## S33 - Review round 1 fix: format text names Card fields that no script writes
+
+- **Kind:** fix
+- **Goal:** the section describes the fields that `mutation-round.mjs` writes today; reaches mutation fix Cards; `standard` lane; no edge-case input
+- **Depends on:** none
+- **Tier:** junior - document text
+- **Restores:** review - PHASE-FORMAT.md `## Mutation Fix Card` says the script writes `Rerun survivors`, `Rerun no coverage`, `Rerun waived`, `Rerun summary`, `Rerun log`, and `Verdict`, and does not list `Taken back`; reaches mutation fix Cards; `standard` lane; no edge-case input
+- **Pre-fix:** 35cfad7f3c992236c4088940d0c89e07d29edcbd
+- **Files:** edit `core/skills/work-planner/references/PHASE-FORMAT.md`
+- **Patterns:** `core/skills/work-planner/references/PHASE-FORMAT.md:72 - ## Mutation Fix Card: one bullet per label`
+- **Decisions:**
+  - No locked test changes. `[R100-05]` reads the texts `Rerun survivors`, `Rerun summary`, and `Verdict`, and `[R127-19]` reads bullets that start with `Waived`, `Waiver drafts`, and `Rerun waived`. All these labels stay as bullets. `mutation-round.mjs` still writes `Waived` and `Waiver drafts`, so these two bullets keep their text. The bullets `Rerun survivors`, `Rerun no coverage`, `Rerun waived`, `Rerun summary`, `Rerun log`, and `Verdict` say that only Cards of the earlier flow hold them and no script writes them now.
+  - Add `Taken back` (one sub-bullet `<path> - <test case>` per test that the session took back) and the script's `Outcome` line (`round over - <reason>`).
+- **Do not:** edit `core/tools/workflow-core/tests/**`; add dependencies; run the mutation gate; commit
+- **Done when:** `git diff --check HEAD -- core/skills/work-planner/references/PHASE-FORMAT.md` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S34 - Review round 1 fix: README text states the old `Review` order
+
+- **Kind:** fix
+- **Goal:** both READMEs state that `Review` runs before the mutation step and the full suite; reaches every code Phase in both lanes; no edge-case input
+- **Depends on:** none
+- **Tier:** junior - document text
+- **Restores:** review - READMEs still say that `Review` runs after the Gate; reaches every code Phase in both lanes; no edge-case input
+- **Pre-fix:** 35cfad7f3c992236c4088940d0c89e07d29edcbd
+- **Files:** edit `core/agents/README.md`; edit `core/skills/work-planner/README.md`
+- **Patterns:** `core/skills/pull-work/SKILL.md:151 - ## Review: the opening sentence`
+- **Decisions:**
+  - Lines to change: `core/agents/README.md:21`, and `core/skills/work-planner/README.md:13` and `:56`. The order is `Review`, one mutation round, one full suite, traceability, and the locked-test check; the `small` lane runs `Review` and the full suite. A suite break is a `Late Fix`.
+  - A `tracked-doc` tag line stays exactly as it is.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; add dependencies; run the mutation gate; commit
+- **Done when:** `git diff --check HEAD -- core/agents/README.md core/skills/work-planner/README.md` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S35 - Review round 1 fix: usage text leaves out a verb
+
+- **Kind:** fix
+- **Goal:** the usage line and the header comment name every verb; reaches every usage error of `mutation-round.mjs`; both lanes
+- **Depends on:** none
+- **Tier:** junior - one line and its comment
+- **Restores:** review - `USAGE` and the header comment leave out the verb `settle`; reaches every usage error of `mutation-round.mjs`; both lanes
+- **Pre-fix:** 35cfad7f3c992236c4088940d0c89e07d29edcbd
+- **Files:** edit `core/skills/pull-work/scripts/mutation-round.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/mutation-round.mjs:61 - USAGE`
+- **Decisions:**
+  - The line becomes `usage: node mutation-round.mjs <open|check|fail|verdict|settle|late> <slug> <PNN> [options]`; the header comment names the same verbs.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; add dependencies; run the mutation gate; commit
+- **Done when:** `git diff --check HEAD -- core/skills/pull-work/scripts/mutation-round.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S36 - Kill P49 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 3
+- **Round base:** `9c249bee21a08597fcde95b6b9c58673b3df5f14`
+- **Targets:**
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:31:ConditionalExpression` - `core/skills/pull-work/scripts/landing-checks-core.mjs:31` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:41:EqualityOperator#2` - `core/skills/pull-work/scripts/landing-checks-core.mjs:41` EqualityOperator -> `record.headAt <= best.headAt`
+- **Waived:** 26
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:41:EqualityOperator#2` - line 41 compares only when record.headAt !== best.headAt, and every step has an integer headAt >= 0, so < and <= agree
+- **Verdict:** approve
+- **Claims:**
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:41:EqualityOperator#2` - the comparison runs only when record.headAt !== best.headAt, and headAt is always an integer, so <= and < give the same result
+- **Waiver drafts:**
+  - `core/skills/pull-work/scripts/landing-checks-core.mjs:41:EqualityOperator#2` - `{"file":"core/skills/pull-work/scripts/landing-checks-core.mjs","mutator":"EqualityOperator","source":"        if (record.headAt !== best.headAt) return record.headAt < best.headAt ? record : best;","diff":"record.headAt <= best.headAt","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/landing-checks-core.mjs:41:EqualityOperator#2`
+- **Files:** edit `tests/unit/fix-commits-core.test.mjs`; edit `tests/unit/gate-suites-core.test.mjs`; edit `tests/unit/landing-audit.test.mjs`; edit `tests/unit/landing-checks-core.test.mjs`; edit `tests/unit/late-fix-core.test.mjs`; edit `tests/unit/mutation-result-core.test.mjs`; edit `tests/unit/mutation-round-core.test.mjs`; edit `tests/unit/mutation-score-core.test.mjs`; edit `tests/unit/phase-record-core.test.mjs`; edit `tests/unit/phase-step-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/fix-commits-core.test.mjs tests/unit/gate-suites-core.test.mjs tests/unit/landing-audit.test.mjs tests/unit/landing-checks-core.test.mjs tests/unit/late-fix-core.test.mjs tests/unit/mutation-result-core.test.mjs tests/unit/mutation-round-core.test.mjs tests/unit/mutation-score-core.test.mjs tests/unit/phase-record-core.test.mjs tests/unit/phase-step-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Lint checked:** 10 files
+- **Rerun survivors:** `core/skills/pull-work/scripts/landing-checks-core.mjs:41:EqualityOperator#2`
+- **Rerun waived:** 26
+- **Rerun summary:** Mutation: stryker-node-esm - 10 files, 3035 killed, 27 survived, 0 no coverage, score 99.1%
+- **Rerun log:** `reports/mutation/stryker.log`
+
+## S37 - Regression cases for S38
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R141-35, R141-36, R141-37, R142-27, R135-28, R134-08
+- **Restores:** R141-35, R141-36, R141-37, R142-27, R135-28, R134-08
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p21-s01.test.mjs`, `core/tools/workflow-core/tests/acceptance/p12-s01.test.mjs`, `core/tools/workflow-core/tests/acceptance/p11-s04.test.mjs`
+- **Goal:** files with a non-ASCII name are read and printed by their real name (R134, R135, R141, R142). The finding: `git grep` in `blast-radius.mjs` and three `git diff --name-only` listings print such names quoted with octal escapes, and the scripts use that text as a path. Git's default `core.quotePath` is the failing input; write the letters as single composed characters. Failing inputs:
+  - R141-35 (`p21-s01.test.mjs`): `docs/café.md` with `<!-- tracked-doc: calc -->`, then `plan calc`: the plan holds its Keep row and no leftover row.
+  - R141-36 (`p21-s01.test.mjs`): the outgoing suite `tests/acceptance/ü.test.mjs` naming calc, then `plan calc`: no leftover row for it.
+  - R141-37 (`p21-s01.test.mjs`): `.workflow/adr/0001-é.md` and a test file with a non-ASCII name that another Product locks, both naming calc, then `plan calc`: a `report` row for each with its real path (today `sweep`).
+  - R142-27 (`p21-s01.test.mjs`): `docs/résumé.md` with the line `Run calc daily.`: `apply calc` removes the line, and in a second fixture `apply calc into workflow-core` rewrites it (today unchanged in both, exit 0).
+  - R135-28 (`p12-s01.test.mjs`): a branch whose only change is `.workflow/plans/calc/é.md`, then `land.mjs status`: calc is listed (today exit 3, `no-product`).
+  - R134-08 (`p11-s04.test.mjs`): `docs/é.md` conflicts with `main`, then `route.mjs pull-work calc` twice: both stops print `- docs/é.md`.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R141-35|R141-36|R141-37|R142-27|R135-28|R134-08)\]" core/tools/workflow-core/tests/acceptance/p21-s01.test.mjs core/tools/workflow-core/tests/acceptance/p12-s01.test.mjs core/tools/workflow-core/tests/acceptance/p11-s04.test.mjs` exit 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S38 - Review round 2 fix: Git's C-quoted names used or printed as real paths
+
+- **Kind:** fix
+- **Goal:** these scripts read and print the real name of every file that Git lists; reaches `/retire-product` plan and apply, both retire (0 targets) and fold; `Branch Landing` and every other caller of `modifiedProducts` in both lanes; the `main` merge stops of `/work-planner`, `/pull-work`, and `/retire-product`; inputs with a non-ASCII name: a Keep doc, a `sweep` file, a file under `.workflow/adr/`, `.workflow/incubations/`, or `docs/research/`, a file locked by another Product, an outgoing suite or support file, the only changed file of a Plan folder, a conflicting file
+- **Depends on:** S37
+- **Tier:** junior - the same `-z` reading in four listings
+- **Restores:** review - Git's C-quoted names are used or printed as real paths; reproduced in `blast-radius.mjs:358`, `land.mjs:29`, and `branch.mjs:98` and `:181`; reaches `/retire-product` plan and apply, both retire (0 targets) and fold; `Branch Landing` and every other caller of `modifiedProducts` in both lanes; the `main` merge stops of `/work-planner`, `/pull-work`, and `/retire-product`; inputs with a non-ASCII name: a Keep doc, a `sweep` file, a file under `.workflow/adr/`, `.workflow/incubations/`, or `docs/research/`, a file locked by another Product, an outgoing suite or support file, the only changed file of a Plan folder, a conflicting file
+- **Pre-fix:** 1069da4ba2a8778471fad6200be79ef6bf8f68ea
+- **Files:** edit `core/skills/retire-product/scripts/blast-radius.mjs`; edit `core/skills/pull-work/scripts/land.mjs`; edit `core/skills/pull-work/scripts/branch.mjs`
+- **Old lint fixes:**
+  - core/skills/pull-work/scripts/land.mjs:142 sonarjs/no-nested-conditional - Extract this nested ternary operation into an independent statement.
+  - core/skills/pull-work/scripts/land.mjs:208 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 20 to the 15 allowed.
+  - core/skills/retire-product/scripts/blast-radius.mjs:32 sonarjs/no-nested-conditional - Extract this nested ternary operation into an independent statement.
+  - core/skills/retire-product/scripts/blast-radius.mjs:105 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 21 to the 15 allowed.
+  - core/skills/retire-product/scripts/blast-radius.mjs:220 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 18 to the 15 allowed.
+  - core/skills/retire-product/scripts/blast-radius.mjs:354 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 25 to the 15 allowed.
+  - core/skills/retire-product/scripts/blast-radius.mjs:481 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 55 to the 15 allowed.
+  - core/skills/retire-product/scripts/blast-radius.mjs:501 max-depth - Blocks are nested too deeply (5). Maximum allowed is 4.
+  - core/skills/retire-product/scripts/blast-radius.mjs:503 max-depth - Blocks are nested too deeply (6). Maximum allowed is 4.
+  - core/skills/retire-product/scripts/blast-radius.mjs:506 max-depth - Blocks are nested too deeply (5). Maximum allowed is 4.
+  - core/skills/retire-product/scripts/blast-radius.mjs:548 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 17 to the 15 allowed.
+  - core/skills/retire-product/scripts/blast-radius.mjs:572 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 34 to the 15 allowed.
+- **Patterns:** `core/skills/pull-work/scripts/tracked-docs.mjs:26 - tagLines(): git grep -z and its reader`; `core/skills/pull-work/scripts/branch.mjs:23 - changedPaths(): names split at NUL`
+- **Decisions:**
+  - `git grep` in `scanLeftoverReferences` gets `-z`, read with the same pattern as `tagLines`; a trailing `\r` is removed from the text.
+  - `modifiedProducts` in `land.mjs` and both `--diff-filter=U` listings in `branch.mjs` get `-z` and split at NUL.
+  - The other Git listings without `-z` in `core/` have no failing input and stay as they are.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; add dependencies; run the mutation gate; commit
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R141-35|R141-36|R141-37|R142-27|R135-28|R134-08)\]" core/tools/workflow-core/tests/acceptance/p21-s01.test.mjs core/tools/workflow-core/tests/acceptance/p12-s01.test.mjs core/tools/workflow-core/tests/acceptance/p11-s04.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S39 - Regression cases for S40
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R205-08, R203-04, R202-08, R20-14, R186-30
+- **Restores:** R205-08, R203-04, R202-08, R20-14, R186-30
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p49-s05.test.mjs`, `core/tools/workflow-core/tests/acceptance/p49-s09.test.mjs`, `core/tools/workflow-core/tests/acceptance/p49-s07.test.mjs`, `core/tools/workflow-core/tests/acceptance/p03-s01.test.mjs`, `core/tools/workflow-core/tests/acceptance/p41-s02.test.mjs`
+- **Goal:** the output of a Git child that Node cuts off at `maxBuffer` is never read as a complete or an absent result (R20, R186, R202, R203, R205). The finding: five readers ignore the cut, so changed lines, files, or a whole spec are lost with no message. Failing inputs:
+  - R205-08 (`p49-s05.test.mjs`): a 70 MB `assets/clip.bin` committed on the branch and a survivor on changed line 12 of `src/total.mjs`, then `open`: exit 3 with that target (today exit 0, `nothing to score on changed lines`).
+  - R203-04 (`p49-s09.test.mjs`): the same 70 MB file committed after the `Late Fix` commit, then `late` with a survivor on a line that the fix changed: the record holds the survivor.
+  - R202-08 (`p49-s07.test.mjs`): the marked suite line of R202-06 (no `location:`), a tracked file listing over 1 MiB, and a sum test that fails once: `run` exits 0 with its `Passed by itself:` line (today exit 1, `the full suite failed and named no failing test`).
+  - R20-14 (`p03-s01.test.mjs`): a 1.2 MB spec: `status` prints `unchanged` at the reconcile point (today exit 1, `missing spec`); after a committed amend of a `done` Plan, `candidates` lists `spec changed` (today not listed).
+  - R186-30 (`p41-s02.test.mjs`): a reconciled 1.2 MB calc spec and a Plan at `Next: P02 S01`, then `queue.mjs status`: `calc: building` and `Next: /pull-work calc` (today `needs plan` and `/work-planner calc`).
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R205-08|R203-04|R202-08|R20-14|R186-30)\]" core/tools/workflow-core/tests/acceptance/p49-s05.test.mjs core/tools/workflow-core/tests/acceptance/p49-s09.test.mjs core/tools/workflow-core/tests/acceptance/p49-s07.test.mjs core/tools/workflow-core/tests/acceptance/p03-s01.test.mjs core/tools/workflow-core/tests/acceptance/p41-s02.test.mjs` exit 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 5 files
+
+## S40 - Review round 2 fix: cut-off or failed Git output read as a complete or absent result
+
+- **Kind:** fix
+- **Goal:** no reader takes a cut-off Git output for a whole or an absent one; reaches every Card Kind; `measure` in `open`, `open --again`, `verdict`, `settle`, and `late` (`standard` lane); `gate-suites.mjs run` and the full run that replaces a `rerun` (both lanes); `reconcile-check.mjs status` and `candidates`, and through them `route.mjs`, `land.mjs`, `/work-planner`, `/pull-work`, and `/retire-product`; `queue.mjs status`; the Handoff input of a Deep Review; inputs: a changed binary or text file over 64 MiB outside the mutated files, a file listing over 1 MiB, a spec over 1 MiB
+- **Depends on:** S39, S38
+- **Tier:** senior - five readers in two tools, with a changed diff scope
+- **Restores:** review - a Git child whose output is cut off at `maxBuffer` (or that fails) is read as a complete or an absent result, with no stop that names the cause; found in `mutation-round.mjs:286`, `gate-suites.mjs:89`, `reconcile-check.mjs:23`, `branch.mjs:16`, and `handoffs.mjs:240`; reaches every Card Kind; `measure` in `open`, `open --again`, `verdict`, `settle`, and `late` (`standard` lane); `gate-suites.mjs run` and the full run that replaces a `rerun` (both lanes); `reconcile-check.mjs status` and `candidates`, and through them `route.mjs`, `land.mjs`, `/work-planner`, `/pull-work`, and `/retire-product`; `queue.mjs status`; the Handoff input of a Deep Review; inputs: a changed binary or text file over 64 MiB outside the mutated files, a file listing over 1 MiB, a spec over 1 MiB
+- **Pre-fix:** 1069da4ba2a8778471fad6200be79ef6bf8f68ea
+- **Files:** edit `core/skills/pull-work/scripts/mutation-round.mjs`; edit `core/skills/pull-work/scripts/gate-suites.mjs`; edit `core/skills/pull-work/scripts/reconcile-check.mjs`; edit `core/skills/pull-work/scripts/branch.mjs`; edit `core/tools/skill-review/src/handoffs.mjs`
+- **Old lint fixes:**
+  - core/tools/skill-review/src/handoffs.mjs:64 sonarjs/no-nested-conditional - Extract this nested ternary operation into an independent statement.
+  - core/tools/skill-review/src/handoffs.mjs:76 sonarjs/no-collapsible-if - Merge this if statement with the nested one.
+  - core/tools/skill-review/src/handoffs.mjs:101 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 16 to the 15 allowed.
+  - core/tools/skill-review/src/handoffs.mjs:180 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 26 to the 15 allowed.
+  - core/tools/skill-review/src/handoffs.mjs:235 sonarjs/no-nested-conditional - Extract this nested ternary operation into an independent statement.
+  - core/tools/skill-review/src/handoffs.mjs:284 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 21 to the 15 allowed.
+  - core/tools/skill-review/src/handoffs.mjs:347 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 40 to the 15 allowed.
+  - core/tools/skill-review/src/handoffs.mjs:401 sonarjs/no-nested-conditional - Extract this nested ternary operation into an independent statement.
+- **Patterns:** `core/skills/pull-work/scripts/mutation-round.mjs:267 - measure(): the diff to limit`; `core/skills/pull-work/scripts/mutation-round.mjs:91 - git(): the maxBuffer of its siblings`
+- **Decisions:**
+  - `measure` limits its diff to the paths in `result.files` plus the `file` of each survivor (the Mutation Contract does not promise that a survivor's file is in `files`), with `--literal-pathspecs` and `--`. With no paths it runs no diff, because an empty pathspec would diff everything. It keeps every option of S32, also `--text`.
+  - Windows limits a command line to about 32,000 characters, so a long path list runs in batches.
+  - A non-zero status or an error of that diff ends with exit 2 and one line on stderr, before the record is written.
+  - The `git` helpers in `gate-suites.mjs`, `branch.mjs`, and `handoffs.mjs`, and `gitShow` in `reconcile-check.mjs`, get `maxBuffer: 64 * 1024 * 1024`, as their siblings have. `queue.mjs` reads through `branch.mjs` and does not change.
+  - The comparison rule of `reconcile-check.mjs` does not change. `handoffs.mjs` belongs to `skill-review`, whose Oracle is `tests/skill-review`; no test there changes.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; add dependencies; run the mutation gate; commit
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R205-08|R203-04|R202-08|R20-14|R186-30)\]" core/tools/workflow-core/tests/acceptance/p49-s05.test.mjs core/tools/workflow-core/tests/acceptance/p49-s09.test.mjs core/tools/workflow-core/tests/acceptance/p49-s07.test.mjs core/tools/workflow-core/tests/acceptance/p03-s01.test.mjs core/tools/workflow-core/tests/acceptance/p41-s02.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 5 files
+
+## S41 - Regression cases for S42
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R128-38, R128-39
+- **Restores:** R128-38, R128-39
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p49-s06.test.mjs`
+- **Goal:** a `verdict` that stops because its diff fails leaves the mutation round as it was, so the same `verdict` ends it (R128). The finding: `verdict` writes the Waiver File, the Card, and its `completed` plan row before `measure` runs its diff, so the exit 2 of a failed diff leaves a half-ended round. Failing inputs, each with two targets, a suite that kills, and a claim on the first target; a gate result that also lists `../outside.mjs` in `files` makes the diff fail:
+  - R128-38: the first `verdict calc P03 --confirmed` gets that gate result with no survivors: exit 2, `plan.md` and the phase file unchanged, no Waiver File. The same `verdict` with a clean gate result: exit 0, `closed 2 of 2 survivors, 1 equivalents`, the test `Commit:` line, the Card `completed`, and one round Card in the plan (today exit 2, `no open mutation fix round`).
+  - R128-39: the claim is rejected with `--rejected "<id>=total([]) | returns 0 | returns 1"` and the gate reports the first target as a survivor: the first `verdict` gets that gate result: exit 2. The same `verdict` without the path in `files`: exit 5, `closed 1 of 2 survivors, 0 equivalents`, and the `Settle:` line (today exit 2, `no open mutation fix round`).
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R128-38|R128-39)\]" core/tools/workflow-core/tests/acceptance/p49-s06.test.mjs` exit 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S42 - Review round 3 fix: a stop after the round's first write
+
+- **Kind:** fix
+- **Goal:** a `verdict` that stops because its diff fails writes no Waiver, no Card change, no plan row, and no record, so the same `verdict` or `fail` can still end the one round; reaches every Card Kind in the Phase, through the mutation `fix` Card; `standard` lane only; `verdict` after `open` and after `open --again`, both when it would exit 0 and when it would exit 5, with or without a rerun; inputs: a diff that returns non-zero, has a spawn error, or is cut off at 64 MiB
+- **Depends on:** S41
+- **Tier:** junior - two statements move up in one function
+- **Restores:** review - `verdict` writes the Waiver File, the Card, and the `completed` plan row before `measure` runs its diff, so the exit 2 of `diffOf` leaves a half-ended round; reproduced at `mutation-round.mjs:977`; reaches every Card Kind in the Phase, through the mutation `fix` Card; `standard` lane only; `verdict` after `open` and after `open --again`, both when it would exit 0 and when it would exit 5, with or without a rerun; inputs: a diff that returns non-zero, has a spawn error, or is cut off at 64 MiB
+- **Pre-fix:** 1fc33af3473e1477bffcc327fcdcb584d7b34cd9
+- **Files:** edit `core/skills/pull-work/scripts/mutation-round.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/mutation-round.mjs:1010 - settle: measures before its first write`
+- **Decisions:**
+  - In `verdict`, the two statements `const claims = claimsToSettle(...)` and `const changes = ... verdictResult(...)` move directly after `const equivalents = cardEquivalents(...)`, before `persistWaivers`. `writeConfirmed` and `writeTakenBack` change only the Card in memory, so they stay first.
+  - Exit 2 and its one stderr line `git diff failed: <cause>` stay as they are.
+  - `facts.json` is replaced by the rerun's facts (`rerun-facts.json`) only after `changes` is computed and before `persistWaivers`, not inside `rerunGate`. A stop therefore keeps the facts of the step's first run: a retry whose own rerun fails, or whose `Done when` fails after a take-back, reverts the tests and must not count the targets that only those tests killed as closed. `endRound` still reads the replaced file.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; add dependencies; run the mutation gate; commit
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R128-38|R128-39)\]" core/tools/workflow-core/tests/acceptance/p49-s06.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 1 files

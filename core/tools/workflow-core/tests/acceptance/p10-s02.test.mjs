@@ -8,6 +8,9 @@ import { repoRoot, tempRepo } from '../../support/harness.mjs';
 
 const SCRIPT = 'core/skills/pull-work/scripts/mutation-round.mjs';
 const AGENT_INSTRUCTIONS = ['AGENTS', 'md'].join('.');
+// Lines 4 to 12, so that every survivor line exists.
+const PAD = Array.from({ length: 9 }, (_, i) => `export const k${i + 4} = ${i + 4};\n`).join('');
+const COMPLETED_ROW = '| S03 | Kill P01 mutation survivors, round 1 | completed |';
 
 function cleanEnv(extra = {}) {
   const env = { ...process.env, ...extra };
@@ -55,13 +58,15 @@ function cardSection(phaseText, id) {
 
 function setupFixture() {
   const repo = tempRepo();
+  // Every file added after this commit holds only changed lines.
+  const emptyBase = repo.commit('empty');
   const extDir = mkdtempSync(join(tmpdir(), 'wfcore-p10-s02-'));
   const responseFile = join(extDir, 'gate-response.json');
   const countFile = join(extDir, 'gate-count.txt');
 
   repo.write('.gitignore', 'reports/\n');
   repo.write(AGENT_INSTRUCTIONS, '# Demo\nStack: fake-stack\n');
-  repo.write('src/a.mjs', 'export function a(n) {\n  return n > 0 ? n + 1 : 0;\n}\n');
+  repo.write('src/a.mjs', `export function a(n) {\n  return n > 0 ? n + 1 : 0;\n}\n${PAD}`);
   repo.write(
     'test/unit/a.test.mjs',
     'import assert from "node:assert/strict";\nimport { test } from "node:test";\nimport { a } from "../../src/a.mjs";\ntest("a", () => assert.equal(a(1), 2));\n',
@@ -78,7 +83,7 @@ function setupFixture() {
       '- Next: gate P01',
       `- Tests locked: \`${baseSha}\``,
       '- Oracle: `tests/acceptance`',
-      `- Phase base: \`${baseSha}\``,
+      `- Phase base: \`${emptyBase}\``,
       `- Reconciled: \`${baseSha}\``,
       '',
       '## P01 slices',
@@ -208,8 +213,8 @@ const SURVIVOR_ARITH = {
   diff: 'n - 1',
 };
 
-test('[R128-04] check sends round to review when unit-suite edit passes rerun with exit 0', () => {
-  const { repo, env, setGate, cleanup } = setupFixture();
+test('[R128-04] check sends a unit-suite edit to review without a gate run, and verdict reruns the gate once', () => {
+  const { repo, env, setGate, gateCount, cleanup } = setupFixture();
   try {
     setGate(2, {
       files: ['src/a.mjs'],
@@ -238,21 +243,27 @@ test('[R128-04] check sends round to review when unit-suite edit passes rerun wi
     const checkRes = runRound(repo.dir, ['check', 'demo', 'P01'], env);
     assert.equal(checkRes.status, 4, `check failed: ${checkRes.stderr}`);
     assert.deepEqual(stdoutLines(checkRes.stdout), ['Review: S03']);
-    assert.equal(readFileSync(join(repo.dir, 'test/unit/a.test.mjs'), 'utf8'), editedTest);
+    assert.equal(gateCount(), 1, 'check must not run the gate script');
 
-    const phaseText = readFileSync(join(repo.dir, '.workflow/plans/demo/phase-01.md'), 'utf8');
-    const s03 = cardSection(phaseText, 'S03');
-    assert.ok(
-      s03.includes('- **Rerun survivors:** none'),
-      `expected - **Rerun survivors:** none in S03:\n${s03.join('\n')}`,
-    );
+    const verdictRes = runRound(repo.dir, ['verdict', 'demo', 'P01'], env);
+    assert.equal(verdictRes.status, 0, `verdict failed: ${verdictRes.stdout}${verdictRes.stderr}`);
+    assert.deepEqual(stdoutLines(verdictRes.stdout), [
+      'Mutation: fake-mut - 1 files, 2 killed, 0 unproven survivors, score 100.0% on changed lines',
+      'Mutation log: reports/m.log',
+      'Mutation fix round: closed 2 of 2 survivors, 0 equivalents',
+      'Commit: test(demo): kill P01 mutation survivors',
+    ]);
+    assert.equal(gateCount(), 2, 'verdict runs the gate script once');
+    assert.equal(readFileSync(join(repo.dir, 'test/unit/a.test.mjs'), 'utf8'), editedTest);
+    const planText = readFileSync(join(repo.dir, '.workflow/plans/demo/plan.md'), 'utf8');
+    assert.ok(planText.includes(COMPLETED_ROW), `expected S03 completed in plan.md:\n${planText}`);
   } finally {
     cleanup();
   }
 });
 
-test('[R128-05] check sends round to review when remaining survivor is claimed', () => {
-  const { repo, env, setGate, cleanup } = setupFixture();
+test('[R128-05] check sends a round with a claimed survivor to review', () => {
+  const { repo, env, setGate, gateCount, cleanup } = setupFixture();
   try {
     setGate(2, {
       files: ['src/a.mjs'],
@@ -269,14 +280,6 @@ test('[R128-05] check sends round to review when remaining survivor is claimed',
       'import assert from "node:assert/strict";\nimport { test } from "node:test";\nimport { a } from "../../src/a.mjs";\ntest("a", () => { assert.equal(a(1), 2); assert.equal(a(-1), 0); });\n';
     repo.write('test/unit/a.test.mjs', editedTest);
 
-    setGate(2, {
-      files: ['src/a.mjs'],
-      unitSuites: ['test/unit/**/*.test.mjs'],
-      counts: { killed: 1, survived: 1 },
-      survivors: [SURVIVOR_ARITH],
-      cause: null,
-      log: 'reports/m.log',
-    });
     const checkRes = runRound(
       repo.dir,
       ['check', 'demo', 'P01', '--claim', 'src/a.mjs:9:2:Arith=both branches return 0 when n is 0'],
@@ -284,6 +287,7 @@ test('[R128-05] check sends round to review when remaining survivor is claimed',
     );
     assert.equal(checkRes.status, 4, `check failed: ${checkRes.stderr}`);
     assert.deepEqual(stdoutLines(checkRes.stdout), ['Review: S03']);
+    assert.equal(gateCount(), 1, 'check must not run the gate script');
 
     const phaseText = readFileSync(join(repo.dir, '.workflow/plans/demo/phase-01.md'), 'utf8');
     const s03 = cardSection(phaseText, 'S03');
@@ -298,63 +302,7 @@ test('[R128-05] check sends round to review when remaining survivor is claimed',
   }
 });
 
-test('[R128-06] check fails round and opens round 2 when rerun leaves unclaimed survivor', () => {
-  const { repo, env, setGate, cleanup } = setupFixture();
-  try {
-    setGate(2, {
-      files: ['src/a.mjs'],
-      unitSuites: ['test/unit/**/*.test.mjs'],
-      counts: { killed: 0, survived: 2 },
-      survivors: [SURVIVOR_COND, SURVIVOR_ARITH],
-      cause: null,
-      log: 'reports/m.log',
-    });
-    const openRes = runRound(repo.dir, ['open', 'demo', 'P01'], env);
-    assert.equal(openRes.status, 3, `open failed: ${openRes.stderr}`);
-
-    const editedTest =
-      'import assert from "node:assert/strict";\nimport { test } from "node:test";\nimport { a } from "../../src/a.mjs";\ntest("a", () => { assert.equal(a(1), 2); assert.equal(a(-1), 0); });\n';
-    repo.write('test/unit/a.test.mjs', editedTest);
-
-    setGate(2, {
-      files: ['src/a.mjs'],
-      unitSuites: ['test/unit/**/*.test.mjs'],
-      counts: { killed: 1, survived: 1 },
-      survivors: [SURVIVOR_ARITH],
-      cause: null,
-      log: 'reports/m.log',
-    });
-    const checkRes = runRound(repo.dir, ['check', 'demo', 'P01'], env);
-    assert.equal(checkRes.status, 3, `check failed: ${checkRes.stderr}`);
-    assert.deepEqual(stdoutLines(checkRes.stdout), ['Dispatch: S04']);
-
-    const planText = readFileSync(join(repo.dir, '.workflow/plans/demo/plan.md'), 'utf8');
-    assert.ok(
-      planText.includes('| S03 | Kill P01 mutation survivors, round 1 | completed |'),
-      `expected S03 completed in plan.md:\n${planText}`,
-    );
-
-    const phaseText = readFileSync(join(repo.dir, '.workflow/plans/demo/phase-01.md'), 'utf8');
-    const s03 = cardSection(phaseText, 'S03');
-    assert.ok(
-      s03.includes('- **Outcome:** round 1 failed - survivors remain: src/a.mjs:9:2:Arith'),
-      `expected S03 outcome:\n${s03.join('\n')}`,
-    );
-
-    const s04 = cardSection(phaseText, 'S04');
-    assert.ok(s04[0].startsWith('## S04 - Kill P01 mutation survivors, round 2'));
-    const targetsIdx = s04.indexOf('- **Targets:**');
-    assert.notEqual(targetsIdx, -1, `expected - **Targets:** in S04:\n${s04.join('\n')}`);
-    assert.ok(s04[targetsIdx + 1]?.includes('src/a.mjs:9:2:Arith'));
-    assert.ok(!s04.some((line) => line.includes('src/a.mjs:3:7:Cond')));
-
-    assert.equal(readFileSync(join(repo.dir, 'test/unit/a.test.mjs'), 'utf8'), editedTest);
-  } finally {
-    cleanup();
-  }
-});
-
-test('[R128-07] check reverts round edits and skips gate when path outside unitSuites changed', () => {
+test('[R128-07] check reverts round edits and ends the round without a gate run when a path outside unitSuites changed', () => {
   const { repo, env, setGate, gateCount, cleanup } = setupFixture();
   try {
     const origSrc = readFileSync(join(repo.dir, 'src/a.mjs'), 'utf8');
@@ -376,8 +324,14 @@ test('[R128-07] check reverts round edits and skips gate when path outside unitS
     repo.write('test/unit/a.test.mjs', 'import { a } from "../../src/a.mjs";\n');
 
     const checkRes = runRound(repo.dir, ['check', 'demo', 'P01'], env);
-    assert.equal(checkRes.status, 3, `check failed: ${checkRes.stderr}`);
-    assert.deepEqual(stdoutLines(checkRes.stdout), ['Dispatch: S04']);
+    assert.equal(checkRes.status, 0, `check failed: ${checkRes.stderr}`);
+    assert.deepEqual(stdoutLines(checkRes.stdout), [
+      'Mutation round over: changed src/a.mjs outside unitSuites',
+      'Mutation: fake-mut - 1 files, 0 killed, 1 unproven survivors, score 0.0% on changed lines',
+      'Mutation log: reports/m.log',
+      'Mutation fix round: closed 0 of 1 survivors, 0 equivalents',
+      'Commit: docs(demo): record P01 mutation round',
+    ]);
 
     assert.equal(readFileSync(join(repo.dir, 'src/a.mjs'), 'utf8'), origSrc);
     assert.equal(readFileSync(join(repo.dir, 'test/unit/a.test.mjs'), 'utf8'), origTest);
@@ -386,15 +340,19 @@ test('[R128-07] check reverts round edits and skips gate when path outside unitS
     const phaseText = readFileSync(join(repo.dir, '.workflow/plans/demo/phase-01.md'), 'utf8');
     const s03 = cardSection(phaseText, 'S03');
     assert.ok(
-      s03.includes('- **Outcome:** round 1 failed - changed src/a.mjs outside unitSuites'),
+      s03.includes('- **Outcome:** round over - changed src/a.mjs outside unitSuites'),
       `expected S03 scope-failure outcome:\n${s03.join('\n')}`,
     );
+    const planText = readFileSync(join(repo.dir, '.workflow/plans/demo/plan.md'), 'utf8');
+    assert.ok(planText.includes(COMPLETED_ROW), `expected S03 completed in plan.md:\n${planText}`);
+    assert.ok(planText.includes('- Next: gate P01'), `expected - Next: gate P01 in plan.md:\n${planText}`);
+    assert.ok(!/^## S04 /m.test(phaseText), 'no second fix Card may exist');
   } finally {
     cleanup();
   }
 });
 
-test('[R127-13] check stops and reverts all round changes when rerun breaks the Mutation Contract', () => {
+test('[R127-13] verdict stops and reverts all round changes when the rerun breaks the Mutation Contract', () => {
   const { repo, env, setGate, cleanup } = setupFixture();
   try {
     setGate(2, {
@@ -412,14 +370,14 @@ test('[R127-13] check stops and reverts all round changes when rerun breaks the 
       'import assert from "node:assert/strict";\nimport { test } from "node:test";\nimport { a } from "../../src/a.mjs";\ntest("a", () => { assert.equal(a(1), 2); assert.equal(a(-1), 0); });\n';
     repo.write('test/unit/a.test.mjs', round1Test);
 
-    const check1Res = runRound(repo.dir, ['check', 'demo', 'P01'], env);
-    assert.equal(check1Res.status, 3, `round 1 check failed: ${check1Res.stderr}`);
-    assert.deepEqual(stdoutLines(check1Res.stdout), ['Dispatch: S04']);
+    const checkRes = runRound(repo.dir, ['check', 'demo', 'P01'], env);
+    assert.equal(checkRes.status, 4, `check failed: ${checkRes.stderr}`);
+    assert.deepEqual(stdoutLines(checkRes.stdout), ['Review: S03']);
 
     setGate(0, { files: ['src/a.mjs'], unitSuites: ['test/unit/**/*.test.mjs'], counts: { killed: 0, survived: 1 }, survivors: [SURVIVOR_ARITH], cause: null, log: 'reports/m.log' });
-    const check2Res = runRound(repo.dir, ['check', 'demo', 'P01'], env);
-    assert.equal(check2Res.status, 1, `round 2 check should exit 1: ${check2Res.stderr}`);
-    const out = stdoutLines(check2Res.stdout);
+    const verdictRes = runRound(repo.dir, ['verdict', 'demo', 'P01'], env);
+    assert.equal(verdictRes.status, 1, `verdict should exit 1: ${verdictRes.stderr}`);
+    const out = stdoutLines(verdictRes.stdout);
     assert.equal(out[0], 'Mutation stopped: gate script broke the Mutation Contract - exit 0 with survivors');
     assert.equal(gitStatus(repo.dir), '');
 
@@ -471,7 +429,7 @@ test('[R128-16] check keeps an edit inside a unit-suite directory sent without a
     const phaseText = readFileSync(join(repo.dir, phaseFile), 'utf8');
     const s03 = cardSection(phaseText, 'S03');
     assert.ok(
-      !s03.includes('- **Outcome:** round 1 failed - changed tests/unit/total.test.mjs outside unitSuites'),
+      !s03.includes('- **Outcome:** round over - changed tests/unit/total.test.mjs outside unitSuites'),
       `unexpected scope failure in S03:\n${s03.join('\n')}`,
     );
     assert.equal(readFileSync(join(repo.dir, 'tests/unit/total.test.mjs'), 'utf8'), editedTest);

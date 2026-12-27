@@ -91,6 +91,11 @@ function setupFixture() {
   repo.write('.github/skills/fake-mut/scripts/mutation-gate.mjs', GATE_BODY);
 
   const baseSha = repo.commit('base');
+  // The survivor lines 3 and 9 are changed on a Working Branch, so both are changed lines.
+  const branched = spawnSync('git', ['switch', '-c', 'workflow/demo-p01'], { cwd: repo.dir, encoding: 'utf8' });
+  assert.equal(branched.status, 0, branched.stderr);
+  const pad = Array.from({ length: 8 }, (_, i) => `export const k${i + 5} = ${i + 5};\n`).join('');
+  repo.write('src/a.mjs', `export function add(a, b) {\n  const sum = a + b;\n  return sum;\n}\n${pad}`);
 
   repo.write(
     '.workflow/plans/calc/plan.md',
@@ -187,7 +192,6 @@ function exit2Payload() {
     log: 'reports/m.log',
   };
 }
-
 
 function cardLine(repoDir, id, prefix) {
   const text = readFileSync(join(repoDir, '.workflow/plans/calc/phase-05.md'), 'utf8');
