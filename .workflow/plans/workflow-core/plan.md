@@ -2,8 +2,8 @@
 
 - Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)
 - Lane: standard
-- Next: phase review P50
-- Tests locked: `4f89ca3`
+- Next: P50 S02
+- Tests locked: `9fe76fb`
 - Oracle: `core/tools/workflow-core/tests`
 - Reconciled: `ed3c163d5f3fc44cab2cc906528ea277a069ddd9`
 
@@ -179,13 +179,13 @@
 | P47 | Old lint errors are planned; new tests pass lint, locked tests stay as they are | completed | R195, R196, R193, R199, R99, R147, R150, R169 (cleanup Cards), Q-bounded-tag-retry (lint and format misses), Q-no-whole-repository-lint, Q-locked-tests-stay-as-they-are | [phase-47](phase-47.md) |
 | P48 | `Review` judges unplanned `Lint Exception`s; `Branch Landing` counts them | completed | R198, R200, R122, R149, Q-lint-costs-no-tokens-of-its-own | [phase-48](phase-48.md) |
 | P49 | `Review` and one mutation round run before one full suite; a suite break is a `Late Fix` in the same run | completed | R122, R126 (`killedLines`, `waiverCap` without effect), R127, R128, R129, R135, R137, R140, R145, R146, R149, R150, R151, R153, R155, R156, R158, R159, R161, R170, R171, R201, R202, R203, R204, R205, R206, R207, Q-clean-mutation-pass, Q-bounded-mutation-repair, Q-bounded-autonomy, Q-no-courier-bounce, Q-one-full-suite-run-per-phase, Q-bounded-late-fix-es, Q-mutation-score-target, Q-no-trip-back-to-planning-observational-not-a-gate, Q-no-lost-confirmations | [phase-49](phase-49.md) |
-| P50 | Scoped fix-Card lint checks, and engineers run only their own tests | planned | R193, R195, R197, R198 (autonomous fix Cards), R208, R209, R210, R211, Q-no-forced-cleanup-in-a-fix, Q-live-proof-of-the-guard, Q-smaller-phase-runs-observational-not-a-gate | [phase-50](phase-50.md) |
+| P50 | Scoped fix-Card lint checks, and engineers run only their own tests | in progress | R193, R195, R197, R198 (autonomous fix Cards), R208, R209, R210, R211, Q-no-forced-cleanup-in-a-fix, Q-live-proof-of-the-guard, Q-smaller-phase-runs-observational-not-a-gate | [phase-50](phase-50.md) |
 
 ## P50 slices
 
 | # | Slice | Status |
 |---|-------|--------|
-| S01 | Locked tests expect that a `Review` fix Card is not failed or extended for old lint errors | planned |
-| S02 | Clean up lint errors in core/skills/work-planner/scripts/card-review.mjs | planned |
-| S03 | A fix Card added by `/pull-work` fails only on lint misses it added, and records the old errors it left | planned |
-| S04 | Engineers run only their Card's tests, and the guard hook denies waiting and copying | planned |
+| S01 | Locked tests expect that a `Review` fix Card is not failed or extended for old lint errors | completed |
+| S02 | Clean up lint errors in core/skills/work-planner/scripts/card-review.mjs | ready |
+| S03 | A fix Card added by `/pull-work` fails only on lint misses it added, and records the old errors it left | ready |
+| S04 | Engineers run only their Card's tests, and the guard hook denies waiting and copying | ready |
