@@ -10,10 +10,10 @@
     }
   ],
   "relief": {
-    "name": "late-phase-checks-g51p5",
+    "name": "scoped-card-checks-38dqr",
     "product": "workflow-core",
     "route": "change",
-    "focus": "Build \"The First Relief\" from .workflow/incubations/card-quality-and-rework.md in /pull-work: run the full suite once at the end of a Phase, run mutation once after Review with one fix round, and fix late suite breaks inside /pull-work with a rerun of only what broke, unless the expected behavior must change.",
+    "focus": "Build \"The Second Relief\" from .workflow/incubations/card-quality-and-rework.md, its two levers only, in one Phase of at most 4 Cards: (1) lint Review fix Cards and Late Fix Cards only for errors they add against HEAD, and stop adding old lint errors to them, with cleanup Cards and planned build Cards unchanged; (2) hold engineers and /pull-work to each Card's Done when with a Test scope rule, and have guard-locked-tests.mjs deny sleep, git archive, and git clone only while /pull-work runs a Phase.",
     "phases": 1
   }
 }
