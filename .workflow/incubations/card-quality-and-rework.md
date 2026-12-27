@@ -2,14 +2,14 @@
 
 Status: incubating
 Started: 2026-12-23
-Updated: 2026-12-25
+Updated: 2026-12-26
 
 ## Spark
 - Started from noticing rising rework after `Card`s are created and approved, and expanded after `workflow-core` P46–P48 and `home-repo-workflow` P19 each took ~2.5–3.7 hours with heavy rework between `/work-planner` and `/pull-work`.
 - We are trying to understand what actually drives 3-hour `Phase`s and post-approval rework, and how to deliberately reshape `Phase` overhead, engineering briefs, `Card` checking, and `Phase`/`Card` slicing (one vertical slice per `Phase`, disjoint module `Card`s with a walking-skeleton first `Card`).
 
 ## Current Mental Model
-- **Current focus (Developer, 2026-12-25):** the first `Relief` should move full test runs to the end of the `Phase`. That needs a clear picture of the `Gate` and of how fixes are applied and tested (mapped below). The other facets come after it.
+- **Current focus (Developer, 2026-12-26):** a `Relief` that stops the largest costs by changing when checks run and when the Developer is asked. Its shape is below. Managing the tests themselves better is the real fix, and it follows as its own `Feature`.
 - **Two independent reviews (2026-12-23) grounded the 3-hour `Phase` problem in hard data** (`docs/research/phase-slicing-and-rework-antigravity.md` covering `workflow-core` P41–P48 phase files and `main` landing timestamps; and `docs/research/claude-phase-time-and-slicing-review.md`, a companion Claude Opus 5.6 review of P19 and P48 `Conversation Log`s):
   - **Planned `build` `Card`s are NOT where the 3 hours go (observed in P19 and P48 `Conversation Log`s):** building all planned slices took **12 minutes** in P19 (out of 2h 36m) and **15 minutes** in P48 (out of 3h 27m), with **0 engineer retries** on `build` `Card`s across P41–P47.
   - **Where the ~3 hours actually went (observed in P19 and P48 transcripts + P44–P48 `main` landings):**
@@ -22,12 +22,16 @@ Updated: 2026-12-25
   2. **Rethink `Phase`/`Card` slicing + craft brief for code quality and test speed:** treat the `Phase` as one thin vertical slice owning a few lean acceptance tests, and each `Card` as one cohesive module with disjoint `Files` and fast unit tests—opened by a **walking-skeleton `Card` 1** that locks contracts with one thin working end-to-end path before parallel module `Card`s fan out. Pair with a concise good-code brief, the focused ESLint/SonarJS linter (P44–P48), and extended `Card Check` searches.
 
 ```text
-[1. LOWER FIXED PHASE COST FIRST]
-  - Move full test runs to the end of the Phase   <- first Relief, being explored
-  - Isolate timed/load-sensitive tests from parallel Gate
-  - Defer Waiver approvals to once at Branch Landing
-  - Behavior-preserving Gate fixes stay in /pull-work (no /work-planner bounce)
-  - Shift unit coverage left (Done when coverage) + revisit 0-survivor whole-file Gate
+[1. RELIEF: LOWER FIXED PHASE COST]
+  - Full suite once, at the end; a break reruns only what broke
+  - Mutation after Review, one fix round
+  - Suite breaks are fixed in /pull-work when expected behavior stays the same
+                     |
+                     v
+[1b. FEATURE: MANAGE TESTING BETTER]
+  - Move logic checks from slow acceptance tests to unit tests
+  - Unit tests that leave fewer survivors (coverage in Done when)
+  - Time-limited tests run outside the parallel suite
                      |
                      v
 [2. NEW PHASE / CARD SPLIT (1 Phase = 1 Vertical Slice)]
@@ -47,30 +51,60 @@ Updated: 2026-12-25
   - Card Check with the 4 extra searches (tested below)
 ```
 
-### How the `Gate` and Fixes Work Today (read in `pull-work/SKILL.md` and `gate-suites.mjs` on `main`, 2026-12-25)
+### The First `Relief` (agreed with the Developer, 2026-12-26; not built or tested)
+
+One `Phase` on `workflow-core`, mostly in how `/pull-work` orders its checks. It replaces the queued `card-check-searches-aun76`.
 
 ```text
-Cards built (each runs only its own tests)
-     v
-GATE   1 test suite         pass 1 full; later passes leave out sibling Products
-       2 traceability       reads the saved results of step 1, starts no test
-       3 locked tests unchanged
-       4 mutation           unit suites only
-     v
-REVIEW, three lenses        read the diff
-     v
-deferred sibling suites -> Phase completed -> Branch Landing
+TODAY                                  RELIEF
+build                                  build        each Card runs its own tests
+full suite + traceability              Review       three lenses
+mutation, up to 3 rounds                 fix -> own tests -> Review of the fix
+Review                                 mutation     one round
+  fix -> suite again -> mutation       full suite + traceability + locked tests, once
+      again -> Review of the fix         break -> fix -> rerun only what broke
+deferred sibling suites                Branch Landing   approve or hold
+Branch Landing
 ```
 
-| Fix comes from | How the fix is tested | What runs next |
+| # | Today | With the `Relief` |
 | --- | --- | --- |
-| `Gate` failure (`Triage`) | its own tests, usually after a trip to `/work-planner` | whole `Gate` again |
-| Mutation survivor | its own tests, then a mutation rerun | the `Gate` continues |
-| `Review` finding | regression tests locked first, then its own tests | whole `Gate`, then `Review` of the fix |
+| 1 | Full suite before `Review`, a partial rerun after each round of fixes, then the deferred suites | One full suite at the end |
+| 2 | Mutation on every `Gate` pass, up to 3 fix rounds, then blocked | One round after `Review`. Survivors that nobody proved harmless are listed at `Branch Landing` and do not block. |
+| 3 | A suite break usually goes to `/work-planner` in a new Conversation | `/pull-work` fixes it in the same run, unless the expected behavior would have to change |
+| 4 | A fix after a break reruns the whole `Gate` | The lenses review only that fix. The broken tests and the fix's own tests run again. The full suite does not. |
 
-- **Part of the idea exists:** later passes already defer sibling suites. This helps `workflow-core` little, because its reduced pass was still 2,294 of 3,470 tests in P48.
-- **What allows the move:** mutation and `Review` do not read the suite results. Only traceability does, and it refuses results from another commit, so it has to move with the suite.
-- **What it could save (inferred, not tested):** P48 ran the `Gate` suite 4 times plus 1 deferred run, about 45 minutes in total.
+- **Why mutation moves after `Review`:** in P19, a `Review` fix (S17) rewrote code whose mutants had just been approved, so three of the same patterns came back to the Developer.
+- **What stays:** all three `Review Lens`es, `Review` of each fix, `mutation-reviewer` on every equivalence claim, and the locked-test rules. Nothing lands with a failing test.
+- **No scoped `Gate` before `Review`:** each `Card` already runs its own tests, and every breakage found was in a test outside them.
+- **Left out on purpose:**
+  - Skipping the `Gate` after a docs-only merge. Some tests check `SKILL.md` text, and one P46 break was exactly that.
+  - `Review` of the whole branch instead of only the `Phase`. It is rare (P15 read 26 files for a one-line fixture repair).
+  - Every change to the tests themselves.
+- **Already done outside the `Relief`:** the Developer raised `waiverCap` from the default 3 to 20 in `mutation.workflow.json`. Of the 13 questions found, only P41 (31 mutants) would still have asked.
+
+### What the Conversations Show (counted 2026-12-26)
+
+Covers 25 `Phase`s: `workflow-core` P32-P48, `home-repo-workflow` P14-P19, `skill-review` P16-P17. This machine has no Conversations for P44-P47, so those four come from their phase files only.
+
+| Suite run (21 `Phase`s with Conversations) | Runs | Failed | Cause |
+| --- | --- | --- | --- |
+| First run, after the build | 21 | 5 | 3 broken by a `build` `Card`, 1 time limit (`[R194-31]`), 1 suspended machine |
+| Later runs, after fixes or mutation rounds | 24 | 2 | `[R194-31]` again, both in P48 |
+| Deferred sibling suites | 9 | 0 | |
+
+- **No fix broke a test outside its own.** With P46 and P47 there were six breakages in 5 of 25 `Phase`s, all from planned `build` `Card`s: P32, P36, P40, P46 (two), P47. Each repair was small. Only one, a P46 crash without `git`, was a fault in how code runs.
+- **`Review` finds most issues:** 31 fix `Card`s in 14 `Phase`s, plus 4 replanned P37 fixes. Four of the 31 came from a second round, so `Review` of a fix has to stay. Traceability and the locked-test check found nothing of their own.
+- **Suite reruns are a small cost:** later runs and deferred suites took 128 minutes over the nine `Phase`s since P38 that had them, about 14 minutes each.
+- **`Waiver` questions never changed a decision:** 13 asked, 13 approved, about 100 minutes of waiting. `mutation-reviewer` is the real check. In P37 it rejected a claim with a counterexample.
+
+| Estimated effect (inferred from past runs) | P19 (2h 36m) | P48 (3h 27m) |
+| --- | --- | --- |
+| No stop for confirmed equivalents (`waiverCap`) | 51 min | none |
+| Full suite once | 15 min | 12 min |
+| One mutation fix round | about 10 min | about 15 min |
+| `[R194-31]` time limit, already fixed by P48 S13 | none | about 85 min |
+| **Result** | **about 1h 20m** | **about 1h 35m** |
 
 ### Earlier Experiment: `Card Check` Backtest on Past Phases (2026-12-23)
 
@@ -101,7 +135,7 @@ deferred sibling suites -> Phase completed -> Branch Landing
 | First round of each `Phase` | 164 | 140 (85%) |
 | All later rounds | 46 | 3 (7%) |
 
-- **Reading:** the first round finds real test gaps. Later rounds mostly argue about equivalent mutants. This points to one fix round per `Phase`, with what survives asked about once at `Branch Landing`.
+- **Reading:** the first round finds real test gaps. Later rounds mostly argue about equivalent mutants. The `Relief` therefore keeps one round and lists unproven survivors at `Branch Landing`. Stopping after one round would have left about 3 real gaps across these six `Phase`s.
 - **Against a score threshold:** the 98.9-99.7% scores were measured after a fix round. Estimated first-`Gate` scores were about 89% (P46, P19), 92% (P44), and 94% (P48). A 90% threshold would have passed P44 and P48 with 52 survivors that new tests later killed.
 - **Against changed-lines only:** no survivor in P46-P48 was on an older line; about 20 of 48 were in P44 and P45.
 - **Defects written into `Decisions`:** 4 of 14 `Review` fixes (P44 S13, P45 S08, P45 S09, P19 S17) and the P47 S11 `Gate` fix. All five came from `senior` `Card`s, which weakens the idea that Haiku causes them.
@@ -111,7 +145,7 @@ deferred sibling suites -> Phase completed -> Branch Landing
 | Dimension | Initial Idea / Proposal | Our Context & Take |
 | --- | --- | --- |
 | **Vertical slice at `Phase` level + 1 module per `Card`** | Split work by files/classes with interfaces first for parallel speed | **Fits for code quality & test speed, not build speed:** `build` only took 12–15m (parallelism saves minutes, not hours), *but* disjoint module ownership stops 3–7 `Card`s colliding on one file, keeps one rule in one module, and shifts combinatorial tests into the 1.1s unit suite. **Key refinement:** `Card` 1 must be a *walking skeleton* (contracts + 1 working end-to-end path), not interfaces on paper alone. |
-| **Full test runs at the end** | Run the full suite once, after mutation and `Review` | **Fits, with a late-surprise risk:** nothing before the end needs the suite except traceability. A fix that breaks something elsewhere would show up after `Review` has passed, and its repair needs another `Review` and another full run. |
+| **Full test runs at the end** | Run the full suite once, after `Review` and mutation | **Fits:** only traceability needs the suite results earlier, so it moves with the suite. About 1 `Phase` in 5 may break at the end (projected from 5 of 25), and past repairs were small. `Review` cannot replace the run, because the lenses do not run older tests that depend on the changed code. |
 | **Smaller `Phase`s** | One outcome per `Phase` (split when outcome needs `"and"`) | **Clashes unless fixed `Phase` cost drops first:** at 8–15m per `Gate` pass + approval waits, doubling `Phase` count without cutting fixed overhead slows total delivery. |
 | **Good-code brief for agents** | Brief agents on what constitutes good code | **Fits (keep short & concrete):** focus on reusing existing repo rules, refusing unsupported input over custom decoders (P19 S14/S17), adding no dead guards (equivalent-mutant smell), separating pure logic from I/O, and writing boundary-complete unit tests. Pair with turning on the focused ESLint/SonarJS linter (P44–P48). |
 | **Complexity / duplication `Review Lens`** | Repurpose one post-build `Review Lens` to flag duplication & needless complexity *(Claude proposal)* | **Open tension / clash risk:** every blocking `Review` finding triggers a regression test + fix `Card` + 8–15m `Gate` rerun. Duplication/complexity fits better in focused lint (17ms, 0 tokens), upfront briefs, or an *advisory-only* `Branch Landing` note. |
@@ -119,7 +153,8 @@ deferred sibling suites -> Phase completed -> Branch Landing
 | **Over-pinned prose `Card`s & `junior` (`Tier`)** | One author per `Card` or extended `Card Check` | **Unresolved tension:** `Card Check`'s 4 searches are cheap (+32K tokens across 4 phases), but micro-pinning internal algorithms in prose for Haiku (`junior-engineer`) while planning over a 408 KB spec directly injects planner bugs. Module-level `Card`s with pinned *contracts* (not pseudo-code) favor mid-tier coders (`senior-engineer`). |
 
 ## Tensions & Tradeoffs
-- **Early signal vs. suite cost:** a full run early finds breakage in other code before mutation and `Review` spend time on it. A full run at the end is paid once when nothing breaks. How often a fix breaks something outside its own tests decides which is cheaper, and that has not been counted.
+- **Late break vs. repeated runs:** the first suite run is the only one that found breakage, and the `Relief` delays it until after `Review`. This is accepted because the break is repaired with a targeted rerun.
+- **Traceability after a late fix:** traceability refuses suite results from another commit. A fix after the final suite changes the commit, so the `Relief` needs a rule for which results still count.
 - **The queued `Relief` does not match this direction:** `card-check-searches-aun76` in the `Feature Queue` says "add the four searches". It needs a change through `/queue` before anyone pulls it.
 - **Fixed `Phase` cost vs. `Phase` size:** Until `Gate` runs shrink from 8–15m (by isolating timed tests and moving combinatorial edge cases from slow subprocess acceptance tests into the 1.1s unit suite), slicing into smaller `Phase`s increases total `Gate` time.
 - **TDD locking under module-level `Card`s:** When `Phase`s own only a few black-box acceptance tests and Wave 2 `Card`s build internal modules, what locks quality on Wave 2? Competing options: (a) `test-author` locks contract unit tests before Wave 2, or (b) the Wave 2 module engineer writes unit tests enforced by branch coverage in `Done when` + `Review`, while `test-author` locks the lean `Phase` acceptance tests.
@@ -127,12 +162,13 @@ deferred sibling suites -> Phase completed -> Branch Landing
 - **Zero-survivor mutation vs. pragmatic mutation:** Equivalent mutants sometimes expose real dead guards (P19, P48 S10), *and* sometimes burn 30+ minutes proving regex/ordering equivalence at 99.5% score. Need to decide where the cutoff sits (changed-lines only? score threshold + 0 `NoCoverage`? auto-allow trimming untestable dead guards without bouncing to `/work-planner`?).
 - **Contract adjustments mid-`Phase`:** Under 1-module-per-`Card`, an engineer may discover a contract flaw in Wave 2; allowing lightweight contract amendments without a full `/work-planner` replan trades strict `Card` immutability for lower bounce overhead.
 - **Simplest 80/20 baseline (ordered for fastest payoff):**
-  1. **Cut fixed `Phase` cost immediately:** move full test runs to the end, isolate timed/load-sensitive tests outside the parallel `Gate`, defer `Waiver` approvals to once at `Branch Landing`, let `/pull-work` handle behavior-preserving `Gate` fixes without bouncing to `/work-planner`, and enable the focused `node-esm` linter already built in P44–P48.
+  1. **Cut fixed `Phase` cost immediately:** raise `waiverCap` (done), then build the `Relief` above. If it does not fit one `Phase`, rows 1 and 4 are the core.
   2. **Add a 1-page craft brief + `Done when` branch coverage + the 4 `Card Check` searches** (low cost, zero new agents, directly targets thin unit tests and duplicated rules).
   3. **Run one live trial (`home-repo-workflow` P20 or next `workflow-core` `Phase`) of the new split** (1 vertical slice per `Phase`, walking-skeleton `Card` 1, disjoint module `Card`s with pinned contracts + unit suites, few lean acceptance tests) and compare wall time, rework ratio, and waiting time against P19 and P48 before rewriting `/work-planner` broadly.
 - **Assumptions to verify:**
-  - Whether one full run at the end saves time in practice. A late failure adds a fix, a `Review`, and another full run.
-  - Whether timed tests still need isolating. P48 S13 fixed the slow script behind `[R194-31]` (its trial copy ran in 3 seconds, not 20).
+  - Whether the `Relief` reaches the estimated times. Measure the first `Phase` built with it against P19 and P48.
+  - Whether late breaks stay as rare and small as in the 25 `Phase`s counted.
+  - Whether other time-limited tests fail under a parallel suite. P48 S13 fixed the slow script behind `[R194-31]` (its trial copy ran in 3 seconds, not 20).
   - Whether P19 and P48's timing breakdown (12–15m build vs. 8–15m `Gate`s + 51.5m/90m stalls) is representative of P46, P47, and non-`Personal.Workflow` `Project Repo`s.
   - Whether adding branch coverage to `Done when` + a craft brief cuts Gate mutation rounds sharply without changing the 0-survivor rule, or whether 0-survivor whole-file mutation must also be relaxed.
   - Whether the 4 `Card Check` searches hold their gain on a brand-new `Phase` (backtest searches were written after defects were known). A fairer replay is possible: P48 and P19 were planned after the searches, and git holds their `Card`s from before `Card Check` (`f163b1a` and `3d3d28c`).
@@ -144,16 +180,15 @@ deferred sibling suites -> Phase completed -> Branch Landing
   - `docs/research/phase-slicing-and-rework-antigravity.md` — Antigravity analysis of `workflow-core` P41–P48 phase files, `main` landing timestamps (P45–P48), agent briefs, inverted test pyramid (276 acceptance vs. 28 unit files), and 3-Wave Disjoint-Module slicing proposal.
   - `docs/research/claude-phase-time-and-slicing-review.md` — companion Claude (Opus 5.6) review (2026-12-23) of `home-repo-workflow` P19 (`34028878`, `e2e9b51f`, `27011fa8`) and `workflow-core` P48 (`03e8f64a`, `7b00c569`, `70618dfb`, `3b3ed422`, `4acb1610`, `cc473f74`, `5f339b58`) `Conversation Log`s, phase files, and unit-test speed (933 unit tests in 1.1s vs. 8–15m `Gate` runs).
   - `docs/research/pull-work-session-review-p34-p35.md` — earlier wall-clock baseline showing 8.5m full `Gate` runs at 2,244 tests.
-  - `docs/research/full-gate-performance-analysis.md` (2026-12-15, uncommitted in the `gate-issues` worktree) — P14 `Gate` timing: the suite took 96.7% of 5m 36s, mostly `git` and `node` process starts on Windows. Its option of a scoped pass between fixes is partly built.
+  - `docs/research/full-gate-performance-analysis.md` (2026-12-15): P14 `Gate` timing. The suite took 96.7% of 5m 36s, mostly `git` and `node` process starts on Windows. Its option of a scoped pass between fixes is partly built.
   - Comparison of the two 2026-12-23 research documents, in Claude Code Conversation `80f66d9c` — mutation rounds, first-`Gate` scores, and defects traced to `Decisions`.
   - Backtest of extended `Card Check` and per-`Card` authors on pre-fix snapshots of `workflow-core` P41, P43, P44, and P45 (2026-12-23).
+  - Count of suite runs, `Review` fixes, and `Waiver` questions in the `/pull-work` Conversations from 2026-12-15 to 2026-12-26, in Claude Code Conversation `aaf2c117`.
 
 ## Open Threads
-- **Full runs at the end:** how often did a fix in P44-P48 and P19 break something outside its own tests, and when was it found?
-- **What still runs early:** does anything replace the first full run, such as only the suites that touch the changed files?
-- **Later facets:** the Developer named three to take up after the first `Relief`. They may be the three tradeoffs below (mutation policy, complexity checks, `Wave 2` test locking); not confirmed.
-- **Two copies of this note:** `main` holds an older version. This one continues the version at `e48849b` on `workflow/workflow-issues`.
-- **Mutation gate policy:** Is deferring `Waiver` prompts + adding `Done when` branch coverage enough, or should mutation also move to changed-lines-only / score threshold (and allow `/pull-work` to trim untestable dead guards like P48 S10 in-session)?
+- **Late fix and mutation:** when a fix after the final suite changes mutated code, does mutation run again on it?
+- **Mutation tests and `Review`:** unit tests added in the mutation round now come after `Review`, so only `mutation-reviewer` reads them. Is that enough?
+- **The testing `Feature`:** which acceptance tests move to unit tests first, and is branch coverage in `Done when` part of it?
 - **Code-quality enforcement point:** Keep `Review Lens`es strictly defect-only (relying on focused ESLint/SonarJS + upfront craft brief), or add an advisory/blocking complexity & duplication pass?
 - **Wave 2 unit/contract test ownership:** Should `test-author` lock contract unit tests before Wave 2, or should the module engineer author them under a branch-coverage gate while `test-author` locks only the `Phase`'s lean black-box acceptance tests?
 - **`Tier` & micro-pinning:** Should module-level `Card`s default to contract-pinned `senior` (reserving `junior` for purely mechanical edits), and how does this interact with `cross-product-simplification.md` Track C (shrinking the 408 KB spec context)?
@@ -162,10 +197,10 @@ deferred sibling suites -> Phase completed -> Branch Landing
   - `- Exit 1:` in `## Mutation Fix Rounds` does not name `Formatting commit failed`, which `mutation-round.mjs` can print.
 
 ## Pick Up Here
-- Answer first: when a fix breaks something outside its own tests, how late in the `Phase` is it acceptable to find out? Count how often that happened in P44-P48 and P19 to support the answer, then shape the first `Relief` around moving full test runs to the end.
-- Before building, change the queued `Relief` through `/queue`.
-- Keep for after the first `Relief`:
-  1. **Mutation:** one fix round per `Phase` with survivors asked about at `Branch Landing`, and branch coverage in `Done when`?
+- Replace the queued `Relief` `card-check-searches-aun76` with the one above through `/queue`. Then run `/brain-storm` on it from this note, starting with which suite results still count after a late fix.
+- Commit the `waiverCap` edit first, because `/pull-work` needs a clean tree.
+- Keep for after the `Relief`:
+  1. **Testing `Feature`:** faster, better-placed tests that leave fewer survivors.
   2. **Complexity and duplication:** focused lint plus a craft brief, or a `Review Lens`?
   3. **`Wave 2` tests and `Tier`:** does `test-author` or the module engineer lock them, and do module `Card`s stop pinning algorithms?
   4. **`Card Check`:** add the four searches, after a replay on P48 and P19 if wanted.
