@@ -1,0 +1,158 @@
+# P50 - Scoped fix-Card lint checks, and engineers run only their own tests
+
+- **Outcome:** a fix Card that `/pull-work` adds in a `Review` or `Late Fix` round fails its lint check only on misses that it added, and records how many old lint errors it left. Engineers run only the tests of their Card's `Done when`, name the tests at risk in their report, and are denied waiting commands and copies of the repository by the guard hook.
+- **Covers:** R193, R195, R197, R198 (autonomous fix Cards), R208, R209, R210, R211, Q-no-forced-cleanup-in-a-fix, Q-live-proof-of-the-guard, Q-smaller-phase-runs-observational-not-a-gate
+- **Invariants:**
+  - ES modules (`.mjs`), zero dependencies, Node built-ins only; scripts run from the Project Repo root.
+  - A `-core.mjs` file is pure: no argv, environment, file, network, process, stdout, stderr, exit status, or clock. Its unit suite starts no process and touches no file.
+  - An autonomous fix Card is a Card with `Kind: fix` and a `- **Pre-fix:** <sha>` line. Every other Card keeps today's lint behavior and output, byte for byte.
+  - No file under `core/skills/pull-work/`, `core/skills/work-planner/`, or `core/agents/` names a lint or format tool. No file spells the name of the agent-instructions file (locked `[R22-03]`).
+  - Without `lint.workflow.json` every script prints what it printed before, and starts no lint script.
+  - `guard-locked-tests.mjs` stays one file that imports only Node built-ins: locked `home-repo-workflow` fixtures copy it alone. Its registration in `core/claude-settings.json` and `home/launch.mjs` does not change.
+  - This `Relief` has at most 4 planned Cards, and changes no `home-repo-workflow` file or test.
+- **Harness:**
+  - run: `node --test --test-reporter=tap`; select `--test-name-pattern="<regex of IDs>"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R193-42]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R195, Q-no-forced-cleanup-in-a-fix: that no engineer stops for an error that stands at `HEAD` is agent behavior. S03 checks the check that the engineer runs and the lines that state the rule.
+  - R209, R210: that an engineer runs no wider test, and that the session sends no other command to run, is agent and session behavior. S04 checks the stable markers that state it.
+  - Q-live-proof-of-the-guard: it needs model calls and a network, and the spec allows no suite to run it. `/pull-work` runs it as the `live guard check` of the `Gate` below.
+  - Q-smaller-phase-runs-observational-not-a-gate: read from the Conversations of the next normal `Phase`, with no pass mark.
+- **Planning sweeps:**
+  - Locked tests: [R193-31] core/tools/workflow-core/tests/acceptance/p44-s09.test.mjs - S01; [R195-21] core/tools/workflow-core/tests/acceptance/p47-s08.test.mjs - S01
+  - Sibling rules: not applicable - no Card adds or changes a rule about a clean tree or reverting changes
+  - Path case: S03
+- **Old lint errors:** 4 in 1 files; in Cards: none; cleanup Cards: S02 (core/skills/work-planner/scripts/card-review.mjs, 4)
+- **Gate:**
+  - suite: `node --test --test-reporter=tap "core/tools/workflow-check/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" "tests/integration/*.test.mjs" "tests/cli/*.test.mjs"`
+  - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace workflow-core P50` R193-42 R193-43 R193-44 R193-45 R193-46 R193-47 R193-48 R193-49 R193-50 R197-28 R197-29 R198-12 R195-22 R195-23 R208-01 R208-02 R208-03 R208-04 R208-05 Q-no-forced-cleanup-in-a-fix R209-01 R209-02 R210-01 R211-01 R211-02 R211-03 R211-04 R211-05 R211-06 R211-07 R211-08
+  - lock: `git diff --exit-code <Tests locked> -- core/tools/workflow-core/tests`
+  - mutation: stryker-node-esm (node-esm)
+  - live guard check: once, after the `Gate`'s other steps pass and before the completion commit (Q-live-proof-of-the-guard). Run `git init` in a new folder in the OS temp folder and install the `Working Branch` into it with `scripts/update-home.mjs`; start `claude` and then `copilot` through that folder's `launch.mjs` from this repository's root, each with one non-interactive prompt that has the main session run `sleep 1`, then `senior-engineer` and `junior-engineer` each run `sleep 1`, and that reports each tool result word for word. In both `Harness`es the main session's call must run and both engineers' calls must be denied with the R211 reason. Print both results in the Brief, write them to no file of this repository, and delete the temp folder. A wrong result is a break (`## Late Fix`). A `Harness` that cannot start, for example because of a missing login, is an outside cause: do not complete the `Phase`, leave `Next: gate P50`, and name the cause in the Brief.
+
+## S01 - Locked tests expect that a `Review` fix Card is not failed or extended for old lint errors
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** `[R193-31]` expects the check of the `Review` fix Card to pass over an error that stands at `HEAD`, and `[R195-21]` expects the `Review` line that writes fix Cards to run no search for old lint errors.
+- **Depends on:** none
+- **Tier:** senior - changes what two locked tests expect
+- **Restores:** R193-31, R195-21
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p44-s09.test.mjs`, `core/tools/workflow-core/tests/acceptance/p47-s08.test.mjs`
+- **Files:** none
+- **Decisions:**
+  - `[R193-31]`: the `build` Card S03 and the `setup` Card S04 keep exit 1 and their lines. The `Review` fix Card S05, which has a `Pre-fix:` line, gets exit 0 and exactly the line `Lint checked: 3 files`, because `src/deep/total.mjs` holds the same error at `HEAD`.
+  - `[R195-21]`: the `- Retry:` line still names `- Old lint errors:`. The `- Exit 0: write one` line of `## Review` no longer names it.
+  - No other test in the two files changes.
+- **Do not:** edit any other test; loosen the assertions about the `build` and `setup` Cards
+- **Done when:** TBD
+- **Stop and report if:** a test needs a behavior that no Card pins; a file outside Acceptance tests must change
+
+## S02 - Clean up lint errors in core/skills/work-planner/scripts/card-review.mjs
+
+- **Kind:** fix
+- **Goal:** `core/skills/work-planner/scripts/card-review.mjs` passes the lint rules below with the same behavior.
+- **Depends on:** none
+- **Tier:** senior - splits three functions of a command line that the planning Checkpoints rely on
+- **Restores:** cleanup - old lint errors in core/skills/work-planner/scripts/card-review.mjs
+- **Files:** edit `core/skills/work-planner/scripts/card-review.mjs`
+- **Suites:** `core/tools/workflow-core/tests/acceptance/p39-s01.test.mjs`, `core/tools/workflow-core/tests/acceptance/p39-s02.test.mjs`, `core/tools/workflow-core/tests/acceptance/p39-s03.test.mjs`, `core/tools/workflow-core/tests/acceptance/p47-s02.test.mjs`, `core/tools/workflow-core/tests/acceptance/p47-s03.test.mjs`
+- **Old lint fixes:**
+  - core/skills/work-planner/scripts/card-review.mjs:32 max-params - Function 'report' has too many parameters (5). Maximum allowed is 4.
+  - core/skills/work-planner/scripts/card-review.mjs:32 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 16 to the 15 allowed.
+  - core/skills/work-planner/scripts/card-review.mjs:121 max-params - Function 'saveState' has too many parameters (6). Maximum allowed is 4.
+  - core/skills/work-planner/scripts/card-review.mjs:286 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 17 to the 15 allowed.
+- **Patterns:** `core/skills/pull-work/scripts/focused-lint.mjs:198 - main(): one short line per verb, each verb checking its own arguments`
+- **Decisions:**
+  - `report({ slug, phase }, reportFile, { ids, recheck })`; the output lines come from a helper `reportLines(result, ids, recheck)`.
+  - `saveState({ slug, phase }, { phaseText, ids, findings })`; the spec path is built inside it as `.workflow/specs/<slug>-spec.md`, which both callers pass today. It builds each Card's entry with the existing `currentCard()`.
+  - `runCli` picks the verb and calls one argument check per verb. The shared tests of the slug, the Phase ID, and the Card IDs are named constants.
+  - Every verb, option, exit code, and output line stays byte-identical, and the functions stay in this file.
+- **Do not:** edit `core/tools/workflow-core/tests/**` or `card-review-core.mjs`; add a `Lint Exception`; change any output
+- **Done when:** TBD
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S03 - A fix Card added by `/pull-work` fails only on lint misses it added, and records the old errors it left
+
+- **Kind:** build
+- **Goal:** the focused check of an autonomous fix Card reports only misses that `HEAD` does not hold, no command or text plans old lint errors on such a Card, and `focused-lint.mjs record` writes `- **Old lint errors left:** <n>` on it.
+- **Depends on:** S01, S02
+- **Tier:** senior - changes the check that decides every Card, and the comparison has edge cases
+- **Scenarios:**
+  - Base: a repository with `Stack: acme-stack`, the `Lint Config` `{"addon": "acme-lint"}`, and a `calc` Plan whose P04 holds `Review` fix Card S11 with `- **Pre-fix:** <sha>` and `Files: edit src/total.mjs`. The synthetic lint script covers existing `.mjs` files, honors `--at <ref>`, and reports errors with a rule and a message, unformatted files, and `Lint Exception`s as the file's text says. The content at `HEAD` is committed, and the Card's change is in the working tree.
+  - R193-42: Given `src/total.mjs` with 3 `complexity` errors at `HEAD`, when the working tree changes one other line, inserts 20 lines above them, or raises one message from `complexity 16` to `complexity 17`, then `check calc P04 S11` exits 0 each time with exactly the line `Lint checked: 1 files`.
+  - R193-43: Given the same 3 errors and a new `no-unused` error, when `check` runs, then it exits 1 and prints exactly 1 `lint:` line, which names the new error; given a rule with the messages `x` and `a` at `HEAD` and `b` at line 1, `a` at line 5, and `a` at line 9 now, then the 1 line names line 1; given 1 error `a` at `HEAD` and 2 errors `a` now, then exactly 1 line is printed (failure).
+  - R193-44: Given `src/total.mjs` unformatted at `HEAD` and now, when `check` runs, then it exits 0 with no `format:` line; given it was formatted at `HEAD` and is not now, then it exits 1 with `format: src/total.mjs` (failure).
+  - R193-45: Given `Late Fix` Card S14 with a `Pre-fix:` line that creates `src/round.mjs` with 1 error, when `check calc P04 S14` runs, then it prints 1 `lint:` line for that file; given S14 moves `src/old.mjs`, which has 2 errors at `HEAD`, to `src/new.mjs`, then 2 `lint:` lines name `src/new.mjs` (failure).
+  - R193-46: Given `fix` Card S03 with `Restores: review - quoting defect` and no `Pre-fix:` line, whose file holds an old error, when `check calc P04 S03` runs, then it exits 1 with that error's `lint:` line; given S11 with 1 error more than at `HEAD` and the same errors on S03, then S03 prints every error and S11 only 1 (failure).
+  - R193-47: Given S11 with `Files: edit docs/use.md; delete src/gone.mjs`, and `src/gone.mjs` deleted, when `check` runs, then it exits 0 with exactly `Lint checked: 0 files`.
+  - R193-48: Given 2 old `complexity` errors and trailing spaces that S11 added, when `fix calc P04 S11` runs, then it exits 0, prints no miss line, and the spaces are gone.
+  - R193-49: Given `core.ignorecase` is `true` and S11's `Files` spells the committed `src/total.mjs` as `src/Total.mjs`, when `check` runs, then its old errors count as old and it exits 0.
+  - R193-50: Given a lint script that exits 1 with the cause `acme tool is not installed` only for a call with `--at`, when `check calc P04 S11` runs on a file with an error, then it exits 3 with exactly `Lint stopped: acme tool is not installed` (failure).
+  - R197-28: Given `src/total.mjs` holds a `Lint Exception` with no reason at `HEAD`, when S11 changes another line, then `check` exits 0; when S11 adds a second one with no reason, then it exits 1 with exactly 1 `exception:` line, which ends with `gives no reason` (failure).
+  - R197-29: Given S11 adds a `file` exception that no `add` line names, when `check calc P04 S11 --engineer senior` runs, then it exits 1 with 1 `exception:` line; given a `remove` line of S11 names an exception that stands at `HEAD` and is still there, then it exits 1 with 1 line that ends with `still there after its remove line` (failure).
+  - R198-12: Given a `Lint Exception` at `HEAD` that hides a `complexity` error, when S11 removes the comment and leaves the code, then `check` exits 1 with 1 `lint:` line for that error (failure).
+  - R195-22: Given planned S11, whose file holds 12 old errors, and planned `build` Card S04, whose file holds 2, when `card-review.mjs old calc P04` runs, then it prints 2 `Old lint error:` lines, each ending with `edited by S04`, and `Old lint checked: 2 errors in 1 files`; given S04 names both and the header line is `- **Old lint errors:** 2 in 1 files; in Cards: S04 (2); cleanup Cards: none`, then `card-review.mjs ready calc P04` prints no line that starts with `Old lint errors:`.
+  - R195-23: Given the skill and agent texts, when they are read, then the `- Old lint errors:` bullet of pull-work's `## Dispatch` names `Pre-fix:`; the `- **Missed old lint error:**` line of both engineers names `Pre-fix:`; PHASE-FORMAT's Card Schema has one line for `- **Pre-fix:**` and one for `- **Old lint errors left**`; and work-planner's `## Old Lint Errors` and `### Revise` each name `Pre-fix:`.
+  - R208-01: Given S11 with `edit src/total.mjs; edit src/b.mjs`, which hold 3 and 12 old lint errors, when `record calc P04 S11` runs, then it exits 0 with exactly `Lint recorded: S11 - 2 files, 0 unplanned`, S11's section holds `- **Lint checked:** 2 files` and one line `- **Old lint errors left:** 15`, every other line is unchanged, and a second run leaves the file byte-identical.
+  - R208-02: Given S11's file has no error, when `record` runs, then S11 holds `- **Old lint errors left:** 0`; given S11 edits only `docs/use.md`, or the Card is S03 with no `Pre-fix:` line, or there is no `lint.workflow.json`, then no such line is written.
+  - R208-03: Given S11's file holds 1 error, a `Lint Exception` with no rule, one with no reason, and one whose date is `2001-01-01`, when `record` runs, then S11 holds `- **Old lint errors left:** 4`.
+  - R208-04: Given a lint script that exits 1 with the cause `acme tool is not installed`, when `record calc P04 S11` runs, then it exits 3 with exactly `Lint stopped: acme tool is not installed` and the phase file is byte-identical (failure).
+  - R208-05: Given the `- Lint record:` bullet of pull-work's `## Dispatch`, when it is read, then it names `Old lint errors left`; given completed S11 with `- **Old lint errors left:** 15`, when `landing-lint.mjs` runs on the `Working Branch`, then no output line holds `15` or `Old lint errors left`.
+  - Q-no-forced-cleanup-in-a-fix: Given S11 edits 2 files that hold 29 old errors, when the lint command that `done-when.mjs tap --card calc P04 S11 --engineer senior` prints runs before any change and again after a one-line change, then both runs exit 0 with no miss line.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p50-s03.test.mjs`
+- **Files:** create `core/skills/pull-work/scripts/added-lint-core.mjs`, `tests/unit/added-lint-core.test.mjs`; edit `core/skills/pull-work/scripts/focused-lint.mjs`, `core/skills/pull-work/scripts/lint-record.mjs`, `core/skills/pull-work/scripts/lint-record-core.mjs`, `core/skills/pull-work/scripts/old-lint.mjs`, `core/skills/work-planner/scripts/card-review.mjs`, `tests/unit/lint-record-core.test.mjs`, `core/skills/pull-work/SKILL.md`, `core/skills/work-planner/SKILL.md`, `core/skills/work-planner/references/PHASE-FORMAT.md`, `core/agents/junior-engineer.agent.md`, `core/agents/senior-engineer.agent.md`
+- **Patterns:** `core/skills/pull-work/scripts/lint-core.mjs:167 - addedErrors(): the count per path and rule`; `core/skills/pull-work/scripts/lint-record.mjs:15 - baseline(): the lint run at HEAD`; `core/skills/pull-work/scripts/lint-record-core.mjs:63 - withLintCheck(): one field replaced in place or added last`; `tests/unit/lint-record-core.test.mjs:1 - a unit suite of a pure lint module`
+- **Decisions:**
+  - `added-lint-core.mjs` exports `isAutonomousFix(sectionText)`, true when the section has `- **Kind:** fix` and a line that matches `/^- \*\*Pre-fix:\*\*\s*`?([^\s`]+)`?\s*$/`, and `addedMisses(result, head, ignoreCase)`, which returns `{ files, errors, unformatted }` for `missLines`. It imports `addedErrors` from `lint-core.mjs` and `foldPath` from `gate-core.mjs`.
+  - For each path and rule, the number of printed errors is the length of what `addedErrors` returns for that group. Which ones are printed: first those whose message, with white space runs as one space, does not stand at `HEAD` in the group, then the others; inside each part the highest line numbers win. `addedErrors` itself does not change, because locked tests use it (R196).
+  - `unformatted` keeps the paths that are not unformatted at `HEAD`. Paths compare without a leading `./`, and with case folded when `ignoreCase` is `true`. Rules and messages keep their case.
+  - `lint-record.mjs` exports `headResult(root, paths, ignoreCase)`, which returns `{ result }` of `check --at HEAD` on the paths that `HEAD` holds, an empty result when it holds none, or `{ stopped }`. `baseline` keeps its name, parameters, and result and uses it. On an autonomous fix Card, `focused()` calls `headResult` once, and only when the current run has an error, an unformatted file, or an exception.
+  - `exceptionMisses` already takes `locked`, the paths where an old exception needs no rule and no reason. An autonomous fix Card passes its covered `files` there. `lint-exception-core.mjs` does not change.
+  - `lint-record-core.mjs` exports `withOldErrorsLeft(phaseText, id, count)`, which writes `- **Old lint errors left:** <count>` through `withField`; `null` leaves the field out or removes it. `recordCheck` calls it only for an autonomous fix Card, after `withLintCheck` and in the same write, with the length of `oldErrors({ ...result, today })`, or `null` when no file is covered. `old-lint.mjs` exports its `localDate` for `today`.
+  - `card-review.mjs`: `cardErrors` leaves autonomous fix Cards out of the presented Cards, so `old` and `ready` ask for none of their errors and no cleanup dependency. `due`, `report`, and `record` still see these Cards.
+  - pull-work `SKILL.md`: `- Old lint errors:` runs only for a retry's `Files add:` paths, only on a Card without a `- **Pre-fix:**` line, and says that a `Review` fix Card and a `Late Fix` Card get no `Old lint fixes` line, also in a retry. The Exit 0 line of `## Review` loses its `run - Old lint errors:` clause. `- Lint record:` says that on a Card with a `- **Pre-fix:**` line the script also writes `Old lint errors left`, and that a cause it prints goes into the Brief.
+  - work-planner `SKILL.md`: `## Old Lint Errors` gains `- Fix Cards of /pull-work: a Kind: fix Card with a - **Pre-fix:** line gets no Old lint fixes and no cleanup Card; card-review.mjs leaves it out`. `### Revise` says that a revised Card keeps its `- **Pre-fix:**` line and that `/work-planner` writes none on a Card it adds.
+  - Engineers: the `- **Missed old lint error:**` line starts with the exception that on a Card with a `- **Pre-fix:**` line the check reports only what the Card added, so no old error is a stop and none needs a fix. The rest of the line, and the `- **Lint fixes:**` line, stay.
+  - PHASE-FORMAT: `- **Pre-fix:**` (`Review` fix and `Late Fix` Cards only; written only by `/pull-work`) stands after `- **Late Fix:**`, and `- **Old lint errors left** (optional, only with a Lint Config)` after `- **Lint stops**`.
+- **Do not:** edit `core/tools/workflow-core/tests/**`, `lint-core.mjs`, `lint-exception-core.mjs`, `own-tests-core.mjs`, or `phase-lead.agent.md`; change the output or lint script calls for a Card that is no autonomous fix Card; add dependencies
+- **Done when:** TBD
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S04 - Engineers run only their Card's tests, and the guard hook denies waiting and copying
+
+- **Kind:** build
+- **Goal:** the guard hook denies `sleep`, `Start-Sleep`, `git archive`, and `git clone` to both engineers with a reason that says what to do instead, and the engineer and skill texts state the `Test scope`, the `Tests at risk` line, and what a dispatch holds.
+- **Depends on:** S03
+- **Tier:** senior - reads shell text by exact rules where a wrong denial costs more than a missed one
+- **Scenarios:**
+  - Base: the hook input on stdin is `{"tool_name": "Bash", "tool_input": {"command": "<text>"}, "agent_type": "senior-engineer", "agent_id": "a1", "cwd": "<temp repository>"}`. A denial exits 0 with one JSON object that holds `permissionDecision` `deny` and the reason both at the top level and in `hookSpecificOutput`, as for edits today. An allowed call prints `{}`.
+  - R211-01: Given `senior-engineer`, when it runs `cd /c/Projects/calc && sleep 170; cat out.log`, then the call is denied and the reason is exactly `sleep is not allowed for senior-engineer. Run the command with a timeout above its expected length, or start it in the background and wait for the Harness's completion notice. This is not a stop: continue the Card.`; given `junior-engineer` and `Start-Sleep -Seconds 60`, then the reason is the same text with `Start-Sleep` and `junior-engineer` (failure).
+  - R211-02: Given `senior-engineer`, when it runs `d=$(mktemp -d) && git archive HEAD | tar -x -C "$d"`, then the reason is exactly `git archive is not allowed for senior-engineer. Do not compare with a copy of the repository: run only the tests of the Card's Done when, and name other tests at risk in your report. This is not a stop: continue the Card.`; `git clone . ../copy; sleep 5` is denied with a reason that starts `git clone is not allowed` (failure).
+  - R211-03: Given `senior-engineer`, when it runs one of `until [ -f done.txt ]; do sleep 5; done`, `git -C ../calc clone . /tmp/base`, `git -c core.pager=cat --git-dir "../my repo/.git" archive HEAD`, `SLEEP 5`, `sleep.exe 5`, `Git.exe Clone . x`, `x=$(sleep 1)`, `{ sleep 1; }`, a backtick pair around `sleep 1`, `npm test & sleep 5`, `npm test || sleep 5`, `if true; then sleep 1; else sleep 2; fi`, a second line `  sleep 5`, and a `sleep 5` line after the end of a here-document, then each call is denied (failure).
+  - R211-04: Given `senior-engineer`, when it runs one of `grep -rn "sleep 5" src`, `git commit -m "drop git clone; sleep"`, `git log --grep archive`, `git -C archive status`, `node sleep.mjs`, `sleep-test 5`, `echo do sleep 5`, `echo ${sleep}`, a single-quoted text of 2 lines whose second line is `sleep 5`, a here-document whose body holds the line `sleep 5` and an apostrophe, and a PowerShell here-string with the same body, then each call prints `{}`.
+  - R211-05: Given no `agent_type`, or `phase-lead`, `test-author`, `plugin:senior-engineer`, or `Senior-Engineer`, when the call is `sleep 5` or `git archive HEAD`, then it prints `{}`.
+  - R211-06: Given a folder with no `.workflow/` folder that is no Git repository, and given a repository whose Plan has `Next: done`, when `senior-engineer` runs `sleep 5`, then each call is denied (failure).
+  - R211-07: Given `senior-engineer` and a `Bash` call with no `command`, a `command` that is a number, or an input that is no JSON, when the hook runs, then it exits 0 with `{}`; given an edit of a locked acceptance test by `senior-engineer`, then the denial still starts with the path and `is a locked acceptance test`, and stdout holds one JSON object (failure).
+  - R211-08: Given the copy layout, where `core/hooks` is copied to `.github/hooks`, when the `PreToolUse` command of `core/claude-settings.json` runs with the input of R211-01, then the call is denied (failure).
+  - R209-01: Given each engineer agent file, when it is read, then it has exactly 1 line that starts `- **Test scope:**`, which names `Done when`, `git archive`, `git clone`, `sleep`, `Start-Sleep`, `later Cards`, and `not a stop`; and the lines after `Report:` name `Tests at risk: <path>`, `Tests at risk: none`, and `and <n> more`.
+  - R209-02: Given pull-work's `## Brief` and work-planner's `### Setup Build`, when they are read, then each has a line that names `Tests at risk (<SNN>): <paths>` and `none`, and the pull-work line also names a `main` Card.
+  - R210-01: Given pull-work's `## Dispatch`, when it is read, then it has exactly 1 line that starts `- Dispatch content:`, which names `Done when`, `no other command`, `later message`, and `phase-lead`; and the `- Retry:` line of `## Escalation` names `- Dispatch content:`.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p50-s04.test.mjs`
+- **Files:** edit `core/hooks/scripts/guard-locked-tests.mjs`, `core/agents/junior-engineer.agent.md`, `core/agents/senior-engineer.agent.md`, `core/skills/pull-work/SKILL.md`, `core/skills/work-planner/SKILL.md`
+- **Patterns:** `core/hooks/scripts/guard-locked-tests.mjs:149 - denyWith(): the one denial output`; `core/hooks/scripts/guard-locked-tests.mjs:172 - the try block: read the event, allow on any error`; `core/agents/senior-engineer.agent.md:27 - the - **Long runs:** line, a labeled rule`; `core/skills/pull-work/SKILL.md:82 - the - Lint record: bullet of ## Dispatch`
+- **Decisions:**
+  - The denial lives in `guard-locked-tests.mjs`, before the edit check: when `event.agent_type` is exactly `senior-engineer` or `junior-engineer`, the tool name matches `/^(?:bash|powershell)$/i`, and the tool arguments' `command` is a string, the hook looks for the first denied command and calls `denyWith`. Then the edit check runs as before.
+  - Step 1 replaces text that does not count with a word character of the same length, so that it stays one word: single quotes, double quotes with backslash escapes, `$'...'` with backslash escapes, PowerShell here-strings (`@'` or `@"` at a line end up to a line that starts with `'@` or `"@`), and a backslash with the character after it. A backslash before a line end becomes spaces. A `#` at the start of a word hides the rest of its line. A here-document (`<<` or `<<-`, not `<<<`, with a bare, quoted, or escaped delimiter that starts with a letter or `_`) hides the lines after its own line up to its delimiter line. A quote or body with no end runs to the end of the text.
+  - Step 2 finds command starts in what is left: the start of the text or of a line, after `;`, `&`, `|`, `(`, a backtick, or a `{` that does not follow `$`, and after `do`, `then`, or `else` that itself stands at a command start.
+  - Step 3 reads the words at a start, up to white space or one of `;`, `&`, `|`, `(`, `)`, `<`, `>`, `{`, `}`, or a backtick, without regard to case: `sleep` or `sleep.exe`, `start-sleep`, or `git` or `git.exe` followed by its global options and then `archive` or `clone`. The options `-C`, `-c`, `--git-dir`, `--work-tree`, `--namespace`, `--super-prefix`, `--config-env`, and `--attr-source` take the next word as their value; every other word that starts with `-` stands alone.
+  - `<command>` in the reason is `sleep`, `Start-Sleep`, `git archive`, or `git clone`, whatever spelling the call used. Scanning takes time linear in the text's length.
+  - Engineers: `- **Test scope:**` stands after `- **Long runs:**`. It says: run only tests of the Card's `Done when`, or a part of it; never compare with a copy of the repository (`git archive`, `git clone`, a Git worktree, a copied folder); tests of later Cards fail until those Cards are built, so a failure outside the `Done when` shows no fault of this Card; find tests at risk by reading and searching, never by running them, and a test at risk is no stop; a call denied for `sleep`, `Start-Sleep`, `git archive`, or `git clone` is not a stop, unlike a denied edit of a locked test: do what the reason says and continue the Card.
+  - The report gains `- Tests at risk: <path>[, <path>...]` or `Tests at risk: none`; with more than 5 paths it names 5 and ends with `and <n> more`.
+  - pull-work `## Dispatch` gains `- Dispatch content:`: a dispatch holds the Card as written and its materialized `Done when`, and when they apply the note on partial work, the `junior-engineer` stop report, and `phase-lead`'s guidance; it adds no other command to run, test, or probe, not in the Card's fields and not in a later message to the engineer; a request for a test run or probe in `phase-lead`'s guidance is left out; it may name what to watch for. `- Retry:` applies it to the guidance.
+  - pull-work `## Brief` and the `- Dispatch:` line of work-planner's `### Setup Build` copy the report line as `Tests at risk (<SNN>): <paths>`, leave it out for `none`, and write it to no tracked file; a `main` Card gets the same Brief line. It starts no test run, Card, dispatch, or question.
+- **Do not:** edit `core/tools/workflow-core/tests/**`, `core/claude-settings.json`, `home/**`, `tests/home-repo-workflow/**`, or `phase-lead.agent.md`; load a second file from the guard; change the guard's rules for edits; add dependencies
+- **Done when:** TBD
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
