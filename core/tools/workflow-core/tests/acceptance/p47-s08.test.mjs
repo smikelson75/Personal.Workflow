@@ -56,7 +56,7 @@ test('[R195-20] pull-work Dispatch has the Old lint errors and Cleanup Card bull
   holds('the - Cleanup Card: bullet', cleanup, ['Restores: cleanup', 'Suites', 'locked test']);
 });
 
-test('[R195-21] the Retry line and the Review Exit 0 line each name - Old lint errors:', () => {
+test('[R195-21] the Retry line names - Old lint errors:, and the Review Exit 0 line does not', () => {
   const retry = starting(`${PULL} ## Escalation`, section(PULL, '## Escalation'), '- Retry:');
   holds('the - Retry: line', retry, ['- Old lint errors:']);
 
@@ -66,7 +66,10 @@ test('[R195-21] the Retry line and the Review Exit 0 line each name - Old lint e
     (line) => line.trimStart().startsWith('- Exit 0: write one'),
     '"Exit 0: write one" line',
   );
-  holds('the Exit 0: write one line', exit0, ['- Old lint errors:']);
+  assert.ok(
+    !plain(exit0).includes('- Old lint errors:'),
+    'the Exit 0: write one line must not name - Old lint errors:, because a Review fix Card gets no old-error search',
+  );
 });
 
 test('[R99-35] engineers have the Missed old lint error line and phase-lead retry names it', () => {

@@ -50,6 +50,7 @@
 - **Do not:** edit any other test; loosen the assertions about the `build` and `setup` Cards
 - **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R193-31|R195-21)\]" core/tools/workflow-core/tests/acceptance/p44-s09.test.mjs core/tools/workflow-core/tests/acceptance/p47-s08.test.mjs` exits 0; 2 target tests run
 - **Stop and report if:** a test needs a behavior that no Card pins; a file outside Acceptance tests must change
+- **Lint checked:** 2 files
 
 ## S02 - Clean up lint errors in core/skills/work-planner/scripts/card-review.mjs
 
