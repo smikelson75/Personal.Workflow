@@ -74,6 +74,13 @@ Branch Landing
 | 3 | A suite break usually goes to `/work-planner` in a new Conversation | `/pull-work` fixes it in the same run, unless the expected behavior would have to change |
 | 4 | A fix after a break reruns the whole `Gate` | The lenses review only that fix. The broken tests and the fix's own tests run again. The full suite does not. |
 
+- **Which suite results count after a late fix:** the results count for the whole branch as long as only late fixes were added since the full run. These cancel them and need a full suite again:
+  - `main` is merged into the branch, as today.
+  - Any other code is committed, such as a new `Card` or a manual edit.
+  - The fix changes something many tests share, such as a test helper or `package.json`.
+- **Risk the Developer accepts:** a late fix can break a test that is not rerun. The break then reaches `main` and stays hidden until the next full run. None of the 24 later runs counted below showed a break caused by a fix. CI is expected to become the safety net later.
+- **Mutation after a late fix:** it runs once on the files that the fix changed, with no fix round. Survivors go on the `Branch Landing` list. `mutation-run.mjs` would pass the commit before the fix as `--since` instead of the merge base with `main`. The add-on needs no change, but the spec rule for `<ref>` does. Whole files are mutated, and files that no unit suite imports are skipped.
+- **Tests added in the mutation round:** only `mutation-reviewer` reads them, because `Review` has already finished.
 - **Why mutation moves after `Review`:** in P19, a `Review` fix (S17) rewrote code whose mutants had just been approved, so three of the same patterns came back to the Developer.
 - **What stays:** all three `Review Lens`es, `Review` of each fix, `mutation-reviewer` on every equivalence claim, and the locked-test rules. Nothing lands with a failing test.
 - **No scoped `Gate` before `Review`:** each `Card` already runs its own tests, and every breakage found was in a test outside them.
@@ -154,7 +161,6 @@ Covers 25 `Phase`s: `workflow-core` P32-P48, `home-repo-workflow` P14-P19, `skil
 
 ## Tensions & Tradeoffs
 - **Late break vs. repeated runs:** the first suite run is the only one that found breakage, and the `Relief` delays it until after `Review`. This is accepted because the break is repaired with a targeted rerun.
-- **Traceability after a late fix:** traceability refuses suite results from another commit. A fix after the final suite changes the commit, so the `Relief` needs a rule for which results still count.
 - **The queued `Relief` does not match this direction:** `card-check-searches-aun76` in the `Feature Queue` says "add the four searches". It needs a change through `/queue` before anyone pulls it.
 - **Fixed `Phase` cost vs. `Phase` size:** Until `Gate` runs shrink from 8–15m (by isolating timed tests and moving combinatorial edge cases from slow subprocess acceptance tests into the 1.1s unit suite), slicing into smaller `Phase`s increases total `Gate` time.
 - **TDD locking under module-level `Card`s:** When `Phase`s own only a few black-box acceptance tests and Wave 2 `Card`s build internal modules, what locks quality on Wave 2? Competing options: (a) `test-author` locks contract unit tests before Wave 2, or (b) the Wave 2 module engineer writes unit tests enforced by branch coverage in `Done when` + `Review`, while `test-author` locks the lean `Phase` acceptance tests.
@@ -186,8 +192,8 @@ Covers 25 `Phase`s: `workflow-core` P32-P48, `home-repo-workflow` P14-P19, `skil
   - Count of suite runs, `Review` fixes, and `Waiver` questions in the `/pull-work` Conversations from 2026-12-15 to 2026-12-26, in Claude Code Conversation `aaf2c117`.
 
 ## Open Threads
-- **Late fix and mutation:** when a fix after the final suite changes mutated code, does mutation run again on it?
-- **Mutation tests and `Review`:** unit tests added in the mutation round now come after `Review`, so only `mutation-reviewer` reads them. Is that enough?
+- **CI:** when does a full suite run in CI after each landing become the safety net for the accepted risk, and does the suite have to get faster first?
+- **Shared files:** how does `/pull-work` recognize a change that many tests share?
 - **The testing `Feature`:** which acceptance tests move to unit tests first, and is branch coverage in `Done when` part of it?
 - **Code-quality enforcement point:** Keep `Review Lens`es strictly defect-only (relying on focused ESLint/SonarJS + upfront craft brief), or add an advisory/blocking complexity & duplication pass?
 - **Wave 2 unit/contract test ownership:** Should `test-author` lock contract unit tests before Wave 2, or should the module engineer author them under a branch-coverage gate while `test-author` locks only the `Phase`'s lean black-box acceptance tests?
@@ -197,7 +203,7 @@ Covers 25 `Phase`s: `workflow-core` P32-P48, `home-repo-workflow` P14-P19, `skil
   - `- Exit 1:` in `## Mutation Fix Rounds` does not name `Formatting commit failed`, which `mutation-round.mjs` can print.
 
 ## Pick Up Here
-- Replace the queued `Relief` `card-check-searches-aun76` with the one above through `/queue`. Then run `/brain-storm` on it from this note, starting with which suite results still count after a late fix.
+- Replace the queued `Relief` `card-check-searches-aun76` with the one above through `/queue`. Then run `/brain-storm` on it from this note, starting with how `/pull-work` recognizes a change that cancels the suite results.
 - Commit the `waiverCap` edit first, because `/pull-work` needs a clean tree.
 - Keep for after the `Relief`:
   1. **Testing `Feature`:** faster, better-placed tests that leave fewer survivors.
