@@ -123,7 +123,7 @@ Preflight's `mode` picks the mode. After each mode, re-read `Next` and continue 
 ### Setup Build (`Next` names a setup Card)
 
 - Formatting: before each setup Card's Dispatch and before its second dispatch, run `node .github/skills/pull-work/scripts/focused-lint.mjs format <slug> <PNN> <SNN>`; exit 0 continues; exit 1 and exit 3 print their lines, and `plan.md` and the phase file go back to `HEAD`, also when the Card was tightened, so `git status --porcelain` is empty; the run stops, the Card is not dispatched, `Next` stays unchanged, and no question is asked.
-- Dispatch: send each setup Card named in `Next`, in Card order, one at a time, verbatim with its materialized `Done when` command, run as `node .github/skills/pull-work/scripts/done-when.mjs tap --card <slug> <PNN> <SNN> --engineer senior --exclude "<IDs>"` (`<IDs>` joined by `|`; leave out `--exclude "<IDs>"` when nothing is excluded), to `senior-engineer`; never edit a setup Card's `Files` yourself.
+- Dispatch: send each setup Card named in `Next`, in Card order, one at a time, verbatim with its materialized `Done when` command, run as `node .github/skills/pull-work/scripts/done-when.mjs tap --card <slug> <PNN> <SNN> --engineer senior --exclude "<IDs>"` (`<IDs>` joined by `|`; leave out `--exclude "<IDs>"` when nothing is excluded), to `senior-engineer`; never edit a setup Card's `Files` yourself. Copy the report's `Tests at risk` line into the brief as `Tests at risk (<SNN>): <paths>`; leave it out for `none` and write it to no tracked file. It starts no test run, Card, dispatch, or question.
 - Pass: the `Done when` command exits 0 and `node .github/skills/pull-work/scripts/card-check.mjs <slug> <SNN>` exits 0; set the Card `completed`, recompute `Next`, and commit `build(<slug>): <slice name>` (Commits).
 - Lint record: with a `Lint Config`, run `node .github/skills/pull-work/scripts/focused-lint.mjs record <slug> <PNN> <SNN>` after a pass and before its commit; after a stop that a `lint:`, `format:`, or `exception:` line or an old lint error caused, run it with `--stop` before the second dispatch or the blocked commit; exit 3 prints its lines in the brief and stops no Card.
 - Stop: `senior-engineer` reports it cannot finish, `Done when` fails, or `card-check.mjs` exits 1; run `node .github/skills/pull-work/scripts/card-check.mjs <slug> <SNN> --revert`.
@@ -134,7 +134,7 @@ Preflight's `mode` picks the mode. After each mode, re-read `Next` and continue 
 
 ### Revise (`Next: blocked SNN`)
 
-Edit only the affected cards. If the stop reveals a spec gap, redirect to `behavior-spec`. When the stop is a locked test of a completed slice:
+Edit only the affected cards. A revised Card keeps its `- **Pre-fix:**` line, and `/work-planner` writes none on a Card it adds. If the stop reveals a spec gap, redirect to `behavior-spec`. When the stop is a locked test of a completed slice:
 
 - The test fails only with extra output from Rules this phase adds, and its fixture breaks a spec rule beyond its scenario's fault: add a `test-fix` card `## SNN - Repair fixtures for <SMM>` with `Scope: fixture` (`<SMM>` = the blocked slice) and set `Next: fixture repair SNN`. The blocked slice waits on it.
 - Otherwise, if the fix changes what a locked test asserts: add a `test-fix` card with `Scope: assertion` and set `Next: phase review PNN`.
@@ -203,6 +203,7 @@ Write the result to the phase header's `- **Planning sweeps:**` sub-bullets; eac
 - Cleanup Card: one per file: `## SNN - Clean up lint errors in <path>`, `Kind: fix`, `Restores: cleanup - old lint errors in <path>`, `Files: edit <path>`, and `Suites` with each existing suite that exercises the file; no behavior change. Every Card that edits the file names it in `Depends on`. A cleanup Card is no slice for the `small` lane's limit of 2.
 - Exception: instead of a fix, propose a planned `add` or `remove` line in the Card's `Lint exceptions`; the error keeps its `Old lint fixes` line.
 - Locked tests: no Card cleans up a locked test, and a cleanup changes none.
+- Fix Cards of /pull-work: a `Kind: fix` Card with a `- **Pre-fix:**` line gets no `Old lint fixes` and no cleanup Card; `card-review.mjs` leaves it out.
 - Header: write the phase header's `Old lint errors` line. `card-review.mjs ready` prints the line it must be. The Checkpoint shows it with the cleanup Cards and the Cards that take a fix, and adds no question.
 
 ## Card Check

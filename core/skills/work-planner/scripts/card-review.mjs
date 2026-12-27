@@ -7,18 +7,38 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isAutonomousFix } from '../../pull-work/scripts/added-lint-core.mjs';
 import { foldPath } from '../../pull-work/scripts/gate-core.mjs';
+import { cardSection } from '../../pull-work/scripts/lint-exception-core.mjs';
 import { fromRoot, ignoresCase, lintPaths } from '../../pull-work/scripts/lint-paths.mjs';
 import { lintSetup, stopLines } from '../../pull-work/scripts/lint-run.mjs';
 import { entryKey, entryLine, withoutTaken } from '../../pull-work/scripts/old-lint-core.mjs';
 import { oldLint } from '../../pull-work/scripts/old-lint.mjs';
 import { parseCards } from '../../pull-work/scripts/own-tests-core.mjs';
-import { cardFields, cardLines, checkProblems, checkedText, headerCheck, isDue, mergeState, namedPaths, oldLintProblems, plannedCards, readReport, readState, sweepProblems } from './card-review-core.mjs';
+import {
+  cardFields,
+  cardLines,
+  checkProblems,
+  checkedText,
+  headerCheck,
+  isDue,
+  mergeState,
+  namedPaths,
+  oldLintProblems,
+  plannedCards,
+  readReport,
+  readState,
+  sweepProblems,
+} from './card-review-core.mjs';
 
 const USAGE = [
   'usage: node card-review.mjs <report <slug> <PNN> <report-file> <SNN>... [--recheck]|due <slug> <PNN> [--setup]|record <slug> <PNN> <SNN>...|ready <slug> <PNN> [--setup]>',
   '       node card-review.mjs old <slug> <PNN> [--setup]',
 ].join('\n');
+
+const SLUG = /^[a-z0-9][a-z0-9-]*$/;
+const PHASE = /^P\d{2,}$/;
+const CARD_ID = /^S\d{2,}$/;
 
 const stop = (text) => ({ code: 3, line: `card-review: ${text}` });
 const sha = (data) => createHash('sha256').update(data).digest('hex');
@@ -29,7 +49,14 @@ function git(...args) {
   return res.status === 0 ? res.stdout.trim() : null;
 }
 
-function report(slug, phase, reportFile, ids, recheck) {
+// The lines that a usable report prints: the ignored ones, then the findings, or that there is none.
+function reportLines({ ignored, findings }, ids, recheck) {
+  if (!recheck) return [...ignored, ...(findings.length === 0 ? ['Faults: none'] : findings)];
+  const texts = findings.length === 0 ? ['no fault'] : findings;
+  return [...ignored, ...texts.map((text) => `Recheck: ${ids[0]} - ${text}`)];
+}
+
+function report({ slug, phase }, reportFile, { ids, recheck }) {
   const phaseFile = `.workflow/plans/${slug}/phase-${phase.slice(1)}.md`;
   if (!existsSync(phaseFile)) return stop(`no phase file ${phaseFile}`);
   const phaseText = readFileSync(phaseFile, 'utf8');
@@ -52,15 +79,9 @@ function report(slug, phase, reportFile, ids, recheck) {
   const result = readReport(readFileSync(reportFile, 'utf8'), { ids, linesOf, specPath: specFile });
   if (!result.ok) return { code: 1, line: `Card Check report unusable: ${result.cause}` };
 
-  saveState(slug, phase, phaseText, specFile, ids, result.findings);
+  saveState({ slug, phase }, { phaseText, ids, findings: result.findings });
 
-  const out = [...result.ignored];
-  if (recheck) {
-    if (result.findings.length === 0) out.push(`Recheck: ${ids[0]} - no fault`);
-    else for (const f of result.findings) out.push(`Recheck: ${ids[0]} - ${f}`);
-  } else if (result.findings.length === 0) out.push('Faults: none');
-  else out.push(...result.findings);
-  return { code: 0, line: out.join('\n') };
+  return { code: 0, line: reportLines(result, ids, recheck).join('\n') };
 }
 
 function currentCard(phaseText, id, spec) {
@@ -118,7 +139,7 @@ function due(slug, phase, setup) {
   return { code: 0, line: out.join('\n') };
 }
 
-function saveState(slug, phase, phaseText, specFile, ids, findings) {
+function saveState({ slug, phase }, { phaseText, ids, findings }) {
   const statePath = git('rev-parse', '--git-path', `workflow-core/card-check/${slug}-${phase}.json`);
   if (statePath === null) return;
   const file = resolve(statePath);
@@ -128,20 +149,9 @@ function saveState(slug, phase, phaseText, specFile, ids, findings) {
   } catch {
     // missing state reads as empty
   }
-  const spec = git('log', '-1', '--format=%H', '--', specFile) ?? '';
+  const spec = git('log', '-1', '--format=%H', '--', `.workflow/specs/${slug}-spec.md`) ?? '';
   const cards = {};
-  for (const id of ids) {
-    const fields = cardFields(phaseText, id);
-    const files = {};
-    for (const path of namedPaths(fields)) {
-      try {
-        files[path] = sha(readFileSync(path));
-      } catch {
-        files[path] = null;
-      }
-    }
-    cards[id] = { text: sha(checkedText(fields)), spec, files };
-  }
+  for (const id of ids) cards[id] = currentCard(phaseText, id, spec);
   const merged = mergeState(readState(text), { ids, cards, findings });
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, `${JSON.stringify(merged)}\n`);
@@ -168,7 +178,7 @@ function record(slug, phase, ids) {
     if (cardFields(phaseText, id) === null) return stop(`no Card ${id} in ${phaseFile}`);
   }
   if (Object.keys(loadState(slug, phase).cards).length === 0) return stop(`no usable report for ${slug} ${phase}`);
-  saveState(slug, phase, phaseText, `.workflow/specs/${slug}-spec.md`, ids, []);
+  saveState({ slug, phase }, { phaseText, ids, findings: [] });
   return { code: 0, line: `Recorded: ${ids.join(', ')}` };
 }
 
@@ -214,16 +224,21 @@ function approvedCards(planText, phase) {
 }
 
 // The old lint errors in the files that the presented Cards edit, without those that an approved Card takes, and the
-// entry paths each presented Card edits; else a stop.
+// entry paths each presented Card edits; else a stop. A fix Card that `/pull-work` added is left out.
 function cardErrors(slug, phase, { presented, phaseText, planText }, options) {
   const root = process.cwd();
   const cards = parseCards(phaseText);
   const ignoreCase = ignoresCase(root);
-  const edits = presented.map((id) => {
+  const planned = presented.filter((id) => !isAutonomousFix(cardSection(phaseText, id) ?? ''));
+  const edits = planned.map((id) => {
     const { files, created, deleted } = cards.find((card) => card.id === id);
     return { id, paths: files.filter((path) => !created.includes(path) && !deleted.includes(path)) };
   });
-  const outcome = oldLint(root, edits.flatMap((edit) => edit.paths), options);
+  const outcome = oldLint(
+    root,
+    edits.flatMap((edit) => edit.paths),
+    options,
+  );
   if (outcome.stopped !== undefined) return { code: 3, line: stopLines(outcome, 'work-planner', slug).join('\n') };
 
   const approved = approvedCards(planText, phase);
@@ -283,37 +298,32 @@ function old(slug, phase, setup) {
   return { code: 0, line: lines.join('\n') };
 }
 
-function runCli(argv) {
-  const [verb, slug, phase, file, ...rest] = argv;
-  if (verb === 'due' || verb === 'old') {
-    const extra = [file, ...rest].filter((a) => a !== undefined);
-    const okArgs =
-      /^[a-z0-9][a-z0-9-]*$/.test(slug ?? '') && /^P\d{2,}$/.test(phase ?? '') && extra.length <= 1 && extra.every((a) => a === '--setup');
-    const run = verb === 'due' ? due : old;
-    return okArgs ? run(slug, phase, extra.length === 1) : { code: 2 };
-  }
-  if (verb === 'record') {
-    const ids = [file, ...rest].filter((a) => a !== undefined);
-    const okRec = /^[a-z0-9][a-z0-9-]*$/.test(slug ?? '') && /^P\d{2,}$/.test(phase ?? '') && ids.length > 0 && ids.every((id) => /^S\d{2,}$/.test(id));
-    return okRec ? record(slug, phase, ids) : { code: 2 };
-  }
-  if (verb === 'ready') {
-    const extra = [file, ...rest].filter((a) => a !== undefined);
-    const okReady =
-      /^[a-z0-9][a-z0-9-]*$/.test(slug ?? '') && /^P\d{2,}$/.test(phase ?? '') && extra.length <= 1 && extra.every((a) => a === '--setup');
-    return okReady ? ready(slug, phase, extra.length === 1) : { code: 2 };
-  }
-  if (verb !== 'report') return { code: 2 };
+const isPhase = (slug, phase) => SLUG.test(slug ?? '') && PHASE.test(phase ?? '');
+const areCardIds = (ids) => ids.length > 0 && ids.every((id) => CARD_ID.test(id));
+
+// `due`, `old` and `ready`: <slug> <PNN> [--setup].
+function phaseVerb(run, [slug, phase, ...extra]) {
+  const ok = isPhase(slug, phase) && extra.length <= 1 && extra.every((a) => a === '--setup');
+  return ok ? run(slug, phase, extra.length === 1) : { code: 2 };
+}
+
+function recordVerb([slug, phase, ...ids]) {
+  return isPhase(slug, phase) && areCardIds(ids) ? record(slug, phase, ids) : { code: 2 };
+}
+
+function reportVerb([slug, phase, file, ...rest]) {
   const recheck = rest.includes('--recheck');
   const ids = rest.filter((a) => a !== '--recheck');
-  const ok =
-    /^[a-z0-9][a-z0-9-]*$/.test(slug ?? '') &&
-    /^P\d{2,}$/.test(phase ?? '') &&
-    file !== undefined &&
-    ids.length > 0 &&
-    ids.every((id) => /^S\d{2,}$/.test(id)) &&
-    (!recheck || ids.length === 1);
-  return ok ? report(slug, phase, file, ids, recheck) : { code: 2 };
+  const ok = isPhase(slug, phase) && file !== undefined && areCardIds(ids) && (!recheck || ids.length === 1);
+  return ok ? report({ slug, phase }, file, { ids, recheck }) : { code: 2 };
+}
+
+function runCli([verb, ...args]) {
+  if (verb === 'due') return phaseVerb(due, args);
+  if (verb === 'old') return phaseVerb(old, args);
+  if (verb === 'ready') return phaseVerb(ready, args);
+  if (verb === 'record') return recordVerb(args);
+  return verb === 'report' ? reportVerb(args) : { code: 2 };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

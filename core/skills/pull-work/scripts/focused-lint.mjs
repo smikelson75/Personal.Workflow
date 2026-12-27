@@ -10,11 +10,12 @@
 //        node focused-lint.mjs record <slug> <PNN> <SNN> [--stop]
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { addedMisses, isAutonomousFix } from './added-lint-core.mjs';
 import { missLines } from './lint-core.mjs';
 import { cardSection, exceptionMisses, readExceptionPlan, settingsHits } from './lint-exception-core.mjs';
 import { formatCard } from './lint-format.mjs';
 import { ignoresCase, lintPaths } from './lint-paths.mjs';
-import { baseline, recordCheck, recordStop } from './lint-record.mjs';
+import { baseline, headResult, recordCheck, recordStop } from './lint-record.mjs';
 import { LINT_CONFIG_FILE, lintSetup, runLint, setupStop, stopLines } from './lint-run.mjs';
 import { lintTests } from './lint-tests.mjs';
 import { readStack } from './mutation-contract.mjs';
@@ -105,6 +106,27 @@ function exceptionPlan(phaseText, id) {
     : { invalid: `focused-lint: invalid Lint exceptions line in ${id}: ${plan.invalid}` };
 }
 
+// The miss lines of an autonomous fix Card, only for what HEAD does not hold, or { stopped: <cause> }. HEAD is linted
+// once, and only when there is something to compare.
+function addedLines(root, { paths, result, plan, engineer, ignoreCase }) {
+  const { errors, unformatted, exceptions } = result;
+  const found = errors.length + unformatted.length + exceptions.length;
+  const head = found > 0 ? headResult(root, paths, ignoreCase) : { result: { ...result, exceptions: [] } };
+  if (head.stopped !== undefined) return head;
+  const before = head.result.exceptions;
+  const locked = result.files;
+  const exceptionLines = exceptionMisses({ ...result, plan, before, engineer, ignoreCase, locked });
+  return { misses: [...missLines(addedMisses(result, head.result, ignoreCase)), ...exceptionLines] };
+}
+
+// The miss lines of every other Card, or { stopped: <cause> }.
+function allLines(root, { paths, result, plan, engineer, ignoreCase }) {
+  const head = baseline(root, paths, result, ignoreCase);
+  if (head.stopped !== undefined) return head;
+  const exceptionLines = exceptionMisses({ ...result, plan, before: head.before, engineer, ignoreCase });
+  return { misses: [...missLines(result), ...exceptionLines] };
+}
+
 function focused(operation, args) {
   const parsed = focusedArgs(operation, args);
   if (parsed === null) return usage();
@@ -125,10 +147,9 @@ function focused(operation, args) {
   const outcome = paths.length > 0 ? runLint(root, operation, paths) : setup;
   if (outcome.stopped !== undefined) return print(3, [`Lint stopped: ${outcome.stopped}`]);
   const result = outcome.result ?? { files: [], errors: [], unformatted: [], exceptions: [] };
-  const head = baseline(root, paths, result, ignoreCase);
-  if (head.stopped !== undefined) return print(3, [`Lint stopped: ${head.stopped}`]);
-  const exceptionLines = exceptionMisses({ ...result, plan, before: head.before, engineer, ignoreCase });
-  const misses = [...missLines(result), ...exceptionLines];
+  const check = isAutonomousFix(cardSection(phaseText, id) ?? '') ? addedLines : allLines;
+  const { misses, stopped } = check(root, { paths, result, plan, engineer, ignoreCase });
+  if (stopped !== undefined) return print(3, [`Lint stopped: ${stopped}`]);
   return print(misses.length > 0 ? 1 : 0, [...misses, `Lint checked: ${result.files.length} files`]);
 }
 
@@ -181,7 +202,10 @@ function settings(args) {
   if (outcome.stopped !== undefined) return print(3, stopLines(outcome, command, slug));
   const ignoreCase = ignoresCase(root);
   const hits = settingsHits(paths, outcome.result.settings, ignoreCase);
-  return print(hits.length > 0 ? 1 : 0, hits.map((path) => `Lint settings path: ${path}`));
+  return print(
+    hits.length > 0 ? 1 : 0,
+    hits.map((path) => `Lint settings path: ${path}`),
+  );
 }
 
 // Names the lint errors that the given files already hold: 1 with lines, else 0.

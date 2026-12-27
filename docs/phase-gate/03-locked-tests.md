@@ -11,7 +11,7 @@ The fourth and last Gate step proves the oracle was not weakened: `git diff --ex
 | `Tests locked:` ref | [plan.md](../../core/skills/work-planner/references/PLAN-FORMAT.md) | One plan-wide git ref: the commit the approved tests were locked at (`none (small lane)` for small plans) |
 | `Oracle:` line | plan.md | Repo-relative paths whose union holds every Card's `Acceptance tests`, fixtures, and test configuration |
 | `Gate: lock:` | [phase-NN.md header](../../core/skills/work-planner/references/PHASE-FORMAT.md) | `git diff --exit-code <Tests locked> -- <oracle paths>` |
-| [guard-locked-tests.mjs](../../core/hooks/scripts/guard-locked-tests.mjs) + [claude-settings.json](../../core/claude-settings.json) | Pre-tool hook | Denies edit/create/write/patch tool calls that target locked paths, in real time |
+| [guard-locked-tests.mjs](../../core/hooks/scripts/guard-locked-tests.mjs) + [claude-settings.json](../../core/claude-settings.json) | Pre-tool hook | Denies edit/create/write/patch tool calls that target locked paths, in real time. Also denies `sleep`, `Start-Sleep`, `git archive`, and `git clone` to `junior-engineer` and `senior-engineer` |
 | Fixture Repair pipeline | [pull-work SKILL.md](../../core/skills/pull-work/SKILL.md) + `test-author` + `test-reviewer` | The only sanctioned way a locked file changes mid-Phase without the user: fixture or harness-environment repairs and added regression cases, never a changed expectation |
 | [oracle-edit.mjs](../../core/skills/pull-work/scripts/oracle-edit.mjs) | pull-work script | Read-only check that the uncommitted repair stays in the Card's `Acceptance tests` paths and keeps every locked assertion |
 | Two-commit relock | pull-work Commits table | `test(<slug>): repair fixtures for <SMM>` (or `add regression cases for <SMM>`), then `docs(<slug>): relock tests after <SMM>`, where `<SMM>` is the Card served — a commit cannot record its own hash |
@@ -44,11 +44,12 @@ flowchart TD
 
 [guard-locked-tests.mjs](../../core/hooks/scripts/guard-locked-tests.mjs) runs before every tool call ([claude-settings.json](../../core/claude-settings.json) wires it as a `PreToolUse` command hook, 10s timeout):
 
-1. Ignore non-edit tools (`edit|create|write|patch|replace|insert`), then extract every target path from the tool arguments (including patch-format `*** Update File:` and `*** Move to:` lines).
-2. For each path, find its repository root. Deny any edit of the Waiver File `.workflow/mutation-waivers.json`, with or without a plan; only the [mutation step](./04-mutation-testing.md) writes it. Then read every `.workflow/plans/*/plan.md` there: collect `Tests locked`, `Oracle`, and `Next`.
-3. **Allow windows:** a plan whose `Next` is `phase review …` is skipped entirely (Phase Review may change tests); a plan whose `Next` is `fixture repair SNN` allows only that Card's `Acceptance tests` paths, read from the newest phase file.
-4. Deny when the path is under an `Oracle` root, outside the allowed repair paths, and tracked at the lock ref — new test files for a future Card are not blocked.
-5. **Fail open by design:** any internal error allows the call, because a broken guard must not block every edit — the Gate's diff is the backstop. The same is true when `node` is missing from the PATH, or when Claude Code is started without the guard settings / Copilot CLI runs in an untrusted folder.
+1. **Shell commands of the engineers:** deny a `Bash` or `PowerShell` call of `junior-engineer` or `senior-engineer` that starts `sleep`, `Start-Sleep`, `git archive`, or `git clone`, with or without a plan. The reason says what to do instead, and the denial is no stop of the Card. Text inside quotes, comments, and here-documents starts no command, and quotes and escapes are read by the rules of the call's shell. No other agent, and not the main session, is denied these commands.
+2. Ignore non-edit tools (every tool whose name does not match `edit|create|write|patch|replace|insert`), then extract every target path from the tool arguments (including patch-format `*** Update File:` and `*** Move to:` lines).
+3. For each path, find its repository root. Deny any edit of the Waiver File `.workflow/mutation-waivers.json`, with or without a plan; only the [mutation step](./04-mutation-testing.md) writes it. Then read every `.workflow/plans/*/plan.md` there: collect `Tests locked`, `Oracle`, and `Next`.
+4. **Allow windows:** a plan whose `Next` is `phase review …` is skipped entirely (Phase Review may change tests); a plan whose `Next` is `fixture repair SNN` allows only that Card's `Acceptance tests` paths, read from the newest phase file.
+5. Deny when the path is under an `Oracle` root, outside the allowed repair paths, and tracked at the lock ref — new test files for a future Card are not blocked.
+6. **Fail open by design:** any internal error allows the call, because a broken guard must not block every call — the Gate's diff is the backstop. The same is true when `node` is missing from the PATH, or when Claude Code is started without the guard settings / Copilot CLI runs in an untrusted folder.
 
 ### Fixture Repair — the sanctioned exception
 

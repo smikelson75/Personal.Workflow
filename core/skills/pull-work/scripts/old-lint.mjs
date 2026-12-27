@@ -7,7 +7,7 @@ import { fromRoot, ignoresCase, lintPaths } from './lint-paths.mjs';
 import { lintSetup, runLint } from './lint-run.mjs';
 import { markAutomatic, oldErrors } from './old-lint-core.mjs';
 
-function localDate(now) {
+export function localDate(now) {
   const two = (value) => String(value).padStart(2, '0');
   return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
 }

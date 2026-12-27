@@ -282,9 +282,12 @@ test('[R193-31] check lints the files under a folder of a build, setup, and Revi
   try {
     for (const [kind, id] of [['build', 'S03'], ['setup', 'S04'], ['Review fix', 'S05']]) {
       const res = lint(fx, ['check', 'calc', 'P04', id]);
-      assert.equal(res.status, 1, `${kind}\n${res.note}`);
-      // src/ holds other.mjs, total.mjs, and deep/total.mjs.
-      assert.deepEqual(res.lines, [lintLine('src/deep/total.mjs'), 'Lint checked: 3 files'], `${kind}\n${res.note}`);
+      // src/ holds other.mjs, total.mjs, and deep/total.mjs. The error in deep/total.mjs stands at HEAD,
+      // so it is not added by the Review fix Card and does not fail it.
+      const old = kind === 'Review fix';
+      const misses = old ? [] : [lintLine('src/deep/total.mjs')];
+      assert.equal(res.status, old ? 0 : 1, `${kind}\n${res.note}`);
+      assert.deepEqual(res.lines, [...misses, 'Lint checked: 3 files'], `${kind}\n${res.note}`);
     }
   } finally {
     fx.cleanup();

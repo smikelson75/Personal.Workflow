@@ -1,10 +1,11 @@
-// Pure rules of a Card's lint record: the `Lint checked` and `Lint stops` fields in the text of a phase file, and
-// which `Lint Exceptions` of a branch those records and the `add` lines leave unplanned.
+// Pure rules of a Card's lint record: the `Lint checked`, `Lint stops`, and `Old lint errors left` fields in the text
+// of a phase file, and which `Lint Exceptions` of a branch those records and the `add` lines leave unplanned.
 import { codeSpan, codeSpans, foldPath } from './gate-core.mjs';
 import { cardSection } from './lint-exception-core.mjs';
 
 const CHECKED = '- **Lint checked:**';
 const STOPS = '- **Lint stops:**';
+const LEFT = '- **Old lint errors left:**';
 const UNPLANNED = '  - unplanned ';
 const SUB_BULLET = /^\s+\S/;
 // The code span a text starts with: it closes at the next backtick run of the same length.
@@ -63,6 +64,11 @@ function unplannedLine({ file, rules, scope, reason }) {
 export function withLintCheck(phaseText, id, { files, unplanned }) {
   const added = files === 0 ? [] : [`${CHECKED} ${files} files`, ...unplanned.map(unplannedLine)];
   return withField(phaseText, id, CHECKED, added);
+}
+
+// The phase text with the number of old lint errors the Card left; `null` leaves no field.
+export function withOldErrorsLeft(phaseText, id, count) {
+  return withField(phaseText, id, LEFT, count === null ? [] : [`${LEFT} ${count}`]);
 }
 
 // The number a field of a Card section holds; 0 without the field.

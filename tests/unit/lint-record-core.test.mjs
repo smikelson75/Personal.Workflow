@@ -6,6 +6,7 @@ import {
   readLintRecord,
   withLintCheck,
   withLintStop,
+  withOldErrorsLeft,
 } from '../../core/skills/pull-work/scripts/lint-record-core.mjs';
 
 const phase = (...lines) => lines.join('\n');
@@ -230,4 +231,13 @@ test('the records of a phase are the records themselves, those of a mutation Car
   ];
   const byReason = (a, b) => a.reason.localeCompare(b.reason);
   assert.deepEqual(phaseRecords(cards, false).sort(byReason), [own, round]);
+});
+
+test('the old errors left are written once, replaced, and removed by null', () => {
+  const once = withOldErrorsLeft(BASE, 'S01', 0);
+  assert.equal(once, BASE.replace('- **Goal:** x', '- **Goal:** x\n- **Old lint errors left:** 0'));
+  assert.equal(withOldErrorsLeft(once, 'S01', 0), once);
+  assert.equal(withOldErrorsLeft(once, 'S01', 15), once.replace('left:** 0', 'left:** 15'));
+  assert.equal(withOldErrorsLeft(once, 'S01', null), BASE);
+  assert.equal(withOldErrorsLeft(BASE, 'S01', null), BASE);
 });

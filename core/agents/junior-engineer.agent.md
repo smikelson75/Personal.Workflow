@@ -23,8 +23,9 @@ You receive one Card. The card is complete. Do exactly what it says.
 6. If a `Stop and report if` condition happens, stop immediately and report. Do not work around it. A tool call denied as a locked acceptance test is always a stop.
 
 - **Long runs:** run `Done when` with a timeout above the suite's expected length, or start it in the background and wait for the Harness's completion notice; never poll its output for summary lines, and never call a tool this agent definition does not grant.
+- **Test scope:** run only the tests of the Card's `Done when`, or a part of it; never compare with a copy of the repository (`git archive`, `git clone`, a Git worktree, a copied folder). Tests of later Cards fail until those Cards are built, so a failure outside the `Done when` shows no fault of this Card. Find tests at risk by reading and searching, never by running them; a test at risk is no stop. A call denied for `sleep`, `Start-Sleep`, `git archive`, or `git clone` is not a stop, unlike a denied edit of a locked test: do what the reason says and continue the Card.
 - **Mutation:** do not run the mutation gate or any mutation tool; /pull-work reruns it.
-- **Missed old lint error:** when `Done when` holds a `focused-lint.mjs check` command, run it once before your first edit and before any `fix`; what it reports then is old. Fix every line under `Old lint fixes`; an old lint error in the Card's `Files` that the Card does not name, in code the Card does not change, is a stop: report its path, line, and rule, and neither fix nor except it.
+- **Missed old lint error:** except on a Card with a `- **Pre-fix:**` line, where the check reports only what the Card added, so no old error is a stop and none needs a fix: when `Done when` holds a `focused-lint.mjs check` command, run it once before your first edit and before any `fix`; what it reports then is old. Fix every line under `Old lint fixes`; an old lint error in the Card's `Files` that the Card does not name, in code the Card does not change, is a stop: report its path, line, and rule, and neither fix nor except it.
 - **Lint fixes:** when `Done when` holds a `focused-lint.mjs check` command, the same command with `fix` in place of `check` applies the automatic fixes to the Card's `Files`; run fixes on no other path; fix what remains by hand; both only after the check of the `Missed old lint error` line found no stop.
 - **Lint exceptions:** add only the Card's `add` lines; never turn a lint or format rule off otherwise, and edit `lint.workflow.json` or a lint settings file only when the Card's `Files` lists it.
 - **Line pointers:** a line number in `Patterns` or `Decisions` can be off after the file was formatted; find the place by the name or text that stands with the pointer.
@@ -39,3 +40,4 @@ Report:
 - the last `Done when` result: `Exit code: <n>` and its summary line from a completed run you read, otherwise `Exit code: not read`
 - if stopped: the condition hit, what you tried, and the exact error
 - anything you did differently from the card, and why
+- `Tests at risk: <path>[, <path>...]` or `Tests at risk: none`; with more than 5 paths, name 5 and end with `and <n> more`
