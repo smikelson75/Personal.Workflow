@@ -1,12 +1,12 @@
 # Behavior Spec - Workflow Core
 
 ## Sources
-- Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`), `context-2026-12-06-0922.md` (R17 amend, R126-R129; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-07-2004.md` (R23 amend, R133-R137; builds on `context-2026-12-06-0922.md`), `context-2026-12-08-1611.md` (R100 amend, R138-R143; builds on `context-2026-12-07-2004.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`), `context-2026-12-11-0735.md` (R99, R122, R137 amend; R145-R149; builds on `context-2026-12-08-1611.md`, `context-2026-12-07-2004.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-12-2048.md` (R126-R129 amend; `workflow-core` R150-R161, R164; builds on `context-2026-12-11-0735.md`, `context-2026-12-06-0922.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-13-0125.md` (R157 restated; builds on `context-2026-12-12-2048.md`, `context-2026-11-29-0926.md`), `context-2026-12-13-2115.md` (`workflow-core` R168; builds on `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`), `context-2026-12-16-2045.md` (R147, R150 restated; R169-R173; builds on `context-2026-12-13-2115.md`, `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`, `context-2026-12-11-0735.md`), `context-2026-12-16-2126.md` (R174-R178; builds on `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`), `context-2026-12-17-1810.md` (R145, R147, R174-R176, R178 restated; R177 retired; builds on `context-2026-12-16-2126.md`, `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`), `context-2026-12-19-2005.md` (R183, R184; builds on `context-2026-12-17-1810.md`, `context-2026-12-13-2115.md`, `context-2026-12-08-1611.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`, `context-2026-11-25-1955.md`), `context-2026-12-19-2243.md` (R185-R191; builds on `context-2026-12-19-2005.md`), `context-2026-12-22-1957.md` (`workflow-core` R193-R200; builds on `context-2026-12-19-2243.md`, `context-2026-12-19-2005.md`)
+- Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`), `context-2026-12-06-0922.md` (R17 amend, R126-R129; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-07-2004.md` (R23 amend, R133-R137; builds on `context-2026-12-06-0922.md`), `context-2026-12-08-1611.md` (R100 amend, R138-R143; builds on `context-2026-12-07-2004.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`), `context-2026-12-11-0735.md` (R99, R122, R137 amend; R145-R149; builds on `context-2026-12-08-1611.md`, `context-2026-12-07-2004.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-12-2048.md` (R126-R129 amend; `workflow-core` R150-R161, R164; builds on `context-2026-12-11-0735.md`, `context-2026-12-06-0922.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-13-0125.md` (R157 restated; builds on `context-2026-12-12-2048.md`, `context-2026-11-29-0926.md`), `context-2026-12-13-2115.md` (`workflow-core` R168; builds on `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`), `context-2026-12-16-2045.md` (R147, R150 restated; R169-R173; builds on `context-2026-12-13-2115.md`, `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`, `context-2026-12-11-0735.md`), `context-2026-12-16-2126.md` (R174-R178; builds on `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`), `context-2026-12-17-1810.md` (R145, R147, R174-R176, R178 restated; R177 retired; builds on `context-2026-12-16-2126.md`, `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`), `context-2026-12-19-2005.md` (R183, R184; builds on `context-2026-12-17-1810.md`, `context-2026-12-13-2115.md`, `context-2026-12-08-1611.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`, `context-2026-11-25-1955.md`), `context-2026-12-19-2243.md` (R185-R191; builds on `context-2026-12-19-2005.md`), `context-2026-12-22-1957.md` (`workflow-core` R193-R200; builds on `context-2026-12-19-2243.md`, `context-2026-12-19-2005.md`), `context-2026-12-26-2225.md` (R122, R127-R129, R137, R146, R155, R158, R170 restated; R160 retired; R201-R207; builds on `context-2026-12-22-1957.md`, `context-2026-12-16-2045.md`, `context-2026-12-12-2048.md`, `context-2026-12-11-0735.md`, `context-2026-12-06-0922.md`)
 - Language: `.workflow/language.md`
 - Companion specs: [workflow-check-spec.md](workflow-check-spec.md) holds R2, R11, and R18 from the same Session; [home-repo-workflow-spec.md](home-repo-workflow-spec.md) holds the Update Script, agent pins, the `Stack:` statement (R38), and the mutation `Language Add-ons` that implement the `Mutation Contract` (R45, R130-R132), the `core/` source folder with its Workflow source definition (R179), and the lint add-on that implements the lint script (R131, R132, R192); [workflow-core-spec.md](workflow-core-spec.md) holds Glossary input contracts.
 
 ## Target Outcome
-- once v1 is done, brain-storm -> behavior-spec -> `/work-planner` -> `/pull-work` reaches `done` with every stage starting from a clean working tree, keeps active `Phase` work off `main` on a plain Git `Working Branch` across both `Harness`es and coupled `Product`s (landing on `main` only after all modified `Product`s are green and the Developer approves `Branch Landing`), stops only at Checkpoints, takes in spec changes and defect reports without hand edits, stops preventable upstream leaks before they reach `## Carry-forward`, runs three fixed parallel read-only `Review Lens`es after `Gate` passes on every code `Phase` (`main..HEAD` initially, `<pre-fix>..HEAD` on post-fix re-reviews capped at 5 rounds), resolves contract-preserving `senior` snags and post-build `Review` defects autonomously through a read-only strong-model `Phase Lead` and four-way `Oracle` separation (with zero weakened assertions and engineers denied on locked `Oracle` paths), prints an ephemeral scannable `Landing Audit` at `Branch Landing` without writing to `.workflow/`, and reaches `done` only when every spec rule has a passing acceptance test in each capability it governs and `## Carry-forward` is empty (with `work-planner` as its sole clearer). Mutation gating is tool-blind, diffs against `main` (`main..HEAD`) on a `Working Branch`, and runs the same in Home and copy layouts; surviving mutants are fixed inside `/pull-work` by unit-suite-only `fix` Cards that run only the affected unit suites, list their targets compactly, recover in-session from a fix-round `exit 1`, and never re-ask about an equivalent recorded as a `Waiver`; every Card runs only its own suites, the first `Gate` pass runs the full suite, later passes defer sibling `Product` suites until once before the `Phase` completes, splitting only a `Gate` suite line in the splittable form that Plan mode checks and never splitting by guessing, `/work-planner` sweeps for known rework causes and has every Card checked against the spec and the files it edits (`Card Check`) before acceptance cases are written, fixing clear faults once and showing disputed faults and spec contradictions to the Developer at the Checkpoint without stopping planning, and `/pull-work` never peeks at background work; the unit suites StrykerJS reruns per mutant never start a process for `landing-audit`, `oracle-edit`, or `review-scope`, whose CLI shells are tested only outside `tests/unit/`. Planning and execution run in separate Conversations, Cards are coded by the cheapest Tier that can do them, `Phase Review` drops redundant `Review` flag approval, and `fixture-leak.mjs` flags only non-contract synthetic literals as a `Review` clue. Routine spec work routes into existing `Product`s and only a second-or-later new `Product` stops for the Developer; locked `Oracle`s hold only machine- and agent-read files while human-facing `Tracked Doc`s refresh once before `Branch Landing`; and `/retire-product` folds or drops a `Product` on a `Working Branch` with no tombstones. Path rules give `core/` in `Personal.Workflow` the treatment that `.github/` has, and leave a `Project Repo`'s own `core/` folder alone; every live file names the source of `Workflow Core` as `core/`. `/queue` and its status script show, with no model call, the active `Feature`, the live stage of each of its `Product`s, queued work, parked `Incubation`s, and one command to paste next; one urgent `Relief` `Phase` runs at a `Phase` boundary, and the paused `Feature` then resumes by itself. With a `Lint Config`, every Card passes a lint and format check on only its own `Files`, existing files are formatted in commits that `Review` does not see, old lint errors are fixed as files are touched, a script stops an engineer from silencing a rule, and `Branch Landing` shows one lint count line; without one, nothing changes.
+- once v1 is done, brain-storm -> behavior-spec -> `/work-planner` -> `/pull-work` reaches `done` with every stage starting from a clean working tree, keeps active `Phase` work off `main` on a plain Git `Working Branch` across both `Harness`es and coupled `Product`s (landing on `main` only after all modified `Product`s are green and the Developer approves `Branch Landing`), stops only at Checkpoints, takes in spec changes and defect reports without hand edits, stops preventable upstream leaks before they reach `## Carry-forward`, runs three fixed parallel read-only `Review Lens`es on every code `Phase` before its mutation step and its one full suite run (`main..HEAD` initially, `<pre-fix>..HEAD` on post-fix re-reviews capped at 5 rounds), resolves contract-preserving `senior` snags and post-build `Review` defects autonomously through a read-only strong-model `Phase Lead` and four-way `Oracle` separation (with zero weakened assertions and engineers denied on locked `Oracle` paths), prints an ephemeral scannable `Landing Audit` at `Branch Landing` without writing to `.workflow/`, and reaches `done` only when every spec rule has a passing acceptance test in each capability it governs and `## Carry-forward` is empty (with `work-planner` as its sole clearer). Mutation gating is tool-blind, diffs against `main` (`main..HEAD`) on a `Working Branch`, and runs the same in Home and copy layouts; surviving mutants on changed lines get one fix round inside `/pull-work` by a unit-suite-only `fix` Card, confirmed equivalents are saved as `Waiver`s without a question, and unproven survivors never stop the `Phase`; every Card runs only its own suites, the full suite runs once at the end of the `Phase`, `/pull-work` repairs a break as a `Late Fix` in the same run and reruns only what broke, a `Gate` suite line is split only in the splittable form that Plan mode checks, `/work-planner` sweeps for known rework causes and has every Card checked against the spec and the files it edits (`Card Check`) before acceptance cases are written, fixing clear faults once and showing disputed faults and spec contradictions to the Developer at the Checkpoint without stopping planning, and `/pull-work` never peeks at background work; the unit suites StrykerJS reruns per mutant never start a process for `landing-audit`, `oracle-edit`, or `review-scope`, whose CLI shells are tested only outside `tests/unit/`. Planning and execution run in separate Conversations, Cards are coded by the cheapest Tier that can do them, `Phase Review` drops redundant `Review` flag approval, and `fixture-leak.mjs` flags only non-contract synthetic literals as a `Review` clue. Routine spec work routes into existing `Product`s and only a second-or-later new `Product` stops for the Developer; locked `Oracle`s hold only machine- and agent-read files while human-facing `Tracked Doc`s refresh once before `Branch Landing`; and `/retire-product` folds or drops a `Product` on a `Working Branch` with no tombstones. Path rules give `core/` in `Personal.Workflow` the treatment that `.github/` has, and leave a `Project Repo`'s own `core/` folder alone; every live file names the source of `Workflow Core` as `core/`. `/queue` and its status script show, with no model call, the active `Feature`, the live stage of each of its `Product`s, queued work, parked `Incubation`s, and one command to paste next; one urgent `Relief` `Phase` runs at a `Phase` boundary, and the paused `Feature` then resumes by itself. With a `Lint Config`, every Card passes a lint and format check on only its own `Files`, existing files are formatted in commits that `Review` does not see, old lint errors are fixed as files are touched, a script stops an engineer from silencing a rule, and `Branch Landing` shows one lint count line; without one, nothing changes. `Branch Landing` also shows the mutation score against a 90% target and short counts for the final checks, and none of them blocks the landing.
 
 ## Requirements
 
@@ -31,6 +31,7 @@
   - A Known Failure never satisfies an owned scenario ID.
   - A listed Known Failure that passes does not fail traceability.
   - The suite step and the traceability step exclude the same tests.
+  - A test that failed in the full suite counts as passed when it then passed by itself (R202) or in the rerun after a `Late Fix` (R201).
 - Failure:
   - an unlisted failing test -> traceability fails and names the test.
   - an owned scenario ID with no passing test -> traceability fails and names the ID.
@@ -85,7 +86,7 @@
   - The question is one question with three choices, default first: `continue without mutation (default)` records `mutation: skipped - <warning cause>`; `exit to set up mutation` stops Plan mode before any file is written, with a brief naming the cause and the fix (run the add-on's setup skill, install the add-on, or run `/agents-md`) and ending with `Continue: run /work-planner <slug> in a fresh Conversation.`; `record none` writes `{"addon": "none"}` to `mutation.workflow.json`, records `mutation: none`, and commits the file with the Plan-mode commit.
   - When no Developer can answer (a non-interactive Harness run), the default applies with no question and the warning appears in the brief.
   - The recorded mutation line goes into Current state and each phase Gate's mutation line. A later change to the `Mutation Config`, the add-on, or the `Stack:` statement takes effect at the next Plan mode.
-  - `/work-planner` writes the `Mutation Config` only on the `record none` choice: with no file or an invalid one, the content is `{"addon": "none"}`; over a valid file it sets `addon` to `none`, removes `args`, and keeps `waiverCap` (R160) unchanged.
+  - `/work-planner` writes the `Mutation Config` only on the `record none` choice: with no file or an invalid one, the content is `{"addon": "none"}`; over a valid file it sets `addon` to `none`, removes `args`, and keeps `waiverCap` (R126) unchanged.
   - With `mutation: none` or `mutation: skipped - ...`, Cards still carry no `Review` flag: post-build `Review` runs all three `Review Lens`es on every code `Phase` (R122, R148).
   - Legacy mutation lines in in-flight phase files run with no edit: `unsupported for <stack> ...` counts as `skipped`; a line naming a command counts as enabled, and the Gate resolves the add-on from the `Mutation Config` (R126), never from the line.
 - Failure:
@@ -264,7 +265,7 @@
   - `/work-planner` runs modes back to back (for example Plan, then setup builds, then Phase Review) until `Next` is executable, `done`, `carry-forward`, `carry-forward PNN`, a stop in pull-work's Escalate Only list, or a `Card Check` that failed twice (R174, R176). It never dispatches a `build`, `fix`, `verify`, or `test-fix` Card, and never runs Fixture Repair, Gate, Review, Triage, or `Branch Landing`.
   - When `Next` becomes executable, `/work-planner` commits, gives its brief, and ends with the line `Continue: run /pull-work <slug> in a fresh Conversation.`
   - Invoked with no planning due (`Next` executable, or `running ...`, `gate PNN`, `review PNN`, `triage PNN`) and an unchanged spec, `/work-planner` changes nothing and prints `Nothing to plan for <slug>: Next: <Next line>.` followed by the `/pull-work` Continue line. With `Next: done` and an unchanged spec, it reports the plan complete and changes nothing.
-  - When Review, Triage, or a Dispatch stop sets `Next` to `phase review PNN` or `blocked SNN`, `/pull-work` commits and stops with `Continue: run /work-planner <slug> in a fresh Conversation.`
+  - When Review, Triage, a `Late Fix` stop (R201), or a Dispatch stop sets `Next` to `phase review PNN` or `blocked SNN`, `/pull-work` commits and stops with `Continue: run /work-planner <slug> in a fresh Conversation.`
   - When `/pull-work` completes a Phase (after approved `Branch Landing` on `main`, or when holding on a `Working Branch` for an unfinished sibling `Product` per R135) with `Next: plan PNN+1` or `Next: carry-forward` (R120), its brief ends with the same `/work-planner` Continue line; in the Home layout the skill-review line (skill-review R66) follows it and stays last. At `Next: done` (after approved `Branch Landing`) it reports the plan complete and prints no Continue line.
 - Examples:
   - Given a `standard`-lane spec with no plan, when `/work-planner calc` runs and the Developer approves Phase Review, then HEAD is the `docs(calc): start P01` commit, `Next` is `P01 S01` (or the first ready Cards), `git status --porcelain` is empty, no `build` Card's `Files` changed, and the last line is `Continue: run /pull-work calc in a fresh Conversation.`
@@ -565,37 +566,38 @@
   - A finding line is `<path>:<line> - <lens> - <what is wrong and why> - failing input: <concrete input>` or `... - proof: <concrete mismatch>` (for example `<pathA>:<line> vs <pathB>:<line>`, or a spec rule against a code line). A lens with no finding returns `none`.
   - A code `Phase` is a `Phase` with at least one completed `build`, `fix`, or `setup` Card whose `Files` names a path outside the `Oracle` and `.workflow/`.
 - Rules:
-  - **Every code `Phase`, once**: after `Gate` passes, `Review` runs the initial sweep on every code `Phase`, in both lanes, whatever `Review` lines its Cards carry (R148). A `Phase` that is not a code `Phase` dispatches no lens and completes `Review` clean.
+  - **Every code `Phase`, once**: when the last planned Card is `completed`, and before the mutation step and the full suite (R170), `Review` runs the initial sweep on every code `Phase`, in both lanes, whatever `Review` lines its Cards carry (R148). A `Phase` that is not a code `Phase` dispatches no lens and completes `Review` clean.
   - **Parallel and read-only**: the initial sweep dispatches all three lenses in one parallel batch through `code-review` (Copilot CLI's built-in agent, Claude Code's `core/agents/code-review.agent.md`; home-repo-workflow R43), each with its lens name and focus, the diff (R137), the spec path, `.workflow/language.md`, and the `Phase`'s Card `Decisions`. No lens changes a file.
   - **No input or proof, no finding**: `code-review.agent.md` and `/pull-work`'s lens prompt (same text in both Harnesses) require a `failing input:` or `proof:` on every finding and omit style, naming, and preference. A returned note without one is dropped with the reason `no failing input or proof`; it is never written to `## Carry-forward`, `plan.md`, or `phase-NN.md`.
   - **`Lint Exception`s**: with a `Lint Config`, the `Contract & Edge Cases` lens also judges unplanned `Lint Exception`s (R198), the one exception to omitting style.
   - **Routing**: when all three lenses return `none` or only dropped notes, no `phase-lead` runs and `Review` completes. Otherwise every finding goes to `phase-lead` (R145); no finding goes to `## Carry-forward` (R120).
 - Failure:
   - a note without `failing input:` or `proof:` -> dropped; nothing written to `## Carry-forward`, `plan.md`, or `phase-NN.md`; listed as dropped in the `Landing Audit` (R149).
-  - a code `Phase` that completes with no lens dispatched, or a lens that changes a file -> violates R122.
+  - a code `Phase` whose mutation step or full suite starts before all three lenses ran, or a lens that changes a file -> violates R122.
 - Examples:
-  - Given code `Phase` P04 on `workflow/calc-p04`, whose Cards carry no `Review:` line, when `Gate` passes, then `/pull-work calc` dispatches the three lenses in one parallel batch, each naming its lens.
-  - Given the three lenses all return `none`, when `Review` finishes, then 0 `phase-lead` dispatches happen and P04 completes.
-  - Given a `verify`-only P05 whose Cards all have `Files: none`, when `Gate` passes, then no lens runs and P05 completes.
+  - Given code `Phase` P04 on `workflow/calc-p04`, whose Cards carry no `Review:` line, when its last planned Card is `completed`, then `/pull-work calc` runs no full suite and dispatches the three lenses in one parallel batch, each naming its lens.
+  - Given the three lenses all return `none`, when `Review` finishes, then 0 `phase-lead` dispatches happen and the mutation step starts.
+  - Given a `verify`-only P05 whose Cards are all `completed` and have `Files: none`, when `Review` is due, then no lens runs and `Next` is `gate P05`.
   - Given lens 1 returns `src/parser.mjs:42 - Contract & Edge Cases - might overflow on large files` with no `failing input:` or `proof:`, when `/pull-work` processes it, then it is dropped, `## Carry-forward` is untouched, and no Card is created (failure).
   - Given lens 3 returns `scripts/a.mjs:18 - Cross-File & Sibling Consistency - unquoted path - proof: scripts/a.mjs:18 passes the path unquoted vs scripts/b.mjs:21 quotes it`, when `/pull-work` processes it, then it goes to `phase-lead`.
 
 ### R126 - `Workflow Core` owns the tool-blind `Mutation Contract`
 - Data:
-  - `Mutation Config`: the file `mutation.workflow.json` at the Project Repo root; one JSON object, either `{"addon": "none"}` or `{"addon": "<A>", "args": ["<arg>", ...]}`, each optionally with `waiverCap` (R160). `addon` matches `[a-z0-9][a-z0-9-]*`. `args` is optional (default `[]`), an array of strings, and contains no `--since`. `waiverCap` is optional (default `3`), a JSON integer `>= 0`; it is ignored when `addon` is `none`. No other keys are allowed.
+  - `Mutation Config`: the file `mutation.workflow.json` at the Project Repo root; one JSON object, either `{"addon": "none"}` or `{"addon": "<A>", "args": ["<arg>", ...]}`, each optionally with `waiverCap`. `addon` matches `[a-z0-9][a-z0-9-]*`. `args` is optional (default `[]`), an array of strings, and contains no `--since`. `waiverCap` is optional, a JSON integer `>= 0`. It has no effect, because `Waiver`s have no limit (R158); it stays allowed so that an existing file needs no edit, and only the Developer edits it. No other keys are allowed.
   - Mutation add-on: a skill folder named `<A>` whose `SKILL.md` has the line `- **Mutation stack:** <stack-id>` and which holds the gate script `scripts/mutation-gate.mjs`. Its `SKILL.md` may hold a `## Fix-round guardrails` section, whose top-level bullets are the add-on's fix-round guardrails (R156).
   - Gate result: the gate script's stdout is exactly one line holding one JSON object:
     - `files`: array of repo-relative production paths it mutated (may be empty)
     - `unitSuites`: array of repo-relative paths or globs of the unit suites that import at least one path in `files` (R161); non-empty whenever `survivors` is non-empty
     - `counts`: object with integer `killed` and `survived`, and optional integer `noCoverage`, `timeout`, `ignored`
     - `survivors`: array; each entry has `id` (string, the same across runs while the production file is unchanged), `file`, `line` (integer), `mutator`, `status` (`survived` or `no-coverage`; a tool that does not split coverage uses `survived` for both), and `diff` (non-empty string: the mutated code that replaces the original, R161)
+    - `killedLines`: optional object that gives the line of each kill (R205). Each key is a path in `files`, and its value is an array of integers with one start line per killed or timed-out mutant in that file, repeats included. The number of entries over all keys equals `killed` plus `timeout`.
     - `cause`: `null`, or a non-empty string naming why the run is unusable
     - `log`: repo-relative path of the full native log, on disk and git-ignored
 - Rules:
   - Resolution: in the Home layout (`WORKFLOW_HOME` set), `<A>` resolves only to a folder `<A>` under `$WORKFLOW_HOME/.workflow-core/language-addons/<stack-id>/`; in the copy layout, only to `.github/skills/<A>/`. Nothing else is read for resolution: not the Project Repo's `.github/skills/` in the Home layout, not the phase file, `AGENTS.md`, or any manifest. A folder without the `Mutation stack` line or the gate script does not resolve.
-  - Invocation: `/pull-work` runs `node <resolved>/scripts/mutation-gate.mjs <args...> --since <ref>` from the Project Repo root without a shell, so each `args` string reaches the script as one literal argument. `<ref>` is a commit before every production change of the Phase, setup Cards included.
+  - Invocation: `/pull-work` runs `node <resolved>/scripts/mutation-gate.mjs <args...> --since <ref>` from the Project Repo root without a shell, so each `args` string reaches the script as one literal argument. `<ref>` is a commit before every production change of the Phase, setup Cards included, or, for a `Late Fix` run (R203), the commit before that `Late Fix` (R137).
   - Exit codes: `0` complete with no unkilled mutant in scope, or nothing to mutate; `1` the run is unusable (tool missing or failed, incomplete run), with `cause` set; `2` complete with at least one entry in `survivors`.
-  - Contract breach: any other exit code, stdout that is not one JSON line, `0` with survivors, `2` with no survivors, `1` with no `cause`, a survivor without a non-empty `diff` (detail `survivor <id> has no diff`), or survivors with an empty `unitSuites` (detail `unitSuites is empty with survivors`) -> handled as exit `1` with cause `gate script broke the Mutation Contract - <detail>`; a breach always stops the `Gate` (R127), even inside a fix round (R155).
+  - Contract breach: any other exit code, stdout that is not one JSON line, `0` with survivors, `2` with no survivors, `1` with no `cause`, a survivor without a non-empty `diff` (detail `survivor <id> has no diff`), survivors with an empty `unitSuites` (detail `unitSuites is empty with survivors`), or a `killedLines` that breaks its rules (detail `result field killedLines is invalid`) -> handled as exit `1` with cause `gate script broke the Mutation Contract - <detail>`; a breach always stops the `Gate` (R127), also on the rerun after a fix round (R155) and on a `Late Fix` run (R203).
   - A gate run changes nothing that `git status --porcelain` lists. A path that `git status --porcelain --untracked-files=all` lists after the run and did not list before it is a contract breach with detail `run changed the working tree`, whoever made the change: Workflow Core cannot tell the gate script's change from one that another session made during the run. When another breach of this rule list also applies, that breach's detail is the one printed.
   - Workflow Core never reverts, deletes, moves, stages, or commits such a path. It stays exactly as the run left it, and the stop prints `Changed during the mutation run: <path>` for each one, in ascending path order (both paths of a rename; a nested Git repository or worktree folder is one path ending in `/`, and nothing inside it is listed or touched).
   - The Project Repo holds no gate script or command of its own: the `Mutation Config` names a logical add-on and arguments only, and Workflow Core runs no command from the `Mutation Config`, the phase file, or any repo manifest.
@@ -614,70 +616,73 @@
   - Given a Phase whose changed production files are not in the add-on's scope, when the gate script runs, then it exits `0` with `files: []`.
   - Given `{"addon": "stryker-node-esm", "waiverCap": -1}` or `{"addon": "stryker-node-esm", "waiverCap": "5"}`, when read, then it is invalid with detail naming `waiverCap` and no script runs (failure).
   - Given a gate script that exits `2` with survivor `src/total.mjs:12:9:ConditionalExpression` carrying no `diff`, when the Gate runs, then it stops with `Mutation stopped: gate script broke the Mutation Contract - survivor src/total.mjs:12:9:ConditionalExpression has no diff` (failure).
+  - Given a gate result with 41 killed and a `killedLines` that holds 40 entries, when the mutation step reads it, then it stops with `Mutation stopped: gate script broke the Mutation Contract - result field killedLines is invalid` (failure).
   - Given a clean tree and a gate script that exits `0` with `files: []`, when `notes.md` is created and the tracked `README.md` is edited while it runs, then the Gate stops with `Mutation stopped: gate script broke the Mutation Contract - run changed the working tree`, prints `Changed during the mutation run: README.md` and then `Changed during the mutation run: notes.md`, and both files keep their new content (failure).
   - Given the same gate script, when a nested Git repository `.worktrees/fix/` holding a commit and the file `a.txt` is created while it runs, then the Gate stops with the same cause, prints exactly one `Changed during the mutation run: .worktrees/fix/` line, and the folder, its commit, and `a.txt` are unchanged (failure).
 
-### R127 - `/pull-work` Gate acts on `exit 0` and `exit 1`
+### R127 - The mutation step acts on `exit 0` and `exit 1`
 - Rules:
-  - The mutation step runs only when the phase Gate's mutation line is enabled (R17). With `mutation: none` or `mutation: skipped - ...`, it runs no gate script and the Brief prints `Mutation: none` or `Mutation: skipped - <cause>`.
+  - The mutation step runs once per `Phase`, after `Review` completes (R122) and before the full suite (R170). It runs only when the phase Gate's mutation line is enabled (R17). With `mutation: none` or `mutation: skipped - ...`, it runs no gate script and the Brief prints `Mutation: none` or `Mutation: skipped - <cause>`.
   - With an enabled line and a `Mutation Config` that is now `{"addon": "none"}`, it runs no gate script and prints `Mutation: skipped - Mutation Config is none`.
-  - Before the gate script runs, the `Waiver File` is checked (R157); survivors matching a `Waiver` are removed from the result (R158). An `exit 2` whose survivors are all removed is handled as `exit 0`.
-  - `exit 0` -> the Gate continues to `Review`, and the Brief holds the mutation summary:
-    - `Mutation: <A> - <n> files, <killed> killed, <survived> survived, <noCoverage> no coverage, score <s>%` with the gate result's counts as reported, where `s` = (killed + timeout) / (killed + timeout + survived + noCoverage) x 100, one decimal; with `files: []` the line is `Mutation: <A> - nothing to mutate`
+  - Before the gate script runs, the `Waiver File` is checked (R157). Survivors that match a `Waiver` (R158) and survivors on unchanged lines (R205) are removed from the result. An `exit 2` whose survivors are all removed is handled as `exit 0`.
+  - `exit 0` -> `/pull-work` continues to the full suite, and the Brief holds the mutation summary. The same summary is printed after an `exit 2` once its fix round has ended (R128):
+    - `Mutation: <A> - <n> files, <killed> killed, <u> unproven survivors, score <s>% on changed lines`, where `<killed>` is the gate result's count, and `<u>` and the score follow R205. When R205 can only give an upper limit, the last part is `score at most <s>% on changed lines`.
+    - with `files: []` the line is `Mutation: <A> - nothing to mutate`; with files but nothing to score (R205) it is `Mutation: <A> - <n> files, nothing to score on changed lines`
     - `Mutation log: <log>`
-    - when the `Waiver File` holds at least 1 `Waiver` after the step: `Mutation waivers: <t> persisted, <w> matched this run, <n> new` (R160)
-    - after R128 fix rounds: `Mutation fixes: <r> rounds, <k> survivors killed, <e> equivalents`
-    - one line per equivalent newly confirmed in this Gate run (R129): `Equivalent: <id> - <reason>`, with ` (Developer-approved)` appended for over-cap approvals; survivors removed by a persisted `Waiver` get no line
-  - `exit 1` on the Gate's first gate run (including contract breaches and an enabled line whose `Mutation Config` is missing, invalid, or does not resolve), and any contract breach -> `/pull-work` stops: it reverts every uncommitted change made by R128 rounds and no other path, leaves `Next: gate PNN`, commits nothing for the mutation step (a formatting commit that R194 made before a round stays), and prints `Mutation stopped: <cause>`, `Log: <log>` (when a log exists), and, when paths appeared during the run (R126), its `Changed during the mutation run:` lines followed by `If another session made these changes, commit or move them, then rerun /pull-work <slug>.`, ending with `Continue: run /<A> in a fresh Conversation.` (the add-on's skill repairs its setup and `Mutation Config`). A non-breach `exit 1` on a fix-round rerun follows R155 instead.
-  - The changes made by R128 rounds are exactly: the fix Cards and status changes in the `Plan`'s `plan.md` and phase file, the `Waiver File`, and the paths in the fix Cards' `Files`. Every revert of the mutation step that ends the step (this stop and R128's exhaustion) restores only those paths. Any other uncommitted path stays as it is, and no nested Git repository or worktree folder is ever deleted.
-  - `/pull-work` never edits the `Mutation Config`, and never classifies an `exit 1`; it retries one only as R155 allows.
+    - when the `Waiver File` holds at least 1 `Waiver` after the step: `Mutation waivers: <t> persisted, <w> matched this run, <n> new` (R158)
+    - after a fix round: `Mutation fix round: closed <c> of <t> survivors, <e> equivalents` (R205)
+    - one line per equivalent newly confirmed in this step (R129): `Equivalent: <id> - <reason>`; survivors removed by a persisted `Waiver` get no line
+  - `exit 1` on the step's first gate run (including contract breaches and an enabled line whose `Mutation Config` is missing, invalid, or does not resolve), and any contract breach in a later run -> `/pull-work` stops: it reverts every uncommitted change made by the fix round and no other path, leaves `Next: gate PNN`, commits nothing for the mutation step (a formatting commit that R194 made before the round stays), and prints `Mutation stopped: <cause>`, `Log: <log>` (when a log exists), and, when paths appeared during the run (R126), its `Changed during the mutation run:` lines followed by `If another session made these changes, commit or move them, then rerun /pull-work <slug>.`, ending with `Continue: run /<A> in a fresh Conversation.` (the add-on's skill repairs its setup and `Mutation Config`). A non-breach `exit 1` on the rerun after the fix round follows R155, and one on a `Late Fix` run follows R203.
+  - The changes made by the fix round are exactly: the fix Card and status changes in the `Plan`'s `plan.md` and phase file, the `Waiver File`, and the paths in the fix Card's `Files`. A revert of the mutation step restores only those paths. Any other uncommitted path stays as it is, and no nested Git repository or worktree folder is ever deleted.
+  - `/pull-work` never edits the `Mutation Config`, and never classifies an `exit 1`.
 - Failure:
-  - `exit 1` stop -> `Mutation Config` and `Waiver File` byte-identical, `git status --porcelain` empty except for paths the rounds did not change, `Next` unchanged; the next `/pull-work` reruns the Gate. While such a path remains, that `/pull-work` stops at its clean-tree check (R94), which lists it and changes nothing.
+  - `exit 1` stop -> `Mutation Config` and `Waiver File` byte-identical, `git status --porcelain` empty except for paths the round did not change, `Next` unchanged; the next `/pull-work` starts again at the mutation step and does not repeat `Review`. While such a path remains, that `/pull-work` stops at its clean-tree check (R94), which lists it and changes nothing.
 - Examples:
-  - Given an enabled line and a gate script that exits `0` with 3 files, 41 killed, 1 timeout, 0 survived, when the Gate finishes, then the Brief holds `Mutation: stryker-javascript - 3 files, 41 killed, 0 survived, 0 no coverage, score 100.0%` and `Review` starts.
-  - Given a gate script that exits `1` with cause `@stryker-mutator/core is not installed`, when the Gate runs, then `/pull-work` prints `Mutation stopped: @stryker-mutator/core is not installed`, `Next` stays `gate P03`, the tree is clean, and the last line is `Continue: run /stryker-javascript in a fresh Conversation.` (failure).
-  - Given fix round 1 (S08) left an uncommitted edit in `tests/unit/total.test.mjs`, when another session creates `notes.md` during the rerun, then the Gate stops, `tests/unit/total.test.mjs`, `plan.md`, and the phase file equal HEAD, `git status --porcelain` lists only `?? notes.md`, and the last 3 lines are `Changed during the mutation run: notes.md`, `If another session made these changes, commit or move them, then rerun /pull-work calc.`, and `Continue: run /stryker-javascript in a fresh Conversation.` (failure).
-  - Given round 3's rerun passed and another session creates `notes.md` and a nested Git repository `.worktrees/fix/` while `Mutation Reviewer` works, when it rejects the round and R128's exhaustion runs, then `tests/unit/` equals HEAD before the Gate, both new paths still exist unchanged, and neither is in the `docs(<slug>)` commit (failure).
-  - Given `mutation: skipped - no Mutation Config at mutation.workflow.json`, when the Gate runs, then no gate script runs and the Brief prints `Mutation: skipped - no Mutation Config at mutation.workflow.json`.
+  - Given an enabled line and a gate script that exits `0` with 3 files, 41 killed, 1 timeout, 0 survived, when the mutation step finishes, then the Brief holds `Mutation: stryker-javascript - 3 files, 41 killed, 0 unproven survivors, score 100.0% on changed lines` and the full suite starts.
+  - Given a gate script that exits `1` with cause `@stryker-mutator/core is not installed`, when the mutation step runs, then `/pull-work` prints `Mutation stopped: @stryker-mutator/core is not installed`, `Next` stays `gate P03`, the tree is clean, no full suite runs, and the last line is `Continue: run /stryker-javascript in a fresh Conversation.` (failure).
+  - Given fix Card S08 left an uncommitted edit in `tests/unit/total.test.mjs`, when another session creates `notes.md` during the rerun, then the step stops, `tests/unit/total.test.mjs`, `plan.md`, and the phase file equal HEAD, `git status --porcelain` lists only `?? notes.md`, and the last 3 lines are `Changed during the mutation run: notes.md`, `If another session made these changes, commit or move them, then rerun /pull-work calc.`, and `Continue: run /stryker-javascript in a fresh Conversation.` (failure).
+  - Given another session creates `notes.md` and a nested Git repository `.worktrees/fix/` while `Mutation Reviewer` works, when it rejects S08's tests and they are reverted, then `tests/unit/` equals HEAD, both new paths still exist unchanged, and neither is in the round's commit (failure).
+  - Given `mutation: skipped - no Mutation Config at mutation.workflow.json`, when the mutation step is due, then no gate script runs and the Brief prints `Mutation: skipped - no Mutation Config at mutation.workflow.json`.
 
-### R128 - `exit 2` runs capped unit-suite-only `fix` rounds
+### R128 - `exit 2` runs one unit-suite-only `fix` round
+- Data: the round's **targets** are the first gate run's survivors that match no `Waiver` (R158) and lie on changed lines (R205). An **unproven** survivor is a target that is not killed, not confirmed equivalent (R129), and not settled by R204.
 - Rules:
-  - On `exit 2`, `/pull-work` runs fix rounds. Each round adds one new `fix` Card (`Tier: senior`) to the phase file that lists the round's target survivors (R153), the reviewer's critique or the `Mutation stopped:` lines (R155), and guardrails when R156 applies; its `Files` are only paths matching the result's `unitSuites`, and its `Done when` runs only those unit suites (R150). The Card is dispatched once; it may claim a survivor `equivalent` with a reason instead of killing it. A claim covers every survivor in the same run with the same `Waiver` key (R159).
-  - After the Card's R98 checks pass, `/pull-work` reruns the gate script (R126) and removes `Waiver`-matched survivors (R158). The round passes when the rerun exits `0`, or exits `2` with every remaining survivor either claimed equivalent this run or already confirmed (R129); then `Mutation Reviewer` runs (R129). Otherwise the round fails.
-  - A failed round is any of: the fix Card stops or fails a check (including a changed path outside `unitSuites`, an Oracle path, a tool config, production code, or the `Mutation Config`); the rerun exits `1` without a contract breach (R155); the rerun leaves an unclaimed, unconfirmed survivor; `Mutation Reviewer` rejects the diff or finds a distinguishing input. A Card's own failed changes are reverted; diffs of earlier rounds stay uncommitted and are carried into the next round.
-  - **Stray path while the engineer works**: a path outside the fix Card's `Files` and outside the `Plan`'s own folder that is added or changed between the Card's Dispatch and its checks fails the round and is reverted to the Card's `Round base`, whoever made the change. A file added in that time is deleted, even when another session wrote it and has not committed it, such as a new Session or incubation note. When that session already committed the file, its commit stays. One exception: a committed change to the `Feature Queue` (R191) is not a stray path; it does not fail the round and is not reverted. A nested Git repository or worktree folder is never deleted. Paths that appear during the gate run follow R126, and paths that appear while `Mutation Reviewer` works follow R127: both stay in place.
-  - Retry cap: 2, shared by every kind of failed round, global in Workflow Core. The first round is free; each failed round spends 1 and starts a new round; a failed round with 0 retries left ends the loop. At most 3 rounds run per Gate run.
-  - Unit-suite changes commit only after `Mutation Reviewer` approves: one commit `test(<slug>): kill PNN mutation survivors` holding the changed unit suites, the `Waiver File` when R158 wrote it, `plan.md`, and the phase file; then the Gate continues to `Review` with R127's summary.
-  - Exhaustion: every uncommitted unit-suite change of every round is reverted; the last fix Card is `blocked` with a diagnosis listing the remaining survivor `id`s, the rounds run, and the last critique (the reviewer's, or the `Mutation stopped:` lines, R155); `Next: blocked SNN`; a `docs(<slug>)` commit holds `plan.md`, the phase file, and the `Waiver File` when R158 wrote it; the Brief repeats the survivors, attempts, and critique and ends with `Continue: run /work-planner <slug> in a fresh Conversation.`
-  - A rerun that exits `1` is a failed round handled by R155; a contract breach follows R127's stop.
-  - R99's escalation ladder does not apply to mutation fix Cards: a stop is a failed round, and each fix Card is dispatched once.
+  - On `exit 2` with at least 1 target, `/pull-work` runs exactly one fix round per mutation step, in this order:
+    1. **Fix Card**: one new `fix` Card (`Tier: senior`) in the phase file lists the targets (R153). Its `Files` are only paths matching the result's `unitSuites`, and its `Done when` runs only those unit suites (R150). It is dispatched once. It may claim a target `equivalent` with a reason instead of killing it. A claim covers every target with the same `Waiver` key (R159).
+    2. **Checks**: the Card's R98 checks. They fail when the Card stops or changes a path outside its `Files`, such as production code, an `Oracle` path, a tool config, or the `Mutation Config`.
+    3. **`Mutation Reviewer`** judges the new tests and the claims once (R129). `/pull-work` takes back each rejected test and saves each confirmed equivalent (R158).
+    4. **Rerun**: the gate script runs once more (R126) when at least one new or changed test remains. Without one there is no rerun, and the first run's numbers stand.
+  - **Taking back a rejected test**: the test case that holds a rejected assertion returns to its state before the round, and a new case is removed. The other new tests stay. When cases were taken back, the Card's `Done when` runs once more. When it fails, every test change of the round is reverted.
+  - **The round never stops the `Phase`**: when the checks fail, or `Mutation Reviewer` returns no verdict, the round's test changes are reverted, its claims are not accepted, and the round is over. In every case the `Phase` continues in the same run with the unproven survivors counted (R205, R207). There is no second round, no `blocked` Card, and no redirect to `/work-planner`.
+  - **Stray path while the engineer works**: a path outside the fix Card's `Files` and outside the `Plan`'s own folder that is added or changed between the Card's Dispatch and its checks fails the checks and is reverted to the Card's `Round base`, whoever made the change. A file added in that time is deleted, even when another session wrote it and has not committed it, such as a new Session or incubation note. When that session already committed the file, its commit stays. One exception: a committed change to the `Feature Queue` (R191) is not a stray path; it does not fail the checks and is not reverted. A nested Git repository or worktree folder is never deleted. Paths that appear during the gate run follow R126, and paths that appear while `Mutation Reviewer` works follow R127: both stay in place.
+  - **Commit**: the round ends with one commit that holds `plan.md`, the phase file with the fix Card `completed`, the changed unit suites, and the `Waiver File` when R158 wrote it. Its subject is `test(<slug>): kill PNN mutation survivors` when a unit suite changed, otherwise `docs(<slug>): record PNN mutation round`. Test changes that `Mutation Reviewer` has not judged are never committed.
+  - The mutation step runs again, with one new round, only when a Card that `/work-planner` added after the step changed code (R170).
+  - R99's escalation ladder does not apply to mutation fix Cards.
 - Failure:
-  - exhaustion -> no unit-suite change committed, except R194's formatting commit; production code, Oracle paths, tool configs, and the `Mutation Config` equal HEAD before the Gate; `git status --porcelain` empty except for paths the rounds did not change (R127).
+  - failed checks or a missing verdict -> no unit-suite change committed, except R194's formatting commit; production code, `Oracle` paths, tool configs, and the `Mutation Config` equal HEAD before the round; the `Phase` continues.
+  - a second mutation fix Card in one mutation step, or a `Phase` stopped because a survivor is unproven -> violates R128.
 - Examples:
-  - Given `exit 2` with survivor `src/total.mjs:12:9:ConditionalExpression`, when fix Card S08 adds a boundary assertion, the rerun exits `0`, and `Mutation Reviewer` approves, then HEAD is `test(calc): kill P03 mutation survivors` and `Review` starts.
-  - Given S08 edits `src/total.mjs`, when its checks run, then the edit is reverted, 1 retry is spent, and round 2 starts with a new fix Card (failure).
-  - Given round 1's fix Card S08 is with `senior-engineer`, when another session creates the uncommitted file `.workflow/incubations/idea.md` and S08's checks then run, then `.workflow/incubations/idea.md` no longer exists, 1 retry is spent, and round 2 starts with a new fix Card (failure).
-  - Given the same running fix Card, when the Developer approves a `Relief` with `/queue` and its script commits `.workflow/feature-queue.json`, then S08's checks do not fail on that file, no retry is spent for it, and the file keeps the `Relief`.
-  - Given three failed rounds in one Gate run, when the third fails, then no fourth Card is dispatched, the third fix Card is `blocked`, `tests/unit/` equals HEAD before the Gate, and the last line is `Continue: run /work-planner calc in a fresh Conversation.` (failure).
+  - Given `exit 2` with target `src/total.mjs:12:9:ConditionalExpression`, when fix Card S08 adds a boundary assertion, `Mutation Reviewer` approves, and the rerun exits `0`, then HEAD is `test(calc): kill P03 mutation survivors` and the full suite starts.
+  - Given 48 targets, when the round kills 35, 3 are confirmed equivalent, and the rerun exits `2` with the other 10, then no second fix Card is written, S08 is `completed`, the full suite starts in the same run, and the Developer is asked nothing.
+  - Given S08 adds 3 test cases and `Mutation Reviewer` rejects an assertion in one of them, when the round continues, then that case is gone, the other 2 stay, the rerun measures only those 2, and the commit holds only those 2.
+  - Given S08 edits `src/total.mjs`, when its checks run, then `src/total.mjs` and `tests/unit/` equal HEAD before the round, no `mutation-reviewer` and no rerun runs, and the full suite starts with every target counted as unproven (failure).
+  - Given S08 is with `senior-engineer`, when another session creates the uncommitted file `.workflow/incubations/idea.md` and S08's checks then run, then `.workflow/incubations/idea.md` no longer exists, S08's test changes are reverted, and the full suite starts (failure).
+  - Given the same running fix Card, when the Developer approves a `Relief` with `/queue` and its script commits `.workflow/feature-queue.json`, then S08's checks do not fail on that file, and the file keeps the `Relief`.
 
-### R129 - `Mutation Reviewer` judges `exit 2` fixes and equivalence claims
+### R129 - `Mutation Reviewer` judges the fix round's tests and equivalence claims
 - Rules:
-  - `Mutation Reviewer` (`mutation-reviewer`) runs once per passing round (R128) and never otherwise: not on a first-run `exit 0`, not on `exit 1`, not on a failed round.
-  - It receives the round's target survivors, the cumulative uncommitted unit-suite diff, and each equivalence claim with its reason; it may read production code; it changes no file.
-  - It returns `approve` or `reject`. It rejects when any new assertion is brittle (pins incidental output such as formatting, ordering, or timing the spec does not require) or tautological (cannot fail for any production change). A rejection carries a critique naming each such assertion.
-  - For each equivalence claim it searches for an input that makes the original and mutated code behave differently. Found -> the claim is rejected with that input. Not found -> the survivor is confirmed equivalent for the rest of the Gate run, with a one-line reason, and is persisted as a `Waiver` per R158.
-  - A run that returns no verdict counts as a rejection.
-  - Waiver cap: the `Mutation Config`'s `waiverCap` (default `3`, R160) counts the equivalents newly confirmed in this Gate run. Up to the cap -> waived, persisted (R158), and listed in the Brief (R127).
-  - Over the cap -> `/pull-work` asks the Developer one question that lists every newly confirmed equivalent with its reason. `approve` -> all are waived and persisted, the R128 commit is made, the Gate continues, and the Brief marks them `(Developer-approved)`. `decline` -> R128's exhaustion outcome, with the over-cap equivalents in the diagnosis, and the `Waiver File` unchanged. With no Developer to answer (non-interactive run), `decline` applies.
+  - `Mutation Reviewer` (`mutation-reviewer`) runs at most once per mutation step: after the fix Card's checks pass (R128), when the Card changed a test or made a claim. It never runs on a first-run `exit 0`, on an `exit 1`, after failed checks, or for a `Late Fix` run (R203).
+  - It receives the round's targets, the uncommitted unit-suite diff, and each equivalence claim with its reason; it may read production code; it changes no file.
+  - It rejects each new assertion that is brittle (pins incidental output such as formatting, ordering, or timing the spec does not require) or tautological (cannot fail for any production change). The rejection names the assertion and its test case. Every assertion that it does not reject is approved.
+  - For each equivalence claim it searches for an input that makes the original and mutated code behave differently. Found -> the claim is rejected with that input, and `Phase Lead` settles it (R204). Not found -> the survivor is confirmed equivalent with a one-line reason. That confirmation is final: it is saved as a `Waiver` (R158), and nobody asks the Developer about it.
+  - A run that returns no verdict confirms no claim and approves no test (R128). It is not dispatched again.
 - Failure:
-  - rejection or found input -> the round fails (R128); nothing commits.
-  - over-cap `decline` -> same state as R128 exhaustion.
+  - a question to the Developer about a confirmed equivalent, or a second `mutation-reviewer` dispatch in one mutation step -> violates R129.
 - Examples:
-  - Given a first Gate run that exits `0`, when the Gate finishes, then no `mutation-reviewer` dispatch occurred.
-  - Given S08's new test asserts the full error text including a timestamp, when `Mutation Reviewer` runs, then it rejects with a critique naming that assertion and 1 retry is spent (failure).
-  - Given a claim that `i < len` -> `i != len` is equivalent and the reviewer finds `len = -1` yields different behavior, when it returns, then the claim is rejected with input `len = -1` (failure).
-  - Given 2 confirmed equivalents and an approved diff, when the Gate finishes, then the Brief lists 2 `Equivalent:` lines and no question is asked.
-  - Given 4 confirmed equivalents and no `waiverCap`, when the Developer answers `decline`, then the last fix Card is `blocked`, no unit-suite change and no `Waiver` is committed, and the tree is clean (failure).
+  - Given a first gate run that exits `0`, when the mutation step finishes, then no `mutation-reviewer` dispatch occurred.
+  - Given S08's new test asserts the full error text including a timestamp, when `Mutation Reviewer` runs, then it rejects that assertion by name, and the test case is taken back before the rerun (failure).
+  - Given a claim that `i < len` -> `i != len` is equivalent and the reviewer finds `len = -1` yields different behavior, when it returns, then the claim is rejected with input `len = -1`, no `Waiver` is written for it, and `phase-lead` gets it (failure).
+  - Given 25 confirmed equivalents, when the mutation step finishes, then the Brief lists 25 `Equivalent:` lines, 25 equivalents are saved, and no question is asked.
 
 ### R133 - Active `Phase` work runs on a plain Git `Working Branch`, never on `main`
 - Data:
@@ -738,15 +743,15 @@
   - Squash-merge commit subject (`M`) on `main`: `feat(<slug>): land PNN` (single `Product`, one Phase; `feat(<slug>): land PNN-PMM` for multiple Phases on one branch) or `feat: land <slug1> PNN, <slug2> PMM` (coupled `Product`s; falls back to `feat: land <branch>` when over 100 characters), obeying `conventional-commit` Message Rules.
   - Ref-sync commit subject on `main`: `docs(<slug>): sync plan refs after landing` (single `Product`) or `docs: sync plan refs after landing` (multiple `Product`s).
 - Rules:
-  - **Phase completion commit on the `Working Branch`**: after `Gate`, `Review`, and any deferred suite run (R170) pass, `/pull-work` verifies `plan-check` (R15) and commits the completed Phase state on the `Working Branch` (`Next` set to `plan PNN+1`, `carry-forward`, or `done`; `## Carry-forward` kept when non-empty, omitted at `done`).
+  - **Phase completion commit on the `Working Branch`**: after `Review` and then `Gate` pass (R170), `/pull-work` verifies `plan-check` (R15) and commits the completed Phase state on the `Working Branch` (`Next` set to `plan PNN+1`, `carry-forward`, or `done`; `## Carry-forward` kept when non-empty, omitted at `done`).
   - **Sibling mid-`Phase` hold**: if any modified `Product` on the `Working Branch` is still mid-`Phase`, `/pull-work` keeps the `Working Branch` open, asks no question, prints a brief naming each unfinished `Product` and its `Next` line, and stops cleanly.
   - **`Branch Landing` `Checkpoint`**: runs when all modified `Product`s on the `Working Branch` are green — both right after Phase completion and when `/pull-work` is invoked on a clean `Working Branch` with unlanded commits (`main..HEAD` non-empty) whose modified `Product`s are all already green (such as after a prior `hold`).
-    - Before presenting the Checkpoint, if `main` moved ahead, merge `main` (R134) and re-verify green (a full `Gate` pass, R170, + `Review`); a conflict or failed re-verification stops before offering landing.
+    - Before presenting the Checkpoint, if `main` moved ahead, merge `main` (R134) and re-verify green (`Review` of the merged files, then the full suite, `Traceability`, and the lock check, R170). A break sets the latest completed Phase of its `Product` back to `gating` and is repaired as a `Late Fix` (R201). A conflict, or a break that R201 stops on, stops before offering landing. Landing is offered only on results that stand (R170).
     - Present `Branch Landing` as one bundled Checkpoint (R23) showing: the `Working Branch` name, each modified `Product` with its completed Phase(s), green status, and `Next` line, whether `main` moved ahead, and the actions on approval (merge moved `main` if needed, squash-merge onto `main`, delete the `Working Branch`, and add one ref-sync commit when any modified `Plan` needs `Tests locked` or `Reconciled` updated).
     - Ask one question with two choices only: `approve` or `hold`.
   - **On `hold` (or a non-interactive Harness run with no Developer to answer)**: `main` is untouched, the `Working Branch` stays open and untouched, no squash-merge or deletion happens, and the brief notes that a later `/pull-work` will re-offer `Branch Landing`.
   - **On `approve`**:
-    1. If `main` moved ahead while the Checkpoint waited, merge `main` into the `Working Branch` (R134) and re-verify green (a full `Gate` pass, R170, + `Review`), capped at 1 re-sync + re-verification pass per approval. A merge conflict stops per R134; a Gate or Review failure routes to normal `Triage` / `Review` on the `Working Branch`; if `main` moved again during that pass, stop without touching `main`, keep the `Working Branch` open, and tell the Developer to rerun `/pull-work` to re-sync and re-offer `Branch Landing`.
+    1. If `main` moved ahead while the Checkpoint waited, merge `main` into the `Working Branch` (R134) and re-verify green in the same way, capped at 1 re-sync + re-verification pass per approval. A merge conflict stops per R134; a break or a confirmed defect is handled on the `Working Branch` as before the Checkpoint, and `Branch Landing` is then presented again; if `main` moved again during that pass, stop without touching `main`, keep the `Working Branch` open, and tell the Developer to rerun `/pull-work` to re-sync and re-offer `Branch Landing`.
     2. Switch to `main`, squash-merge the `Working Branch` onto `main`, and create commit `M` with the squash-merge commit subject (never `--no-verify`, never force-push).
     3. Only after `M` succeeds on `main`, delete the local `Working Branch`.
     4. Inspect every `Plan` modified by `M`: update `Tests locked` to `M` when it holds a commit hash (never overwriting `none (small lane)`), update `Reconciled` to `M` when that `Product`'s spec changed on the `Working Branch` (or when `Reconciled` is not reachable from `main~1`), and drop any branch-only `Phase base` line if present. When at least one `plan.md` changes, commit all updated `plan.md` files in one ref-sync commit on `main`. When no modified `Plan` needs `Tests locked` or `Reconciled` updated, skip the ref-sync commit (0 extra commits on `main`).
@@ -759,7 +764,7 @@
   - commit hook rejects ref-sync commit -> fix own commit message and retry at most once; otherwise leave updated `plan.md` files on disk with `M` landed on `main`, show hook output, and stop (`hook-rejected`).
   - `main` moved again after the 1 post-approval re-sync pass -> rejected as `main-moved-during-landing`; `main` unchanged, `Working Branch` stays open.
 - Examples:
-  - Given `standard`-lane `workflow-core` P11 passes `Gate` and `Review` on `workflow/workflow-core-p11` with `Next: done`, when the Developer answers `approve` at `Branch Landing`, then `main` holds `feat(workflow-core): land P11` (`M`) followed by `docs(workflow-core): sync plan refs after landing` updating `Tests locked` to `M`, `workflow/workflow-core-p11` is deleted, edits to locked `Oracle` paths are denied, and `/pull-work workflow-core` on `main` reports the Plan complete (`Next: done`).
+  - Given `standard`-lane `workflow-core` P11 passes `Review` and `Gate` on `workflow/workflow-core-p11` with `Next: done`, when the Developer answers `approve` at `Branch Landing`, then `main` holds `feat(workflow-core): land P11` (`M`) followed by `docs(workflow-core): sync plan refs after landing` updating `Tests locked` to `M`, `workflow/workflow-core-p11` is deleted, edits to locked `Oracle` paths are denied, and `/pull-work workflow-core` on `main` reports the Plan complete (`Next: done`).
   - Given `small`-lane `calc` P01 passes `Gate` on `workflow/calc-p01` with `Tests locked: none (small lane)` and no spec edit on the branch, when the Developer approves `Branch Landing`, then `main` holds `feat(calc): land P01` (`M`) with 0 ref-sync commit and `workflow/calc-p01` is deleted.
   - Given `workflow/workflow-core-p11` modifies both `workflow-core` (P11 finishes green) and `home-repo-workflow` (`Next: P11 S02`), when `/pull-work workflow-core` completes P11, then it keeps the branch open, asks no question, and names `home-repo-workflow` (`Next: P11 S02`); when `/pull-work home-repo-workflow` then finishes green and the Developer approves `Branch Landing`, both `Plan`s sync to `M` in one `docs: sync plan refs after landing` commit.
   - Given `workflow/calc-p02` completes P02 with `Next: carry-forward` and one closing hold in `## Carry-forward`, when the Developer answers `approve` at `Branch Landing`, then `main` holds `M` and the ref-sync commit with `Next: carry-forward` and `## Carry-forward` intact, `workflow/calc-p02` is deleted, and the brief ends with `Continue: run /work-planner calc in a fresh Conversation.`
@@ -779,23 +784,26 @@
   - Given `HEAD` is on `main`, when `/behavior-spec calc` amends `calc-spec.md`, then the commit lands on `main` and no new branch is created.
   - Given detached `HEAD`, when `/behavior-spec calc` runs, then it stops without writing or committing any file (failure).
 
-### R137 - Diff scoping for `Gate` mutation and `Review` on a `Working Branch`
+### R137 - Diff scoping for mutation and `Review` on a `Working Branch`
 - Rules:
   - **`Gate` mutation**: on a `Working Branch`, `/pull-work` invokes the resolved add-on's `scripts/mutation-gate.mjs` with `--since <ref>` naming the synced `main` commit (`merge-base(main, HEAD)`) instead of `Phase base`, with zero changes to any `Language Add-on`.
   - **Initial `Review` sweep** (R122): every lens gets `git diff main...HEAD` limited to paths outside `.workflow/` and the plan's `Oracle`. This holds every file modified on the `Working Branch`, including earlier `Phase`s on the same branch and every resolved merge conflict whose content differs from `main`. Files that only `main` changed (merged in by R134) are not in it.
-  - **Post-fix re-review** (R146): every lens gets `git diff <pre-fix>..HEAD` limited to the files the round's own commits changed, outside `.workflow/` and the `Oracle`. Earlier branch code the round did not touch, and files a `main` merge brought in during the round, are not in it. Each lens also gets those files' content at HEAD.
+  - **`Late Fix` mutation** (R203): `--since` names the commit before the first `Late Fix` that no mutation run has measured, so no file that those `Late Fix`es did not change is mutated.
+  - **Post-fix re-review** (R146) and **`Late Fix` review** (R201): every lens gets `git diff <pre-fix>..HEAD` limited to the files the round's own commits changed, outside `.workflow/` and the `Oracle`. Earlier branch code the round did not touch, and files a `main` merge brought in during the round, are not in it. Each lens also gets those files' content at HEAD. For a `Late Fix` round, `<pre-fix>` is HEAD before the round's first commit. For Cards that `/work-planner` added after `Review` completed (R170), it is HEAD when `Review` last completed.
   - **Re-verify after a `main` merge** (R134, R135): `Review` covers `git diff main..HEAD` limited to the files the merge commit changed, outside `.workflow/` and the `Oracle`; with no such file, no lens runs. Its findings follow R145 and R146 like any other round.
   - **Formatting commits**: with a `Lint Config`, each of the `Review` diffs above leaves out the changes that formatting commits made (R194). `Gate` mutation still gets the whole range.
   - `PLAN-FORMAT.md` marks `Phase base` optional and legacy; a `plan.md` that still carries it runs with zero manual edits.
   - The same scoping applies in Claude Code and Copilot CLI, in the Home and copy layouts.
 - Failure:
   - `Phase base` passed instead of the synced `main` ref -> untouched merged `main` files enter mutation or `Review` (violates R137).
-  - a post-fix re-review that receives `main..HEAD` or files the round did not change -> violates R137.
+  - a post-fix re-review or a `Late Fix` review that receives `main..HEAD` or files the round did not change -> violates R137.
+  - a `Late Fix` mutation run that mutates a file no `Late Fix` changed -> violates R137.
 - Examples:
   - Given `workflow/calc-p02` modifies `src/total.mjs`, and R134 merges a `main` commit touching only `src/format.mjs`, when `/pull-work calc` runs `Gate` mutation, then `--since` names synced `main`, `src/total.mjs` is mutated, `src/format.mjs` is excluded, and no `Language Add-on` file changed.
   - Given the same branch resolved a conflict in `src/tax.mjs` differently from `main`, when the initial sweep runs, then the lenses' diff includes `src/tax.mjs` and `src/total.mjs` and excludes `src/format.mjs`.
   - Given P11 changed `src/a.mjs` and P12 changed `src/b.mjs` on `workflow/calc-p11`, when P12's initial sweep runs, then the diff holds both files; when fix round 1 changes only `src/b.mjs`, then the re-review diff is `<pre-fix>..HEAD` for `src/b.mjs` only.
   - Given a re-review receives `git diff main..HEAD` (failure), then R137 fails.
+  - Given P04 changed `src/a.mjs` and `src/b.mjs`, and `Late Fix` S14 then changes only `src/b.mjs`, when S14's mutation run starts, then `--since` names the commit before S14, and only `src/b.mjs` is mutated.
   - Given an in-flight `plan.md` with `- Phase base: abc1234`, when `/pull-work` runs on a `Working Branch`, then it runs with zero manual edits and diffs against `main`, not `abc1234`.
 
 ### R138 - `/behavior-spec` routes routine work into existing `Product`s and stops only for a second-or-later new `Product`
@@ -849,19 +857,19 @@
   - Discovery: it greps tracked `*.md` files for tag lines that name at least 1 modified `Product` slug. Only those matched docs are opened; a file with no matching tag line is never read.
   - A section is the text from one heading to the next heading of the same or higher level. A section is stale when it states a command, argument, file path, Glossary term, step, or behavior that the modified `Product`s' `main..HEAD` diff added, changed, or removed. Only stale sections are rewritten. Every other section and the tag line keep their exact content.
   - All rewrites go into one commit on the `Working Branch`: `docs(<slug>): refresh tracked docs` (1 modified `Product`) or `docs: refresh tracked docs` (2 or more). With 0 stale sections, no commit is made.
-  - Safeguard: when the refresh commit changes only matched docs, `Gate` and `Review` do not rerun. When it changes any other path, `Gate` reruns as a full pass (R170) for every modified `Product` before `Branch Landing` is presented.
+  - Safeguard: when the refresh commit changes only matched docs, no check reruns and the suite results stand. When it changes any other path, the suite results are cancelled (R170), and the full suite, `Traceability`, and the lock check run again for every modified `Product` before `Branch Landing` is presented.
   - The `Branch Landing` summary has one `Tracked Docs:` line:
     - `Tracked Docs: refreshed <path>, ...; unchanged <path>, ...` when matched docs exist.
     - `Tracked Docs: none tagged for <slug>, ...` when none match.
   - Re-offering `Branch Landing` after `hold` runs the refresh again. With no new branch changes, it finds 0 stale sections and makes 0 commits.
   - `/retire-product`'s `Branch Landing` (R143) runs the same refresh, using its resting target `Product`s as the modified `Product`s.
 - Failure:
-  - the refresh commit changed a non-doc path, and the `Gate` rerun fails -> landing is withheld as `refresh-gate-failed`; `main` is unchanged; the `Working Branch` stays open; normal `Triage` follows.
+  - the refresh commit changed a non-doc path, and the new full suite has a break that R201 stops on, or `Traceability` or the lock check fails -> landing is withheld as `refresh-gate-failed`; `main` is unchanged; the `Working Branch` stays open.
   - a commit hook rejects the refresh commit -> the skill fixes its own message and retries at most once. Otherwise it stops as `hook-rejected`, with the rewrites left on disk and `Branch Landing` not presented.
 - Examples:
-  - Given `workflow/workflow-core-p13` removes `/pull-work bug:`, and `README.md` (tag `workflow-core, home-repo-workflow`) still documents it under `## Commands` while `## Setup` is accurate, when `/pull-work workflow-core` prepares `Branch Landing`, then only `## Commands` is rewritten in one `docs(workflow-core): refresh tracked docs` commit, `Gate` does not rerun, and the summary shows `Tracked Docs: refreshed README.md`.
+  - Given `workflow/workflow-core-p13` removes `/pull-work bug:`, and `README.md` (tag `workflow-core, home-repo-workflow`) still documents it under `## Commands` while `## Setup` is accurate, when `/pull-work workflow-core` prepares `Branch Landing`, then only `## Commands` is rewritten in one `docs(workflow-core): refresh tracked docs` commit, no suite runs, and the summary shows `Tracked Docs: refreshed README.md`.
   - Given `docs/workflow-process.md` has no tag line, when the refresh runs, then that file is not read or changed.
-  - Given the refresh commit also changed `core/skills/pull-work/SKILL.md`, when `/pull-work` prepares `Branch Landing`, then `Gate` reruns first, and a failing `Gate` withholds landing (failure).
+  - Given the refresh commit also changed `core/skills/pull-work/SKILL.md`, when `/pull-work` prepares `Branch Landing`, then the full suite runs again first, and a break that cannot be repaired withholds landing (failure).
   - Given `Branch Landing` was held after a refresh, when `/pull-work` re-offers it with no new branch commits, then it makes 0 refresh commits.
 
 ### R141 - `/retire-product` shows a blast-radius plan and changes nothing before approval
@@ -1005,7 +1013,7 @@
     - `weakened-assertion`: the fix needs an existing locked assertion, test title, or expected value changed, removed, or loosened.
     - `adr-candidate`: the fix changes a public interface, a persisted format, or another hard-to-reverse decision.
 - Rules:
-  - `/pull-work` dispatches `phase-lead` once per `Review` round that has at least 1 finding (R122, R146), with every lens output, the diff range, the spec path, `.workflow/language.md`, the active `Phase`'s Cards, and the `fixture-leak` clues; and once per `senior` stop (R99). `/work-planner` never dispatches it; `Card Check` items go to the Developer (R175, R176).
+  - `/pull-work` dispatches `phase-lead` once per `Review` round that has at least 1 finding (R122, R146), with every lens output, the diff range, the spec path, `.workflow/language.md`, the active `Phase`'s Cards, and the `fixture-leak` clues; once per `senior` stop (R99), and once per mutation step with a claim that `Mutation Reviewer` rejected (R204). `/work-planner` never dispatches it; `Card Check` items go to the Developer (R175, R176).
   - **Merge**: findings with the same cause, from any lens or line, become one merged finding citing each source finding.
   - **Verify** each merged finding with the proof ladder, stopping at the first step that settles it:
     1. Probe: run the failing input in the OS temp folder. A pass drops it with `checked, holds (probe: <what was run>)`; a reproduction confirms it; a probe that cannot run never counts as a pass.
@@ -1016,7 +1024,7 @@
   - **Sibling sweep**: for each confirmed defect, search the repository outside the `Oracle` and `.workflow/` for sibling copies of the same defect class, including files outside the diff. Every copy joins the same fix Card.
   - **Group**: one fix Card per defect class: `Kind: fix`, `Restores: review - <merged finding>`, `Files` naming every copy, the scoped `Done when` of R150 (its regression cases plus the unit and CLI suites in `Files`), and the `Oracle` paths under `Do not`. `Tier` is `junior` or `senior` (fresh engineer context) in the `standard` lane, and `main` in the `small` lane (R97). When the spec or the Card's `Decisions` pin the correct behavior and a black-box test can show the defect, the fix Card has an additive regression case (R147), locked before any fix Card of the round is dispatched (R173).
   - **Run autonomously**: `/pull-work` writes the fix Cards to the phase file (continuing the `S` numbering), sets the `Phase` back to `in progress` and `Next` to those Cards, commits, locks the round's regression cases, and dispatches the fix Cards (R97, R99, R173). It asks no question and does not redirect to `/work-planner`.
-  - **Stop immediately** on any trigger in the round: `/pull-work` dispatches no fix Card from that round. It adds one `blocked` Card whose Diagnosis names the trigger, its finding, and every other merged finding of the round, sets `Next: blocked SNN`, commits, prints the trigger, and ends with the `/work-planner` Continue line; `spec-gap` also prints a black-box `/behavior-spec <slug>` prompt. Fixes committed in earlier rounds stay.
+  - **Stop immediately** on any trigger in a `Review` round (R201 names the stops of a `Late Fix` round, and R204 has none): `/pull-work` dispatches no fix Card from that round. It adds one `blocked` Card whose Diagnosis names the trigger, its finding, and every other merged finding of the round, sets `Next: blocked SNN`, commits, prints the trigger, and ends with the `/work-planner` Continue line; `spec-gap` also prints a black-box `/behavior-spec <slug>` prompt. Fixes committed in earlier rounds stay.
   - `phase-lead` never writes `## Carry-forward`, plans a `build` Card, or chooses an outcome outside R99's three (`retry`, `fixture repair`, `stop`) for a `senior` stop.
 - Failure:
   - a trigger in the round -> stopped as `<trigger>`; 0 fix Cards from that round dispatched; tree clean; `Next: blocked SNN`.
@@ -1032,17 +1040,16 @@
 
 ### R146 - Post-fix re-review converges within 5 rounds or stops as a `Stall`
 - Rules:
-  - A fix round is: `phase-lead`'s fix Cards for one sweep or re-review, with their regression cases (R147), dispatched and passing `Gate`. `<pre-fix>` is HEAD when `Review` handed those findings to `phase-lead`.
-  - After the round's fix Cards pass `Gate`, `/pull-work` re-reviews: all three lenses in one parallel batch on the R137 re-review diff. Findings go to `phase-lead` (R145). A confirmed defect starts the next round; no confirmed defect completes `Review` and the `Phase`.
-  - A `Gate` failure during a round goes to Triage as usual.
-  - **Cap**: at most 5 fix rounds per `Phase`. The count holds across `/pull-work` runs and Conversations for the same `Phase`, and restarts only after `/work-planner` Revise acts on a `blocked` Card of that `Phase`.
+  - A fix round is: `phase-lead`'s fix Cards for one sweep or re-review, with their regression cases (R147), dispatched and passing their own tests (R150). `<pre-fix>` is HEAD when `Review` handed those findings to `phase-lead`.
+  - After every fix Card of the round is `completed`, `/pull-work` re-reviews: all three lenses in one parallel batch on the R137 re-review diff. No full suite and no mutation run happens between rounds. Findings go to `phase-lead` (R145). A confirmed defect starts the next round; no confirmed defect completes `Review`.
+  - **Cap**: at most 5 fix rounds per `Phase`, including rounds for a fix that R204 orders. `Late Fix` rounds have their own limit (R201). The count holds across `/pull-work` runs and Conversations for the same `Phase`, and restarts only after `/work-planner` Revise acts on a `blocked` Card of that `Phase`.
   - **`Stall`**: a confirmed defect in round 5's re-review dispatches no sixth round. `/pull-work` adds one `blocked` Card whose Diagnosis lists the remaining findings, sets `Next: blocked SNN`, commits, prints `Stall: review did not converge after 5 fix rounds - <n> findings remain` and one line per finding, and ends with the `/work-planner` Continue line.
   - `fixture-leak` hits on a round's fix Cards become clues for that round's re-review only; they never add a round (R148).
 - Failure:
-  - a sixth fix round, or a re-review on a diff wider than R137's -> violates R146.
+  - a sixth fix round, a re-review on a diff wider than R137's, or a full suite or mutation run between two rounds -> violates R146.
   - after a `Stall`, fixes from rounds 1-5 stay committed, the tree is clean, and `main` is unchanged.
 - Examples:
-  - Given round 1's fix S07 passes `Gate` and its re-review confirms a new defect in S07's diff, when `/pull-work calc` continues, then round 2 adds fix S08; when round 2's re-review returns only `none`, then P04 completes.
+  - Given round 1's fix S07 passes its own tests and its re-review confirms a new defect in S07's diff, when `/pull-work calc` continues, then round 2 adds fix S08; when round 2's re-review returns only `none`, then the mutation step starts, and P04 runs the full suite once in total.
   - Given round 5's re-review confirms 2 defects, when `/pull-work calc` acts, then no sixth round runs, S15 is `blocked` with both findings, `Next` is `blocked S15`, and the brief prints `Stall: review did not converge after 5 fix rounds - 2 findings remain` (failure).
   - Given round 3 ends when a Conversation closes, when `/pull-work calc` resumes P04, then the next round is round 4.
 
@@ -1120,7 +1127,8 @@
   - With 2 or more modified `Product`s, each item line starts with `<slug>`.
   - A `Phase` completed before this change, with no audit facts, shows `Review: <phase>: not recorded`.
 - Rules:
-  - The `Landing Audit` appears at every `Branch Landing` presentation by `/pull-work`, including re-offers after `hold` in a later Conversation. Then come R135's existing landing lines and R140's `Tracked Docs:` line, with a `Lint Config` the lint lines of R200, and the `approve` / `hold` question.
+  - The `Landing Audit` appears at every `Branch Landing` presentation by `/pull-work`, including re-offers after `hold` in a later Conversation. Then come R135's existing landing lines and R140's `Tracked Docs:` line, with a `Lint Config` the lint lines of R200, the final-check lines of R207, and the `approve` / `hold` question.
+  - Fix Cards from R204 and `Late Fix`es (R201), and the findings of their `Review`, count in the `Review`, `Fixes`, and `Oracle` parts like those of any other round.
   - It writes no file under `.workflow/`, leaves no untracked file, and adds no question.
   - `/retire-product`'s `Branch Landing` (R143) prints no `Landing Audit`.
 - Failure:
@@ -1140,7 +1148,7 @@
     - `verify`: its own scenarios in its `Acceptance tests`.
     - `setup` (including a split Card, R164): the suites its change affects, each named by file path on the Card.
     - `fix` from `Review` (R145): the regression cases in the `Adds` of the `test-fix` Card it depends on, plus every unit and CLI suite in its `Files`.
-    - `fix` from `Triage` or Revise: the scenarios in its `Restores`, every other failing test it was written for, plus every unit and CLI suite in its `Files`.
+    - `fix` from `Triage` or Revise, every `Late Fix` with `Kind: fix` (R201) included: the scenarios in its `Restores`, every other failing test it was written for, plus every unit and CLI suite in its `Files`.
     - `fix` from a mutation round (R128): exactly the gate result's `unitSuites` entries (the unit suites importing the mutated files, R161), as before.
     - `test-fix`, any `Scope`: its `Restores` or `Adds` scenarios in its `Acceptance tests`.
     - a cleanup Card (R195), whatever its `Kind`: the existing suites that exercise the file, each named by file path on the Card.
@@ -1151,31 +1159,31 @@
   - With a `Lint Config`, the sent `Done when` also runs the focused check on the Card's `Files` (R193). It runs no test and changes nothing in the rules above.
   - `/pull-work`'s check after the Card (R152) reruns the same `Done when` and nothing wider.
   - A newly written `Done when` holds no `{regression-exclude}`: no other Card's unfinished scenario is ever selected. A Card written earlier that holds it is materialized as before and needs no edit.
-  - A `Review` fix Card with no regression case and no unit or CLI suite in `Files` runs no test: its `Done when` is `git diff --check HEAD -- <Files>`, and the next `Gate` pass and the re-review (R146) judge the fix.
+  - A `Review` fix Card with no regression case and no unit or CLI suite in `Files` runs no test: its `Done when` is `git diff --check HEAD -- <Files>`, and the re-review (R146) and the full suite judge the fix.
   - The Fixture Repair Check (R147) runs only the Card's own tests. While the Card that a `Scope: fixture` repair serves is not `completed`, the result of that Card's scenarios does not fail the check.
   - Both lanes follow these rules.
-  - A change that breaks an older test outside the Card's own tests does not stop the Card. It surfaces at the next `Gate` pass, or at the deferred suite run for a sibling `Product` (R170), and goes to `Triage` with R151's commit lines.
+  - A change that breaks an older test outside the Card's own tests does not stop the Card. It surfaces in the full suite at the end of the `Phase` (R170), and `/pull-work` repairs it as a `Late Fix` (R201) with R151's commit lines.
 - Failure:
   - a `Done when` that equals the `Gate`'s `suite` command, runs a whole `Oracle`, or runs a suite that is not the Card's own -> violates R150.
   - the suite line is not splittable and the `Harness` `run` command is not usable (R170) -> the Card is not dispatched; `/pull-work` stops and prints `done-when: no usable runner - <reason>`; the phase file and `Next` stay unchanged.
 - Examples:
   - Given `build` Card S02 owning `R3-01` and `R3-02` in `tests/acceptance/p04-s02.test.mjs` with `Files: edit src/parser.mjs; edit tests/unit/parser.test.mjs`, when `/pull-work calc` dispatches S02, then its `Done when` runs those 2 scenarios and `tests/unit/parser.test.mjs`, and no other test file.
-  - Given a gate result with `unitSuites: ["tests/unit/total.test.mjs"]` and a `Gate` suite line that uses `node --test`, when round 1's fix Card S08 is written, then its `Done when` is `node --test --test-reporter=tap tests/unit/total.test.mjs`.
+  - Given a gate result with `unitSuites: ["tests/unit/total.test.mjs"]` and a `Gate` suite line that uses `node --test`, when the round's fix Card S08 is written, then its `Done when` is `node --test --test-reporter=tap tests/unit/total.test.mjs`.
   - Given `Review` fix Card S11 with `Files: edit src/parser.mjs; edit tests/unit/parser.test.mjs` that depends on regression Card S10 (`Adds: R3-05` in `tests/acceptance/p04-s10.test.mjs`), when S11 is written, then its `Done when` runs `R3-05` and `tests/unit/parser.test.mjs`, and neither the rest of `tests/acceptance/` nor a `ledger` suite.
   - Given P05's suite line `npm test` with the deferral marker and the `Harness` `run` command `npx mocha` with the select form `--grep "<ids>"`, when `/pull-work calc` dispatches `build` Card S02 owning `R3-01` in `tests/acceptance/p05-s02.test.mjs`, then its `Done when` is `npx mocha --grep "R3-01" tests/acceptance/p05-s02.test.mjs`.
   - Given `Review` fix Card S12 with `Files: edit .github/skills/calc/SKILL.md` and no regression case, when S12 is written, then its `Done when` is `git diff --check HEAD -- .github/skills/calc/SKILL.md`.
-  - Given S02's change breaks the completed scenario `R1-04` in `tests/acceptance/p01-s01.test.mjs`, when S02's `Done when` passes, then S02 is `completed`, the next `Gate` pass fails naming `R1-04`, and `Next` is `triage P04` (failure).
+  - Given S02's change breaks the completed scenario `R1-04` in `tests/acceptance/p01-s01.test.mjs`, when S02's `Done when` passes, then S02 is `completed`, the full suite at the end of P04 fails naming `R1-04`, and a `Late Fix` repairs it in the same run (failure).
 
-### R151 - A `Gate` failure after fix Cards names their commits
+### R151 - A break in the full suite names the fix commits
 - Rules:
-  - When a `Gate` pass fails (any step routed to `Triage`) and one or more `fix` Cards of the `Phase` completed since the previous `Gate` pass, the Brief prints one line per such Card's completion commit, oldest first, before the `Triage` outcome: `Fix commit: <sha7> <subject>`.
-  - When a deferred suite run fails (R170), the same lines name every `fix` Card commit of the `Phase` since the sibling suites last ran, oldest first.
-  - `Triage` receives the same commits with the failing findings, so a finding caused by a fix can be grouped with it.
-  - A failing `Gate` pass with no `fix` Card completed since the previous pass prints no `Fix commit:` line.
+  - When a break remains after R202's run, and one or more `fix` Cards of the `Phase` completed since the previous full suite run of the `Phase` (or since its start, when there was none), the Brief prints one line per such Card's completion commit, oldest first, before the outcome: `Fix commit: <sha7> <subject>`.
+  - When the rerun after a `Late Fix` fails (R201), the same lines name the `Late Fix` commits of that round.
+  - `/pull-work` uses the same commits to find the cause, so that a break caused by a fix is grouped with it.
+  - With no such `fix` Card, no `Fix commit:` line is printed.
 - Examples:
-  - Given review fix Cards S11 (`a1b2c3d fix(calc): quote parser path`) and S12 (`e4f5a6b fix(calc): guard empty total`) completed, when the next `Gate` pass fails on `tests/acceptance/ledger.test.mjs`, then the Brief holds `Fix commit: a1b2c3d fix(calc): quote parser path` then `Fix commit: e4f5a6b fix(calc): guard empty total` before the `Triage` lines.
-  - Given P04's first `Gate` pass fails with no `fix` Card completed, when the Brief prints, then it holds no `Fix commit:` line.
-  - Given P04's full pass 1, then review fix Cards S11 (`a1b2c3d`) and S13 (`b2c3d4e`) with a reduced pass after each, when the deferred suite run fails, then the Brief holds one `Fix commit:` line for `a1b2c3d` and then one for `b2c3d4e`.
+  - Given review fix Cards S11 (`a1b2c3d fix(calc): quote parser path`) and S12 (`e4f5a6b fix(calc): guard empty total`) completed, when the full suite breaks on `tests/acceptance/ledger.test.mjs`, then the Brief holds `Fix commit: a1b2c3d fix(calc): quote parser path` then `Fix commit: e4f5a6b fix(calc): guard empty total` before it names the `Late Fix`.
+  - Given P04's full suite breaks with no `fix` Card completed, when the Brief prints, then it holds no `Fix commit:` line.
+  - Given a test that failed in the full suite and passed by itself, when the Brief prints, then it holds no `Fix commit:` line for it.
 
 ### R152 - TAP reporting and read exit codes
 - Rules:
@@ -1192,14 +1200,14 @@
 
 ### R153 - Compact fix Cards; engineers never run the mutation tool
 - Rules:
-  - A mutation fix Card's `Targets` lists each target survivor with `status: survived`, after `Waiver` filtering (R158), on one line: `` - `<id>` - `<file>:<line>` <mutator> -> `<diff>` ``, with `diff` exact.
-  - Survivors with `status: no-coverage` are not listed one by one: the Card's `No coverage` label holds one line per file, files in ascending path order: `` - `<file>` - <n> no-coverage mutants on lines <ranges> ``, where `<ranges>` lists ascending line numbers with consecutive runs merged as `<a>-<b>`.
-  - Claims name survivor `id`s listed under `Targets`; a summarized no-coverage mutant has no `id` on the Card, cannot be claimed in that round, and returns with its exact line under `Targets` in a later round if it still survives once covered.
+  - A mutation fix Card's `Targets` lists each target (R128) with `status: survived` on one line: `` - `<id>` - `<file>:<line>` <mutator> -> `<diff>` ``, with `diff` exact.
+  - Targets with `status: no-coverage` are not listed one by one: the Card's `No coverage` label holds one line per file, files in ascending path order: `` - `<file>` - <n> no-coverage mutants on lines <ranges> ``, where `<ranges>` lists ascending line numbers with consecutive runs merged as `<a>-<b>`.
+  - Claims name survivor `id`s listed under `Targets`; a summarized no-coverage mutant has no `id` on the Card and cannot be claimed. When it still survives after the rerun, it counts as unproven (R205).
   - The Card's `Do not` holds `run the mutation gate or any mutation tool; /pull-work reruns it`, and `junior-engineer.agent.md` and `senior-engineer.agent.md` carry the same rule. Only `/pull-work`'s mutation step runs the gate script.
 - Examples:
-  - Given a result with 12 `survived` survivors and 200 `no-coverage` survivors in `src/report.mjs` and `src/format.mjs`, when the fix Card is written, then `Targets` has 12 lines and `No coverage` has 2 lines.
+  - Given 12 `survived` targets and 200 `no-coverage` targets in `src/report.mjs` and `src/format.mjs`, when the fix Card is written, then `Targets` has 12 lines and `No coverage` has 2 lines.
   - Given no-coverage survivors on `src/report.mjs` lines 10, 11, 12, 31, 40, and 41, when summarized, then the line is `` - `src/report.mjs` - 6 no-coverage mutants on lines 10-12, 31, 40-41 ``.
-  - Given a tool that reports every unkilled mutant as `survived`, when the Card is written, then every survivor is listed under `Targets` and no `No coverage` label appears.
+  - Given a tool that reports every unkilled mutant as `survived`, when the Card is written, then every target is listed under `Targets` and no `No coverage` label appears.
 
 ### R154 - `/pull-work` ends its turn while background work runs
 - Rules:
@@ -1212,28 +1220,26 @@
   - Given `/pull-work` dispatches the three `Review Lens`es in one background batch, when the batch starts, then the turn ends with 0 further tool calls until the first completion notice.
   - Given lens 1 completes while lenses 2 and 3 still run, when `/pull-work` has processed lens 1, then it ends its turn with no `git status` or output read about lenses 2 and 3.
 
-### R155 - A fix-round `exit 1` retries in-session
+### R155 - An `exit 1` on the rerun reverts the round's tests and continues
 - Rules:
-  - Applies only after a clean baseline: the `Gate`'s first gate run in this `Gate` pass exited `2` within the `Mutation Contract`.
-  - A fix-round rerun that exits `1` without a contract breach is a failed round: `/pull-work` reverts only that round's changes to its `Round base` (earlier rounds' uncommitted unit-suite changes stay), spends 1 retry under R128's cap (`MAX_ROUNDS = 3`), and opens the next round. The next fix Card's `Critique` holds every `Mutation stopped:` line of that rerun, verbatim, one item each; its targets are the failed round's targets; it carries guardrails (R156).
-  - With 0 retries left, R128's exhaustion applies, with those `Mutation stopped:` lines as the last critique.
-  - An `exit 1` on the `Gate`'s first gate run, any contract breach (R126), and a malformed `Waiver File` (R157) stop the `Gate` as R127 says, with no retry.
+  - Applies only to the rerun after the fix round (R128), when the step's first gate run exited `2` within the `Mutation Contract`.
+  - A rerun that exits `1` without a contract breach reverts only the round's test changes. Equivalents that `Mutation Reviewer` confirmed stay saved (R158). The first run's other targets count as unproven, and the score uses the first run's numbers (R205).
+  - The Brief prints `Mutation rerun failed: <cause> - the round's tests were reverted`, and the `Phase` continues to the full suite in the same run. The gate script is not run a third time.
+  - An `exit 1` on the first gate run, any contract breach (R126), and a malformed `Waiver File` (R157) stop as R127 says.
 - Failure:
-  - fix-round `exit 1` -> that round's unit-suite changes equal its `Round base`; earlier rounds' changes are unchanged; nothing commits until R128's approval.
+  - non-breach `exit 1` on the rerun -> every unit suite equals its state before the round; the round's commit holds no test change (R128).
 - Examples:
-  - Given round 1 (S08) failed with 2 survivors left and its new tests kept, when round 2's rerun (S09) exits `1` with cause `4 mutants errored at runtime`, then S09's changes are reverted to S09's `Round base`, S08's tests remain, and round 3's Card S10 has `Critique` `Mutation stopped: 4 mutants errored at runtime`.
-  - Given the same S10 rerun also exits `1`, when it fails, then no fourth Card is dispatched, S10 is `blocked` with that `Mutation stopped:` line in its diagnosis, and the last line is `Continue: run /work-planner calc in a fresh Conversation.` (failure).
-  - Given the `Gate`'s first gate run exits `1` with cause `@stryker-mutator/core is not installed`, when the `Gate` runs, then no fix round opens and R127's stop applies (failure).
+  - Given 12 targets, S08's new tests, and 2 confirmed equivalents, when the rerun exits `1` with cause `4 mutants errored at runtime`, then S08's tests are gone, the 2 equivalents are in the `Waiver File`, 10 survivors are unproven, HEAD is `docs(calc): record P03 mutation round`, and the full suite starts.
+  - Given the first gate run exits `1` with cause `@stryker-mutator/core is not installed`, when the mutation step runs, then no fix round opens and R127's stop applies (failure).
+  - Given the rerun exits `2` with a survivor that has no `diff`, when `/pull-work` reads it, then the step stops with `Mutation stopped: gate script broke the Mutation Contract - survivor <id> has no diff` (failure).
 
-### R156 - Add-on guardrails join the Card after a reverted round
+### R156 - Add-on guardrails join only a Card that follows a reverted round
 - Rules:
-  - The fix Card opened right after a round reverted by R155 carries a `Guardrails` label holding, verbatim and in order, every top-level bullet of the resolved add-on's `## Fix-round guardrails` section (R126).
-  - No other fix Card carries `Guardrails`: not round 1, not a round after a failed round that was not an `exit 1`, and not the round after that one.
-  - An add-on with no such section yields a Card with no `Guardrails` label and no error.
+  - A mutation fix Card carries a `Guardrails` label only when it follows a round that R155 reverted. The label then holds, verbatim and in order, every top-level bullet of the resolved add-on's `## Fix-round guardrails` section (R126).
+  - R128 allows one round per mutation step, so no fix Card follows a reverted round, and no Card carries the label. The add-on's section stays valid and causes no error.
   - `Workflow Core` writes no guardrail text of its own and names no tool (R126's 0-match check).
 - Examples:
-  - Given the resolved add-on's section holds 3 bullets, when R155 opens S09 after S08's reverted `exit 1`, then S09's `Guardrails` holds those 3 bullets and S08 has none.
-  - Given S09 then fails with survivors left (not an `exit 1`), when round 3's S10 is opened, then S10 has no `Guardrails`.
+  - Given the resolved add-on's section holds 3 bullets, when the round's fix Card S08 is written, then S08 has no `Guardrails` label.
 
 ### R157 - `Waiver`s live in the `Waiver File`, written only by the `Gate`
 - Data:
@@ -1245,7 +1251,7 @@
     - `diff`: non-empty string, the survivor's `diff` (R126)
     - `occurrences`: non-empty array of distinct integers `>= 1`, ascending (R159)
     - `reason`: non-empty one-line string, the confirmation reason
-    - `approvedBy`: `mutation-reviewer` or `developer`
+    - `approvedBy`: `mutation-reviewer`, or `developer` in a `Waiver` from an earlier version (R158)
   - Key: (`file`, `mutator`, `source`, `diff`); no two `Waiver`s share a key.
   - Written as 2-space-indented JSON ending in one line feed, `Waiver`s sorted by `file`, `mutator`, `source`, then `diff`.
 - Rules:
@@ -1260,49 +1266,39 @@
   - Given a `Waiver File` whose second `Waiver` has `"occurrences": [2, 1]`, when the `Gate`'s mutation step starts, then no gate script runs, the file is unchanged, and the Brief ends with `Mutation stopped: Waiver File is malformed - waivers[1].occurrences is not ascending` and the repair `Continue:` line (failure).
   - Given no `.workflow/mutation-waivers.json`, when the mutation step runs, then no survivor is filtered and no error prints.
 
-### R158 - Confirmed equivalents persist; only counts reach agents
+### R158 - Confirmed equivalents are saved without a question or a limit
 - Rules:
-  - An equivalent that `Mutation Reviewer` confirms (R129) is persisted as a `Waiver` (`approvedBy: mutation-reviewer`) when the equivalents newly confirmed in the `Gate` run are within `waiverCap` (R160). Over the cap, the Developer's `approve` persists them all (`approvedBy: developer`); `decline`, or no Developer to answer, writes nothing.
-  - Persisted `Waiver`s are written in the commit that ends the mutation step: R128's `test(<slug>): kill PNN mutation survivors`, or R128's exhaustion `docs(<slug>)` commit when the newly confirmed count is within the cap. A stop (R127, R155's breach case, R157) writes nothing.
+  - Every equivalent that `Mutation Reviewer` confirms (R129) is saved as a `Waiver` with `approvedBy: mutation-reviewer`. There is no limit on their number and no question. A `Waiver` with `approvedBy: developer` from an earlier version stays valid and matches as before.
+  - `Waiver`s are written in the round's commit (R128), also when the round's tests were reverted by R155. A stop (R127, R157) writes nothing.
   - A new `Waiver` takes its `source` from the survivor's line at confirmation and its `occurrences` per R159. A `Waiver` with the same key as an existing one is merged: `occurrences` become the union, and `reason` and `approvedBy` take the new values.
-  - Filtering: after every gate run, the mutation step removes each survivor matching a `Waiver` (R159) before anything else sees the result. Fix Cards, `Mutation Reviewer`, `phase-lead`, `Review Lens`es, and engineers receive no waived survivor's `id`, `file`, `line`, or `reason`; a fix Card shows only `Waived: <w>` when `w >= 1`, and the Brief only R160's counts.
+  - Filtering: after every gate run, `Late Fix` runs included, a script removes each survivor matching a `Waiver` (R159) before anything else sees the result. Fix Cards, `Mutation Reviewer`, `phase-lead`, `Review Lens`es, and engineers receive no waived survivor's `id`, `file`, `line`, or `reason`; a fix Card shows only `Waived: <w>` when `w >= 1`.
+  - When the `Waiver File` holds at least 1 `Waiver` after the mutation step, the Brief prints `Mutation waivers: <t> persisted, <w> matched this run, <n> new`: `t` = `Waiver`s in the file, `w` = survivors filtered in the step's last completed gate run, `n` = `Waiver`s added or merged by this step.
+  - An unproven survivor is never saved as a `Waiver`.
 - Failure:
-  - over-cap `decline` -> `Waiver File` byte-identical to HEAD before the `Gate`.
+  - a rejected claim, or a claim of a Card whose checks failed, that is saved as a `Waiver` -> violates R158.
 - Examples:
-  - Given 2 equivalents confirmed in P26's first `Gate` pass and persisted, when review fixes rerun the `Gate` and the same 2 survivors return, then they are filtered, no Card claims them, no `mutation-reviewer` judges them, and no question is asked.
-  - Given every survivor of a first gate run matches a `Waiver`, when the mutation step finishes, then no fix round opens and the `Gate` continues as `exit 0`.
-  - Given 4 newly confirmed equivalents with `waiverCap` 3, when the Developer answers `decline`, then `.workflow/mutation-waivers.json` is unchanged (failure).
+  - Given a round with 25 confirmed equivalents and `"waiverCap": 3` in the `Mutation Config`, when the round ends, then no question is asked and all 25 are saved.
+  - Given 2 equivalents saved in P26 and still on changed lines in P27, when P27's mutation step runs and the same 2 survivors return, then they are filtered, no Card claims them, no `mutation-reviewer` judges them, and no question is asked.
+  - Given every survivor of a first gate run matches a `Waiver`, when the mutation step finishes, then no fix round opens and the step continues as `exit 0`.
+  - Given a claim that `Mutation Reviewer` rejects with input `len = -1`, when the round ends, then the `Waiver File` holds no `Waiver` for it (failure).
 
 ### R159 - Occurrences, expiry, and pruning
 - Rules:
   - Occurrence number: the 1-based position of a survivor's line among the lines of its file whose text (without line terminator) equals that line's text, counted from the top.
   - Match: a survivor matches a `Waiver` when `file`, `mutator`, and `diff` are equal, the survivor's current line text equals `source` exactly (whitespace included), and its occurrence number is in `occurrences`.
-  - One approval covers all occurrences present at approval: a new `Waiver`'s `occurrences` are the occurrence numbers of every survivor with the same key in the confirming gate run. A later occurrence number not in the list is a new decision and returns as a survivor.
+  - One confirmation covers all occurrences present then: a new `Waiver`'s `occurrences` are the occurrence numbers of every survivor with the same key in the confirming gate run. A later occurrence number not in the list is a new decision and returns as a survivor.
   - Editing the line changes its text, so the `Waiver` no longer matches that line (expiry).
   - Pruning: every write of the `Waiver File` drops occurrence numbers greater than the current count of lines equal to `source` in `file`, and drops `Waiver`s left with no occurrence or whose `file` no longer exists. Between writes, a `Waiver` whose `source` reappears matches again.
 - Examples:
   - Given `src/paths.mjs` holds `  return s.replace(/\\/g, '/');` on lines 16 and 40, both surviving the same `Regex` mutant with the same `diff`, when the reviewer confirms the claim on line 16, then one `Waiver` with `"occurrences": [1, 2]` is written and both are filtered on the next run.
-  - Given that `Waiver` and a third copy added on line 60, when the next gate run reports 3 such survivors, then the occurrence-3 survivor returns under `Targets` (failure).
+  - Given that `Waiver` and a third copy added on line 60, when the next mutation step's first gate run reports 3 such survivors, then only the occurrence-3 survivor, which lies on a changed line, is a target (failure).
   - Given line 16 is edited to `  return s.replaceAll('\\', '/');`, when the next gate run reports its mutant, then it is not filtered; line 40 is now occurrence 1 and stays filtered; the next write drops occurrence 2.
   - Given `src/old.mjs` is deleted, when the `Waiver File` is next written, then every `Waiver` for `src/old.mjs` is gone.
-
-### R160 - `waiverCap` in the `Mutation Config`
-- Rules:
-  - `waiverCap` (R126): optional JSON integer `>= 0`, default `3`. Over the cap means the number of equivalents newly confirmed in this `Gate` run is greater than `waiverCap`; `0` sends every newly confirmed equivalent to the Developer question (R129).
-  - Survivors filtered by persisted `Waiver`s never count against the cap.
-  - Only the Developer edits `waiverCap`: `/pull-work` never edits the `Mutation Config` (R127), a fix Card that changes it fails its round (R128), and `/work-planner`'s `record none` keeps it (R17).
-  - When the `Waiver File` holds at least 1 `Waiver` after the mutation step, the Brief prints `Mutation waivers: <t> persisted, <w> matched this run, <n> new`: `t` = `Waiver`s in the file, `w` = survivors filtered in the step's last gate run, `n` = `Waiver`s added or merged by this step.
-  - An invalid `waiverCap` makes the `Mutation Config` invalid (R126): R17's question at Plan mode, R127's stop at the `Gate`.
-- Examples:
-  - Given `"waiverCap": 5`, 6 persisted `Waiver`s matching 6 survivors, and 4 newly confirmed equivalents, when the round passes, then no question is asked and the Brief holds `Mutation waivers: 10 persisted, 6 matched this run, 4 new`.
-  - Given `"waiverCap": 0` and 1 newly confirmed equivalent, when the round passes review, then the Developer is asked the over-cap question.
-  - Given no `waiverCap` and 3 newly confirmed equivalents, when the round passes, then no question is asked.
-  - Given `"waiverCap": 2.5`, when the `Gate` runs, then it stops with `Mutation stopped:` naming the invalid `Mutation Config` (failure).
 
 ### R161 - The `Mutation Contract` requires `diff` and the unit-suite list
 - Rules:
   - Every survivor in a gate result carries a non-empty `diff`, and a result with survivors carries a non-empty `unitSuites` naming the unit suites that import the mutated files (R126).
-  - A result missing either is a contract breach: the `Gate` stops with `Mutation stopped: gate script broke the Mutation Contract - <detail>` (R127), whether it is the first gate run or a fix-round rerun, and no fix round opens or continues.
+  - A result missing either is a contract breach: the `Gate` stops with `Mutation stopped: gate script broke the Mutation Contract - <detail>` (R127), whether it is the first gate run, the rerun after the fix round, or a `Late Fix` run, and no fix round opens or continues.
   - Add-ons not upgraded to emit `diff` stop their `Gate` this way; `Workflow Core` has no fallback.
 - Examples:
   - Given an add-on whose survivors have no `diff`, when its first gate run exits `2`, then the `Gate` stops with `Mutation stopped: gate script broke the Mutation Contract - survivor <id> has no diff` and the tree is clean (failure).
@@ -1330,7 +1326,7 @@
   - Unit suite: `tests/unit/<name>.test.mjs` keeps its file name, imports `<name>-core.mjs` instead of the shell, and keeps every test title. The one exception is a test of the shell's direct-run behavior (for example `importing the library does not run the command line`), which moves to the CLI suite.
   - CLI suite: `tests/unit/<name>-cli.test.mjs` moves to `tests/cli/<name>-cli.test.mjs` and keeps every test title, assertion, and expected value. Only references to file paths may change.
   - Unit scope: afterwards no suite under `tests/unit/` names any of the three shell paths in any form (static `import`, `export ... from`, dynamic `import()`, `new URL(...)`, or a spawned command), and none of the three `tests/unit/<name>.test.mjs` suites imports `node:child_process`.
-  - The three `tests/cli/` suites run and pass in the suite step of every `Gate` pass, full or reduced (R170). They are not in StrykerJS's unit suite set (`tests/unit/**/*.test.mjs`, home-repo-workflow R131), so they never run once per mutant.
+  - The three `tests/cli/` suites run and pass in every full suite run (R170). They are not in StrykerJS's unit suite set (`tests/unit/**/*.test.mjs`, home-repo-workflow R131), so they never run once per mutant.
 - Failure:
   - any of these -> violates R168: one of the three `*-cli.test.mjs` suites is still under `tests/unit/`; a `tests/unit/` suite names a shell path; a pure module imports a listed module or uses `process`; a test title from the six suites before the split is missing afterwards; a `tests/cli/` suite is not run by the `Gate` `suite` command; or a shell's stdout, stderr, or exit code changes for the same input.
 - Examples:
@@ -1362,11 +1358,14 @@
   - Given `Review` fix Card S11 whose regression case `R3-05` was approved and locked in this round, when `/pull-work calc` checks S11, then 0 tests run before its engineer is dispatched.
   - Given `build` Card S02 whose `R3-01` and `R3-02` both pass before any work, when `/pull-work calc` checks it, then S02 is `blocked` and no engineer is dispatched (failure).
 
-### R170 - Later `Gate` passes defer sibling `Product` suites until once before the `Phase` completes
+### R170 - The full suite runs once at the end of the `Phase`, and its results stand through `Late Fix`es
 - Data:
-  - **Sibling suites**: the test paths of the phase `Gate`'s `suite` command that lie in another `Plan`'s `Oracle` and not in the active `Plan`'s `Oracle`. Every other path (the active `Product`, `unit`, `cli`, `integration`, and any path no `Plan` names) is never deferred.
-  - **Full pass**: the suite step runs the whole `suite` command. **Reduced pass**: the suite step runs it without the sibling suites.
-  - **Deferred suite run**: one run of only the sibling suites.
+  - **Full suite**: one run of the whole phase `Gate` `suite` command, sibling `Product` suites included.
+  - **Results that stand**: the results of a full suite run that ended, made on commit `H`, while every later commit on the `Working Branch` is one of these:
+    - a commit that changes only paths under `.workflow/`
+    - a commit of a `Late Fix` (R201), with its formatting, test, and relock commits, that changes no listed shared file (R206)
+    - a `Tracked Doc` refresh that changed only matched docs (R140)
+  - **Cancelled results**: every other commit after `H` cancels them: any merge of `main`, another Card, or a commit made by hand, also when it changes only a document.
   - **Splittable suite line**: a `Gate` `suite` command that breaks none of the rules below. Its words are read as follows:
     - a **step** is one command of the line; steps are joined by ` && `.
     - an **option** is a word that starts with `-`.
@@ -1385,59 +1384,60 @@
   - **Usable `Harness` `run` command**: the `run` command of the phase header's `Harness` line, read by the same rules with no test path: one step of program words and options only. It breaks rule 1 or 2 as a suite line does, and any other word after its first option breaks rule 4 with the reason `<word> is not an option`.
   - **Deferral marker**: the line `    - deferral: off - <reason>` directly under the `  - suite:` line, where `<reason>` is the check's reason for that line.
 - Rules:
+  - **Order at the end of a `Phase`**: when the last planned Card is `completed`, `Review` runs with its fix rounds (R122, R146), then the mutation step (R127, R128) with R204, then the full suite with R202's runs and any `Late Fix`es (R201), then `Traceability` and the lock check (R171), then the `Phase`'s completion commit. No full suite run happens before `Review` and the mutation step have ended.
+  - **`Next`**: it is `review PNN` from the last planned Card until `Review` completes, then `gate PNN`. An interrupted run continues at the first step that has not ended. It never repeats `Review`, the mutation step, or a full suite run whose results stand.
+  - **`small` lane**: the order is `Review`, the full suite with R202 and R201, and completion. It has no mutation step, no mutation run for a `Late Fix`, no `Traceability`, and no lock check.
+  - **When the full suite runs again**: only when its results are cancelled, when a run did not end or its results are gone, or when a failed run named no failing test and its `Late Fix` is done (R201). `/pull-work` never adds a run for another reason. When it cannot tell whether results stand, they do not.
+  - **Cards that `/work-planner` adds after `Review` completed**: when they are `completed`, the lenses review only the changes since `Review` last completed (R137). When they changed code, the mutation step runs again with one new round, and the full suite follows.
+  - **`main` merge before landing**: a merge made when every modified `Product` is green cancels the results. The re-verification (R135) is `Review` of the files that the merge changed (R137), then the full suite, `Traceability`, and the lock check. The mutation step does not run again.
+  - **Several `Product`s or `Phase`s on one `Working Branch`**: each `Phase` runs the full suite at its own end. `Branch Landing` needs, for each modified `Product` with a completed `Phase` on the branch, results that stand and cover its latest completed `Phase`: every test file that its `suite` command selects ran in that run. One run can cover several `Product`s. For a line that is not splittable or is marked, only a run of the same command covers it. A `Phase` that is not covered gets a full suite run before landing.
+  - **`Phase` in progress when this order is installed**: `/pull-work` uses this order from the next step on, with no edit to a `Plan` by hand. Suite and mutation results from the old order never count. Whatever `Next` says, a `Phase` whose Cards are all `completed` starts at `Review` unless this order has already completed it. `Review` rounds that already ran still count toward R146's limit.
   - **Plan mode check**: before `/work-planner` commits a phase file that it wrote, or whose `Gate` `suite` line or `Harness` `run` command it changed, in any mode, it checks both with a script. A failing suite line prints `Suite line not splittable: <reason>`; a failing `run` command prints `Harness run line not usable: <reason>`. Either prints `Corrected: <line>` when there is a corrected line. `/work-planner` rewrites the line, using the corrected line when one is printed, and checks again.
     - **Limit**: at most 2 rewrites per line. A suite line that is still not splittable, or one that no splittable line can replace while running the same tests, is committed only with the deferral marker. `/work-planner` may add the marker without rewriting when the check prints no corrected line.
     - A `run` command still not usable after 2 rewrites stops Plan mode with `Harness run line not usable: <reason>`, and nothing is committed.
     - A suite line with the deferral marker is not reported, whether or not it is splittable.
     - `Phase Review` shows `Sibling deferral off: <reason>` for a phase whose suite line has the deferral marker.
-  - **Splitting**: the `Gate` splits only a splittable line without the deferral marker. Each command made from it keeps every other step's text and place. Its runner step keeps the runner prefix and holds only the test paths and globs of the part it runs: every path except the sibling suites on a reduced pass, and only the sibling suites on a deferred suite run.
-  - A suite line with the deferral marker is never split: every pass is full and runs the whole line, and there is no deferred suite run.
-  - A suite line that is not splittable and has no deferral marker, such as one in a phase file written before this rule, is never split by guessing. Every pass is full and runs the whole line, there is no deferred suite run, and each pass prints `Sibling deferral off: <reason>`. This line prints only in a repository with sibling suites.
-  - **Which passes are full**: a `Phase`'s passes are full until one full suite step has run to its end, whether its tests passed or failed. Later passes are reduced, except these, which are full:
-    - the next pass after any `main` merge into the `Working Branch`, including a re-verify before or after the `Branch Landing` question (R134, R135). A `main` merge made when every modified `Product` is already green also gets a full pass before `Branch Landing` is presented.
-    - the rerun after a `Tracked Doc` refresh that changed a non-doc path (R140).
-    - a pass where `/pull-work` cannot tell whether a full suite step already ran in this `Phase`.
-  - In a repository with no sibling suites, every pass is full and there is no deferred suite run.
-  - `Traceability`, the lock check, and the mutation step run on every pass, full or reduced. The `small` lane defers suites in the same way, although its `Gate` has only the suite step.
-  - **Deferred suite run**: when `Review` completes clean and the `Phase`'s last pass was reduced, `/pull-work` runs the sibling suites once, with the same `Known Failure` exclusions, before the `Phase`'s completion commit. This also applies when a sibling `Product` then holds the branch (R135). When the last pass was full, there is no deferred suite run.
-  - The `Phase` is not `completed`, and `Branch Landing` is not presented, until the deferred suite run has passed. When a run stops before it, the next `/pull-work` still makes it before completion.
-  - A failed deferred suite run goes to `Triage` like a failed suite step: the `Phase` is `gating`, `Next: triage PNN`, with R151's commit lines. It is never rerun on unchanged code. After the fix, the next pass is reduced, `Review` follows as usual, and the deferred suite run happens again on the new code. **Limit**: at most 2 deferred suite runs per `/pull-work` run. When the second one fails, `/pull-work` commits `Next: triage PNN`, prints `Stall: deferred suites failed twice - <slug>[, <slug>...]`, and stops.
-  - The Brief holds one line per pass, `Gate suites: full` or `Gate suites: deferred <slug>[, <slug>...]`, and one line per deferred suite run, `Deferred suites: pass - <slug>[, <slug>...]` or `Deferred suites: fail - <slug>[, <slug>...]`, with slugs in ascending order. The `fail` line names only the `Product`s with a failing test.
+  - **Splitting**: a full suite may run a splittable line without the deferral marker as several commands, such as one per `Product`. Each command keeps every other step's text and place, and its runner step keeps the runner prefix. Together they run every test file of the line exactly once. A line that is marked or not splittable is never split, and always runs whole.
+  - The Brief holds `Gate suites: full` once per full suite run.
 - Failure:
-  - a deferred sibling suite fails -> no completion commit and no `Branch Landing`; `main` unchanged; `Working Branch` open; `Next: triage PNN`.
+  - a break -> R201; until it is repaired there is no completion commit and no `Branch Landing`, and `main` is unchanged.
   - a `Harness` `run` command still not usable after 2 rewrites -> Plan mode stops with `Harness run line not usable: <reason>`; no phase file is committed; earlier commits stay unchanged; the next `/work-planner` run checks again.
-  - a committed phase file whose suite line is neither splittable nor marked, or a `Gate` pass that splits a line that is not splittable or has the deferral marker -> violates R170.
-  - `Branch Landing` presented while a `Gate` suite has not passed since the last change outside `.workflow/`, matched `Tracked Doc`s, and an approved mutation round's unit suites -> violates R170.
+  - a committed phase file whose suite line is neither splittable nor marked, or a full suite that splits a line that is not splittable or has the deferral marker -> violates R170.
+  - `Branch Landing` presented without results that stand for every modified `Product` with a completed `Phase` -> violates R170.
 - Examples:
-  - Given `calc` P04 in a repository where `ledger`'s `Oracle` is `tests/ledger/`, when pass 1 runs, then the whole `suite` command runs and the Brief holds `Gate suites: full`.
-  - Given pass 1 passed and `Review` led to fix Cards S11 and S12, when pass 2 runs, then `tests/ledger/` does not run, `calc`'s acceptance suites and `tests/unit/`, `tests/cli/`, and `tests/integration/` run, the mutation step runs, and the Brief holds `Gate suites: deferred ledger`.
-  - Given that pass 2 passes and the re-review is clean, when `/pull-work calc` continues, then `tests/ledger/` runs once, the Brief holds `Deferred suites: pass - ledger`, P04 completes, and `Branch Landing` is presented.
-  - Given pass 1 passes and all three lenses return `none`, when P04 completes, then `tests/ledger/` ran once in total.
-  - Given P04 completed after a reduced pass and a deferred suite run, when `main` moves ahead before `Branch Landing`, then after the merge the whole `suite` command runs again before landing is offered.
+  - Given `calc` P04 with two `Review` fix rounds and `ledger`'s `Oracle` `tests/ledger/`, when P04 reaches `Branch Landing`, then the whole `suite` command, `tests/ledger/` included, ran exactly once, after the last review and the mutation step, and the Brief holds `Gate suites: full` once.
+  - Given the full suite passed on commit `H` and `Late Fix` S14 then landed on the branch, when `Branch Landing` is prepared, then the results stand and no full suite runs.
+  - Given the full suite passed on `H` and the Developer then commits a change to `src/total.mjs` by hand, when `/pull-work calc` runs, then the results are cancelled, and the full suite runs again before `Branch Landing` (failure guard).
+  - Given the same with a hand commit that changes only `docs/notes.md`, when `/pull-work calc` runs, then the results are cancelled as well.
+  - Given the full suite passed on `H` and a new Session was then committed under `.workflow/sessions/`, when `/pull-work calc` runs, then the results stand.
+  - Given P04 is `completed`, when `main` moves ahead before `Branch Landing`, then after the merge the lenses review the files the merge changed, the whole `suite` command runs again, and the mutation step does not run.
+  - Given `calc` P04 passed its full suite and `ledger` P02 then changed code on the same branch, when P02's full suite passes and its command also selects every test file of P04's command, then `Branch Landing` is offered with no further run.
+  - Given a P04 from the old order at `Next: gate P04` with a saved full pass and no completed `Review`, when `/pull-work calc` runs, then `Review` starts first, the saved pass does not count, and no file is edited by hand.
+  - Given `/pull-work` ends after the mutation step of P04, when it runs again in a new Conversation, then it starts with the full suite and repeats neither `Review` nor the mutation step.
   - Given P05's suite line `node --test --test-reporter tap tests/calc/*.test.mjs tests/ledger/*.test.mjs`, when `/work-planner calc` writes P05, then it prints `Suite line not splittable: tap is not a test path or glob` and `Corrected: node --test --test-reporter=tap tests/calc/*.test.mjs tests/ledger/*.test.mjs`, and P05 is committed with the corrected line and no deferral marker.
   - Given P05's suite line `node --test --import ./setup.mjs tests/calc/*.test.mjs`, when `/work-planner calc` checks it, then it prints `Suite line not splittable: --import value written without =` and `Corrected: node --test --import=./setup.mjs tests/calc/*.test.mjs`.
   - Given P05's suite line `cd tools && node --test tests/*.test.mjs`, when `/work-planner calc` checks it, then it prints `Suite line not splittable: cd step before the runner step` and no `Corrected:` line, and the rewritten line `node --test tools/tests/*.test.mjs` passes the check.
   - Given P05's suite line `npm test`, when `/work-planner calc` writes P05, then it prints `Suite line not splittable: no test path or glob`, P05 is committed with `    - deferral: off - no test path or glob` under the suite line, and `Phase Review` shows `Sibling deferral off: no test path or glob`.
-  - Given that P05 and `ledger`'s `Oracle` `tests/ledger/`, when `/pull-work calc` runs passes 1 and 2, then each pass runs `npm test` whole, the Brief holds `Gate suites: full` for each, and no deferred suite run happens.
-  - Given P03 was written earlier with the unmarked suite line `node --test --test-reporter dot tests/calc tests/ledger`, when `/pull-work calc` runs pass 2, then the whole line runs, the Brief holds `Gate suites: full` and `Sibling deferral off: dot is not a test path or glob`, and no deferred suite run happens.
-  - Given P05's suite line `npm run build && node --test tests/calc/*.test.mjs tests/ledger/*.test.mjs` and a reduced pass 2, when the suite step runs, then `npm run build` runs before `node --test` with `tests/calc/*.test.mjs` and without `tests/ledger/*.test.mjs`, and the deferred suite run also runs `npm run build` before `node --test` with only `tests/ledger/*.test.mjs`.
+  - Given that P05, when `/pull-work calc` runs its full suite, then `npm test` runs whole and once.
   - Given P05's `Harness` `run` command `npx mocha --reporter tap`, when `/work-planner calc` checks it, then it prints `Harness run line not usable: tap is not an option` and `Corrected: npx mocha --reporter=tap`.
   - Given P05's `Harness` `run` command still fails the check after 2 rewrites, when `/work-planner calc` checks it the third time, then Plan mode stops with `Harness run line not usable: <reason>` and P05 is not committed (failure).
   - Given P05's suite line `npm test` in a repository with a `test/` folder, when `/work-planner calc` checks it, then `test` is a program word, not a test path, and the check prints `Suite line not splittable: no test path or glob`.
-  - Given S12 broke `tests/ledger/total.test.mjs`, when the deferred suite run fails, then the Brief holds `Deferred suites: fail - ledger` and S12's `Fix commit:` line, `Next` is `triage P04`, `main` is unchanged, and no landing question is asked (failure).
 
-### R171 - `Traceability` reuses the suite results of the same `Gate` pass
+### R171 - `Traceability` reuses the results of the full suite
 - Rules:
-  - The `Traceability` step reads the test results that the suite step of the same pass produced, and starts no test. R14's pass and fail rules apply to those results unchanged.
+  - `Traceability` and the lock check run once per full suite run, after no break remains (R201, R202). `Traceability` reads the results of that run and starts no test. R14's pass and fail rules apply to them.
+  - A later result of the same test replaces its result in the full run: its run by itself (R202), and its rerun after a `Late Fix` (R201). A regression case that a `Late Fix` added counts through the rerun that ran it.
   - Only a passing test of the active `Product` satisfies an owned scenario ID. A sibling `Product`'s test with the same ID never does.
-  - Results from an earlier pass, or from a deferred suite run, are never used.
+  - Cancelled results (R170) are never used.
   - Keeping the results leaves `git status --porcelain` unchanged.
   - A suite step that runs `node --test` reports TAP by R152's rule, so its results always hold the test titles.
 - Failure:
-  - the pass's results are missing, unreadable, or cut off -> `/pull-work` starts no test to replace them and treats no ID as covered. It stops with `Traceability stopped: no suite results - <cause>`, commits nothing, and leaves `Next: gate PNN`; the next `/pull-work` reruns the `Gate`.
+  - the results are missing, unreadable, or cut off -> `/pull-work` starts no test to replace them and treats no ID as covered. It stops with `Traceability stopped: no suite results - <cause>`, commits nothing, and leaves `Next: gate PNN`; the next `/pull-work` runs the full suite again.
+  - an owned scenario ID with no test that ran and passed, or a changed locked file -> `Next: triage PNN`, and `Triage` acts as before: a missing test goes to `/work-planner`, and a changed locked file is reported to the Developer.
 - Examples:
-  - Given P04 owns `R3-01` to `R3-04` and the suite step ran and passed them, when `Traceability` runs, then it passes and `calc`'s acceptance suite ran once in that pass.
-  - Given the suite step's results hold no passing `[R3-04]` test, when `Traceability` runs, then it fails naming `R3-04` and `Next` is `triage P04` (failure).
+  - Given P04 owns `R3-01` to `R3-04` and the full suite ran and passed them, when `Traceability` runs, then it passes, and `calc`'s acceptance suite ran once.
+  - Given `[R3-04]` failed in the full suite and passed by itself, when `Traceability` runs, then `R3-04` counts as covered.
+  - Given the results hold no passing `[R3-04]` test, when `Traceability` runs, then it fails naming `R3-04` and `Next` is `triage P04` (failure).
   - Given the only passing `[R3-04]` test is in `tests/ledger/`, when `calc`'s `Traceability` runs, then it fails naming `R3-04` (failure).
   - Given the suite results are gone when `Traceability` starts, when `/pull-work calc` runs that step, then it prints `Traceability stopped: no suite results - ...`, `Next` stays `gate P04`, and no test runs (failure).
 
@@ -1467,7 +1467,7 @@
   - **Lock first**: after `Phase Lead` returns a round's fix Cards, `/pull-work` runs Fixture Repair (R147) for every regression Card of the round, one at a time in Card order, until each is approved and its tests are locked (`small` lane: committed). No fix Card of the round starts before that, including a fix Card with no regression case.
   - **Then dispatch**: every `junior` or `senior` fix Card of the round whose `Files` share no path with another one is dispatched in one parallel batch. Cards that share a path run in Card order, each after the earlier one is `completed`. A `main` fix Card runs inline, one at a time.
   - Each Card keeps its own checks, escalation, and commit. A stop on one Card follows R99 and never reverts or cancels another Card's work.
-  - `Gate` runs once, after every fix Card of the round is `completed`.
+  - When every fix Card of the round is `completed`, the re-review of R146 follows, with no full suite and no mutation run between.
 - Failure:
   - a rejected regression Card (R147) -> 0 fix Cards of the round dispatched; regression tests already locked in the round stay; `Next: phase review PNN`.
   - a fix Card dispatched while a regression Card of its round is not `completed` -> violates R173.
@@ -1612,7 +1612,7 @@
     - Each `Oracle` path of the `workflow-check` and `workflow-core` `Plan`s names an existing file or folder, and none starts with `.github/`.
     - `main` never holds a commit in which a suite that was locked before the move lies outside its `Plan`'s `Oracle`. The suites and the header lines therefore land together.
     - After the move, the `Gate`'s lock verification passes for both `Plan`s, and the guard denies an edit to a moved locked suite in a `Launch Script` session.
-  - `Waiver`s: a moved file has a new path, so a `Waiver` for its old path no longer matches, and the next write of the `Waiver File` drops it (R159). Neither the workflow nor an agent rewrites `file` in a `Waiver` for the move. Its mutants are judged again under R129 and R160, with at most 1 over-cap question per `Gate` run.
+  - `Waiver`s: a moved file has a new path, so a `Waiver` for its old path no longer matches, and the next write of the `Waiver File` drops it (R159). Neither the workflow nor an agent rewrites `file` in a `Waiver` for the move. Its mutants are judged again under R129, with no question to the Developer.
 - Failure:
   - a live test reads a source path that no longer exists, or a `Plan` header names one -> the suite or the lock verification fails, the `Gate` does not pass, and `Branch Landing` is not presented.
   - a test other than the ones named above is missing after the move -> R184 fails, naming its file and title.
@@ -1889,7 +1889,7 @@
     | `test-fix`, any `Scope` | its `Acceptance tests`, by R196's rule for locked tests |
 
   - **What passes**: a path that the lint script does not list in `files` passes. This covers non-code files, deleted files, and ignored files. An error in a path outside the Card's `Files` never fails the Card and is not printed.
-  - **What fails**: any entry in `errors` or `unformatted`, and any broken R197 rule. The check exits non-zero and prints one line per miss: `lint: <path>:<line> <rule> - <message>`, `format: <path>`, or `exception: <path>:<line> <rule> - <broken rule>`. A miss after the Card is a stop (R98, R99). In a mutation fix round it is a failed round (R128).
+  - **What fails**: any entry in `errors` or `unformatted`, and any broken R197 rule. The check exits non-zero and prints one line per miss: `lint: <path>:<line> <rule> - <message>`, `format: <path>`, or `exception: <path>:<line> <rule> - <broken rule>`. A miss after the Card is a stop (R98, R99). In a mutation fix round the Card's checks fail (R128).
   - **Not before Dispatch**: the Pre-Dispatch Check (R169) runs no focused check, and a lint or format miss never sets a Card `blocked` there.
   - **Not in the `Gate`**: the `Gate` gains no lint step, and its `suite` line stays as written. A suite line that already lints, from another stack's add-on, is unchanged.
   - **Automatic fixes**: an engineer may run `fix` on paths in its Card's `Files` and on no other path. `junior-engineer.agent.md` and `senior-engineer.agent.md` state this as a stable marker.
@@ -1923,7 +1923,7 @@
   - Cards that are dispatched in one parallel batch are all formatted before the batch's first Dispatch, with one commit per Card.
   - The step runs before every Dispatch of a Card, so a path that a `retry` adds to `Files` (R99) is formatted too. It is skipped while the Card's `Files` hold uncommitted changes from an interrupted run.
   - The formatting commit stays when the Card later stops, is reverted, or is `blocked`: "equal to HEAD" in R96 and R99 means HEAD after this commit.
-  - **Mutation fix rounds**: the unit suites in the fix Card's `Files` are formatted and committed the same way before the round's Dispatch. That commit stays when the round is reverted, the `Gate` stops, or the rounds are exhausted (R127, R128).
+  - **Mutation fix rounds**: the unit suites in the fix Card's `Files` are formatted and committed the same way before the round's Dispatch. That commit stays when the round's tests are reverted or the mutation step stops (R127, R128, R155).
   - Paths in the `Oracle` are never formatted (R196).
   - **The Card's own diff**: the Card's completion commit holds no change of the formatting commit.
   - **Review**: the diff that every `Review Lens` and `phase-lead` gets (R137) holds every change of its range except the changes that formatting commits made. A file whose only change in the range is formatting is left out, and with no file left no lens runs.
@@ -2066,7 +2066,7 @@
   - With a `Lint Config` at HEAD, every `Branch Landing` presentation by `/pull-work` shows this line once, after the `Tracked Docs:` line and before the question. Re-offers after `hold` in a later Conversation show the same counts.
   - It counts every `Phase` completed on the `Working Branch`, summed over all modified `Product`s. A count of 0 is written as `0`.
   - Under it comes one line per remaining unplanned `Lint Exception`, in ascending path and line order: `- <path>:<line> - <rule> - <reason>`.
-  - A script makes these lines. They write no file, add no question, and are no part of the `Landing Audit` (R149). Without a `Lint Config`, and in `/retire-product`'s `Branch Landing`, they are not printed.
+  - A script makes these lines. They write no file, add no question, and are no part of the `Landing Audit` (R149); the lines of R207 follow them. Without a `Lint Config`, and in `/retire-product`'s `Branch Landing`, they are not printed.
 - Failure:
   - the counts cannot be read -> `Lint: not available - <cause>` takes the line's place, and `Branch Landing` is still presented.
 - Examples:
@@ -2074,37 +2074,197 @@
   - Given a `Phase` with no lint event and 3 checked Cards, when `Branch Landing` is presented, then the line is `Lint: Cards checked 3; escalations 0; Lint Exceptions 0 (0 unplanned); cleanup Cards 0`, with no line under it.
   - Given a Project Repo with no `Lint Config`, when `Branch Landing` is presented, then no line starts with `Lint:` (failure guard).
 
+### R201 - `/pull-work` repairs a suite break as a `Late Fix` in the same run
+- Data:
+  - A **break**: a test that failed in the full suite and failed again by itself (R202), or a failed run whose results name no failing test.
+  - A **`Late Fix` round**: the `Late Fix`es for all open breaks, one Card per shared cause, followed by the steps below.
+- Rules:
+  - **When it applies**: the spec and the Cards' `Decisions` already fix the correct behavior, and the repair needs no change to an existing locked assertion, test title, or expected value, and no change to a path in another `Plan`'s `Oracle`. `/pull-work` then asks nothing and does not redirect. The Card is one of:
+    - a `fix` Card for faulty code, also when the broken test belongs to a sibling `Product`
+    - a `fix` Card for a unit or CLI suite outside every `Oracle` that still expects behavior which the spec or a Card's `Decisions` changed. The Card names that rule. A test is never changed only to make it pass.
+    - a `test-fix` Card with `Scope: fixture` for the active `Product`'s locked tests, through Fixture Repair with `test-reviewer` (R147)
+  - **Steps of a round**, in this order:
+    1. The Cards are built. Each follows R99 with its retry cap, R150's own tests for a `fix` from `Triage`, and the dispatch order of R173. In the `small` lane they are `main` Cards.
+    2. `Review` runs all three lenses on only the round's changes (R137). A confirmed defect starts the next round with a `Late Fix` for it, before step 3.
+    3. The mutation run of R203.
+    4. The rerun: only the tests that broke, and the own tests of every `Late Fix` since the full suite. A test that still fails starts the next round. When a listed shared file changed, or the full suite named no failing test, a full suite run takes the place of this rerun (R206, R170).
+  - A round that changes no file outside `.workflow/` and every `Oracle` runs no lens and no mutation run. `test-reviewer` has already judged it.
+  - **Limit**: at most 3 rounds per `Phase`, whatever started them. The count holds across `/pull-work` runs and Conversations. It restarts only after `/work-planner` Revise acts on a `blocked` Card of that `Phase`, or after a `main` merge cancelled the results.
+  - **Stop for planning**: `/pull-work` dispatches no further `Late Fix`, adds one `blocked` Card whose Diagnosis names the reason and every open break, sets `Next: blocked SNN`, commits, prints the reason, and ends with the `/work-planner` Continue line. The reasons are:
+    - `spec-gap`, `weakened-assertion`, or `adr-candidate`, with R145's meanings
+    - `sibling-test-setup`: the repair needs a change to another `Plan`'s `Oracle`, such as out-of-date test setup
+    - a `Late Fix` Card that exhausts R99
+    - `Stall: late fixes did not converge after 3 rounds - <n> breaks remain`
+  - When one break of a round has a stop reason, no `Late Fix` of that round is dispatched. `Late Fix`es that earlier rounds committed stay.
+  - The Brief prints one line per rerun: `Late Fix rerun: pass - <n> tests` or `Late Fix rerun: fail - <n> of <m> tests`.
+- Failure:
+  - a stop for planning -> the tree is clean, `main` is unchanged, the `Working Branch` stays open, and `Branch Landing` is not presented.
+  - `Branch Landing` presented while a break is open -> violates R201.
+  - a full suite run after a `Late Fix` for any reason other than R206's list, a full suite that named no failing test, or cancelled results (R170) -> violates R201.
+- Examples:
+  - Given P04's full suite breaks on `[R1-04]` because S02 dropped a guard that the spec requires, when `/pull-work calc` continues, then it adds `fix` Card S14, reviews only S14's diff, runs mutation on S14's files, reruns `[R1-04]` and S14's own tests, and presents `Branch Landing` with no `/work-planner` run and no second full suite.
+  - Given the break is in `tests/ledger/total.test.mjs`, a sibling `Product`'s locked test, and `src/total.mjs` is at fault, when `/pull-work calc` repairs it, then S14 changes only `src/total.mjs`, and no `ledger` test file changes.
+  - Given the break is in `tests/ledger/total.test.mjs` because its fixture lacks a field that `calc` now requires, when `/pull-work calc` acts, then no `Late Fix` is dispatched, S14 is `blocked` with a Diagnosis naming `sibling-test-setup`, `Next` is `blocked S14`, and the last line is `Continue: run /work-planner calc in a fresh Conversation.` (failure).
+  - Given the lenses confirm a defect in S14, when `/pull-work calc` continues, then round 2 adds S15, and the mutation run and the rerun happen once, after S15's review is clean.
+  - Given round 3's rerun still fails on 1 test, when `/pull-work calc` acts, then no fourth round runs, a Card is `blocked`, and the brief prints `Stall: late fixes did not converge after 3 rounds - 1 breaks remain` (failure).
+  - Given a repair that would change the expected value of the locked `[R1-04]`, when `/pull-work calc` acts, then it stops with `weakened-assertion` and `[R1-04]` is unchanged (failure).
+
+### R202 - A test that fails in the full suite runs once by itself first
+- Rules:
+  - After a full suite run with failing tests that are not `Known Failure`s, `/pull-work` runs each failing test once more before any repair: one test file at a time, with no other test process running. In each file it selects only the failing tests by their scenario IDs. A failing test with no scenario ID runs through its whole file (R150).
+  - A test that now passes is accepted: it counts as passed for the full suite and for `Traceability` (R171), no Card is written for it, and the Brief prints `Passed by itself: <path> - <test title>`. A test that fails again is a break (R201).
+  - It applies after every full suite run. It never applies to a rerun after a `Late Fix`, which is already small.
+  - Each test gets one such run per full suite run.
+- Failure:
+  - a `Late Fix` for a test that has not failed by itself, or a second run by itself after a failure -> violates R202.
+- Examples:
+  - Given `[R194-31]` passes its time limit alone and misses it under a full parallel suite, when P04's full suite fails only on it, then it runs once by itself and passes, no `Late Fix` starts, and `Branch Landing` shows `Tests that passed only by themselves: 1`.
+  - Given `[R1-04]` and `[R3-02]` fail in the full suite, when each runs by itself, `[R1-04]` fails, and `[R3-02]` passes, then a `Late Fix` starts for `[R1-04]` only (failure).
+
+### R203 - A `Late Fix` gets one mutation run and no fix round
+- Rules:
+  - When a `Late Fix` round's `Review` is clean and the mutation line is enabled, the gate script runs once with `--since` naming the commit before the first `Late Fix` that no mutation run has measured (R137). So each `Late Fix` is in exactly one run, and a file that no such `Late Fix` changed is not mutated.
+  - Survivors that match no `Waiver` (R158) and lie on lines that those `Late Fix`es changed (R205) count as unproven. No fix Card, no equivalence claim, and no `mutation-reviewer` or `phase-lead` dispatch follows.
+  - A non-breach `exit 1` does not stop the `Phase`: the Brief prints `Mutation of Late Fix <SNN>[, <SNN>...] failed: <cause>`, and `Branch Landing` shows these Cards as not measured (R207). A contract breach stops as R127 says.
+- Failure:
+  - a fix Card added for a survivor of a `Late Fix` run -> violates R203.
+- Examples:
+  - Given `Late Fix` S14 changes 6 lines of `src/total.mjs` and leaves 1 survivor on them, when its mutation run ends, then no Card is added, and `Branch Landing` counts 1 unproven survivor from `Late Fix`es.
+  - Given P04 also changed `src/tax.mjs` before the full suite, when S14's mutation run starts, then `--since` names the commit before S14, and `src/tax.mjs` is not mutated.
+  - Given S14's mutation run exits `1` with cause `timeouts 3 of 20 attempted mutants (15.0%) exceed the 10% limit`, when `/pull-work calc` continues, then the rerun of the broken tests still happens, and `Branch Landing` shows `S14 not measured` (failure).
+
+### R204 - `Phase Lead` settles rejected equivalence claims
+- Rules:
+  - When `Mutation Reviewer` rejected at least 1 claim with a distinguishing input, `/pull-work` dispatches `phase-lead` once after the round's commit (R128), with every rejected claim, its input, both behaviors, the spec path, `.workflow/language.md`, and the `Phase`'s Cards.
+  - It compares each difference with the `Behavior Spec` and returns one of four results:
+    - **The code breaks the spec** for that input: a `fix` Card with a regression case (R145, R147) repairs it, and `Review` runs on only that fix (R146) before the full suite. No second mutation run follows. The survivor is settled.
+    - **The spec requires the code's behavior**, and only a test is missing: the survivor stays unproven.
+    - **The spec does not care** about the difference: the claim is dropped with a one-line reason in the Brief. The survivor is settled, and no `Waiver` is written.
+    - **The spec does not answer**: the survivor stays unproven, and `Branch Landing` shows it as an open spec question (R207). A repair that needs a changed locked assertion or a hard-to-reverse decision is shown the same way.
+  - No rejected claim stops the `Phase`, sets a `blocked` Card, or asks the Developer before `Branch Landing`. A `fix` Card from the first result follows R99 like any other Card.
+- Failure:
+  - no usable `phase-lead` result for a claim -> the survivor stays unproven, and the `Phase` continues; `phase-lead` is not dispatched again.
+  - a `Phase` stopped by a rejected claim, or a full suite started before a spec-breaking fix is reviewed -> violates R204.
+- Examples:
+  - Given a rejected claim with input `len = -1`, where the spec says a negative length is rejected and the code accepts it, when `phase-lead` returns, then fix Card S09 with a regression case is built and reviewed, and the full suite runs after that.
+  - Given a rejected claim whose two versions differ only in the order of a set that the spec leaves unordered, when `phase-lead` returns, then the claim is dropped with a reason, and the survivor is not counted as unproven.
+  - Given a rejected claim for an empty currency code that the spec does not mention, when P04 reaches `Branch Landing`, then it shows `Open spec questions: 1` and one line with that input, and `approve` is available.
+  - Given `phase-lead` returns no result for a rejected claim, when `/pull-work calc` continues, then that survivor counts as unproven, `phase-lead` is not dispatched again, and the full suite starts (failure).
+
+### R205 - The fix round, score, and survivor count use only changed lines
+- Data:
+  - **Changed line**: a line of a mutated file that Git reports as added or changed between the gate run's `--since` commit (R137) and HEAD. A moved or reformatted line is a changed line. A deleted line has no mutants.
+  - **Counted survivors** `<u>`: the unproven survivors of the mutation step (R128).
+  - **Counted kills**: the killed and timed-out mutants on changed lines.
+- Rules:
+  - A survivor belongs to the `line` that the gate result gives. A mutant that covers several lines therefore counts by that line only. A survivor on an unchanged line is never a target, never counted, and never shown.
+  - Score = counted kills / (counted kills + counted survivors) x 100, rounded to one decimal. Waived and settled survivors (R158, R204) are left out. The numbers come from the step's last completed gate run.
+  - **Exact score**: the score is exact when one of these holds:
+    - the gate result has `killedLines` (R126), which gives the line of each kill
+    - every line of every file in `files` is a changed line
+    - `<u>` is 0; the score is then 100.0
+  - **Upper limit**: otherwise the counted kills are all the kills in the gate result, because the add-on does not say on which lines they are. The true score is then never higher than the result, and it is always shown as `at most <s>%`.
+  - **Target**: 90.0% on changed lines, the same in every repository. The shown number is compared with it, and gives one of three verdicts:
+    - `below the 90% target`: the number is under 90.0, exact or not
+    - `meets the 90% target`: an exact score of 90.0 or more
+    - `90% target not verified`: an upper limit of 90.0 or more
+  - The verdict is information only. It never stops the `Phase`, starts a fix round, or removes `approve`.
+  - **Nothing to score**: when no file in `files` has a changed line, or `killedLines` and the survivors show no mutant on one, there is no score and no fix round, and `Branch Landing` has a `Mutation:` line only for `Late Fix`es (R207).
+  - **Fix round result**: `closed <c> of <t> survivors`, where `<t>` is the number of targets and `<c>` is `<t>` minus the targets that are still unproven.
+- Failure:
+  - a target or a counted survivor on an unchanged line, or an upper limit shown without `at most` -> violates R205.
+- Examples:
+  - Given `git diff` reports lines 10 to 14 of `src/total.mjs` as changed and survivors on lines 12 and 40, when the fix Card is written, then its `Targets` hold only the survivor on line 12.
+  - Given 440 kills in the changed files, no `killedLines`, files that also have unchanged lines, and 10 unproven survivors, when the score is made, then it is `at most 97.8%` with the verdict `90% target not verified`.
+  - Given the same run with `killedLines` that puts 40 of the kills on changed lines, when the score is made, then it is `80.0%` with the verdict `below the 90% target`, and `approve` is available.
+  - Given only new files, 43 kills, and 3 unproven survivors, when the score is made, then it is `93.5%` with the verdict `meets the 90% target`.
+  - Given every survivor lies on an unchanged line, when the gate script exits `2`, then no fix round opens and the step continues as `exit 0`.
+  - Given a `Phase` that only deleted lines from `src/total.mjs`, when the mutation step ends, then the Brief holds `Mutation: stryker-node-esm - 1 files, nothing to score on changed lines`.
+  - Given an upper limit of 89.4%, when the score is made, then it is `at most 89.4%` with the verdict `below the 90% target`, no second fix round starts, and the `Phase` continues (failure).
+
+### R206 - A `Late Fix` to a listed shared file starts one full suite run
+- Data: the shared-file list is `suite.workflow.json` at the Project Repo root: one JSON object with exactly one key, `shared`, an array of repo-relative file paths with `/` separators. A path is not absolute and holds no `.` or `..` segment and no glob. `{"shared": []}` is valid.
+- Rules:
+  - The list names test helpers that many tests share and project setup files. The Project Repo states it, because `Workflow Core` knows no stack's file names. For `Personal.Workflow` it holds exactly these 11 paths:
+    - `package.json` and `package-lock.json`
+    - `cpu-time.mjs`, `fixtures.mjs`, `harness.mjs`, `retired-skeleton.mjs`, and `skill-command.mjs` in `core/tools/workflow-check/tests/support/`
+    - `gate-repo.mjs` and `harness.mjs` in `core/tools/workflow-core/support/`
+    - `core/tools/workflow-core/tests/support/queue-repo.mjs`
+    - `tests/skill-review/fixtures/block-network.mjs`
+  - A script compares the paths that a `Late Fix` round changed, renamed, or deleted with the list as it was before the round. No agent judges what is shared. Paths that differ only in letter case are the same path when Git's `core.ignorecase` is `true`.
+  - A match cancels the suite results (R170): after the round's `Review` and mutation run, one full suite run takes the place of the rerun, and the Brief prints `Shared file changed: <path> - full suite runs again`. With no match, no full suite runs.
+  - With no `suite.workflow.json`, no file is listed. The Brief then prints `Shared files: no list at suite.workflow.json` once per `Phase` that has a `Late Fix`.
+  - `/pull-work` never edits the list, and no `Late Fix` names it in `Files`.
+- Failure:
+  - a list that breaks the Data rules -> it counts as a match for every `Late Fix` round, and the Brief prints `Shared files: suite.workflow.json is not valid - <detail>; full suite runs again`. The `Phase` does not stop.
+- Examples:
+  - Given `Late Fix` S14 changes `core/tools/workflow-core/support/harness.mjs`, when its review and mutation run end, then exactly one full suite run follows.
+  - Given S14 changes only `core/skills/pull-work/SKILL.md`, when its review ends, then only the broken tests and S14's own tests run.
+  - Given `{"shared": ["tests/**"]}`, when S14's round ends, then the Brief names the invalid entry and the full suite runs again (failure).
+
+### R207 - `Branch Landing` shows short count lines for the final checks
+- Data: the lines, in this order:
+  - `Mutation: score <s>% on changed lines - <verdict>; fix round closed <c> of <t> survivors; <u> unproven` (R205)
+    - `score at most <s>%` replaces `score <s>%` for an upper limit
+    - the `fix round` part is left out when no fix round ran
+    - `<u>` includes the survivors of `Late Fix` runs (R203). When there are any, `, <x> of them from Late Fixes` follows
+    - without a score, the line starts `Mutation: no score on changed lines`, followed by the parts that apply
+    - `; <SNN>[, <SNN>...] not measured` is added at the end for `Late Fix`es whose mutation run failed
+  - `Tests that passed only by themselves: <n>` (R202)
+  - `Late Fixes: <n> (<SNN>[, <SNN>...])` (R201)
+  - `Open spec questions: <n>` (R204), followed by one line per question: `- <path>:<line> - input: <input> - code: <behavior>; mutant: <behavior>`
+- Rules:
+  - The `Mutation:` line appears whenever there is a score, also at 100.0% with 0 unproven survivors, so that the Developer always sees the result against the 90% target. Without a score it appears only when a `Late Fix` left survivors or was not measured. Each other line appears only when its count is not 0.
+  - The `Mutation:` line comes from the latest mutation step on the `Working Branch`, because that step covers every line changed since `main`, plus the `Late Fix`es after it. The other lines are summed over every `Phase` completed on the branch and every modified `Product`; with 2 or more modified `Product`s each `<SNN>` is written as `<slug> <SNN>`.
+  - They come after the lint lines (R200) and before the question. They are no part of the `Landing Audit` (R149).
+  - None of them blocks the landing, adds a question, or removes `approve`.
+  - The counts are never written to a tracked file, a commit message, the `Waiver File`, or `## Carry-forward`. They are kept in the same place outside Git history as the suite results (R170), so a re-offer after `hold` in a later Conversation shows the same lines. When that record is gone, the suite results are gone too, and the full suite runs again before landing. The first line is then `Mutation: not available - no saved result`.
+  - `/retire-product`'s `Branch Landing` (R143) prints none of them.
+- Failure:
+  - the record cannot be read while the suite results stand -> `Final checks: not available - <cause>` takes the lines' place, and `Branch Landing` is still presented.
+- Examples:
+  - Given an upper limit of 97.8%, 48 targets, and 10 unproven survivors, when `Branch Landing` is presented, then it shows `Mutation: score at most 97.8% on changed lines - 90% target not verified; fix round closed 38 of 48 survivors; 10 unproven`.
+  - Given an exact score of 84.2%, 20 targets, 12 unproven survivors of the round, and 2 more from `Late Fix` S14, when `Branch Landing` is presented, then it shows `Mutation: score 84.2% on changed lines - below the 90% target; fix round closed 8 of 20 survivors; 14 unproven, 2 of them from Late Fixes` and `Late Fixes: 1 (S14)`, and asks `approve` or `hold`.
+  - Given a first gate run with no survivor and a clean full suite, when `Branch Landing` is presented, then the only line is `Mutation: score 100.0% on changed lines - meets the 90% target; 0 unproven`.
+  - Given a `Phase` with nothing to score and 1 survivor from `Late Fix` S14, when `Branch Landing` is presented, then it shows `Mutation: no score on changed lines; 1 unproven, 1 of them from Late Fixes` and `Late Fixes: 1 (S14)`.
+  - Given `mutation: none` and a full suite with no failing test, when `Branch Landing` is presented, then none of these lines appears.
+  - Given the Developer answers `hold` and reruns `/pull-work calc` in a new Conversation with no new commit, when `Branch Landing` is re-offered, then the same lines appear, no test runs, and `git status --porcelain` is empty.
+  - Given the suite results stand but the saved counts cannot be read, when `Branch Landing` is presented, then it shows `Final checks: not available - <cause>` in place of the lines, and still asks `approve` or `hold` (failure).
+
 ## Quality Thresholds
-- Clean handoff -> given a clean tree at its start, `git status --porcelain` is empty when brain-storm, behavior-spec, the `planner` agent, `/work-planner`, `/pull-work`, or `/retire-product` stops, except while `/work-planner`'s Phase Review Checkpoint waits with acceptance tests awaiting approval, or a `Card Check` that failed twice leaves such tests from an earlier run in place (R174), or while `/work-planner`, `/pull-work`, or `/retire-product` stops on an unresolved `main` merge conflict (R134), and except for paths that the mutation step leaves in place because its rounds did not change them (R126, R127). A nested Git repository left in place after a Card stop (R99) is also excepted.
+- Clean handoff -> given a clean tree at its start, `git status --porcelain` is empty when brain-storm, behavior-spec, the `planner` agent, `/work-planner`, `/pull-work`, or `/retire-product` stops, except while `/work-planner`'s Phase Review Checkpoint waits with acceptance tests awaiting approval, or a `Card Check` that failed twice leaves such tests from an earlier run in place (R174), or while `/work-planner`, `/pull-work`, or `/retire-product` stops on an unresolved `main` merge conflict (R134), and except for paths that the mutation step leaves in place because its fix round did not change them (R126, R127). A nested Git repository left in place after a Card stop (R99) is also excepted.
 - Checkpoint cost -> a Checkpoint where the Developer names no items (or chooses `approve` / `hold` at `Branch Landing`) costs exactly 1 Developer question.
 - Redirect cost -> a planning-due `/pull-work` with a slug, or with one candidate, ends in 1 turn with 0 questions, 0 commits, and 0 subagent dispatches.
 - No cold start on small work -> a `small`-lane Phase and a `standard`-lane one-line `main` fix are executed with 0 `junior-engineer` or `senior-engineer` dispatches.
 - Context zone (observational, not a Gate) -> on a `standard`-lane Phase of up to 9 Slices, each `/work-planner` and `/pull-work` Conversation peaks at 130K context tokens or fewer, read from the Phase's Conversation Logs.
 - Touchpoint-scoped sibling-spec read -> when sibling `.workflow/specs/*.md` files yield 0 touchpoint grep hits, `behavior-spec` opens 0 sibling spec files; when hits occur, it opens only the matching section(s) rather than full-reading all sibling specs.
 - Clean-Plan closing overhead -> when a `Plan`'s final `Phase` completes with `## Carry-forward` empty, `/pull-work` sets `Next: done` in that Phase's completion commit with 0 extra `/work-planner` runs and 0 `Carry-forward` closing ceremony (distinct from R135's `Branch Landing` Checkpoint and post-squash ref-sync commit).
-- Clean mutation pass -> a Gate whose first gate run exits `0` makes 0 `mutation-reviewer` dispatches, 0 Developer questions about mutation, and adds at most 2 `Mutation` lines to the Brief, or at most 3 when the `Waiver File` holds `Waiver`s (R160).
-- One suite run per `Gate` pass -> each test file in the `Gate`'s `suite` command runs at most once per pass outside the mutation step, and 0 sibling `Product` suites run in a reduced pass (R170, R171).
+- Clean mutation pass -> a mutation step whose first gate run exits `0` makes 0 `mutation-reviewer` dispatches, 0 Developer questions about mutation, and adds at most 2 `Mutation` lines to the Brief, or at most 3 when the `Waiver File` holds `Waiver`s (R158).
+- One full suite run per `Phase` -> without cancelled results (R170) or a failed run that names no failing test, a `Phase` runs its `suite` command exactly once, however many `Review` rounds and `Late Fix`es it has, and each test file in it runs at most once in that run (R170, R171).
+- Bounded `Late Fix`es -> at most 3 `Late Fix` rounds per `Phase`, at most 1 run by itself per failing test and full suite run, and 0 Developer questions (R201, R202).
+- Mutation score target -> 90.0% on changed lines after one fix round, shown with its verdict at every `Branch Landing` whose latest mutation step has a score; 0 `Phase`s stop because of it (R205, R207).
+- No trip back to planning (observational, not a Gate) -> the first `Phase` built with R170's order makes 0 redirects to `/work-planner` because of mutation or a suite break in its own `Product`; its time is compared with `home-repo-workflow` P19 (2h 36m) and `workflow-core` P48 (3h 27m), with no pass mark.
 - Flat per-Card test cost -> 0 `Done when` runs, Pre-Dispatch Checks, or post-Card checks run a whole `Oracle` or the `Gate`'s `suite` command; adding a test file to another Card or `Product` adds 0 test files to what a Card runs (R150, R169).
 - Manageable `Phase` run (observational, not a Gate) -> on a `standard`-lane `Phase` of up to 9 Slices, less than 60 active minutes pass from the start of `/pull-work` to the `Branch Landing` question, summed over its Conversations and not counting time waiting for the Developer, read from the Conversation Logs (baseline: P34 113, P35 77).
 - Bounded tag retry -> at most 1 tag, lint, or format retry per `Scope: fixture` or `Scope: regression` Card per run, with 0 Developer questions (R147, R196).
 - Zero idle peeks -> 0 tool calls about running background work between its start and its completion notice, read from Conversation Logs (R154; P26 baseline: 7 peeks).
-- Zero repeated equivalent approvals -> a survivor matching a persisted `Waiver` causes 0 claims, 0 `mutation-reviewer` judgments, and 0 Developer questions in any later `Gate` run (R158).
-- Compact fix Cards -> a mutation fix Card's target lines number at most the `survived` survivors after `Waiver` filtering plus 1 per file with no-coverage survivors (R153; P26 baseline: 229 target lines, about 37 KB).
-- No wiped tests -> a fix-round `exit 1` leaves every earlier round's uncommitted unit-suite change in place (R155).
+- Zero repeated equivalent approvals -> a survivor matching a persisted `Waiver` causes 0 claims, 0 `mutation-reviewer` judgments, and 0 Developer questions in any later mutation run (R158).
+- Compact fix Cards -> a mutation fix Card's target lines number at most the `survived` targets plus 1 per file with no-coverage survivors (R153; P26 baseline: 229 target lines, about 37 KB).
+- No lost confirmations -> an `exit 1` on the rerun leaves every confirmed equivalent saved (R155, R158).
 - Mutation engine runs only in the Gate -> 0 mutation-tool or gate-script runs by `junior-engineer` or `senior-engineer` (R153).
 - Native logs stay off the context -> the gate script's stdout is 1 line; the full native log exists on disk at the result's `log` path after every run that reports one.
-- Bounded mutation repair -> at most 3 fix rounds and 3 `mutation-reviewer` dispatches per Gate run.
+- Bounded mutation repair -> per mutation step at most 1 fix Card, 1 `mutation-reviewer` dispatch, 1 rerun, and 1 `phase-lead` dispatch; per `Late Fix` round at most 1 mutation run; 0 Developer questions (R128, R129, R203, R204).
 - Zero manual branch or ref cleanup -> across an approved `Working Branch` lifecycle (single- or multi-`Product`, multi-`Conversation`, either `Harness`), 0 Git worktrees are created, 0 manual branch deletions are required after `Branch Landing`, and 0 manual `Tests locked` or `Reconciled` edits are required on `main`.
 - No routine `Product` detours -> a `/behavior-spec` run into an existing `Product` asks 0 `Product` questions and prints exactly 1 `Placement:` line.
 - Tag-scoped doc refresh -> each `Branch Landing` presentation opens 0 Markdown files without a matching tag line and makes at most 1 refresh commit.
 - No everyday cost for `/retire-product` -> 0 other Workflow Core skill, agent, or `core/user-interaction.md` files instruct loading or running it.
 - Read-only blast radius -> until `approve`, `/retire-product` leaves `git status --porcelain`, `HEAD`, and the local branch list unchanged.
 - One parallel sweep -> each code `Phase`'s initial `Review` makes exactly 3 lens dispatches in one parallel batch, and 0 `phase-lead` dispatches when every lens returns `none`.
-- Bounded autonomy -> at most 5 fix rounds per `Phase`, at most 2 fresh `senior-engineer` retries per Card per run, and at most 1 `phase-lead` dispatch per `Review` round or `senior` stop.
+- Bounded autonomy -> at most 5 `Review` fix rounds and 3 `Late Fix` rounds per `Phase`, at most 2 fresh `senior-engineer` retries per Card per run, and at most 1 `phase-lead` dispatch per `Review` round, `senior` stop, or mutation step.
 - Bounded `Card Check` -> per Checkpoint that presents Cards, 1 check, at most 1 fix pass, and at most 1 recheck per Card the Developer changes there; 0 `phase-lead` dispatches and 0 Developer questions outside the Checkpoint; each check or recheck gets at most 1 new dispatch after a failure, and planning stops only when a check fails twice (R174, R176).
 - Fast `Card Check` (observational, not a Gate) -> a check that finds no fault adds 30 to 60 seconds to a plan, and never more than 60 seconds, from its dispatch to its report, read from Conversation Logs; a slower check is never cut off and still finishes.
 - No spec-breaking Cards (observational, not a Gate) -> 0 `Review` fix Cards per `Phase` are caused by a Card that went against the spec, read from the `Review` findings (baseline: P34 S05, 2 extra fix rounds and 1 extra `Gate` pass).
-- No courier bounce -> a contract-preserving `senior` snag or confirmed `Review` defect is resolved with 0 Developer questions and 0 `/work-planner` redirects; only R145's three triggers, a rejected `Oracle` edit, or a `Stall` stop.
+- No courier bounce -> a contract-preserving `senior` snag, confirmed `Review` defect, or suite break is resolved with 0 Developer questions and 0 `/work-planner` redirects; only R145's three triggers, R201's stop reasons, a rejected `Oracle` edit, or a `Stall` stop.
 - Zero weakened assertions -> every autonomous `Oracle` commit leaves every test title, assertion, and expected value at the previous `Tests locked` unchanged.
 - Terse audit -> in a clean `Landing Audit`, the `Review`, `Fixes`, and `Oracle` parts are exactly 1 line each; every item is 1 line; 0 files are written.
 - Contract-string precision -> `fixture-leak` reports 0 hits for literals in R148's exclusion classes.
@@ -2125,17 +2285,17 @@
 - Commit Message Rules - owner: conventional-commit skill.
 - The workflow runs in a git repository; commits are the handoff between stages and between Conversations - Preflight and Commits of both commands.
 - The Workflow Core is copied into target repositories without `AGENTS.md` and must not depend on it - session constraint; `onboard-project` and `agents-md` may name it per R22 but still run without it.
-- No user steps beyond existing Checkpoints (`Setup-Card Approval`, `Phase Review`, `Revise` `ADR candidate`, and `Branch Landing`) - session constraint; the `/work-planner` -> `/pull-work` hand-off is a command, not a Checkpoint. Exceptions settled by `context-2026-12-06-0922.md`: R17's Plan-time mutation question and R129's over-cap question. Exceptions settled by `context-2026-12-08-1611.md`: R138's new-`Product` stop and R141's blast-radius approval; `/retire-product` also presents `Branch Landing` (R143).
+- No user steps beyond existing Checkpoints (`Setup-Card Approval`, `Phase Review`, `Revise` `ADR candidate`, and `Branch Landing`) - session constraint; the `/work-planner` -> `/pull-work` hand-off is a command, not a Checkpoint. Exception settled by `context-2026-12-06-0922.md`: R17's Plan-time mutation question. Exceptions settled by `context-2026-12-08-1611.md`: R138's new-`Product` stop and R141's blast-radius approval; `/retire-product` also presents `Branch Landing` (R143).
 - Plain Git branches only (zero Git worktrees), with full parity across `Claude Code` and `Copilot CLI` in Home and copy layouts - `context-2026-12-07-2004.md`.
 - `guard-locked-tests.mjs` and `reconcile-check.mjs` stay untouched; ref-sync on `main` keeps commit refs valid after squash-merge - `context-2026-12-07-2004.md`.
 - Branch trust boundary: never auto-stash, force-push, switch on a dirty tree, auto-resolve merge conflicts, or squash-merge/delete a `Working Branch` without explicit `Developer` approval at `Branch Landing` - `context-2026-12-07-2004.md`.
 - `Working Branch` changes (R133-R137) leave `Language Add-ons` (`home-repo-workflow`) untouched - `context-2026-12-07-2004.md`.
 - `Tracked Doc`s are found only by grepping their tag line; `.workflow/` holds no doc lists - `context-2026-12-08-1611.md`.
 - `.workflow/sessions/` is never edited; retirement leaves no tombstones or provenance notes - `context-2026-12-08-1611.md`.
-- Trust boundary: `/behavior-spec` never overrules the Developer's final call on a new `Product`; `/retire-product` edits nothing before approval and never unlocks untouched sibling `Oracle`s; a doc refresh that touches any non-doc file reruns `Gate` - `context-2026-12-08-1611.md`.
+- Trust boundary: `/behavior-spec` never overrules the Developer's final call on a new `Product`; `/retire-product` edits nothing before approval and never unlocks untouched sibling `Oracle`s; a doc refresh that touches any non-doc file runs the full suite again - `context-2026-12-08-1611.md`.
 - `Tracked Doc` tag syntax is a CommonMark HTML comment - CommonMark.
 - The `Mutation Contract` fits StrykerJS, Stryker.NET, and `cargo-mutants` (Rust), with one `survived` status allowed when a tool does not split coverage - `context-2026-12-06-0922.md`; `diff` and the unit-suite list are required, and Gremlins (Go) fit is unverified and unclaimed - `context-2026-12-12-2048.md`.
-- The retry cap lives only in Workflow Core with no per-repo override; the waiver cap defaults to 3 and only the Developer overrides it per repo with `waiverCap` - `context-2026-12-06-0922.md`, `context-2026-12-12-2048.md`.
+- The limits on fix rounds and retries live only in Workflow Core with no per-repo override, and `Waiver`s have no limit - `context-2026-12-06-0922.md`, `context-2026-12-26-2225.md`.
 - Tool-blind `Waiver`s: keyed on file, mutator, source line text, and `diff`, never on tool-specific IDs; worker ceilings, guardrail text, and unit-suite lists come from the add-on - `context-2026-12-12-2048.md`.
 - Trust boundary: `/pull-work` never edits the `Mutation Config`, tool configs, or production files at the `Gate`; no agent edits the `Waiver File` - `context-2026-12-12-2048.md` (R127), `context-2026-12-13-0125.md`.
 - The other three Stryker add-ons (`stryker-dotnet`, `stryker-javascript`, `stryker-typescript`) are not upgraded; their `Gate` stops on a missing `diff` - `context-2026-12-12-2048.md`.
@@ -2143,7 +2303,11 @@
 - Sequence: R147, R150, and R169-R173 are the next `workflow-core` work, also before Tracks B and C - `context-2026-12-16-2045.md`.
 - Sequence: R174-R176 and R178 are planned together with R172, before Tracks B and C - `context-2026-12-16-2126.md`.
 - Trust boundary: `Card Check` only reads; it changes no file and runs no acceptance case. Only the Developer decides a spec change or a disputed fault, and `Phase Review` still presents every Card for approval - `context-2026-12-16-2126.md`, `context-2026-12-17-1810.md`.
-- No quality or security control is lowered to save time: the locked `Oracle`, independent verification after each Card, Card checks, mutation testing on every `Gate` pass, three `Review Lens`es, `Phase Lead`, and every suite before landing stay; no existing test is removed or merged for speed - `context-2026-12-16-2045.md`.
+- No quality or security control is lowered to save time: the locked `Oracle`, independent verification after each Card, Card checks, one mutation step per `Phase`, three `Review Lens`es, `Phase Lead`, and every suite before landing stay; no existing test is removed or merged for speed - `context-2026-12-16-2045.md`, `context-2026-12-26-2225.md`.
+- Trust: nothing lands with a failing test, and the locked-test rules and `test-reviewer` stay as they are - `context-2026-12-26-2225.md`.
+- Accepted risk: a `Late Fix` can break a test that is not rerun, and the break reaches `main` until the next full suite run. No extra full suite run is added to prevent it - `context-2026-12-26-2225.md`.
+- R122, R127-R129, R137, R146, R155, R158, R170, and R201-R207 are one `Phase` (the `Relief` `late-phase-checks-g51p5`), and the mutation `Language Add-on`s do not change in it. When the work does not fit, R206 is cut first; R170 and R201 stay - `context-2026-12-26-2225.md`.
+- Out of scope for that `Phase`: repairs to another `Product`'s test setup, spec gaps, wrong locked tests, and every change to the tests' own design, `Card` slicing, and `Card Check` - `context-2026-12-26-2225.md`.
 - `--test-reporter=tap` and TAP output - Node.js `node:test`.
 - Zero runtime dependencies in Workflow Core `.mjs` files and every file copied to a Home Repo - `context-2026-12-06-0922.md`.
 - Trust boundary: gate scripts resolve only from trusted add-on roots by logical name and run without a shell; `fix` Cards edit only unit suites; `Mutation Reviewer` is read-only - `context-2026-12-06-0922.md`.
@@ -2177,9 +2341,10 @@
 ## Product Interfaces
 - `/brain-storm <idea>`, `/behavior-spec [<slug>]`, `/work-planner [<slug>] [bug: <description>]`, and `/pull-work [<slug>]` (a `bug:` argument is redirected, R93): the commands the Developer runs; behavior as specified above.
 - The `planner`, `junior-engineer`, `senior-engineer`, `code-review`, `mutation-reviewer`, `phase-lead`, and `card-reviewer` agents: dispatchable by name in both Harnesses and layouts (with Copilot CLI using its built-in `code-review` per `home-repo-workflow-spec.md` R43).
-- `Mutation Config` (`mutation.workflow.json`): the file format in R126, including the Developer-owned `waiverCap` (R160), written by mutation add-ons and by `/work-planner` (`none` only).
-- `Mutation Contract`: the add-on folder shape (including the optional `## Fix-round guardrails` section, R156), gate-script invocation, exit codes, and gate result (required `diff` and `unitSuites`, R161) in R126, implemented by every mutation Language Add-on.
+- `Mutation Config` (`mutation.workflow.json`): the file format in R126, including the `waiverCap` key, which has no effect, written by mutation add-ons and by `/work-planner` (`none` only).
+- `Mutation Contract`: the add-on folder shape (including the optional `## Fix-round guardrails` section, R156), gate-script invocation, exit codes, and gate result (required `diff` and `unitSuites`, R161; optional `killedLines`, R205) in R126, implemented by every mutation Language Add-on.
 - `Waiver File` (`.workflow/mutation-waivers.json`): the committed format in R157-R159, written only by `/pull-work`'s mutation step and shape-checked by `workflow-check` (R165).
+- Shared-file list (`suite.workflow.json`): the committed file format in R206, written by the Developer or by a planned Card.
 - `/retire-product <slug> [into <target>[, <target>...]]`: the on-demand command in R141-R143.
 - `Tracked Doc` tag line (`<!-- tracked-doc: <slug>[, <slug>...] -->`): the format in R139, written by every `Product`'s Cards and read by R140's refresh and R141's Keep rows.
 - `/queue [<text>]`: status with no argument, triage with text (R185, R188).
@@ -2193,7 +2358,7 @@
 - How the plan records its reconcile point, and how the spec comparison runs.
 - How Known Failures reach the traceability command.
 - How resolution scans the trusted roots and reads the `Mutation stack` line (R126), and which commit `/pull-work` passes as `--since`, within R126's rule.
-- The `mutation-reviewer` instruction text, model pins within the Mid tier at medium reasoning effort, and how fix-round state (claims, confirmed equivalents, spent retries) is carried between rounds.
+- The `mutation-reviewer` instruction text, model pins within the Mid tier at medium reasoning effort, and how fix-round state (claims, confirmed equivalents, the first run's result) is carried between the steps of the round.
 - Exact wording of R17's question and of the fix Card's target and critique lines.
 - Whether a gate-script run gets a time limit.
 - How acceptance tests observe skill and agent text (R16's stable markers; the companion spec's R18 shows the reword-tolerance standard).
@@ -2228,10 +2393,14 @@
 - Whether `fixture-leak`'s exclusions are regular expressions or a tokenizer, within R148's classes.
 - How `test-reviewer`'s regression checks are worded and how it runs the new case against the code before the fix.
 - How a scoped `Done when` is built from the phase `Gate` suite line for each test runner, and how it selects scenario IDs (R150), and how a `diff` holding backticks or line breaks is quoted exactly on one Card line (R153).
-- How `/pull-work` finds the `fix` Card commits since the previous `Gate` pass (R151).
+- How `/pull-work` finds the `fix` Card commits since the previous full suite run (R151).
 - Engineer instruction wording around R152's and R153's markers, and how an engineer estimates a suite's expected length.
-- Where the mutation step keeps the newly confirmed count and the step's `Waiver` changes between rounds and Conversations (R158, R160), and how the guard hook recognizes the `Waiver File` path (R157).
-- How `/pull-work` remembers across Conversations that a full suite step ran, that a deferred suite run is due, or that `main` was merged (R170); how it removes the sibling suites from the suite line; and the deferred suite run's `Next` value, if it needs one.
+- Where the mutation step keeps the step's `Waiver` changes until the round's commit (R158), and how the guard hook recognizes the `Waiver File` path (R157).
+- How `/pull-work` remembers across Conversations which steps of R170's order have ended, on which commit the results stand, which tests broke, and the counts of R207; how it recognizes a `Late Fix` commit; and how it decides that one run covers another `Product`'s `suite` command (R170, R201, R207).
+- Whether the code and commit lines of the old deferred suite run are removed or left unused, and how a `Late Fix` is marked on its Card (R170, R201).
+- How a rejected test case is taken back, and who does it (R128).
+- How the changed lines are read from Git and matched with survivors and kills (R205).
+- The name of the script that reads `suite.workflow.json` (R206).
 - The suite-line check script's name, location, and how `/pull-work` gets the reason it prints, the full list of Node options that take a value, and the rewrite of the `PHASE-FORMAT.md` example lines (`npx mocha --reporter tap`) into the splittable form (R170).
 - Where the suite results are kept, and how they tell the active `Product`'s tests from a sibling's (R171).
 - How `/work-planner` finds conflicting locked tests and sibling rules (search terms, `repo-scout`, or a script), and whether a script checks the `Planning sweeps` lines (R172).
@@ -2257,9 +2426,35 @@
 - Engineer, `test-author`, `code-review`, and `phase-lead` instruction wording for R193-R198, as long as it gives R16 stable markers.
 
 ## Assumptions
+- R128, R129: `Mutation Reviewer` judges the tests and claims before the rerun, not after it - the session allows one rerun, and only a rerun made after rejected tests are gone gives true numbers.
+- R128: a rejected assertion takes back only its test case, and the other new tests stay - with one round, one brittle test would otherwise undo every good one.
+- R128: a mutation fix Card ends `completed` also when its tests were reverted, and `plan.md` and the phase file record the round - a `blocked` Card would send the `Phase` to `/work-planner`, which the session rules out.
+- R155: a contract breach on the rerun still stops - the result cannot be trusted, and the session changes only a plain `exit 1`.
+- R156: stays active but applies to no Card, because the session allows one round while `context-2026-12-13-2115.md` settled twice that guardrails belong only on a Card after a reverted round - giving them to the one Card would reverse that decision. A later `brain-storm` can retire it.
+- R158, R126: an existing `waiverCap` is still allowed and still checked for its shape, but has no effect - no file needs an edit, and home-repo-workflow R167 relies on the key and on the stop for an invalid value.
+- R170: only `.workflow/` changes, `Late Fix`es, and a docs-only `Tracked Doc` refresh leave the results standing; a hand-made docs commit cancels them - some tests read `SKILL.md` text, and one P46 break was exactly that.
+- R170: the re-verification after a `main` merge has no mutation run - the session cancels only suite results, and code from `main` had its own mutation step before it landed.
+- R170: a `Phase` in progress starts at `Review` in the new order, and old results do not count - one extra run once is cheaper than reading results made under other rules.
+- R170: one full suite run covers another `Product` when it ran every test file of that `Product`'s command - this keeps coupled `Product`s to one last run without landing an untested one.
+- R170: the Plan mode check and the deferral marker stay as they are - R150 still chooses the runner by them, and `/work-planner` is outside the scope of the `Relief`.
+- R201: at most 3 `Late Fix` rounds per `Phase` - calibrated against R99's 2 retries after a first try; all 6 breaks in the 25 counted `Phase`s had small repairs.
+- R201: `/pull-work` finds the cause itself, and `phase-lead` joins only through R99 and `Review` - `Triage` already sorts these failures, and a further dispatch per break costs tokens.
+- R201: a unit or CLI suite outside every `Oracle` may be corrected when the spec changed the rule it checks - it is not locked, and the expected behavior in the spec stays the same.
+- R201: the rerun covers the own tests of every `Late Fix` since the full suite - a later round can undo an earlier one.
+- R202: failing tests run one file at a time - a test that only fails under load needs an unloaded run.
+- R203: a plain `exit 1` on a `Late Fix` run does not stop the `Phase` - the tool worked earlier in the same `Phase`, and R155 continues for the same reason.
+- R204: a survivor that only lacks a test stays unproven, a dropped one is not counted, and a spec-breaking fix gets no second mutation run - the session names only the other results, and allows one round and one rerun.
+- R204: a `fix` Card for spec-breaking code still follows R99 and can stop there - landing code that is known to break the spec would be worse than a stop, and the stop comes from the Card, not from the claim.
+- R205: changed lines are measured from `main`, so an earlier unlanded `Phase` on the same branch counts too - R137 already gives mutation that range.
+- R205: moved and reformatted lines count as changed, and a mutant over several lines counts by its first line - Git reports the former, and the gate result gives only the latter.
+- R205: waived and settled survivors are left out of the score - no test can or should kill them, so a `Phase` with nothing unproven scores 100%.
+- R205: `killedLines` is optional - the session keeps the add-ons unchanged, and an add-on that reports it later gives the exact score with no change to `/pull-work`.
+- R206: the list is its own file `suite.workflow.json` at the repository root - it follows `mutation.workflow.json` and `lint.workflow.json`, and `Workflow Core` stays stack-neutral.
+- R206: an invalid list counts as a match - one full run too many is the safe error.
+- R207: "not saved" means not in a tracked file, a commit message, or the `Waiver File`; a local record outside Git history keeps the lines for a re-offer - the suite results already live there.
 - R194: `Branch Landing` still squashes everything into one commit, so `main` shows formatting and behavior together - R135 settles one commit `M` with its ref-sync, and a second landing commit would change it. The separation helps the Card diff and `Review`, which is what R194 asks for.
 - R194: formatting a file expires its `Waiver`s whose source line changed, and those mutants are judged again - R159 expires a `Waiver` on any changed line, and following a reformat would be new behavior (the same choice as R184).
-- R194: mutation fix rounds make the formatting commit too, and it stays when the rounds fail - the session wants every Card checked on its own `Files`, and mixing a reformat into a round's diff would hide the change that `Mutation Reviewer` judges.
+- R194: mutation fix rounds make the formatting commit too, and it stays when the round's tests are reverted - the session wants every Card checked on its own `Files`, and mixing a reformat into a round's diff would hide the change that `Mutation Reviewer` judges.
 - R193: the add-on side is one script with a fixed call and a JSON result, like the `Mutation Contract` - it keeps Workflow Core stack-neutral, and both Harnesses and layouts already resolve add-ons this way.
 - R193: a broken `Lint Config` or a missing lint tool stops the run instead of skipping the check - a silent skip would let an engineer pass unchecked, and the session allows "off" only when there is no `Lint Config`.
 - R193: there is no `none` value - deleting the file turns the check off, and `none` would only hide R199's one-line reminder.
@@ -2278,7 +2473,7 @@
 - R198: the `Contract & Edge Cases` lens judges them - the question is whether the behavior stays the same without the exception, and that lens already holds the spec and the `Decisions`.
 - R199: the reminder prints only in Plan mode - `/work-planner` prints its mutation warnings there, and one line per planned `Phase` is enough.
 - R200: the lint lines stand outside the `Landing Audit` - R149 fixes a clean audit at exactly 3 lines.
-- R128: a `Feature Queue` change that its script committed does not count as a stray path - R189 lets the Developer add a `Relief` during a `Phase`, and without this exception a fix round would fail and undo it. Uncommitted changes to the file still count, so the Developer's rule on stray edits stays.
+- R128: a `Feature Queue` change that its script committed does not count as a stray path - R189 lets the Developer add a `Relief` during a `Phase`, and without this exception a fix round's checks would fail and undo it. Uncommitted changes to the file still count, so the Developer's rule on stray edits stays.
 - R21: with no active `Phase`, a defect gets its own `Phase` even when the `Plan` is not `done` - R21 named only `done` Plans and active `Phase`s, and R190 needs the gap closed so a `Relief` on the paused `Feature`'s `Product` stays a single `Phase`.
 - R190: `/work-planner` plans an active `change` `Relief` in its own `Phase`, before the `Feature`'s other work - without this, the next `Phase` could hold the `Feature`'s work, and the `Relief` would count as done while the harm goes on.
 - R191: writes are refused on `main` while a `Working Branch` is open - the file would change on both sides and cause a merge conflict at landing, and R189 depends on the `Relief` reaching `main` with that landing.
@@ -2329,30 +2524,17 @@
 - R174: `card-reviewer` runs on the Mid tier with no command tool - the other read-only reviewers (`code-review`, `test-reviewer`) use that tier, and it fits the 30-to-60-second target.
 - R174: the checker reads only the active `Product`'s spec - Cards are planned from that spec, and sibling conflicts belong to `/behavior-spec` (R117).
 - R178: the result is one fixed header line with all counts written out and the fixed Cards named - the same form as the `Planning sweeps` (R172), it survives a `Phase Review` resumed in a later Conversation, and it lists fixed Cards as R176 requires.
-- R145: "mode" means a lane or a run mode of the code path, such as a first or later `Gate` pass, and the fix Card's `Restores` and `Goal` carry the names - R145 leaves the place open, and the fix Card is what the engineer and the next `Review` read.
+- R145: "mode" means a lane or a run mode of the code path, such as a `Late Fix` round, and the fix Card's `Restores` and `Goal` carry the names - R145 leaves the place open, and the fix Card is what the engineer and the next `Review` read.
 - R147: "tool name" means a tool name that a fixture writes as data for the code under test, not the command a test spawns as the product under test - the P36 S10 fault was a real mutation tool name in fixture data, and the product's own commands must still be run by name.
 - R147: a shared helper is one that other tests or the product code also call - the P37 fault came from a helper the case did not own.
-- R155, R161: any contract breach stops the `Gate` even inside a fix round; only a non-breach `exit 1` retries - R161 says a breach "stops the `Gate`", and retrying an add-on fault cannot succeed and would burn rounds before a `/work-planner` hand-off that cannot repair the add-on.
-- R155: the round opened after a reverted `exit 1` keeps the failed round's targets - the rerun produced no new survivor list, so the last known targets are the only valid ones.
-- R158: within-cap confirmed equivalents also persist when the `Gate` run ends in exhaustion (in the `docs(<slug>)` block commit); over the cap at exhaustion nothing persists and no question is asked - "persisted automatically" is not tied to a passing round, the reviewer's confirmation stands alone, and an over-cap batch needs the Developer, whose question belongs only to a passing round (R129).
 - R158: survivors removed by a persisted `Waiver` get no `Equivalent:` line; only this run's new confirmations do - "only counts reach any agent", and the Developer already decided the persisted ones.
-- R127, R160: the `Mutation:` summary keeps the add-on's raw counts and score; waived survivors show only on the `Mutation waivers:` line - the summary reports the tool's run, and recomputing it would hide what the tool saw.
-- R160: `waiverCap` has no upper bound, and `0` means every newly confirmed equivalent goes to the Developer - only the Developer can edit it, so a bound would only block a deliberate choice; `0` follows the plain "count greater than cap" rule with no special case.
-- R160: the `Mutation waivers:` line prints only when the `Waiver File` holds at least 1 `Waiver` - "the `Gate` prints the total persisted count", while a zero line on every clean pass would break the clean-pass threshold.
 - R159: occurrences are counted among identical lines in the same file, top to bottom; a `Waiver` covers the survivors with its key present in the confirming run, not every identical line in the file - "identical occurrences present at approval" names survivors, and a copy whose mutant was killed was never judged.
 - R159: pruning runs only when the `Waiver File` is written, so a `Waiver` whose `source` reappears before the next write matches again - an identical key is the same mutant identity, and pruning on every gate run would dirty the tree on clean passes that commit nothing.
-- R157: the `Waiver File` is one object `{"waivers": [...]}` with `file`, `mutator`, `source`, `diff`, `occurrences`, `reason`, and `approvedBy`, written sorted with 2-space indent - the session's key plus what the Brief needs (`reason`, `(Developer-approved)`); sorted output keeps commit diffs small and stable.
+- R157: the `Waiver File` is one object `{"waivers": [...]}` with `file`, `mutator`, `source`, `diff`, `occurrences`, `reason`, and `approvedBy`, written sorted with 2-space indent - the session's key plus what the Brief needs (`reason`); sorted output keeps commit diffs small and stable.
 - R157: a malformed `Waiver File` is checked before the gate script runs and ends with a repair line pointing at a hand fix or `git` restore, not `/<A>` - agents may not edit the file, and the add-on skill does not own it; checking first saves a full mutation run.
 - R157: agent edits are blocked by the existing locked-tests guard hook for file-edit tool calls, plus Card checks for any diff - the hook already runs on every edit tool call in both `Harness`es; shell writes are caught by R98 and R128's diff checks.
 - R153: the no-coverage summary is per file with line ranges, not per function - the `Mutation Contract` carries no function name, and line ranges stay tool-neutral.
 - R153: a summarized no-coverage mutant cannot be claimed equivalent until it appears under `Targets` - claims name `id`s; covering the line converts it to killed or to an exact survivor.
-- R170: a failed deferred suite run goes to `Triage` before the completion commit, and the run happens even when a sibling `Product` holds the branch - the session sends the failure to `Triage`, which needs a `Phase` that is not `completed`; one run per `Phase` means no deferred work is carried to a later `Phase` or `Product`.
-- R170: a sibling suite is found from the `Plan`s' `Oracle` lines, and a path no `Plan` names is never deferred - Workflow Core knows a `Product`'s suites only from that line, and running too much is the safe error.
-- R170: passes stay full until one full suite step has run to its end, also when that is unknown - an interrupted pass 1 proved nothing about the sibling suites.
-- R170: after a failed deferred suite run the next pass is still reduced - the session limits full passes to pass 1 and `main` merges; the fix Card runs the failing sibling tests itself (R150), and the deferred suite run repeats on the final code.
-- R170: the rerun after a non-doc `Tracked Doc` refresh is a full pass - it changes code after the deferred suites ran, and landing needs every suite to pass on that code.
-- R170: the `small` lane defers suites the same way - the same wait exists there, and the same run before completion protects landing.
-- R170: a second failed deferred suite run in one `/pull-work` run stops - every loop needs a bound, and two failures on the same sibling suites need the Developer to look.
 - R170: the check reports one reason, the first rule the line breaks in the listed order - one reason and one fix per check gives the 2-rewrite limit a fixed meaning.
 - R170: a test path or glob is a path-shaped word, or a word after the program words that names an existing file or folder - acceptance test files do not exist yet when Plan mode checks the line, so their path shape marks them, and R148 already reads path shape this way. An existing folder never turns a program word such as `npm test` or a `cd tools` step into a runner step.
 - R170: for a runner other than `node`, a path-shaped word after a flag is read as a test path - Workflow Core knows which options take a value only for `node`; a misread value drops out of a scoped command and fails visibly in `Done when`, not silently.
@@ -2361,22 +2543,19 @@
 - R170: at most 2 rewrites per line, then the deferral marker; a `Harness` `run` command still failing stops Plan mode - every loop needs a bound; the marker is the chosen fallback for a suite line, and nothing replaces a missing runner for `Done when` (R150).
 - R170: the check runs in every `/work-planner` mode that writes or changes the suite line or the `run` command - Revise and Triage can change the `Gate` block too, and an unchecked line would bring back the guessing.
 - R170: a marked line is not reported even when it is splittable, and the marker reason is the check's reason - the marker records a decision the Developer saw at `Phase Review`; one source for the text keeps `Phase Review` and the `Gate` in step.
-- R170: `Sibling deferral off:` prints only in a repository with sibling suites - without them every pass is already full, so the line would add nothing.
-- R170: every other step keeps its text and place in each command made from the line - a `Done when` already keeps non-runner steps, and a build step before the tests must still run in a deferred suite run.
-- R170: a mutation round's unit-suite commit after the suite step needs no extra suite run - it changes only unit suites, which its own `Done when` already ran.
+- R170: every other step keeps its text and place in each command made from the line - a `Done when` already keeps non-runner steps, and a build step before the tests must still run when the line is split.
 - R171: missing results stop the `Gate` instead of going to `Triage` or rerunning tests - no code is at fault, and a silent rerun is the double run this rule removes.
 - R171: a sibling `Product`'s test cannot satisfy an owned scenario ID - `Traceability` used to read only the active `Product`'s suite, so reading shared results must not lower that check.
 - R169: a `build` Card whose scenarios all pass before any work is `blocked` - a test that passes without the change proves nothing; a passing guard scenario beside a failing one is fine.
 - R169: mutation fix Cards run no test before Dispatch - the gate run that listed the survivors already needed the same unit suites to pass.
 - R172: the sweep result is one fixed header field in the phase file, and `none` or `not applicable` is written out - "the plan shows the result of all three sweeps"; a written value shows that the sweep ran.
-- R172: the locked-test sweep also reads sibling `Oracle`s but only reports those hits - a sibling's tests belong to its own `Plan`, yet seeing the conflict at `Phase Review` is cheaper than a failed `Gate` pass 1.
+- R172: the locked-test sweep also reads sibling `Oracle`s but only reports those hits - a sibling's tests belong to its own `Plan`, yet seeing the conflict at `Phase Review` is cheaper than a break in the full suite.
 - R173: regression Cards are locked one at a time - the `Oracle`-only window allows one Card's paths (R147), and their tests are short once scoped.
-- R150: a `Review` fix Card with no test of its own uses `git diff --check` - engineers need a `Done when` command, and a wider suite would bring back the cost R150 removes; the next `Gate` pass and the re-review judge the fix.
+- R150: a `Review` fix Card with no test of its own uses `git diff --check` - engineers need a `Done when` command, and a wider suite would bring back the cost R150 removes; the re-review and the full suite judge the fix.
 - R150: new Cards drop `{regression-exclude}`, and older Cards still materialize - a Card that selects only its own tests has nothing to exclude, and completed or in-flight phase files are never edited by hand.
-- R150: the Fixture Repair Check runs only the Card's own tests instead of the `Gate` suite - "every Card's `Done when`" includes `test-fix` Cards; a shared helper that breaks another test surfaces at the next `Gate` pass, as the session accepts for every Card.
+- R150: the Fixture Repair Check runs only the Card's own tests instead of the `Gate` suite - "every Card's `Done when`" includes `test-fix` Cards; a shared helper that breaks another test surfaces in the full suite, as the session accepts for every Card.
 - R147: a wrong tag counts as a tag-format miss beside a missing one, and any other miss in the same check rejects - both are title typos that a new title fixes; a touched locked line is never a typo.
 - Quality Thresholds: a typical `Phase` is a `standard`-lane one of up to 9 Slices - the size the context-zone threshold already uses; the baselines are P34's and P35's active minutes in `docs/research/pull-work-session-review-p34-p35.md`.
-- R151: the Brief names every `fix` Card commit since the previous `Gate` pass, not only the last - a review round can hold several fix Cards, and any of them can cause the failure.
 - R152: the TAP flag is added only to `node --test` commands, replacing any other reporter - `--test-reporter=tap` is a `node:test` flag that would break other runners, and two stdout reporters would interleave.
 - R152: an engineer that could not read the exit code reports `Exit code: not read` - gives a stable marker, and `/pull-work`'s own rerun already decides the Card.
 - R154: the rule covers background work only; a foreground dispatch has nothing to peek at - Copilot CLI and Claude Code differ in which dispatches return early.
@@ -2417,7 +2596,7 @@
 - R133: `Working Branch`es created from `main` use the naming pattern `workflow/<slug>-p<NN>` (lowercase `<slug>` and two-digit Phase number) - gives a distinct `workflow/` namespace for branch detection, names the initiating `Product` and starting Phase, and keeps stale branches from silently colliding with a new Phase.
 - R133: when resuming from `main` with `<slug>`, branch detection matches local `workflow/<slug>` / `workflow/<slug>-*` branches and any local `workflow/*` branch whose `main..branch` diff touches `.workflow/plans/<slug>/plan.md`; without `<slug>`, it considers all local `workflow/*` branches - finds both single-`Product` and coupled multi-`Product` branches without guessing when 2+ match.
 - R133: metadata-only `main` operations (`Reconcile` with no new work, `Carry-forward` clearing/closing on `main` adding no Phase, `Plan` baseline halt before `PNN` starts) and read-only stops stay on `main` without cutting a branch, while an in-flight legacy `Plan` with executable `Next` on `main` is stopped rather than executed on `main` - keeps `main` free of active `Phase` work without creating empty branches.
-- R99: at most 2 fresh `senior-engineer` retries per Card per run - calibrated against R128's Developer-chosen retry cap of 2 and R96's one setup retry; a third failure is a `Stall`.
+- R99: at most 2 fresh `senior-engineer` retries per Card per run - calibrated against the Developer-chosen retry cap of 2 for the earlier mutation rounds and R96's one setup retry; a third failure is a `Stall`.
 - R99: an outside cause (tool, network, credential, permission) gets no `phase-lead` dispatch or retry - a fresh engineer cannot fix it (same reason as R96).
 - R99: `Phase Lead`'s `retry` may add non-`Oracle` paths to `Files` and spec-implied facts to `Decisions`, written to the Card - "contract-preserving snag" covers a missing file or unpinned fact; the change stays visible in the phase file.
 - R99, R145, R146: every autonomous stop (trigger or `Stall`) ends as a `blocked` Card with `Next: blocked SNN` - reuses the existing blocked path, so `/work-planner` Revise (and its `ADR candidate` Checkpoint, R23) picks it up with no new `Next` value.
@@ -2435,19 +2614,14 @@
 - R148: unit-test files in `Files` are not product code for `fixture-leak` - the session says "in product code".
 - R149: a clean `small`-lane `Oracle` line reads `unchanged, no lock (small lane)` instead of naming a ref - the lane has no `Tests locked` ref (R95, R135; R147 diffs against HEAD), so `since none` reads as a missing value, and `since main` or a test-commit hash would claim a lock the lane never takes.
 - R149: the `Landing Audit` covers every `Phase` on the branch, shows `not recorded` for legacy `Phase`s, and is not printed by `/retire-product` - landing can follow a `hold` in a later Conversation, and retirement has no code `Phase`.- R134: on a `Working Branch` carrying expected Preflight uncommitted files (Phase Review tests awaiting approval, interrupted `setup` Card or `running` slice `Files`), `main` sync is skipped on that entry - honors "clean `Working Branch`" in R134 and avoids disturbing uncommitted work; `main` still syncs once clean before `Branch Landing`.
-- R135: a modified `Product` at `Next: carry-forward` (final Phase passed `Gate` and `Review`, closing hold in `## Carry-forward`) counts as green/landable alongside `Next: done` and `Next: plan PNN+1` (preserving `Next: carry-forward` and `## Carry-forward` on `main`), whereas `Next: carry-forward PNN` and any unreconciled spec change count as mid-`Phase` - matches R135's rule holding landing only when a modified `Product` is mid-`Phase` and avoids trapping completed Plans on an open branch; the Developer can still choose `hold` to resolve holds on the branch.
+- R135: a modified `Product` at `Next: carry-forward` (final Phase passed `Review` and `Gate`, closing hold in `## Carry-forward`) counts as green/landable alongside `Next: done` and `Next: plan PNN+1` (preserving `Next: carry-forward` and `## Carry-forward` on `main`), whereas `Next: carry-forward PNN` and any unreconciled spec change count as mid-`Phase` - matches R135's rule holding landing only when a modified `Product` is mid-`Phase` and avoids trapping completed Plans on an open branch; the Developer can still choose `hold` to resolve holds on the branch.
 - R135, R93: on a clean `Working Branch` with unlanded commits (`main..HEAD` non-empty) where all modified `Product`s are green, `/pull-work` runs `Branch Landing` instead of redirecting `Next: plan PNN+1` / `carry-forward` or stopping on `Next: done` - required for post-`hold` re-entry ("a later `/pull-work` re-offers `Branch Landing`").
 - R135: post-approval `main` re-sync and re-verification is capped at 1 pass per `Branch Landing` approval, and a non-interactive run defaults to `hold` - keeps the landing loop bounded (R118) and upholds the trust boundary prohibiting landing or branch deletion without explicit Developer approval.
 - R135: squash-merge commits use `feat(<slug>): land PNN` (or `feat: land <slug1> PNN, <slug2> PMM` for coupled `Product`s) and ref-sync commits use `docs(<slug>): sync plan refs after landing` (or `docs: sync plan refs after landing`), deleting the `Working Branch` only after `M` succeeds on `main` - conforms to `conventional-commit` Message Rules, gives stable markers for R16, and prevents branch loss on a hook rejection.
 - R137: `Gate` mutation `--since` passes the synced `main` commit (`merge-base(main, HEAD)`, which equals `main` after sync) while `PLAN-FORMAT.md` marks `Phase base` optional/legacy - verified against `language-addons/*/scripts/mutation-gate.mjs` (`git diff --name-only --relative --diff-filter=AMR <since> --`), so untouched merged or concurrent `main` files are excluded and legacy `plan.md` files need zero manual edits.
 - R137, R146: every `Review` diff excludes `.workflow/` and the plan's `Oracle` - locked tests were approved at `Phase Review`, and any finding on them would be a `weakened-assertion` or `spec-gap` stop anyway; lenses may still read those files for context.
 - R137, R146: the post-fix re-review is limited to the files the round's own commits changed, and the post-merge re-verify to the files the merge commit changed - `<pre-fix>..HEAD` alone would pull in a `main` merge made during the round, which the session excludes.
-- R128, R129: retry cap 2 (at most 3 fix rounds) and a default waiver cap of 3 newly confirmed equivalents per Gate run - Developer's answer to Q1 (start with these, adjust from use); R160 later made the waiver cap Developer-overridable.
-- R129: over the waiver cap, one Developer question approves or declines; decline and non-interactive runs end as R128 exhaustion - Developer's answer to Q2.
-- R128: a fix round passes only when every remaining survivor is claimed or confirmed equivalent; one `mutation-reviewer` dispatch per passing round, none on failed rounds - keeps a clean `exit 0` and failed rounds free of reviewer tokens.
-- R128: diffs accumulate uncommitted across rounds and commit once after approval; exhaustion and `exit 1` revert them all - "unapproved diffs never commit" and the clean-tree handoff.
-- R128: exhaustion ends as a `blocked` fix Card handed to `/work-planner` (Revise) - reuses R99's blocked path, so a rerun of `/pull-work` never loops on the same survivors.
-- R128: mutation fix Cards are `senior`, one Card per round, dispatched once, outside R99's ladder - killing a mutant without brittle assertions and claiming equivalence need judgment; one dispatch per Card, outside R99's retry cap.
+- R128: mutation fix Cards are `senior`, one Card, dispatched once, outside R99's ladder - killing a mutant without brittle assertions and claiming equivalence need judgment; one dispatch per Card, outside R99's retry cap.
 - R128: fix Card `Files` are limited to the gate result's `unitSuites` - Workflow Core is tool-blind and learns the unit-suite paths only from the add-on.
 - R128: approved fixes commit as `test(<slug>): kill PNN mutation survivors` - a stable marker for R16 under conventional-commit's `test` type.
 - R126: `Mutation Config` file is `mutation.workflow.json` at the repo root - the Glossary places it at the root; the `.workflow.json` suffix marks it as workflow-owned and avoids colliding with tool configs such as `stryker.config.json`.
