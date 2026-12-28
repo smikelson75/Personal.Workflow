@@ -449,7 +449,8 @@ export function applyRetirement({ slug, targets = [], overrides = [], subject = 
   const refusal = approvalRefusal(plan);
   if (refusal) throw new BranchStop([refusal]);
   const commitSubject =
-    subject ?? (targets.length === 0 ? `refactor: retire ${slug}` : `refactor: fold ${slug} into ${targets.join(', ')}`);
+    subject ??
+    (targets.length === 0 ? `refactor: retire ${slug}` : `refactor: fold ${slug} into ${targets.join(', ')}`);
 
   const locks = readOtherLocks(slug);
 
@@ -464,9 +465,7 @@ export function applyRetirement({ slug, targets = [], overrides = [], subject = 
 
     // 1. Move R# sections and cited bullets into target specs
     for (const target of targets) {
-      const movedIds = plan.requirements
-        .filter((r) => r.action === 'move' && r.target === target)
-        .map((r) => r.id);
+      const movedIds = plan.requirements.filter((r) => r.action === 'move' && r.target === target).map((r) => r.id);
       if (movedIds.length === 0) continue;
       const targetSpecPath = `.workflow/specs/${target}-spec.md`;
       const targetSpecText = readFileSync(targetSpecPath, 'utf8');
@@ -603,9 +602,7 @@ export function resumeRetirement(slug) {
   const branch = checkHead('retire-product', slug);
   const retireBranch = `workflow/retire-${slug}`;
   if (branch !== 'main' && branch !== retireBranch) {
-    throw new BranchStop([
-      `not-on-main: On branch '${branch}'; resume requires 'main' or '${retireBranch}'.`,
-    ]);
+    throw new BranchStop([`not-on-main: On branch '${branch}'; resume requires 'main' or '${retireBranch}'.`]);
   }
 
   const hasBranch = git(['show-ref', '--verify', '--quiet', `refs/heads/${retireBranch}`]).status === 0;
@@ -630,8 +627,8 @@ export function resumeRetirement(slug) {
     switched = true;
   }
 
-  const logRes = git(['log', '--reverse', '--format=%s', 'main..HEAD']);
-  const subject = logRes.status === 0 ? logRes.stdout.split(/\r?\n/).find((l) => l.trim() !== '') ?? '' : '';
+  const logRes = git(['log', '--no-show-signature', '--reverse', '--format=%s', 'main..HEAD']);
+  const subject = logRes.status === 0 ? (logRes.stdout.split(/\r?\n/).find((l) => l.trim() !== '') ?? '') : '';
   const targets = parseTargetsFromSubject(slug, subject);
 
   return {

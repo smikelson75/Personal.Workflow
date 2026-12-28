@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 
 export function readCommits() {
-  const out = execFileSync('git', ['log', '--reverse', '--format=%H%x1f%s', 'HEAD'], {
+  const out = execFileSync('git', ['log', '--no-show-signature', '--reverse', '--format=%H%x1f%s', 'HEAD'], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
     maxBuffer: 64 * 1024 * 1024,

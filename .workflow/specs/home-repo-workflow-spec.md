@@ -482,7 +482,13 @@
   - When it creates `.prettierrc.json`, it writes the Prettier options that the Developer named in the command, else `{}`.
   - The `eslint.config.mjs` that it writes passes the lint script's own `check`, format included.
   - It changes, formats, and lints no other file. Old code is cleaned up as Cards touch it (workflow-core R194, R195).
-  - Before it commits, a `check` with 0 paths ends with exit `0`. Its changes then go into one Conventional Commit, with `package-lock.json` when git does not ignore it, so `git status --porcelain` matches its start.
+  - Before it commits, a `check` with 0 paths ends with exit `0`. Its changes then go into one Conventional Commit, with `package-lock.json` when git does not ignore it, so `git status --porcelain` matches its start, except for a replaced `lint.workflow.json` and a file whose deletion was not committed.
+  - **Uncommitted work**: setup and repair never change or commit a file at the root that exists with uncommitted changes, staged or not, or that is untracked. When the run must change such a file, it stops, see Failure. This holds also when the Developer's Git settings hide untracked files.
+    - Such a file that needs no change does not stop the run. It stays byte-identical, is not in the commit, and `git status --porcelain` still lists it.
+    - `lint.workflow.json` is the one exception: it is replaced and committed in any state, because the brief shows its older content.
+    - A file that git ignores is not untracked here: it is changed as the rules say and left out of the commit.
+    - A missing file is created or restored as the rules say, also when its deletion is not committed.
+    - The question about `eslint.config.mjs` comes first: `keep it` continues, and `replace it with the baseline` stops when that file has uncommitted changes or is untracked.
   - `/eslint-node-esm` and `/stryker-node-esm` can run in either order. Each keeps the other's `devDependencies`, `.gitignore` lines, and settings files.
 - Rules for repair (`/eslint-node-esm` when `lint.workflow.json` names `eslint-node-esm`, for example after `Lint stopped: <cause>`, workflow-core R193):
   - It fixes the cause under setup's commit rule: it installs missing packages, restores a missing settings file with its last committed content (from the baseline when it was never committed), and rewrites a `lint.workflow.json` with a wrong key or argument to `{"addon": "eslint-node-esm"}`.
@@ -518,6 +524,7 @@
     - `Stack:` in `AGENTS.md` does not list `node-esm` -> `Stack: does not list node-esm - add it to AGENTS.md, then rerun /eslint-node-esm`
     - another settings file from the table -> `<file> is another ESLint or Prettier settings file - move its settings to eslint.config.mjs or .prettierrc.json, or delete it, then rerun /eslint-node-esm`
     - the package install fails -> npm's first error line
+    - a file that the run must change has uncommitted changes or is untracked -> `<file> has uncommitted changes - commit or undo them, then rerun /eslint-node-esm`. With more than one, it names the first in this order: `package.json`, `package-lock.json`, `npm-shrinkwrap.json`, `.gitignore`, `.gitattributes`, `.prettierignore`, `.prettierrc.json`, `eslint.config.mjs`
     - the Developer answers `stop`, or there is no Developer to answer -> the file that needs a decision
     - the closing `check` with 0 paths does not end with exit `0` -> its `cause`
   - The lint script exits `1` with the first of these as `cause`, and with `files`, `errors`, `unformatted`, and `exceptions` empty:
@@ -542,6 +549,10 @@
   - Given `fix -- ../other/a.mjs`, when it runs, then it exits `1` with `cause` `path is outside the repository: ../other/a.mjs`, and that file is unchanged. (failure)
   - Given an `eslint.config.mjs` with an extra rule, when setup runs and the Developer answers `keep it`, then the file is byte-identical and `lint.workflow.json` is written; when the answer is `stop`, then no file changed and nothing is committed. (failure)
   - Given `.eslintrc.json` at the root, when setup runs, then it stops naming that file, and `git status --porcelain` is unchanged. (failure)
+  - Given a committed `.prettierignore` that lacks `coverage/` and has the uncommitted new line `docs/`, when setup runs, then it stops with `.prettierignore has uncommitted changes - commit or undo them, then rerun /eslint-node-esm`, the file still holds `docs/` and no `coverage/`, `lint.workflow.json` does not exist, and `HEAD` is unchanged. (failure)
+  - Given an untracked `.prettierignore` that holds only `docs/`, when setup runs, then it stops with the same line, and the file is byte-identical and still untracked; with the Git setting `status.showUntrackedFiles` `no`, the result is the same. (failure)
+  - Given an untracked `.prettierignore` that holds every baseline line and an uncommitted edit in `.editorconfig`, when setup runs, then it finishes with 1 new commit that holds neither file, and both are byte-identical.
+  - Given an `eslint.config.mjs` with an uncommitted extra rule, when setup runs and the Developer answers `replace it with the baseline`, then it stops naming that file, and the extra rule is still there. (failure)
   - Given `{"addon": "eslint-node-esm", "warn": true}` and `Lint stopped: Lint Config is invalid - ...`, when `/eslint-node-esm` runs, then `lint.workflow.json` is `{"addon": "eslint-node-esm"}`, every settings file is byte-identical, and there is 1 new commit.
 
 ## Quality Thresholds
@@ -711,6 +722,9 @@
 - R192: setup overwrites an older `lint.workflow.json` without a question. Reason: the format has no Developer-owned keys, unlike `waiverCap` (R167).
 - R192: setup adds no `lint` or `format` script to `package.json`. Reason: such scripts check the whole repository, which the session rejects, and the incubation's baseline lists none.
 - R192: setup stops when `Stack:` does not list `node-esm`. Reason: workflow-core R193 would reject the finished setup for that cause.
+- R192: setup and repair stop when a file that they must change has uncommitted changes. Reason: a commit would take in the Developer's unfinished work, and no commit would break the one-commit rule; the setup script already prints this line.
+- R192: an untracked file counts as uncommitted, with the same stop line. Reason: git holds no copy of it, so a change could not be undone, and a commit would add a file that the Developer has not chosen to track.
+- R192: only a file that must change stops the run, not every dirty tree. Reason: unrelated work is never touched, so a clean-tree rule would stop runs for no gain.
 - R131/R192: `Personal.Workflow`'s style is in `.prettierrc.json`, and adoption reformats no existing `.mjs` file. Reason: the session puts a one-time reformat out of scope.
 - R132: the excluded settings names include `.eslintrc*`, `prettier.config.*`, and `.editorconfig`. Reason: they are the other names of the same settings, and an `.editorconfig` in the Home Repo would steer the Developer's own files.
 - R45: `/addon-author` keeps scaffolding code-style add-ons with a Gate suite line and no lint script. Reason: the session limits focused lint to `node-esm` and does not amend R45.

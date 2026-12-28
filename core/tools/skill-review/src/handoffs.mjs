@@ -111,7 +111,15 @@ function shellCommands(rec) {
 
 // Committer times (ms) of commits touching the artifact; empty when git fails.
 function commitTimesOf(projectRoot, artifact) {
-  const listing = gitOut(projectRoot, ['log', '--all', '--format=%cI', '--', artifact]);
+  const listing = gitOut(projectRoot, [
+    'log',
+    '--no-show-signature',
+    '--no-follow',
+    '--all',
+    '--format=%cI',
+    '--',
+    artifact,
+  ]);
   if (listing === null) return [];
   return listing
     .split('\n')
@@ -187,7 +195,10 @@ function artifactSize(projectRoot, art) {
 
 // Commits touching the artifact whose committer date is after writtenAt; 0 when git fails.
 function revisionsAfter(projectRoot, artifact, writtenAt) {
-  const res = spawnSync('git', ['log', '--format=%cI', '--', artifact], { cwd: projectRoot, encoding: 'utf8' });
+  const res = spawnSync('git', ['log', '--no-show-signature', '--no-follow', '--format=%cI', '--', artifact], {
+    cwd: projectRoot,
+    encoding: 'utf8',
+  });
   if (res.status !== 0) return 0;
   const written = Date.parse(writtenAt);
   return res.stdout
@@ -387,7 +398,9 @@ function rereadOf({ projectRoot, uses, ownUses, skill, art }) {
   let r = 0;
   if (writeMs !== undefined && !Number.isNaN(last)) {
     const rel = art.artifact.replace(/\/$/, '');
-    const listing = gitOut(projectRoot, ['log', '--reverse', '--format=%H %cI', '--', rel]) ?? '';
+    const listing =
+      gitOut(projectRoot, ['log', '--no-show-signature', '--no-follow', '--reverse', '--format=%H %cI', '--', rel]) ??
+      '';
     const times = listing
       .split('\n')
       .map((l) => Date.parse(l.trim().split(' ')[1] ?? ''))
@@ -439,7 +452,18 @@ function artifactRead({ projectRoot, uses, ownUses, index, start, skill, art }) 
   const writtenBy = picked.key === null ? null : index.convOf.get(picked.key);
 
   const rel = art.artifact.replace(/\/$/, '');
-  const commit = (gitOut(projectRoot, ['log', '-1', '--format=%H', `--before=${start}`, '--', rel]) ?? '').trim();
+  const commit = (
+    gitOut(projectRoot, [
+      'log',
+      '--no-show-signature',
+      '--no-follow',
+      '-1',
+      '--format=%H',
+      `--before=${start}`,
+      '--',
+      rel,
+    ]) ?? ''
+  ).trim();
   if (!commit) return null;
 
   const name = `${art.writingSkill}--${rel.replace(/\//g, '__')}`;

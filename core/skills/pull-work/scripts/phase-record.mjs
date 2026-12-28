@@ -46,7 +46,17 @@ export function writeRecord(slug, phase, record) {
 function commitsSince(head) {
   if (git('merge-base', '--is-ancestor', head, 'HEAD') === null) return null;
   const format = '--format=%x1e%H%x1f%P%x1f%s%x1f%(trailers:key=Late-Fix,valueonly,separator=%x2C)';
-  const log = git('log', '--first-parent', '--reverse', '--no-renames', '--name-only', format, `${head}..HEAD`, '--');
+  const log = git(
+    'log',
+    '--no-show-signature',
+    '--first-parent',
+    '--reverse',
+    '--no-renames',
+    '--name-only',
+    format,
+    `${head}..HEAD`,
+    '--',
+  );
   if (log === null) return null;
   return log
     .split('\x1e')

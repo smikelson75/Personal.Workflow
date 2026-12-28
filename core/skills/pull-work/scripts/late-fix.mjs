@@ -59,7 +59,17 @@ function completedFixes(planText, phaseText, phase) {
 // The first-parent commits after `since`, oldest first, or null when git cannot list them.
 function commitsAfter(since) {
   const format = '--format=%x1e%H%x1f%P%x1f%s%x1f%(trailers:key=Late-Fix,valueonly,separator=%x2C)';
-  const log = git('log', '--first-parent', '--reverse', '--no-renames', '--name-only', format, `${since}..HEAD`, '--');
+  const log = git(
+    'log',
+    '--no-show-signature',
+    '--first-parent',
+    '--reverse',
+    '--no-renames',
+    '--name-only',
+    format,
+    `${since}..HEAD`,
+    '--',
+  );
   if (log === null) return null;
   return log
     .split('\x1e')

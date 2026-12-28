@@ -37,7 +37,7 @@ For end-to-end setup and a complete worked example in each language, see the wal
 
 | Skill | Purpose | Key Outputs in Target Repo |
 | --- | --- | --- |
-| [eslint-node-esm](./node-esm/eslint-node-esm/SKILL.md) | Checks, fixes, and formats only the given files with ESLint and Prettier, and lists their lint exceptions. It has no guided setup yet: `SKILL.md` lists the packages and settings files to add by hand. | none |
+| [eslint-node-esm](./node-esm/eslint-node-esm/SKILL.md) | Checks, fixes, and formats only the given files with ESLint and Prettier, and lists their lint exceptions. It also sets up the lint packages and settings files in one commit, and repairs a stopped lint setup. | `eslint.config.mjs`, `.prettierrc.json`, `.prettierignore`, `.editorconfig`, `.gitattributes`, `lint.workflow.json`, `package.json` `devDependencies` |
 | [stryker-node-esm](./node-esm/stryker-node-esm/SKILL.md) | Configures and runs StrykerJS with the TAP runner against `node:test` unit tests only. | `stryker.config.json`, `mutation.workflow.json`, Phase Gate mutation step |
 | test harness | not applicable: node:test needs no setup | none |
 

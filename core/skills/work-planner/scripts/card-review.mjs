@@ -117,7 +117,7 @@ function due(slug, phase, setup) {
   if (cards.code !== undefined) return cards;
   const { presented, phaseText } = cards;
   const specFile = `.workflow/specs/${slug}-spec.md`;
-  const spec = git('log', '-1', '--format=%H', '--', specFile) ?? '';
+  const spec = git('log', '--no-show-signature', '--no-follow', '-1', '--format=%H', '--', specFile) ?? '';
   const statePath = git('rev-parse', '--git-path', `workflow-core/card-check/${slug}-${phase}.json`);
   let text = '';
   if (statePath !== null) {
@@ -149,7 +149,9 @@ function saveState({ slug, phase }, { phaseText, ids, findings }) {
   } catch {
     // missing state reads as empty
   }
-  const spec = git('log', '-1', '--format=%H', '--', `.workflow/specs/${slug}-spec.md`) ?? '';
+  const spec =
+    git('log', '--no-show-signature', '--no-follow', '-1', '--format=%H', '--', `.workflow/specs/${slug}-spec.md`) ??
+    '';
   const cards = {};
   for (const id of ids) cards[id] = currentCard(phaseText, id, spec);
   const merged = mergeState(readState(text), { ids, cards, findings });
@@ -187,7 +189,9 @@ function ready(slug, phase, setup) {
   if (found.code !== undefined) return found;
   const { presented, phaseText } = found;
   if (presented.length === 0) return stop(`no planned Card in ${slug} ${phase}`);
-  const spec = git('log', '-1', '--format=%H', '--', `.workflow/specs/${slug}-spec.md`) ?? '';
+  const spec =
+    git('log', '--no-show-signature', '--no-follow', '-1', '--format=%H', '--', `.workflow/specs/${slug}-spec.md`) ??
+    '';
   const state = loadState(slug, phase);
   const unchecked = presented.filter((id) => isDue(state.cards[id], currentCard(phaseText, id, spec)));
   const lineAt = (path, n) => {

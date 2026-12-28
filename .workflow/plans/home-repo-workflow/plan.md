@@ -2,16 +2,16 @@
 
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
-- Next: plan P20
-- Tests locked: `03ca9b8`
+- Next: plan P21
+- Tests locked: `0c38e1f`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `007c02b`
-- Reconciled: `1df9eda2c4851fec9cf7933db850e294db2e1208`
+- Reconciled: `8f963ce62db4a1f44be33578f34c86a58265918a`
 
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies, ADR 0001); the product is Workflow Core under `core/`, `language-addons/`, `README.md`, and small Node scripts.
 - harness: `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs"` - drives scripts through `core/tools/workflow-core/support/harness.mjs` (`tempRepo().run`) and reads files through its `read`/`lines`; runs
-- suite baseline: 3470 of 3470 pass on the seven-glob Gate suite (before P19, 2026-12-23)
+- suite baseline: 3890 of 3890 pass on the seven-glob Gate suite (P20 Gate, 2026-12-27)
 - mutation: stryker-node-esm (node-esm)
 - `README.md` and `language-addons/README.md` are Tracked Docs of `home-repo-workflow` (refreshed before Branch Landing); no locked test of this plan reads their prose
 - in place: locked-tests guard `.github/hooks/scripts/guard-locked-tests.mjs` finds the repository from the edited file (on-disk spelling) and denies with top-level and `hookSpecificOutput` fields; registered for Copilot CLI (`.github/hooks/locked-tests.json`) and Claude Code (`.claude/settings.json`, command `node .github/hooks/scripts/guard-locked-tests.mjs`, no matcher); `README.md` copy steps install both and note the trusted-folder rule; live-probed in both Harnesses (copy layout); Update Script `scripts/update-home.mjs` (install map, `manifest.json` under `git rev-parse --git-path personal-workflow`, `.git/info/exclude` managed block, no network); Launch Script `home/launch.mjs` + `home/launch.cmd` (session plugin `workflow-stack` with add-on skills and the guard hook, passed via `--add-dir`/`--plugin-dir`); Home layout parity (P04): the Launch Script sets `WORKFLOW_HOME`; seven skills and `planner` carry a `Core paths:` line mapping `.github/...` to the Home install (ADR 0002); all seven agents (`coder`, `planner`, `repo-scout`, `test-author`, `test-reviewer`, `code-review`, and skill-review's `skill-reviewer`) list Copilot and Claude Code tool names and install to `.claude/agents/`; README copy block also fills `.claude\skills` and `.claude\agents` (Claude Code sees only `.claude/`); live-probed in Home layout: Claude Code dispatches `repo-scout` and `code-review` by name
@@ -21,6 +21,7 @@
 - `stryker-node-esm` add-on (P14): the gate result carries each survivor's `diff` and `unitSuites` names only the unit suites that import a mutated file; StrykerJS runs at most 8 workers (`concurrency`, log line 1 records it); `scripts/mutation-config.mjs` writes `mutation.workflow.json` setting only `addon` and `args`; `SKILL.md` ships a `## Fix-round guardrails` section; pure modules `mutation-gate-core.mjs` and `mutation-config-core.mjs` have unit suites under `tests/unit/`
 - Update Script install set: skips folders `tests`, `node_modules`, `.git`, `reports`, `.stryker-tmp` and the dev-setup files `package.json`, `package-lock.json`, `mutation.workflow.json`, `stryker-config.json`, `stryker.config.*` at any depth; any installed `.mjs` importing a non-`node:`, non-relative specifier fails with `third-party-import` before any write
 - copy-layout guard registration (P17): `core/claude-settings.json` holds the one registration; `.github/hooks/locked-tests.json` has no copy in `core/`, and the Update Script installs Workflow Core only from `core/`
+- lint setup of this repository: `lint.workflow.json`, `eslint.config.mjs`, `.prettierrc.json`, `.prettierignore`, `.editorconfig`, and `.gitattributes` are at the root since `fe6cd45`, added by hand, and equal the baseline of R192 with the two Prettier options of R131
 - gap to spec: R192 partial
 - probed (Copilot CLI 1.0.116, Claude Code 2.1.332, `--add-dir`): Claude Code loads agents only from `<home>/.claude/agents` and accepts a list-form `model`; Copilot CLI loads both `<home>/.github/agents` and `<home>/.claude/agents` and, for the same agent name, uses the `.github/agents` file
 - live-probed for Q-one-guard-run (Claude Code 2.1.353, Copilot CLI 1.0.128, clone without the three folders): 1 guard process per tool call in a Launch Script session and in a copy-layout session; without the Launch Script no workflow skill, agent, or guard loads
@@ -47,7 +48,9 @@
 - The `README.md` refresh before P18's Branch Landing says that `Personal.Workflow` opened without the Launch Script loads no workflow skill, agent, or hook (R47), so work on it starts with the Launch Script.
 - P18 keeps the `.claude/worktrees/` line in `.gitignore`, because Claude Code still writes worktrees there and R179 covers tracked files only.
 - P19 adds the six lint packages to the root `package.json`, because the acceptance tests of the lint script run the real ESLint and Prettier through a link to the root `node_modules/`.
-- P21 comes last, because Workflow Core resolves the add-on from the Home Repo: the Developer runs the Update Script after P20 lands and before `lint.workflow.json` is committed here.
+- The Developer added this repository's lint files by hand in `fe6cd45`, before P20. P21 adds only the acceptance tests of R131 for them, and changes a file only when a test shows a difference.
+- P20 does setup and repair in one script, `lint-setup.mjs`. An answer of the Developer reaches it as an argument of a second run, so a run never waits for input and a stop never leaves a half-written setup.
+- P20 compares an existing `eslint.config.mjs` with the baseline as parsed programs, because Prettier keeps some line breaks of objects and so two texts that differ only in format can stay different after formatting.
 - The baseline text of R192 goes into `eslint-node-esm`'s `references/BASELINE.md` (P20), because its ignore list names `.github/skills/`, which `SKILL.md` may not.
 
 ## Phases
@@ -73,5 +76,5 @@
 | P17 | Workflow Core source lives in `core/` | completed | R179 (source in `core/`), R35 (one registration), R36 (`core/` only, `incomplete-source`), R45, R47 (copy steps), R48, R131, R162 (new paths) | [phase-17](phase-17.md) |
 | P18 | Old source folders are deleted; one guard run proved in both Harnesses | completed | R179, R47 (no workflow without the Launch Script), Q-one-guard-run | [phase-18](phase-18.md) |
 | P19 | The focused lint script checks, fixes, and formats `node-esm` files | completed | R192 (lint script, `exceptions`), R132 (lint and format settings files), R131 (`devDependencies`, launch line), Q-offline-lint | [phase-19](phase-19.md) |
-| P20 | `/eslint-node-esm` sets up and repairs a Project Repo | planned | R192 (baseline, setup, repair) | |
+| P20 | `/eslint-node-esm` sets up and repairs a Project Repo | completed | R192 (baseline, setup, repair) | [phase-20](phase-20.md) |
 | P21 | `Personal.Workflow` adopts `eslint-node-esm` | planned | R131 (`Lint Config`, root settings files, import rule) | |

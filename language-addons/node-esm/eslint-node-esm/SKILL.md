@@ -1,7 +1,7 @@
 ---
 name: eslint-node-esm
-description: "Run ESLint and Prettier checks and fixes for Node.js ESM (.mjs) repositories. Use when: linting or formatting .mjs files, applying automatic lint fixes, or checking formatting before a commit."
-argument-hint: "Say 'check', 'fix', or 'format' to run that operation"
+description: "Run ESLint and Prettier checks and fixes for Node.js ESM (.mjs) repositories, and set up or repair the lint setup. Use when: linting or formatting .mjs files, applying automatic lint fixes, checking formatting before a commit, or setting up or repairing the ESLint and Prettier setup."
+argument-hint: "Say 'setup' or 'repair', and any Prettier options; or 'check', 'fix', or 'format' to run that operation"
 user-invocable: true
 disable-model-invocation: false
 ---
@@ -31,8 +31,28 @@ Exit codes:
 
 ## Setup
 
-This version has no guided setup yet. The Project Repo needs:
+Run the setup script from the Project Repo root:
 
-- The six packages above in `devDependencies`: `eslint`, `@eslint/js`, `eslint-plugin-sonarjs`, `globals`, `prettier`, and `eslint-config-prettier`.
-- A root `eslint.config.mjs` and `.prettierrc.json`.
-- `lint.workflow.json` with `{"addon": "eslint-node-esm"}`.
+```text
+node <this skill folder>/scripts/lint-setup.mjs [--prettier <name>=<value>]...
+```
+
+The script picks setup or repair by itself from `lint.workflow.json`. The script does every file edit, npm command, and Git command, including the commit. The agent edits no file, runs no npm or Git command, and makes no commit. The texts that setup writes are in [references/BASELINE.md](references/BASELINE.md).
+
+Pass each Prettier option that the Developer names as its own `--prettier <name>=<value>` argument.
+
+Exit codes:
+
+- `0`: show the whole output, including the old `lint.workflow.json` text.
+- `1`: show the one output line unchanged, then stop.
+- `2`: correct the arguments, then run the call again.
+- `3`: show the output, then ask the Developer one question with exactly the choices that the output's last line names:
+  - `replace it with the baseline`: run the same call again with `--replace <file>` added.
+  - `keep it`: run the same call again with `--keep eslint.config.mjs` added.
+  - `stop`
+
+  On `stop`, or with no Developer to answer, print `<file> needs a decision - rerun /eslint-node-esm` and stop.
+
+## Repair
+
+Repair uses the same script, the same arguments, and the same exit codes as Setup. Run `node <this skill folder>/scripts/lint-setup.mjs` from the Project Repo root. The script picks repair by itself from `lint.workflow.json`.

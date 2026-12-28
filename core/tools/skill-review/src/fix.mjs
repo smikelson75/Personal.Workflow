@@ -20,7 +20,10 @@ export function fixFail(category, detail) {
 
 // The uncommitted paths of the repo at `root`, as `git status` lists them.
 function dirtyPaths(root, env) {
-  const res = spawnSync('git', ['-C', root, 'status', '--porcelain', '-z'], { encoding: 'utf8', env });
+  const res = spawnSync('git', ['-C', root, 'status', '--porcelain', '-z', '--untracked-files=normal'], {
+    encoding: 'utf8',
+    env,
+  });
   if (res.status !== 0) throw new Error(`git status failed: ${res.stderr}`);
   const entries = res.stdout.split('\0').filter((e) => e !== '');
   const paths = [];
@@ -74,9 +77,12 @@ const rankOf = (impact) => {
 export function offeredCauses(record) {
   return (record.causes ?? [])
     .filter((c) => c.state === 'confirmed' && c.outcome === 'part change')
-    .sort((a, b) => rankOf(a.impact) - rankOf(b.impact)
-      || (b.observations ?? []).length - (a.observations ?? []).length
-      || compareIds(a.id, b.id));
+    .sort(
+      (a, b) =>
+        rankOf(a.impact) - rankOf(b.impact) ||
+        (b.observations ?? []).length - (a.observations ?? []).length ||
+        compareIds(a.id, b.id),
+    );
 }
 
 // The `change` sentence of the newest of the Cause's Observations that has one.

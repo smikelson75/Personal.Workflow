@@ -1,6 +1,17 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -53,10 +64,7 @@ function hasSettingsArgument(args) {
 // Prints the first claude-only failure and returns false, or returns true when the installed preferences match the manifest.
 function checkClaudeSettings(claudeSettings, userArgs) {
   if (hasSettingsArgument(userArgs)) {
-    fail(
-      'settings-argument',
-      '--settings would replace the shipped preferences; use the direct command in README.md',
-    );
+    fail('settings-argument', '--settings would replace the shipped preferences; use the direct command in README.md');
     return false;
   }
   const path = join(home, SETTINGS_FILE);
@@ -85,7 +93,7 @@ function resolveCommand(name) {
   return null;
 }
 
-const STACK_LINE = /^\s*(?:[-*]\s+)?stack:(.*)$/i;
+const STACK_LINE = /^\s*(?:[-*]\s+)?stack:(.*)$/is;
 const NOTE =
   'note: Copilot CLI skips the locked-tests guard in untrusted folders; trust this folder when asked. The Gate still verifies locked tests.';
 
@@ -261,8 +269,7 @@ if (mode === undefined) {
         fail('launch-failed', error.message);
       }
       const settingsArgs = harness === 'claude' ? ['--settings', join(home, SETTINGS_FILE)] : [];
-      if (plugin)
-        startHarness(file, ['--add-dir', home, '--plugin-dir', plugin, ...settingsArgs, ...userArgs], plugin);
+      if (plugin) startHarness(file, ['--add-dir', home, '--plugin-dir', plugin, ...settingsArgs, ...userArgs], plugin);
     }
   }
 } else {

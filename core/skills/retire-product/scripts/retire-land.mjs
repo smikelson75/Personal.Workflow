@@ -427,7 +427,7 @@ function syncedPlan(text, m7, specEdited, pre) {
 }
 
 function defaultSubject(slug, targets) {
-  const log = nonEmpty(mustGit(['log', '--reverse', '--format=%s', 'main..HEAD']).stdout);
+  const log = nonEmpty(mustGit(['log', '--no-show-signature', '--reverse', '--format=%s', 'main..HEAD']).stdout);
   if (log.length > 0) return log[0];
   return targets.length === 0 ? `refactor: retire ${slug}` : `refactor: fold ${slug} into ${targets.join(', ')}`;
 }

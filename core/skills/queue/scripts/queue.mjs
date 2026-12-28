@@ -8,10 +8,31 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { git } from '../../pull-work/scripts/branch.mjs';
 import { nextOf } from '../../pull-work/scripts/plan-next-core.mjs';
-import { activeSessions, featureStatus, isGreen, leadingBranch, mismatchLines, openBranchNext, parkedIncubations, reliefState, reliefStatus, renderStatus, sessionFacts } from './queue-core.mjs';
+import {
+  activeSessions,
+  featureStatus,
+  isGreen,
+  leadingBranch,
+  mismatchLines,
+  openBranchNext,
+  parkedIncubations,
+  reliefState,
+  reliefStatus,
+  renderStatus,
+  sessionFacts,
+} from './queue-core.mjs';
 import { applyChanges, formatQueue, parseChanges, removeDone } from './queue-change-core.mjs';
 import { parseQueue } from './queue-file-core.mjs';
-import { QUEUE_FILE as QUEUE_PATH, isRelevant, isSameRelief, parseLog, reconciledRequests, refKey, replay, sameRelief } from './queue-history-core.mjs';
+import {
+  QUEUE_FILE as QUEUE_PATH,
+  isRelevant,
+  isSameRelief,
+  parseLog,
+  reconciledRequests,
+  refKey,
+  replay,
+  sameRelief,
+} from './queue-history-core.mjs';
 
 const USAGE = 'usage: node queue.mjs <status|preview|apply>';
 const QUEUE_FILE = QUEUE_PATH;
@@ -126,7 +147,8 @@ function currentFiles(queueText) {
   const files = {};
   const queue = queueText ?? readIfExists(QUEUE_FILE);
   if (queue !== null) files[QUEUE_FILE] = queue;
-  for (const [name, text] of Object.entries(readFolder(SESSIONS, /^context-.*\.md$/))) files[`${SESSIONS}/${name}`] = text;
+  for (const [name, text] of Object.entries(readFolder(SESSIONS, /^context-.*\.md$/)))
+    files[`${SESSIONS}/${name}`] = text;
   for (const [name, text] of Object.entries(readFolder(SPECS, /-spec\.md$/))) files[`${SPECS}/${name}`] = text;
   if (existsSync(PLANS)) {
     for (const entry of readdirSync(PLANS, { withFileTypes: true })) {
@@ -143,7 +165,9 @@ function commitFiles(rev) {
   if (res.status !== 0) throw new Error(`git ls-tree failed: ${res.stderr.split(/\r?\n/)[0]}`);
   const paths = res.stdout.split('\0').filter((path) => path !== '' && isRelevant(path));
   const blobs = readObjects(paths.map((path) => `${rev}:${path}`));
-  return Object.fromEntries(paths.map((path) => [path, blobs.get(`${rev}:${path}`)]).filter(([, text]) => text !== null && text !== undefined));
+  return Object.fromEntries(
+    paths.map((path) => [path, blobs.get(`${rev}:${path}`)]).filter(([, text]) => text !== null && text !== undefined),
+  );
 }
 
 // The queue that `rev` has committed, or null with no file or a malformed one.
@@ -165,7 +189,8 @@ function mainDecides(rev, text) {
   const read = parseQueue(text);
   if (!read.ok || (read.queue.relief === null && mainRelief() === null)) return false;
   const base = gitRun(['merge-base', 'refs/heads/main', rev]);
-  if (base.status !== 0 && base.status !== 1) throw new Error(`git merge-base failed: ${base.stderr.split(/\r?\n/)[0]}`);
+  if (base.status !== 0 && base.status !== 1)
+    throw new Error(`git merge-base failed: ${base.stderr.split(/\r?\n/)[0]}`);
   const baseQueue = base.status === 0 ? committedQueue(base.stdout.trim()) : null;
   return sameRelief(read.queue.relief, baseQueue?.relief ?? null);
 }
@@ -174,9 +199,32 @@ function mainDecides(rev, text) {
 // { entries: [{ feature, done, owned, landed }], relief, mainDecides }. `mainCheckedOut` lets the working tree count as main's.
 // `facts` is what cutFacts gives for the open Working Branches.
 function history(lead = null, queueText = null, mainCheckedOut = false, facts = { mainLine: [], cuts: [] }) {
-  const log = (rev, onMain) => parseLog(gitBytes(['log', '--first-parent', '-m', '--reverse', '--no-renames', '--name-status', '-z', '--format=%x01%H', rev, '--', QUEUE_FILE, SESSIONS, PLANS, SPECS]).toString('utf8'))
-    .map((commit) => ({ ...commit, onMain, changes: commit.changes.filter((c) => isRelevant(c.path)) }));
-  const commits = [...log('refs/heads/main', true), ...log(lead === null ? 'refs/heads/main..HEAD' : `refs/heads/main..${lead}`, false)];
+  const log = (rev, onMain) =>
+    parseLog(
+      gitBytes([
+        'log',
+        '--no-show-signature',
+        '--first-parent',
+        '-m',
+        '--diff-merges=first-parent',
+        '--root',
+        '--reverse',
+        '--no-renames',
+        '--name-status',
+        '-z',
+        '--format=%x01%H',
+        rev,
+        '--',
+        QUEUE_FILE,
+        SESSIONS,
+        PLANS,
+        SPECS,
+      ]).toString('utf8'),
+    ).map((commit) => ({ ...commit, onMain, changes: commit.changes.filter((c) => isRelevant(c.path)) }));
+  const commits = [
+    ...log('refs/heads/main', true),
+    ...log(lead === null ? 'refs/heads/main..HEAD' : `refs/heads/main..${lead}`, false),
+  ];
   const wanted = commits.flatMap((c) => c.changes.filter((x) => x.status !== 'D').map((x) => `${c.hash}:${x.path}`));
   const blobs = readObjects([...new Set(wanted)]);
   // main's first-parent hashes are newest first, so a commit is shared when it is no newer than the oldest cut.
@@ -186,13 +234,17 @@ function history(lead = null, queueText = null, mainCheckedOut = false, facts = 
     hash: c.hash,
     onMain: c.onMain,
     shared: !c.onMain || facts.cuts.length === 0 || position.get(c.hash) >= oldestCut,
-    files: Object.fromEntries(c.changes.map((x) => [x.path, x.status === 'D' ? null : blobs.get(`${c.hash}:${x.path}`)])),
+    files: Object.fromEntries(
+      c.changes.map((x) => [x.path, x.status === 'D' ? null : blobs.get(`${c.hash}:${x.path}`)]),
+    ),
   }));
   const final = lead === null ? currentFiles(queueText) : commitFiles(lead);
   steps.push({ hash: null, onMain: false, full: true, tip: mainCheckedOut && lead === null, files: final });
   const refs = reconciledRequests(steps);
   const texts = readObjects([...new Set(refs.map((r) => `${r.ref}:${SPECS}/${r.slug}-spec.md`))]);
-  const refSpecs = Object.fromEntries(refs.map((r) => [refKey(r.ref, r.slug), texts.get(`${r.ref}:${SPECS}/${r.slug}-spec.md`)]));
+  const refSpecs = Object.fromEntries(
+    refs.map((r) => [refKey(r.ref, r.slug), texts.get(`${r.ref}:${SPECS}/${r.slug}-spec.md`)]),
+  );
   const decides = mainDecides(lead ?? 'HEAD', final[QUEUE_FILE] ?? null);
   return { ...replay({ steps, refSpecs, mainDecides: decides }), mainDecides: decides };
 }
@@ -208,7 +260,11 @@ function liveRelief(source, held, branch, modified, facts) {
   const { relief, heldAt, owned, landed } = held;
   const spec = source.read(`${SPECS}/${relief.product}-spec.md`);
   const plan = planFacts(source, relief.product, modified.includes(relief.product));
-  return { ...relief, ...reliefState({ heldAt, branch, ...facts }), ...reliefStatus({ relief, sessions: source.list(SESSIONS, /^context-.*\.md$/), owned, landed, spec, plan }) };
+  return {
+    ...relief,
+    ...reliefState({ heldAt, branch, ...facts }),
+    ...reliefStatus({ relief, sessions: source.list(SESSIONS, /^context-.*\.md$/), owned, landed, spec, plan }),
+  };
 }
 
 // The facts of one Plan from `source`, or undefined when it has none. `changed` is true when the leading branch changes the Product.
@@ -235,7 +291,14 @@ function liveFacts(source, features, entry, modified) {
     const facts = planFacts(source, slug, modified.includes(slug));
     if (facts !== undefined) plans[slug] = facts;
   }
-  return { features, sessions: source.list(SESSIONS, /^context-.*\.md$/), owned: entry.owned, landed: entry.landed, specs, plans };
+  return {
+    features,
+    sessions: source.list(SESSIONS, /^context-.*\.md$/),
+    owned: entry.owned,
+    landed: entry.landed,
+    specs,
+    plans,
+  };
 }
 
 // The Mismatch lines of every open Entry, in file order, read from `source`.
@@ -262,7 +325,8 @@ function changedProducts(branch) {
   if (res.status !== 0) throw new Error(`git diff failed: ${res.stderr.split(/\r?\n/)[0]}`);
   const slugs = new Set();
   for (const path of res.stdout.split('\0')) {
-    const slug = /^\.workflow\/plans\/([^/]+)\//.exec(path)?.[1] ?? /^\.workflow\/specs\/(.+)-spec\.md$/.exec(path)?.[1];
+    const slug =
+      /^\.workflow\/plans\/([^/]+)\//.exec(path)?.[1] ?? /^\.workflow\/specs\/(.+)-spec\.md$/.exec(path)?.[1];
     if (slug !== undefined) slugs.add(slug);
   }
   return [...slugs].sort();
@@ -274,12 +338,17 @@ const RETIRE_COMMAND = ['/retire', 'product'].join('-');
 // The open Working Branches as [{ name, products }], sorted by name.
 function openBranches(branch, detached) {
   if (detached) return [];
-  const names = branch === 'main' ? (() => {
-    const res = gitRun(['for-each-ref', '--format=%(refname:short)', 'refs/heads/workflow/']);
-    if (res.status !== 0) throw new Error(`git for-each-ref failed: ${res.stderr.split(/\r?\n/)[0]}`);
-    return res.stdout.split(/\r?\n/).filter((name) => name !== '');
-  })() : [branch];
-  return [...new Set(names)].sort().map((name) => ({ name, products: changedProducts(name) }))
+  const names =
+    branch === 'main'
+      ? (() => {
+          const res = gitRun(['for-each-ref', '--format=%(refname:short)', 'refs/heads/workflow/']);
+          if (res.status !== 0) throw new Error(`git for-each-ref failed: ${res.stderr.split(/\r?\n/)[0]}`);
+          return res.stdout.split(/\r?\n/).filter((name) => name !== '');
+        })()
+      : [branch];
+  return [...new Set(names)]
+    .sort()
+    .map((name) => ({ name, products: changedProducts(name) }))
     .filter((b) => b.name.startsWith(RETIRE) || (b.name !== 'main' && b.products.length > 0));
 }
 
@@ -287,10 +356,17 @@ function openBranches(branch, detached) {
 // asked only when a branch is open and the queue or main holds a Relief. A merge base is no cut commit: merging main moves it.
 function cutFacts(queue, branches) {
   if (branches.length === 0 || (queue.relief === null && mainRelief() === null)) return { mainLine: [], cuts: [] };
-  const firstParents = (name) => gitBytes(['rev-list', '--first-parent', `refs/heads/${name}`]).toString('utf8').split('\n').filter((hash) => hash !== '');
+  const firstParents = (name) =>
+    gitBytes(['rev-list', '--first-parent', `refs/heads/${name}`])
+      .toString('utf8')
+      .split('\n')
+      .filter((hash) => hash !== '');
   const mainLine = firstParents('main');
   const onMain = new Set(mainLine);
-  return { mainLine, cuts: branches.map(({ name }) => ({ name, cut: firstParents(name).find((hash) => onMain.has(hash)) ?? null })) };
+  return {
+    mainLine,
+    cuts: branches.map(({ name }) => ({ name, cut: firstParents(name).find((hash) => onMain.has(hash)) ?? null })),
+  };
 }
 
 // The cutFacts of the branch that is checked out.
@@ -309,10 +385,8 @@ function precheck() {
   return null;
 }
 
-const malformed = (detail) => result(1, [
-  `queue: malformed: ${detail}`,
-  `Repair ${QUEUE_FILE} by hand or restore it from git, then rerun.`,
-]);
+const malformed = (detail) =>
+  result(1, [`queue: malformed: ${detail}`, `Repair ${QUEUE_FILE} by hand or restore it from git, then rerun.`]);
 
 // The repository facts behind the status: the replayed Entries and Relief, read from the leading open Working Branch on
 // main and else from the working tree. Returns a { code, lines } stop when a check or a Git command fails.
@@ -380,28 +454,38 @@ export function reliefFacts() {
   if (held === null) return null;
   const { relief, heldAt, owned } = held;
   const texts = source.list(SESSIONS, /^context-.*\.md$/);
-  const belonging = owned.filter((file) => texts[file] !== undefined).map((file) => ({ file, ...sessionFacts(texts[file]) }));
+  const belonging = owned
+    .filter((file) => texts[file] !== undefined)
+    .map((file) => ({ file, ...sessionFacts(texts[file]) }));
   return {
     state: reliefState({ heldAt, branch: readBranch, ...facts }).state,
     name: relief.name,
     product: relief.product,
     route: relief.route,
-    sessions: activeSessions(belonging).filter((x) => x.status === 'final').map((x) => x.file).sort().map((file) => `${SESSIONS}/${file}`),
+    sessions: activeSessions(belonging)
+      .filter((x) => x.status === 'final')
+      .map((x) => x.file)
+      .sort()
+      .map((file) => `${SESSIONS}/${file}`),
   };
 }
 
 function status({ queueText } = {}) {
   const gathered = gather(queueText);
   if (gathered.code !== undefined) return gathered;
-  const { branch, detached, merging, branches, facts, lead, open, held, allDone, source, modified, readBranch } = gathered;
+  const { branch, detached, merging, branches, facts, lead, open, held, allDone, source, modified, readBranch } =
+    gathered;
   const relief = liveRelief(source, held, readBranch, modified, facts);
   let next = null;
   if (lead !== null && lead.name.startsWith(RETIRE)) {
     next = `${RETIRE_COMMAND} ${lead.name.slice(RETIRE.length)}`;
   } else if (lead !== null) {
     // A Feature that an active Relief pauses is not active, so its declared order does not count.
-    const declared = relief?.state === 'active' ? [] : open[0]?.feature.products ?? [];
-    const order = [...declared.filter((slug) => modified.includes(slug)), ...modified.filter((slug) => !declared.includes(slug))];
+    const declared = relief?.state === 'active' ? [] : (open[0]?.feature.products ?? []);
+    const order = [
+      ...declared.filter((slug) => modified.includes(slug)),
+      ...modified.filter((slug) => !declared.includes(slug)),
+    ];
     const plans = {};
     for (const slug of order) {
       const facts = planFacts(source, slug, true);
@@ -412,18 +496,31 @@ function status({ queueText } = {}) {
   let blocked = null;
   if (detached) blocked = 'HEAD is detached: switch to main or a Working Branch.';
   else if (merging) blocked = 'a merge is in progress: resolve the conflicts and commit the merge.';
-  return result(0, renderStatus({
-    branch: readBranch,
-    open: open.length,
-    parked: parkedIncubations(source.list(INCUBATIONS, /./)),
-    live: open.length === 0 ? null : featureStatus(liveFacts(source, open.map((entry) => entry.feature), open[0], modified)),
-    relief,
-    allDone,
-    warning: branches.map((b) => b.name),
-    next,
-    blocked,
-    mismatch: mismatchesOf(source, relief?.state === 'active' ? [...open, reliefEntry(held)] : open),
-  }));
+  return result(
+    0,
+    renderStatus({
+      branch: readBranch,
+      open: open.length,
+      parked: parkedIncubations(source.list(INCUBATIONS, /./)),
+      live:
+        open.length === 0
+          ? null
+          : featureStatus(
+              liveFacts(
+                source,
+                open.map((entry) => entry.feature),
+                open[0],
+                modified,
+              ),
+            ),
+      relief,
+      allDone,
+      warning: branches.map((b) => b.name),
+      next,
+      blocked,
+      mismatch: mismatchesOf(source, relief?.state === 'active' ? [...open, reliefEntry(held)] : open),
+    }),
+  );
 }
 
 const crlfToLf = (text) => text.replace(/\r\n/g, '\n');
@@ -436,7 +533,8 @@ function gitStop(current) {
   const head = gitRun(['symbolic-ref', '-q', '--short', 'HEAD']);
   if (head.status > 1 || head.status < 0) return result(1, [`queue: git-failed: ${head.stderr.split(/\r?\n/)[0]}`]);
   if (head.status !== 0) return result(3, ['queue: detached-head']);
-  if (gitRun(['rev-parse', '-q', '--verify', 'MERGE_HEAD']).status === 0) return result(3, ['queue: merge-in-progress']);
+  if (gitRun(['rev-parse', '-q', '--verify', 'MERGE_HEAD']).status === 0)
+    return result(3, ['queue: merge-in-progress']);
   const branch = head.stdout.trim();
   if (branch === 'main') {
     let branches;
@@ -470,7 +568,8 @@ function gitStop(current) {
   let dirty = objectId(indexed.stdout) !== headId;
   if (!dirty) {
     const headText = headId === null ? null : gitRun(['cat-file', 'blob', `HEAD:${QUEUE_FILE}`]);
-    if (headText !== null && headText.status !== 0) return result(1, [`queue: git-failed: ${headText.stderr.split(/\r?\n/)[0]}`]);
+    if (headText !== null && headText.status !== 0)
+      return result(1, [`queue: git-failed: ${headText.stderr.split(/\r?\n/)[0]}`]);
     const headBody = headText === null ? null : crlfToLf(headText.stdout);
     const workBody = current === null ? null : crlfToLf(current);
     dirty = headBody !== workBody;
@@ -516,7 +615,14 @@ function checkChanges() {
       const open = replayed.entries.filter((entry) => !entry.done);
       notDone = open.map((entry) => entry.feature.name);
       if (open.length > 0) {
-        const live = featureStatus(liveFacts(treeSource, open.map((entry) => entry.feature), open[0], []));
+        const live = featureStatus(
+          liveFacts(
+            treeSource,
+            open.map((entry) => entry.feature),
+            open[0],
+            [],
+          ),
+        );
         const stages = live.products.map((line) => /^- \S+: ([a-z ]+?)(?: \(|$)/.exec(line)?.[1]);
         if (stages.some((stage) => stage !== 'needs session')) inFlight = live.active;
       }
@@ -529,7 +635,14 @@ function checkChanges() {
     if ('source' in change) sources[change.source] = readIfExists(change.source);
   }
   const applied = applyChanges(parsed.queue, changes.changes, {
-    notDone, inFlight, sources, reliefState: fileReliefState, newReliefState: branch === 'main' ? 'active' : 'pending', mainQueue: mainQueue(), otherRelief, behind,
+    notDone,
+    inFlight,
+    sources,
+    reliefState: fileReliefState,
+    newReliefState: branch === 'main' ? 'active' : 'pending',
+    mainQueue: mainQueue(),
+    otherRelief,
+    behind,
   });
   if (!applied.ok) return result(3, [applied.line]);
   let queue = applied.queue;
@@ -541,7 +654,9 @@ function checkChanges() {
       return result(1, [`queue: git-failed: ${err.message.split(/\r?\n/)[0]}`]);
     }
     const doneNames = new Set(after.entries.filter((entry) => entry.done).map((entry) => entry.feature.name));
-    const landed = changes.changes.find((c) => (c.op === 'add-feature' || c.op === 'amend-feature') && doneNames.has(c.name));
+    const landed = changes.changes.find(
+      (c) => (c.op === 'add-feature' || c.op === 'amend-feature') && doneNames.has(c.name),
+    );
     if (landed !== undefined) return result(3, [`queue: already-landed: ${landed.name}`]);
     // main's done Relief can have another name than the file's, and a Feature can have taken that name.
     if (after.relief?.done && queue.relief?.name === after.relief.relief.name) doneNames.add(after.relief.relief.name);
@@ -577,13 +692,19 @@ function apply() {
     writeFileSync(indexFile, indexBefore);
     if (fileBefore === null) rmSync(QUEUE_FILE, { force: true });
     else writeFileSync(QUEUE_FILE, fileBefore);
-    return result(1, ['queue: commit-failed', ...(commit.stdout + '\n' + commit.stderr).split(/\r?\n/).filter((line) => line.trim() !== '')]);
+    return result(1, [
+      'queue: commit-failed',
+      ...(commit.stdout + '\n' + commit.stderr).split(/\r?\n/).filter((line) => line.trim() !== ''),
+    ]);
   }
   const sha = gitRun(['rev-parse', '--short', 'HEAD']);
   const branch = gitRun(['symbolic-ref', '-q', '--short', 'HEAD']);
-  if (sha.status !== 0 || branch.status !== 0) return result(1, [`queue: git-failed: ${(sha.status !== 0 ? sha : branch).stderr.split(/\r?\n/)[0]}`]);
+  if (sha.status !== 0 || branch.status !== 0)
+    return result(1, [`queue: git-failed: ${(sha.status !== 0 ? sha : branch).stderr.split(/\r?\n/)[0]}`]);
   const shown = status();
-  return shown.code === 0 ? result(0, [`Committed ${sha.stdout.trim()} on ${branch.stdout.trim()}.`, ...shown.lines]) : shown;
+  return shown.code === 0
+    ? result(0, [`Committed ${sha.stdout.trim()} on ${branch.stdout.trim()}.`, ...shown.lines])
+    : shown;
 }
 
 function runCli(argv) {

@@ -19,7 +19,9 @@ function git(cwd, env, args) {
 
 // The first non-empty line git printed, for a failed commit.
 const firstLine = (res) =>
-  `${res.stderr ?? ''}\n${res.stdout ?? ''}`.split(/\r?\n/).find((l) => l.trim() !== '') ?? res.error?.message ?? 'git failed';
+  `${res.stderr ?? ''}\n${res.stdout ?? ''}`.split(/\r?\n/).find((l) => l.trim() !== '') ??
+  res.error?.message ??
+  'git failed';
 
 // The latest change commit of a Cause: its changeCommit, else its fixes[] newest first, skipping reverted commits.
 function latestChangeCommit(cause) {
@@ -31,18 +33,20 @@ function latestChangeCommit(cause) {
 // The IDs of the other Causes, in any state, that hold `sha` as a change commit, a fix, or an applied entry.
 function holdersOf(record, id, sha) {
   return (record.causes ?? [])
-    .filter((c) => c.id !== id && (
-      c.changeCommit === sha
-      || (c.fixes ?? []).some((f) => f.commit === sha)
-      || (c.applied ?? []).some((a) => a.commit === sha)
-    ))
+    .filter(
+      (c) =>
+        c.id !== id &&
+        (c.changeCommit === sha ||
+          (c.fixes ?? []).some((f) => f.commit === sha) ||
+          (c.applied ?? []).some((a) => a.commit === sha)),
+    )
     .map((c) => c.id)
     .sort(compareIds);
 }
 
 // The check lines of an undo: the Part and Step, the commit, and the Cause.
 function checkLines(root, env, cause, sha) {
-  const subject = git(root, env, ['log', '-1', '--format=%s', sha]).stdout.trim();
+  const subject = git(root, env, ['log', '--no-show-signature', '-1', '--format=%s', sha]).stdout.trim();
   return masked([
     `Part: ${cause.part} - Step "${cause.step}"`,
     `Commit to revert: ${sha} ${subject}`,

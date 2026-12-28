@@ -22,9 +22,15 @@ const pad = (n) => String(n).padStart(2, '0');
 
 // The committer time of a commit of the project, or null when git does not know the commit.
 function commitTime(projectRoot, sha) {
-  const verify = spawnSync('git', ['rev-parse', '--verify', '--short=7', `${sha}^{commit}`], { cwd: projectRoot, encoding: 'utf8' });
+  const verify = spawnSync('git', ['rev-parse', '--verify', '--short=7', `${sha}^{commit}`], {
+    cwd: projectRoot,
+    encoding: 'utf8',
+  });
   if (verify.status !== 0) return null;
-  const show = spawnSync('git', ['show', '-s', '--format=%cI', sha], { cwd: projectRoot, encoding: 'utf8' });
+  const show = spawnSync('git', ['show', '-s', '--no-show-signature', '--format=%cI', sha], {
+    cwd: projectRoot,
+    encoding: 'utf8',
+  });
   return show.status === 0 ? show.stdout.trim() : null;
 }
 
@@ -57,7 +63,8 @@ function causeProblem(c, at, { document, projectRoot, record, known, matched }) 
     if (problem) return bad('change', problem);
   }
   if (given(c.match) && !(record.causes ?? []).some((x) => x.id === c.match)) return bad('match', 'unknown Cause');
-  if (given(c.match) && matched.has(c.match)) return bad('match', `${c.match} already matched by ${matched.get(c.match)}`);
+  if (given(c.match) && matched.has(c.match))
+    return bad('match', `${c.match} already matched by ${matched.get(c.match)}`);
   return null;
 }
 
@@ -83,7 +90,8 @@ function observationProblem(o, at, { reviews, known, seen }) {
     if (!isObj(out) || !IMPACTS.includes(out.impact)) return bad('outcomes', 'unknown Impact');
     if (!isText(out.outcome) || !isText(out.reason)) return bad('outcomes', 'needs text');
   }
-  if (given(o.time) && (typeof o.time !== 'string' || Number.isNaN(Date.parse(o.time)))) return bad('time', 'needs a time or null');
+  if (given(o.time) && (typeof o.time !== 'string' || Number.isNaN(Date.parse(o.time))))
+    return bad('time', 'needs a time or null');
   if (!isText(o.change)) return bad('change', 'needs text');
   if (sentencesOf(o.change).length > 1) return bad('change', 'needs one sentence');
   return null;
@@ -168,7 +176,9 @@ function openCause(draft, { c, n }, touched) {
 // Sets the state of one touched Cause from its Observations. Returns {line} for its state line, or {problem}.
 function settleCause(draft, t, projectRoot) {
   const { cause, c, isNew, n } = t;
-  const observations = (cause.observations ?? []).map((id) => draft.observations.find((o) => o.id === id)).filter(Boolean);
+  const observations = (cause.observations ?? [])
+    .map((id) => draft.observations.find((o) => o.id === id))
+    .filter(Boolean);
   const critical = observations.some((o) => o.impact === 'Critical');
   cause.impact = observations.map((o) => o.impact).reduce(higherImpact, null);
   const act = given(c.dismiss) ? 'dismiss' : given(c.change) ? 'change' : null;
@@ -211,7 +221,8 @@ export function notProposedSteProblems(notProposed) {
   notProposed.forEach((p, i) => {
     for (const sentence of sentencesOf(p.summary)) {
       const count = wordsIn(sentence);
-      if (count > SUMMARY_WORDS) out.push({ where: `notProposed.${i + 1}.summary`, count, kind: 'words', limit: SUMMARY_WORDS });
+      if (count > SUMMARY_WORDS)
+        out.push({ where: `notProposed.${i + 1}.summary`, count, kind: 'words', limit: SUMMARY_WORDS });
     }
   });
   return out;
@@ -220,7 +231,10 @@ export function notProposedSteProblems(notProposed) {
 // The privacy problems of the notProposed summaries as {id, field, problem}. Each summary is checked as a
 // description, and its field is reported as `summary`.
 export function notProposedPrivacyProblems(notProposed, meta) {
-  const probe = { observations: notProposed.map((p, i) => ({ id: `notProposed.${i + 1}`, description: p.summary })), causes: [] };
+  const probe = {
+    observations: notProposed.map((p, i) => ({ id: `notProposed.${i + 1}`, description: p.summary })),
+    causes: [],
+  };
   return privacyProblems(probe, { observations: [], causes: [] }, meta).map((p) => ({ ...p, field: 'summary' }));
 }
 
@@ -284,7 +298,9 @@ export function proposeFindings({ draft, findings, matched, projectRoot, now }) 
     for (const out of observation.outcomes) lines.push(`- ${out.impact}: ${out.outcome} - ${out.reason}`);
     for (const ref of p.refs) {
       const how = ref.t.isNew ? `new:${ref.key}` : 'existing';
-      lines.push(`- Cause ${ref.k}: ${ref.t.cause.id} (${how}) ${ref.t.cause.part} ${ref.t.cause.step}: ${ref.t.cause.description}`);
+      lines.push(
+        `- Cause ${ref.k}: ${ref.t.cause.id} (${how}) ${ref.t.cause.part} ${ref.t.cause.step}: ${ref.t.cause.description}`,
+      );
     }
     lines.push(`- Change to consider: ${observation.change}`);
   }

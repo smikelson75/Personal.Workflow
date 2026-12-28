@@ -1309,6 +1309,149 @@
       ],
       "reason": "above only feeds startsWith('format:'), and both fallbacks fail it, so the reason is empty either way.",
       "approvedBy": "developer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-setup-core.mjs",
+      "mutator": "ArithmeticOperator",
+      "source": "    if (i + 1 >= argv.length || !addFlag(opts, argv[i], argv[i + 1])) return null;",
+      "diff": "i - 1",
+      "occurrences": [
+        1
+      ],
+      "reason": "i - 1 >= argv.length is never true inside the loop, and addFlag refuses the undefined value, so both return null.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-setup-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "    else pending.push(...(parents.get(commit) ?? []));",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "The placeholder is not a commit id, so `holding` never contains it, and `seen` stops its repeat.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-setup-core.mjs",
+      "mutator": "CallExpression",
+      "source": "    seen.add(commit);",
+      "diff": ";",
+      "occurrences": [
+        1
+      ],
+      "reason": "Without `seen.add` the result on an acyclic history is the same, with the same extra work as for 287.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-setup-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    if (i + 1 >= argv.length || !addFlag(opts, argv[i], argv[i + 1])) return null;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "The mutant replaces only `i + 1 >= argv.length`. addFlag still refuses the undefined value, so both return null.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-setup-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    if (seen.has(commit)) continue;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "On an acyclic history a repeat visit adds nothing new to `found`, so the returned array is the same. Only the amount of work differs, and it can grow exponentially with stacked merges.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-setup-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    manifest !== null && typeof manifest === 'object' && OTHER_KEYS.some((key) => Object.hasOwn(manifest, key));",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "A string, number or boolean manifest has no own `eslintConfig` or `prettier` key. Only an undefined manifest differs (the mutant throws), and the caller passes an object or null.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-setup-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    return typeof value === 'object' && value !== null && !Array.isArray(value) ? value : null;",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "The mutant replaces `value !== null`. A null value then returns itself, which is null.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-setup-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (Array.isArray(value)) return value.map(shape);",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "Arrays on both sides become index-keyed objects with the same entries, holes included as null. A parsed tree never has such an object where the other tree has a list.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-setup-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "    if (i + 1 >= argv.length || !addFlag(opts, argv[i], argv[i + 1])) return null;",
+      "diff": "i + 1 > argv.length",
+      "occurrences": [
+        1
+      ],
+      "reason": "At i + 1 == argv.length the value is undefined. addFlag refuses it for every flag (OPTION does not match the text \"undefined\"), so both return null.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-setup-core.mjs",
+      "mutator": "OptionalChaining",
+      "source": "    return JSON.parse(stdout)?.cause ?? null;",
+      "diff": "JSON.parse(stdout).cause",
+      "occurrences": [
+        1
+      ],
+      "reason": "Only the stdout text \"null\" reaches a different path. The mutant's TypeError is caught, and both return null.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-setup-core.mjs",
+      "mutator": "OptionalChaining",
+      "source": "  if (node?.type === 'Identifier') return node.name;",
+      "diff": "node.type",
+      "occurrences": [
+        1
+      ],
+      "reason": "Every node with a `key` property in a parsed tree has a non-null key node. Only a hand-built tree such as {key: null} differs.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-setup-core.mjs",
+      "mutator": "OptionalChaining",
+      "source": "  if (node?.type === 'Literal') return String(node.value);",
+      "diff": "node.type",
+      "occurrences": [
+        1
+      ],
+      "reason": "A null or undefined key never occurs in a parsed tree, so `node.type` never throws there.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-setup-core.mjs",
+      "mutator": "Regex",
+      "source": "    const [commit, ...rest] = line.split(/\\s+/);",
+      "diff": "/\\s/",
+      "occurrences": [
+        1
+      ],
+      "reason": "Repeated spaces only add \"\" parents. `holding` never contains \"\", and \"\" has no listed parents, so the returned commits and their order stay the same.",
+      "approvedBy": "mutation-reviewer"
     }
   ]
 }
