@@ -1,12 +1,12 @@
 # Behavior Spec - Workflow Core
 
 ## Sources
-- Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`), `context-2026-12-06-0922.md` (R17 amend, R126-R129; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-07-2004.md` (R23 amend, R133-R137; builds on `context-2026-12-06-0922.md`), `context-2026-12-08-1611.md` (R100 amend, R138-R143; builds on `context-2026-12-07-2004.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`), `context-2026-12-11-0735.md` (R99, R122, R137 amend; R145-R149; builds on `context-2026-12-08-1611.md`, `context-2026-12-07-2004.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-12-2048.md` (R126-R129 amend; `workflow-core` R150-R161, R164; builds on `context-2026-12-11-0735.md`, `context-2026-12-06-0922.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-13-0125.md` (R157 restated; builds on `context-2026-12-12-2048.md`, `context-2026-11-29-0926.md`), `context-2026-12-13-2115.md` (`workflow-core` R168; builds on `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`), `context-2026-12-16-2045.md` (R147, R150 restated; R169-R173; builds on `context-2026-12-13-2115.md`, `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`, `context-2026-12-11-0735.md`), `context-2026-12-16-2126.md` (R174-R178; builds on `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`), `context-2026-12-17-1810.md` (R145, R147, R174-R176, R178 restated; R177 retired; builds on `context-2026-12-16-2126.md`, `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`), `context-2026-12-19-2005.md` (R183, R184; builds on `context-2026-12-17-1810.md`, `context-2026-12-13-2115.md`, `context-2026-12-08-1611.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`, `context-2026-11-25-1955.md`), `context-2026-12-19-2243.md` (R185-R191; builds on `context-2026-12-19-2005.md`), `context-2026-12-22-1957.md` (`workflow-core` R193-R200; builds on `context-2026-12-19-2243.md`, `context-2026-12-19-2005.md`), `context-2026-12-26-2225.md` (R122, R127-R129, R137, R146, R155, R158, R170 restated; R160 retired; R201-R207; builds on `context-2026-12-22-1957.md`, `context-2026-12-16-2045.md`, `context-2026-12-12-2048.md`, `context-2026-12-11-0735.md`, `context-2026-12-06-0922.md`), `context-2026-12-27-1256.md` (R193, R195 restated; R208-R211; builds on `context-2026-12-26-2225.md`, `context-2026-12-22-1957.md`)
+- Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`), `context-2026-12-06-0922.md` (R17 amend, R126-R129; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-07-2004.md` (R23 amend, R133-R137; builds on `context-2026-12-06-0922.md`), `context-2026-12-08-1611.md` (R100 amend, R138-R143; builds on `context-2026-12-07-2004.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`), `context-2026-12-11-0735.md` (R99, R122, R137 amend; R145-R149; builds on `context-2026-12-08-1611.md`, `context-2026-12-07-2004.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-12-2048.md` (R126-R129 amend; `workflow-core` R150-R161, R164; builds on `context-2026-12-11-0735.md`, `context-2026-12-06-0922.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-13-0125.md` (R157 restated; builds on `context-2026-12-12-2048.md`, `context-2026-11-29-0926.md`), `context-2026-12-13-2115.md` (`workflow-core` R168; builds on `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`), `context-2026-12-16-2045.md` (R147, R150 restated; R169-R173; builds on `context-2026-12-13-2115.md`, `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`, `context-2026-12-11-0735.md`), `context-2026-12-16-2126.md` (R174-R178; builds on `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`), `context-2026-12-17-1810.md` (R145, R147, R174-R176, R178 restated; R177 retired; builds on `context-2026-12-16-2126.md`, `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`), `context-2026-12-19-2005.md` (R183, R184; builds on `context-2026-12-17-1810.md`, `context-2026-12-13-2115.md`, `context-2026-12-08-1611.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`, `context-2026-11-25-1955.md`), `context-2026-12-19-2243.md` (R185-R191; builds on `context-2026-12-19-2005.md`), `context-2026-12-22-1957.md` (`workflow-core` R193-R200; builds on `context-2026-12-19-2243.md`, `context-2026-12-19-2005.md`), `context-2026-12-26-2225.md` (R122, R127-R129, R137, R146, R155, R158, R170 restated; R160 retired; R201-R207; builds on `context-2026-12-22-1957.md`, `context-2026-12-16-2045.md`, `context-2026-12-12-2048.md`, `context-2026-12-11-0735.md`, `context-2026-12-06-0922.md`), `context-2026-12-27-1256.md` (R193, R195 restated; R208-R211; builds on `context-2026-12-26-2225.md`, `context-2026-12-22-1957.md`), `context-2026-12-28-2140.md` (R145, R147, R149, R204 restated; `workflow-core` R212-R218, R220; builds on `context-2026-12-27-1256.md`, `context-2026-12-22-1957.md`, `context-2026-12-19-2005.md`)
 - Language: `.workflow/language.md`
 - Companion specs: [workflow-check-spec.md](workflow-check-spec.md) holds R2, R11, and R18 from the same Session; [home-repo-workflow-spec.md](home-repo-workflow-spec.md) holds the Update Script, agent pins, the `Stack:` statement (R38), and the mutation `Language Add-ons` that implement the `Mutation Contract` (R45, R130-R132), the `core/` source folder with its Workflow source definition (R179), and the lint add-on that implements the lint script (R131, R132, R192); [workflow-core-spec.md](workflow-core-spec.md) holds Glossary input contracts.
 
 ## Target Outcome
-- once v1 is done, brain-storm -> behavior-spec -> `/work-planner` -> `/pull-work` reaches `done` with every stage starting from a clean working tree, keeps active `Phase` work off `main` on a plain Git `Working Branch` across both `Harness`es and coupled `Product`s (landing on `main` only after all modified `Product`s are green and the Developer approves `Branch Landing`), stops only at Checkpoints, takes in spec changes and defect reports without hand edits, stops preventable upstream leaks before they reach `## Carry-forward`, runs three fixed parallel read-only `Review Lens`es on every code `Phase` before its mutation step and its one full suite run (`main..HEAD` initially, `<pre-fix>..HEAD` on post-fix re-reviews capped at 5 rounds), resolves contract-preserving `senior` snags and post-build `Review` defects autonomously through a read-only strong-model `Phase Lead` and four-way `Oracle` separation (with zero weakened assertions and engineers denied on locked `Oracle` paths), prints an ephemeral scannable `Landing Audit` at `Branch Landing` without writing to `.workflow/`, and reaches `done` only when every spec rule has a passing acceptance test in each capability it governs and `## Carry-forward` is empty (with `work-planner` as its sole clearer). Mutation gating is tool-blind, diffs against `main` (`main..HEAD`) on a `Working Branch`, and runs the same in Home and copy layouts; surviving mutants on changed lines get one fix round inside `/pull-work` by a unit-suite-only `fix` Card, confirmed equivalents are saved as `Waiver`s without a question, and unproven survivors never stop the `Phase`; every Card runs only its own suites, the full suite runs once at the end of the `Phase`, `/pull-work` repairs a break as a `Late Fix` in the same run and reruns only what broke, a `Gate` suite line is split only in the splittable form that Plan mode checks, `/work-planner` sweeps for known rework causes and has every Card checked against the spec and the files it edits (`Card Check`) before acceptance cases are written, fixing clear faults once and showing disputed faults and spec contradictions to the Developer at the Checkpoint without stopping planning, and `/pull-work` never peeks at background work; the unit suites StrykerJS reruns per mutant never start a process for `landing-audit`, `oracle-edit`, or `review-scope`, whose CLI shells are tested only outside `tests/unit/`. Planning and execution run in separate Conversations, Cards are coded by the cheapest Tier that can do them, `Phase Review` drops redundant `Review` flag approval, and `fixture-leak.mjs` flags only non-contract synthetic literals as a `Review` clue. Routine spec work routes into existing `Product`s and only a second-or-later new `Product` stops for the Developer; locked `Oracle`s hold only machine- and agent-read files while human-facing `Tracked Doc`s refresh once before `Branch Landing`; and `/retire-product` folds or drops a `Product` on a `Working Branch` with no tombstones. Path rules give `core/` in `Personal.Workflow` the treatment that `.github/` has, and leave a `Project Repo`'s own `core/` folder alone; every live file names the source of `Workflow Core` as `core/`. `/queue` and its status script show, with no model call, the active `Feature`, the live stage of each of its `Product`s, queued work, parked `Incubation`s, and one command to paste next; one urgent `Relief` `Phase` runs at a `Phase` boundary, and the paused `Feature` then resumes by itself. With a `Lint Config`, every Card passes a lint and format check on only its own `Files`, existing files are formatted in commits that `Review` does not see, old lint errors are fixed when a planned Card touches their file, a `Review` fix or `Late Fix` stays as small as its finding, a script stops an engineer from silencing a rule, and `Branch Landing` shows one lint count line; without one, nothing changes. `Branch Landing` also shows the mutation score against a 90% target and short counts for the final checks, and none of them blocks the landing. An engineer runs only the tests of its Card's `Done when`, and the guard hook denies it waiting commands and copies of the repository.
+- once v1 is done, brain-storm -> behavior-spec -> `/work-planner` -> `/pull-work` reaches `done` with every stage starting from a clean working tree, keeps active `Phase` work off `main` on a plain Git `Working Branch` across both `Harness`es and coupled `Product`s (landing on `main` only after all modified `Product`s are green and the Developer approves `Branch Landing`), stops only at Checkpoints, takes in spec changes and defect reports without hand edits, stops preventable upstream leaks before they reach `## Carry-forward`, runs three fixed parallel read-only `Review Lens`es on every code `Phase` before its mutation step and its one full suite run (`main..HEAD` initially, `<pre-fix>..HEAD` on post-fix re-reviews capped at 5 rounds), resolves contract-preserving `senior` snags and post-build `Review` defects autonomously through a read-only strong-model `Phase Lead` and four-way `Oracle` separation (with zero weakened assertions and engineers denied on locked `Oracle` paths), prints an ephemeral scannable `Landing Audit` at `Branch Landing` without writing to `.workflow/`, and reaches `done` only when every spec rule has a passing acceptance test in each capability it governs and `## Carry-forward` is empty (with `work-planner` as its sole clearer). Mutation gating is tool-blind, diffs against `main` (`main..HEAD`) on a `Working Branch`, and runs the same in Home and copy layouts; surviving mutants on changed lines get one fix round inside `/pull-work` by a unit-suite-only `fix` Card, confirmed equivalents are saved as `Waiver`s without a question, and unproven survivors never stop the `Phase`; every Card runs only its own suites, the full suite runs once at the end of the `Phase`, `/pull-work` repairs a break as a `Late Fix` in the same run and reruns only what broke, a `Gate` suite line is split only in the splittable form that Plan mode checks, `/work-planner` sweeps for known rework causes and has every Card checked against the spec and the files it edits (`Card Check`) before acceptance cases are written, fixing clear faults once and showing disputed faults and spec contradictions to the Developer at the Checkpoint without stopping planning, and `/pull-work` never peeks at background work; the unit suites StrykerJS reruns per mutant never start a process for `landing-audit`, `oracle-edit`, or `review-scope`, whose CLI shells are tested only outside `tests/unit/`. Planning and execution run in separate Conversations, Cards are coded by the cheapest Tier that can do them, `Phase Review` drops redundant `Review` flag approval, and `fixture-leak.mjs` flags only non-contract synthetic literals as a `Review` clue. Routine spec work routes into existing `Product`s and only a second-or-later new `Product` stops for the Developer; locked `Oracle`s hold only machine- and agent-read files while human-facing `Tracked Doc`s refresh once before `Branch Landing`; and `/retire-product` folds or drops a `Product` on a `Working Branch` with no tombstones. Path rules give `core/` in `Personal.Workflow` the treatment that `.github/` has, and leave a `Project Repo`'s own `core/` folder alone; every live file names the source of `Workflow Core` as `core/`. `/queue` and its status script show, with no model call, the active `Feature`, the live stage of each of its `Product`s, queued work, parked `Incubation`s, and one command to paste next; one urgent `Relief` `Phase` runs at a `Phase` boundary, and the paused `Feature` then resumes by itself. With a `Lint Config`, every Card passes a lint and format check on only its own `Files`, existing files are formatted in commits that `Review` does not see, old lint errors are fixed when a planned Card touches their file, a `Review` fix or `Late Fix` stays as small as its finding, a script stops an engineer from silencing a rule, and `Branch Landing` shows one lint count line; without one, nothing changes. `Branch Landing` also shows the mutation score against a 90% target and short counts for the final checks, and none of them blocks the landing. An engineer runs only the tests of its Card's `Done when`, and the guard hook denies it waiting commands and copies of the repository. A `Phase` delivers behavior from end to end while its Cards are cut by module, a `Walking Skeleton` comes first only when two or more changed modules meet, logic is proven by locked unit tests that call only listed public functions, and acceptance tests cover commands, files, and connections. `Phase Lead` fixes sibling copies only in the active `Product` and reports the others as follow-ups, a program answers who owns a file, one failed test repair is retried without the Developer, and the slowest acceptance tests move to locked unit tests with their `Scenario` IDs kept.
 
 ## Requirements
 
@@ -370,7 +370,7 @@
     - **Outside cause** (missing tool, network, credential, or permission): no `Phase Lead` dispatch and no retry; the Card takes the blocked path, and the brief names the cause and what the Developer must do.
     - **Any other cause**: `/pull-work` dispatches `phase-lead` (R145) once for that stop, with the Card, every stop report so far, the check output, the kept diff, the spec path, and `.workflow/language.md`. `Phase Lead` returns exactly one outcome:
       - `retry`: contract-preserving guidance. It may add non-`Oracle`, non-`.workflow/` paths to the Card's `Files` and add facts to its `Decisions` that the spec and Glossary already fix; every such change is written to the Card in the phase file. With a `Lint Config`, an added path follows R194 and R195, and is never a lint or format settings file (R197). A fresh `senior-engineer` (new context, never the failed one) then gets the Card and the guidance.
-      - `fixture repair`: the stop comes from a locked acceptance test or harness fault that needs zero assertion change; R147 repairs it, and after approval and re-lock a fresh `senior-engineer` gets the Card.
+      - `fixture repair`: the stop comes from a locked test or harness fault that needs zero assertion change, or from a listed public function (R214) that cannot do its work in its planned shape; R147 repairs it, and after approval and re-lock a fresh `senior-engineer` gets the Card.
       - `stop` with one trigger, `spec-gap`, `weakened-assertion`, or `adr-candidate` (R145): no retry; the Card takes the blocked path, and the brief names the trigger (`spec-gap` also prints a black-box `/behavior-spec <slug>` prompt naming the observable gap).
   - **Retry cap**: at most 2 fresh `senior-engineer` retries per Card per `/pull-work` run. A `senior` Card gets at most 3 `senior-engineer` dispatches and 2 `phase-lead` dispatches; an escalated `junior` Card gets at most 1 `junior-engineer` and 3 `senior-engineer` dispatches.
   - **Exhaustion (`Stall`)**: a stop on the last allowed `senior-engineer` dispatch reverts as above, dispatches no `phase-lead`, takes the blocked path, and prints `Stall: SNN stopped after 2 senior retries - <cause>`.
@@ -648,7 +648,7 @@
 - Data: the round's **targets** are the first gate run's survivors that match no `Waiver` (R158) and lie on changed lines (R205). An **unproven** survivor is a target that is not killed, not confirmed equivalent (R129), and not settled by R204.
 - Rules:
   - On `exit 2` with at least 1 target, `/pull-work` runs exactly one fix round per mutation step, in this order:
-    1. **Fix Card**: one new `fix` Card (`Tier: senior`) in the phase file lists the targets (R153). Its `Files` are only paths matching the result's `unitSuites`, and its `Done when` runs only those unit suites (R150). It is dispatched once. It may claim a target `equivalent` with a reason instead of killing it. A claim covers every target with the same `Waiver` key (R159).
+    1. **Fix Card**: one new `fix` Card (`Tier: senior`) in the phase file lists the targets (R153). Its `Files` are only paths matching the result's `unitSuites` that lie outside every `Plan`'s `Oracle`; it never edits a locked unit test (R213). When no such path exists, `Files` holds one new unit suite instead, listed as `create`, outside every `Oracle` at a path that the mutation run reads. Its `Done when` runs only the `unitSuites`, locked ones included, and that new suite (R150). It is dispatched once. It may claim a target `equivalent` with a reason instead of killing it. A claim covers every target with the same `Waiver` key (R159).
     2. **Checks**: the Card's R98 checks. They fail when the Card stops or changes a path outside its `Files`, such as production code, an `Oracle` path, a tool config, or the `Mutation Config`.
     3. **`Mutation Reviewer`** judges the new tests and the claims once (R129). `/pull-work` takes back each rejected test and saves each confirmed equivalent (R158).
     4. **Rerun**: the gate script runs once more (R126) when at least one new or changed test remains. Without one there is no rerun, and the first run's numbers stand.
@@ -664,6 +664,8 @@
 - Examples:
   - Given `exit 2` with target `src/total.mjs:12:9:ConditionalExpression`, when fix Card S08 adds a boundary assertion, `Mutation Reviewer` approves, and the rerun exits `0`, then HEAD is `test(calc): kill P03 mutation survivors` and the full suite starts.
   - Given 48 targets, when the round kills 35, 3 are confirmed equivalent, and the rerun exits `2` with the other 10, then no second fix Card is written, S08 is `completed`, the full suite starts in the same run, and the Developer is asked nothing.
+  - Given `unitSuites` names the locked `tests/calc/unit/total.test.mjs` and the unlocked `tests/unit/total.test.mjs`, when fix Card S08 is written, then its `Files` holds only `tests/unit/total.test.mjs`, and its `Done when` runs both.
+  - Given `unitSuites` names only the locked `tests/calc/unit/total.test.mjs`, when S08 is written, then its `Files` holds one `create` path outside every `Oracle`, and an S08 that edits the locked file fails its checks (failure).
   - Given S08 adds 3 test cases and `Mutation Reviewer` rejects an assertion in one of them, when the round continues, then that case is gone, the other 2 stay, the rerun measures only those 2, and the commit holds only those 2.
   - Given S08 edits `src/total.mjs`, when its checks run, then `src/total.mjs` and `tests/unit/` equal HEAD before the round, no `mutation-reviewer` and no rerun runs, and the full suite starts with every target counted as unproven (failure).
   - Given S08 is with `senior-engineer`, when another session creates the uncommitted file `.workflow/incubations/idea.md` and S08's checks then run, then `.workflow/incubations/idea.md` no longer exists, S08's test changes are reverted, and the full suite starts (failure).
@@ -902,6 +904,7 @@
     - The outgoing spec and `Plan` folder are always Drop.
     - A `Tracked Doc` whose tag names the outgoing slug -> Keep. The outgoing slug is replaced by the resting targets (no duplicates). When no slug remains, the tag line is removed.
     - An outgoing `Oracle` path that also sits inside another `Product`'s `Oracle` -> `Keep: <path>: locked by <slug>`. It is never deleted or moved.
+    - A `Product Map` that names the outgoing slug, and a `Slow Test List` that names an outgoing file, each get one Keep row (R212, R217) and no Leftover references row.
   - Leftover references: tracked files outside `.workflow/sessions/` and outside Drop rows are grepped for the outgoing slug, `<slug>-spec.md`, `.workflow/plans/<slug>`, and each outgoing `Oracle` path. An `Oracle` path matches only as a whole repository-root path: an outgoing `tests/acceptance` matches `tests/acceptance/a.test.mjs` but not `core/tools/x/tests/acceptance` or `tests/acceptance-old`.
     - `report` rows: files under `.workflow/adr/`, `.workflow/incubations/`, `docs/research/`, and files locked by another `Product`; in every other file, lines that match only an `Oracle` path and do not name the slug, spec, or `Plan` folder.
     - `sweep` rows: in all other files, the lines that name the slug, spec, or `Plan` folder. Only these lines are rewritten or removed.
@@ -947,7 +950,7 @@
     3. Move suites and support files: each moved file goes to its new path inside a target `Oracle`. A support file with 2 or more target rows is written once per target. Inside each moved file, every reference to another file or to the repository root is rewritten so that it reaches the same place from the new path: the moved copy in the same target when that file moved there, otherwise its unchanged path. All other strings stay unchanged, and every moved suite passes as it did before the move. The target `Plan`'s `Oracle:` line gains each new path unless an existing path already covers it. Files already in a target `Oracle` are never edited.
     4. Each target `Plan`'s `Reconciled:` line is set so that `reconcile-check status <target>` reports `unchanged` on the `Working Branch`. `Tests locked:` lines are not changed before `Branch Landing`.
     5. Drop: the outgoing spec, `.workflow/plans/<slug>/`, and Drop suites and support files are deleted. No tombstone is added anywhere in `.workflow/`: no stub file, no retired-`Product` line, and no Glossary entry. `.workflow/sessions/` is unchanged.
-    6. Keep: tag lines are rewritten as planned.
+    6. Keep: tag lines, the `Product Map`, and the `Slow Test List` are rewritten as planned.
     7. Sweep: each `sweep` reference is rewritten to its target equivalent or removed. `report` references stay unchanged and are repeated in the brief.
     8. One commit on the `Working Branch`: `refactor: retire <slug>` (0 targets) or `refactor: fold <slug> into <t1>, <t2>`.
   - Lock scope: for every `Product` other than the outgoing one, edits to files tracked at its `Tests locked` ref inside its `Oracle` stay denied by the locked-test guard throughout. No such `Oracle:` line loses a path, and the guard hook stays enabled.
@@ -1011,7 +1014,9 @@
   - Stop triggers, the only three:
     - `spec-gap`: the spec is wrong, silent, or contradictory about the correct behavior.
     - `weakened-assertion`: the fix needs an existing locked assertion, test title, or expected value changed, removed, or loosened.
-    - `adr-candidate`: the fix changes a public interface, a persisted format, or another hard-to-reverse decision.
+    - `adr-candidate`: the fix changes a public interface, a persisted format, or another hard-to-reverse decision. A public function of a module (R214) is no public interface here.
+  - A **sibling copy**: a place with the same defect class that the round's `Review` diff (R137) does not hold, whether a lens reported it or the sweep found it.
+  - A **follow-up**: one file outside the active `Product` that holds at least 1 sibling copy of a confirmed defect. It names the first copy's line, the defect class, and the file's owner.
 - Rules:
   - `/pull-work` dispatches `phase-lead` once per `Review` round that has at least 1 finding (R122, R146), with every lens output, the diff range, the spec path, `.workflow/language.md`, the active `Phase`'s Cards, and the `fixture-leak` clues; once per `senior` stop (R99), and once per mutation step with a claim that `Mutation Reviewer` rejected (R204). `/work-planner` never dispatches it; `Card Check` items go to the Developer (R175, R176).
   - **Merge**: findings with the same cause, from any lens or line, become one merged finding citing each source finding.
@@ -1021,8 +1026,13 @@
     3. Otherwise it is confirmed: a fix is cheaper than more proof.
   - **Trigger coverage**: each confirmed finding names its trigger (the input or state that makes the defect happen) and every Card `Kind`, every lane or run mode, and every edge-case input in which that trigger reaches the defect, not only the one the lens reported. The fix Card's `Restores: review - <merged finding>` and `Goal` name all of them, and its regression cases (R147) cover each one that a black-box test can show.
   - **Drop** every other note (duplicate, style, out of scope) with a one-line reason. Each dropped item is one line, `<path>:<line> - <reason>`, in the brief and the `Landing Audit` (R149), and never in a tracked file.
-  - **Sibling sweep**: for each confirmed defect, search the repository outside the `Oracle` and `.workflow/` for sibling copies of the same defect class, including files outside the diff. Every copy joins the same fix Card.
-  - **Group**: one fix Card per defect class: `Kind: fix`, `Restores: review - <merged finding>`, `Files` naming every copy, the scoped `Done when` of R150 (its regression cases plus the unit and CLI suites in `Files`), and the `Oracle` paths under `Do not`. `Tier` is `junior` or `senior` (fresh engineer context) in the `standard` lane, and `main` in the `small` lane (R97). When the spec or the Card's `Decisions` pin the correct behavior and a black-box test can show the defect, the fix Card has an additive regression case (R147), locked before any fix Card of the round is dispatched (R173).
+  - **Sibling sweep**: for each confirmed defect, search the repository outside the `Oracle` and `.workflow/` for sibling copies of the same defect class, including files outside the diff. `Phase Lead` asks the `Product Map` program (R212) who owns each file that holds one, and never opens the map:
+    - The active `Product` is the only owner or one of several: the copy joins the same fix Card.
+    - Only other `Product`s own the file, or nobody does: the copy becomes a follow-up. The file is not changed and gets no Card and no regression case.
+    - The repository has no `Product Map`: every copy joins the same fix Card.
+    - The map is not valid: every copy becomes a follow-up with `owner: unknown`.
+  - A defect inside the round's `Review` diff is fixed whoever owns the file, because this `Phase` wrote or changed it. The same rules hold for `Late Fix` rounds (R201) and rejected claims (R204).
+  - **Group**: one fix Card per defect class: `Kind: fix`, `Restores: review - <merged finding>`, `Files` naming every copy that is no follow-up, the scoped `Done when` of R150 (its regression cases plus the unit and CLI suites in `Files`), and the `Oracle` paths under `Do not`. `Tier` is `junior` or `senior` (fresh engineer context) in the `standard` lane, and `main` in the `small` lane (R97). When the spec or the Card's `Decisions` pin the correct behavior and a black-box test can show the defect, the fix Card has an additive regression case (R147), locked before any fix Card of the round is dispatched (R173).
   - **Run autonomously**: `/pull-work` writes the fix Cards to the phase file (continuing the `S` numbering), sets the `Phase` back to `in progress` and `Next` to those Cards, commits, locks the round's regression cases, and dispatches the fix Cards (R97, R99, R173). It asks no question and does not redirect to `/work-planner`.
   - **Stop immediately** on any trigger in a `Review` round (R201 names the stops of a `Late Fix` round, and R204 has none): `/pull-work` dispatches no fix Card from that round. It adds one `blocked` Card whose Diagnosis names the trigger, its finding, and every other merged finding of the round, sets `Next: blocked SNN`, commits, prints the trigger, and ends with the `/work-planner` Continue line; `spec-gap` also prints a black-box `/behavior-spec <slug>` prompt. Fixes committed in earlier rounds stay.
   - `phase-lead` never writes `## Carry-forward`, plans a `build` Card, or chooses an outcome outside R99's three (`retry`, `fixture repair`, `stop`) for a `senior` stop.
@@ -1030,9 +1040,12 @@
   - a trigger in the round -> stopped as `<trigger>`; 0 fix Cards from that round dispatched; tree clean; `Next: blocked SNN`.
   - a dropped finding later printed as `checked, holds` from a probe that did not run, a `phase-lead` file change, or a `phase-lead` dispatch by `/work-planner` -> violates R145.
   - a confirmed finding that names one Card `Kind` or mode when its trigger also reaches the defect in another -> violates R145.
+  - a sibling copy that only another `Product` owns and that a fix Card changes, or one that is neither fixed nor a follow-up -> violates R145.
 - Examples:
   - Given lens 1 reports `scripts/gate-esm.mjs:40 - ... - failing input: path "a b/x.mjs"`, lens 2 reports the same quoting defect at `scripts/gate-esm.mjs:41`, and `scripts/gate-ts.mjs`, `scripts/gate-js.mjs`, and `scripts/gate-net.mjs` spawn the same way, when `phase-lead` runs, then one merged finding cites both, and one fix Card S07 lists all 4 scripts in `Files`.
   - Given a lens reports that a `build` Card's revert leaves an untracked file in place, and the same revert path runs for `fix` and `test-fix` Cards and in the `small` lane, when `phase-lead` confirms it, then the merged finding and fix Card S07's `Restores` and `Goal` name `build`, `fix`, `test-fix`, and the `small` lane, and S07 has a regression case for each.
+  - Given active `Product` `calc`, a confirmed quoting defect in `src/calc/run.mjs`, and copies in `src/calc/list.mjs` (owner `calc`), `src/shared/spawn.mjs` (owners `calc`, `ledger`), `src/ledger/run.mjs` (owner `ledger`), and `tools/old.mjs` (no owner), when `/pull-work calc` runs the round, then fix Card S07 lists the first 3 files, and `src/ledger/run.mjs` and `tools/old.mjs` equal HEAD and are 2 follow-ups.
+  - Given lens 3 itself reports the copy in `src/ledger/run.mjs`, which P04 did not change, when `phase-lead` runs, then it is a follow-up and the file is unchanged (failure guard).
   - Given a finding with `failing input: empty string ""` whose probe passes, when `phase-lead` runs, then the brief and `Landing Audit` show `src/parser.mjs:42 - checked, holds (probe: ...)`, and no Card is added.
   - Given a 1 MB cap finding where real data has 6 commits against a limit of ~40,000, when `phase-lead` runs, then it is dropped with `checked, holds (measured: 6 commits vs limit ~40,000; revisit if a Handoff file exceeds 4,000 commits)`.
   - Given a 1 MB cap where the largest real spec is 108 KB (~10x headroom), when `phase-lead` runs, then it is confirmed and becomes a fix Card.
@@ -1042,7 +1055,7 @@
 - Rules:
   - A fix round is: `phase-lead`'s fix Cards for one sweep or re-review, with their regression cases (R147), dispatched and passing their own tests (R150). `<pre-fix>` is HEAD when `Review` handed those findings to `phase-lead`.
   - After every fix Card of the round is `completed`, `/pull-work` re-reviews: all three lenses in one parallel batch on the R137 re-review diff. No full suite and no mutation run happens between rounds. Findings go to `phase-lead` (R145). A confirmed defect starts the next round; no confirmed defect completes `Review`.
-  - **Cap**: at most 5 fix rounds per `Phase`, including rounds for a fix that R204 orders. `Late Fix` rounds have their own limit (R201). The count holds across `/pull-work` runs and Conversations for the same `Phase`, and restarts only after `/work-planner` Revise acts on a `blocked` Card of that `Phase`.
+  - **Cap**: at most 5 fix rounds per `Phase`. A fix that R204 orders is no round. `Late Fix` rounds have their own limit (R201). The count holds across `/pull-work` runs and Conversations for the same `Phase`, and restarts only after `/work-planner` Revise acts on a `blocked` Card of that `Phase`.
   - **`Stall`**: a confirmed defect in round 5's re-review dispatches no sixth round. `/pull-work` adds one `blocked` Card whose Diagnosis lists the remaining findings, sets `Next: blocked SNN`, commits, prints `Stall: review did not converge after 5 fix rounds - <n> findings remain` and one line per finding, and ends with the `/work-planner` Continue line.
   - `fixture-leak` hits on a round's fix Cards become clues for that round's re-review only; they never add a round (R148).
 - Failure:
@@ -1054,38 +1067,50 @@
   - Given round 3 ends when a Conversation closes, when `/pull-work calc` resumes P04, then the next round is round 4.
 
 ### R147 - Autonomous `Oracle` edits keep every locked assertion, and `test-author` writes with synthetic tool names and real helper shapes
-- Data: two kinds of autonomous `Oracle` edit are allowed:
+- Data: three kinds of autonomous `Oracle` edit are allowed. Each keeps every existing case and every expected result:
   - **Fixture or harness repair**: changes only fixture setup or the test harness environment (environment variables, spawn options, temp folders, the working folder of the process under test) in the Card's acceptance test files or a shared support file. It adds or removes 0 lines matching the `Harness` `assert` regex, keeps every test title and expected value at the lock, removes or skips no test, and changes no test-runner option.
   - **Additive regression case**: adds new test cases, each tagged with a scenario ID that `Traceability` checks. Every existing case, test title, assertion, and helper stays byte-identical to the lock. The source text of each new case's title holds its scenario ID as a literal tag, such as `[R3-05]`, never one built by a loop, template, or concatenation. A new case fails on the code before its fix with the finding's failing input, as an assertion failure and not a harness error.
+  - **Changed call** (`Scope: call`): changes how a locked unit test calls a listed public function whose shape has to change: its import, its name, the form of its arguments, or how its result is read. It adds, removes, or changes 0 lines matching the `Harness` `assert` regex. Every changed line belongs to such a call, and every input value stays the same. An added argument only takes a value that the case or its `Scenario` already gives. It covers every locked unit test of the active `Product` that calls the function.
 - Rules:
   - **Four-way separation**:
-    1. `phase-lead` specifies the edit: kind, test paths, and what changes and why (R99, R145).
+    1. `phase-lead` specifies the edit: kind, test paths, and what changes and why (R99, R145). For a changed call it also gives the function's old and new shape. `/pull-work` writes the new shape into the `Public functions` of every Card that lists the function, and adds the production files that call it to the served Card's `Files`.
     2. `/pull-work` writes it as a Card and opens the existing `Oracle`-only window, `Next: fixture repair SNN`. While the window is open, the locked-tests guard allows edits only to that Card's `Acceptance tests` paths and denies every other locked `Oracle` path. No `junior-engineer` or `senior-engineer` is dispatched.
     3. `test-author` makes the edit inside the window and changes nothing outside the Card's `Acceptance tests` paths.
-    4. The Fixture Repair Check runs: first `oracle-edit.mjs check <slug> <SNN>`, then the Card's own tests (R150). Only after both pass does `/pull-work` dispatch read-only `test-reviewer`, never in parallel with them. `test-reviewer` returns `approve` or `reject` with a per-check `pass` or `fail - <path:line> <what changed>`. For a regression case it also checks that existing content is unchanged, that the change only adds, that each new case is tagged, and that each new case fails on the current code for the finding's reason.
+    4. The Fixture Repair Check runs: first `oracle-edit.mjs check <slug> <SNN>`, then the Card's own tests (R150). Only after both pass does `/pull-work` dispatch read-only `test-reviewer`, never in parallel with them. `test-reviewer` returns `approve` or `reject` with a per-check `pass` or `fail - <path:line> <what changed>`. For a regression case it also checks that existing content is unchanged, that the change only adds, that each new case is tagged, and that each new case fails on the current code for the finding's reason. For a changed call it checks that each changed line belongs to a call of the named function and that the input values are the same.
   - **Approve**: `/pull-work` commits the tests, then moves `Tests locked` to that commit in a second commit (the existing Fixture Repair commit pair), and only then dispatches a fresh engineer for the retried Card, or for the fix Card once every regression case of the round is locked (R173).
-  - **Tag retry**: a tag-format miss is an `oracle-edit.mjs check` exit 1 on a `Scope: regression` Card where every reported miss is about a new case's tag: an `Adds` ID with no new case that holds its literal tag, or a new case whose tag is not in `Adds`. On the first one for a Card in a run, `/pull-work` keeps the draft, dispatches `test-author` once more with the miss lines, reruns the whole Fixture Repair Check, prints `Tag retry: SNN - <miss>[; <miss>...]` in the brief, and asks the Developer nothing. Any miss on that rerun rejects. With a `Lint Config`, the Fixture Repair Check also runs R196's check, and a lint or format miss, on a Card of either `Scope`, shares this one retry. A check that also reports any other miss (a removed or changed locked line, a path outside the Card, or no `Adds` line) rejects at once.
-  - **Reject**, or any Fixture Repair Check miss other than a first tag-format, lint, or format miss: every `Oracle` path returns to `Tests locked`, and `/pull-work` stops on the existing Fixture Repair failure path: the Card becomes `Scope: assertion` with the reviewer's report (or the check's miss lines when no reviewer ran), `Next: phase review PNN`, a commit, and the `/work-planner` Continue line. No engineer is dispatched.
+  - **One retry**: a Card gets at most 1 retry per run, whatever the reason: a miss of the Fixture Repair Check, R196's lint check included, or a `reject` by `test-reviewer`. `/pull-work` dispatches `test-author` once more with the miss lines or the reviewer's report, reruns the whole Fixture Repair Check, and dispatches `test-reviewer` when it passes. It dispatches no `phase-lead` for it and asks the Developer nothing.
+    - When every reported miss is about a new case's tag (an `Adds` ID with no new case that holds its literal tag, or a new case whose tag is not in `Adds`), lint, or format, the draft is kept, and the Brief prints `Tag retry: SNN - <miss>[; <miss>...]`.
+    - For every other miss or `reject`, the Card's test paths first return to `Tests locked`, and the Brief prints `Repair retry: SNN - <miss, or the reviewer's reason>`.
+  - **No retry**: the edit is rejected at once when:
+    - the draft removes or changes a locked line that matches the `Harness` `assert` regex, or the reviewer reports a changed assertion, test title, or expected value
+    - `test-author` or `test-reviewer` reports that the case can only pass with another expected result, or that the spec does not say what the result is
+  - **Rejected**: an edit rejected at once, or a second miss or `reject` for the same Card in a run. Every `Oracle` path of the Card returns to `Tests locked`, and `/pull-work` stops on the existing Fixture Repair failure path: the Card becomes `Scope: assertion` with the reviewer's report (or the miss lines when no reviewer ran), `Next: phase review PNN`, a commit, and the `/work-planner` Continue line. When the reason is a silent spec, the brief also prints a black-box `/behavior-spec <slug>` prompt. No engineer is dispatched.
   - Outside an open window, every locked `Oracle` edit is denied for every agent. An engineer's `Oracle` change is always an R99 stop.
   - The `small` lane follows the same four roles, with no lock to move; `test-reviewer` diffs against HEAD.
-  - **Writing rules**: on every `test-author` run, in `/work-planner` and `/pull-work` and in both lanes, it follows two rules before the `Oracle` is locked. These are writing rules, not an extra check or an extra dispatch.
+  - A changed call that a `Review` round needs is locked in the same step as the round's regression cases (R173).
+  - **Writing rules**: on every `test-author` run, in `/work-planner` and `/pull-work` and in both lanes, it follows three rules before the `Oracle` is locked. These are writing rules, not an extra check or an extra dispatch.
     - **Synthetic tool names**: every tool name that a fixture writes as data for the code under test (in a config, a manifest, a `Stack:` line, or a command line the code reads) is a synthetic name that is no real tool, package, or command, such as `acme-mut`. A real name, such as `stryker`, never appears there.
     - **Real helper shape**: before an acceptance case asserts on what a shared helper returns (a helper that other tests or the product code also call), `test-author` reads that helper and asserts only the return shape, field names, and order the helper returns.
+    - **Call on its own line**: in a locked unit test, no line that matches the `Harness` `assert` regex holds the call of a public function. The call stands on lines of its own, and the assertion uses its result. A case that expects an error wraps the call in a named function first. So a changed call never touches an assertion line.
 - Failure:
   - a locked fixture that writes a real tool name as data -> violates R147.
   - a locked acceptance case that fails on correct code because it assumes a helper shape or order the helper does not return -> violates R147.
-  - a reviewed edit that changes an existing assertion, test title, expected value, or helper -> `reject`; `Oracle` restored; `Next: phase review PNN`; no engineer dispatched.
+  - a reviewed edit that changes an existing assertion, test title, or expected value -> rejected at once; `Oracle` restored; `Next: phase review PNN`; no engineer dispatched.
   - an engineer edit to a locked `Oracle` path -> denied by the guard, and the Card's `Oracle` check fails (R99).
-  - a second tag-format miss for the same Card in a run -> `Oracle` restored; `Next: phase review PNN`; no `test-reviewer` and no engineer dispatched.
+  - a second miss or `reject` for the same Card in a run, whatever the first one was -> `Oracle` restored; `Next: phase review PNN`; no engineer dispatched.
+  - a third `test-author` dispatch for one Card in a run, or a changed call on an assertion line -> violates R147.
   - a `test-reviewer` dispatch before `oracle-edit.mjs check` exits 0 -> violates R147.
 - Examples:
   - Given S03's locked test spawns the CLI with an inherited `NODE_TEST_CONTEXT`, when `phase-lead` specifies a repair that clears that variable in the shared helper's spawn options, then `test-author` changes only that helper, `test-reviewer` approves, HEAD gains `test(calc): repair fixtures for S03` and then `docs(calc): relock tests after S03`, and a fresh `senior-engineer` gets S03.
   - Given a confirmed defect for input `"a--b"` and fix Card S09, when `test-author` adds `[R3-05] slug "a--b" is rejected` in a new file, then `test-reviewer` approves after it fails on the current code, the lock moves, and S09 is then dispatched.
-  - Given a repair that changes `assert.equal(count, 3)` to `assert.equal(count, 4)`, when `test-reviewer` runs, then it returns `reject`, the test file equals `Tests locked`, `Next` is `phase review P04`, and no engineer is dispatched (failure).
+  - Given a repair that changes `assert.equal(count, 3)` to `assert.equal(count, 4)`, when `oracle-edit.mjs check` runs, then it exits 1, there is no retry, the test file equals `Tests locked`, `Next` is `phase review P04`, and no engineer is dispatched (failure).
   - Given `Next: P04 S09`, when `senior-engineer` edits the locked `tests/acceptance/p04-s02.test.mjs`, then the edit is denied (failure).
   - Given regression Card S09 with `Adds: R3-05, R3-06`, when `test-author` first writes one loop over titles built as `[${id}] ...`, then `oracle-edit.mjs check` reports `R3-05 has no new case` and `R3-06 has no new case`, `test-author` is dispatched once more, the second check passes, `test-reviewer` runs once, and the Developer is asked nothing.
   - Given the same S09 whose retry again has no literal `[R3-06]` title, when the second check exits 1, then the test paths equal `Tests locked`, `Next` is `phase review P04`, and `test-reviewer` was dispatched 0 times (failure).
-  - Given a draft for S09 that removes a locked line and also has no `[R3-06]` case, when the check exits 1, then there is no tag retry and the edit is rejected (failure).
+  - Given a draft for S09 that removes a locked assertion line and also has no `[R3-06]` case, when the check exits 1, then there is no retry and the edit is rejected (failure).
+  - Given `test-reviewer` rejects S09 because its new case passes or fails depending on whether two commits fall in the same second, when `/pull-work calc` continues, then S09's test paths return to `Tests locked`, the Brief prints `Repair retry: S09 - ...`, `test-author` is dispatched once more with that reason, and after approval S09 is locked with 0 Developer questions.
+  - Given S09 first had a tag miss and `test-reviewer` then rejects the corrected draft, when `/pull-work calc` acts, then there is no second retry, the test paths equal `Tests locked`, and `Next` is `phase review P04` (failure).
+  - Given S04's engineers stop because the listed `total(items)` also needs a currency, which S04's scenarios already give, when `phase-lead` returns `fixture repair` with the new shape `total({ items, currency })`, then `test-author` changes only the call lines, every assertion line equals `Tests locked`, S04's `Public functions` holds the new shape, a fresh `senior-engineer` gets S04, and the Developer is asked nothing.
   - Given S10's scenario needs a `Mutation Config` fixture with a tool, when `test-author` writes it in `/work-planner`, then the fixture names a synthetic tool such as `acme-mut`, and no locked file under S10's `Acceptance tests` holds `stryker`.
   - Given the shared helper `readPhase()` returns `{ cards: [...], header }` with Cards in file order, when `test-author` writes a case that asserts on its result, then the case reads `result.cards` in file order and passes on correct code.
 
@@ -1119,8 +1144,14 @@
   - <SNN>: <defect class> (<n> files)
   - <SNN>: senior retry <i> - <Phase Lead diagnosis>
   Oracle: unchanged since <Tests locked> | <e> autonomous edits, test-reviewer approve <a>/<e>
-  - <SNN>: <fixture repair|regression case> - <verdict>
+  - <SNN>: <fixture repair|regression case|changed call> - <verdict>
+  Changed calls: <n>
+  - <SNN>: <path>: <old shape> -> <new shape>
+  Follow-ups: <n>
+  - <path>:<line> - <defect class> - owner: <slug>[, <slug>...]
   ```
+
+  - `Changed calls:` has one line per public function whose call changed in a locked test (R147), and `Follow-ups:` one line per follow-up (R145). `owner:` is `none` for a file with no owner and `unknown` when the `Product Map` is not valid. Each of the two parts appears only when its count is not 0.
 
   - Clean parts collapse to one line each: `Review: <phases>: clean (3 lenses, 0 findings)`, `Fixes: none`, `Oracle: unchanged since <Tests locked>`.
   - A `small`-lane `Product` (its `Plan` holds `Tests locked: none (small lane)`) with no `Oracle` edit Card on the `Working Branch` has no lock ref: alone, its line is `Oracle: unchanged, no lock (small lane)`; with 2 or more modified `Product`s, its entry in the `unchanged since` list is `<slug> no lock (small lane)`, and other `Product`s keep `<slug> <Tests locked>`.
@@ -1128,15 +1159,19 @@
   - A `Phase` completed before this change, with no audit facts, shows `Review: <phase>: not recorded`.
 - Rules:
   - The `Landing Audit` appears at every `Branch Landing` presentation by `/pull-work`, including re-offers after `hold` in a later Conversation. Then come R135's existing landing lines and R140's `Tracked Docs:` line, with a `Lint Config` the lint lines of R200, the final-check lines of R207, and the `approve` / `hold` question.
-  - Fix Cards from R204 and `Late Fix`es (R201), and the findings of their `Review`, count in the `Review`, `Fixes`, and `Oracle` parts like those of any other round.
+  - `Late Fix`es (R201), and the findings of their `Review`, count in the `Review`, `Fixes`, and `Oracle` parts like those of any other round. A fix Card from R204 counts in `Fixes` and `Oracle`, and its line ends with `, no Review`.
+  - A follow-up asks the Developer nothing, adds no Card, and does not remove `approve`.
   - It writes no file under `.workflow/`, leaves no untracked file, and adds no question.
   - `/retire-product`'s `Branch Landing` (R143) prints no `Landing Audit`.
 - Failure:
   - a `Landing Audit` that writes or leaves any file -> violates R149; `git status --porcelain` stays as it was before `Branch Landing`.
   - a `small`-lane `Oracle` line showing `since none`, `since main`, or a commit hash -> violates R149.
+  - a follow-up or a changed call with no line -> violates R149.
 - Examples:
   - Given P04 landed clean with no snag, when `Branch Landing` is presented, then `Landing Audit:` is followed by exactly 3 lines, `Review: P04: clean (3 lenses, 0 findings)`, `Fixes: none`, and `Oracle: unchanged since <ref>`, then the existing landing lines.
   - Given P04 had 7 findings, 2 dropped, one 4-file sibling-sweep fix Card S07, one `senior` retry on S05, and one approved fixture repair S03, when `Branch Landing` is presented, then the `Review` line counts 7 findings and 2 dropped with 2 `- dropped` lines, `Fixes` lists S07 (4 files) and S05's retry, and `Oracle` shows `1 autonomous edits, test-reviewer approve 1/1`.
+  - Given the follow-ups of R145's `calc` example, when `Branch Landing` is presented, then the audit holds `Follow-ups: 2`, `- src/ledger/run.mjs:41 - unquoted path - owner: ledger`, and `- tools/old.mjs:18 - unquoted path - owner: none`, and `approve` is available.
+  - Given S04's changed call from R147, when `Branch Landing` is presented, then the audit holds `Changed calls: 1` and `- S04: src/total.mjs: total(items) -> total({ items, currency })`.
   - Given the Developer answers `hold` and reruns `/pull-work calc` in a new Conversation, when `Branch Landing` is re-offered, then the same `Landing Audit` prints and `git status --porcelain` is empty.
   - Given `small`-lane `calc` with `Tests locked: none (small lane)` landed P01 clean with no `Oracle` edit Card, when `Branch Landing` is presented, then `Landing Audit:` is followed by exactly `Review: P01: clean (3 lenses, 0 findings)`, `Fixes: none`, and `Oracle: unchanged, no lock (small lane)`, and no line reads `Oracle: unchanged since none` (failure guard).
   - Given modified `Product`s `calc` (`Tests locked: abc1234`) and `small`-lane `ledger`, neither with an `Oracle` edit Card, when `Branch Landing` is presented, then the `Oracle` line is `Oracle: unchanged since calc abc1234, ledger no lock (small lane)`.
@@ -1149,7 +1184,7 @@
     - `setup` (including a split Card, R164): the suites its change affects, each named by file path on the Card.
     - `fix` from `Review` (R145): the regression cases in the `Adds` of the `test-fix` Card it depends on, plus every unit and CLI suite in its `Files`.
     - `fix` from `Triage` or Revise, every `Late Fix` with `Kind: fix` (R201) included: the scenarios in its `Restores`, every other failing test it was written for, plus every unit and CLI suite in its `Files`.
-    - `fix` from a mutation round (R128): exactly the gate result's `unitSuites` entries (the unit suites importing the mutated files, R161), as before.
+    - `fix` from a mutation round (R128): exactly the gate result's `unitSuites` entries (the unit suites importing the mutated files, R161), and the new suite that R128 allows.
     - `test-fix`, any `Scope`: its `Restores` or `Adds` scenarios in its `Acceptance tests`.
     - a cleanup Card (R195), whatever its `Kind`: the existing suites that exercise the file, each named by file path on the Card.
   - A unit or CLI suite in `Files` is a test file listed there that is outside every `Plan`'s `Oracle`. It runs whole. A failing test with no scenario ID runs through its whole test file.
@@ -1160,7 +1195,7 @@
   - `/pull-work`'s check after the Card (R152) reruns the same `Done when` and nothing wider.
   - A newly written `Done when` holds no `{regression-exclude}`: no other Card's unfinished scenario is ever selected. A Card written earlier that holds it is materialized as before and needs no edit.
   - A `Review` fix Card with no regression case and no unit or CLI suite in `Files` runs no test: its `Done when` is `git diff --check HEAD -- <Files>`, and the re-review (R146) and the full suite judge the fix.
-  - The Fixture Repair Check (R147) runs only the Card's own tests. While the Card that a `Scope: fixture` repair serves is not `completed`, the result of that Card's scenarios does not fail the check.
+  - The Fixture Repair Check (R147) runs only the Card's own tests. While the Card that a `Scope: fixture` repair serves is not `completed`, the result of that Card's scenarios does not fail the check. For a changed call (`Scope: call`), every case must run and be reported, and its result does not fail the check, because the function gets its new shape only afterwards.
   - Both lanes follow these rules.
   - A change that breaks an older test outside the Card's own tests does not stop the Card. It surfaces in the full suite at the end of the `Phase` (R170), and `/pull-work` repairs it as a `Late Fix` (R201) with R151's commit lines.
 - Failure:
@@ -1326,7 +1361,7 @@
   - Unit suite: `tests/unit/<name>.test.mjs` keeps its file name, imports `<name>-core.mjs` instead of the shell, and keeps every test title. The one exception is a test of the shell's direct-run behavior (for example `importing the library does not run the command line`), which moves to the CLI suite.
   - CLI suite: `tests/unit/<name>-cli.test.mjs` moves to `tests/cli/<name>-cli.test.mjs` and keeps every test title, assertion, and expected value. Only references to file paths may change.
   - Unit scope: afterwards no suite under `tests/unit/` names any of the three shell paths in any form (static `import`, `export ... from`, dynamic `import()`, `new URL(...)`, or a spawned command), and none of the three `tests/unit/<name>.test.mjs` suites imports `node:child_process`.
-  - The three `tests/cli/` suites run and pass in every full suite run (R170). They are not in StrykerJS's unit suite set (`tests/unit/**/*.test.mjs`, home-repo-workflow R131), so they never run once per mutant.
+  - The three `tests/cli/` suites run and pass in every full suite run (R170). They are not in StrykerJS's unit suite set (home-repo-workflow R131), so they never run once per mutant.
 - Failure:
   - any of these -> violates R168: one of the three `*-cli.test.mjs` suites is still under `tests/unit/`; a `tests/unit/` suite names a shell path; a pure module imports a listed module or uses `process`; a test title from the six suites before the split is missing afterwards; a `tests/cli/` suite is not run by the `Gate` `suite` command; or a shell's stdout, stderr, or exit code changes for the same input.
 - Examples:
@@ -1480,7 +1515,7 @@
 - Data:
   - `card-reviewer`: a read-only agent, dispatchable by that name in both Harnesses and layouts, with no edit tool and no tool that runs commands. It asks the Developer nothing.
   - It receives the spec path, `.workflow/language.md`, `plan.md`, the active phase file, and the IDs of the Cards to check. It receives no explanation or opinion from the session that wrote the Cards.
-  - Checked fields: the parts of a Card that steer code: `Goal`, `Scenarios`, `Restores`, `Files`, `Patterns`, `Decisions`, and `Do not`.
+  - Checked fields: the parts of a Card that steer code: `Goal`, `Scenarios`, `Restores`, `Files`, `Patterns`, `Decisions`, `Public functions` (R214), and `Do not`.
   - Its report has these lines. Every quote is exact text from one line of the named file and is never empty.
     - `Checked: <SNN>[, <SNN>...]`, naming every Card it was given
     - per spec fault: `Fault: <SNN> <field> - card: "<quote>" - spec: <R#> line <n> "<quote>" - <what the code would do wrong>`
@@ -1495,7 +1530,7 @@
   - **What is read** for a Card:
     - Spec: every requirement it names; every requirement those refer to; every other requirement, quality threshold, external constraint, or product interface whose rule governs a file, command, agent, or Glossary term the Card changes. Only the active `Product`'s spec is read, and no Session is read.
     - Files: every `edit` path in `Files`, read whole, and the line each `Patterns` entry names. `create` paths do not exist yet and are not read.
-  - **Spec fault**: an engineer who follows the Card exactly would write code that breaks a spec rule. This includes a dropped condition, wording broader or narrower than the rule, and a rule that governs the Card's change but is missing from the Card. For a missing rule, the report quotes the Card line that should hold it, or the `Goal`. This includes a `Patterns` line whose copied code would break a spec rule.
+  - **Spec fault**: an engineer who follows the Card exactly would write code that breaks a spec rule. This includes a dropped condition, wording broader or narrower than the rule, and a rule that governs the Card's change but is missing from the Card. For a missing rule, the report quotes the Card line that should hold it, or the `Goal`. This includes a `Patterns` line whose copied code would break a spec rule, and a listed public function that is an internal step and not behavior that the spec describes (R214). For such a function the report quotes the spec rule that the Card's scenarios for the module prove.
   - **File fault**: following the Card's `Decisions` would remove, reorder, skip, or contradict an existing step, ordering rule, or sibling rule in a file the Card edits, and the Card does not name that line as one it replaces. A Card whose `Decisions` quote the line and state its replacement has no file fault for it; the spec check still judges the replacement.
   - **Not a fault**: style, size, `Tier`, or order; a choice the spec leaves open (`Left To Planning`) or does not mention; a rule that another Card of this `Phase`, a completed `Phase`, or a later `Phase` in the roadmap covers, when this Card's code does not break it.
   - The check reports every fault and contradiction in one pass. It never stops at the first one.
@@ -1996,7 +2031,7 @@
   - `/work-planner` runs `fix` on the new test files, then `check`. When a miss is left, the author (`test-author`, or the session itself) corrects the file once and the check runs again. When a miss is still left, `Phase Review` shows the miss lines with that Card and the Card is discussed as a named item (R23), even when the Developer approves all. It ends approved only after the check passes; otherwise it stays `planned`.
   - **Locked tests**: no agent changes a locked test only for lint or format, `fix` and `format` never run on one, and no Card is planned to clean one up. In the `small` lane, a committed acceptance test counts as locked.
   - **A later edit to a locked test** (a `test-fix` Card of any `Scope`) only has to add no new lint error: for each rule, the edited file has at most as many entries in `errors` as it had at the lock. Its format is not checked. A new `Lint Exception` in it follows R197. A new file that the Card adds follows the rule for new files.
-  - **In Fixture Repair** (R147), a lint or format miss is handled like a tag-format miss: `test-author` is dispatched once more with the miss lines. The two kinds of miss share that one retry, and any miss on the rerun rejects.
+  - **In Fixture Repair** (R147), a lint or format miss is handled like a tag-format miss: `test-author` is dispatched once more with the miss lines. Every kind of miss shares the Card's one retry, and any miss on the rerun rejects.
 - Failure:
   - a Card approved while a new acceptance test of it fails the check -> violates R196.
   - an old lint error or old format in a locked test that stops a Card, a fixture repair, or a `Phase` -> violates R196.
@@ -2158,16 +2193,19 @@
 - Rules:
   - When `Mutation Reviewer` rejected at least 1 claim with a distinguishing input, `/pull-work` dispatches `phase-lead` once after the round's commit (R128), with every rejected claim, its input, both behaviors, the spec path, `.workflow/language.md`, and the `Phase`'s Cards.
   - It compares each difference with the `Behavior Spec` and returns one of four results:
-    - **The code breaks the spec** for that input: a `fix` Card with a regression case (R145, R147) repairs it, and `Review` runs on only that fix (R146) before the full suite. No second mutation run follows. The survivor is settled.
+    - **The code breaks the spec** for that input: a `fix` Card with a regression case (R145, R147) repairs it. The survivor is settled.
     - **The spec requires the code's behavior**, and only a test is missing: the survivor stays unproven.
     - **The spec does not care** about the difference: the claim is dropped with a one-line reason in the Brief. The survivor is settled, and no `Waiver` is written.
     - **The spec does not answer**: the survivor stays unproven, and `Branch Landing` shows it as an open spec question (R207). A repair that needs a changed locked assertion or a hard-to-reverse decision is shown the same way.
+  - **Order**: every regression case is locked first, then the fix Cards run (R173), and then the full suite starts. No `Review` round and no second mutation run follows. The Cards' own tests, `test-reviewer`, and the full suite are the only checks of these fixes.
+  - **Limit**: one pass per mutation step. Its Cards come from the one `phase-lead` dispatch, one Card per defect class, and their number has no limit. A break that the full suite finds afterwards is a `Late Fix` (R201).
   - No rejected claim stops the `Phase`, sets a `blocked` Card, or asks the Developer before `Branch Landing`. A `fix` Card from the first result follows R99 like any other Card.
 - Failure:
   - no usable `phase-lead` result for a claim -> the survivor stays unproven, and the `Phase` continues; `phase-lead` is not dispatched again.
-  - a `Phase` stopped by a rejected claim, or a full suite started before a spec-breaking fix is reviewed -> violates R204.
+  - a `Phase` stopped by a rejected claim, a `Review` round started for one, or a full suite started before every fix Card of the pass is `completed` -> violates R204.
 - Examples:
-  - Given a rejected claim with input `len = -1`, where the spec says a negative length is rejected and the code accepts it, when `phase-lead` returns, then fix Card S09 with a regression case is built and reviewed, and the full suite runs after that.
+  - Given a rejected claim with input `len = -1`, where the spec says a negative length is rejected and the code accepts it, when `phase-lead` returns, then S09's regression case is locked, S09 is built, and the full suite starts with 0 `Review Lens` dispatches and 0 gate script runs in between.
+  - Given 3 rejected claims where the code breaks the spec in 2 defect classes, when `phase-lead` returns, then 2 fix Cards are built in one pass, and `Landing Audit` ends both lines with `, no Review`.
   - Given a rejected claim whose two versions differ only in the order of a set that the spec leaves unordered, when `phase-lead` returns, then the claim is dropped with a reason, and the survivor is not counted as unproven.
   - Given a rejected claim for an empty currency code that the spec does not mention, when P04 reaches `Branch Landing`, then it shows `Open spec questions: 1` and one line with that input, and `approve` is available.
   - Given `phase-lead` returns no result for a rejected claim, when `/pull-work calc` continues, then that survivor counts as unproven, `phase-lead` is not dispatched again, and the full suite starts (failure).
@@ -2325,6 +2363,201 @@
   - Given the main session, `phase-lead`, or `test-author`, when it runs `sleep 5` or `git archive HEAD`, then the guard allows the call.
   - Given a repository with no `.workflow/` folder, when `senior-engineer` runs `sleep 5`, then the call is denied (failure).
 
+### R212 - The `Product Map` answers who owns a file
+- Data:
+  - The `Product Map` is `.workflow/product-map.json`: one JSON object with exactly one key, `products`. Its value is an object with one key per `Product` slug, and each value is an array of repo-relative source paths with `/` separators.
+  - A path that ends in `/` is a folder and covers every file under it. Any other path is one file. A path is not absolute and holds no `.` or `..` segment and no glob. It is not inside `.workflow/` or a `Plan`'s `Oracle`. Each slug has a spec in `.workflow/specs/`.
+  - **Owner** of a file: every `Product` that lists the longest path covering the file. Two `Product`s that list the same path both own it. A file inside a `Plan`'s `Oracle` is owned by that `Plan`'s `Product`, without an entry in the map. Paths that differ only in letter case are the same path when Git's `core.ignorecase` is `true`.
+  - `product-map.mjs owner <path>...` prints one line per path, in the order given: `<path>: <slug>[, <slug>...]` with the slugs in alphabetical order, or `<path>: no owner`. It exits `0`.
+  - The phase file's header holds `- **Product Map:** <changes>` when the repository has two or more `Product`s. `<changes>` is `none`, or `created`, or the changes separated by `; `, each `add <slug> <path>` or `remove <slug> <path>`. One sub-bullet `No owner: <path> - <SNN>` follows per file that a Card's `Files` names and nobody owns.
+- Rules:
+  - A repository has two or more `Product`s when `.workflow/specs/` holds two or more `*-spec.md` files. With one, no map is created, no header line is written, and nothing asks for one.
+  - **Create**: when a repository has two or more `Product`s and no map, the next `/work-planner` run that reaches `Phase Review` proposes one that covers every `Product`.
+  - **Keep current**: before every `Phase Review`, `/work-planner` runs the program on the `Files` of the Cards it presents. For each file with no owner, `create` paths included, it proposes an entry or leaves the file under `No owner:`. It also proposes to remove an entry whose path no longer exists.
+  - **Approve**: `Phase Review` shows the header line and its sub-bullets, a created map with one line per entry, and adds no question. The Developer can name `Product Map` as an item. The program writes the approved changes, and they are committed with the phase file. A rejected change is not written.
+  - `/work-planner` is the only skill that adds a path. `/pull-work` never changes the map. A file that a fix Card creates has no owner until the next `Phase Review` that names it.
+  - **`/retire-product`**: the outgoing slug leaves the map, by the rule for `Tracked Doc` tags (R141): each of its paths goes to every resting target, without duplicates, and is removed when there is no target. The blast-radius plan shows this as the Keep row `.workflow/product-map.json: <slug> -> <targets>` or `.workflow/product-map.json: <slug> removed`. When one `Product` remains, the map is deleted.
+  - **No agent opens the map**: skills and agents name the program and never the file as something to read.
+- Failure:
+  - no map -> `product-map.mjs owner` prints `No Product Map` and exits `3`. The sibling sweep then covers the whole repository (R145).
+  - a map that breaks the Data rules -> the program prints `Product Map not valid - <detail>`, exits `2`, and changes nothing. `/pull-work` does not stop (R145), and the Brief prints that line. The next `/work-planner` run proposes the repair at `Phase Review`.
+  - a map change that the Developer did not see at `Phase Review` or in a blast-radius plan -> violates R212.
+- Examples:
+  - Given `calc` lists `src/` and `ledger` lists `src/ledger/`, when `product-map.mjs owner src/total.mjs src/ledger/run.mjs tools/old.mjs` runs, then it prints `src/total.mjs: calc`, `src/ledger/run.mjs: ledger`, and `tools/old.mjs: no owner`, and exits `0`.
+  - Given `calc` and `ledger` both list `src/shared/spawn.mjs`, when the program is asked for that file, then it prints `src/shared/spawn.mjs: calc, ledger`.
+  - Given a repository with only `calc-spec.md`, when `/work-planner calc` presents `Phase Review`, then `.workflow/product-map.json` does not exist, and the header holds no `Product Map:` line.
+  - Given 2 `Product`s, no map, and P05 with S02 that edits `tools/old.mjs`, when `/work-planner calc` presents `Phase Review`, then the header holds `Product Map: created`, the proposed entries are shown, and after approval the map is in the phase file's commit.
+  - Given S03 creates `src/tax.mjs`, no entry covers it, and `/work-planner calc` proposes none, when `Phase Review` is presented, then the header holds `No owner: src/tax.mjs - S03`.
+  - Given a map entry `../other/`, when `/pull-work calc` runs a `Review` round with 1 sibling copy, then the Brief prints `Product Map not valid - ...`, the copy is a follow-up with `owner: unknown`, and the `Phase` continues (failure).
+  - Given `calc` and `ledger` in the map, when an approved `/retire-product ledger` finishes, then `.workflow/product-map.json` does not exist.
+
+### R213 - Acceptance tests cover commands, files, and connections; logic gets locked unit tests
+- Data:
+  - A **locked unit test**: a test case that calls listed public functions (R214) directly and starts no process, opens no network connection, and reads or writes no file. Its file is a **locked unit suite** inside the `Product`'s `Oracle`.
+  - An **unlocked unit suite**: a unit suite outside every `Oracle`, such as one that an engineer or a mutation fix round writes. Its rules do not change.
+  - In `Personal.Workflow`, a locked unit suite of a `Product` lies in the folder `unit/` directly inside its `Oracle` folder, such as `core/tools/workflow-core/tests/unit/` or `tests/skill-review/unit/`. The root `tests/unit/` stays outside every `Oracle`.
+- Rules:
+  - **Which kind**: `/work-planner` gives each `Scenario` one kind and shows it on the Card.
+    - `acceptance`: the outcome is a command's behavior (arguments, output, exit code), the content of a file or format, agent- or skill-read text, or the connection between two or more parts.
+    - `unit`: every other outcome. A result that a listed public function returns is never proven through a command.
+  - A command, file format, or connection that a Card adds or changes has at least 1 acceptance case. Its input variants that only change what a function returns are unit cases.
+  - `test-author` writes both kinds before the build, on every stack, with or without a `Mutation Config`. The Developer approves them at `Phase Review`, and one lock covers both.
+  - Every case in a locked unit suite holds its `Scenario` ID as a literal tag. `Traceability` (R14, R171) counts an ID that an acceptance case or a locked unit case proves. A case in a file outside the `Product`'s `Oracle` never counts.
+  - **Same rules as acceptance tests**: wherever this spec has a rule for a Card's acceptance tests, it also holds for its locked unit tests. This covers the lock and the locked-tests guard, a Card's own tests (R150), the Pre-Dispatch Check (R169), Fixture Repair (R147), lint and format (R196), `fixture-leak` (R148), and the `Gate` `suite` line, which runs them.
+  - **Fails for the right reason**: before the build, each locked unit case runs, is reported under its own title, and fails because the public function is missing or does not do its work yet. A missing module therefore never stops the other cases of the file from being reported.
+  - **Stacks that cannot start the test run while a listed function is missing**, such as compiled ones: the `Phase` starts with a `setup` Card that creates the listed functions with bodies that only fail. It is built before the tests are written (R96).
+  - **Regression cases** (R147) follow the same choice of kind.
+  - **`small` lane**: the same two kinds. The session that runs `/work-planner` writes both, as it does for acceptance tests today. There is no lock ref and no `Traceability`. The committed locked unit tests count as locked: a `main` Card that changes one fails its check against `HEAD`.
+  - A Card that was approved before this rule was installed is built as approved, with no edit to its phase file.
+- Failure:
+  - an engineer edit to a locked unit test -> denied by the guard, and the Card's `Oracle` check fails (R99).
+  - an owned ID whose only passing case is in an unlocked unit suite -> `Traceability` fails and names the ID.
+  - a locked unit case that starts a process or writes a file -> violates R213.
+- Examples:
+  - Given S02 adds `total` to `bin/calc.mjs`, with `R3-01` "prints the total and exits 0", `R3-02` "an empty list totals 0", and `R3-03` "a refund is subtracted", when `/work-planner calc` presents `Phase Review`, then `R3-01` is an acceptance case that runs `bin/calc.mjs`, and `R3-02` and `R3-03` are cases in a locked unit suite that call `total()`.
+  - Given `mutation: none`, when the same Card is planned, then the same locked unit suite is written and locked.
+  - Given `Next: P04 S02`, when `junior-engineer` edits the locked unit suite of S02, then the edit is denied (failure).
+  - Given P04 owns `R3-01` to `R3-03` and the full suite passed them in both kinds of file, when `Traceability` runs, then it passes.
+  - Given `[R3-02]` passes only in `tests/unit/total.test.mjs`, outside `calc`'s `Oracle`, when `Traceability` runs, then it fails naming `R3-02` (failure).
+  - Given `src/total.mjs` does not exist yet, when the Pre-Dispatch Check of S02 runs, then `R3-01` to `R3-03` are all reported and fail, and S02 is dispatched.
+  - Given a `small`-lane P01, when `/work-planner calc` presents `Phase Review`, then its logic scenarios are unit cases, `Tests locked` reads `none (small lane)`, and a `main` Card that changes one of them fails its check (failure guard).
+
+### R214 - A module makes public only what production code uses
+- Data:
+  - A **public function**: a function, or another value, that a module offers to other files.
+  - A **production file**: a tracked file outside every `Oracle` and `.workflow/` that is no test file by R148's rule.
+  - A Card that creates or changes a module, or that writes locked unit tests, holds `- **Public functions:**` with one sub-bullet per function: `<path>: <name and parameters> -> <result> - used by <production path>`. The using file exists or is created by a Card of the `Phase`. The value is `none` when the Card's modules offer nothing.
+- Rules:
+  - A function is never public only for a test. An engineer who needs another public function than the listed ones stops (R99).
+  - Locked unit tests call only the functions that their Card lists.
+  - `Card Check` judges whether each listed function is behavior that the spec describes, and reports an internal step as a fault (R174).
+  - **The program** runs with no model call and prints one line per hit:
+    - `Public only for tests: <path>: <name>`: test files use the function, and no production file other than its own module does.
+    - `Public but unused: <path>: <name>`: no other file uses it.
+    - `Unlisted function: <test path>:<line> <name> - <SNN>`: a locked unit test uses a function of a production file that its Card does not list.
+    - `Not checked: <path> - <reason>`: the program cannot read the file.
+  - It reads the `import` and `export` statements of `.mjs` files, dynamic imports included. A production file that imports a whole module uses all its functions. Every other file type gives `Not checked: <path> - no reader for <extension>`, and the run continues. `Card Check` and `/work-planner` then judge those files by reading them.
+  - **When it runs**:
+    - in `/work-planner`, on each existing module that a planned Card edits, before `Card Check` (R215)
+    - in `/work-planner`, on the new locked unit tests, before `Phase Review` is presented. On an `Unlisted function:` hit the author corrects the test once, and the program runs again. A hit that is left is shown with its Card, and the Card is discussed as a named item (R23), also when the Developer approves all. The Card ends approved only when the hit is gone.
+    - in `/pull-work`, once when the last planned Card is `completed`, on the modules that the `Phase` changed. The Brief prints its lines. They start no `Review` round, no Card, and no question. The next planned Card on that module acts on them (R215).
+- Failure:
+  - a listed function with no production file that uses it -> a fault of its Card, and `/work-planner` corrects the list before `Phase Review`.
+  - a Card approved with an `Unlisted function:` hit -> violates R214.
+- Examples:
+  - Given S02 lists `src/total.mjs: total(items) -> number - used by bin/calc.mjs` and its locked unit suite also imports `roundHalf`, when `/work-planner calc` prepares `Phase Review`, then the program prints `Unlisted function: tests/calc/unit/p04-s02.test.mjs:3 roundHalf - S02`, and the author rewrites the case through `total`.
+  - Given the hit is still there after that correction, when the Developer approves all, then S02 is discussed alone and stays `planned` until the hit is gone (failure).
+  - Given S02 lists `splitWords(text)`, a step that no spec rule describes, when `card-reviewer` runs, then the report holds a `Fault: S02 Public functions` line.
+  - Given `src/total.mjs` exports `parseRow`, which only `tests/unit/total.test.mjs` imports, when the program runs on that module, then it prints `Public only for tests: src/total.mjs: parseRow`.
+  - Given a `Project Repo` with `Stack: csharp` and S02 that edits `src/Total.cs`, when `/work-planner calc` runs, then the program prints `Not checked: src/Total.cs - no reader for .cs`, planning continues, and `Card Check` still judges S02's list.
+
+### R215 - A planned Card narrows the module it edits
+- Data:
+  - A **wide module**: an existing module with two jobs. Its public functions fall into two groups that serve different behaviors of the spec, and each group makes sense without the other.
+  - The Card **changes public functions** when it adds or removes one, or changes a name, the parameters, or the result of one. Making a function private under this rule is no such change.
+  - The phase file's header holds `- **Modules:**` with exactly three sub-bullets, in this order. Each value is its items separated by `; `, or `none`:
+    - `Made private: <path>: <name>[, <name>...] - <SNN>`
+    - `Split: <path> - <SNN>`
+    - `Wide, not split: <path> - <SNN>`
+- Rules:
+  - It applies when a planned Card edits an existing module, in both lanes, with or without a `Mutation Config`.
+  - **Make private**: the Card makes every function private that the program reports as `Public only for tests` or `Public but unused` (R214). Unlocked unit tests of such a function are rewritten in the same Card to reach it through a public function, or removed when another case already proves the same result. A function that a locked test uses stays public, unless a `test-fix` Card of the same `Phase`, approved at `Phase Review`, changes that test.
+  - **Split**: a wide module gets one split Card only when a planned Card changes its public functions. The split Card is a `setup` Card before every Card that edits the module. It changes no behavior, and the existing suites pass, with only import paths of unlocked suites changed. When R164 also splits the file, one Card does both. A split Card is no slice for the `small` lane's limit of 2 slices.
+  - **No split**: a Card that changes only code inside a wide module gets none, and the module is listed under `Wide, not split:`.
+  - `Review` fix, `Late Fix`, and mutation fix Cards never make a function private, get no split Card, and are not listed.
+  - `Phase Review` shows the three lines and adds no question. When no planned Card edits an existing module, all three are `none`.
+- Failure:
+  - a split Card for a module whose public functions no Card changes, or a missing `Modules:` line at `Phase Review` -> violates R215.
+  - a split after which an existing suite fails -> the split Card is a stop (R96).
+- Examples:
+  - Given `src/report.mjs` both formats and saves reports, and S03 changes only the inside of `format()`, when `/work-planner calc` presents `Phase Review`, then no split Card exists, and the header holds `Wide, not split: src/report.mjs - S03`.
+  - Given S03 instead adds a parameter to `save()`, when P05 is planned, then setup Card S01 splits `src/report.mjs`, S03 depends on S01, and the header holds `Split: src/report.mjs - S01`.
+  - Given S02 edits `src/total.mjs` and the program reports `Public only for tests: src/total.mjs: parseRow`, when P05 is planned, then S02's `Decisions` make `parseRow` private, and the header holds `Made private: src/total.mjs: parseRow - S02`.
+  - Given `Late Fix` S14 edits `src/report.mjs`, when `/pull-work calc` writes S14, then no function becomes private and no split Card is added (failure guard).
+
+### R216 - A `Phase` delivers end to end, and its Cards are cut by module
+- Data:
+  - A **changed module** is a production source file that offers public functions and that a Card of the `Phase` creates or changes. A thin command or I/O shell (R164) is no module here.
+  - A `Walking Skeleton` Card has the title `## SNN - Walking skeleton: <command or entry point>`.
+- Rules:
+  - The `Phase` as a whole delivers at least one behavior that a user or caller can observe from the command to the result. A Card can deliver one module of it.
+  - For every code change, `/work-planner` cuts Cards by module: a module's file is in the `Files` of one `build` Card, apart from the `Walking Skeleton` and split Cards.
+  - **`Walking Skeleton`**: the first `build` Card of a `Phase` in which two or more changed modules meet in one path. It creates or edits the command and every such module, with the public functions in the shape that the module Cards list. It owns at least 1 acceptance `Scenario`, the simplest case of the path, and that case passes through the real functions when the Card is `completed`. Its `Tier` is `senior`.
+  - **No `Walking Skeleton`**: text-only and `verify`-only `Phase`s, fix Cards, the `small` lane, and a `Phase` in which no two changed modules meet in one path. One module with its command shell is one Card.
+  - **After it**: every module Card depends on it, has no `Files` path in common with another module Card, and does not name the command's file. `/pull-work` dispatches `ready` Cards whose `Files` share no path in one parallel batch.
+  - **A `Scenario` that needs several modules** is owned by the last Card that makes it pass. That Card depends on every other Card whose module the `Scenario` needs. When no module Card fits, a separate Card comes after them.
+- Failure:
+  - a `Phase` with a `Walking Skeleton` and only one changed module, a module Card that edits the command after it, or a `Scenario` owned by a Card that does not depend on a module it needs -> violates R216.
+- Examples:
+  - Given P05 adds `bin/calc.mjs tax`, which uses the new `src/rates.mjs` and `src/tax.mjs`, when `/work-planner calc` plans P05, then S01 is `Walking skeleton: bin/calc.mjs tax`, S02 edits only `src/rates.mjs` and its tests, S03 edits only `src/tax.mjs` and its tests, both depend on S01, and `/pull-work calc` dispatches S02 and S03 in one batch.
+  - Given `R7-04` needs the finished rates and the finished tax rules, when P05 is planned, then one Card that depends on the others owns `R7-04`, and its locked test is not among the own tests of any earlier Card.
+  - Given P06 changes only `src/total.mjs` and its shell `bin/calc.mjs`, when `/work-planner calc` plans P06, then there is no `Walking Skeleton` Card.
+  - Given P07 edits only `SKILL.md` files, when it is planned, then there is no `Walking Skeleton` Card.
+  - Given S03 lists `bin/calc.mjs` in `Files` after the `Walking Skeleton` S01, when `/work-planner calc` cuts P05, then S03 is cut again before `Phase Review` (failure).
+
+### R217 - The `Slow Test List` records every slow test file
+- Data:
+  - The `Slow Test List` is `.workflow/slow-tests.json`: one JSON object with exactly one key, `tests`, an array sorted by `path`. Each entry has:
+    - `path`: repo-relative path of an acceptance test file inside a `Plan`'s `Oracle`, unique in the list
+    - `state`: `waiting`, `moved`, or `stays`
+    - `seconds`: the file's time when the entry was last set to `waiting`, with one decimal
+    - `reason`: only with `stays`, a non-empty text
+    - `to`: only with `moved`, a non-empty array of the locked unit suites that hold the moved cases
+  - A **file's time**: the sum of the times of its top-level test cases in one full suite run.
+  - **Slow**: at least one top-level case of the file took 3.0 seconds or more in that run. Locked unit suites and test files outside every `Oracle` are never listed.
+  - `slow-tests.mjs list [--product <slug>] [--for <path>]... [--state <state>] [--top <n>]` prints one line per matching entry, slowest first and then by path: `<path> - <state> - <seconds>s`, followed by ` - <reason>` for `stays`. `--for` selects the entries whose test file names that source file. Without an option it prints only `Slow tests: <w> waiting, <m> moved, <s> stays`.
+- Rules:
+  - **Fill**: after every full suite run that ended, in both lanes, the program reads the run's times. A slow file with no entry gets one as `waiting`. A `moved` file that is slow again becomes `waiting`. No other entry changes: a `waiting` file keeps its `seconds` and its state in a faster run, and a `stays` file stays.
+  - A `waiting` or `stays` entry whose file no longer exists is removed. A `moved` entry is kept.
+  - The first fill creates the file when at least one test file is slow.
+  - The changed list is committed with the `Phase`'s completion commit, or, after a run that no completion commit follows, alone as `docs(<slug>): update slow test list`. It changes only `.workflow/`, so the suite results stand (R170). The Brief then prints `Slow tests: <a> added, <w> waiting`. A run that changes nothing prints no line.
+  - A slow case whose file the program cannot tell is never guessed: the Brief prints `Slow test without a file: <title>`.
+  - **States change** only through the program: to `moved` when the Card that moves the file's cases is `completed`, and to `stays` when the Developer approves the reason at `Phase Review`.
+  - A file is `moved` when each of its cases that proves only logic is in a locked unit suite. The file is then gone or holds only cases for commands, files, and connections. A file `stays` when none of its cases can move.
+  - `/retire-product` rewrites the path of a moved suite and removes the entries of dropped ones. The Keep row is `.workflow/slow-tests.json: <n> entries`.
+  - **No agent opens the list**: skills and agents name the program with an option that limits what it prints.
+- Failure:
+  - no list -> `slow-tests.mjs list` prints `No Slow Test List` and exits `3`; `/work-planner` plans no Card from it (R220).
+  - a run that reports no times -> no entry changes, and the Brief prints `Slow tests: not measured - <cause>`.
+  - a list that breaks the Data rules -> the program prints `Slow Test List not valid - <detail>`, exits `2`, and changes nothing. The `Phase` continues, and `/work-planner` plans no Card from the list until it is repaired.
+- Examples:
+  - Given no list and a full suite in which `tests/calc/p01-s01.test.mjs` has cases of 3.0 and 1.5 seconds and `tests/calc/p01-s02.test.mjs` has 9 cases of 2.9 seconds, when `/pull-work calc` completes P04, then the list holds only `p01-s01.test.mjs` as `waiting` with `4.5`, and it is in the completion commit.
+  - Given that entry and a later run in which the file's longest case takes 2.8 seconds, when P05 completes, then the list is byte-identical.
+  - Given a `moved` file whose remaining case takes 3.4 seconds, when P05 completes, then its entry is `waiting` again.
+  - Given 40 entries, when `slow-tests.mjs list --product calc --state waiting --top 3` runs, then it prints exactly 3 lines, the slowest first.
+  - Given a runner whose results hold no times, when P04 completes, then the Brief prints `Slow tests: not measured - ...`, and P04 is `completed` (failure).
+
+### R218 - The 40 slowest `workflow-core` acceptance test files move to locked unit tests
+- Data: the **40 files** are the `workflow-core` entries with the highest `seconds` in the first committed `Slow Test List`, equal times by path. Later fills do not change the set.
+- Rules:
+  - Each of the 40 ends as `moved` or `stays` (R217). The modules that its cases test are narrowed first (R215), so that the moved cases call only listed public functions.
+  - **What a move keeps**: each moved case keeps its `Scenario` ID, its input values, and its expected result. Its spec rule does not change. A case whose outcome is a command's behavior, a file, or a connection stays an acceptance case (R213).
+  - Every command, file format, or connection that the 40 files proved before keeps at least 1 acceptance case.
+  - The moved cases pass on the code before and after the old cases are removed.
+  - The Developer approves each move Card at `Phase Review`, because it edits locked tests. The Card lists each file with its `Scenario` IDs, the IDs that move, and the IDs that stay.
+  - R220's limit of one Card per `Phase` does not apply to the `Phase`s that deliver this requirement.
+- Failure:
+  - a `Scenario` ID of the 40 files that no passing case in `workflow-core`'s `Oracle` holds afterwards, or a moved case with another expected result -> violates R218.
+  - one of the 40 still `waiting` when the last `Phase` of this requirement completes -> the requirement stays in the `Plan`'s gap.
+- Examples:
+  - Given one of the 40 has 8 cases, of which 7 differ only in the `Next` value that a table lookup returns and 1 proves the printed line and exit code, when its move Card is `completed`, then 7 IDs are in a locked unit suite, 1 stays in the acceptance file, all 8 pass, and the entry is `moved`.
+  - Given one of the 40 only proves how two commands work on one Git repository, when `Phase Review` shows it with the reason `connection between two commands`, then after approval its entry is `stays` with that reason.
+  - Given a move Card whose new case expects `3` where the old case expects `4`, when `/work-planner workflow-core` prepares `Phase Review`, then the case is corrected before the Card is presented (failure).
+
+### R220 - A planned Card on a module takes its `waiting` tests along
+- Rules:
+  - When a planned Card edits a module, `/work-planner` asks the `Slow Test List` program for the `waiting` entries of the active `Product` that name that module or its command shell (R217). With at least 1, it adds one Card that moves their cases, under the rules of R218 for what a move keeps and how it is approved.
+  - **Limit**: at most 1 such Card per `Phase`, however many modules have `waiting` tests. It takes whole files, slowest first, as long as the Card keeps to the size limit of the phase format. A file that does not fit stays `waiting`.
+  - The Card runs after the Cards that narrow or split the module (R215).
+  - A `Relief` `Phase`, the `small` lane, a `Phase` whose planned Cards edit no module, and Cards that `/pull-work` writes never get one.
+  - `waiting` tests of a sibling `Product` are never moved.
+- Failure:
+  - a second such Card in one `Phase`, or an entry set to `moved` while a case that proves only logic is still in its file -> violates R220.
+- Examples:
+  - Given P06 edits `src/total.mjs` and 3 `waiting` files of `calc` name it, when `/work-planner calc` plans P06, then one Card moves the slowest files that fit, and the others stay `waiting`.
+  - Given P06 edits 2 modules that each have `waiting` tests, when it is planned, then there is still only 1 such Card.
+  - Given a `Relief` `Phase` edits `src/total.mjs`, when `/work-planner calc` plans it, then no such Card is added (failure guard).
+
 ## Quality Thresholds
 - Clean handoff -> given a clean tree at its start, `git status --porcelain` is empty when brain-storm, behavior-spec, the `planner` agent, `/work-planner`, `/pull-work`, or `/retire-product` stops, except while `/work-planner`'s Phase Review Checkpoint waits with acceptance tests awaiting approval, or a `Card Check` that failed twice leaves such tests from an earlier run in place (R174), or while `/work-planner`, `/pull-work`, or `/retire-product` stops on an unresolved `main` merge conflict (R134), and except for paths that the mutation step leaves in place because its fix round did not change them (R126, R127). A nested Git repository left in place after a Card stop (R99) is also excepted.
 - Checkpoint cost -> a Checkpoint where the Developer names no items (or chooses `approve` / `hold` at `Branch Landing`) costs exactly 1 Developer question.
@@ -2340,7 +2573,7 @@
 - No trip back to planning (observational, not a Gate) -> the first `Phase` built with R170's order makes 0 redirects to `/work-planner` because of mutation or a suite break in its own `Product`; its time is compared with `home-repo-workflow` P19 (2h 36m) and `workflow-core` P48 (3h 27m), with no pass mark.
 - Flat per-Card test cost -> 0 `Done when` runs, Pre-Dispatch Checks, or post-Card checks run a whole `Oracle` or the `Gate`'s `suite` command; adding a test file to another Card or `Product` adds 0 test files to what a Card runs (R150, R169).
 - Manageable `Phase` run (observational, not a Gate) -> on a `standard`-lane `Phase` of up to 9 Slices, less than 60 active minutes pass from the start of `/pull-work` to the `Branch Landing` question, summed over its Conversations and not counting time waiting for the Developer, read from the Conversation Logs (baseline: P34 113, P35 77).
-- Bounded tag retry -> at most 1 tag, lint, or format retry per `Scope: fixture` or `Scope: regression` Card per run, with 0 Developer questions (R147, R196).
+- Bounded repair retry -> at most 1 retry of any kind per `Scope: fixture`, `Scope: regression`, or `Scope: call` Card per run, with 0 Developer questions (R147, R196).
 - Zero idle peeks -> 0 tool calls about running background work between its start and its completion notice, read from Conversation Logs (R154; P26 baseline: 7 peeks).
 - Zero repeated equivalent approvals -> a survivor matching a persisted `Waiver` causes 0 claims, 0 `mutation-reviewer` judgments, and 0 Developer questions in any later mutation run (R158).
 - Compact fix Cards -> a mutation fix Card's target lines number at most the `survived` targets plus 1 per file with no-coverage survivors (R153; P26 baseline: 229 target lines, about 37 KB).
@@ -2358,7 +2591,7 @@
 - Bounded `Card Check` -> per Checkpoint that presents Cards, 1 check, at most 1 fix pass, and at most 1 recheck per Card the Developer changes there; 0 `phase-lead` dispatches and 0 Developer questions outside the Checkpoint; each check or recheck gets at most 1 new dispatch after a failure, and planning stops only when a check fails twice (R174, R176).
 - Fast `Card Check` (observational, not a Gate) -> a check that finds no fault adds 30 to 60 seconds to a plan, and never more than 60 seconds, from its dispatch to its report, read from Conversation Logs; a slower check is never cut off and still finishes.
 - No spec-breaking Cards (observational, not a Gate) -> 0 `Review` fix Cards per `Phase` are caused by a Card that went against the spec, read from the `Review` findings (baseline: P34 S05, 2 extra fix rounds and 1 extra `Gate` pass).
-- No courier bounce -> a contract-preserving `senior` snag, confirmed `Review` defect, or suite break is resolved with 0 Developer questions and 0 `/work-planner` redirects; only R145's three triggers, R201's stop reasons, a rejected `Oracle` edit, or a `Stall` stop.
+- No courier bounce -> a contract-preserving `senior` snag, confirmed `Review` defect, or suite break is resolved with 0 Developer questions and 0 `/work-planner` redirects; only R145's three triggers, R201's stop reasons, an `Oracle` edit that R147 rejects, or a `Stall` stop.
 - Zero weakened assertions -> every autonomous `Oracle` commit leaves every test title, assertion, and expected value at the previous `Tests locked` unchanged.
 - Terse audit -> in a clean `Landing Audit`, the `Review`, `Fixes`, and `Oracle` parts are exactly 1 line each; every item is 1 line; 0 files are written.
 - Contract-string precision -> `fixture-leak` reports 0 hits for literals in R148's exclusion classes.
@@ -2375,6 +2608,12 @@
 - No forced cleanup in a fix -> autonomous fix Cards hold 0 `Old lint fixes` lines, and 0 engineer stops on them come from an error that stands at `HEAD` (R193, R195; P49 baseline: 29 old lint fixes on `Review` fix Cards).
 - Live proof of the guard -> before the `Phase` that delivers R211 is `completed`, 1 live check in each `Harness` with the real agents shows a `sleep` or `Start-Sleep` call denied for `senior-engineer` and for `junior-engineer`, and the same call allowed for the main session. The Brief prints both results. No test suite runs the live check, and no tracked file holds it (R211).
 - Smaller `Phase` runs (observational, not a Gate) -> the next normal `Phase` is compared with P49 by active time (6 h 31 min), Cards (17 grew to 42), test runs outside a `Done when` (at most 90 minutes), waiting and copy commands by `senior-engineer` (14), and the number of `Late Fix`es, with no pass mark (R193, R195, R208-R211).
+- Records cost no context -> 0 skills or agents read `.workflow/product-map.json` or `.workflow/slow-tests.json` directly, and each program call prints only the asked paths or matching entries (R212, R217).
+- No edits across `Product`s -> 0 sibling copies outside the `Review` diff are changed in a file that only another `Product` owns, and every such copy has 1 line in the `Landing Audit` (R145, R149).
+- No round for a rejected claim -> 0 `Review` rounds and 0 gate script runs start because of a rejected equivalence claim (R204).
+- No lost IDs in a move -> comparing the last commit before a move Card with the commit that completes it, 0 `Scenario` IDs and 0 expected results are lost or changed (R218, R220).
+- Shorter full suite (observational, not a `Gate`) -> after R218 and `skill-review` R219, the full suite takes a little more than 12 minutes on the machine that took 21.0 minutes for P21. This is an estimate with no pass mark.
+- Better than P20 and P21 (observational, not a `Gate`) -> a later normal `Phase` is compared with P20 (4 `Review` rounds, 6 Cards that grew to 23, 2 returns to `/work-planner`) and P21 (21.1 minutes of full suite) by `Gate` time, `Review` rounds, and interruptions, with no pass mark.
 
 ## External Constraints
 - Session and Glossary formats - owner: brain-storm.
@@ -2400,8 +2639,8 @@
 - Sequence: R147, R150, and R169-R173 are the next `workflow-core` work, also before Tracks B and C - `context-2026-12-16-2045.md`.
 - Sequence: R174-R176 and R178 are planned together with R172, before Tracks B and C - `context-2026-12-16-2126.md`.
 - Trust boundary: `Card Check` only reads; it changes no file and runs no acceptance case. Only the Developer decides a spec change or a disputed fault, and `Phase Review` still presents every Card for approval - `context-2026-12-16-2126.md`, `context-2026-12-17-1810.md`.
-- No quality or security control is lowered to save time: the locked `Oracle`, independent verification after each Card, Card checks, one mutation step per `Phase`, three `Review Lens`es, `Phase Lead`, and every suite before landing stay; no existing test is removed or merged for speed - `context-2026-12-16-2045.md`, `context-2026-12-26-2225.md`.
-- Trust: nothing lands with a failing test, and the locked-test rules and `test-reviewer` stay as they are - `context-2026-12-26-2225.md`.
+- No quality or security control is lowered to save time: the locked `Oracle`, independent verification after each Card, Card checks, one mutation step per `Phase`, three `Review Lens`es, `Phase Lead`, and every suite before landing stay; no existing test is removed or merged for speed, and a move to a locked unit test keeps its `Scenario` ID and expected result (R218, R220) - `context-2026-12-16-2045.md`, `context-2026-12-26-2225.md`, `context-2026-12-28-2140.md`.
+- Trust: nothing lands with a failing test, and an agent never changes an expected result that the Developer approved - `context-2026-12-26-2225.md`, `context-2026-12-28-2140.md`.
 - Accepted risk: a `Late Fix` can break a test that is not rerun, and the break reaches `main` until the next full suite run. No extra full suite run is added to prevent it - `context-2026-12-26-2225.md`.
 - R122, R127-R129, R137, R146, R155, R158, R170, and R201-R207 are one `Phase` (the `Relief` `late-phase-checks-g51p5`), and the mutation `Language Add-on`s do not change in it. When the work does not fit, R206 is cut first; R170 and R201 stay - `context-2026-12-26-2225.md`.
 - Out of scope for that `Phase`: repairs to another `Product`'s test setup, spec gaps, wrong locked tests, and every change to the tests' own design, `Card` slicing, and `Card Check` - `context-2026-12-26-2225.md`.
@@ -2424,7 +2663,7 @@
 - Trust boundary: `junior-engineer` and `senior-engineer` never edit locked `Oracle` paths; autonomous `Oracle` edits run only through `test-author` in an `Oracle`-only window and pass read-only `test-reviewer` before the lock moves - `context-2026-12-11-0735.md`.
 - The `Landing Audit` writes no `.workflow/` file; prior Sessions and completed `phase-NN.md` files are never edited - `context-2026-12-11-0735.md`.
 - Diff ranges `main..HEAD`, `main...HEAD`, and `<pre-fix>..HEAD` follow Git's revision-range semantics - Git.
-- R168 is a one-time catch-up limited to three `workflow-core` scripts and their suites; it touches no `Language Add-on`, and StrykerJS's unit suite set stays `tests/unit/**/*.test.mjs` - `context-2026-12-13-2115.md`, home-repo-workflow R131.
+- R168 is a one-time catch-up limited to three `workflow-core` scripts and their suites; it touches no `Language Add-on` and does not change which unit suites StrykerJS runs - `context-2026-12-13-2115.md`, home-repo-workflow R131.
 - StrykerJS's TAP runner starts a separate `node` process for every unit suite on every mutant - StrykerJS.
 - The source folder is `core/`, and the Workflow source definition and the `core/` layout belong to home-repo-workflow R179 - `context-2026-12-19-2005.md`.
 - The move edits the header lines of the `workflow-check` and `workflow-core` `plan.md`; this is the one exception to zero manual edits on in-flight Plans and to other `Products` never editing this `Product`'s `plan.md` - `context-2026-12-19-2005.md` (R184).
@@ -2443,6 +2682,11 @@
 - Accepted risk: a break outside the `Done when` tests is found only by the full suite at the end of the `Phase` - `context-2026-12-27-1256.md`.
 - R193, R195, and R208-R211 are one `Phase` of at most 4 Cards (the `Relief` `scoped-card-checks-38dqr`). When the work does not fit, R208 is cut first - `context-2026-12-27-1256.md`.
 - Out of scope for that `Phase`: planned `build` Cards, cleanup Cards, old lint errors on mutation fix Cards and on retries of planned Cards, the lint rules for locked tests, a hook that blocks wide test runs, `Phase Lead`'s scope, and every change to `home-repo-workflow` - `context-2026-12-27-1256.md`.
+- Sequence: R145, R147, R149, R204, and R212 come first, then R213-R217 and R220, then R218 and `skill-review` R219, in `Phase`s of 3 to 5 Cards - `context-2026-12-28-2140.md`.
+- Which unit suites the mutation run uses, locked ones included, belongs to `home-repo-workflow` R131. `Workflow Core` only keeps mutation fix Cards away from locked ones (R128) - `context-2026-12-28-2140.md`.
+- `Workflow Core` stays stack-neutral: a file type that R214's program cannot read never stops a run - `context-2026-12-28-2140.md`.
+- Out of scope: the other 284 slow test files that the Session counted, which are a later `Feature`, and every item that the incubation `lean-verification-and-module-cards.md` lists as Rejected / Deferred - `context-2026-12-28-2140.md`.
+- Accepted risk: no `Review Lens` reads the fix of a defect that the mutation step found - `context-2026-12-28-2140.md` (R204).
 
 ## Product Interfaces
 - `/brain-storm <idea>`, `/behavior-spec [<slug>]`, `/work-planner [<slug>] [bug: <description>]`, and `/pull-work [<slug>]` (a `bug:` argument is redirected, R93): the commands the Developer runs; behavior as specified above.
@@ -2458,6 +2702,10 @@
 - `Feature Queue` (`.workflow/feature-queue.json`): the committed file format in R186, written only by `queue.mjs apply`.
 - `Lint Config` (`lint.workflow.json`): the committed file format in R193, written by a lint add-on's setup.
 - Lint script (`scripts/lint-check.mjs` of a lint add-on): the add-on folder shape, operations, exit codes, and lint result in R193, implemented by every lint `Language Add-on`.
+- `Product Map` (`.workflow/product-map.json`): the committed file format in R212.
+- `product-map.mjs owner <path>...` under `.github/skills/work-planner/scripts/`: the output and exit codes in R212.
+- `Slow Test List` (`.workflow/slow-tests.json`): the committed file format in R217.
+- `slow-tests.mjs list` under `.github/skills/work-planner/scripts/`: the options, output, and exit codes in R217.
 
 ## Left To Planning
 - How skills refer to the user-interaction rules file.
@@ -2474,7 +2722,6 @@
 - How the shared argument parser learns which command invoked it.
 - Where on a Card the diagnosis is recorded and how a setup Card is tightened.
 - The `junior-engineer` and `senior-engineer` instruction text, Copilot model lists, and effort values within their tiers.
-- Whether `senior` Cards with disjoint `Files` run in parallel outside `Review` rounds (R173).
 - How the Card revert (`card-check.mjs --revert`) tells its caller which nested Git repositories it left in place (R99): its output lines and exit code.
 - Exact markdown line syntax of `## Carry-forward` hold bullets beyond the logical fields and heading required by R119 and R120.
 - How `plan-check` detects a present `## Carry-forward` section and how Preflight routing parses `carry-forward` and `carry-forward PNN`.
@@ -2535,8 +2782,43 @@
 - How the guard hook finds quotes, here-documents, and command starts, within R211's rules, and whether the denial lives in `guard-locked-tests.mjs` or in a file that it loads.
 - How the live check of R211 is started before the `Phase` lands, given that a Home layout session loads the installed guard and not the one on the `Working Branch`.
 - The wording around the `- **Test scope:**` marker and of R210's marker, within their rules.
+- The commands that write the `Product Map` and the `Slow Test List`, and how the program drafts a first map (R212, R217).
+- How the slow-test program finds the file of a passing case, since TAP results name a file only for failing ones, and how `--for` finds the test files that name a source file (R217).
+- How a Card shows the kind of each `Scenario` and tells acceptance files from locked unit suites, as long as the locked-tests guard and `done-when.mjs` cover both (R213).
+- How a locked unit case loads a module that does not exist yet, and whether a module Card still lists an unlocked unit suite (R213).
+- The name and location of the program of R214, and how it reads dynamic imports.
+- How `/work-planner` judges that a module has two jobs, within R215's definition.
+- How `oracle-edit.mjs check` tells a changed assertion line from another locked line, how it checks a changed call, and how the one retry is counted across Conversations (R147).
+- The path of the new unit suite that a mutation fix Card may create, within R128's rule.
+- The exact `phase-lead` output line for a follow-up and for a changed call (R145, R147).
+- The `Kind` of a Card that moves tests, how the old and new cases are compared, and how the 40 files are grouped into Cards and `Phase`s (R218, R220).
 
 ## Assumptions
+- R145: a copy in a file with several owners is fixed when the active `Product` is one of them - the active `Product` runs that file, so leaving the copy would leave its own defect.
+- R145: a copy that a lens reports outside the round's diff follows the same rule as one that the sweep finds - otherwise the lens would bring back the edits in other `Product`s that the session stops. A defect inside the diff is always fixed, because the `Phase` itself wrote or changed it.
+- R145: with an invalid map, every sibling copy becomes a follow-up with `owner: unknown` - a follow-up can be fixed later, and an edit in another `Product` is what the session wants to prevent.
+- R204: one pass per mutation step with no limit on the number of fixes - the mutation step already has one fix round and one `phase-lead` dispatch, and leaving out a known break of the spec would land it.
+- R204, R149: the audit line of such a fix ends with `, no Review` - the session accepts that risk, and the Developer sees at `Branch Landing` where it applies.
+- R147: one retry per Card and run covers every kind of miss, tag, lint, and format included - the session allows "one retry" and rejects a second one, because a second failure points to the Card or the spec.
+- R147: a draft that changes a locked assertion line gets no retry, and one that changes another locked line does - "a changed expected result always stops", while a touched import or helper line changes no expected result.
+- R147: a call never shares a line with an assertion in a locked unit test - the existing check for changed assertion lines then also protects changed calls on every stack, with no parser.
+- R212: the longest path decides the owner - a `Product` can own a folder inside another `Product`'s folder without a list of every other file.
+- R212: a fold gives the outgoing `Product`'s paths to every resting target - it is R141's rule for `Tracked Doc` tags, and `/work-planner` can remove an extra owner later.
+- R213: in the `small` lane the session that plans writes the locked unit tests too, and a committed one counts as locked - R196 already treats acceptance tests there in this way.
+- R213: compiled stacks get a `setup` Card that creates the listed functions - one missing function would otherwise stop the test run of every parallel module Card.
+- R213: in `Personal.Workflow`, locked unit suites lie in `unit/` inside each `Oracle` folder - the folders are already locked, and one rule tells `home-repo-workflow` R131 where to find them.
+- R214: the program reads `.mjs` files only and names every other file as not checked - `node-esm` is the stack the session counted, `Card Check` judges the other stacks by reading, and no `Language Add-on` has to change.
+- R214: hits after the build go only to the Brief - a `Review` round for each extra public function would cost more than the next planned Card on that module.
+- R215: the session's cleanup Card that splits a module is called a split Card here - in this spec a cleanup Card only fixes old lint errors (R195), and R164 already has a split Card that changes no behavior.
+- R215: a split is a `setup` Card - it is built before the tests are written, so the locked unit tests are written against the narrow modules.
+- R216: a command shell does not count as a module - R164 gives nearly every command its own shell, so every `Phase` would otherwise need a `Walking Skeleton`.
+- R216: the last Card that makes a `Scenario` pass owns it - it is the session's own proposal, and the `Done when` of an earlier Card could never pass.
+- R217: slow means one case of 3.0 seconds or more - this limit gives exactly the session's counts on the P21 results: 196, 83, and 65 files. `workflow-check` has 1 more, so the first list holds 345 and not 344.
+- R217, R218: files are ordered by the sum of their case times - on the P21 results the top 40 and top 20 by this order hold about half of each `Product`'s test time, which fits the session's estimate of a little more than 12 minutes. The order by longest case gives about 13.
+- R217: an entry keeps its `seconds` and its state in later runs - times change with the load of the machine, and a new diff in every `Phase` would change no decision.
+- R217: only acceptance test files inside an `Oracle` are listed - the P21 results hold 2 slow files outside every `Oracle`, and the session did not count them.
+- R218: the set of 40 is fixed by the first committed list - a new slow file would otherwise move the target.
+- R220: a `Relief` `Phase` and the `small` lane get no move Card - both exist to stay small.
 - R211: only the four named commands at a command start are denied; a command hidden in quotes, such as `bash -c "sleep 60"`, and other ways to wait or copy, such as `setTimeout` in `node -e` or a Git worktree, pass the hook - the forms match all 42 engineer calls in this repository's Claude Code Conversation Logs that used one of the four, a wrong denial would cost more than a missed one, and R209's written rule covers the rest.
 - R211: every call with a denied command is denied, also a one-second `sleep` - the session names no lower limit, and short waits in a loop were part of the P49 cost.
 - R211: a name with a prefix, such as `plugin:senior-engineer`, is another agent - both `Harness`es sent the plain name in the probe.
@@ -2590,7 +2872,7 @@
 - R195: a cleanup Card does not count toward the `small` lane's 2 slices - it adds no observable behavior, and old code should not push a small change into the `standard` lane.
 - R196: fixture folders are not checked - fixtures often need broken code on purpose.
 - R196: "no new lint errors" is counted per rule and file - line numbers move with every edit, and a count needs no match between old and new lines.
-- R196: a lint miss in Fixture Repair shares the one tag retry - a rejected repair brings the Developer in, which an unused variable does not justify.
+- R196: a lint miss in Fixture Repair shares the Card's one retry - a rejected repair brings the Developer in, which an unused variable does not justify.
 - R197: a `main` Card may not add an unplanned `Lint Exception` - the session names only `senior-engineer`, and the `main` session both builds and checks its Card.
 - R197: a whole-file date has no upper limit - the Developer sees and approves each date, and nothing gives a measured limit.
 - R197: a passed date acts at the next planning, not during a build - otherwise a Card could fail overnight with no change to its code.
@@ -2679,7 +2961,7 @@
 - R150: a `Review` fix Card with no test of its own uses `git diff --check` - engineers need a `Done when` command, and a wider suite would bring back the cost R150 removes; the re-review and the full suite judge the fix.
 - R150: new Cards drop `{regression-exclude}`, and older Cards still materialize - a Card that selects only its own tests has nothing to exclude, and completed or in-flight phase files are never edited by hand.
 - R150: the Fixture Repair Check runs only the Card's own tests instead of the `Gate` suite - "every Card's `Done when`" includes `test-fix` Cards; a shared helper that breaks another test surfaces in the full suite, as the session accepts for every Card.
-- R147: a wrong tag counts as a tag-format miss beside a missing one, and any other miss in the same check rejects - both are title typos that a new title fixes; a touched locked line is never a typo.
+- R147: a wrong tag counts as a tag miss beside a missing one - both are title typos that a new title fixes, so the draft is kept.
 - Quality Thresholds: a typical `Phase` is a `standard`-lane one of up to 9 Slices - the size the context-zone threshold already uses; the baselines are P34's and P35's active minutes in `docs/research/pull-work-session-review-p34-p35.md`.
 - R152: the TAP flag is added only to `node --test` commands, replacing any other reporter - `--test-reporter=tap` is a `node:test` flag that would break other runners, and two stdout reporters would interleave.
 - R152: an engineer that could not read the exit code reports `Exit code: not read` - gives a stable marker, and `/pull-work`'s own rerun already decides the Card.
