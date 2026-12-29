@@ -1179,6 +1179,39 @@
       "approvedBy": "developer"
     },
     {
+      "file": "core/skills/work-planner/scripts/product-map-core.mjs",
+      "mutator": "BlockStatement",
+      "source": "  } catch {",
+      "diff": "{}",
+      "occurrences": [
+        2
+      ],
+      "reason": "when JSON.parse throws, root is never assigned, so !isObject(root) returns the same null as the catch did.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/work-planner/scripts/product-map-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (a === b) return 0;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "byText is private and only sorts strings, so equal values are indistinguishable.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/work-planner/scripts/product-map-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  return a < b ? -1 : 1;",
+      "diff": "a <= b",
+      "occurrences": [
+        1
+      ],
+      "reason": "line 10 has already returned for a === b, so for the strings that reach line 11, a <= b equals a < b.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
       "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-check-core.mjs",
       "mutator": "ConditionalExpression",
       "source": "    if (character.length === length && isUtf8(character)) {",

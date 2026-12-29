@@ -13,6 +13,7 @@ export const REVIEW =
   /^Audit-Review: (P\d+) (sweep|refix|merge) contract=(\d+) trust=(\d+) sibling=(\d+) fix=(\d+) dropped=(\d+)$/;
 export const DROPPED = /^Audit-Dropped: (P\d+) (\S+:\d+ - .+)$/;
 export const SIBLING = /^Audit-Sibling: (P\d+) (S\d+)$/;
+export const FOLLOW_UP = /^Audit-Follow-up: (P\d+) (.+?):(\d+) - (.+) - owner: (none|unknown|[\w-]+(?:, [\w-]+)*)$/;
 
 // The first capture of every line that matches.
 const captures = (lines, pattern) => lines.map((line) => pattern.exec(line)).filter((match) => match !== null);
@@ -118,6 +119,26 @@ function oracleLines(products, cards, multi) {
   ];
 }
 
+// The follow-ups of each Product: one per path and defect class, in place of its first record and with its last line and owner.
+function followUpLines(products, multi) {
+  const found = products.flatMap((product) => {
+    const records = product.phases
+      .flatMap((phase) => phase.records.filter((record) => record.type === 'follow-up'))
+      .sort((a, b) => a.order - b.order);
+    const kept = new Map();
+    for (const record of records) kept.set(`${record.path}\n${record.defect}`, { ...record, slug: product.slug });
+    return [...kept.values()];
+  });
+  if (found.length === 0) return [];
+  const prefix = (slug) => (multi ? `${slug} ` : '');
+  return [
+    `Follow-ups: ${found.length}`,
+    ...found.map(
+      (record) => `- ${prefix(record.slug)}${record.path}:${record.line} - ${record.defect} - owner: ${record.owner}`,
+    ),
+  ];
+}
+
 // The audit block's lines; no lines when no Product is audited.
 export function formatAudit({ multi, products }) {
   if (products.length === 0) return [];
@@ -128,6 +149,7 @@ export function formatAudit({ multi, products }) {
     ...reviewLines(products, prefix, multi),
     ...fixLines(products, cards),
     ...oracleLines(products, cards, multi),
+    ...followUpLines(products, multi),
   ];
 }
 

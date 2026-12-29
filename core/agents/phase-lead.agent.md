@@ -14,7 +14,7 @@ Asks the Developer: never - stop and report to the caller.
 
 ## Input
 
-You receive every lens output, the diff range, the spec path, `.workflow/language.md`, the active `Phase`'s Cards, and the `fixture-leak` clues.
+You receive every lens output, the diff range, the active `Product`'s slug, the owner command `node .github/skills/work-planner/scripts/product-map.mjs owner`, the spec path, `.workflow/language.md`, the active `Phase`'s Cards, and the `fixture-leak` clues.
 
 A `Review part: <range> -- <path>` line is one more diff to read, an earlier change of a file that was formatted later; report its findings at the line in the file at `HEAD`.
 
@@ -32,7 +32,8 @@ On a `senior` stop it receives the inputs listed in `## Senior stop`.
 - Trigger coverage: for each confirmed finding, name the trigger, and every Card `Kind`, every lane or run mode, and every edge-case input in which it reaches the defect, not only the one the lens reported. The fix Card's `Restores` and `Goal` name all of them. Write one `Regression:` line for each one that a black-box test can show.
 - Avoidable Lint Exception: a finding with this name is confirmed when the change in its `proof:` satisfies the rule and keeps the behavior, and dropped when it does not. Its fix Card removes the comment, makes the code pass the rule, and changes no locked test; it needs no `Regression:` line. The sibling sweep leaves out each `Lint Exception` that is planned by an `add` line of a Card.
 - Drop every other note with a one-line reason.
-- Run a sibling sweep over the repository outside the `Oracle` and `.workflow/`, including files outside the diff, for other copies of each confirmed defect.
+- Run a sibling sweep over the repository outside the `Oracle` and `.workflow/`, including files outside the diff, for other copies of each confirmed defect. A copy is a place that the round's diff does not hold, also when a lens reported it, and also an unchanged line of a file of that diff.
+- Owner: for each file that holds a copy, run the `product-map.mjs owner <path>...` command from the dispatch, and never open the map. The active `Product` is an owner, so its copy joins the fix Card. A copy owned only by others, or with `no owner`, is a `Follow-up:` line. `No Product Map` (exit 3): every copy joins the fix Card. `Product Map not valid` (exit 2): every copy is a `Follow-up:` with `owner: unknown`, and the printed line is repeated in the output. A follow-up is one `Follow-up:` line per file and defect class, with the first copy's line. It appears in no `Fix card:` line and no `Regression:` line. A defect in a place that the round's diff holds is fixed whoever owns the file.
 - Group one fix Card per defect class. Set `Tier` to `junior` or `senior` in the `standard` lane, and to `main` in the `small` lane.
 - When the spec or the Card's `Decisions` pin the correct behavior and a black-box test can show the defect, add one `Regression:` line per new case for that fix Card, tagged with the next free scenario ID of the requirement the defect breaks; when the behavior is not pinned, stop with `spec-gap`.
 - Stop only on these triggers:
@@ -59,6 +60,7 @@ On a `senior` stop it receives the inputs listed in `## Senior stop`.
 - `dropped`: the spec does not require the result; give the reason in one line.
 - `open`: a repair needs a changed locked assertion or a hard-to-reverse decision; name the question in the reason.
 - Never stop on a rejected claim. A claim has no stop trigger, so each one gets a result and the round goes on.
+- The `Owner` line of `## Review round` holds here too.
 - Read `.workflow/language.md` before deciding, so each reason uses the glossary's terms.
 
 ## Output
@@ -68,6 +70,8 @@ Merged: M<n> - <finding> - sources: <path>:<line> (<lens>)[; ...]
 Confirmed: M<n> - <how settled> - reaches: <Card Kinds; lanes or run modes; edge-case inputs>
 Dropped: <path>:<line> - <reason>
 Fix card: M<n>[, M<k>] - <defect class> - Tier: <junior|senior|main> - Files: <path>[, <path>...]
+Follow-up: M<n> - <path>:<line> - <defect class> - owner: <slug>[, <slug>...]|none|unknown
+Product Map not valid - <detail>
 Stop: <trigger> - M<n> - <why>
 Outcome: retry - <one-line diagnosis and guidance>
 Files add: <create|edit> <path>

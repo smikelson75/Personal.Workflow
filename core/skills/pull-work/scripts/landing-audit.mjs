@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DROPPED, formatAudit, parseCards, REVIEW, SCOPE, SIBLING } from './landing-audit-core.mjs';
+import { DROPPED, FOLLOW_UP, formatAudit, parseCards, REVIEW, SCOPE, SIBLING } from './landing-audit-core.mjs';
 import { modifiedProducts, productState } from './land.mjs';
 
 const USAGE = 'usage: node landing-audit.mjs';
@@ -50,6 +50,8 @@ function addRecords(products) {
         add(slug, m[1], { type: 'dropped', text: m[2] });
       } else if ((m = SIBLING.exec(line)) !== null) {
         add(slug, m[1], { type: 'sibling', card: m[2] });
+      } else if ((m = FOLLOW_UP.exec(line)) !== null) {
+        add(slug, m[1], { type: 'follow-up', path: m[2], line: m[3], defect: m[4], owner: m[5] });
       }
     }
   }
@@ -79,7 +81,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         process.stdout.write('Landing Audit: HEAD is on main.\n');
         process.exitCode = 3;
       } else {
-        process.stdout.write(auditLines().map((line) => `${line}\n`).join(''));
+        process.stdout.write(
+          auditLines()
+            .map((line) => `${line}\n`)
+            .join(''),
+        );
       }
     } catch (err) {
       process.stderr.write(`landing-audit: ${err.message}\n`);

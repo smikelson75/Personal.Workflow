@@ -21,6 +21,8 @@ A card is the brief. The main session sends a `junior` or `senior` card's sectio
   - Locked tests: `none`, or each hit `[<ID>] <path> - <SNN>` or `[<ID>] <path> - owned by <slug>`, separated by `; `.
   - Sibling rules: `none`, `not applicable - <reason>`, or each hit `<path>:<line> - <SNN>`, separated by `; `.
   - Path case: `none`, `not applicable - <reason>`, or each hit `<SNN>`, separated by `; `.
+- **Product Map:** only in a repository with two or more `Product`s: `none`, `created`, or the changes `add <slug> <path>` and `remove <slug> <path>`, separated by `; `, as `product-map.mjs propose` prints them.
+  - No owner: <path> - <SNN>
 - **Old lint errors:** <n> in <m> files; in Cards: <SNN> (<k>)[, ...]; cleanup Cards: <SNN> (<path>, <k>)[, ...]. An empty list is `none`. With 0 errors the line is `- **Old lint errors:** none`, and it is written only with a Lint Config.
 - **Card Check:** <n> Cards checked (<SNN>[, ...]); <f> faults fixed (<SNN>[, ...]); <u> unresolved. Written by `/work-planner` before the Checkpoint; `(none)` replaces the list when 0 faults were fixed. Each Card that a contradiction names is held.
   - <SNN>: disputed - the field, the quoted line, and the reason.

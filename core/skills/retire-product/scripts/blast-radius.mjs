@@ -26,8 +26,12 @@ import {
   UsageError,
 } from './blast-radius-core.mjs';
 import { listReferences } from './suite-paths.mjs';
+import { mapRow } from './retire-map-core.mjs';
+import { readMap } from '../../work-planner/scripts/product-map.mjs';
 
 export { namesProduct, oracleRefPattern, parseArgs, USAGE, UsageError } from './blast-radius-core.mjs';
+
+const MAP_PATH = '.workflow/product-map.json';
 
 function byText(a, b) {
   if (a < b) return -1;
@@ -418,7 +422,7 @@ function scanLeftoverReferences({ slug, outgoingOracles, suites, keepDocs, allOr
   const ctx = {
     slug,
     outgoingOracles,
-    excludedExact: new Set([`.workflow/specs/${slug}-spec.md`, ...suites.map((s) => s.path)]),
+    excludedExact: new Set([`.workflow/specs/${slug}-spec.md`, MAP_PATH, ...suites.map((s) => s.path)]),
     keepDocPaths: new Set(keepDocs.map((d) => d.path)),
   };
   const otherOraclePaths = [...allOracles.entries()].filter(([p]) => p !== slug).flatMap(([, paths]) => paths);
@@ -441,7 +445,19 @@ function scanLeftoverReferences({ slug, outgoingOracles, suites, keepDocs, allOr
   });
 }
 
+// The Product Map row of the outgoing Product, or null without a map file or without a row. A map that is not valid stops
+// the plan.
+function productMapOf(slug, targets) {
+  const read = readMap();
+  if (read.missing) return null;
+  if (read.detail !== undefined) throw new BranchStop([`Product Map not valid - ${read.detail}`]);
+  const remaining = read.slugs.filter((s) => s !== slug).length;
+  const row = mapRow({ map: read.map, slug, targets, remaining });
+  return row ? { path: MAP_PATH, ...row } : null;
+}
+
 export function buildPlan({ slug, targets = [] }) {
+  const productMap = productMapOf(slug, targets);
   const allOracles = readAllOracles();
   const trackedFiles = listTrackedFiles();
   const targetTestDirs = new Map(
@@ -470,6 +486,7 @@ export function buildPlan({ slug, targets = [] }) {
     requirements,
     suites,
     keepDocs,
+    productMap,
     lockedOracles: locked,
     unfinishedWork,
     leftoverReferences,
@@ -545,6 +562,7 @@ function applySuiteOverride(plan, state, suite, ov) {
 
 // An override on a Tracked Doc, a suite file, or an Oracle folder of them.
 function applyPathOverride(plan, ov, state) {
+  if (ov.item === MAP_PATH && ov.action === 'keep') return;
   const doc = plan.keepDocs.find((d) => d.path === ov.item);
   if (doc && ov.action === 'keep') return;
   const matched = suitesForItem(plan, ov.item);
@@ -637,6 +655,12 @@ function keepDocRow(doc) {
   return `- ${doc.path}: tag ${doc.oldSlugs.join(', ')} -> ${doc.newSlugs.join(', ')}`;
 }
 
+// The Product Map row: the targets, or removed when there is no target. The deleted flag stays on the plan for retire-apply and does not pick the text.
+function productMapRow({ path, slug, targets }) {
+  if (targets.length === 0) return `- ${path}: ${slug} removed`;
+  return `- ${path}: ${slug} -> ${targets.join(', ')}`;
+}
+
 function keepRowsOf(plan) {
   const rows = [];
   for (const r of plan.requirements) {
@@ -646,6 +670,7 @@ function keepRowsOf(plan) {
     if (s.action === 'keep') rows.push(`- ${s.path}`);
   }
   for (const d of plan.keepDocs) rows.push(keepDocRow(d));
+  if (plan.productMap) rows.push(productMapRow(plan.productMap));
   for (const l of plan.lockedOracles) rows.push(`- ${l.path}: locked by ${l.lockedBy}`);
   return rows;
 }

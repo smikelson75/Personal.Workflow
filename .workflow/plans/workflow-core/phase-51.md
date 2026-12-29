@@ -1,0 +1,303 @@
+# P51 - `Product Map` and sibling follow-ups
+
+- **Outcome:** a program answers which `Product` owns a file, `/work-planner` proposes the `Product Map` and keeps it current at `Phase Review`, `/retire-product` rewrites it, and `Phase Lead` fixes sibling copies only in the active `Product` and reports the others as follow-ups in the `Landing Audit`.
+- **Covers:** R212, R145 (sibling copies by owner, follow-ups), R149 (`Follow-ups:`), R141, R142 (`Product Map` Keep row), Q-no-edits-across-products, Q-records-cost-no-context (`Product Map`)
+- **Invariants:**
+  - ES modules (`.mjs`), zero dependencies, Node built-ins only; scripts run from the Project Repo root.
+  - A `-core.mjs` file is pure: no argv, environment, file, network, process, stdout, stderr, exit status, or clock. Its unit suite starts no process and touches no file.
+  - The map file is `.workflow/product-map.json`. No `SKILL.md`, no file under `core/skills/*/references/`, and no `core/agents/*.agent.md` holds the text `product-map.json`: they name the program `product-map.mjs`.
+  - Two paths that differ only in letter case are the same path when Git's `core.ignorecase` is `true`.
+  - A repository with one `*-spec.md` file in `.workflow/specs/` and no map behaves as before, byte for byte.
+  - No file under `core/` names a mutation or lint tool, or spells the name of the agent-instructions file (locked `[R22-03]`).
+- **Harness:**
+  - run: `node --test --test-reporter=tap`; select `--test-name-pattern="<regex of IDs>"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R212-01]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R145, Q-no-edits-across-products: that `phase-lead` asks the program for each file and changes no other `Product`'s file is agent behavior. S05 checks the stable markers that state it and the audit lines.
+  - R212: that `Phase Review` shows the changes and adds no question is session behavior. S02 checks the skill's markers and that `card-review.mjs ready` fails without the header lines.
+- **Planning sweeps:**
+  - Locked tests: none
+  - Sibling rules: not applicable - no Card adds or changes a rule about a clean tree or reverting changes
+  - Path case: S01; S02; S04
+- **Old lint errors:** 7 in 1 files; in Cards: none; cleanup Cards: S03 (core/skills/retire-product/scripts/retire-apply.mjs, 7)
+- **Card Check:** 5 Cards checked (S01, S02, S03, S04, S05); 6 faults fixed (S02, S05); 0 unresolved
+- **Gate:**
+  - suite: `node --test --test-reporter=tap "core/tools/workflow-check/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" "tests/integration/*.test.mjs" "tests/cli/*.test.mjs"`
+  - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace workflow-core P51` R212-01 R212-02 R212-03 R212-04 R212-05 R212-06 R212-07 R212-08 R212-09 R212-10 R212-11 R212-12 R212-13 R212-14 R212-15 R212-16 R212-17 R212-18 R212-19 Q-records-cost-no-context R141-38 R141-39 R141-40 R141-41 R141-42 R142-28 R142-29 R142-30 R145-12 R145-13 R149-22 R149-23 R149-24 R149-25 R149-26 Q-no-edits-across-products R141-43 R141-44 R141-45
+  - lock: `git diff --exit-code <Tests locked> -- core/tools/workflow-core/tests`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - A program answers which `Product` owns a file
+
+- **Kind:** build
+- **Goal:** `product-map.mjs owner <path>...` prints the owners of each path from the `Product Map` and the Plans' `Oracle` lines, and names a missing or invalid map.
+- **Depends on:** none
+- **Tier:** senior - creates the format rules that the other Cards of the Phase build on
+- **Scenarios:**
+  - Base: a repository with `calc-spec.md` and `ledger-spec.md`, a `calc` Plan whose `Oracle` is `tests/calc`, a `ledger` Plan whose `Oracle` is `tests/ledger`, and a map where `calc` lists `src/` and `ledger` lists `src/ledger/`.
+  - R212-01: Given the base, when `product-map.mjs owner src/total.mjs src/ledger/run.mjs tools/old.mjs` runs, then stdout is exactly `src/total.mjs: calc`, `src/ledger/run.mjs: ledger`, `tools/old.mjs: no owner`, one line each in that order, and it exits 0.
+  - R212-02: Given a map whose first key is `ledger` and in which both `Product`s list `src/shared/spawn.mjs`, when the program is asked for that file, then it prints `src/shared/spawn.mjs: calc, ledger`.
+  - R212-03: Given the base, when the program is asked for `tests/calc/a.test.mjs`, then it prints `tests/calc/a.test.mjs: calc`, also when `ledger` lists `tests/`.
+  - R212-04: Given no map file, when `owner src/total.mjs` runs, then it prints exactly `No Product Map` and exits 3 (failure).
+  - R212-05: Given a map that breaks one Data rule, when `owner src/total.mjs` runs, then stdout is exactly one line that starts with `Product Map not valid - `, it exits 2, and the file is byte-identical. One case each: text that is not JSON, a second root key, a value that is no array, a slug `ghost` with no spec, and an entry `../other/`, `src/./a.mjs`, `/abs/x`, `C:/x`, `src\a.mjs`, `src/*.mjs`, `.workflow/x`, or `tests/calc/a.test.mjs` (failure).
+  - R212-06: Given `core.ignorecase` is `true`, when the program is asked for `SRC/Ledger/Run.mjs`, then it prints `SRC/Ledger/Run.mjs: ledger`; given `core.ignorecase` is `false`, then it prints `SRC/Ledger/Run.mjs: no owner`.
+  - R212-07: Given `calc` also lists `src/ledger/tax.mjs`, when the program is asked for `src/ledger/tax.mjs` and `src/ledgerx/run.mjs`, then both lines name only `calc`.
+  - R212-08: Given the base, when `owner` runs with no path, or an unknown verb runs, then stdout is empty, stderr starts with `usage: node product-map.mjs`, and it exits 2 (failure).
+  - R212-09: Given a map with `"calc": []` and no `ledger` key, when `owner src/total.mjs` runs, then it prints `src/total.mjs: no owner` and exits 0; given a repository with only `calc-spec.md` and a map where `calc` lists `src/`, then it prints `src/total.mjs: calc`.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p51-s01.test.mjs`
+- **Files:** create `core/skills/work-planner/scripts/product-map.mjs`; create `core/skills/work-planner/scripts/product-map-core.mjs`; create `tests/unit/product-map-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/late-fix-core.mjs:63 - isRepoRelative() and listDetail(): one detail text per broken path rule`; `core/skills/queue/scripts/queue-file-core.mjs:1 - a pure parser that returns the value or the first fault`; `core/skills/retire-product/scripts/blast-radius.mjs:250 - readAllOracles(): the Oracle paths of every Plan`; `tests/unit/queue-file-core.test.mjs:1 - a unit suite of a pure parser`
+- **Decisions:**
+  - `product-map-core.mjs` exports `parseMap(text, { slugs, oracles, ignoreCase })`, which returns `{ map }` or `{ detail }`; `ownersOf(path, { map, oracles, ignoreCase })`, which returns the slugs in code-unit order; `covers(entry, path, ignoreCase)`; and `formatMap(map)`. `map` is a plain object from slug to array of paths. `oracles` is an array of `{ slug, paths }`, one per Plan.
+  - `formatMap` gives JSON with 2 spaces, the slugs and each slug's paths in code-unit order, `\n` line ends, and one newline at the end.
+  - The first fault wins, in this order: not JSON; the top level is no object; an unknown root key; `products` missing or no object; then per slug in file order: no spec, no array, and per entry: not a non-empty text, a `\`, absolute (starts with `/` or a drive letter and `:`), an empty, `.`, or `..` segment, a glob (holds `*` or `?`), inside `.workflow/`, inside an `Oracle` path of a Plan. `[` and `{` are no glob. The detail quotes the slug and the entry.
+  - A `Product` with a spec and no key is valid and owns nothing by the map. An empty array is valid. The same path twice under one slug is valid.
+  - A folder entry that holds an `Oracle` path below it is valid. An `Oracle` path always decides before the map; two Plans that hold the same path both own it.
+  - A path argument is compared with `/` separators and without a leading `./`, and printed as given.
+  - `product-map.mjs` reads the slugs with `listExistingSpecs()` of `behavior-spec/scripts/placement.mjs`, the `Oracle` paths with `oracleEntries()` of `own-tests-core.mjs`, and the case rule with `ignoresCase()` of `lint-paths.mjs`. It exports `readMap()`, which returns `{ text, slugs, oracles, ignoreCase }` plus `map`, `detail`, or `missing: true`, for later Cards. The command line runs only when the file is started directly.
+  - The lines `No Product Map` and `Product Map not valid - <detail>` go to stdout.
+- **Do not:** edit `core/tools/workflow-core/tests/**` or `placement.mjs`; write any file; add dependencies
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R212-01|R212-02|R212-03|R212-04|R212-05|R212-06|R212-07|R212-08|R212-09)\]" core/tools/workflow-core/tests/acceptance/p51-s01.test.mjs` and `node --test --test-reporter=tap tests/unit/product-map-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S02 - `/work-planner` proposes the `Product Map` and writes only what was approved
+
+- **Kind:** build
+- **Goal:** `product-map.mjs propose` prints the phase-header lines for a new or changed map, `apply` writes the proposal that the header shows, and `card-review.mjs ready` fails while the header does not show it.
+- **Depends on:** S01
+- **Tier:** senior - drafts a first map from the Plans and keeps a proposal between two commands
+- **Scenarios:**
+  - Base: the base repository of a `calc` and a `ledger` `Product` with specs, Plans, and `Oracle`s `tests/calc` and `tests/ledger`, and `Next: phase review P05` of `calc` with `planned` Cards in the `## P05 slices` table.
+  - R212-10: Given only `calc-spec.md`, when `propose calc P05` runs, then it prints exactly `Product Map: not used (1 Product)`, exits 0, and no map file exists; `card-review.mjs ready calc P05` prints no line that starts with `Product Map:`, and prints one when the header holds a `- **Product Map:**` line.
+  - R212-11: Given no map, completed `calc` Cards that created `src/total.mjs` and `src/tax/rate.mjs`, completed `ledger` Cards that created `src/ledger/run.mjs` and `src/ledger/list.mjs`, and P05 with S02 that edits `tools/old.mjs`, when `propose calc P05` runs, then stdout holds `- **Product Map:** created`, `  - No owner: tools/old.mjs - S02`, and the lines `Entry: calc src/tax/rate.mjs`, `Entry: calc src/total.mjs`, and `Entry: ledger src/ledger/`, and no map file exists; when the first two lines are in the phase header and `apply calc P05` runs, then the map holds exactly those 3 entries.
+  - R212-12: Given a map with no entry for `src/tax.mjs`, and S03 that creates it, when `propose calc P05` runs, then it prints `- **Product Map:** none` and `  - No owner: src/tax.mjs - S03`; when `propose calc P05 add calc src/tax.mjs` runs, then it prints exactly `- **Product Map:** add calc src/tax.mjs`.
+  - R212-13: Given `ledger` lists `src/gone.mjs`, which does not exist, and `calc` lists `src/new.mjs`, which S03 creates, when `propose calc P05` runs, then the header line is `- **Product Map:** remove ledger src/gone.mjs`; with `keep ledger src/gone.mjs` it is `- **Product Map:** none`; when S03 is `completed` and `src/new.mjs` was deleted again, the line also holds `remove calc src/new.mjs`; given `core.ignorecase` is `true` and S03 creates `src/New.mjs`, then no removal of `src/new.mjs` is proposed, and `add calc SRC/New.mjs` stops with exit 3.
+  - R212-14: Given a proposal that the phase header does not show, or a map file that changed after `propose`, or no proposal, when `apply calc P05` runs, then it prints one line that starts with `Product Map stopped: `, exits 3, and the map file is unchanged (failure).
+  - R212-15: Given a proposal with `add calc src/tax.mjs` and `add calc src/fee.mjs`, when the Developer rejects the second, `propose` runs again with only the first, and the header is rewritten, then `apply` writes `src/tax.mjs` and not `src/fee.mjs`; given a created map whose entry `Entry: ledger src/ledger/` the Developer rejects, when `propose calc P05 remove ledger src/ledger/` runs and is applied, then the map has no such entry.
+  - R212-16: Given a map where `calc` lists `src/` and `../other/`, when `propose calc P05` runs, then the first line starts with `Product Map not valid - `, the header line is `- **Product Map:** created`, the only `Entry:` line is `Entry: calc src/`, and the file is unchanged; after `apply`, `owner src/total.mjs` exits 0 (failure).
+  - R212-17: Given two `Product`s and a P05 header that passes every other check, when `card-review.mjs ready calc P05` runs with no proposal, with no `Product Map` line, or with a `No owner:` sub-bullet missing, then it exits 1 with a line that starts with `Product Map: `; when the header holds what `propose` printed, then it exits 0; with `--setup` it prints no such line (failure).
+  - R212-18: Given a proposal with no change, when `apply calc P05` runs, then it prints exactly `Product Map: none`, exits 0, and the map is byte-identical.
+  - R212-19: Given the skill texts, when they are read, then `work-planner`'s `SKILL.md` has one `## Product Map` section that names `product-map.mjs propose` and `product-map.mjs apply`, its `### Phase Review` section names both `## Product Map` and `product-map.mjs apply`, and PHASE-FORMAT's `## Phase Header` holds a `- **Product Map:**` line that names `No owner:`.
+  - Q-records-cost-no-context: Given every `SKILL.md` and `references/*.md` under `core/skills/` and every `core/agents/*.agent.md`, when they are read, then none holds `product-map.json`, and at least one holds `product-map.mjs`.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p51-s02.test.mjs`
+- **Files:** edit `core/skills/work-planner/scripts/product-map.mjs`; edit `core/skills/work-planner/scripts/product-map-core.mjs`; edit `tests/unit/product-map-core.test.mjs`; edit `core/skills/work-planner/scripts/card-review.mjs`; edit `core/skills/work-planner/SKILL.md`; edit `core/skills/work-planner/references/PHASE-FORMAT.md`
+- **Patterns:** `core/skills/work-planner/scripts/card-review.mjs:145 - saveState(): state in the Git folder, never in .workflow/`; `core/skills/work-planner/scripts/card-review.mjs:187 - ready(): one problem text per missing header part`; `core/skills/pull-work/scripts/own-tests-core.mjs:66 - parseCards(): files, created, deleted, and kind of each Card`
+- **Decisions:**
+  - Usage: `propose <slug> <PNN> [<add|remove|keep> <slug> <path>]...` and `apply <slug> <PNN>`. Exit 0 done, 2 usage, 3 `Product Map stopped: <reason>` on stdout. Each `propose` starts again from the file; it never adds to an earlier proposal.
+  - Presented Cards are the `planned` rows of the Phase's slice table (`plannedCards()`). Their files are all `Files` spans, deleted ones and paths in `.workflow/` included; an entry with `*` or `?` stands for the tracked files that `globRegex()` matches.
+  - `propose` removes by itself each entry whose path is not on disk, unless a Card of the phase file that is not `completed` creates that path or a file below it. `keep <slug> <path>` leaves such an entry in. `add` of an entry that is there, `remove` or `keep` of one that is not, `add` of a path that is neither on disk nor created by a Card that is not `completed`, or a result that `parseMap` rejects stops with exit 3. Every comparison of two entries, or of an entry with a path that a Card creates, folds letter case when `ignoreCase` is `true`.
+  - Header line: `- **Product Map:** ` with `none`, `created`, or the net changes against the file, joined by `; `, first every `add <slug> <path>`, then every `remove <slug> <path>`, each group in the order of `formatMap`. Then one line `  - No owner: <path> - <SNN>` per file with no owner after the changes, in Card and `Files` order; a file that several Cards name is listed once, with the first.
+  - Output of `propose`: the `Product Map not valid - <detail>` line when it applies, the header lines, and only for `created` one `Entry: <slug> <path>` line per entry and one `Product without paths: <slug>` line per `Product` with no entry.
+  - No map: the base is the draft. A map that is not valid: the base is its valid entries, or the draft when it has none, and the change is always `created`, so every entry is shown.
+  - Draft (pure `draftMap({ cards, tracked, oracles, slugs, ignoreCase })`): the Cards of kind `build`, `setup`, and `fix` in every phase file of every Plan name the files, without the presented Cards, whose work is not approved yet. A tracked file outside `.workflow/` and every `Oracle` belongs to each `Product` with a Card that created it, else to each with a Card that edited it. In a Workflow source, a `.github/<rest>` path that is not tracked is read as `core/<rest>`. A folder with 2 or more tracked files outside every `Oracle`, all with the same owners, becomes one entry `<folder>/`, the highest such folder first; the repository root never does.
+  - The proposal is `{ base, products, header }` in the file that `git rev-parse --git-path workflow-core/product-map/<slug>-<PNN>.json` prints. `base` is the map's text with `\r\n` read as `\n`, or `null`.
+  - `apply` compares only the `- **Product Map:**` line of the header with the proposal, writes `formatMap(products)`, and prints `Product Map written: <changes>`.
+  - `product-map.mjs` exports `headerProblems(slug, phase, { phaseText, setup })`, which `ready` calls after its other checks. Texts: `Product Map: run product-map.mjs propose <slug> <PNN>` with no proposal, one with another `base`, or one whose `No owner:` lines no longer fit the Cards' `Files`; `Product Map: header must be "<line>"`, one per missing or different line; `Product Map: remove the line, this repository has one Product`.
+  - `SKILL.md`: the new section `## Product Map` stands after `## Card Check`. `### Phase Review` gets step `1c`, which runs it after the `Card Check` fix pass and before `ready`; step 2 lists the header line, its sub-bullets, and a created map's `Entry:` lines among what the Checkpoint shows, with no question of their own; step 3 runs `product-map.mjs apply <slug> <PNN>` on approval, before the commit that holds the phase file. After a rejected or changed item, `propose` runs again: a rejected `add` is left out, a rejected removal of a missing path gets `keep <slug> <path>`, and a rejected entry of a created map gets `remove <slug> <path>`; then the header is rewritten, then `apply` runs. The section also says that only `/work-planner` adds a path, that a created map covers every `Product`, and that the session never opens the map.
+  - PHASE-FORMAT: the `- **Product Map:**` line stands after `- **Planning sweeps:**`, with "only in a repository with two or more `Product`s".
+- **Do not:** edit `core/tools/workflow-core/tests/**` or `card-review-core.mjs`; change any output for a repository with one spec; write the map from any command but `apply`
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R212-10|R212-11|R212-12|R212-13|R212-14|R212-15|R212-16|R212-17|R212-18|R212-19|Q-records-cost-no-context)\]" core/tools/workflow-core/tests/acceptance/p51-s02.test.mjs` and `node --test --test-reporter=tap tests/unit/product-map-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 4 files
+
+## S03 - Clean up lint errors in core/skills/retire-product/scripts/retire-apply.mjs
+
+- **Kind:** fix
+- **Goal:** `core/skills/retire-product/scripts/retire-apply.mjs` passes the lint rules below with the same behavior.
+- **Depends on:** none
+- **Tier:** senior - splits the functions that edit and roll back a repository
+- **Restores:** cleanup - old lint errors in core/skills/retire-product/scripts/retire-apply.mjs
+- **Files:** edit `core/skills/retire-product/scripts/retire-apply.mjs`
+- **Suites:** `core/tools/workflow-core/tests/acceptance/p17-s02.test.mjs`, `core/tools/workflow-core/tests/acceptance/p17-s04.test.mjs`, `core/tools/workflow-core/tests/acceptance/p19-s01.test.mjs`, `core/tools/workflow-core/tests/acceptance/p19-s05.test.mjs`, `core/tools/workflow-core/tests/acceptance/p19-s07.test.mjs`, `core/tools/workflow-core/tests/acceptance/p19-s08.test.mjs`, `core/tools/workflow-core/tests/acceptance/p20-s03.test.mjs`, `core/tools/workflow-core/tests/acceptance/p20-s04.test.mjs`, `core/tools/workflow-core/tests/acceptance/p20-s05.test.mjs`, `core/tools/workflow-core/tests/acceptance/p20-s11.test.mjs`, `core/tools/workflow-core/tests/acceptance/p20-s12.test.mjs`, `core/tools/workflow-core/tests/acceptance/p20-s14.test.mjs`, `core/tools/workflow-core/tests/acceptance/p21-s01.test.mjs`, `core/tools/workflow-core/tests/acceptance/p31-s08.test.mjs`, `core/tools/workflow-core/tests/acceptance/p31-s19.test.mjs`
+- **Old lint fixes:**
+  - core/skills/retire-product/scripts/retire-apply.mjs:60 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 32 to the 15 allowed.
+  - core/skills/retire-product/scripts/retire-apply.mjs:215 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 63 to the 15 allowed.
+  - core/skills/retire-product/scripts/retire-apply.mjs:310 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 16 to the 15 allowed.
+  - core/skills/retire-product/scripts/retire-apply.mjs:437 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 48 to the 15 allowed.
+  - core/skills/retire-product/scripts/retire-apply.mjs:511 sonarjs/no-collapsible-if - Merge this if statement with the nested one.
+  - core/skills/retire-product/scripts/retire-apply.mjs:655 max-depth - Blocks are nested too deeply (5). Maximum allowed is 4.
+  - core/skills/retire-product/scripts/retire-apply.mjs:665 max-depth - Blocks are nested too deeply (5). Maximum allowed is 4.
+- **Patterns:** `core/skills/retire-product/scripts/blast-radius.mjs:457 - buildPlan(): one named helper per step`
+- **Decisions:**
+  - `applyRetirement` keeps its parameters, its result, and its order of steps. Each numbered step becomes one function in this file that takes the plan and what it needs: `moveRules`, `moveSuites`, `updateOracles`, `dropOutgoing`, `rewriteKeepDocs`, `sweepReferences`, and `commitRetirement`. The `try` with `rollback(retireBranch)` stays in `applyRetirement` and holds every step.
+  - `mergeSpecIntoTarget` calls one function per numbered part: `mergeSources`, `moveRequirements`, and `moveCitedBullets`. `parseArgs` reads its options in one helper and its targets in another.
+  - Every message, exit code, commit subject, and written byte stays identical. The exports `parseArgs`, `applyRetirement`, `resumeRetirement`, and every other export stay.
+- **Do not:** edit `core/tools/workflow-core/tests/**`, `blast-radius.mjs`, or `retire-land.mjs`; add a `Lint Exception`; change any output
+- **Done when:** `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p17-s02.test.mjs core/tools/workflow-core/tests/acceptance/p17-s04.test.mjs core/tools/workflow-core/tests/acceptance/p19-s01.test.mjs core/tools/workflow-core/tests/acceptance/p19-s05.test.mjs core/tools/workflow-core/tests/acceptance/p19-s07.test.mjs core/tools/workflow-core/tests/acceptance/p19-s08.test.mjs core/tools/workflow-core/tests/acceptance/p20-s03.test.mjs core/tools/workflow-core/tests/acceptance/p20-s04.test.mjs core/tools/workflow-core/tests/acceptance/p20-s05.test.mjs core/tools/workflow-core/tests/acceptance/p20-s11.test.mjs core/tools/workflow-core/tests/acceptance/p20-s12.test.mjs core/tools/workflow-core/tests/acceptance/p20-s14.test.mjs core/tools/workflow-core/tests/acceptance/p21-s01.test.mjs core/tools/workflow-core/tests/acceptance/p31-s08.test.mjs core/tools/workflow-core/tests/acceptance/p31-s19.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S04 - `/retire-product` takes the outgoing `Product` out of the `Product Map`
+
+- **Kind:** build
+- **Goal:** the blast-radius plan shows the `Product Map` as one Keep row, and the retirement gives the outgoing `Product`'s paths to every resting target, removes them when there is none, or deletes the map when one `Product` remains.
+- **Depends on:** S01, S03
+- **Tier:** junior - follows the Keep row of a `Tracked Doc`
+- **Scenarios:**
+  - Base: a repository on clean `main` with the `Product`s `calc`, `ledger`, and `tax`, each with a spec and a Plan whose spec is reconciled, and a map where `calc` lists `src/` and `src/shared/a.mjs`, `ledger` lists `src/ledger/` and `src/shared/a.mjs`, and `tax` lists `src/tax/`.
+  - R141-38: Given the base, when `blast-radius.mjs plan ledger into calc, tax` runs, then `Keep:` holds the row `- .workflow/product-map.json: ledger -> calc, tax` once, and no row under `Leftover references:` names that file.
+  - R141-39: Given the base, when `blast-radius.mjs plan ledger` runs, then `Keep:` holds `- .workflow/product-map.json: ledger removed`; an override `.workflow/product-map.json -> keep` changes nothing, and `-> drop` is a usage error with exit 2.
+  - R141-40: Given only `calc` and `ledger`, and a map with no `ledger` key, when `blast-radius.mjs plan ledger` runs, then `Keep:` holds `- .workflow/product-map.json: ledger removed`.
+  - R141-41: Given the base with no `ledger` key and `calc` listing `src/ledger/`, when `blast-radius.mjs plan ledger` runs, then no row of the plan names the map file; given no map file, then the plan is the same as before this Card.
+  - R141-42: Given a map entry `../other/`, when `blast-radius.mjs plan ledger into calc` or `retire-apply.mjs apply ledger into calc` runs, then it prints a line that starts with `Product Map not valid - `, exits 3, no `workflow/retire-ledger` branch exists, and the map is unchanged (failure).
+  - R142-28: Given the base, when `retire-apply.mjs apply ledger into calc, tax` runs, then the map in the retire commit has no `ledger` key, `calc` lists `src/`, `src/ledger/`, and `src/shared/a.mjs` once each, and `tax` lists `src/ledger/`, `src/shared/a.mjs`, and `src/tax/`.
+  - R142-29: Given the base, when `retire-apply.mjs apply ledger` runs, then the map in the retire commit holds only the `calc` and `tax` keys, with their entries unchanged.
+  - R142-30: Given only `calc` and `ledger`, when `retire-apply.mjs apply ledger` runs, then the retire commit deletes the map file, and `git status --porcelain` is empty.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p51-s04.test.mjs`
+- **Files:** create `core/skills/retire-product/scripts/retire-map-core.mjs`; create `tests/unit/retire-map-core.test.mjs`; edit `core/skills/retire-product/scripts/blast-radius.mjs`; edit `core/skills/retire-product/scripts/retire-apply.mjs`
+- **Patterns:** `core/skills/retire-product/scripts/blast-radius.mjs:331 - classifyTrackedDocs(): the outgoing slug replaced by the targets, without duplicates`; `core/skills/retire-product/scripts/blast-radius.mjs:635 - keepDocRow(): one Keep row`; `core/skills/retire-product/scripts/retire-apply.mjs:342 - updateKeepDoc(): one Keep file rewritten`; `tests/unit/fold-rules.test.mjs:1 - a unit suite of pure retire rules`
+- **Decisions:**
+  - `retire-map-core.mjs` is pure and exports `mapRow({ map, slug, targets, remaining })`, which returns `null` or `{ slug, targets, deleted }`, and `withoutProduct(map, slug, targets, ignoreCase)`, which returns the new map. `remaining` is the number of specs without the outgoing one. The row exists when the map has the slug as a key, or when `remaining` is less than 2. `deleted` is `remaining < 2`.
+  - `withoutProduct` gives each path of the outgoing slug to every target that does not list the same path yet; a target without a key gets one. Paths that differ only in letter case are the same when `ignoreCase` is `true`; a unit case shows it.
+  - `buildPlan` reads the map with `readMap()` of `../../work-planner/scripts/product-map.mjs`. A map that is not valid throws `BranchStop` with the line `Product Map not valid - <detail>`, before any branch exists. The plan gets the key `productMap`: `null` or `{ path, slug, targets, deleted }`.
+  - Keep row: `- .workflow/product-map.json: <slug> -> <targets joined by ", ">`, or `- .workflow/product-map.json: <slug> removed` with no target. It stands after the `Tracked Doc` rows and before the `locked by` rows. A map that is deleted has the same row.
+  - The map file never gets a Leftover references row, so the sweep never edits it, also when only a path in it holds the slug.
+  - `retire-apply.mjs` rewrites the map in its own function after `rewriteKeepDocs`, with `formatMap()`, or deletes the file when `deleted` is `true`. An error is a `RetireStepError` of the step `product-map`.
+- **Do not:** edit `core/tools/workflow-core/tests/**`, `product-map.mjs`, `product-map-core.mjs`, `blast-radius-core.mjs`, or `fold-rules.mjs`; change the plan's output for a repository with no map
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R141-38|R141-39|R141-40|R141-41|R141-42|R142-28|R142-29|R142-30)\]" core/tools/workflow-core/tests/acceptance/p51-s04.test.mjs` and `node --test --test-reporter=tap tests/unit/retire-map-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 4 files
+- **Outcome:** a repository with no map file gets no Keep row, also when `remaining` is less than 2, as R141-41 states; `applyRetirement` reads the map once before the branch switch, because `readMap()` finds the outgoing spec gone after `dropOutgoing`.
+
+## S05 - Sibling copies outside the active `Product` are follow-ups in the `Landing Audit`
+
+- **Kind:** build
+- **Goal:** `phase-lead` puts a sibling copy in the fix Card only when the active `Product` owns the file, reports every other copy as a `Follow-up:` line, `/pull-work` records it as a commit trailer, and `landing-audit.mjs` prints one line per follow-up.
+- **Depends on:** S01
+- **Tier:** junior - adds one trailer beside three existing ones; the text of each changed line is pinned
+- **Scenarios:**
+  - Base: a `Working Branch` with completed P04 of `calc`, whose `Tests locked` is `abc1234`, and one commit with the trailer `Audit-Review: P04 sweep contract=0 trust=0 sibling=1 fix=1 dropped=0`.
+  - R145-12: Given `core/agents/phase-lead.agent.md`, when it is read, then its `## Review round` holds one line that starts with `- Owner:` and names `product-map.mjs owner`, `No Product Map`, `Product Map not valid`, `owner: unknown`, and `Follow-up:`; its `## Rejected claims` names `Owner`; and its `## Output` block holds the line `Follow-up: M<n> - <path>:<line> - <defect class> - owner: <slug>[, <slug>...]|none|unknown`.
+  - R145-13: Given the `## Review` section of pull-work's `SKILL.md`, when it is read, then the `- Phase Lead:` line names `product-map.mjs owner` and `Follow-up:`, the `- Audit:` line holds `Audit-Follow-up: <PNN> <path>:<line> - <defect class> - owner: <owners>`, and the `- Audit commit:` line names `follow-ups`; and the `- Settle:` line of `## Mutation Fix Rounds` names `product-map.mjs owner`, `review-scope.mjs sweep`, `Audit-Follow-up:`, and `docs(<slug>): record PNN claim follow-ups`.
+  - R149-22: Given that commit also holds `Audit-Follow-up: P04 src/ledger/run.mjs:41 - unquoted path - owner: ledger` and `Audit-Follow-up: P04 tools/old.mjs:18 - unquoted path - owner: none`, when `landing-audit.mjs` runs, then its last 3 lines are exactly `Follow-ups: 2`, `- src/ledger/run.mjs:41 - unquoted path - owner: ledger`, and `- tools/old.mjs:18 - unquoted path - owner: none`, after the `Oracle:` line.
+  - R149-23: Given no such trailer, when `landing-audit.mjs` runs, then no line holds `Follow-ups`.
+  - R149-24: Given two commits with a trailer for the same path and defect class, at line 41 and then at line 44, and a third trailer for that path with another defect class, when `landing-audit.mjs` runs, then it prints `Follow-ups: 2`, one line for each defect class, and the first names line 44.
+  - R149-25: Given the trailers `Audit-Follow-up: P04 src/my file.mjs:7 - quoting - no escape - owner: ledger, tax` and `Audit-Follow-up: P04 src/a.mjs:9 - quoting - owner: unknown`, when `landing-audit.mjs` runs, then both lines are printed with their whole path, defect class, and owner.
+  - R149-26: Given modified `Product`s `calc` and `ledger`, both with completed `Phase`s, and one follow-up of `calc`, when `landing-audit.mjs` runs, then the item line starts with `- calc src/`.
+  - Q-no-edits-across-products: Given the follow-up trailers of a `merge` round with no fix Card, in the empty commit `docs(calc): record P04 merge review`, when `landing-audit.mjs` runs, then each copy has exactly 1 line; and the `- Owner:` line of `phase-lead` says that a follow-up is in no `Fix card:` line and no `Regression:` line.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p51-s05.test.mjs`
+- **Files:** edit `core/skills/pull-work/scripts/landing-audit-core.mjs`; edit `core/skills/pull-work/scripts/landing-audit.mjs`; edit `tests/unit/landing-audit.test.mjs`; edit `core/skills/pull-work/SKILL.md`; edit `core/agents/phase-lead.agent.md`
+- **Patterns:** `core/skills/pull-work/scripts/landing-audit-core.mjs:15 - SIBLING: one trailer as one exported pattern`; `core/skills/pull-work/scripts/landing-audit.mjs:47 - addRecords(): one record per trailer line`; `tests/unit/landing-audit.test.mjs:12 - card(), review(), phase(): the facts of a unit case`
+- **Decisions:**
+  - `landing-audit-core.mjs` exports `FOLLOW_UP`, which matches `Audit-Follow-up: <PNN> <path>:<line> - <defect class> - owner: <owners>` for the whole line. `<path>` may hold spaces and ends at the first `:<digits> - `; the owner part starts at the last ` - owner: ` and is `none`, `unknown`, or slugs joined by `, `. The record is `{ type: 'follow-up', path, line, defect, owner }`.
+  - `formatAudit` adds `Follow-ups: <n>` and its lines after the `Oracle` part, only when `<n>` is not 0. Records of one `Product` with the same path and defect class are one follow-up: it keeps the place of the first and the line and owner of the last. With 2 or more `Product`s each item line starts with `- <slug> `.
+  - `phase-lead`, `## Review round`: the sibling sweep line stays and gains that a copy is a place that the round's diff does not hold, also when a lens reported it and also on an unchanged line of a file of that diff. After it a new line `- Owner:` says: for the files that hold a copy, run the `product-map.mjs owner <path>...` command from the dispatch, and never open the map. The active `Product` is an owner: the copy joins the fix Card. Only others own it, or `no owner`: it is a follow-up. `No Product Map` (exit 3): every copy joins the fix Card. `Product Map not valid` (exit 2): every copy is a follow-up with `owner: unknown`, and the printed line is repeated in the output. A follow-up is one `Follow-up:` line per file and defect class with the first copy's line, and is in no `Fix card:` line and no `Regression:` line. A defect in a place that the round's diff holds is fixed whoever owns the file.
+  - `## Input` of `phase-lead` gains the active `Product`'s slug and the owner command; the diff range is there already. `## Rejected claims` says that the `Owner` line of `## Review round` holds there too. `## Output` gains the `Follow-up:` line after `Fix card:`, and the line `Product Map not valid - <detail>`.
+  - pull-work `- Phase Lead:`: the dispatch also gets the slug and the command `node .github/skills/work-planner/scripts/product-map.mjs owner`; the returned lines gain `Follow-up:`; a `Product Map not valid` line is copied into the Brief and stops nothing. `- Settle:` hands over the slug, the same command, and as the round's diff the range and `Review part:` lines that `review-scope.mjs sweep <slug> <PNN>` prints. Its `Follow-up:` lines become `Audit-Follow-up:` trailers of the commit that plans the fix Cards of the claims; with no `Fix card:` line they go into one empty commit `docs(<slug>): record PNN claim follow-ups`.
+  - pull-work `- Audit:`: one `Audit-Follow-up: <PNN> <path>:<line> - <defect class> - owner: <owners>` per `Follow-up:` line, in the commit that ends the round, also in a `Late Fix` round; to keep it within 100 characters, shorten only `<defect class>`. A follow-up gets no Card, no regression case, and no question.
+  - pull-work `- Audit commit:`: a `merge` round with 1 or more drops or follow-ups and no fix Card or stop ends with the empty commit; one with 0 findings, 0 drops, and 0 follow-ups adds none. The `<n>` of `review-round.mjs open` counts only the `Confirmed:` lines that a `Fix card:` line names.
+- **Do not:** edit `core/tools/workflow-core/tests/**`, `code-review.agent.md`, or `product-map.mjs`; change a line of the audit that has no follow-up; name the map file
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R145-12|R145-13|R149-22|R149-23|R149-24|R149-25|R149-26|Q-no-edits-across-products)\]" core/tools/workflow-core/tests/acceptance/p51-s05.test.mjs` and `node --test --test-reporter=tap tests/unit/landing-audit.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S06 - Regression cases for S07
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R141-43, R141-44, R141-45
+- **Restores:** R141-43, R141-44, R141-45
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p51-s06.test.mjs`
+- **Goal:** the `Product Map` Keep row of `blast-radius.mjs plan` names the targets of a fold also when the map will be deleted (R212, R141). The finding: the row prints `<slug> removed` when the map will be deleted, even if the retirement folds into a target. Failing inputs, all in `p51-s06.test.mjs`, each in a repository as in the tests of `p51-s04.test.mjs` with only the `calc` and `ledger` `Product`s; in each one the only row under `Keep:` that names the map file is exactly `- .workflow/product-map.json: ledger -> calc`:
+  - R141-43: a map where `calc` lists `src/` and `ledger` lists `src/ledger/`, and `blast-radius.mjs plan ledger into calc`.
+  - R141-44: a map where `calc` lists `src/` and with no `ledger` key, and `blast-radius.mjs plan ledger into calc`.
+  - R141-45: the repository of R141-43, and `blast-radius.mjs plan ledger into calc --override ".workflow/product-map.json -> keep"`.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R141-43|R141-44|R141-45)\]" core/tools/workflow-core/tests/acceptance/p51-s06.test.mjs` exit 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S07 - Review round 1 fix: Keep row text chosen by map deletion instead of by the targets
+
+- **Kind:** fix
+- **Goal:** with exactly 2 `Product`s and a map, `blast-radius.mjs plan <slug> into <target>` prints `- .workflow/product-map.json: <slug> -> <target>`; reaches Card Kinds: none, because it is a `/retire-product` command; every lane; run modes: the first print and every reprint with `--override`; inputs: a fold into the other `Product` with the outgoing key in the map, without it, and with the override `.workflow/product-map.json -> keep`
+- **Depends on:** S06
+- **Tier:** junior - one condition of one row function
+- **Restores:** review - the `Product Map` Keep row prints `<slug> removed` when the map will be deleted, even if the retirement folds into a target; reaches Card Kinds: none, because it is a `/retire-product` command; every lane; run modes: the first print and every reprint with `--override`; inputs: a fold into the other `Product` with the outgoing key in the map, without it, and with the override `.workflow/product-map.json -> keep`
+- **Pre-fix:** 4da79529d2b812085887f1a728c703e1fa993891
+- **Files:** edit `core/skills/retire-product/scripts/blast-radius.mjs`
+- **Patterns:** `core/skills/retire-product/scripts/blast-radius.mjs:653 - keepDocRow(): the row text chosen by the remaining slugs only`
+- **Decisions:**
+  - `productMapRow()` chooses its text by the targets only: `- <path>: <slug> removed` with no target, otherwise `- <path>: <slug> -> <targets joined by ", ">`. The comment above it states this rule.
+  - The `deleted` key of `plan.productMap` stays, because `retire-apply.mjs` reads it to delete the map file. The retirement still deletes the map when one `Product` remains.
+  - With 2 `Product`s and no target the row stays `<slug> removed`. A repository with no map file still gets no row.
+- **Do not:** edit `core/tools/workflow-core/tests/**`, `retire-apply.mjs`, or `retire-map-core.mjs`; change any other row
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R141-43|R141-44|R141-45)\]" core/tools/workflow-core/tests/acceptance/p51-s06.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 1 files
+- **Old lint errors left:** 0
+
+## S08 - Kill P51 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 1
+- **Round base:** `15ecc7509fe1bc551877e6a165a1e7f4376a1b2c`
+- **Targets:**
+  - `core/skills/retire-product/scripts/retire-map-core.mjs:22:ConditionalExpression` - `core/skills/retire-product/scripts/retire-map-core.mjs:22` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/retire-map-core.mjs:28:CallExpression` - `core/skills/retire-product/scripts/retire-map-core.mjs:28` CallExpression -> `;`
+  - `core/skills/pull-work/scripts/landing-audit-core.mjs:16:Regex` - `core/skills/pull-work/scripts/landing-audit-core.mjs:16` Regex -> `/Audit-Follow-up: (P\d+) (.+?):(\d+) - (.+) - owner: (none|unknown|[\w-]+(?:, [\w-]+)*)$/`
+  - `core/skills/pull-work/scripts/landing-audit-core.mjs:16:Regex#13` - `core/skills/pull-work/scripts/landing-audit-core.mjs:16` Regex -> `/^Audit-Follow-up: (P\d+) (.+?):(\d+) - (.+) - owner: (none|unknown|[\w-]+(?:, [\w-]+)*)/`
+  - `core/skills/pull-work/scripts/landing-audit-core.mjs:16:Regex#6` - `core/skills/pull-work/scripts/landing-audit-core.mjs:16` Regex -> `/^Audit-Follow-up: (P\d+) (.+?):(\d) - (.+) - owner: (none|unknown|[\w-]+(?:, [\w-]+)*)$/`
+  - `core/skills/pull-work/scripts/landing-audit-core.mjs:16:Regex#12` - `core/skills/pull-work/scripts/landing-audit-core.mjs:16` Regex -> `/^Audit-Follow-up: (P\d+) (.+?):(\d+) - (.+) - owner: (none|unknown|[\w-]+(?:, [\w-]+))$/`
+  - `core/skills/pull-work/scripts/landing-audit-core.mjs:125:MethodExpression` - `core/skills/pull-work/scripts/landing-audit-core.mjs:125` MethodExpression -> `product.phases.flatMap(phase => phase.records.filter(record => record.type === 'follow-up'))`
+  - `core/skills/pull-work/scripts/landing-audit-core.mjs:127:ArrowFunction` - `core/skills/pull-work/scripts/landing-audit-core.mjs:127` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/landing-audit-core.mjs:127:ArithmeticOperator` - `core/skills/pull-work/scripts/landing-audit-core.mjs:127` ArithmeticOperator -> `a.order + b.order`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:10:ConditionalExpression` - `core/skills/work-planner/scripts/product-map-core.mjs:10` ConditionalExpression -> `false`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:11:EqualityOperator` - `core/skills/work-planner/scripts/product-map-core.mjs:11` EqualityOperator -> `a <= b`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:24:Regex` - `core/skills/work-planner/scripts/product-map-core.mjs:24` Regex -> `/\.\//`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:24:StringLiteral` - `core/skills/work-planner/scripts/product-map-core.mjs:24` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:24:Regex#2` - `core/skills/work-planner/scripts/product-map-core.mjs:24` Regex -> `/\/$/`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:83:Regex#3` - `core/skills/work-planner/scripts/product-map-core.mjs:83` Regex -> `/^(?:\.\/+)/`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:83:Regex` - `core/skills/work-planner/scripts/product-map-core.mjs:83` Regex -> `/(?:\.\/+)+/`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:83:Regex#2` - `core/skills/work-planner/scripts/product-map-core.mjs:83` Regex -> `/^(?:\.\/)+/`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:85:MethodExpression` - `core/skills/work-planner/scripts/product-map-core.mjs:85` MethodExpression -> `[...new Set(planned)]`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:90:MethodExpression` - `core/skills/work-planner/scripts/product-map-core.mjs:90` MethodExpression -> `[...new Set(found.filter(match => match.length === longest).map(match => match.slug))]`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:90:MethodExpression#2` - `core/skills/work-planner/scripts/product-map-core.mjs:90` MethodExpression -> `found`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:90:ConditionalExpression#2` - `core/skills/work-planner/scripts/product-map-core.mjs:90` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:108:BlockStatement` - `core/skills/work-planner/scripts/product-map-core.mjs:108` BlockStatement -> `{}`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:111:LogicalOperator` - `core/skills/work-planner/scripts/product-map-core.mjs:111` LogicalOperator -> `!isObject(root) && !isObject(root.products)`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:111:ConditionalExpression` - `core/skills/work-planner/scripts/product-map-core.mjs:111` ConditionalExpression -> `false`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:128:StringLiteral#3` - `core/skills/work-planner/scripts/product-map-core.mjs:128` StringLiteral -> `""`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:128:StringLiteral#2` - `core/skills/work-planner/scripts/product-map-core.mjs:128` StringLiteral -> `""`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:140:ArrayDeclaration` - `core/skills/work-planner/scripts/product-map-core.mjs:140` ArrayDeclaration -> `[]`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:140:ArrowFunction` - `core/skills/work-planner/scripts/product-map-core.mjs:140` ArrowFunction -> `() => undefined`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:143:ConditionalExpression#2` - `core/skills/work-planner/scripts/product-map-core.mjs:143` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:148:MethodExpression` - `core/skills/work-planner/scripts/product-map-core.mjs:148` MethodExpression -> `[...(created.get(key) ?? edited.get(key) ?? [])]`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:154:MethodExpression` - `core/skills/work-planner/scripts/product-map-core.mjs:154` MethodExpression -> `path.split('/')`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:154:UnaryOperator` - `core/skills/work-planner/scripts/product-map-core.mjs:154` UnaryOperator -> `+1`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:155:StringLiteral#2` - `core/skills/work-planner/scripts/product-map-core.mjs:155` StringLiteral -> `""`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:155:ArithmeticOperator` - `core/skills/work-planner/scripts/product-map-core.mjs:155` ArithmeticOperator -> `i - 1`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:177:ConditionalExpression` - `core/skills/work-planner/scripts/product-map-core.mjs:177` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:187:ConditionalExpression#2` - `core/skills/work-planner/scripts/product-map-core.mjs:187` ConditionalExpression -> `true`
+- **No coverage:**
+  - `core/skills/retire-product/scripts/retire-map-core.mjs` - 1 no-coverage mutants on lines 20
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `core/skills/work-planner/scripts/product-map-core.mjs:10:ConditionalExpression` - byText is private and only sorts strings, so equal values are indistinguishable.
+  - `core/skills/work-planner/scripts/product-map-core.mjs:11:EqualityOperator` - line 10 has already returned for a === b, so for the strings that reach line 11, a <= b equals a < b.
+  - `core/skills/work-planner/scripts/product-map-core.mjs:108:BlockStatement` - when JSON.parse throws, root is never assigned, so !isObject(root) returns the same null as the catch did.
+- **Taken back:**
+  - tests/unit/product-map-core.test.mjs - draftMap lists root files that differ only in letter case once, as a file, when ignoring case
+- **Claims:**
+  - `core/skills/work-planner/scripts/product-map-core.mjs:10:ConditionalExpression` - byText only sorts strings, so returning 1 for two equal strings can only swap identical values and the output is the same.
+  - `core/skills/work-planner/scripts/product-map-core.mjs:11:EqualityOperator` - a === b has already returned on line 10, so a <= b and a < b give the same result here.
+  - `core/skills/work-planner/scripts/product-map-core.mjs:108:BlockStatement` - with an empty catch, root stays undefined and the !isObject(root) check on line 111 returns the same null.
+- **Waiver drafts:**
+  - `core/skills/work-planner/scripts/product-map-core.mjs:10:ConditionalExpression` - `{"file":"core/skills/work-planner/scripts/product-map-core.mjs","mutator":"ConditionalExpression","source":"  if (a === b) return 0;","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/work-planner/scripts/product-map-core.mjs:10:ConditionalExpression`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:11:EqualityOperator` - `{"file":"core/skills/work-planner/scripts/product-map-core.mjs","mutator":"EqualityOperator","source":"  return a < b ? -1 : 1;","diff":"a <= b","occurrences":[1]}` - 1 survivors: `core/skills/work-planner/scripts/product-map-core.mjs:11:EqualityOperator`
+  - `core/skills/work-planner/scripts/product-map-core.mjs:108:BlockStatement` - `{"file":"core/skills/work-planner/scripts/product-map-core.mjs","mutator":"BlockStatement","source":"  } catch {","diff":"{}","occurrences":[2]}` - 1 survivors: `core/skills/work-planner/scripts/product-map-core.mjs:108:BlockStatement`
+- **Files:** edit `tests/unit/landing-audit.test.mjs`; edit `tests/unit/product-map-core.test.mjs`; edit `tests/unit/retire-map-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/landing-audit.test.mjs tests/unit/product-map-core.test.mjs tests/unit/retire-map-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Lint checked:** 3 files

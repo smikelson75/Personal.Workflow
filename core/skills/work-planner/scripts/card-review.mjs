@@ -30,6 +30,7 @@ import {
   readState,
   sweepProblems,
 } from './card-review-core.mjs';
+import { headerProblems } from './product-map.mjs';
 
 const USAGE = [
   'usage: node card-review.mjs <report <slug> <PNN> <report-file> <SNN>... [--recheck]|due <slug> <PNN> [--setup]|record <slug> <PNN> <SNN>...|ready <slug> <PNN> [--setup]>',
@@ -207,6 +208,7 @@ function ready(slug, phase, setup) {
     ...(setup ? [] : sweepProblems(phaseText)),
     ...lint.problems,
     ...checkProblems(phaseText, { presented, unchecked, lineAt }),
+    ...headerProblems(slug, phase, { phaseText, setup }),
   ];
   if (problems.length > 0) return { code: 1, line: problems.join('\n') };
   return { code: 0, line: `Checkpoint ready: ${presented.join(', ')}` };

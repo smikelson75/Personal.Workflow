@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DROPPED,
+  FOLLOW_UP,
   formatAudit,
   parseCards,
   REVIEW,
@@ -321,4 +322,68 @@ test('a Late Fix of a two-digit round counts as a fix, and only a sibling record
   const records = [{ type: 'dropped', card: 'S02', text: 'x', order: 0 }];
   const lines = one([phase('P01', records, [card('S02', 'Late Fix round 12: totals')])]);
   assert.ok(lines.includes('Fixes: 1 fix Cards (S02), 0 sibling sweeps, 0 senior retries'), lines.join('\n'));
+});
+
+const followUp = (order, path, line, defect, owner) => ({ type: 'follow-up', path, line, defect, owner, order });
+
+test('a follow-up keeps the place of its first record and the line and owner of its last', () => {
+  const lines = one([
+    phase('P01', [followUp(0, 'a.mjs', '41', 'quoting', 'ledger'), followUp(1, 'b.mjs', '2', 'timeout', 'none')]),
+    phase('P02', [followUp(2, 'a.mjs', '44', 'quoting', 'tax')]),
+  ]);
+  assert.deepEqual(lines.slice(-3), [
+    'Follow-ups: 2',
+    '- a.mjs:44 - quoting - owner: tax',
+    '- b.mjs:2 - timeout - owner: none',
+  ]);
+});
+
+test('follow-ups of several Products name their Product and count per Product', () => {
+  const lines = formatAudit({
+    multi: true,
+    products: [
+      product('calc', [phase('P01', [followUp(0, 'a.mjs', '1', 'quoting', 'ledger')])]),
+      product('ledger', [phase('P02', [followUp(1, 'a.mjs', '1', 'quoting', 'calc')])]),
+    ],
+  });
+  assert.deepEqual(lines.slice(-3), [
+    'Follow-ups: 2',
+    '- calc a.mjs:1 - quoting - owner: ledger',
+    '- ledger a.mjs:1 - quoting - owner: calc',
+  ]);
+});
+
+test('no follow-up records give no Follow-ups line', () => {
+  assert.ok(!one([phase('P01', [review(0)])]).some((line) => line.includes('Follow-ups')));
+});
+
+test('FOLLOW_UP reads a spaced path and a dashed defect class up to the last owner', () => {
+  const found = FOLLOW_UP.exec('Audit-Follow-up: P04 src/my file.mjs:7 - quoting - no escape - owner: ledger, tax');
+  assert.deepEqual(found.slice(1), ['P04', 'src/my file.mjs', '7', 'quoting - no escape', 'ledger, tax']);
+  assert.equal(FOLLOW_UP.exec('Audit-Follow-up: P04 a.mjs:9 - quoting - owner: '), null);
+});
+
+test('a follow-up trailer is the whole line, with a multi-digit line and any number of owners', () => {
+  const trailer = 'Audit-Follow-up: P04 a.mjs:41 - quoting - owner: ';
+  for (const owner of ['none', 'unknown', 'ledger', 'ledger, tax, calc']) {
+    assert.deepEqual(FOLLOW_UP.exec(`${trailer}${owner}`)?.slice(3), ['41', 'quoting', owner], owner);
+  }
+  assert.equal(FOLLOW_UP.exec(`> ${trailer}ledger`), null);
+  assert.equal(FOLLOW_UP.exec(`${trailer}ledger and more`), null);
+});
+
+test('follow-ups take commit order, and other records are not follow-ups', () => {
+  const lines = one([
+    phase('P01', [
+      followUp(3, 'a.mjs', '44', 'quoting', 'tax'),
+      review(2),
+      followUp(1, 'b.mjs', '2', 'timeout', 'none'),
+      followUp(0, 'a.mjs', '41', 'quoting', 'ledger'),
+    ]),
+  ]);
+  assert.deepEqual(lines.slice(-3), [
+    'Follow-ups: 2',
+    '- a.mjs:44 - quoting - owner: tax',
+    '- b.mjs:2 - timeout - owner: none',
+  ]);
 });
