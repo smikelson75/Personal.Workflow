@@ -127,7 +127,9 @@ flowchart LR
     Rerun --> Commit["Commit<br/>test(&lt;slug&gt;): kill PNN mutation survivors"]
     Commit -->|"rejected claims"| Settle["phase-lead settles each claim:<br/>fixed / needs-test / dropped / open"]
     Commit -->|"none rejected"| Suite(["Full suite"])
-    Settle --> Suite
+    Settle -->|"fixed"| Claim["Claim fix Cards, one pass:<br/>regression cases locked first,<br/>no Review round, no second mutation run"]
+    Settle -->|"no fixed claim"| Suite
+    Claim --> Suite
     Round -->|"engineer stops, or a check fails"| Over["Round over: tests reverted"] --> Suite
 ```
 
@@ -135,7 +137,8 @@ The fix round is one `fix` Card described in [PHASE-FORMAT.md](../../core/skills
 
 - **Judged before the rerun.** `mutation-reviewer` names each test case that pins something the spec does not require, and `/pull-work` takes back only those cases. The other new tests stay.
 - **Equivalents ask nothing.** Every equivalent that the reviewer confirms is saved to the Waiver File and listed in the Brief, however many there are.
-- **Rejected claims are settled, not retried.** When the reviewer finds an input on which the code and the mutant differ, `phase-lead` decides once per claim. `fixed` becomes a fix Card of the next Review round, `needs-test` stays an unproven survivor, `dropped` leaves the count, and `open` becomes a spec question shown at Branch Landing. A sibling copy of a `fixed` defect that the active `Product` does not own is a follow-up in the `Landing Audit`.
+- **Rejected claims are settled, not retried.** When the reviewer finds an input on which the code and the mutant differ, `phase-lead` decides once per claim. `fixed` becomes a `Claim fix` Card, one per defect class, `needs-test` stays an unproven survivor, `dropped` leaves the count, and `open` becomes a spec question shown at Branch Landing. A sibling copy of a `fixed` defect that the active `Product` does not own is a follow-up in the `Landing Audit`.
+- **`Claim fix` Cards are built in one pass.** Their regression cases are locked first, then the fixes run, then the full suite. They start no Review round and no second mutation run, and they do not count toward the 5 Review rounds. The `Landing Audit` ends the line of each one with `, no Review`.
 - **A failed `verdict` can be repeated.** When Git cannot give the changed lines, the script stops with exit `2` and `git diff failed: <cause>` before it writes anything, so the same command can run again.
 - **A `Late Fix` gets a run and no round.** `mutation-round.mjs late` measures only the lines that the [Late Fix](./06-triage.md#late-fix) changed. Its survivors are counted as unproven, and no Card is added for them.
 

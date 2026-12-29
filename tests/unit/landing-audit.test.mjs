@@ -387,3 +387,81 @@ test('follow-ups take commit order, and other records are not follow-ups', () =>
     '- b.mjs:2 - timeout - owner: none',
   ]);
 });
+
+const callBody = (...entries) =>
+  ['- **Changed calls:**', ...entries.map((entry) => `  - ${entry}`), '- **Verdict:** approve', ''].join('\n');
+
+test('an approved call Card is an edit and its changed call lists before Follow-ups', () => {
+  const body = callBody('src/total.mjs: total(items) -> total({ items })');
+  const lines = one([phase('P01', [], [card('S01', 'Changed calls for S04', body)])]);
+  assert.deepEqual(lines.slice(-4), [
+    'Oracle: 1 autonomous edits, test-reviewer approve 1/1',
+    '- S01: changed call - approve',
+    'Changed calls: 1',
+    '- S04: src/total.mjs: total(items) -> total({ items })',
+  ]);
+});
+
+test('a rejected call Card lists no changed call', () => {
+  const body = callBody('src/total.mjs: total(items) -> total({ items })').replace('approve', 'reject');
+  const lines = one([phase('P01', [], [card('S01', 'Changed calls for S04', body)])]);
+  assert.ok(!lines.some((line) => line.startsWith('Changed calls:')), lines.join('\n'));
+});
+
+test('a changed call that undoes an earlier change joins its line and keeps the served Card', () => {
+  const first = callBody('src/total.mjs: total(items) -> total({ items })');
+  const second = callBody('src/total.mjs: total({ items }) -> total({ items, currency })');
+  const lines = one([
+    phase('P01', [], [card('S01', 'Changed calls for S04', first), card('S02', 'Changed calls for S06', second)]),
+  ]);
+  assert.deepEqual(lines.slice(-2), [
+    'Changed calls: 1',
+    '- S04: src/total.mjs: total(items) -> total({ items, currency })',
+  ]);
+});
+
+test('a Claim fix Card names no Review only on its own line', () => {
+  const lines = one([
+    phase(
+      'P01',
+      [],
+      [
+        card('S07', 'Review round 1 fix: unquoted path', '- **Files:** edit `a`'),
+        card('S09', 'Claim fix: negative length', '- **Files:** edit `a`'),
+      ],
+    ),
+  ]);
+  assert.ok(lines.includes('Fixes: 2 fix Cards (S07, S09), 0 sibling sweeps, 0 senior retries'), lines.join('\n'));
+  assert.ok(lines.includes('- S07: unquoted path (1 files)'), lines.join('\n'));
+  assert.ok(lines.includes('- S09: negative length (1 files), no Review'), lines.join('\n'));
+});
+
+test('changed calls of several Products start with their Product', () => {
+  const lines = formatAudit({
+    multi: true,
+    products: [
+      product('calc', [
+        phase('P01', [], [card('S01', 'Changed calls for S04', callBody('src/t.mjs: a(x) -> a(x, y)'))]),
+      ]),
+      product('ledger', [phase('P02')]),
+    ],
+  });
+  assert.ok(lines.includes('- calc S04: src/t.mjs: a(x) -> a(x, y)'), lines.join('\n'));
+});
+
+test('changed calls join only with the same Product, the same path, and the shape left before', () => {
+  const served = (id, entry) => card(id, 'Changed calls for S04', callBody(entry));
+  const calc = [
+    served('S01', 'src/a.mjs: a(x) -> b(x)'),
+    served('S02', 'src/b.mjs: b(x) -> c(x)'),
+    served('S03', 'src/a.mjs: d(x) -> e(x)'),
+  ];
+  const lines = formatAudit({
+    multi: true,
+    products: [
+      product('calc', [phase('P01', [], calc)]),
+      product('ledger', [phase('P02', [], [served('S05', 'src/a.mjs: b(x) -> f(x)')])]),
+    ],
+  });
+  assert.ok(lines.includes('Changed calls: 4'), lines.join('\n'));
+});

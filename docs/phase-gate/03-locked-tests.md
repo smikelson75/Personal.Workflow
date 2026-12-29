@@ -12,9 +12,9 @@ The fourth and last Gate step proves the oracle was not weakened: `git diff --ex
 | `Oracle:` line | plan.md | Repo-relative paths whose union holds every Card's `Acceptance tests`, fixtures, and test configuration |
 | `Gate: lock:` | [phase-NN.md header](../../core/skills/work-planner/references/PHASE-FORMAT.md) | `git diff --exit-code <Tests locked> -- <oracle paths>` |
 | [guard-locked-tests.mjs](../../core/hooks/scripts/guard-locked-tests.mjs) + [claude-settings.json](../../core/claude-settings.json) | Pre-tool hook | Denies edit/create/write/patch tool calls that target locked paths, in real time. Also denies `sleep`, `Start-Sleep`, `git archive`, and `git clone` to `junior-engineer` and `senior-engineer` |
-| Fixture Repair pipeline | [pull-work SKILL.md](../../core/skills/pull-work/SKILL.md) + `test-author` + `test-reviewer` | The only sanctioned way a locked file changes mid-Phase without the user: fixture or harness-environment repairs and added regression cases, never a changed expectation |
-| [oracle-edit.mjs](../../core/skills/pull-work/scripts/oracle-edit.mjs) | pull-work script | Read-only check that the uncommitted repair stays in the Card's `Acceptance tests` paths and keeps every locked assertion |
-| Two-commit relock | pull-work Commits table | `test(<slug>): repair fixtures for <SMM>` (or `add regression cases for <SMM>`), then `docs(<slug>): relock tests after <SMM>`, where `<SMM>` is the Card served — a commit cannot record its own hash |
+| Fixture Repair pipeline | [pull-work SKILL.md](../../core/skills/pull-work/SKILL.md) + `test-author` + `test-reviewer` | The only sanctioned way a locked file changes mid-Phase without the user: fixture or harness-environment repairs, added regression cases, and changed calls of a public function, never a changed expectation |
+| [oracle-edit.mjs](../../core/skills/pull-work/scripts/oracle-edit.mjs) | pull-work script | Read-only. `check` tests that the uncommitted repair stays in the Card's `Acceptance tests` paths and keeps every locked assertion. `retry` says whether a missed or rejected repair gets the Card's one retry |
+| Two-commit relock | pull-work Commits table | `test(<slug>): repair fixtures for <SMM>` (or `add regression cases for <SMM>`, or `change calls for <SMM>`), then `docs(<slug>): relock tests after <SMM>`, where `<SMM>` is the Card served — a commit cannot record its own hash |
 
 ## Defense in Depth
 
@@ -53,10 +53,11 @@ flowchart TD
 
 ### Fixture Repair — the sanctioned exception
 
-`Next: fixture repair SNN` opens a narrow window (no user involved) for a `test-fix` Card of one of two kinds:
+`Next: fixture repair SNN` opens a narrow window (no user involved) for a `test-fix` Card of one of three kinds:
 
 - **`Scope: fixture`:** a locked test fails because its fixture had a second, unchecked fault, or because of its harness environment (environment variables, spawn options, temp folders, working folder). A harness-environment repair may touch a shared support file that the Card's `Acceptance tests` name. A `senior-engineer` stop can raise this Card as well as a `Late Fix`.
 - **`Scope: regression`:** a Review fix gets new tagged cases that show the defect, with no existing line changed. Every regression Card of a Review round is locked before any fix Card of that round starts.
+- **`Scope: call`:** a public function that a Card lists needs another shape, so the locked unit tests that call it must follow. The Card names each function in `Changed calls` as `<path>: <old shape> -> <new shape>`. Only the import, the name, the form of the arguments, or the way the result is read may change. The input values, assertions, and titles stay. A call Card of a Review round is locked together with the regression Cards.
 
 ```mermaid
 sequenceDiagram
@@ -67,24 +68,33 @@ sequenceDiagram
 
     PW->>PW: restore card's test paths to Tests locked
     PW->>TA: card + Harness lines + spec + Glossary<br/>(+ focused-lint.mjs tests fix, with a lint.workflow.json)
-    TA-->>PW: fixture repair or new regression cases
-    PW->>CHK: 1) oracle-edit.mjs check<br/>2) focused-lint.mjs tests check<br/>3) done-when.mjs own: only the Card's own tests run<br/>fixture: they pass, and the served card's scenarios<br/>may fail while it is not completed<br/>regression: each Adds test fails on an assertion
+    TA-->>PW: fixture repair, new regression cases, or changed calls
+    PW->>CHK: 1) oracle-edit.mjs check<br/>2) focused-lint.mjs tests check<br/>3) done-when.mjs own: only the Card's own tests run<br/>fixture: they pass, and the served card's scenarios<br/>may fail while it is not completed<br/>regression: each Adds test fails on an assertion<br/>call: each case is reported, passed or failed
     CHK-->>PW: pass / fail
     PW->>TR: card + spec + Glossary + lock ref (read-only)
     TR-->>PW: approve / reject
     alt both pass
         PW->>PW: commit repair, move Tests locked to that commit,<br/>second commit records the new ref in plan.md
-        PW->>PW: dispatch a fresh engineer for the served card once<br/>no regression Card of the round is still planned<br/>(unless the served card is already completed)
-    else either fails
+        PW->>PW: dispatch a fresh engineer for the served card once<br/>no regression or call Card of the round is still planned<br/>(unless the served card is already completed)
+    else first miss or reject, and oracle-edit.mjs retry allows it
+        PW->>TA: once more, with the misses<br/>(draft kept, or restored to Tests locked)
+        Note over PW,TR: the checks and the review run again
+    else no retry allowed, or a second miss or reject
         PW->>PW: restore paths, set Scope: assertion,<br/>Next: phase review PNN (user decides)
     end
 ```
 
-`oracle-edit.mjs` is what makes "no expectation changed" a mechanical check: a fixture edit may not add or remove a line matching the Harness `assert` regex (e.g. `^\s*(assert|expect)|\btest\(`), and a regression edit may not remove a line and must tag its new cases with `Adds` IDs. `test-reviewer` exists so the agent that edited a locked test never approves its own change. Any change to what a test *expects* (`Scope: assertion`) is an Escalate Only item — it goes to the user at Phase Review, never through this pipeline.
+`oracle-edit.mjs` is what makes "no expectation changed" a mechanical check: a fixture edit may not add or remove a line matching the Harness `assert` regex (e.g. `^\s*(assert|expect)|\btest\(`), and a regression edit may not remove a line and must tag its new cases with `Adds` IDs. A call edit may not add or remove an assert line or add a file, and each file it changes must name a function in `Changed calls`. `test-reviewer` exists so the agent that edited a locked test never approves its own change. Any change to what a test *expects* (`Scope: assertion`) is an Escalate Only item — it goes to the user at Phase Review, never through this pipeline.
 
 In a Project Repo with a `lint.workflow.json`, `focused-lint.mjs tests check` lints a new test file in full. A locked test file fails only for a lint or format miss it did not have at the lock, and the script never writes to it. Without that file the step checks nothing.
 
-A Card gets at most one retry per run, for two kinds of miss that share it: a tag-format miss from `oracle-edit.mjs check` (`Scope: regression` only), and a lint, format, or exception miss from `tests check` (either `Scope`). `test-author` then changes only the titles of the new cases and the new lines the misses name, and the checks run again. Any other miss, or a miss after the retry, rejects the repair.
+A Card gets one retry in total, whatever the kind of miss. The Card line `- **Repair retry:**` records it, so a new Conversation gives no second one. After a miss of the checks or a `reject`, `oracle-edit.mjs retry` prints one of three answers:
+
+- **`Retry: keep`:** every miss is a tag, lint, format, or exception miss. The draft stays, and `test-author` changes only what the misses name.
+- **`Retry: restore`:** there is another miss, such as a failed own test or a reviewer's reason. The paths go back to `Tests locked`, and `test-author` starts again with the misses.
+- **`Retry: none`:** a locked assertion line or test title changed, or the Card already had its retry.
+
+A `Cannot pass:` line from `test-author` or a `Retry: none` line from `test-reviewer` also rules the retry out. The repair is rejected when there is no retry, or when the retry misses too. If the spec does not say the result, the Brief also prints the `/behavior-spec` command to run.
 
 ## Non-negotiable at Triage
 

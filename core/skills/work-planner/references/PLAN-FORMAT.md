@@ -41,7 +41,7 @@ One line stating what happens next. During execution it can join the parts below
 - `running S03` lists slices that are `in progress`.
 - `blocked S04 - <reason>` lists slices awaiting Revise.
 - `phase review PNN` means `planned` cards need tests and user approval.
-- `fixture repair S06` means a `Scope: fixture` or `Scope: regression` card runs Fixture Repair without the user.
+- `fixture repair S06` means a `Scope: fixture`, `Scope: regression`, or `Scope: call` card runs Fixture Repair without the user.
 - `gate PNN` means that `Review` completed, and the mutation step, the full suite, and the checks of the `Phase` run.
 - `review PNN` means every slice is `completed` and the `Review Lenses` run.
 - `triage PNN` means the gate or review failed.

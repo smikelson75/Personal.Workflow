@@ -100,11 +100,15 @@ export function isNodeRunner(tokens) {
   return isNodeProgram(tokens[0]) && prefixOf(tokens).some((token) => token.text === '--test');
 }
 
-// A `$` or backtick is live inside double quotes, so such a path takes single quotes instead.
-const quotePath = (path) => (/[$`]/.test(path) ? `'${path}'` : `"${path}"`);
+// A `$`, a backtick, or a typographic double quote (U+201C, U+201D, U+201E) is live inside double quotes, so such a
+// path takes single quotes instead. PowerShell also reads U+2018, U+2019, U+201A, and U+201B as single quotes.
+const NEEDS_SINGLE = /[$`\u201C\u201D\u201E]/;
+const SINGLE_QUOTE = /['\u2018\u2019\u201A\u201B]/;
+const quotePath = (path) => (NEEDS_SINGLE.test(path) ? `'${path}'` : `"${path}"`);
 
-// A `"` cannot be quoted in either shell; a `'` cannot be quoted when `$` or a backtick would also need quoting.
-const unquotable = (path) => path.includes('"') || (path.includes("'") && /[$`]/.test(path));
+// A `"` cannot be quoted in either shell; a single quote of any of the five forms cannot be quoted when single quotes
+// are needed (for `$`, a backtick, or a typographic double quote).
+const unquotable = (path) => path.includes('"') || (SINGLE_QUOTE.test(path) && NEEDS_SINGLE.test(path));
 
 // `path` as a command argument, quoted only when it needs it. Throws when no quoting works in both shells.
 export function quoteArg(path) {
@@ -213,7 +217,7 @@ export function foldPath(path, ignoreCase) {
 // number of folders, `**` anything, `*` and `?` stay within one name, and every other character stands for itself.
 export function globRegex(entry) {
   let out = '';
-  for (let i = 0; i < entry.length; ) {
+  for (let i = 0; i < entry.length;) {
     if (entry.startsWith('**/', i)) {
       out += '(?:[^/]+/)*';
       i += 3;
@@ -257,10 +261,7 @@ export function codeSpan(text) {
 // with `<regex>` or `<ids>` standing for the IDs. Every command is returned with TAP applied.
 export function materialize(doneWhen, exclude, excludeSpan = null) {
   return codeSpans(doneWhen).map((command) => {
-    const filled =
-      exclude === null
-        ? withoutExclusion(command, excludeSpan)
-        : command.replaceAll(PLACEHOLDER, exclude);
+    const filled = exclude === null ? withoutExclusion(command, excludeSpan) : command.replaceAll(PLACEHOLDER, exclude);
     return withTap(filled);
   });
 }

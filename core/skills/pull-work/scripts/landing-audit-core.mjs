@@ -1,12 +1,16 @@
 // Pure parsing of a Phase file's Cards and formatting of the audit block, for landing-audit.mjs.
+import { readChangedCalls } from './changed-call-core.mjs';
+
 const CARD_HEAD = /^## (S\d+) - (.+)$/;
-const FIX_TITLE = /^(?:Review round \d+ fix|Late Fix round \d+): (.+)$/;
+const FIX_TITLE = /^(?:Review round \d+ fix|Late Fix round \d+|Claim fix): (.+)$/;
 const FILES_LINE = /^- \*\*Files:\*\*(.*)$/;
 const RETRY_LINE = /^- \*\*Retry (\d+):\*\* (.+)$/;
 const VERDICT_LINE = /^- \*\*Verdict:\*\* (approve|reject)$/;
+const CALL_START = 'Changed calls for ';
 const ORACLE_KINDS = [
   ['Repair fixtures for ', 'fixture repair'],
   ['Regression cases for ', 'regression case'],
+  [CALL_START, 'changed call'],
 ];
 export const SCOPE = /^[a-z]+\(([^)]+)\)!?:/;
 export const REVIEW =
@@ -29,14 +33,20 @@ function cardFacts(products, prefix) {
         const files = captures(lines, FILES_LINE)
           .flatMap((match) => match[1].split(';'))
           .filter((entry) => /^(create|edit) /.test(entry.trim()));
+        const verdict = captures(lines, VERDICT_LINE).at(-1)?.[1] ?? 'none';
+        const isCall = card.title.startsWith(CALL_START);
         return {
+          slug: product.slug,
           key: `${product.slug} ${phase.id} ${card.id}`,
           name: `${prefix(product.slug)}${card.id}`,
           defect: FIX_TITLE.exec(card.title)?.[1] ?? null,
+          claim: card.title.startsWith('Claim fix: '),
           files: files.length,
           retries: captures(lines, RETRY_LINE).map((match) => ({ n: match[1], diagnosis: match[2] })),
           oracle: ORACLE_KINDS.find(([start]) => card.title.startsWith(start))?.[1] ?? null,
-          verdict: captures(lines, VERDICT_LINE).at(-1)?.[1] ?? 'none',
+          verdict,
+          served: isCall ? card.title.slice(CALL_START.length) : null,
+          calls: isCall && verdict === 'approve' ? readChangedCalls(card.body).calls : [],
         };
       }),
     ),
@@ -96,7 +106,7 @@ function fixLines(products, cards) {
   const list = fixes.length > 0 ? ` (${fixes.map((card) => card.name).join(', ')})` : '';
   return [
     `Fixes: ${fixes.length} fix Cards${list}, ${swept.size} sibling sweeps, ${retries.length} senior retries`,
-    ...fixes.map((card) => `- ${card.name}: ${card.defect} (${card.files} files)`),
+    ...fixes.map((card) => `- ${card.name}: ${card.defect} (${card.files} files)${card.claim ? ', no Review' : ''}`),
     ...retries.map((retry) => `- ${retry.name}: senior retry ${retry.n} - ${retry.diagnosis}`),
   ];
 }
@@ -116,6 +126,24 @@ function oracleLines(products, cards, multi) {
   return [
     `Oracle: ${edits.length} autonomous edits, test-reviewer approve ${approved}/${edits.length}`,
     ...edits.map((card) => `- ${card.name}: ${card.oracle} - ${card.verdict}`),
+  ];
+}
+
+// The changed calls of the approved call Cards, in Phase, Card, and entry order. An entry whose path and old shape
+// equal an earlier line's path and new shape joins that line: it keeps its place and served Card, and takes the new shape.
+function changedCallLines(cards, prefix) {
+  const lines = [];
+  for (const card of cards) {
+    for (const call of card.calls) {
+      const earlier = lines.find((line) => line.slug === card.slug && line.path === call.path && line.to === call.from);
+      if (earlier !== undefined) earlier.to = call.to;
+      else lines.push({ slug: card.slug, served: card.served, path: call.path, from: call.from, to: call.to });
+    }
+  }
+  if (lines.length === 0) return [];
+  return [
+    `Changed calls: ${lines.length}`,
+    ...lines.map((line) => `- ${prefix(line.slug)}${line.served}: ${line.path}: ${line.from} -> ${line.to}`),
   ];
 }
 
@@ -149,6 +177,7 @@ export function formatAudit({ multi, products }) {
     ...reviewLines(products, prefix, multi),
     ...fixLines(products, cards),
     ...oracleLines(products, cards, multi),
+    ...changedCallLines(cards, prefix),
     ...followUpLines(products, multi),
   ];
 }

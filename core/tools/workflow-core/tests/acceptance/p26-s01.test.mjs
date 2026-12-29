@@ -205,7 +205,7 @@ test('[R147-08] no Card exits 2 with usage; a build Card exits 3 with the stop l
     assert.ok(none.stderr.split(/\r?\n/).includes(USAGE), all(none));
     const build = check(repo, 'S04');
     assert.equal(build.status, 3, all(build));
-    assert.equal(build.stdout.trim(), 'Oracle edit stopped: S04 is not a fixture or regression test-fix Card');
+    assert.equal(build.stdout.trim(), 'Oracle edit stopped: S04 is not a fixture, regression, or call test-fix Card');
   });
 });
 

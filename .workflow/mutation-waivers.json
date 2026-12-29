@@ -353,6 +353,28 @@
       "approvedBy": "mutation-reviewer"
     },
     {
+      "file": "core/skills/pull-work/scripts/oracle-edit-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    if (adds.includes(id)) tagged.add(id);",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "`tagged` is local to `findMisses` and only read as `tagged.has(id)` for IDs in `adds`, so extra IDs never change the output.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/oracle-edit-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  return a.path < b.path ? -1 : 1;",
+      "diff": "a.path <= b.path",
+      "occurrences": [
+        1
+      ],
+      "reason": "line 129 returns for equal paths in both uses of `byPathThenLine`, so `<` and `<=` agree on every pair of string paths that reaches line 130.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
       "file": "core/skills/pull-work/scripts/phase-record-core.mjs",
       "mutator": "OptionalChaining",
       "source": "    return record?.version === VERSION ? record : emptyRecord();",
@@ -373,6 +395,17 @@
       ],
       "reason": "with no fixes the result is still null; the mutant only makes extra `completedSince` queries, which are read-only.",
       "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/phase-step-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  if (card.title.startsWith('Claim fix: ')) return 'claim';",
+      "diff": "\"\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "`kindOf` is module-private and its callers compare it only with `'mutation'`, `'round'`, `'late'`, and `'added'`, so `''` and `'claim'` take the same branches.",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/pull-work/scripts/phase-step-core.mjs",

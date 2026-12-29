@@ -190,7 +190,7 @@ test('[R201-11] the Late Fix, fix-round, and Brief lines name what the new order
   assertHolds(round, ['`main`', '`small`', 'suite.workflow.json'], '- Round: line');
 
   const rounds = section('Mutation Fix Rounds');
-  assertHolds(onlyLine(rounds, '- Settle:'), ['Review round'], '- Settle: line');
+  assertHolds(onlyLine(rounds, '- Settle:'), ['Claim fix'], '- Settle: line');
   const exit4 = onlyLine(rounds, '- Exit 4:');
   assertHolds(exit4, ['--rejected', '--took-back'], '- Exit 4: line');
   assertLacks(exit4, ['approve|reject'], '- Exit 4: line');

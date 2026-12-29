@@ -343,3 +343,17 @@ test('[Q-flat-per-card-test-cost] own output is unchanged when Oracle and siblin
     assert.ok(!after.stdout.includes('ledger'));
   });
 });
+
+test('[R150-56] own prints a git diff --check path with a typographic double quote in single quotes', () => {
+  const fix = card({
+    id: 'S12',
+    title: 'Review round 1 fix',
+    kind: 'fix',
+    restores: 'review - the calc notes name a missing step (R3)',
+    files: 'edit `src/a\u201Db.md`',
+    doneWhen: "`git diff --check HEAD -- 'src/a\u201Db.md'` exits 0",
+  });
+  withRepo([S02, fix], (repo) => {
+    assertPrints(own(repo, 'S12'), "git diff --check HEAD -- 'src/a\u201Db.md'\n");
+  });
+});

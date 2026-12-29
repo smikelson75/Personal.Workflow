@@ -21,9 +21,10 @@ export function completedIds({ rows, phaseCompleted, cards }) {
   return [...rows].filter(([, status]) => status === 'completed').map(([id]) => id);
 }
 
-// `late`, `round`, `mutation`, `ignored`, or `added`; the first that matches wins.
+// `late`, `claim`, `round`, `mutation`, `ignored`, or `added`; the first that matches wins.
 function kindOf(card, phase) {
   if (card.round !== null) return 'late';
+  if (card.title.startsWith('Claim fix: ')) return 'claim';
   if (card.title.startsWith('Review round')) return 'round';
   if (card.title.startsWith(`Kill ${phase} mutation survivors`)) return 'mutation';
   return card.kind === 'test-fix' ? 'ignored' : 'added';

@@ -59,6 +59,23 @@ test('Review is due without its commit or after a round Card', () => {
   assert.equal(nextStep(facts({ cards, done: { r: ['S02'] } })), 'review');
 });
 
+test('a completed Claim fix Card brings no Review and no mutation step, and an open one is the Cards step', () => {
+  const cards = [card('S02', { title: 'Claim fix: x', kind: 'fix' })];
+  assert.equal(nextStep(facts({ cards, done: { r: ['S02'], m: ['S02'] } })), 'trace');
+  assert.equal(
+    nextStep(facts({ cards, mutationCommit: 'k', record: { mutation: null }, done: { k: ['S02'] } })),
+    'trace',
+  );
+  assert.equal(nextStep(facts({ cards, rows: new Map([['S02', 'planned']]) })), 'cards');
+});
+
+test('a Late Fix with a Claim fix title is still a Late Fix, and the title needs its colon', () => {
+  const late = [card('S02', { title: 'Claim fix: x', round: 1, preFix: 'a' })];
+  assert.equal(nextStep(facts({ cards: late, done: { r: ['S02'] } })), 'review refix a');
+  const other = [card('S02', { title: 'Claim fixtures' })];
+  assert.equal(nextStep(facts({ cards: other, done: { r: ['S02'] } })), 'review refix r');
+});
+
 test('a Late Fix that changed code is re-reviewed from the Pre-fix of the lowest Card of its newest round', () => {
   const late = (id, round, preFix, files) => card(id, { round, preFix, files, kind: 'test-fix' });
   const cards = [

@@ -1,14 +1,22 @@
-// Oracle edit check: tells /pull-work whether a fixture or regression test-fix Card's uncommitted Oracle edit keeps every locked assertion.
-// Read-only: it reads the plan, the phase file, and untracked files, writes nothing, and runs only git diff and git ls-files.
-// Exit 0: pass line. Exit 1: fail lines. Exit 2: usage on stderr. Exit 3: stop line.
-// Usage: node oracle-edit.mjs check <slug> <SNN>   (run from the repository root)
+// Oracle edit check: tells /pull-work whether a fixture, regression, or call test-fix Card's uncommitted Oracle edit
+// keeps every locked assertion, and whether a Card whose draft missed gets its one retry.
+// Read-only: it reads the plan, the phase file, and changed files, writes nothing, and runs only git diff, ls-files,
+// ls-tree, cat-file, and config --bool.
+// check exits 0: pass line. 1: fail lines. retry exits 0: keep or restore, and the Brief line. 1: no retry.
+// Both exit 2: usage on stderr. 3: stop line.
+// Usage (run from the repository root):
+//   node oracle-edit.mjs check <slug> <SNN>
+//   node oracle-edit.mjs retry <slug> <SNN> [--miss "<text>"]...
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { backticked, findMisses, parseCard, parseDiff } from './oracle-edit-core.mjs';
+import { backticked, findMisses, parseCard, parseDiff, retryOf, under } from './oracle-edit-core.mjs';
 
-const USAGE = 'usage: node oracle-edit.mjs check <slug> <SNN>';
+const USAGE = [
+  'usage: node oracle-edit.mjs check <slug> <SNN>',
+  'usage: node oracle-edit.mjs retry <slug> <SNN> [--miss "<text>"]...',
+].join('\n');
 const CARD_ID = /^S\d{2,}$/;
 
 // A stop (exit 3): one line for stdout.
@@ -41,10 +49,40 @@ function cardLines(base, paths) {
   if (paths.length === 0) return [];
   // The flags override user config and attributes that would hide or reshape lines.
   const diff = git([
-    'diff', '-U0', '--inter-hunk-context=0', '--text', '--no-renames', '--no-color', '--no-ext-diff', '--no-textconv',
-    '--src-prefix=a/', '--dst-prefix=b/', base, '--', ...paths,
+    'diff',
+    '-U0',
+    '--inter-hunk-context=0',
+    '--text',
+    '--no-renames',
+    '--no-color',
+    '--no-ext-diff',
+    '--no-textconv',
+    '--src-prefix=a/',
+    '--dst-prefix=b/',
+    base,
+    '--',
+    ...paths,
   ]);
   return [...parseDiff(diff), ...untracked(paths).flatMap(untrackedLines)];
+}
+
+// git config exits 1 when the key is unset.
+function ignoresCase() {
+  try {
+    return git(['config', '--bool', 'core.ignorecase']).trim() === 'true';
+  } catch (err) {
+    if (err.status === 1) return false;
+    throw err;
+  }
+}
+
+// The text of `path` at the base and in the working tree; a side without the file is empty.
+function bothTexts(base, path) {
+  const atBase = names(git(['ls-tree', '-z', '--name-only', base, '--', path])).length > 0;
+  return [
+    atBase ? git(['cat-file', 'blob', `${base}:${path}`]) : '',
+    existsSync(path) ? readFileSync(path, 'utf8') : '',
+  ];
 }
 
 function readInputs(slug, id) {
@@ -55,13 +93,16 @@ function readInputs(slug, id) {
   } catch {
     throw new EditStop(`missing ${planDir}/plan.md`);
   }
-  const phase = readdirSync(planDir).filter((n) => /^phase-\d+\.md$/.test(n)).sort().at(-1);
+  const phase = readdirSync(planDir)
+    .filter((n) => /^phase-\d+\.md$/.test(n))
+    .sort()
+    .at(-1);
   if (phase === undefined) throw new EditStop('no phase file');
   const text = readFileSync(`${planDir}/${phase}`, 'utf8');
   const card = parseCard(text, id);
   if (card === null) throw new EditStop(`no Card ${id}`);
-  if (card.kind !== 'test-fix' || !['fixture', 'regression'].includes(card.scope)) {
-    throw new EditStop(`${id} is not a fixture or regression test-fix Card`);
+  if (card.kind !== 'test-fix' || !['fixture', 'regression', 'call'].includes(card.scope)) {
+    throw new EditStop(`${id} is not a fixture, regression, or call test-fix Card`);
   }
   const oracle = backticked(/^- Oracle: ([^\n]*)/m.exec(plan)?.[1] ?? '');
   if (oracle.length === 0) throw new EditStop('no Oracle line');
@@ -70,32 +111,69 @@ function readInputs(slug, id) {
   const base = lane === 'small' || locked === undefined ? 'HEAD' : locked;
   const header = text.split(/(?<![^\n])## S\d+ /)[0];
   const assertSource = /^ {2}- assert: `([^\n]+)`[ \t]*\r?(?=\n|(?![\s\S]))/m.exec(header)?.[1];
-  // Without the regex a fixture edit cannot be judged, so it must not pass.
-  if (card.scope === 'fixture' && assertSource === undefined) throw new Error('no assert line in the phase header');
+  // Without the regex a fixture or call edit cannot be judged, so it must not pass.
+  if (card.scope !== 'regression' && assertSource === undefined) throw new Error('no assert line in the phase header');
   const assertRe = assertSource === undefined ? null : new RegExp(assertSource);
   return { card, oracle, base, assertRe };
 }
 
-function check(slug, id) {
+// The Card's uncommitted Oracle edit, and its misses.
+function judge(slug, id) {
   const { card, oracle, base, assertRe } = readInputs(slug, id);
-  const changed = [
-    ...names(git(['diff', '--name-only', '-z', '--no-renames', base, '--', ...oracle])),
-    ...untracked(oracle),
-  ];
-  const misses = findMisses({ ...card, changed, lines: cardLines(base, card.paths), assertRe });
+  const newFiles = untracked(oracle);
+  const changed = [...names(git(['diff', '--name-only', '-z', '--no-renames', base, '--', ...oracle])), ...newFiles];
+  const ignoreCase = ignoresCase();
+  const ofCard = changed.filter((path) => under(path, card.paths, ignoreCase));
+  const texts = new Map(card.scope === 'call' ? ofCard.map((path) => [path, bothTexts(base, path)]) : []);
+  // Git's own paths stand next to the Card's, which may differ from them in letter case; git reads each file once.
+  const lines = cardLines(base, [...card.paths, ...ofCard]);
+  const misses = findMisses({ ...card, changed, lines, assertRe, newFiles, texts, ignoreCase });
+  return { card, base, assertRe, changed, newFiles, ofCard, lines, misses };
+}
+
+function check(slug, id) {
+  const { card, misses } = judge(slug, id);
   if (misses.length === 0) return { code: 0, lines: [`Oracle edit check: pass (${card.scope})`] };
   return { code: 1, lines: misses.map((miss) => `Oracle edit check: fail - ${miss}`) };
 }
 
+function retry(slug, id, given) {
+  const { card, base, assertRe, changed, newFiles, ofCard, lines, misses } = judge(slug, id);
+  // A locked file outside the Card's paths counts too; `check` diffs no such file.
+  const outside = changed.filter((path) => !newFiles.includes(path) && !ofCard.includes(path));
+  // With no assert line in the phase header, any removed line counts.
+  const removedAsserts = [...lines, ...cardLines(base, outside)].filter(
+    ({ sign, text }) => sign === '-' && (assertRe === null || assertRe.test(text)),
+  );
+  return retryOf({ id, retried: card.retried, removedAsserts, editMisses: misses, given });
+}
+
+// The texts of the `--miss` options, or null for a usage error.
+function parseMisses(args) {
+  const given = [];
+  for (let i = 0; i < args.length; i += 2) {
+    if (args[i] !== '--miss' || (args[i + 1] ?? '').trim() === '') return null;
+    given.push(args[i + 1]);
+  }
+  return given;
+}
+
+// The run that the command line asks for, or null for a usage error.
+function command([verb, slug, id, ...options]) {
+  if (!CARD_ID.test(id ?? '')) return null;
+  if (verb === 'check') return options.length === 0 ? () => check(slug, id) : null;
+  const given = verb === 'retry' ? parseMisses(options) : null;
+  return given === null ? null : () => retry(slug, id, given);
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const argv = process.argv.slice(2);
-  const [verb, slug, id] = argv;
-  if (argv.length !== 3 || verb !== 'check' || !CARD_ID.test(id)) {
+  const run = command(process.argv.slice(2));
+  if (run === null) {
     process.stderr.write(`${USAGE}\n`);
     process.exitCode = 2;
   } else {
     try {
-      const { code, lines } = check(slug, id);
+      const { code, lines } = run();
       process.stdout.write(`${lines.join('\n')}\n`);
       process.exitCode = code;
     } catch (err) {

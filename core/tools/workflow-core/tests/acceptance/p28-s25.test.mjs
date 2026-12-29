@@ -39,3 +39,41 @@ test('[R150-13] mutation stops with exit 3 on a path no quote protects in both s
     assert.equal(ok.stdout, `node --test --test-reporter=tap "tests/unit/it's.test.mjs"\n`);
   });
 });
+
+test('[R150-53] mutation stops with exit 3 on a typographic single quote beside a dollar or a backtick', () => {
+  withRepo((repo) => {
+    for (const quote of ['\u2018', '\u2019', '\u201A', '\u201B']) {
+      for (const live of ['$id', '`id']) {
+        const path = `tests/unit/list${quote}s-${live}.test.mjs`;
+        const res = repo.run(SCRIPT, ['mutation', 'calc', 'P05', path]);
+        assert.equal(res.status, 3, path);
+        assert.equal(res.stdout, `done-when: cannot quote ${path} for both POSIX sh and PowerShell\n`, path);
+        assert.equal(res.stderr, '', path);
+      }
+    }
+  });
+});
+
+test('[R150-54] mutation prints a path with a typographic double quote in single quotes', () => {
+  withRepo((repo) => {
+    for (const quote of ['\u201C', '\u201D', '\u201E']) {
+      const path = `tests/unit/a${quote}b.test.mjs`;
+      const res = repo.run(SCRIPT, ['mutation', 'calc', 'P05', path]);
+      assert.equal(res.status, 0, path);
+      assert.equal(res.stdout, `node --test --test-reporter=tap '${path}'\n`, path);
+      assert.equal(res.stderr, '', path);
+    }
+  });
+});
+
+test('[R150-55] mutation stops with exit 3 on a single quote beside typographic double quotes', () => {
+  withRepo((repo) => {
+    for (const quote of ["'", '\u2019']) {
+      const path = `tests/unit/it${quote}s-\u201Cb\u201D.test.mjs`;
+      const res = repo.run(SCRIPT, ['mutation', 'calc', 'P05', path]);
+      assert.equal(res.status, 3, path);
+      assert.equal(res.stdout, `done-when: cannot quote ${path} for both POSIX sh and PowerShell\n`, path);
+      assert.equal(res.stderr, '', path);
+    }
+  });
+});

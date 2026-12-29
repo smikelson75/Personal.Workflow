@@ -9,7 +9,10 @@ import { fileURLToPath } from 'node:url';
 
 const SCRIPT_URL = new URL('../../core/skills/pull-work/scripts/oracle-edit.mjs', import.meta.url).href;
 const SCRIPT_PATH = fileURLToPath(SCRIPT_URL);
-const USAGE = 'usage: node oracle-edit.mjs check <slug> <SNN>\n';
+const USAGE = [
+  'usage: node oracle-edit.mjs check <slug> <SNN>\n',
+  'usage: node oracle-edit.mjs retry <slug> <SNN> [--miss "<text>"]...\n',
+].join('');
 const PLAN_DIR = '.workflow/plans/calc';
 const A = 'tests/acceptance/a.test.mjs';
 const B = 'tests/acceptance/b.test.mjs';
@@ -92,9 +95,13 @@ const BASE_FILES = {
 
 // A git repository with the base files committed, then the plan and phase committed on top.
 // `plan` is the plan text, or a function of the base commit.
-async function inRepo({ phaseText = phase(), plan = (sha) => planLines({ lane: 'standard', locked: sha }), files = {} }, fn) {
+async function inRepo(
+  { phaseText = phase(), plan = (sha) => planLines({ lane: 'standard', locked: sha }), files = {} },
+  fn,
+) {
   await inDir(async (box) => {
-    const git = (...args) => execFileSync('git', args, { cwd: box.dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const git = (...args) =>
+      execFileSync('git', args, { cwd: box.dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     const commit = () => {
       git('add', '-A');
       git('commit', '-q', '--allow-empty', '-m', 'c');
@@ -133,6 +140,12 @@ test('wrong arguments print usage and exit 2', async () => {
     ['check', 'calc', 'xS01'],
     ['check', 'calc', 'S01x'],
     ['check', 'calc', 'Sab'],
+    ['retry', 'calc'],
+    ['retry', 'calc', 'S1'],
+    ['retry', 'calc', 'S01', '--miss'],
+    ['retry', 'calc', 'S01', '--miss', '  '],
+    ['retry', 'calc', 'S01', '--other', 'x'],
+    ['retry', 'calc', 'S01', '--miss', 'x', 'y'],
   ];
   await inDir(async ({ dir }) => {
     for (const args of bad) assert.deepEqual(await runCli(args, dir), { code: 2, out: '', err: USAGE }, args.join(' '));
@@ -155,7 +168,7 @@ test('only a fixture or regression test-fix Card is checked', async () => {
     write(`${PLAN_DIR}/plan.md`, planLines({ lane: 'standard' }));
     write(`${PLAN_DIR}/phase-04.md`, phase(cards));
     for (const id of ['S01', 'S02']) {
-      assert.deepEqual(await check(id), stop(`${id} is not a fixture or regression test-fix Card`));
+      assert.deepEqual(await check(id), stop(`${id} is not a fixture, regression, or call test-fix Card`));
     }
   });
 });
@@ -177,7 +190,7 @@ test('the latest phase file is read, and look-alike names are ignored', async ()
       write(`${PLAN_DIR}/${name}`, phase([card({ id: 'S02' })]));
     }
     write(`${PLAN_DIR}/phase-10.md`, phase([card({ kind: 'build' })]));
-    assert.deepEqual(await check(), stop('S01 is not a fixture or regression test-fix Card'));
+    assert.deepEqual(await check(), stop('S01 is not a fixture, regression, or call test-fix Card'));
   });
 });
 
@@ -190,7 +203,7 @@ test('the latest phase file is read whatever order the folder lists its files in
     t.mock.method(fs, 'readdirSync', (...args) => list(...args).reverse());
     syncBuiltinESMExports();
     try {
-      assert.deepEqual(await check(), stop('S01 is not a fixture or regression test-fix Card'));
+      assert.deepEqual(await check(), stop('S01 is not a fixture, regression, or call test-fix Card'));
     } finally {
       t.mock.restoreAll();
       syncBuiltinESMExports();
@@ -208,7 +221,10 @@ test('a fixture Card without an assert line in the phase header is an error, not
   const assertInCard = `${card()}${ASSERT}\n`;
   await inDir(async ({ write, check }) => {
     write(`${PLAN_DIR}/plan.md`, planLines({ lane: 'standard' }));
-    const texts = [...Object.entries(headers).map(([k, h]) => [k, phase([card()], h)]), ['card', phase([assertInCard], [])]];
+    const texts = [
+      ...Object.entries(headers).map(([k, h]) => [k, phase([card()], h)]),
+      ['card', phase([assertInCard], [])],
+    ];
     for (const [name, text] of texts) {
       write(`${PLAN_DIR}/phase-04.md`, text);
       const { code, out, err } = await check();
@@ -318,5 +334,63 @@ test('a git failure exits 1 and reports the reason git gave', async () => {
     assert.equal(result.code, 1);
     assert.equal(result.out, '');
     assert.match(result.err, /fatal: /);
+  });
+});
+
+const callCard = (paths) =>
+  `${card({ scope: 'call', paths })}- **Changed calls:**\n  - src/x.mjs: $sum(a) -> $sum({ a })\n`;
+
+test('a call Card without an assert line in the phase header is an error, not a pass', async () => {
+  await inDir(async ({ write, check }) => {
+    write(`${PLAN_DIR}/plan.md`, planLines({ lane: 'standard' }));
+    write(`${PLAN_DIR}/phase-04.md`, phase([callCard([A])], []));
+    const { code, out, err } = await check();
+    assert.deepEqual({ code, out }, { code: 1, out: '' });
+    assert.match(err, /assert/);
+  });
+});
+
+test('a call edit reads the name at the base and in the working tree, and a deleted file has no new text', async () => {
+  const files = { [A]: 'const x = $sum(1);\n', [B]: 'const y = $sums(1);\n' };
+  await inRepo({ phaseText: phase([callCard([A, B])]), files }, async ({ dir, write, check }) => {
+    rmSync(join(dir, A));
+    assert.deepEqual(await check(), pass('call'));
+    write(A, 'const x = 1;\n');
+    write(B, 'const y = $sums(2);\n');
+    assert.deepEqual(await check(), fail(`${B} calls no changed function`));
+  });
+});
+
+test('a staged file that the base lacks is read as empty there', async () => {
+  const added = 'tests/acceptance/s.test.mjs';
+  await inRepo({ phaseText: phase([callCard([added])]) }, async ({ write, git, check }) => {
+    write(added, 'const x = 1;\n');
+    git('add', added);
+    assert.deepEqual(await check(), fail(`${added} calls no changed function`));
+  });
+});
+
+test('every scope matches a Card path in any letter case when core.ignorecase is true', async () => {
+  const cards = [card({ paths: ['tests/Acceptance'] })];
+  await inRepo({ phaseText: phase(cards) }, async ({ write, git, check }) => {
+    write(A, 'const x = 1;\nassert.ok(!x);\n');
+    git('config', 'core.ignorecase', 'true');
+    assert.deepEqual(await check(), fail(`${A}:2 assert line changed`, `${A}:2 assert line changed`));
+  });
+});
+
+test('retry reads removed assert lines of locked files outside the Card paths and writes nothing', async () => {
+  const cards = [card({ paths: [B] })];
+  await inRepo({ phaseText: phase(cards) }, async ({ dir, write, git }) => {
+    const retry = (...rest) => runCli(['retry', 'calc', 'S01', ...rest], dir);
+    assert.deepEqual(await retry(), { code: 3, out: 'Oracle edit stopped: no miss for S01\n', err: '' });
+    write(A, 'const x = 1;\n');
+    const status = git('status', '--porcelain');
+    assert.deepEqual(await retry('--miss', 'lint: x'), {
+      code: 1,
+      out: `Retry: none - locked assertion line changed: ${A}:2\n`,
+      err: '',
+    });
+    assert.equal(git('status', '--porcelain'), status);
   });
 });

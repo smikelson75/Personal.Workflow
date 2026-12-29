@@ -106,19 +106,20 @@ test('[R147-100] Fixture Repair step 2 runs the edit check, then the lint check,
   assert.ok(at[0] < at[1] && at[1] < at[2], `step 2 must name in this order: ${commands.join(', ')}`);
 });
 
-test('[R147-101] the Tag retry line covers the lint check for Scope: fixture and Reject names a lint or format miss', () => {
+test('[R147-101] the Tag retry line covers the lint check for Scope: fixture', () => {
   const retry = tagRetry();
   for (const marker of ['focused-lint.mjs tests check', '`Scope: fixture`', 'exit 1']) {
     assert.ok(retry.includes(marker), `the - Tag retry: line must hold: ${marker}`);
   }
-  const reject = starting(`${PULL} ## Fixture Repair`, repair(), '- Reject:');
-  holds('the - Reject: line', reject, ['lint or format miss']);
 });
 
-test('[Q-bounded-tag-retry-lint] tag and lint misses share one retry, and no other line retries once more', () => {
+test('[Q-bounded-tag-retry-lint] tag and lint misses share one retry, and only the two retry lines retry once more', () => {
   holds('the - Tag retry: line', tagRetry(), ['share one retry', 'at most once per Card in a run']);
-  const others = repair().filter((line) => !line.startsWith('- Tag retry:') && line.includes('once more'));
-  assert.deepEqual(others, [], 'no other line of ## Fixture Repair may start a second retry with "once more"');
+  const retries = ['- Tag retry:', '- Repair retry:'];
+  const others = repair().filter(
+    (line) => line.includes('once more') && !retries.some((start) => line.startsWith(start)),
+  );
+  assert.deepEqual(others, [], 'only the two retry lines of ## Fixture Repair may hold "once more"');
 });
 
 test('[R196-11] test-author has one Lint line and the Scope: regression bullet names a lint or format miss', () => {

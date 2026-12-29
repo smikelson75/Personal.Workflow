@@ -319,7 +319,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | `repo-scout` | `work-planner` | Read-only survey → cited fact sheet; keeps raw reading out of the main context | Cheap, `low` |
 | `planner` | User (optional) | Plan mode on the strongest model for large / architecture-heavy first plans | Strongest, `high` |
-| `test-author` | `pull-work` | Failing black-box acceptance tests per Card; fixture-only repairs on `test-fix` Cards | Mid, `medium` |
+| `test-author` | `pull-work` | Failing black-box acceptance tests per Card; edits on `test-fix` Cards that keep every locked expectation | Mid, `medium` |
 | `test-reviewer` | `pull-work` | Approves/rejects fixture repairs so the author never approves its own edit | Mid, `medium` |
 | `junior-engineer` | `pull-work` | One `junior` Card until its locked tests pass; no design decisions, never asks | Cheap or local, `medium` |
 | `senior-engineer` | `pull-work` / `work-planner` | One `senior`, setup, or escalated Card within its `Files`; never asks | Mid, `medium` |

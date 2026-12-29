@@ -140,19 +140,13 @@ for (const option of [
   '--localstorage-file',
 ]) {
   test(`a spaced ${option} value stays in the runner prefix before and after --test`, () => {
-    assert.equal(
-      withTap(`node --test ${option} "a b" t/`),
-      `node --test --test-reporter=tap ${option} "a b" t/`,
-    );
+    assert.equal(withTap(`node --test ${option} "a b" t/`), `node --test --test-reporter=tap ${option} "a b" t/`);
   });
 }
 
 test('before --test a path after any option written without = is that option value', () => {
   for (const option of ['--unlisted-option', '-C']) {
-    assert.equal(
-      withTap(`node ${option} "a b" --test t/`),
-      `node ${option} "a b" --test --test-reporter=tap t/`,
-    );
+    assert.equal(withTap(`node ${option} "a b" --test t/`), `node ${option} "a b" --test --test-reporter=tap t/`);
   }
 });
 
@@ -226,7 +220,8 @@ test('materialize removes all whitespace before a dropped placeholder', () => {
 });
 
 test('materialize returns each backticked span in order and fills or drops the exclude option', () => {
-  const doneWhen = '`node --test --test-skip-pattern="{regression-exclude}" "t/*.mjs"` exits 0, and `node -e "1"` exits 0';
+  const doneWhen =
+    '`node --test --test-skip-pattern="{regression-exclude}" "t/*.mjs"` exits 0, and `node -e "1"` exits 0';
   assert.deepEqual(materialize(doneWhen, 'R1-01'), [
     'node --test --test-reporter=tap --test-skip-pattern="R1-01" "t/*.mjs"',
     'node -e "1"',
@@ -236,9 +231,7 @@ test('materialize returns each backticked span in order and fills or drops the e
 
 test('materialize removes the exclude span wherever the command spells it, keeping the rest of the text', () => {
   const span = '--grep "<regex>" --invert';
-  assert.deepEqual(materialize('`tool  --grep "{regression-exclude}" --invert  "a  b"`', null, span), [
-    'tool  "a  b"',
-  ]);
+  assert.deepEqual(materialize('`tool  --grep "{regression-exclude}" --invert  "a  b"`', null, span), ['tool  "a  b"']);
   assert.deepEqual(materialize('`tool run  --grep "{regression-exclude}" --invert`', null, span), ['tool run']);
   assert.deepEqual(materialize('`tool --grep "{regression-exclude}" --invert`', 'R1-01', span), [
     'tool --grep "R1-01" --invert',
@@ -254,9 +247,7 @@ test('materialize reads <ids> in the exclude span like <regex>', () => {
 });
 
 test('materialize falls back to the token rule when the command does not spell the exclude span', () => {
-  assert.deepEqual(materialize('`tool --skip "{regression-exclude}" a.mjs`', null, '--grep "<regex>"'), [
-    'tool a.mjs',
-  ]);
+  assert.deepEqual(materialize('`tool --skip "{regression-exclude}" a.mjs`', null, '--grep "<regex>"'), ['tool a.mjs']);
 });
 
 test('materialize still drops the option without an exclude span when the command holds the word undefined', () => {
@@ -264,9 +255,10 @@ test('materialize still drops the option without an exclude span when the comman
 });
 
 test('materialize keeps an escaped trailing space in the argument after the removed exclude span', () => {
-  assert.deepEqual(materialize('`tool --grep "{regression-exclude}" --invert dir\\ `', null, '--grep "<regex>" --invert'), [
-    'tool dir\\ ',
-  ]);
+  assert.deepEqual(
+    materialize('`tool --grep "{regression-exclude}" --invert dir\\ `', null, '--grep "<regex>" --invert'),
+    ['tool dir\\ '],
+  );
 });
 
 test('materialize drops the flag before a placeholder value only when that flag takes no = value', () => {
@@ -276,9 +268,7 @@ test('materialize drops the flag before a placeholder value only when that flag 
 });
 
 test('materialize keeps the flag before a placeholder token that is its own = option', () => {
-  assert.deepEqual(materialize('`tool --bail --skip="{regression-exclude}" a.mjs`', null), [
-    'tool --bail a.mjs',
-  ]);
+  assert.deepEqual(materialize('`tool --bail --skip="{regression-exclude}" a.mjs`', null), ['tool --bail a.mjs']);
 });
 
 test('materialize leaves a command without the placeholder as written', () => {
@@ -314,7 +304,10 @@ test('codeSpan fences longer than the longest backtick run in the text', () => {
 test('a quoted --test or a quoted option is still read as a Node runner flag', () => {
   assert.equal(withTap('node "--test" a.mjs'), 'node "--test" --test-reporter=tap a.mjs');
   assert.equal(withTap('node --no-warnings "--test" a.mjs'), 'node --no-warnings "--test" --test-reporter=tap a.mjs');
-  assert.equal(withTap('node "--no-warnings" "--test" a.mjs'), 'node "--no-warnings" "--test" --test-reporter=tap a.mjs');
+  assert.equal(
+    withTap('node "--no-warnings" "--test" a.mjs'),
+    'node "--no-warnings" "--test" --test-reporter=tap a.mjs',
+  );
 });
 
 test('a token after -- is the script, so a --test after -- is not the runner flag', () => {
@@ -366,33 +359,62 @@ test('segments, scan, prefixOf, and isNodeRunner read one segment of a suite', (
   const [first, second] = segments('npm run build && node --test "a && b/*.mjs"');
   assert.equal(first, 'npm run build');
   const tokens = scan(second);
-  assert.deepEqual(tokens.map((token) => token.text), ['node', '--test', 'a && b/*.mjs']);
-  assert.deepEqual(prefixOf(tokens).map((token) => token.raw), ['node', '--test']);
+  assert.deepEqual(
+    tokens.map((token) => token.text),
+    ['node', '--test', 'a && b/*.mjs'],
+  );
+  assert.deepEqual(
+    prefixOf(tokens).map((token) => token.raw),
+    ['node', '--test'],
+  );
   assert.equal(isNodeRunner(tokens), true);
   assert.equal(isNodeRunner(scan(first)), false);
 });
 
 test('prefixOf keeps the value of each Node option that takes a value in the prefix', () => {
   const options = [
-    '--import', '--require', '-r', '--loader', '--experimental-loader', '--env-file', '--test-name-pattern',
-    '--test-skip-pattern', '--test-shard', '--test-coverage-include', '--test-coverage-exclude', '--env-file-if-exists',
-    '--test-global-setup', '--experimental-config-file', '--watch-path', '--localstorage-file',
+    '--import',
+    '--require',
+    '-r',
+    '--loader',
+    '--experimental-loader',
+    '--env-file',
+    '--test-name-pattern',
+    '--test-skip-pattern',
+    '--test-shard',
+    '--test-coverage-include',
+    '--test-coverage-exclude',
+    '--env-file-if-exists',
+    '--test-global-setup',
+    '--experimental-config-file',
+    '--watch-path',
+    '--localstorage-file',
   ];
   for (const option of options) {
     const tokens = tokenize(`node --test ${option} ./value.mjs tests/a.test.mjs`);
-    assert.deepEqual(prefixOf(tokens).map((token) => token.text), ['node', '--test', option, './value.mjs'], option);
+    assert.deepEqual(
+      prefixOf(tokens).map((token) => token.text),
+      ['node', '--test', option, './value.mjs'],
+      option,
+    );
   }
 });
 
 test('prefixOf for a Node program never ends the prefix at an option, even a quoted one', () => {
   const tokens = tokenize('node "--import=./x.mjs" --test tests/a.test.mjs');
-  assert.deepEqual(prefixOf(tokens).map((token) => token.text), ['node', '--import=./x.mjs', '--test']);
+  assert.deepEqual(
+    prefixOf(tokens).map((token) => token.text),
+    ['node', '--import=./x.mjs', '--test'],
+  );
   assert.equal(isNodeRunner(tokens), true);
 });
 
 test('prefixOf for another program ends at the first path-like word, never at an option or a plain word', () => {
   const tokens = tokenize('npm --reporter=a.b test run tests/a.test.mjs');
-  assert.deepEqual(prefixOf(tokens).map((token) => token.text), ['npm', '--reporter=a.b', 'test', 'run']);
+  assert.deepEqual(
+    prefixOf(tokens).map((token) => token.text),
+    ['npm', '--reporter=a.b', 'test', 'run'],
+  );
 });
 
 test('isNodeRunner takes node.exe and a full path to it as the Node program', () => {
@@ -414,18 +436,47 @@ test('quoteArg throws for a double quote, and for a single quote together with a
   assert.throws(() => quoteArg("a'`b"), /cannot quote/);
 });
 
+test('quoteArg double-quotes a path with a typographic single quote alone, and throws when it also needs single quotes', () => {
+  for (const quote of ['\u2018', '\u2019', '\u201A', '\u201B']) {
+    assert.equal(quoteArg(`list${quote}s.test.mjs`), `"list${quote}s.test.mjs"`);
+    assert.equal(quoteArg(`a${quote}b c`), `"a${quote}b c"`);
+    assert.throws(() => quoteArg(`a${quote}$b`), /cannot quote/);
+    assert.throws(() => quoteArg(`a${quote}\`b`), /cannot quote/);
+    assert.throws(() => quoteArg(`a${quote}\u201Cb`), /cannot quote/);
+  }
+  assert.throws(() => quoteArg("a'\u2019\u201Cb"), /cannot quote/);
+});
+
+test('quoteArg single-quotes a path with a typographic double quote, and throws when it also holds a single quote', () => {
+  for (const quote of ['\u201C', '\u201D', '\u201E']) {
+    assert.equal(quoteArg(`a${quote}b.test.mjs`), `'a${quote}b.test.mjs'`);
+    assert.equal(quoteArg(`a${quote}$b`), `'a${quote}$b'`);
+    assert.throws(() => quoteArg(`a${quote}'b`), /cannot quote/);
+  }
+});
+
 test('prefixOf for another program ends at a path-like value of a Node option, and keeps a plain word after --', () => {
   const valued = tokenize('jest --require ./setup.js tests/a.test.js');
-  assert.deepEqual(prefixOf(valued).map((token) => token.text), ['jest', '--require']);
+  assert.deepEqual(
+    prefixOf(valued).map((token) => token.text),
+    ['jest', '--require'],
+  );
   const plainAfter = tokenize('runner run -- plain tests/a.test.js');
-  assert.deepEqual(prefixOf(plainAfter).map((token) => token.text), ['runner', 'run', '--', 'plain']);
+  assert.deepEqual(
+    prefixOf(plainAfter).map((token) => token.text),
+    ['runner', 'run', '--', 'plain'],
+  );
 });
 
 test('scan keeps a paired single-quoted span whole and reads an unpaired quote as a character', () => {
-  assert.deepEqual(scan("node --test --test-name-pattern='sum  adds' a.mjs").map((token) => token.raw), [
-    'node', '--test', "--test-name-pattern='sum  adds'", 'a.mjs',
-  ]);
-  assert.deepEqual(scan("it's a.mjs").map((token) => token.raw), ["it's", 'a.mjs']);
+  assert.deepEqual(
+    scan("node --test --test-name-pattern='sum  adds' a.mjs").map((token) => token.raw),
+    ['node', '--test', "--test-name-pattern='sum  adds'", 'a.mjs'],
+  );
+  assert.deepEqual(
+    scan("it's a.mjs").map((token) => token.raw),
+    ["it's", 'a.mjs'],
+  );
 });
 
 test('materialize leaves a command with no placeholder as written when no IDs are excluded', () => {

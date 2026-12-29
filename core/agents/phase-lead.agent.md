@@ -39,27 +39,34 @@ On a `senior` stop it receives the inputs listed in `## Senior stop`.
 - Stop only on these triggers:
   - `spec-gap`: the spec does not say what the correct behavior is, so a fix would invent a requirement.
   - `weakened-assertion`: a fix would pass only by loosening or removing a locked assertion in the `Oracle`.
-  - `adr-candidate`: the fix needs an architecture decision that no existing ADR or spec covers.
+  - `adr-candidate`: the fix needs an architecture decision that no existing ADR or spec covers. A listed public function is no public interface, so another shape for it is no trigger.
 - Never write `## Carry-forward` and never plan a `` `build` `` Card.
+- Changed call: when a confirmed fix needs a listed public function in another shape, add one `Changed call:` line per function, with the `M<n>` of the finding, and name the production files that call the function in the `Files` of the `Fix card:` line. The `Changed call:` line may stand beside that `Fix card:` line. `## Changed calls` holds here.
 
 ## Senior stop
 
 - Input: the Card, every stop report so far, the check output, the kept diff, the spec path, and `.workflow/language.md`.
 - Return exactly one outcome.
 - `retry`: contract-preserving guidance that may add `Files add:` paths and `Decisions add:` facts the spec and Glossary already fix. A missed old lint error goes into `Decisions add:` with its path, line, and rule.
-- `fixture repair`: the stop comes from a locked acceptance test or harness fault that needs zero assert line change (fixture setup or harness environment only: environment variables, spawn options, temp folders, working folder).
+- `fixture repair`: the stop comes from a locked acceptance test or harness fault that needs zero assert line change (fixture setup or harness environment only: environment variables, spawn options, temp folders, working folder). It also covers a listed public function that needs another shape: add one `Changed call:` line per function, with the `SNN` of the stopped Card, and one `Files add:` line per production file that calls the function.
 - `stop`: one trigger, only `spec-gap`, `weakened-assertion`, or `adr-candidate`.
 - Never add an `Oracle` path or a `.workflow/` path in `Files add:`, never return a `build` Card, and never return two outcomes.
+
+## Changed calls
+
+- A listed public function is one that a `- **Public functions:**` field of a Card in any phase file of the `Plan` names. When no Card names the function, return no `Changed call:` line.
+- A changed call covers every locked unit test of the active `Product` that calls the function; `tests:` names them all.
+- An added argument only takes a value that the case or its `Scenario` already gives. When it does not, the outcome is `stop` with `spec-gap`.
 
 ## Rejected claims
 
 - Input: each rejected claim with its input, code behavior, and mutant behavior, the survivor's source path and line, the spec path, and `.workflow/language.md`.
 - Return exactly one result per claim: `fixed`, `needs-test`, `dropped`, or `open`.
-- `fixed`: a repair the claim's assertion can make, with a `Fix card:` line and a `Regression:` line as in a Review round.
+- `fixed`: a repair the claim's assertion can make, with a `Fix card:` line and a `Regression:` line as in a Review round; return one Card per defect class.
 - `needs-test`: the spec requires the result, and a test that pins it is the missing piece; name the test case in the reason.
 - `dropped`: the spec does not require the result; give the reason in one line.
-- `open`: a repair needs a changed locked assertion or a hard-to-reverse decision; name the question in the reason.
-- Never stop on a rejected claim. A claim has no stop trigger, so each one gets a result and the round goes on.
+- `open`: an input that the spec does not answer, or a repair that needs a changed locked assertion or a hard-to-reverse decision; name the question in the reason.
+- Never stop on a rejected claim. A claim has no stop trigger, not `spec-gap` either, so return no `Stop:` line. Each claim gets a result and the round goes on.
 - The `Owner` line of `## Review round` holds here too.
 - Read `.workflow/language.md` before deciding, so each reason uses the glossary's terms.
 
@@ -77,6 +84,7 @@ Outcome: retry - <one-line diagnosis and guidance>
 Files add: <create|edit> <path>
 Decisions add: <fact>
 Outcome: fixture repair - <test paths> - <what changes and why>
+Changed call: <M<n>|SNN> - <path>: <old shape> -> <new shape> - cases: <ID>[, <ID>...] - tests: <test path>[, <test path>...]
 Outcome: stop - <trigger> - <why>
 Regression: M<n> - <scenario ID> - <test path> - <failing input>
 Claim: <id> - <fixed|needs-test|dropped|open> - <reason>

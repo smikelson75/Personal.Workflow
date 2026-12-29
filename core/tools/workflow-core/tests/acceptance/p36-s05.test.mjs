@@ -63,8 +63,8 @@ test('[Q-bounded-tag-retry] Tag retry line says at most once per Card in a run a
   lineWith(repair(), '- Tag retry:', ['at most once per Card in a run', 'asks the Developer nothing']);
 });
 
-test('[R147-29] Reject line rejects any other miss at once and gives the Card the check miss lines when no reviewer ran', () => {
-  lineWith(repair(), '- Reject:', ['any other miss', 'at once', 'miss lines', 'no reviewer']);
+test('[R147-29] Reject line rejects a second miss and gives the Card the check miss lines when no reviewer ran', () => {
+  lineWith(repair(), '- Reject:', ['second', 'miss lines', 'no reviewer']);
 });
 
 test('[R147-30] PHASE-FORMAT Fixture Repair Check names done-when.mjs own and holds no gate suite', () => {
