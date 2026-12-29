@@ -2,11 +2,11 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: carry-forward
+- Next: plan P18
 - Tests locked: `ac4f7df`
 - Oracle: `tests/skill-review`
 - Phase base: `9cdeafb`
-- Reconciled: `50cd16142b0e86e451296d735a3762ae1821f10a`
+- Reconciled: `ca463909166102247f0b80f2e52cf9fbe940e592`
 
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies in shipped code, ADR 0001); node v25.9.0; root `package.json` holds only the mutation tool.
@@ -26,7 +26,7 @@
 - in place from P15: `records.mjs` `leftOutCommands` (a Claude Code `/model`, `/effort`, or `/fast` command and its `<local-command-stdout>` or `<local-command-stderr>` output); `transcript.mjs` gives those records no line, and a Pool entry's opening request skips them; `handoffs.mjs` counts a Handoff's reads per context of one use (a completed compaction restarts the count) and its revision commits after the write; `review-input` writes `handoff-rereads.md` with one `Handoff re-read:` line per Handoff read 3 or more times in one context; agent `skill-reviewer` reads it as a hint; `approve` writes no `artifact-reread` flag
 - in place from P16: `skill-version.mjs` `skillAtVersion` finds the version by install record, then by the logged skill text against `main` (`version-match-core.mjs`, pure), and reads it from `core/` or `.github/` by the commit's own layout; `review-input.mjs` `loggedSkill`; `meta.json` `versionFrom`, `questionRules`, and `skillText`, which `lock` turns into `## Not checked` lines; `handoffsReadBy` entries carry `writtenBy`; `suites.mjs` (`missingTestFolders`, `suiteFiles`) and failure `missing-test-folder`; `/fix-cause` takes Workflow Core source only from `core/`; `revert-moved.mjs` undoes a commit from before the move; the three docs are `Tracked Doc`s
 - Harness limits: Claude Code Conversation Logs hold no resume record, so `resumed` shows for Copilot CLI only (`session.resume`); Claude Code subagents live in `<log folder>/<Conversation ID>/subagents/agent-*.jsonl`; Claude Code replies repeat per content block and count once per `message.id`.
-- gap to spec: none
+- gap to spec: R219, Q-no-lost-ids-in-a-move, Q-slow-files-settled
 - Log shapes (P14): Copilot CLI `abort` `data.reason`; `human_response.recorded` `data.response.content` (object or string), `data.response.action` (`decline`, `cancel`) on a declined form, `data.toolCallId` matching the `ask_user` call whose `tool.execution_complete` repeats the answer; `session.compaction_complete` `data.summaryContent`; `session.mode_changed` `data.previousMode` and `data.newMode`. Claude Code `AskUserQuestion` answers are a `user` record with top-level `toolUseResult.questions[]` (`question`, `header`), `answers`, and `annotations`; interrupt text sits in string content, text items, or `tool_result` content. No local Claude Code log holds a compaction; P14 follows the spec (`system` subtype `compact_boundary`, then a `user` record with `isCompactSummary: true`).
 
 ## Decisions pinned by the plan
@@ -83,3 +83,4 @@
 | P15 | Handoff re-read hint and left-out setting commands | completed | R112, R105 (model and effort commands), R75, R74, R55 | [phase-15](phase-15.md) |
 | P16 | Rules at the version that ran, and /fix-cause on core/ | completed | R144, R181, R182, R63, R67, R68, R69, R70, R72, R73, R75, R83 (amendments), Q-version-found | [phase-16](phase-16.md) |
 | P17 | The locked suites read `core/` | completed | workflow-core R184 (the `skill-review` suites) | [phase-17](phase-17.md) |
+| P18 | The 20 slowest `skill-review` test files move to locked unit tests; planned in as many Phases as the files need | planned | R219, Q-no-lost-ids-in-a-move, Q-slow-files-settled | |
