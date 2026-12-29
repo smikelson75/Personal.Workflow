@@ -1,7 +1,7 @@
 # Behavior Spec - Skill Review
 
 ## Sources
-- Sessions: `context-2026-12-19-2005.md` (R181, R182), `context-2026-12-08-1611.md` (R144), `context-2026-12-01-0907.md` (amends `context-2026-11-30-2123.md`), `context-2026-11-30-2123.md` (amends `context-2026-11-28-2052.md`), `context-2026-11-28-2052.md` (amends `context-2026-11-28-1748.md`, which amends `context-2026-11-26-1519.md`)
+- Sessions: `context-2026-12-28-2140.md` (R219), `context-2026-12-19-2005.md` (R181, R182), `context-2026-12-08-1611.md` (R144), `context-2026-12-01-0907.md` (amends `context-2026-11-30-2123.md`), `context-2026-11-30-2123.md` (amends `context-2026-11-28-2052.md`), `context-2026-11-28-2052.md` (amends `context-2026-11-28-1748.md`, which amends `context-2026-11-26-1519.md`)
 - Background: `.workflow/incubations/skill-review-depth.md`, `.workflow/incubations/session-review.md`, `.workflow/incubations/skill-review-log-record-drift.md` (all graduated)
 - Language: `.workflow/language.md`
 - Companion specs: [home-repo-workflow-spec.md](home-repo-workflow-spec.md) (Home layout, Update Script, workflow version, the `core/` source folder of R179), [workflow-check-spec.md](workflow-check-spec.md), [workflow-core-spec.md](workflow-core-spec.md)
@@ -733,6 +733,31 @@
   - Given `core/tools/workflow-check/tests/` holds only support files and no `.test.mjs` file, when `/fix-cause` runs, then it stops with `missing-test-folder` for that folder. (failure)
   - Given a checkout of `Personal.Workflow` from before the move, when `/fix-cause` or `/fix-cause undo C03` runs there, then it stops with `missing-test-folder` and names both `core/tools/` folders. (failure)
 
+### R219 - The 20 slowest `skill-review` acceptance test files move to locked unit tests
+- Data:
+  - The **20 files** are the `skill-review` entries with the highest `seconds` in the first committed `Slow Test List` (workflow-core R217), equal times by path. Later fills do not change the set.
+  - A **locked unit suite** of `skill-review` lies in `tests/skill-review/unit/` (workflow-core R213).
+  - A `Scenario` ID is the literal tag of a case, such as `[R64-07]` or `[Q-recognition-pool]`.
+- Rules:
+  - Each of the 20 ends as `moved` or `stays`, with the meaning and the approval of workflow-core R217. The `skill-review` modules that its cases test are narrowed first (workflow-core R215), so that the moved cases call only listed public functions.
+  - **What a move keeps**: the rules of workflow-core R218. Each moved case keeps its `Scenario` ID, its input values, and its expected result, and the Developer approves each move Card at `Phase Review`. No case is removed or merged for speed.
+  - **What moves**: a case that only varies the input of a rule, such as the text that R64 masks, the model ID that R103 shortens, or the sentence that the STE check counts. It also moves when the old case reads the result from a command's output: the outcome decides, not the way the old case reads it.
+  - **What stays an acceptance case**: a case whose outcome is the layout of a printed line, an exit code or failure category, the content of a record or of the reviewer's input, or that nothing was written or committed.
+  - Every command, failure category, and file layout that the 20 files proved before keeps at least 1 acceptance case. For R64 and R105, this holds for each output or file that must not hold a secret or a Model Setting.
+  - `/skill-review`, `/skill-review setup`, and `/fix-cause` behave as before: the same output lines, questions, failure categories, and record files. A record written before the change is read as before.
+  - The Cards of this requirement edit no module of another `Product`.
+  - workflow-core R220's limit of one Card per `Phase` does not apply to the `Phase`s that deliver this requirement, as for workflow-core R218.
+- Failure:
+  - a `Scenario` ID of the 20 files that no passing case in `skill-review`'s `Oracle` holds afterwards, or a moved case with another expected result -> violates R219.
+  - one of the 20 still `waiting` when the last `Phase` of this requirement completes -> the requirement stays in the `Plan`'s gap.
+  - no valid `Slow Test List` -> `/work-planner` plans no move Card (workflow-core R217), and the requirement stays in the `Plan`'s gap.
+- Examples:
+  - Given the files with `[R64-07]` and `[R64-08]`, which only vary the masked text, and with `[R64-11]`, which proves that no file holds the secret, are among the 20, when `/pull-work skill-review` completes their move Card, then `[R64-07]` and `[R64-08]` pass in `tests/skill-review/unit/` with the same masked text as before, and `[R64-11]` still passes in an acceptance file.
+  - Given one of the 20 only proves that `/fix-cause` leaves both repos unchanged after a failed check, when `/work-planner skill-review` presents `Phase Review` with the reason `connection between the command and two Git repositories`, then after approval its entry is `stays` with that reason.
+  - Given a later full suite in which another `skill-review` file is slower than all of the 20, when `/work-planner skill-review` plans the next `Phase` of this requirement, then the set is still the same 20 files.
+  - Given a move Card that would leave no acceptance case for the masked Executive Summary, when `/work-planner skill-review` prepares `Phase Review`, then one such case goes back to the acceptance file before the Card is presented. (failure)
+  - Given a moved suite in which the case of `[R64-08]` has lost its tag, when `/pull-work skill-review` runs `Traceability` for the `Phase` that owns the move, then it fails and names `R64-08`. (failure)
+
 ## Quality Thresholds
 - Recall -> the Deep Reviews of S5 and S1 meet their R75 examples, and the R56 Deep Review meets its example, in each known-answer run.
 - False alarms -> the Deep Review of a clean Conversation chosen by the Developer has 0 Critical or High proposed `Observation` records that the Developer rejects at the Observation Review.
@@ -748,6 +773,8 @@
 - Offline -> `/skill-review` completes with all network access off except the Harness's model traffic.
 - Quiet run -> 0 `notice:` lines and 0 per-record Record Type lines print in the Conversation of a run; the only notice-like output is one R114 missing-log line per Harness.
 - Unknown Record Types -> at most one row per Harness and Record Type; the R107 scan adds 0 model tokens to the `Spend:` line.
+- No lost IDs in a move -> comparing the last commit before a move Card with the commit that completes it, 0 `Scenario` IDs and 0 expected results are lost or changed (R219).
+- Slow files settled -> after the last `Phase` of R219, 20 of the 20 files are `moved` or `stays`, and 0 are `waiting`.
 
 ## External Constraints
 - Copilot CLI Conversation Log (`~\.copilot\session-state\<id>\events.jsonl`, typed records such as `user.message`, `skill.invoked`, `system.message`, `subagent.*`, `session.usage_record`; a cost per request as `totalNanoAiu`; per-request `model` and `reasoningEffort` and `session.model_change` records; model IDs such as `claude-opus-5.5` and `gpt-5.4-nano-2026-03-17`; lines up to about 42,000 characters) - GitHub.
@@ -755,6 +782,9 @@
 - ASD-STE100 Simplified Technical English: sentence and paragraph limits; the approved word list is copyrighted and is not shipped or checked - ASD.
 - Local evidence only; Home Repo writes only; the Home Repo has no remote, so records and their quotes live in its git history - the Developer.
 - Reuse: `workflow-check` (R70), the Update Script and its workflow version (home-repo-workflow R36), the Home-layout signal `WORKFLOW_HOME` (ADR 0002), the existing Review Record and its install records, the `core/` source folder (home-repo-workflow R179), the `Tracked Doc` tag line (workflow-core R139), and `brain-storm`'s root branch list for Area values (R83) - existing Workflow Core.
+- R219 is delivered under workflow-core R213-R215, R217, and R218: the kinds of test, listed public functions, narrowed modules, the `Slow Test List`, and what a move keeps. Those rules come first - `context-2026-12-28-2140.md`.
+- An agent never changes an expected result that the Developer approved - `context-2026-12-28-2140.md`.
+- Out of scope: the slow `skill-review` test files after the first 20, which belong to a later `Feature` - `context-2026-12-28-2140.md`.
 
 ## Product Interfaces
 - `/skill-review [<skill> ["<statement>"]]` and `/skill-review setup`: lists, questions, output lines, notices, and failure categories in R52, R54, R59, R64, R65, R67, R74-R80, R84, R102, R109, R114, R181.
@@ -763,6 +793,7 @@
 - Review Record view: `<Home Repo>\skill-review\ledger.md`, layout in R60.
 - Review Record: one file under `<Home Repo>\skill-review\`; its layout is left to planning.
 - Seen-types file: one file under `<Home Repo>\skill-review\`, separate from the Review Record (R109); its name and layout are left to planning.
+- Used from `workflow-core`, not owned here: `/work-planner skill-review`, `/pull-work skill-review`, and `slow-tests.mjs list` plan, deliver, and show the result of R219.
 
 ## Left To Planning
 - Review Record layout for `Observation`, `Cause`, Area, `Impact`, confidence, and Model Setting data, and how the R84 removal is done.
@@ -781,8 +812,14 @@
 - The seen-types file's name and layout, and how a Harness's form answers, interrupts, compactions, and mode changes are found in its Conversation Log (R109-R113).
 - Which already-recognized Record Types are `ignore` under R108's rule, and how a tool result that only repeats a form answer is found (R110).
 - How the R113 `autopilot` rule is given to the reviewer within R75's input.
+- How the 20 files are grouped into Cards and `Phase`s, how the moved suites are named, and which `skill-review` modules are narrowed or split, such as those whose functions read a Conversation Log file (R219).
 
 ## Assumptions
+- R219: the set of 20 is fixed by the first committed `Slow Test List`, ordered by a file's total time - workflow-core R218 fixes its 40 files the same way, and a new slow file would otherwise move the target.
+- R219: each output or file that R64 or R105 protects keeps its own acceptance case - a unit case proves that a text is masked, but not that the command masks it before it writes that file.
+- R219: `/skill-review` and `/fix-cause` do not change, and older records stay readable - the session asks only for faster tests, and the Home Repo already holds records.
+- R219: no module of another `Product` is edited - R145 of the same session keeps fixes in the active `Product`, and today no `skill-review` module imports one from another `Product`, and its test files test no such module.
+- R219: R220's limit of one Card does not apply - with one Card per `Phase`, the 20 files could need many `Phase`s, and workflow-core R218 has the same exception.
 - R181: the logged skill text decides the version, before an install record that disagrees with it, and also when there is no install record - on 2026-12-19 the Review Record held 0 install records, so every review showed `unknown` and used the installed question rules. In the local logs, all 60 skill uses equal a version on `main`, and the session wants each Conversation reviewed against its own rules.
 - R181: step 2 takes the newest equal commit, and `## Not checked` says so - the installed commit can be an older one with the same skill text. In 49 of the 60 uses only one version of the question rules was possible; in the other 11 they can be newer than the installed ones.
 - R181: a skill file at neither place is handled as a version that was not found, and the run continues - R75 already reviews with the Conversation Log's text, which is the text that ran.
