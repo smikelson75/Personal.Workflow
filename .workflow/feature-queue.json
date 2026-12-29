@@ -1,19 +1,14 @@
 {
   "features": [
     {
-      "name": "node-esm-focused-linting-xzoev",
+      "name": "lean-verification-and-module-cards-3egof",
       "products": [
         "workflow-core",
-        "home-repo-workflow"
+        "home-repo-workflow",
+        "skill-review"
       ],
-      "source": ".workflow/incubations/node-esm-focused-linting.md"
+      "source": ".workflow/incubations/lean-verification-and-module-cards.md"
     }
   ],
-  "relief": {
-    "name": "scoped-card-checks-38dqr",
-    "product": "workflow-core",
-    "route": "change",
-    "focus": "Build \"The Second Relief\" from .workflow/incubations/card-quality-and-rework.md, its two levers only, in one Phase of at most 4 Cards: (1) lint Review fix Cards and Late Fix Cards only for errors they add against HEAD, and stop adding old lint errors to them, with cleanup Cards and planned build Cards unchanged; (2) hold engineers and /pull-work to each Card's Done when with a Test scope rule, and have guard-locked-tests.mjs deny sleep, git archive, and git clone only while /pull-work runs a Phase.",
-    "phases": 1
-  }
+  "relief": null
 }
