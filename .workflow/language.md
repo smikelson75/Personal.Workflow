@@ -22,7 +22,7 @@
 - `Plan` - routing record and current-state status for a product, holding `Lane`, `Next`, `Oracle`, and `Tests locked`. Code: `.workflow/plans/<slug>/plan.md`
 - `Carry-forward` - the section in a `Plan` holding only intra-plan staging notes (`P0N -> P0N+k`) and unresolved closing holds (cross-plan failing suites and rare late spec gaps); cleared by `work-planner` and empty before `Next: done`. Code: `## Carry-forward`
 - `Phase` - one delivery stage delivering end-to-end value, defined in `phase-NN.md`. States: planned -> in progress -> gating -> completed.
-- `Slice` - one thin vertical unit of observable behavior delivered end-to-end through every layer it touches.
+- `Slice` - one unit of work of a Phase that one Card delivers: a thin observable behavior through every layer it touches, or one module of a behavior that the Phase delivers end-to-end.
 - `Card` - one closed-world work brief in a Phase file specifying a Slice, setup work (`Setup Card`), fix, or verification repair (`Kind`: build, setup, fix, test-fix). States: planned -> ready -> in progress -> completed. Avoid: task, ticket, story.
 - `Card Check` - the independent, read-only check in `/work-planner` that every new or changed `Card` agrees with the `Behavior Spec` and with the existing files it edits, run before acceptance cases are written; distinct from the `card-check.mjs` script, which checks a Card's changed files after Dispatch.
 - `Scenario` - one concrete Given / When / Then acceptance case (`R<n>-<nn>` or `Q-<name>`) owned by one `build` Card and verified at the Gate.
@@ -31,8 +31,8 @@
 - `Late Fix` - one `fix` or `test-fix` `Card` that `/pull-work` adds and builds in the same run to repair a break found by the full suite at the end of a `Phase`; the expected behavior stays the same.
 - `Phase Review` - the Checkpoint where the Developer approves a Phase's Cards, failing acceptance cases, Tiers, and ADR candidates before the Oracle is locked.
 - `Setup-Card Approval` - the Checkpoint in Plan mode where the Developer approves setup Cards and any ADR candidates before acceptance authoring begins.
-- `Oracle` - the union of paths holding acceptance suites, fixtures, and harness configuration, frozen at the `Tests locked` reference between reviews.
-- `Traceability` - the Gate verification that every Scenario owned by the Phase has a tagged acceptance case that ran and passed.
+- `Oracle` - the union of paths holding acceptance suites, locked unit suites, fixtures, and harness configuration, frozen at the `Tests locked` reference between reviews.
+- `Traceability` - the Gate verification that every Scenario owned by the Phase has a tagged acceptance or locked unit case that ran and passed.
 - `Home Repo` - the one folder per machine, attached to every session, holding copied Workflow Core, all Language Add-ons (loaded only by stack), and Project Pointers; copied workflow files stay out of its git history. Avoid: hub, home directory.
 - `Project Repo` - a repository where the Developer builds or changes one stack of an application; its own AGENTS.md names its stack and it owns its Workflow Folder. Avoid: sibling repo, child repo.
 - `Project Pointer` - one entry in the Home Repo's AGENTS.md naming a Project Repo and its role: `co-changed`, `read-only reference`, or `peer-impact`. Avoid: sibling pointer.
@@ -81,6 +81,9 @@
 - `Incubation` - an exploratory note in `.workflow/incubations/` for shaping an early idea without committing to requirements or delivery tracking. States: incubating -> graduated | dropped. Code: `/incubate`
 - `Lint Config` - the committed settings file at a `Project Repo` root that turns on the focused lint and format check of a `Card`'s `Files`; without it the check does not run.
 - `Lint Exception` - one code comment that turns a named lint rule off for a line, function, or file and gives the reason; distinct from a `Waiver`, which covers an equivalent mutant.
+- `Product Map` - the committed Workflow Folder record of the source paths each `Product` owns; a program reads it and answers who owns a file, and a path can have several owners. Avoid: ownership file.
+- `Walking Skeleton` - the first Card of a Phase in which two or more changed modules meet in one path: a thin version that runs from the command to the result through the real public functions. Avoid: stub Card.
+- `Slow Test List` - the committed Workflow Folder record of each slow test file and whether its cases still have to move to locked unit suites; a program fills it from Gate times. States: waiting -> moved | stays. Avoid: test backlog.
 
 ## Retired
 - `Apply Observation` -> `Fix Cause` - the fixable record is now a Cause. Retired by `context-2026-11-28-2052.md`.
