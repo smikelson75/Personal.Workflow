@@ -5,7 +5,7 @@ Started: 2026-12-08
 Updated: 2026-12-08
 
 ## Spark
-- Increment 2 of [cross-product-simplification.md](cross-product-simplification.md): stop accidental `Product` silos from forming, remove brittle locked acceptance tests on human-facing prose docs, provide a clean zero-tombstone way to fold or retire a `Product`, and simplify `Personal.Workflow` from 6 `Product`s down to 4.
+- Increment 2 of [cross-product-simplification.md](../cross-product-simplification.md): stop accidental `Product` silos from forming, remove brittle locked acceptance tests on human-facing prose docs, provide a clean zero-tombstone way to fold or retire a `Product`, and simplify `Personal.Workflow` from 6 `Product`s down to 4.
 
 ## Current Mental Model
 - **Observed repo evidence (verified 2026-12-08):**
@@ -82,7 +82,7 @@ Updated: 2026-12-08
   - How much cross-`Product` friction remains between `workflow-core` and `home-repo-workflow` once `glossary-alignment`, `calc-repl-walkthroughs`, and overlapping doc locks are gone.
 
 ## Sources
-- Parent incubation: [cross-product-simplification.md](cross-product-simplification.md)
+- Parent incubation: [cross-product-simplification.md](../cross-product-simplification.md)
 - Local repo evidence observed 2026-12-08:
   - `.workflow/specs/*.md` (line/char sizes across all 6 `Product`s; lines 1–65 of `calc-repl-walkthroughs-spec.md`)
   - `.workflow/plans/workflow-core/plan.md`, `.workflow/plans/home-repo-workflow/plan.md`, `.workflow/plans/calc-repl-walkthroughs/plan.md`

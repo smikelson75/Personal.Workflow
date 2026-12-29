@@ -5,7 +5,7 @@ Started: 2026-12-07
 Updated: 2026-12-07
 
 ## Spark
-- Split out as Increment 1 of [cross-product-simplification.md](cross-product-simplification.md).
+- Split out as Increment 1 of [cross-product-simplification.md](../cross-product-simplification.md).
 - While delivering `home-repo-workflow` P10 on 2026-12-07, unspecified git branch/worktree rules led to per-`Conversation` Claude Code worktrees and manual mid-`Phase` squash-merges onto `main`—leaving red locked tests on `main` and causing manual `Tests locked` / `Phase base` SHA repairs.
 - Goal: keep `main` continuously green across multi-`Conversation` `Phase`s with one simple, Harness-neutral Git branch lifecycle (without vertical specing or `Product` boundary changes yet).
 

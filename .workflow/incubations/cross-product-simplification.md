@@ -125,10 +125,10 @@ Updated: 2026-12-21
   - `.workflow/specs/*.md` (sizes & contents) and `tests/` + `.github/tools/workflow-core/tests/` (locked human-doc overlap)
   - `.workflow/specs/home-repo-workflow-spec.md` (`R46 - Coordination Playbook`)
   - `.github/skills/brain-storm/SKILL.md`, `.github/skills/behavior-spec/SKILL.md`, `.github/skills/work-planner/SKILL.md`, `.github/skills/pull-work/SKILL.md`, `.github/skills/work-planner/references/PLAN-FORMAT.md`, `.github/tools/workflow-check/`
-  - Completed Increment 1 note: [phase-branch-until-green.md](phase-branch-until-green.md)
-  - Graduated Increment 2 note: [product-boundaries-and-doc-ownership.md](product-boundaries-and-doc-ownership.md)
-  - Graduated Bridge Step 1 note: [feature-queue.md](feature-queue.md) — additive Feature Queue, phase-boundary preemption, and 2026-12-19 `.workflow/` footprint + Track B session audit.
-  - Graduated Pre-Workstream Quality Guardrail note: [node-esm-focused-linting.md](node-esm-focused-linting.md) — `node-esm` ESLint 10 + Prettier 3 + curated `sonarjs@^4` + `no-shadow` baseline, `Workflow Core` `Card.Files`-scoped inner-loop lint seam, and pay-as-you-touch dogfooding in `Personal.Workflow` ahead of Bridge Follow-up and Track C.
+  - Completed Increment 1 note: [phase-branch-until-green.md](graduated/phase-branch-until-green.md)
+  - Graduated Increment 2 note: [product-boundaries-and-doc-ownership.md](graduated/product-boundaries-and-doc-ownership.md)
+  - Graduated Bridge Step 1 note: [feature-queue.md](graduated/feature-queue.md) — additive Feature Queue, phase-boundary preemption, and 2026-12-19 `.workflow/` footprint + Track B session audit.
+  - Graduated Pre-Workstream Quality Guardrail note: [node-esm-focused-linting.md](graduated/node-esm-focused-linting.md) — `node-esm` ESLint 10 + Prettier 3 + curated `sonarjs@^4` + `no-shadow` baseline, `Workflow Core` `Card.Files`-scoped inner-loop lint seam, and pay-as-you-touch dogfooding in `Personal.Workflow` ahead of Bridge Follow-up and Track C.
   - [Feature slicing — Tech Lead Handbook](https://techleadhandbook.org/ways-of-working/feature-slicing/) — vertical-slice test (user-visible, user-valuable, full-stack), walking skeletons, narrowing questions, and learning-value curves; absorbed here from `autonomous-execution-and-feature-slicing.md` for Increment 3.
 
 ## Open Threads
