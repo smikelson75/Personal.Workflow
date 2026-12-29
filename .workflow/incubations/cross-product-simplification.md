@@ -2,11 +2,12 @@
 
 Status: incubating
 Started: 2026-12-07
-Updated: 2026-12-21
+Updated: 2026-12-29
 
 ## Spark
 - While delivering `home-repo-workflow` P10 (Mutation Testing) on 2026-12-07, Claude Code sessions bounced repeatedly across multiple `Product`s inside `Personal.Workflow` (`home-repo-workflow`, `glossary-alignment`, `calc-repl-walkthroughs`, plus unbuilt `workflow-core` P10 tests).
 - Goal: understand why cross-`Product` work caused so much friction, separate single-repo simplification from multi-repo (`Project Repo`) coordination, and find a vertically sliced path that gives rapid, deployable feedback without a total rewrite.
+- **Split on 2026-12-29:** the Bridge Follow-up moved to [git-backed-archival-and-retrieval.md](git-backed-archival-and-retrieval.md), and Increment 3 (Track C) to [multi-spec-alignment-and-slicing.md](multi-spec-alignment-and-slicing.md). This note keeps the overall roadmap, Increment 4, and multi-repo validation.
 
 ## Current Mental Model
 - **Observed evidence (local logs & repo files):**
@@ -65,6 +66,7 @@ Updated: 2026-12-21
          |
          v
   Bridge Follow-up (Steered by Feature Queue): Fast Git-Backed Archival
+               [SPLIT OUT -> git-backed-archival-and-retrieval.md]
     - Delete completed phase-NN.md on Branch Landing (77 files / 2.70 MB
       observed with 0 live readers) and finished/dropped Incubations once
       their Feature lands across all touched Products (or drops)
@@ -74,6 +76,7 @@ Updated: 2026-12-21
          v
   Increment 3 (Track C): Coherent multi-spec alignment + AI-era vertical
                          feature slicing + selective living-spec access
+               [SPLIT OUT -> multi-spec-alignment-and-slicing.md]
     - Absorbed Feature Slicing from autonomous-execution-and-feature-slicing.md
       so /brain-storm -> /behavior-spec -> /work-planner are reshaped once, not twice
     - Attack the real 3M-14.8M token burn observed in large living specs
@@ -132,15 +135,9 @@ Updated: 2026-12-21
   - [Feature slicing — Tech Lead Handbook](https://techleadhandbook.org/ways-of-working/feature-slicing/) — vertical-slice test (user-visible, user-valuable, full-stack), walking skeletons, narrowing questions, and learning-value curves; absorbed here from `autonomous-execution-and-feature-slicing.md` for Increment 3.
 
 ## Open Threads
-- **Selective access to large living `Behavior Spec`s & 28 `Session`s (Track C):** Observed on 2026-12-19 that `workflow-core-spec.md` grew from ~135 KB to 318.5 KB and single `/behavior-spec` / `/work-planner` runs burned 3.1M–14.8M cache-read tokens using ad-hoc `sed`/`tail`/`grep` surgery—Track C must avoid multiplying that cost when aligning multiple specs together.
-- **Where the "Increment 1 (dogfoodable unproven bet)" boundary belongs** across `/brain-storm`, `/behavior-spec`, and `/work-planner` so `Phase`s stop fragmenting into invisible plumbing (like P11) or specifying full multi-stack breadth upfront before dogfooding one real route.
-- **Coarse requirements in vertical specing (Increment 3)** (how to handle an `R#` spanning two vertical slices, and coherent multi-spec alignment across `workflow-core` and `home-repo-workflow`).
-- **Whether Increment 4 (plus deep `plan.md` / `Session` history cleanup) is still needed** after dogfooding Track B, `feature-queue.md`, fast Git-backed archival/retrieval, and Track C.
+- **Whether Increment 4 (plus deep `plan.md` / `Session` history cleanup) is still needed** after dogfooding the `Feature Queue`, Git-backed archival, and Track C.
 - **Future multi-repo validation:** Picking one small real two-repo change to test `R46 - Coordination Playbook`.
+- Threads on spec access, slicing boundaries, and coarse requirements moved to [multi-spec-alignment-and-slicing.md](multi-spec-alignment-and-slicing.md).
 
 ## Pick Up Here
-- After finishing **Track B** (`workflow-core-source.md`):
-  1. **Next (graduated & ready):** Deliver the Real 80/20 Feature Queue via `/brain-storm from .workflow/incubations/feature-queue.md`.
-  2. **Before additional cross-product simplification work (graduated & ready):** Deliver focused `Card.Files` linting for `node-esm` and dogfood it pay-as-you-touch in `Personal.Workflow` via `/brain-storm from .workflow/incubations/node-esm-focused-linting.md`.
-  3. **Follow-up (steered by the Feature Queue):** Add fast Git-backed deletion of completed `phase-NN.md` and finished/dropped `Incubation`s paired with one shared Git-history retrieval path (`skill-review/src/handoffs.mjs` + tiny on-demand retrieval skill).
-  4. **Then resume here as Track C:** Walk through **Increment 3** (coherent multi-spec alignment + AI-era vertical feature slicing + selective living-spec access to tame 300 KB+ spec token burn) grounded in live dogfooding of Track A, Track B, `feature-queue.md`, and `node-esm-focused-linting.md`.
+- Come back after Track C (`multi-spec-alignment-and-slicing.md`) lands, and check whether Increment 4 is still worth doing. The multi-repo test can run at any time.

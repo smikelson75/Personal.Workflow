@@ -2,11 +2,12 @@
 
 Status: incubating
 Started: 2026-12-12
-Updated: 2026-12-12
+Updated: 2026-12-29
 
 ## Spark
 - Explore what it would take to build a full, multi-subsystem greenfield application (at the scale of `pixlcore/xyops`—dozens of features across backend, UI, workers, CLI, alerting, and auth) using `Personal.Workflow`, without losing the rigor of the deep workflow.
 - Understand how to move from informal feature management and serial delivery to strategic framing, prioritized feature delivery, and maximum safe parallelism—and whether this can live as an optional add-on / manager / scheduler layer added after Tracks A, B, and C.
+- **Split on 2026-12-29:** parallel streams, the serialized landing queue, and hands-off `Phase Review` (Track A v2) moved to [parallel-feature-delivery.md](parallel-feature-delivery.md). This note keeps System Framing, feature weighting, prototypes / POCs, and loop-health signals.
 
 ## Current Mental Model
 - **Observed baseline in this repo (`docs/workflow-process.md`, `.workflow/language.md`, `brain-storm/SKILL.md`, `behavior-spec/SKILL.md`, `work-planner/README.md`, `PLAN-FORMAT.md`):**
@@ -74,9 +75,9 @@ Updated: 2026-12-12
 ## Open Threads
 - **Where hands-on playtesting belongs in a multi-stream flow:** Per-branch pre-landing previews vs. auto-landing green streams to a living integrated app (or risk-tiered hybrid) paired with disposable upfront POCs.
 - **Greenfield Day-1 to parallel fan-out:** What System Framing and the initial walking skeleton must settle so 20–50+ features can actually be weighed, queued, and split into non-colliding streams.
-- **Shared-truth contention across parallel branches:** How concurrent streams handle `.workflow/language.md` (`Glossary`), `.workflow/sessions/`, shared `Behavior Spec`s, and serialized landing onto `main`.
+- **Shared-truth contention across parallel branches:** moved to [parallel-feature-delivery.md](parallel-feature-delivery.md).
 - **Loop performance / code-entropy signals:** What observable metrics (review findings, fix rounds, Gate/mutation trends, valve trips, complexity) should trigger cleanup/refactor work in the queue, and how that relates to `/skill-review`.
 - **Add-on boundary & sequencing:** What truly lives in an optional upper manager/scheduler skill added at the end vs. what requires small enabling hooks in Track A v2 or Track C.
 
 ## Pick Up Here
-- Start by reacting to the **hands-on playtesting tradeoff** across parallel streams (pre-landing per-branch previews vs. auto-landing green streams into a living integrated app, paired with disposable upfront POCs), then walk through a concrete Day-1-to-fan-out sequence for an `xyops`-sized app and compare the full 4-loop vision against the simplest 80/20 add-on baseline.
+- Walk through a concrete Day-1-to-fan-out sequence for an `xyops`-sized app and compare the full 4-loop vision against the simplest 80/20 add-on baseline.
