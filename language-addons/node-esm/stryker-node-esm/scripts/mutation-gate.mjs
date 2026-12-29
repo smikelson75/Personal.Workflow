@@ -1,17 +1,29 @@
 // Runs StrykerJS on the changed .mjs files a unit suite imports directly, applies
 // the R130 Mutation Contract rules to the JSON report, and prints one
 // contract-valid JSON line to stdout. The full Stryker log is saved to
-// reports/mutation/stryker.log, not printed.
+// reports/mutation/stryker.log, not printed. Each unit suite first runs once with no
+// mutant active; one that fails or hangs is left out and named in the log. StrykerJS
+// runs every other unit suite, through a configuration written to
+// reports/mutation/stryker.config.json.
 // Exit codes: 0 complete with no survivors (or nothing in scope to mutate),
 // 1 incomplete run or tool failure, 2 complete run with survivors.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { createRequire } from 'node:module';
-import { dirname, join, posix as posixPath, relative, resolve } from 'node:path';
-import { importingSuites, missingReplacement, workerCount } from './mutation-gate-core.mjs';
-
-const UNIT_DIR = 'tests/unit';
+import { dirname, join, relative, resolve } from 'node:path';
+import {
+  globEntry,
+  importingSuites,
+  leftOutLines,
+  listedTests,
+  missingReplacement,
+  splitLeftOut,
+  strykerConfig,
+  workerCount,
+} from './mutation-gate-core.mjs';
+import { leftOutSuites } from './suite-check.mjs';
+import { directImports, isUnitSuite } from './suite-imports-core.mjs';
 
 const args = process.argv.slice(2);
 const opts = { config: 'stryker.config.json', since: null };
@@ -28,7 +40,10 @@ const zeroCounts = () => ({
   untested: 0,
 });
 
-function emit(code, { files = [], unitSuites = [], counts = zeroCounts(), survivors = [], cause = null, log = null } = {}) {
+function emit(
+  code,
+  { files = [], unitSuites = [], counts = zeroCounts(), survivors = [], cause = null, log = null } = {},
+) {
   const result = {
     files,
     unitSuites,
@@ -56,61 +71,44 @@ for (let i = 0; i < args.length; i++) {
 
 const cwd = process.cwd();
 const rel = (p) => posix(relative(cwd, resolve(cwd, p)));
-const isUnitSuite = (file) => file.startsWith(`${UNIT_DIR}/`) && file.endsWith('.test.mjs');
-
-function unitSuiteFiles(dir = UNIT_DIR) {
-  if (!existsSync(join(cwd, dir))) return [];
-  return readdirSync(join(cwd, dir), { withFileTypes: true }).flatMap((entry) => {
-    const path = `${dir}/${entry.name}`;
-    if (entry.isDirectory()) return unitSuiteFiles(path);
-    return isUnitSuite(path) ? [path] : [];
-  });
-}
-
-// Strings and regex literals are matched (and kept) so that a "/*" or "//"
-// inside one is not read as the start of a comment.
-const TOKEN =
-  /('(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|(?<=(?:^|[(,=:[!&|?{};]|\breturn)\s*)\/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/)|\/\/[^\n]*|\/\*[\s\S]*?\*\//g;
-const stripComments = (source) => source.replace(TOKEN, (_match, kept) => kept ?? ' ');
-
-const STATIC_IMPORT = /(?:^|[;\s])(?:import|export)(?![\w$])\s*(?:[\w$*{},\s]+?\s*(?<![\w$])from(?![\w$])\s*)?(['"])(\.{1,2}\/[^'"]+)\1/g;
-
-// The repo-relative paths that each unit suite statically imports, by suite.
-function unitImports() {
-  const bySuite = new Map();
-  for (const suite of unitSuiteFiles()) {
-    const source = stripComments(readFileSync(join(cwd, suite), 'utf8'));
-    const imported = new Set();
-    for (const [, , specifier] of source.matchAll(STATIC_IMPORT)) {
-      imported.add(posixPath.join(posixPath.dirname(suite), specifier));
-    }
-    bySuite.set(suite, imported);
-  }
-  return bySuite;
-}
-
 function git(...a) {
   const r = spawnSync('git', a, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (r.status !== 0) emit(1, { cause: `git ${a.join(' ')} failed: ${(r.stderr ?? '').trim()}` });
   return r.stdout.split('\0').filter(Boolean);
 }
 
+function ignoresCase() {
+  const r = spawnSync('git', ['config', '--bool', 'core.ignorecase'], { cwd, encoding: 'utf8' });
+  return (r.stdout ?? '').trim() === 'true';
+}
+
+// The changed files in scope, the unit suites that import them, and the test files
+// that StrykerJS runs: every unit suite, and every file that tap.testFiles lists.
 function scope() {
+  const listed = [...new Set(git('ls-files', '-z', '--cached', '--others', '--exclude-standard'))];
   const candidates = opts.since
     ? [
         ...git('diff', '--name-only', '-z', '--relative', '--diff-filter=AMR', opts.since, '--'),
         ...git('ls-files', '-z', '--others', '--exclude-standard'),
       ]
-    : git('ls-files', '-z', '--cached', '--others', '--exclude-standard');
-  const imports = unitImports();
+    : listed;
+  const ignoreCase = ignoresCase();
+  const fold = (path) => (ignoreCase ? path.toLowerCase() : path);
+  const present = listed.filter((f) => existsSync(join(cwd, f)));
+  const suites = present.filter((f) => isUnitSuite(f));
+  // The paths that each unit suite imports, by suite.
+  const imports = new Map(
+    suites.map((suite) => [suite, new Set(directImports(suite, readFileSync(join(cwd, suite), 'utf8')).map(fold))]),
+  );
   const imported = new Set([...imports.values()].flatMap((paths) => [...paths]));
   const inScope = (file) =>
     file.endsWith('.mjs') &&
     !file.endsWith('.test.mjs') &&
     !file.split('/').includes('tests') &&
-    imported.has(file);
+    imported.has(fold(file));
   const files = [...new Set(candidates.map(posix))].filter((f) => inScope(f) && existsSync(join(cwd, f))).sort();
-  return { files, imports };
+  const testFiles = [...new Set([...suites, ...listedTests(config.tap?.testFiles, present)])].sort();
+  return { files, suites, imports, fold, testFiles };
 }
 
 const configPath = resolve(cwd, opts.config);
@@ -122,9 +120,10 @@ try {
   emit(1, { cause: `config is not valid JSON: ${opts.config}` });
 }
 
-const { files, imports } = scope();
-if (files.length === 0) emit(0);
-const unitSuites = importingSuites(files, imports);
+const scoped = scope();
+if (scoped.files.length === 0) emit(0);
+let { files } = scoped;
+let unitSuites = importingSuites(files.map(scoped.fold), scoped.imports);
 
 let strykerBin;
 try {
@@ -137,7 +136,12 @@ try {
 const host = availableParallelism();
 const workers = workerCount(config.concurrency, host);
 if (workers === null) {
-  emit(1, { files, unitSuites, cause: `invalid concurrency in stryker.config.json: ${JSON.stringify(config.concurrency)}`, log: null });
+  emit(1, {
+    files,
+    unitSuites,
+    cause: `invalid concurrency in stryker.config.json: ${JSON.stringify(config.concurrency)}`,
+    log: null,
+  });
 }
 const configuredConcurrency = config.concurrency === undefined ? 'none' : String(config.concurrency);
 
@@ -147,19 +151,34 @@ rmSync(reportPath, { force: true });
 mkdirSync(dirname(reportPath), { recursive: true });
 mkdirSync(dirname(logPath), { recursive: true });
 
-// StrykerJS splits --mutate on ',' and matches each entry as a glob. Each glob
-// character is wrapped in a class so it matches itself, and each ',' becomes '?'
-// so it is not a separator. Backslash escapes do not work in StrykerJS.
-const mutateEntry = (file) => file.replace(/[[\]*?{}(),]/g, (c) => (c === ',' ? '?' : `[${c}]`));
+const leftOut = await leftOutSuites(scoped.suites, { cwd, nodeArgs: config.tap?.nodeArgs, workers });
+const split = splitLeftOut(files, scoped.imports, leftOut, scoped.fold);
+const logHead = [
+  `stryker-node-esm: concurrency ${workers} (host ${host}, config ${configuredConcurrency})`,
+  ...leftOutLines(leftOut, split.notMutated),
+]
+  .map((line) => `${line}\n`)
+  .join('');
+const logRel = rel(logPath);
+files = split.files;
+if (files.length === 0) {
+  writeFileSync(logPath, logHead);
+  emit(0, { log: logRel });
+}
+unitSuites = unitSuites.filter((suite) => !leftOut.has(suite));
+const runFiles = scoped.testFiles.filter((file) => !leftOut.has(file));
+
+const runConfigPath = resolve(cwd, 'reports/mutation/stryker.config.json');
+writeFileSync(runConfigPath, `${JSON.stringify(strykerConfig(config, runFiles), null, 2)}\n`);
 
 const strykerArgs = [
   strykerBin,
   'run',
-  opts.config,
+  rel(runConfigPath),
   '--reporters',
   'json,html',
   '--mutate',
-  files.map(mutateEntry).join(','),
+  files.map(globEntry).join(','),
   '--concurrency',
   String(workers),
 ];
@@ -171,8 +190,7 @@ const run = spawnSync(process.execPath, strykerArgs, {
   maxBuffer: 256 * 1024 * 1024,
 });
 const strykerText = `${run.stdout ?? ''}${run.stderr ?? ''}`;
-writeFileSync(logPath, `stryker-node-esm: concurrency ${workers} (host ${host}, config ${configuredConcurrency})\n${strykerText}`);
-const logRel = rel(logPath);
+writeFileSync(logPath, `${logHead}${strykerText}`);
 
 if (!existsSync(reportPath)) {
   const errorLine = strykerText.split(/\r?\n/).find((l) => l.includes('ERROR'));
@@ -274,7 +292,7 @@ function survivorOrdinals(fileEntries, relOf) {
       groups.get(groupKey).push(m);
     }
   }
-  const ordinals = new Map();
+  const byMutant = new Map();
   for (const members of groups.values()) {
     const keys = new Map();
     for (const m of members) {
@@ -287,16 +305,17 @@ function survivorOrdinals(fileEntries, relOf) {
     }
     const distinct = [...new Map([...keys.values()].map((k) => [JSON.stringify(k), k])).values()].sort(compareSpanKeys);
     const rank = new Map(distinct.map((k, i) => [JSON.stringify(k), i + 1]));
-    for (const [m, key] of keys) ordinals.set(m, rank.get(JSON.stringify(key)));
+    for (const [m, key] of keys) byMutant.set(m, rank.get(JSON.stringify(key)));
   }
-  return ordinals;
+  return byMutant;
 }
 
 function compareSpanKeys(a, b) {
   for (let i = 0; i < 3; i++) {
     if (a[i] !== b[i]) return a[i] - b[i];
   }
-  return a[3] < b[3] ? -1 : a[3] > b[3] ? 1 : 0;
+  if (a[3] === b[3]) return 0;
+  return a[3] < b[3] ? -1 : 1;
 }
 
 // Ordinal 1 keeps the bare survivor id; 2 and up get a "#n" suffix.

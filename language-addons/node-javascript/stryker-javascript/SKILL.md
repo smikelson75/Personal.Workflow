@@ -22,7 +22,7 @@ This adapter owns four things in the target repository:
 ## 1. Setup
 
 - `vitest-javascript` is set up. `vitest.unit.config.js` exists and `npm run test:unit` passes. If there are no unit tests, stop and add unit tests first.
-- Node.js 22 or later (StrykerJS engines).
+- Node.js LTS (`22.12+` or `24`). The gate script needs `path.matchesGlob`, which early 22 releases do not have.
 - Install: `npm install --save-dev @stryker-mutator/core @stryker-mutator/vitest-runner`.
 - Write `stryker.config.json` at the repository root (see Section 3).
 - Write `mutation.workflow.json` at the repository root:

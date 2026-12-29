@@ -24,7 +24,7 @@ This adapter owns four things in the target repository:
 - `vitest-typescript` is set up. `vitest.unit.config.ts` exists and `npm run test:unit` passes. If there are no unit tests, stop and add unit tests first.
 - `npm run typecheck` passes. The checker cannot judge mutants in a project that already has type errors.
 - TypeScript is on the 6.0 line (`"typescript": "~6.0.3"`). TypeScript 7 no longer ships the compiler API that the checker loads. Do not upgrade until `@stryker-mutator/typescript-checker` states TypeScript 7 support.
-- Node.js 22 or later (StrykerJS engines).
+- Node.js LTS (`22.12+` or `24`). The gate script needs `path.matchesGlob`, which early 22 releases do not have.
 - Install: `npm install --save-dev @stryker-mutator/core @stryker-mutator/vitest-runner @stryker-mutator/typescript-checker`.
 - Write `mutation.workflow.json` at the repository root:
 

@@ -50,7 +50,7 @@ test('[R131-14] stryker-node-esm sees static imports written without spaces', ()
     );
     repo.write(
       testFile,
-      ["import{a}from'../../lib/a.mjs';", "export*from'../../lib/b.mjs';", "import'../../lib/c.mjs';", ''].join('\n'),
+      ["import{total}from'../../lib/a.mjs';", "export*from'../../lib/b.mjs';", "import'../../lib/c.mjs';", ''].join('\n'),
     );
     repo.write(
       'node_modules/@stryker-mutator/core/package.json',

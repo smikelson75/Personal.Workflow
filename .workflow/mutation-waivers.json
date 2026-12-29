@@ -1485,6 +1485,116 @@
       ],
       "reason": "Repeated spaces only add \"\" parents. `holding` never contains \"\", and \"\" has no listed parents, so the returned commits and their order stay the same.",
       "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  const braces = []; // one entry per open brace; true when it opened a template substitution",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "the seeded string is read only by `braces.pop() === true`, which is false for it just as for `undefined`",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  const parens = []; // one entry per open parenthesis; true when it opened a statement head",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "the seeded string is read only by `parens.pop() === true`, which is false for it just as for `undefined`",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    if (text[pos] !== '/' || text[pos + 1] === '/' || text[pos + 1] === '*') return null;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "this id is `text[pos] !== '/'` -> `false`, and the sticky `REGEX_RE` cannot match at a non-`/` position. Its waiver draft (diff `false`) also matches #3 and #6, which drop the `/*` exit and are not equivalent (input `x = /* y / import './x.mjs' */ 1;`), so it covers more than the claims",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  return prev.type === 'word' && KEYWORDS_BEFORE_REGEX.has(prev.value) && beforePrev?.value !== '.';",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "this id is `prev.type === 'word'` -> `true`, and only word values can be in the keyword set at that point. Its waiver draft (diff `true` on that line) also matches #2 and #4, which are not equivalent (input `x = a / 2; import './k.mjs';`), so it covers more than this claim",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs",
+      "mutator": "LogicalOperator",
+      "source": "    if (text[pos] !== '/' || text[pos + 1] === '/' || text[pos + 1] === '*') return null;",
+      "diff": "text[pos] !== '/' && text[pos + 1] === '/'",
+      "occurrences": [
+        1
+      ],
+      "reason": "`(a && b) || c` changes only the two redundant early exits, and `REGEX_RE` returns null for both",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs",
+      "mutator": "MethodExpression",
+      "source": "  const folders = path.split('/').slice(0, -1);",
+      "diff": "path.split('/')",
+      "occurrences": [
+        1
+      ],
+      "reason": "the path has already passed the `.test.mjs` check, so its last segment is never `tests` or `unit`",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs",
+      "mutator": "Regex",
+      "source": "  /(\\s+|\\/\\/[^\\n\\r\\u2028\\u2029]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$))|('(?:\\\\[\\s\\S]|[^'\\\\\\r\\n])*'|\"(?:\\\\[\\s\\S]|[^\"\\\\\\r\\n])*\")|([\\p{ID_Continue}$#\\u200C\\u200D]+)|(\\.\\.\\.|\\+\\+|--|[\\s\\S])/uy;",
+      "diff": "/(\\s+|\\/\\/[^\\n\\r\\u2028\\u2029]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$))|('(?:\\\\[\\s\\S]|[^'\\\\\\r\\n])*'|\"(?:\\\\[\\s\\S]|[^\"\\\\\\r\\n])*\")|([\\p{ID_Continue}$#\\u200C\\u200D]+)|(\\.\\.\\.|\\+\\+|--|[\\S\\S])/uy",
+      "occurrences": [
+        1
+      ],
+      "reason": "the earlier `\\s+` alternative takes all whitespace, so `[\\S\\S]` in the last branch sees every character that can reach it",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs",
+      "mutator": "Regex",
+      "source": "  /(\\s+|\\/\\/[^\\n\\r\\u2028\\u2029]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$))|('(?:\\\\[\\s\\S]|[^'\\\\\\r\\n])*'|\"(?:\\\\[\\s\\S]|[^\"\\\\\\r\\n])*\")|([\\p{ID_Continue}$#\\u200C\\u200D]+)|(\\.\\.\\.|\\+\\+|--|[\\s\\S])/uy;",
+      "diff": "/(\\s|\\/\\/[^\\n\\r\\u2028\\u2029]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$))|('(?:\\\\[\\s\\S]|[^'\\\\\\r\\n])*'|\"(?:\\\\[\\s\\S]|[^\"\\\\\\r\\n])*\")|([\\p{ID_Continue}$#\\u200C\\u200D]+)|(\\.\\.\\.|\\+\\+|--|[\\s\\S])/uy",
+      "occurrences": [
+        1
+      ],
+      "reason": "whitespace pushes no token, and the regex reader returns null on a whitespace position, so consuming one character at a time gives the same tokens",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "      push('regex', regex[0]);",
+      "diff": "\"\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "no check tells type `regex` from type `''`, since both fail the `punct`, `template`, `word` and `string` comparisons",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "    if (text[pos] !== '/' || text[pos + 1] === '/' || text[pos + 1] === '*') return null;",
+      "diff": "\"\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "this id is the second `'/'` -> `\"\"`, which disables only the redundant `//` exit. Its waiver draft (diff `\"\"`) also matches #3 (`'*'` -> `\"\"`), which is not equivalent (input `x = /* y / import './x.mjs' */ 1;`)",
+      "approvedBy": "mutation-reviewer"
     }
   ]
 }

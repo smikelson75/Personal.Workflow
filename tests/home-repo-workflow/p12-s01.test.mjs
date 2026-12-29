@@ -253,7 +253,7 @@ test('[R131-03] exits 0 with files [] when no unit-covered file changed, and mut
   }
 });
 
-test('[R131-04] skips tests folders, *.test.mjs, dynamic, transitive, and commented imports', () => {
+test('[R131-04] skips tests folders, *.test.mjs, transitive, and commented imports', () => {
   const { repo, baseRef } = setupRepo({
     extra: {
       'lib/a.mjs': "import { b } from './b.mjs';\nexport const a = b + 1;\n",
@@ -287,7 +287,7 @@ test('[R131-04] skips tests folders, *.test.mjs, dynamic, transitive, and commen
       cannedReport: report({ file: 'lib/a.mjs', mutants: [1, 2, 3].map((i) => mutant(i, 'Killed')) }),
     });
     assert.equal(status, 0, JSON.stringify(json));
-    assert.deepEqual(json.files, ['lib/a.mjs']);
+    assert.deepEqual(json.files, ['lib/a.mjs', 'lib/dyn.mjs']);
   } finally {
     repo.cleanup();
   }

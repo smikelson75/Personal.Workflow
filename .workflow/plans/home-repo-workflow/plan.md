@@ -3,15 +3,15 @@
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
 - Next: done
-- Tests locked: `b87a2b3`
+- Tests locked: `66373b9`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `007c02b`
-- Reconciled: `dd9f7ae`
+- Reconciled: `523c65d6f2d693268df4f7acb77e6a75e035cab9`
 
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies, ADR 0001); the product is Workflow Core under `core/`, `language-addons/`, `README.md`, and small Node scripts.
 - harness: `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs"` - drives scripts through `core/tools/workflow-core/support/harness.mjs` (`tempRepo().run`) and reads files through its `read`/`lines`; runs
-- suite baseline: 3895 of 3895 pass on the seven-glob Gate suite (P21 Gate, 2026-12-28)
+- suite baseline: 4027 of 4027 pass on the seven-glob Gate suite (P22 Gate, 2026-12-29)
 - mutation: stryker-node-esm (node-esm)
 - `README.md` and `language-addons/README.md` are Tracked Docs of `home-repo-workflow` (refreshed before Branch Landing); no locked test of this plan reads their prose
 - in place: locked-tests guard `.github/hooks/scripts/guard-locked-tests.mjs` finds the repository from the edited file (on-disk spelling) and denies with top-level and `hookSpecificOutput` fields; registered for Copilot CLI (`.github/hooks/locked-tests.json`) and Claude Code (`.claude/settings.json`, command `node .github/hooks/scripts/guard-locked-tests.mjs`, no matcher); `README.md` copy steps install both and note the trusted-folder rule; live-probed in both Harnesses (copy layout); Update Script `scripts/update-home.mjs` (install map, `manifest.json` under `git rev-parse --git-path personal-workflow`, `.git/info/exclude` managed block, no network); Launch Script `home/launch.mjs` + `home/launch.cmd` (session plugin `workflow-stack` with add-on skills and the guard hook, passed via `--add-dir`/`--plugin-dir`); Home layout parity (P04): the Launch Script sets `WORKFLOW_HOME`; seven skills and `planner` carry a `Core paths:` line mapping `.github/...` to the Home install (ADR 0002); all seven agents (`coder`, `planner`, `repo-scout`, `test-author`, `test-reviewer`, `code-review`, and skill-review's `skill-reviewer`) list Copilot and Claude Code tool names and install to `.claude/agents/`; README copy block also fills `.claude\skills` and `.claude\agents` (Claude Code sees only `.claude/`); live-probed in Home layout: Claude Code dispatches `repo-scout` and `code-review` by name
@@ -52,6 +52,8 @@
 - P20 does setup and repair in one script, `lint-setup.mjs`. An answer of the Developer reaches it as an argument of a second run, so a run never waits for input and a stop never leaves a half-written setup.
 - P20 compares an existing `eslint.config.mjs` with the baseline as parsed programs, because Prettier keeps some line breaks of objects and so two texts that differ only in format can stay different after formatting.
 - The baseline text of R192 goes into `eslint-node-esm`'s `references/BASELINE.md` (P20), because its ignore list names `.github/skills/`, which `SKILL.md` may not.
+- P22 gives StrykerJS its suites through a configuration file that the gate script writes to `reports/mutation/`, because the TAP runner reads its test files only from the configuration and has no way to leave one out.
+- P22 lands before `workflow-core` P53, which writes the first locked unit suites. Until then only `tests/unit/` holds unit suites in this repository.
 
 ## Phases
 
@@ -78,3 +80,4 @@
 | P19 | The focused lint script checks, fixes, and formats `node-esm` files | completed | R192 (lint script, `exceptions`), R132 (lint and format settings files), R131 (`devDependencies`, launch line), Q-offline-lint | [phase-19](phase-19.md) |
 | P20 | `/eslint-node-esm` sets up and repairs a Project Repo | completed | R192 | [phase-20](phase-20.md) |
 | P21 | `Personal.Workflow` adopts `eslint-node-esm` | completed | R131 (`Lint Config`, root settings files, import rule) | [phase-21](phase-21.md) |
+| P22 | Locked unit suites count in the stryker-node-esm gate | completed | R131 (unit suite, import rule, left-out suite), R162 (`unitSuites`), R163 (check order), R166 (guardrail content) | [phase-22](phase-22.md) |

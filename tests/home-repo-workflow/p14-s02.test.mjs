@@ -233,7 +233,7 @@ test('[R162-02] unitSuites is the sorted direct importers of files on exit 0, 2,
     repo.write('src/a.mjs', SRC_V2);
     repo.write('src/b.mjs', SRC_V2);
     repo.commit('change a and b');
-    const expected = [A_SUITE, 'tests/unit/z.test.mjs'];
+    const expected = [A_SUITE, 'tests/unit/dyn.test.mjs', 'tests/unit/z.test.mjs'];
     const testFiles = suiteReport(A_SUITE, 'tests/unit/z.test.mjs', 'tests/unit/dyn.test.mjs');
 
     const ok = runGate(repo, { sinceRef: baseRef, cannedReport: report({ file: 'src/a.mjs', mutants: killed(3), testFiles }) });

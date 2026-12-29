@@ -1,0 +1,403 @@
+# P22 - Locked unit suites count in the stryker-node-esm gate
+
+- **Outcome:** the mutation gate of a `node-esm` Project Repo runs every unit suite against the mutants, locked ones included, so a mutant that a locked unit test kills is no survivor, and a suite that already fails is left out and does not stop the run.
+- **Covers:** R131 (unit suite, import rule, suites that run, left-out suite, `SKILL.md`), R162 (`unitSuites`), R163 (order of the checks), R166 (guardrail content)
+- **Invariants:**
+  - `A` = `language-addons/node-esm/stryker-node-esm`. No file under `A` imports a package, and no file under `A` imports a file outside `A` (R132, R130).
+  - The gate script reads no `Plan` and never edits `stryker.config.json`. It writes only under `reports/`.
+  - The gate script prints exactly one JSON line to standard output.
+  - Pure logic stands in `A/scripts/*-core.mjs` files with unit suites under `tests/unit/`. The other scripts hold file and process work and are covered by acceptance tests.
+- **Harness:**
+  - run: `node --test --test-reporter=tap`; select `--test-name-pattern="<regex of IDs>"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R131-20]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Planning sweeps:**
+  - Locked tests: none
+  - Sibling rules: not applicable - no Card adds or changes a rule about `git status --porcelain`, a clean tree, or a reverted Card
+  - Path case: S05
+- **Product Map:** none
+- **Old lint errors:** none
+- **Card Check:** 1 Cards checked (S05); 0 faults fixed (none); 0 unresolved
+- **Gate:**
+  - suite: `node --test --test-reporter=tap "core/tools/workflow-check/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" "tests/integration/*.test.mjs" "tests/cli/*.test.mjs"`
+  - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace home-repo-workflow P22` R131-20 R131-21 R131-22 R131-23 R162-07 R131-24 R131-25 R131-26 R131-27 R131-28 R131-29 R131-30 R131-31 R163-07 R131-32 R131-33 R131-34 R130-31 R131-35 R131-36 R131-37 R131-38
+  - lock: `git diff --exit-code <Tests locked> -- tests/home-repo-workflow`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - Repair fixtures for S05
+
+- **Kind:** test-fix
+- **Scope:** fixture
+- **Goal:** the unit suite in the fixture of `[R131-14]` passes when it runs alone, so that the left-out check of S05 keeps it; every expectation stays the same.
+- **Depends on:** none
+- **Tier:** junior - one fixture line, replacement pinned
+- **Restores:** R131-14. Its fixture suite imports the name `a`, which `lib/a.mjs` does not export, so the suite fails with no mutant active; serves S05
+- **Acceptance tests:** `tests/home-repo-workflow/p12-s10.test.mjs`
+- **Files:** edit `tests/home-repo-workflow/p12-s10.test.mjs`
+- **Patterns:** `tests/home-repo-workflow/p12-s10.test.mjs:57 - the array that holds the three imports without spaces`
+- **Decisions:**
+  - In that array, the text `import{a}from'../../lib/a.mjs';` becomes `import{total}from'../../lib/a.mjs';`. No other character of the file changes.
+- **Do not:** change any expectation, test title, or other line; edit any other file; run the mutation gate or any mutation tool; commit
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R131-14)\]" tests/home-repo-workflow/p12-s10.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Verdict:** approve
+- **Lint checked:** 1 files
+
+## S02 - Locked tests expect plain dynamic imports to count
+
+- **Kind:** test-fix
+- **Scope:** assertion
+- **Goal:** the two locked tests that assert the old import rule expect that a dynamic `import(...)` of one plain quoted string counts as a direct import.
+- **Depends on:** none
+- **Tier:** main - test-fix work is the diff approved at Phase Review
+- **Restores:** R131-04, R162-02
+- **Acceptance tests:** `tests/home-repo-workflow/p12-s01.test.mjs`, `tests/home-repo-workflow/p14-s02.test.mjs`
+- **Files:** none
+- **Decisions:**
+  - `p12-s01` `[R131-04]`: `files` is `["lib/a.mjs", "lib/dyn.mjs"]`. The title loses the word `dynamic` from the list of what is skipped.
+  - `p14-s02` `[R162-02]`: `unitSuites` is `["tests/unit/a.test.mjs", "tests/unit/dyn.test.mjs", "tests/unit/z.test.mjs"]` on exit 0, 2, and 1.
+  - Both tests fail until S03 is built.
+- **Do not:** change any other test, title, or assertion
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R131-04|R162-02)\]" tests/home-repo-workflow/p12-s01.test.mjs tests/home-repo-workflow/p14-s02.test.mjs` exits 0
+- **Stop and report if:** another locked test must change
+- **Lint checked:** 2 files
+
+## S03 - Unit suites in every tests/.../unit folder and plain dynamic imports set the scope
+
+- **Kind:** build
+- **Goal:** the gate script finds every unit suite of the repository and counts plain dynamic imports, so `files` and `unitSuites` follow R131's unit suite and import rules.
+- **Depends on:** S02
+- **Tier:** senior - an import scanner that must not read strings, comments, and templates as code
+- **Scenarios:**
+  - R131-20: Given changed `src/b.mjs`, named only by `await import('../../../src/b.mjs')` inside a case of `tests/calc/unit/b.test.mjs`, and changed `src/d.mjs`, named only by `import("../../../src/d.mjs")` there, when the gate script finishes, then it exits 0, `files` is `["src/b.mjs", "src/d.mjs"]`, and `unitSuites` is `["tests/calc/unit/b.test.mjs"]`.
+  - R131-21: Given a suite `tests/calc/unit/b.test.mjs` that imports changed `src/b.mjs` with a plain dynamic import, and names seven other changed files only by `load('../../../src/c1.mjs')`, by `import(base + 'c2.mjs')`, by `import('../../../src/' + 'c3.mjs')`, by a template literal, in a line comment, in a block comment, and as code inside a string, when the gate script finishes, then `files` is `["src/b.mjs"]`.
+  - R131-22: Given suites that each import changed `src/a.mjs` in `tests/unit/a.test.mjs`, `core/tools/x/tests/unit/deep/b.test.mjs`, `tests/calc/unit/c.test.mjs`, `tests/calc/d.test.mjs`, `unit/tests/e.test.mjs`, `src/unit/f.test.mjs`, `tests/unit.test.mjs`, and `tests/calc/unit/helper.mjs`, when the gate script finishes, then `unitSuites` is `["core/tools/x/tests/unit/deep/b.test.mjs", "tests/calc/unit/c.test.mjs", "tests/unit/a.test.mjs"]`.
+  - R131-23: Given suites that import changed `src/a.mjs` in `tests/unit/a.test.mjs`, in `.worktrees/fix/tests/unit/a.test.mjs`, and in `tests/unit/old/a.test.mjs`, where Git ignores `.worktrees/` and `tests/unit/old/`, when the gate script finishes, then `unitSuites` is `["tests/unit/a.test.mjs"]`.
+  - R131-24: Given changed `src/Calc.mjs`, imported as `../../src/calc.mjs` by `tests/unit/calc.test.mjs`, when the gate script finishes in a repository whose `core.ignorecase` is `true`, then `files` is `["src/Calc.mjs"]`.
+  - R162-07: Given changed `src/a.mjs`, imported by `tests/unit/z.test.mjs` and by `tests/calc/unit/a.test.mjs`, which fails with no mutant active, and no installed StrykerJS, when the gate script finishes, then it exits 1 with the install cause and `unitSuites` is `["tests/calc/unit/a.test.mjs", "tests/unit/z.test.mjs"]`. (failure)
+- **Acceptance tests:** `tests/home-repo-workflow/p22-s03.test.mjs`
+- **Files:** create `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs`; create `tests/unit/suite-imports-core.test.mjs`; edit `language-addons/node-esm/stryker-node-esm/scripts/mutation-gate.mjs`
+- **Old lint fixes:**
+  - language-addons/node-esm/stryker-node-esm/scripts/mutation-gate.mjs:277 no-shadow - 'ordinals' is already declared in the upper scope on line 192 column 7.
+  - language-addons/node-esm/stryker-node-esm/scripts/mutation-gate.mjs:299 sonarjs/no-nested-conditional - Extract this nested ternary operation into an independent statement.
+- **Patterns:** `core/skills/retire-product/scripts/suite-paths.mjs:33 - tokenize: strings, comments, templates with substitutions, and regex literals; copy the approach, never import the file`; `tests/unit/mutation-gate-core.test.mjs:1 - unit suite of an add-on's pure module`; `core/skills/pull-work/scripts/card-check.mjs:229 - how core.ignorecase is read`
+- **Decisions:**
+  - `suite-imports-core.mjs` is pure and exports two functions. `isUnitSuite(path)`: a repo-relative `/`-separated path that ends in `.test.mjs` and has a folder named exactly `unit` below a folder named exactly `tests`. The file name is no folder. `directImports(suite, source)`: the sorted, de-duplicated repo-relative paths that the suite's source names by R131's import rule.
+  - A static `import` (with or without names), an `export ... from`, and `import(` directly followed by one string in single or double quotes and then `)` or `,` count. A specifier counts only when it starts with `./` or `../` and holds no backslash. A call `x.import(...)` does not count.
+  - Text in comments, strings, template text, and regex literals is never read as code. Code inside a template substitution `${...}` is read as code.
+  - A specifier resolves as Node resolves it: a part from `?` or `#` on is dropped, and percent codes are decoded. A specifier that cannot be decoded, or that leaves the repository, is dropped.
+  - `mutation-gate.mjs` reads the files of the repository with one `git ls-files -z --cached --others --exclude-standard`, keeps the unit suites that exist on disk, and replaces `UNIT_DIR`, `unitSuiteFiles`, `stripComments`, and `STATIC_IMPORT` with the two new functions. The check for non-unit tests in the report uses `isUnitSuite` too.
+  - Paths that differ only in letter case are the same path when `git config --bool core.ignorecase` prints `true`; then both sides of the comparison of an import with a changed file are lower-cased. `files` and `unitSuites` keep the spelling of Git. A missing `core.ignorecase` counts as `false` and stops nothing.
+- **Do not:** edit `tests/home-repo-workflow/**`, `core/**`, or `SKILL.md`; import a file outside the add-on folder; add a dependency; change which suites StrykerJS runs
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R131-20|R131-21|R131-22|R131-23|R131-24|R162-07)\]" tests/home-repo-workflow/p22-s03.test.mjs` and `node --test --test-reporter=tap tests/unit/suite-imports-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S04 - StrykerJS runs every unit suite
+
+- **Kind:** build
+- **Goal:** StrykerJS runs every unit suite of the repository against the mutants, whatever `tap.testFiles` lists, so a mutant that only a locked unit test kills is no survivor.
+- **Depends on:** S03
+- **Tier:** senior - builds the StrykerJS configuration that S05 filters
+- **Scenarios:**
+  - R131-25: Given real StrykerJS, changed `src/a.mjs` holding `n > 10`, `tests/unit/a.test.mjs` that calls it with no assertion, and `tap.testFiles` `["tests/unit/**/*.test.mjs"]`, when the gate script finishes, then it exits 2 with `src/a.mjs` survivors; and with `tests/calc/unit/a.test.mjs` added, which asserts the results for 10 and 11, it exits 0 with no survivor, `unitSuites` is `["tests/calc/unit/a.test.mjs", "tests/unit/a.test.mjs"]`, and `stryker.config.json` and `git status --porcelain` are unchanged.
+  - R131-26: Given `tap.testFiles` `["tests/unit/**/*.test.mjs", "tests/calc/*.test.mjs"]`, an acceptance suite `tests/calc/p04-s02.test.mjs`, and a Git-ignored `tests/calc/gen.test.mjs`, when the gate script finishes, then it exits 1 with cause `non-unit tests ran against mutants: tests/calc/p04-s02.test.mjs`. (failure)
+  - R131-27: Given a `stryker.config.json` with no `tap.testFiles`, an acceptance suite `tests/calc/p04-s02.test.mjs`, and the unit suites `tests/unit/[id].test.mjs` and `tests/calc/unit/b.test.mjs`, when the gate script finishes, then it exits 0 and exactly the two unit suites ran against the mutants.
+- **Acceptance tests:** `tests/home-repo-workflow/p22-s04.test.mjs`
+- **Files:** edit `language-addons/node-esm/stryker-node-esm/scripts/mutation-gate.mjs`; edit `language-addons/node-esm/stryker-node-esm/scripts/mutation-gate-core.mjs`; edit `tests/unit/mutation-gate-core.test.mjs`
+- **Patterns:** `language-addons/node-esm/stryker-node-esm/scripts/mutation-gate.mjs:158 - mutateEntry, how glob characters in a path are made plain for StrykerJS`; `tests/unit/mutation-gate-core.test.mjs:13 - unit cases of the pure module`
+- **Decisions:**
+  - StrykerJS gets its configuration from `reports/mutation/stryker.config.json`, which the gate script writes on each run before StrykerJS starts, and which takes the place of the configuration path in the `run` arguments. `--config` still names the file that the script reads.
+  - `mutation-gate-core.mjs` gets three more pure exports. `globEntry(path)` is `mutateEntry`, moved with no change of its result. `listedTests(patterns, files)` returns the files that at least one pattern matches, with `posix.matchesGlob(file, posix.normalize(pattern))` of `node:path`; `patterns` that is no array counts as `[]`, and an entry that is no string is skipped. `strykerConfig(config, testFiles)` returns the configuration object for StrykerJS.
+  - `strykerConfig` keeps every key of `config`, sets `tap.testFiles` to `testFiles.map(globEntry)`, keeps the other `tap` keys, and leaves out the top-level key `testFiles`, because StrykerJS would limit the first run to it.
+  - The test files are the unit suites, and the listed files that are no unit suite, sorted and de-duplicated. `files` for `listedTests` are the files of the one `git ls-files` call that exist on disk, so a Git-ignored file never runs.
+- **Do not:** edit `tests/home-repo-workflow/**`, `core/**`, `stryker.config.json`, or `SKILL.md`; pass test files on the command line; add a dependency
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R131-25|R131-26|R131-27)\]" tests/home-repo-workflow/p22-s04.test.mjs` and `node --test --test-reporter=tap tests/unit/mutation-gate-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S05 - A unit suite that fails without a mutant is left out
+
+- **Kind:** build
+- **Goal:** the gate script runs each unit suite once with no mutant active, leaves out each one that fails or hangs, names it in the native log, and goes on with the others.
+- **Depends on:** S01, S04
+- **Tier:** senior - process handling with a time limit
+- **Scenarios:**
+  - R131-28: Given `tests/ledger/unit/p02-s03.test.mjs` that fails, and changed `src/a.mjs` that only the passing `tests/unit/a.test.mjs` imports, when the gate script finishes, then it exits 0, `files` is `["src/a.mjs"]`, `unitSuites` is `["tests/unit/a.test.mjs"]`, only that suite ran against the mutants, and the log's first line starts with `stryker-node-esm: concurrency ` and its second line is `stryker-node-esm: left out tests/ledger/unit/p02-s03.test.mjs - fails without a mutant`. (failure)
+  - R131-29: Given a 32-CPU host, `"concurrency": "50%"`, and changed `src/a.mjs`, imported only by `tests/unit/a.test.mjs`, which fails, when the gate script finishes, then it exits 0 with `files` `[]`, `unitSuites` `[]`, `cause` `null`, and `log` `reports/mutation/stryker.log`, StrykerJS does not start, and the log is exactly the three lines `stryker-node-esm: concurrency 8 (host 32, config 50%)`, `stryker-node-esm: left out tests/unit/a.test.mjs - fails without a mutant`, and `stryker-node-esm: not mutated src/a.mjs - only left-out suites import it`. (failure)
+  - R131-30: Given the failing suites `tests/unit/z.test.mjs` and `tests/calc/unit/b.test.mjs`, the passing suites `tests/unit/a.test.mjs` and `tests/unit/other.test.mjs`, changed `src/a.mjs` imported by all but `other`, and changed `src/z.mjs` and `src/m.mjs` imported only by `tests/unit/z.test.mjs`, when the gate script finishes, then `files` is `["src/a.mjs"]`, `unitSuites` is `["tests/unit/a.test.mjs"]`, lines 2 to 5 of the log name `tests/calc/unit/b.test.mjs` and `tests/unit/z.test.mjs` as left out and then `src/m.mjs` and `src/z.mjs` as not mutated, and before StrykerJS started each of the four suites ran exactly once. (failure)
+  - R131-31: Given `tests/unit/hang.test.mjs`, which never ends, and the passing `tests/unit/a.test.mjs`, which both import changed `src/a.mjs`, when 60 seconds pass, then the hanging process is stopped, the log holds `stryker-node-esm: left out tests/unit/hang.test.mjs - no result after 60 seconds`, `unitSuites` is `["tests/unit/a.test.mjs"]`, and the exit code is 0. (failure)
+  - R163-07: Given `"concurrency": "0%"` and changed `src/a.mjs`, imported only by a failing unit suite, when the gate script runs, then it exits 1 with cause `invalid concurrency in stryker.config.json: "0%"` and the suite did not run; and with `"concurrency": 2` it exits 0 with `files` `[]`. (failure)
+  - R131-32: Given a failing `tests/ledger/unit/x.test.mjs`, changed `src/a.mjs` imported by the passing `tests/unit/a.test.mjs`, and a StrykerJS that prints an `ERROR` line and writes no report, when the gate script finishes, then it exits 1 with a cause that starts with `stryker did not finish: `, the log holds the concurrency line, the left-out line, and then the output of StrykerJS, and `git status --porcelain` is unchanged. (failure)
+- **Acceptance tests:** `tests/home-repo-workflow/p22-s05.test.mjs`
+- **Files:** create `language-addons/node-esm/stryker-node-esm/scripts/suite-check.mjs`; edit `language-addons/node-esm/stryker-node-esm/scripts/mutation-gate.mjs`; edit `language-addons/node-esm/stryker-node-esm/scripts/mutation-gate-core.mjs`; edit `tests/unit/mutation-gate-core.test.mjs`
+- **Patterns:** `language-addons/node-esm/stryker-node-esm/scripts/mutation-gate-core.mjs:6 - importingSuites, which the split uses again`; `language-addons/node-esm/stryker-node-esm/scripts/mutation-gate.mjs:169 - how the log is written`
+- **Decisions:**
+  - Order of the script: scope, install check, `concurrency` check, left-out check, configuration for StrykerJS, StrykerJS. The old JSON report is deleted before the left-out check.
+  - `suite-check.mjs` exports `async leftOutSuites(suites, { cwd, nodeArgs, workers })`, which returns a `Map` from each left-out suite to its reason: `fails without a mutant` or `no result after 60 seconds`. At most `workers` suites run at the same time, with the worker count of R163. It writes nothing to standard output.
+  - Each suite runs with `spawn(process.execPath, suiteArgs(nodeArgs, <absolute path of the suite>))`, `cwd` the Project Repo root, `stdio: 'ignore'`, and the environment without `NODE_TEST_CONTEXT`. Exit code 0 is a pass. Any other end, a signal, or an `error` event is a failure.
+  - The time limit is one call of the global `setTimeout` with the delay `60000` per suite, cleared when the suite ends. When it fires, the process is killed with `SIGKILL`, and the script goes on after it has ended. The acceptance test replaces the global `setTimeout`, so do not import a timer from `node:timers` and do not use the `timeout` option of `spawn`.
+  - `mutation-gate-core.mjs` gets three more pure exports. `suiteArgs(nodeArgs, suitePath)`: `nodeArgs` is `tap.nodeArgs` of the configuration, and no array counts as `[]`; each entry that holds `{{hookFile}}` is dropped together with a `-r` or `--require` directly before it, `{{testFile}}` becomes the path, and without such an entry the path is added at the end. `splitLeftOut(files, importsBySuite, leftOut, fold)` returns `{ files, notMutated }`, where a file stays when at least one importing suite is not in `leftOut`. `leftOutLines(leftOut, notMutated)` returns the log lines of R131, each group in ascending path order.
+  - Paths that differ only in letter case are the same path when Git's `core.ignorecase` is `true`. The paths in `importsBySuite` are already folded by `scope()` of `mutation-gate.mjs`. `splitLeftOut` looks up `fold(file)` in them, where `fold` is the same function that `scope()` uses, and returns each file in the spelling of Git. `tests/unit/mutation-gate-core.test.mjs` has a case where `src/Calc.mjs` stays because a kept suite imports `src/calc.mjs`.
+  - The left-out suites are taken out of the test files for StrykerJS and out of `unitSuites`. This holds also when `tap.testFiles` lists them.
+  - The first line of the log is always the concurrency line, with its text unchanged, and the lines of `leftOutLines` come directly after it. When no file stays, the log ends there, and the script ends with exit 0, `files: []`, `unitSuites: []`, and `log` set. Otherwise the output of StrykerJS follows.
+- **Do not:** edit `tests/home-repo-workflow/**`, `core/**`, or `SKILL.md`; run a suite a second time; write a file outside `reports/`; add a dependency
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R131-28|R131-29|R131-30|R131-31|R163-07|R131-32)\]" tests/home-repo-workflow/p22-s05.test.mjs` and `node --test --test-reporter=tap tests/unit/mutation-gate-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 4 files
+
+## S06 - SKILL.md states the new rules
+
+- **Kind:** build
+- **Goal:** `stryker-node-esm`'s `SKILL.md` states the unit suite rule, the import rule, and the left-out check, and sends nobody to a locked unit test.
+- **Depends on:** none
+- **Tier:** junior - text of one file, every rule pinned
+- **Scenarios:**
+  - R131-33: Given the source, when `stryker-node-esm`'s `SKILL.md` is read, then it has exactly one line that starts with `- **Unit suite:**`, one that starts with `- **Import rule:**`, one that starts with `- **Left-out suite:**`, and one that starts with `- **Kill a survivor:**`; the last one names `Oracle` and `tests/unit/`; the file holds the three log texts `stryker-node-esm: left out <suite path> - fails without a mutant`, `no result after 60 seconds`, and `stryker-node-esm: not mutated <file path> - only left-out suites import it`; and the row of the repair table that starts with ``| Exit `2` `` names `Kill a survivor`.
+- **Acceptance tests:** `tests/home-repo-workflow/p22-s06.test.mjs`
+- **Files:** edit `language-addons/node-esm/stryker-node-esm/SKILL.md`
+- **Patterns:** `language-addons/node-esm/stryker-node-esm/SKILL.md:75 - section 2, What Gets Mutated`; `language-addons/node-esm/stryker-node-esm/SKILL.md:130 - the first guardrail bullet`
+- **Decisions:**
+  - Section 2: the third scope condition says that at least one unit suite that is not left out imports the file directly. The paragraph about dynamic and transitive imports is replaced by three bullets. `- **Unit suite:**`: a `*.test.mjs` file with a folder named `unit` somewhere below a folder named `tests`, locked or not; a file that Git ignores is none. `- **Import rule:**`: a relative specifier in a static `import`, in `export ... from`, or in a dynamic `import(...)` of one plain quoted string; an import in a comment, a transitive import, a computed specifier, and a specifier given to a helper function do not count. `- **Left-out suite:**`: each unit suite runs once with no mutant active; one that fails or does not end within 60 seconds runs against no mutant and is not in `unitSuites`; a file that only left-out suites import is not mutated; with the three log texts.
+  - Section 3: every unit suite that is not left out runs against the mutants, whatever `tap.testFiles` lists. The script writes its own StrykerJS configuration to `reports/mutation/stryker.config.json` and never edits `stryker.config.json`. With only left-out importers the script exits 0 with `"files": []` and names the log. Blocking signal 4 names a test file that is no unit suite and that `tap.testFiles` lists.
+  - Section 4: a line `- **Kill a survivor:**` says to add or strengthen cases in a unit suite outside every `Oracle`, or in a new one under `tests/unit/`, and never to edit a locked unit test. The row ``Exit `2` `` points to it. Repair edits no unit suite, no production code, and no `Oracle` path: the row for `There were failed tests in the initial test run` says that a suite passed alone and fails inside StrykerJS, and that repair stops and names the suite for the Developer; the row for timeouts lowers `concurrency`, or stops and names the slow suite.
+  - Section 1: the bullet ``- Unit suites live under `tests/unit/`, are named `*.test.mjs`, and `node --test "tests/unit/**/*.test.mjs"` passes. If there are no unit tests, stop and add unit tests first.`` is replaced by ``- At least one unit suite (section 2) exists and passes. A new one goes under `tests/unit/` and is named `*.test.mjs`. If there is no unit suite in any folder, stop and add unit tests first.``
+  - Section 1 keeps the `stryker.config.json` block as it is, and says after it that unit suites in other `unit` folders need no entry in `tap.testFiles`, because the gate script runs them too.
+  - First guardrail bullet: `the module's existing unit test file` becomes `the module's existing unlocked unit test file`. The section keeps its form: single-line `- ` bullets only.
+- **Do not:** edit `tests/home-repo-workflow/**` or any other file; name `.github/skills/`; change the `- **Mutation stack:** node-esm` line, the JSON blocks, or the numbers of the blocking signals
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R131-33)\]" tests/home-repo-workflow/p22-s06.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S07 - Regression cases for S09
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R131-34, R130-31
+- **Restores:** R131-34, R130-31
+- **Verdict:** approve
+- **Acceptance tests:** `tests/home-repo-workflow/p22-s07.test.mjs`
+- **Goal:** each StrykerJS add-on states the Node.js versions that its gate script needs, which are the prerequisite of the spec (`22.12+` or `24`). The finding: `SKILL.md` admits "Node.js 22 or later", but the gate script needs `path.matchesGlob`, which Node.js 22.4.1 does not have, so the gate crashes with a `TypeError` and prints no JSON line. The cases read each `SKILL.md` as `p22-s06.test.mjs` does, with `lines` of the shared harness. In each file, exactly one line starts with `- Node.js `, and that line holds both `22.12+` and `24` and does not hold `22 or later`. Failing inputs:
+  - R131-34: `language-addons/node-esm/stryker-node-esm/SKILL.md`. Today its line is `- Node.js 22 or later (StrykerJS engines).`.
+  - R130-31: `language-addons/node-javascript/stryker-javascript/SKILL.md` and `language-addons/node-typescript/stryker-typescript/SKILL.md`. Today each has the same line.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R131-34|R130-31)\]" tests/home-repo-workflow/p22-s07.test.mjs` exit 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S08 - Regression cases for S10
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R131-35, R131-36, R131-37, R131-38
+- **Restores:** R131-35, R131-36, R131-37, R131-38
+- **Verdict:** approve
+- **Acceptance tests:** `tests/home-repo-workflow/p22-s08.test.mjs`
+- **Goal:** a left-out suite and a Git-ignored file run against no mutant also when a kept suite has a comma in its path (R131). The finding: `strykerConfig` turns `,` in a test file path into `?`, so the `tap.testFiles` entry also matches other files. The Project Repo, the stand-in StrykerJS, the run recorder, and the replaced global `setTimeout` are built as in `p22-s05.test.mjs`. In each case `src/a.mjs` changes after the base commit, a passing suite with a comma in its name imports it, the gate script exits `0`, `unitSuites` is exactly the passing suite, and the test files that ran against the mutants are exactly the passing suite. Failing inputs:
+  - R131-35: the passing `tests/unit/a,b.test.mjs` and a failing `tests/unit/a-b.test.mjs`. Today `tests/unit/a-b.test.mjs` runs against the mutants too.
+  - R131-36: the passing `tests/unit/a,b.test.mjs` and a passing `tests/unit/a-b.test.mjs` that `.gitignore` names. Today the ignored file runs against the mutants too.
+  - R131-37: the passing `tests/unit/a,b.test.mjs` and a `tests/unit/a-b.test.mjs` that never ends and is left out after 60 seconds, with the global `setTimeout` replaced as `[R131-31]` does. Today the hanging suite runs against the mutants too.
+  - R131-38: the passing `tests/unit/{a,b}.test.mjs` and a failing `tests/unit/{a-b}.test.mjs`. Today the failing suite runs against the mutants too.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R131-35|R131-36|R131-37|R131-38)\]" tests/home-repo-workflow/p22-s08.test.mjs` exit 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S09 - Review round 1 fix: stated Node.js floor is below what the gate script needs
+
+- **Kind:** fix
+- **Goal:** the `SKILL.md` of each StrykerJS add-on states Node.js `22.12+` or `24`; reaches `stryker-node-esm`, whose gate crashes on Node.js 22.0 to 22.4 with at least one string in `tap.testFiles`, in both run modes (`--since` and baseline) and also with nothing in scope, and `stryker-javascript` and `stryker-typescript`, which state the same floor and import `matchesGlob` by name
+- **Depends on:** S07
+- **Tier:** junior - one pinned line in each of three files
+- **Restores:** review - `SKILL.md` admits "Node.js 22 or later", but the gate needs `path.matchesGlob`, which Node.js 22.4.1 does not have, so the gate crashes with a `TypeError` and prints no JSON line; reaches `stryker-node-esm`, whose gate crashes on Node.js 22.0 to 22.4 with at least one string in `tap.testFiles`, in both run modes (`--since` and baseline) and also with nothing in scope, and `stryker-javascript` and `stryker-typescript`, which state the same floor and import `matchesGlob` by name
+- **Pre-fix:** 29eb67dfc88fc9109f0c61e32f24df4b9e837823
+- **Files:** edit `language-addons/node-esm/stryker-node-esm/SKILL.md`; edit `language-addons/node-javascript/stryker-javascript/SKILL.md`; edit `language-addons/node-typescript/stryker-typescript/SKILL.md`
+- **Patterns:** `language-addons/node-esm/stryker-node-esm/SKILL.md:25 - the line to replace`; `language-addons/node-javascript/stryker-javascript/SKILL.md:25 - the line to replace`; `language-addons/node-typescript/stryker-typescript/SKILL.md:27 - the line to replace`
+- **Decisions:**
+  - In each of the three files, the line `- Node.js 22 or later (StrykerJS engines).` becomes ``- Node.js LTS (`22.12+` or `24`). The gate script needs `path.matchesGlob`, which early 22 releases do not have.`` No other line changes.
+- **Do not:** edit `tests/home-repo-workflow/**`, `core/**`, or a script of an add-on; replace `matchesGlob`; run the mutation gate; commit
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R131-34|R130-31)\]" tests/home-repo-workflow/p22-s07.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S10 - Review round 1 fix: `tap.testFiles` entry matches more than its own file
+
+- **Kind:** fix
+- **Goal:** each `tap.testFiles` entry that the gate script gives StrykerJS matches only its own file; reaches both run modes, for a comma in the file name or in a folder name of a kept test file, plus a file that differs only at that character and is (a) left out because it fails, (b) left out because it hangs, or (c) ignored by Git
+- **Depends on:** S08
+- **Tier:** junior - Decisions pin the replacement text
+- **Restores:** review - `strykerConfig` turns `,` in a test file path into `?`, so the `tap.testFiles` entry also matches other files, and a left-out or Git-ignored suite runs against the mutants; reaches both run modes, for a comma in the file name or in a folder name of a kept test file, plus a file that differs only at that character and is (a) left out because it fails, (b) left out because it hangs, or (c) ignored by Git
+- **Pre-fix:** 29eb67dfc88fc9109f0c61e32f24df4b9e837823
+- **Files:** edit `language-addons/node-esm/stryker-node-esm/scripts/mutation-gate-core.mjs`; edit `tests/unit/mutation-gate-core.test.mjs`
+- **Patterns:** `language-addons/node-esm/stryker-node-esm/scripts/mutation-gate-core.mjs:69 - globEntry, how the other glob characters are wrapped`; `tests/unit/mutation-gate-core.test.mjs:139 - the unit case of strykerConfig`
+- **Decisions:**
+  - `strykerConfig` no longer maps the test files through `globEntry`. This replaces the S04 Decision `testFiles.map(globEntry)`. It maps them through a second function of the same module, which is not exported. That function wraps each of `[ ] * ? { } ( )` in a class, as `globEntry` does, and writes each `,` as the class `[^ -+--\uffff]`, where `\uffff` is the character U+FFFF itself, written in the source as the escape `'\uffff'`. The class leaves out every character from the space on except the comma.
+  - The result of `globEntry` does not change, because `--mutate` uses it and the locked `[R130-27]` pins `lib/a?b.mjs`. Code that both functions share may move to a helper that is not exported.
+  - A plain `,` is no solution: `[{]a,b[}]` is still expanded as braces. `\,` is no solution: `globSync` of Node.js on Windows does not read it.
+  - A comment above the new function states why a comma is written as a class there and as `?` in `globEntry`.
+  - Unit cases for `strykerConfig` cover `tests/unit/a,b.test.mjs` and `tests/unit/{a,b}.test.mjs`. Each one asserts with `posix.matchesGlob` that the entry matches its own file and not the file with `-` in place of the comma. For `{a,b}` it also does not match `tests/unit/a.test.mjs`.
+- **Do not:** edit `tests/home-repo-workflow/**`, `core/**`, or another script of an add-on; change the result of `globEntry`; add a dependency; run the mutation gate; commit
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R131-35|R131-36|R131-37|R131-38)\]" tests/home-repo-workflow/p22-s08.test.mjs` and `node --test --test-reporter=tap tests/unit/mutation-gate-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 2 files
+- **Old lint errors left:** 0
+
+## S11 - Kill P22 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 1
+- **Round base:** `fc93cb9714d4726ea92a44b68394790793571910`
+- **Targets:**
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:8:MethodExpression` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:8` MethodExpression -> `path.split('/')`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15:Regex#25` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15` Regex -> `/(\s|\/\/[^\n\r\u2028\u2029]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:\\[\s\S]|[^'\\\r\n])*'|"(?:\\[\s\S]|[^"\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\s\S])/uy`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15:Regex#5` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15` Regex -> `/(\s+|\/\/[^\n\r\u2028\u2029]*|\/\*[\s\S]*?(?:\*\/))|('(?:\\[\s\S]|[^'\\\r\n])*'|"(?:\\[\s\S]|[^"\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\s\S])/uy`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15:Regex#6` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15` Regex -> `/(\s+|\/\/[^\n\r\u2028\u2029]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:\\[\S\S]|[^'\\\r\n])*'|"(?:\\[\s\S]|[^"\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\s\S])/uy`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15:Regex#19` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15` Regex -> `/(\s+|\/\/[^\n\r\u2028\u2029]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:\\[\s\S]|[^'\\\r\n])*'|"(?:\\[^\s\S]|[^"\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\s\S])/uy`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15:Regex#9` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15` Regex -> `/(\s+|\/\/[^\n\r\u2028\u2029]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:\\[\s\S]|[^'\\\r\n])*'|"(?:\\[\S\S]|[^"\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\s\S])/uy`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15:Regex#20` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15` Regex -> `/(\s+|\/\/[^\n\r\u2028\u2029]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:\\[\s\s]|[^'\\\r\n])*'|"(?:\\[\s\S]|[^"\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\s\S])/uy`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15:Regex#21` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15` Regex -> `/(\s+|\/\/[^\n\r\u2028\u2029]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:\\[^\s\S]|[^'\\\r\n])*'|"(?:\\[\s\S]|[^"\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\s\S])/uy`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15:Regex#18` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15` Regex -> `/(\s+|\/\/[^\n\r\u2028\u2029]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:\\[\s\S]|[^'\\\r\n])*'|"(?:\\[\s\s]|[^"\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\s\S])/uy`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15:Regex#14` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15` Regex -> `/(\s+|\/\/[^\n\r\u2028\u2029]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:\\[\s\S]|[^'\\\r\n])*'|"(?:\\[\s\S]|[^"\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\S\S])/uy`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:16:Regex#5` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:16` Regex -> `/\/(?:\\.|\[(?:\\.|[^\]\\\r\n])*\]|[^/\\[\r\n])\/[a-z]*/y`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:16:Regex` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:16` Regex -> `/\/(?:\\.|\[(?:\\.|[\]\\\r\n])*\]|[^/\\[\r\n])+\/[a-z]*/y`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:16:Regex#6` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:16` Regex -> `/\/(?:\\.|\[(?:\\.|[^\]\\\r\n])\]|[^/\\[\r\n])+\/[a-z]*/y`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:17:Regex#7` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:17` Regex -> `` /(?:\\[^\s\S]|\$(?!\{)|[^`\\$])*(`|\$\{)?/y ``
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:16:Regex#4` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:16` Regex -> `/\/(?:\\.|\[(?:\\.|[^\]\\\r\n])*\]|[^/\\[\r\n])+\/[a-z]/y`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:16:Regex#3` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:16` Regex -> `/\/(?:\\.|\[(?:\\.|[^\]\\\r\n])*\]|[^/\\[\r\n])+\/[^a-z]*/y`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:16:Regex#2` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:16` Regex -> `/\/(?:\\.|\[(?:\\.|[^\]\\\r\n])*\]|[/\\[\r\n])+\/[a-z]*/y`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:17:Regex` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:17` Regex -> `` /(?:\\[\S\S]|\$(?!\{)|[^`\\$])*(`|\$\{)?/y ``
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:17:Regex#6` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:17` Regex -> `` /(?:\\[\s\s]|\$(?!\{)|[^`\\$])*(`|\$\{)?/y ``
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:19:StringLiteral#2` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:19` StringLiteral -> `""`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:17:Regex#3` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:17` Regex -> `` /(?:\\[\s\S]|\$(?!\{)|[^`\\$])*(`|\$\{)/y ``
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:19:StringLiteral` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:19` StringLiteral -> `""`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:21:StringLiteral` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:21` StringLiteral -> `""`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:21:StringLiteral#2` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:21` StringLiteral -> `""`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:21:StringLiteral#4` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:21` StringLiteral -> `""`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:21:StringLiteral#5` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:21` StringLiteral -> `""`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:23:BlockStatement` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:23` BlockStatement -> `{}`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:24:ConditionalExpression` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:24` ConditionalExpression -> `false`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:26:ConditionalExpression#2` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:26` ConditionalExpression -> `true`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:27:ConditionalExpression#2` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:27` ConditionalExpression -> `true`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:27:ConditionalExpression` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:27` ConditionalExpression -> `false`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:27:StringLiteral` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:27` StringLiteral -> `""`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:27:ArrayDeclaration` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:27` ArrayDeclaration -> `[]`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:28:ConditionalExpression#2` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:28` ConditionalExpression -> `true`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:27:EqualityOperator` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:27` EqualityOperator -> `prev.type !== 'punct'`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:27:StringLiteral#3` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:27` StringLiteral -> `""`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:27:BooleanLiteral` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:27` BooleanLiteral -> `[']', '++', '--'].includes(prev.value)`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:27:StringLiteral#4` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:27` StringLiteral -> `""`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:27:StringLiteral#2` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:27` StringLiteral -> `""`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:28:StringLiteral` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:28` StringLiteral -> `""`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:28:EqualityOperator` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:28` EqualityOperator -> `prev.type !== 'template'`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:28:MethodExpression` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:28` MethodExpression -> `prev.value.startsWith('${')`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:28:ConditionalExpression` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:28` ConditionalExpression -> `false`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:28:StringLiteral#2` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:28` StringLiteral -> `""`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:29:ConditionalExpression#4` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:29` ConditionalExpression -> `true`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:29:LogicalOperator#2` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:29` LogicalOperator -> `prev.type === 'word' && KEYWORDS_BEFORE_REGEX.has(prev.value) || beforePrev?.value !== '.'`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:29:ConditionalExpression#3` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:29` ConditionalExpression -> `false`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:29:LogicalOperator` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:29` LogicalOperator -> `prev.type === 'word' || KEYWORDS_BEFORE_REGEX.has(prev.value)`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:29:ConditionalExpression#2` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:29` ConditionalExpression -> `true`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:29:ConditionalExpression` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:29` ConditionalExpression -> `true`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:29:EqualityOperator` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:29` EqualityOperator -> `prev.type !== 'word'`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:34:ArrayDeclaration` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:34` ArrayDeclaration -> `["Stryker was here"]`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:33:ArrayDeclaration` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:33` ArrayDeclaration -> `["Stryker was here"]`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:29:StringLiteral` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:29` StringLiteral -> `""`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:35:ArrayDeclaration` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:35` ArrayDeclaration -> `["Stryker was here"]`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:36:MethodExpression` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:36` MethodExpression -> `text.endsWith('#!')`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:36:StringLiteral#2` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:36` StringLiteral -> `""`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:48:ConditionalExpression#2` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:48` ConditionalExpression -> `true`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:49:StringLiteral` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:49` StringLiteral -> `""`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:51:BlockStatement` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:51` BlockStatement -> `{}`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:ConditionalExpression#3` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52` ConditionalExpression -> `false`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:ConditionalExpression#4` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52` ConditionalExpression -> `true`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:LogicalOperator#2` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52` LogicalOperator -> `(text[pos] !== '/' || text[pos + 1] === '/') && text[pos + 1] === '*'`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:EqualityOperator` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52` EqualityOperator -> `text[pos] === '/'`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:ConditionalExpression#2` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52` ConditionalExpression -> `false`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:ConditionalExpression` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52` ConditionalExpression -> `false`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:LogicalOperator` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52` LogicalOperator -> `text[pos] !== '/' && text[pos + 1] === '/'`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:StringLiteral` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52` StringLiteral -> `""`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:EqualityOperator#2` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52` EqualityOperator -> `text[pos + 1] !== '/'`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:ConditionalExpression#5` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52` ConditionalExpression -> `false`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:ConditionalExpression#6` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52` ConditionalExpression -> `false`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:EqualityOperator#3` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52` EqualityOperator -> `text[pos + 1] !== '*'`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:ArithmeticOperator` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52` ArithmeticOperator -> `pos - 1`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:StringLiteral#3` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52` StringLiteral -> `""`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:ArithmeticOperator#2` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52` ArithmeticOperator -> `pos - 1`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:StringLiteral#2` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52` StringLiteral -> `""`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:53:UnaryOperator` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:53` UnaryOperator -> `+1`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:53:UnaryOperator#2` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:53` UnaryOperator -> `+2`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:56:OptionalChaining` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:56` OptionalChaining -> `tokens.at(-1).value`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:58:ConditionalExpression` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:58` ConditionalExpression -> `true`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:59:StringLiteral` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:59` StringLiteral -> `""`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:59:ConditionalExpression` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:59` ConditionalExpression -> `false`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:60:StringLiteral` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:60` StringLiteral -> `""`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:66:ConditionalExpression` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:66` ConditionalExpression -> `false`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:66:BlockStatement` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:66` BlockStatement -> `{}`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:67:StringLiteral` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:67` StringLiteral -> `""`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:73:StringLiteral` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:73` StringLiteral -> `""`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:73:ConditionalExpression` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:73` ConditionalExpression -> `false`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:84:OptionalChaining` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:84` OptionalChaining -> `next.type`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:86:ConditionalExpression#2` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:86` ConditionalExpression -> `true`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:86:ConditionalExpression` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:86` ConditionalExpression -> `true`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:86:ConditionalExpression#4` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:86` ConditionalExpression -> `true`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:86:LogicalOperator` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:86` LogicalOperator -> `value === 'import' || next?.value === '('`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:86:LogicalOperator#2` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:86` LogicalOperator -> `value === 'import' && next?.value === '(' || argument?.type === 'string'`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:86:OptionalChaining#2` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:86` OptionalChaining -> `argument.type`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:86:ConditionalExpression#5` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:86` ConditionalExpression -> `true`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:86:OptionalChaining` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:86` OptionalChaining -> `next.value`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:86:ConditionalExpression#6` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:86` ConditionalExpression -> `true`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:87:OptionalChaining` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:87` OptionalChaining -> `tokens[i + 3].value`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:92:Regex` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:92` Regex -> `/\.\.?\//`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:103:ConditionalExpression` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:103` ConditionalExpression -> `false`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:103:StringLiteral` - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:103` StringLiteral -> `""`
+  - `language-addons/node-esm/stryker-node-esm/scripts/mutation-gate-core.mjs:85:ArrayDeclaration` - `language-addons/node-esm/stryker-node-esm/scripts/mutation-gate-core.mjs:85` ArrayDeclaration -> `["Stryker was here"]`
+- **No coverage:**
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs` - 5 no-coverage mutants on lines 24, 29
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:8:MethodExpression` - the path has already passed the `.test.mjs` check, so its last segment is never `tests` or `unit`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15:Regex#25` - whitespace pushes no token, and the regex reader returns null on a whitespace position, so consuming one character at a time gives the same tokens
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15:Regex#14` - the earlier `\s+` alternative takes all whitespace, so `[\S\S]` in the last branch sees every character that can reach it
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:29:ConditionalExpression` - this id is `prev.type === 'word'` -> `true`, and only word values can be in the keyword set at that point. Its waiver draft (diff `true` on that line) also matches #2 and #4, which are not equivalent (input `x = a / 2; import './k.mjs';`), so it covers more than this claim
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:ConditionalExpression#2` - it drops the non-`/` and `//` exits, and `REGEX_RE` matches neither case
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:ConditionalExpression#5` - `REGEX_RE` cannot match `//`, because no first body atom starts with `/`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:ConditionalExpression` - this id is `text[pos] !== '/'` -> `false`, and the sticky `REGEX_RE` cannot match at a non-`/` position. Its waiver draft (diff `false`) also matches #3 and #6, which drop the `/*` exit and are not equivalent (input `x = /* y / import './x.mjs' */ 1;`), so it covers more than the claims
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:LogicalOperator` - `(a && b) || c` changes only the two redundant early exits, and `REGEX_RE` returns null for both
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:StringLiteral#2` - this id is the second `'/'` -> `""`, which disables only the redundant `//` exit. Its waiver draft (diff `""`) also matches #3 (`'*'` -> `""`), which is not equivalent (input `x = /* y / import './x.mjs' */ 1;`)
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:34:ArrayDeclaration` - the seeded string is read only by `braces.pop() === true`, which is false for it just as for `undefined`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:35:ArrayDeclaration` - the seeded string is read only by `parens.pop() === true`, which is false for it just as for `undefined`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:67:StringLiteral` - no check tells type `regex` from type `''`, since both fail the `punct`, `template`, `word` and `string` comparisons
+- **Claims:**
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:8:MethodExpression` - the last segment ends in `.test.mjs`, so it can never be `tests` or `unit`, and keeping it changes nothing.
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15:Regex#25` - `\s` in place of `\s+` only skips whitespace one character at a time.
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15:Regex#14` - the trivia branch takes all whitespace first, so `[\S\S]` in the last branch sees the same characters as `[\s\S]`.
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:29:ConditionalExpression` - only word tokens can be in the keyword set here (strings keep their quotes, regexes their slashes), so `prev.type === 'word'` can be `true`.
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:ConditionalExpression` - `REGEX_RE` is sticky and starts with `\/`, so it cannot match where `text[pos]` is not `/`.
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:ConditionalExpression#2` - both dropped early exits are redundant, because `REGEX_RE` matches neither a non-`/` start nor `//`.
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:ConditionalExpression#5` - `REGEX_RE` cannot match `//`, since its first body atom excludes `/`.
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:LogicalOperator` - turning the first `||` into `&&` only removes the two redundant early exits.
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:StringLiteral#2` - it disables only the redundant `//` exit.
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:34:ArrayDeclaration` - a seeded string popped from `braces` is not `=== true`, the same as `undefined`.
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:35:ArrayDeclaration` - a seeded string popped from `parens` is not `=== true`, the same as `undefined`.
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:67:StringLiteral` - a token of type `regex` and one of type `''` take the same path through every check.
+- **Waiver drafts:**
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:8:MethodExpression` - `{"file":"language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs","mutator":"MethodExpression","source":"  const folders = path.split('/').slice(0, -1);","diff":"path.split('/')","occurrences":[1]}` - 1 survivors: `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:8:MethodExpression`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15:Regex#25` - `{"file":"language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs","mutator":"Regex","source":"  /(\\s+|\\/\\/[^\\n\\r\\u2028\\u2029]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$))|('(?:\\\\[\\s\\S]|[^'\\\\\\r\\n])*'|\"(?:\\\\[\\s\\S]|[^\"\\\\\\r\\n])*\")|([\\p{ID_Continue}$#\\u200C\\u200D]+)|(\\.\\.\\.|\\+\\+|--|[\\s\\S])/uy;","diff":"/(\\s|\\/\\/[^\\n\\r\\u2028\\u2029]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$))|('(?:\\\\[\\s\\S]|[^'\\\\\\r\\n])*'|\"(?:\\\\[\\s\\S]|[^\"\\\\\\r\\n])*\")|([\\p{ID_Continue}$#\\u200C\\u200D]+)|(\\.\\.\\.|\\+\\+|--|[\\s\\S])/uy","occurrences":[1]}` - 1 survivors: `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15:Regex#25`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15:Regex#14` - `{"file":"language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs","mutator":"Regex","source":"  /(\\s+|\\/\\/[^\\n\\r\\u2028\\u2029]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$))|('(?:\\\\[\\s\\S]|[^'\\\\\\r\\n])*'|\"(?:\\\\[\\s\\S]|[^\"\\\\\\r\\n])*\")|([\\p{ID_Continue}$#\\u200C\\u200D]+)|(\\.\\.\\.|\\+\\+|--|[\\s\\S])/uy;","diff":"/(\\s+|\\/\\/[^\\n\\r\\u2028\\u2029]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$))|('(?:\\\\[\\s\\S]|[^'\\\\\\r\\n])*'|\"(?:\\\\[\\s\\S]|[^\"\\\\\\r\\n])*\")|([\\p{ID_Continue}$#\\u200C\\u200D]+)|(\\.\\.\\.|\\+\\+|--|[\\S\\S])/uy","occurrences":[1]}` - 1 survivors: `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:15:Regex#14`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:29:ConditionalExpression` - `{"file":"language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs","mutator":"ConditionalExpression","source":"  return prev.type === 'word' && KEYWORDS_BEFORE_REGEX.has(prev.value) && beforePrev?.value !== '.';","diff":"true","occurrences":[1]}` - 4 survivors: `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:29:ConditionalExpression#4`, `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:29:ConditionalExpression#2`, `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:29:ConditionalExpression`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:ConditionalExpression` - `{"file":"language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs","mutator":"ConditionalExpression","source":"    if (text[pos] !== '/' || text[pos + 1] === '/' || text[pos + 1] === '*') return null;","diff":"false","occurrences":[1]}` - 5 survivors: `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:ConditionalExpression#3`, `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:ConditionalExpression#2`, `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:ConditionalExpression`, `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:ConditionalExpression#5`, `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:ConditionalExpression#6`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:LogicalOperator` - `{"file":"language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs","mutator":"LogicalOperator","source":"    if (text[pos] !== '/' || text[pos + 1] === '/' || text[pos + 1] === '*') return null;","diff":"text[pos] !== '/' && text[pos + 1] === '/'","occurrences":[1]}` - 1 survivors: `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:LogicalOperator`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:StringLiteral#2` - `{"file":"language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs","mutator":"StringLiteral","source":"    if (text[pos] !== '/' || text[pos + 1] === '/' || text[pos + 1] === '*') return null;","diff":"\"\"","occurrences":[1]}` - 3 survivors: `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:StringLiteral`, `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:StringLiteral#3`, `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:52:StringLiteral#2`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:34:ArrayDeclaration` - `{"file":"language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs","mutator":"ArrayDeclaration","source":"  const braces = []; // one entry per open brace; true when it opened a template substitution","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:34:ArrayDeclaration`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:35:ArrayDeclaration` - `{"file":"language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs","mutator":"ArrayDeclaration","source":"  const parens = []; // one entry per open parenthesis; true when it opened a statement head","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:35:ArrayDeclaration`
+  - `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:67:StringLiteral` - `{"file":"language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs","mutator":"StringLiteral","source":"      push('regex', regex[0]);","diff":"\"\"","occurrences":[1]}` - 1 survivors: `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:67:StringLiteral`
+- **Files:** edit `tests/unit/mutation-gate-core.test.mjs`; edit `tests/unit/suite-imports-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `tests/home-repo-workflow`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/mutation-gate-core.test.mjs tests/unit/suite-imports-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Lint checked:** 2 files
