@@ -8,6 +8,28 @@
         "skill-review"
       ],
       "source": ".workflow/incubations/lean-verification-and-module-cards.md"
+    },
+    {
+      "name": "git-backed-archival-and-retrieval-g1b7h",
+      "products": [
+        "workflow-core",
+        "skill-review"
+      ],
+      "focus": "Fast Git-backed archival of completed phase-NN.md and finished Incubations plus shared Git-history retrieval (incubate .workflow/incubations/git-backed-archival-and-retrieval.md first)"
+    },
+    {
+      "name": "multi-spec-alignment-and-slicing-twv19",
+      "products": [
+        "workflow-core"
+      ],
+      "focus": "Track C / Increment 3: coherent multi-spec alignment, vertical feature slicing, and selective living-spec access (incubate .workflow/incubations/multi-spec-alignment-and-slicing.md first)"
+    },
+    {
+      "name": "parallel-feature-delivery-29wuo",
+      "products": [
+        "workflow-core"
+      ],
+      "focus": "Multi-stream parallel feature delivery, serialized landing queue, and Track A v2 hands-off Phase Review (incubate .workflow/incubations/parallel-feature-delivery.md first)"
     }
   ],
   "relief": null
