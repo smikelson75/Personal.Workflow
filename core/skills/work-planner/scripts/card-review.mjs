@@ -33,8 +33,11 @@ import {
   sweepProblems,
 } from './card-review-core.mjs';
 import { modulesProblems } from './modules-line-core.mjs';
+import { moveCardProblems } from './move-cards-core.mjs';
 import { cutProblems } from './phase-cut-core.mjs';
 import { headerProblems } from './product-map.mjs';
+import { isUnitSuite, selectEntries } from './slow-tests-core.mjs';
+import { readSlowTests } from './slow-tests.mjs';
 
 const USAGE = [
   'usage: node card-review.mjs <report <slug> <PNN> <report-file> <SNN>... [--recheck]|due <slug> <PNN> [--setup]|record <slug> <PNN> <SNN>...|ready <slug> <PNN> [--setup]>',
@@ -192,10 +195,34 @@ function record(slug, phase, ids) {
 // The first word after `- Lane:` in the plan text, or an empty string.
 const laneOf = (planText) => /^- Lane:[ \t]*(\S*)/m.exec(planText)?.[1] ?? '';
 
+// The text of a file, or null when it cannot be read.
+function textOf(path) {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+// The problems of the Walking skeleton, then those of the move Cards. A Slow Test List that is missing or not valid
+// has no `waiting` file.
+function shapeProblems(slug, { presented, phaseText, planText }) {
+  const lane = laneOf(planText);
+  const ignoreCase = ignoresCase(process.cwd());
+  const { entries = [], oracles } = readSlowTests();
+  const own = { oracles: oracles.filter((plan) => plan.slug === slug), ignoreCase };
+  const waiting = selectEntries(entries, { ...own, product: slug, state: 'waiting' }).map((entry) => entry.path);
+  const isSuite = (path) => isUnitSuite(path, own);
+  return [
+    ...cutProblems(phaseText, { lane, ignoreCase }),
+    ...moveCardProblems(phaseText, { presented, lane, waiting, textOf, isSuite, ignoreCase }),
+  ];
+}
+
 function ready(slug, phase, setup) {
   const found = presentedCards(slug, phase, setup);
   if (found.code !== undefined) return found;
-  const { presented, phaseText, planText } = found;
+  const { presented, phaseText } = found;
   if (presented.length === 0) return stop(`no planned Card in ${slug} ${phase}`);
   const spec =
     git('log', '--no-show-signature', '--no-follow', '-1', '--format=%H', '--', `.workflow/specs/${slug}-spec.md`) ??
@@ -216,7 +243,7 @@ function ready(slug, phase, setup) {
   const problems = [
     ...(setup ? [] : sweepProblems(phaseText)),
     ...modules.problems,
-    ...(setup ? [] : cutProblems(phaseText, { lane: laneOf(planText), ignoreCase: ignoresCase(process.cwd()) })),
+    ...(setup ? [] : shapeProblems(slug, found)),
     ...lint.problems,
     ...checkProblems(phaseText, { presented, unchecked, lineAt }),
     ...headerProblems(slug, phase, { phaseText, setup }),

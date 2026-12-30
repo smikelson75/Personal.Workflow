@@ -1,5 +1,5 @@
 // Pure rules of .workflow/slow-tests.json, the Slow Test List (R217): parse and validate it, format it, select
-// entries, and say whether a test names a source. No file or git access.
+// entries, set their states, and say whether a test names a source. No file or git access.
 import { foldPath } from '../../pull-work/scripts/gate-core.mjs';
 import { isTestFile } from '../../pull-work/scripts/own-tests-core.mjs';
 
@@ -39,7 +39,7 @@ const inPlan = (plan, path, ignoreCase) => {
 };
 
 // True when `path` lies inside the folder `unit/` directly inside an `Oracle` entry.
-function isUnitSuite(path, { oracles, ignoreCase }) {
+export function isUnitSuite(path, { oracles, ignoreCase }) {
   const target = foldPath(path, ignoreCase);
   const unit = foldPath('unit/', ignoreCase);
   return oracles.some((plan) =>
@@ -111,6 +111,40 @@ export function parseList(text, { oracles, ignoreCase }) {
   if (!Array.isArray(root.tests)) return { detail: '"tests" is missing or not an array' };
   const detail = entriesDetail(root.tests, { oracles, ignoreCase });
   return detail === null ? { entries: root.tests } : { detail };
+}
+
+// The keys that a change gives to a `waiting` entry besides its new state.
+const stateValue = ({ state, to, reason }) => (state === 'moved' ? { to } : { reason });
+
+const hasValue = (entry, change) =>
+  entry.state === change.state &&
+  Object.entries(stateValue(change)).every(([key, value]) => quoted(entry[key]) === quoted(value));
+
+// Why the change may not be made to the entry, or null.
+function changeFault(entry, change, context) {
+  if (entry === undefined) return `${change.path} is not in the Slow Test List`;
+  if (entry.state !== 'waiting') return `${change.path} is ${entry.state}, not waiting`;
+  if (change.state !== 'moved') return null;
+  const other = change.to.find((path) => !isRepoPath(path) || !isUnitSuite(path, context));
+  return other === undefined ? null : `${other} is no locked unit suite`;
+}
+
+// The entries with the changes made as `{ entries, changed }`, or `{ fault }` for the first change that may not be
+// made. A change is `{ path, state: 'moved', to }` or `{ path, state: 'stays', reason }`.
+export function setStates(entries, changes, { oracles, ignoreCase }) {
+  const result = [...entries];
+  let changed = 0;
+  for (const change of changes) {
+    const target = foldPath(change.path, ignoreCase);
+    const index = result.findIndex((entry) => foldPath(entry.path, ignoreCase) === target);
+    const entry = result[index];
+    if (entry !== undefined && hasValue(entry, change)) continue;
+    const fault = changeFault(entry, change, { oracles, ignoreCase });
+    if (fault !== null) return { fault };
+    result[index] = { path: entry.path, state: change.state, seconds: entry.seconds, ...stateValue(change) };
+    changed += 1;
+  }
+  return { entries: result, changed };
 }
 
 // The file text of a list.

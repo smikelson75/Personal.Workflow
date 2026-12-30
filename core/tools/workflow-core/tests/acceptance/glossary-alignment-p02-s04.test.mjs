@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 
 const REPO = resolve(import.meta.dirname, '..', '..', '..', '..', '..');
 
@@ -61,7 +61,7 @@ test('[Q-suite-preservation] the workflow-check and workflow-core acceptance sui
     assert.ok(existsSync(dir), `${dir} exists`);
     const found = readdirSync(dir).filter((f) => f.endsWith('.test.mjs')).sort();
     assert.ok(found.length > 0, `${dir} has test files`);
-    for (const f of found) files.push(join(dir, f));
+    for (const f of found) files.push(relative(REPO, join(dir, f)));
   }
   const result = spawnSync(process.execPath, ['--test', ...files], {
     cwd: REPO,

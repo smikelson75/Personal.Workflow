@@ -1,12 +1,15 @@
 // Reads and checks the Slow Test List, .workflow/slow-tests.json, and prints its counts or the entries that the
 // options select (R217). `fill` adds the slow test files of a Phase's saved full suite run to the list, and `commit`
-// commits the list alone. Run it at the repository root.
-// Exit 0: done. Exit 2: usage or an unknown Plan on stderr, or a list that is not valid. Exit 3: `list` has no list,
-// or `fill` or `commit` stopped.
+// commits the list alone. `moved` and `stays` set the state of the files that the `Moves` of a move Card name. Run it
+// at the repository root.
+// Exit 0: done. Exit 2: usage or an unknown Plan on stderr, or a list that is not valid. Exit 3: `list`, `moved`, or
+// `stays` has no list, or `fill`, `commit`, `moved`, or `stays` stopped.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cardSection } from '../../pull-work/scripts/lint-exception-core.mjs';
+import { moveGaps, readMoves } from '../../pull-work/scripts/moved-cases-core.mjs';
 import { readTap } from '../../pull-work/scripts/gate-suites-core.mjs';
 import { fullRunFiles, insideRepository } from '../../pull-work/scripts/gate-suites.mjs';
 import { foldPath } from '../../pull-work/scripts/gate-core.mjs';
@@ -14,16 +17,26 @@ import { fromRoot, ignoresCase } from '../../pull-work/scripts/lint-paths.mjs';
 import { isTestFile, oracleEntries } from '../../pull-work/scripts/own-tests-core.mjs';
 import { readRecord, recordFolder } from '../../pull-work/scripts/phase-record.mjs';
 import { fillList, topTimes } from './slow-fill-core.mjs';
-import { countsLine, entryLine, formatList, namesSource, parseList, selectEntries } from './slow-tests-core.mjs';
+import {
+  countsLine,
+  entryLine,
+  formatList,
+  namesSource,
+  parseList,
+  selectEntries,
+  setStates,
+} from './slow-tests-core.mjs';
 
 const LIST_PATH = '.workflow/slow-tests.json';
 const PLANS = '.workflow/plans';
 const USAGE = [
   'usage: node slow-tests.mjs list [--product <slug>] [--state <waiting|moved|stays>] [--top <n>] [--for <path>]...',
   '       node slow-tests.mjs fill <slug> <PNN> | commit <slug>',
+  '       node slow-tests.mjs moved <slug> <PNN> <SNN> | stays <slug> <PNN> <SNN>',
 ].join('\n');
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 const PHASE = /^P\d{2,}$/;
+const CARD = /^S\d{2,}$/;
 
 // What the value of each option must be.
 const OPTIONS = {
@@ -177,6 +190,50 @@ function fill(slug, phase) {
   return 0;
 }
 
+// The text of a file, or null when there is none.
+function textOf(path) {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+// The changes that `verb` takes from the `Moves` of a Card as `{ changes }`, or `{ reason }` to stop.
+function cardChanges(verb, { slug, phase, card }) {
+  const phasePath = `${PLANS}/${slug}/phase-${phase.slice(1)}.md`;
+  const section = cardSection(textOf(phasePath) ?? '', card);
+  if (section === null) return { reason: `no Card ${card} in ${phasePath}` };
+  const { moves, kept, bad } = readMoves(section);
+  if (bad.length > 0) return { reason: `Moves line not usable: ${bad[0]}` };
+  if (verb === 'stays') return { changes: kept.map(({ path, reason }) => ({ path, state: 'stays', reason })) };
+  const [gap] = moves.flatMap((entry) => moveGaps(entry, textOf));
+  if (gap !== undefined) return { reason: gap };
+  return { changes: moves.map(({ path, to }) => ({ path, state: 'moved', to })) };
+}
+
+// `moved` and `stays`: writes the list only when an entry changes.
+function setState(verb, names) {
+  const read = readSlowTests();
+  if (read.missing) {
+    console.log('No Slow Test List');
+    return 3;
+  }
+  if (read.detail !== undefined) {
+    console.log(`Slow Test List not valid - ${read.detail}`);
+    return 2;
+  }
+  const { changes, reason } = cardChanges(verb, names);
+  if (reason !== undefined) return stopped(reason);
+  const { entries, changed, fault } = setStates(read.entries, changes, read);
+  if (fault !== undefined) return stopped(fault);
+  if (changed === 0) return 0;
+  writeFileSync(LIST_PATH, formatList(entries));
+  const waiting = entries.filter((entry) => entry.state === 'waiting').length;
+  console.log(`Slow tests: ${changed} ${verb}, ${waiting} waiting`);
+  return 0;
+}
+
 // Runs git; `failed` is the first line of its error when its exit status is none of `expected`.
 function git(args, expected = [0]) {
   const result = spawnSync('git', args, { encoding: 'utf8' });
@@ -203,7 +260,9 @@ function commit(slug) {
 
 function main([verb, ...args]) {
   if (verb === 'list') return list(args);
-  const [slug, phase] = args;
+  const [slug, phase, card] = args;
+  const namesCard = args.length === 3 && SLUG.test(slug) && PHASE.test(phase) && CARD.test(card);
+  if ((verb === 'moved' || verb === 'stays') && namesCard) return setState(verb, { slug, phase, card });
   if (verb === 'fill' && args.length === 2 && SLUG.test(slug) && PHASE.test(phase)) return fill(slug, phase);
   if (verb === 'commit' && args.length === 1 && SLUG.test(slug)) return commit(slug);
   console.error(USAGE);

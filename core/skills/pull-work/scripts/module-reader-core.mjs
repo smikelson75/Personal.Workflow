@@ -338,6 +338,16 @@ function namespaceUse(tokens, { specifier, at }, bound) {
   return { specifier, members, escapes };
 }
 
+// `{ line, end }` for each word that a `(` follows: the line of the word and the line of the matching `)`.
+export function callSpans(source) {
+  const tokens = tokenize(source);
+  return tokens.flatMap((token, i) =>
+    token.type === 'word' && tokens[i + 1]?.value === '('
+      ? [{ line: token.line, end: tokens[afterGroup(tokens, i + 1) - 1].line }]
+      : [],
+  );
+}
+
 // `{ exports, stars, uses, namespaces }` of a module's source. `exports` holds each public name once, in file order,
 // `stars` the specifiers of `export * from`, and `uses` `{ specifier, name, line, dynamic }`, where `name` is null for
 // a whole module. `namespaces` holds `{ specifier, members, escapes }` for each name bound to a whole module.

@@ -52,9 +52,9 @@ const phaseFile = (slug, phase) => `.workflow/plans/${slug}/phase-${phase.slice(
 
 // The runner of the phase text, or the stop when the suite line is missing or no runner can be used.
 function runnerOf(phaseText, file) {
-  const { suite, run } = headerLines(phaseText);
+  const { suite, run: runLine } = headerLines(phaseText);
   if (suite === null) return { stopped: stop(`no Gate suite line in ${file}`) };
-  const runner = pickRunner({ suite, run, exists: existsSync });
+  const runner = pickRunner({ suite, run: runLine, exists: existsSync });
   if (runner.stop !== undefined) return { stopped: stop(`no usable runner - ${runner.stop}`) };
   return { runner };
 }
@@ -106,8 +106,12 @@ function ownCommands({ slug, file, phaseText, cards, found }, options) {
   const planCards = names(planDir)
     .filter((name) => /^phase-\d+\.md$/.test(name))
     .flatMap((name) => parseCards(readText(`${planDir}/${name}`)));
-  const oracles = names('.workflow/plans').flatMap((name) => oracleEntries(readText(`.workflow/plans/${name}/plan.md`)));
-  const selection = ownTests(found, { cards, planCards, oracles }, options);
+  const oracles = names('.workflow/plans').flatMap((name) =>
+    oracleEntries(readText(`.workflow/plans/${name}/plan.md`)),
+  );
+  // A move Card may delete a test file whose every case moved.
+  const present = found.scope === 'move' ? { ...found, tests: found.tests.filter((path) => existsSync(path)) } : found;
+  const selection = ownTests(present, { cards, planCards, oracles }, options);
   if (selection.stop !== undefined) return stop(selection.stop);
   return quoted(() => {
     if (selection.diff !== undefined) {

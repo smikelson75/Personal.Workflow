@@ -4,9 +4,11 @@ import {
   countsLine,
   entryLine,
   isAcceptanceFile,
+  isUnitSuite,
   namesSource,
   parseList,
   selectEntries,
+  setStates,
 } from '../../core/skills/work-planner/scripts/slow-tests-core.mjs';
 
 const oracles = [
@@ -128,4 +130,38 @@ test('entryLine and countsLine tell the states apart', () => {
   assert.equal(entryLine(stays), 'a.test.mjs - stays - 4.0s - why');
   const entries = [entry('b'), entry('c'), entry('d'), entry('e', { state: 'moved' }), entry('f', { state: 'moved' })];
   assert.equal(countsLine([...entries, stays]), 'Slow tests: 3 waiting, 2 moved, 1 stays');
+});
+
+test('isUnitSuite takes only a path inside the unit folder of an Oracle entry', () => {
+  assert.equal(isUnitSuite('tests/calc/unit/a.test.mjs', context), true);
+  assert.equal(isUnitSuite('tests/calc/deep/unit/a.test.mjs', context), false);
+  assert.equal(isUnitSuite('tests/calc/a.test.mjs', context), false);
+});
+
+test('setStates gives an entry only the key of its new state and leaves the given entries', () => {
+  const entries = [entry('tests/calc/a.test.mjs'), entry('tests/calc/b.test.mjs')];
+  const change = { path: 'tests/calc/b.test.mjs', state: 'stays', reason: 'why', to: ['x'] };
+  assert.deepEqual(setStates(entries, [change], context), {
+    entries: [entries[0], entry('tests/calc/b.test.mjs', { state: 'stays', reason: 'why' })],
+    changed: 1,
+  });
+  assert.equal(entries[1].state, 'waiting');
+});
+
+test('setStates refuses another value for a state that is set, and a to that climbs out of unit', () => {
+  const path = 'tests/calc/a.test.mjs';
+  const moved = entry(path, { state: 'moved', to: ['tests/calc/unit/a.test.mjs'] });
+  const other = { path, state: 'moved', to: ['tests/calc/unit/b.test.mjs'] };
+  assert.deepEqual(setStates([moved], [other], context), { fault: `${path} is moved, not waiting` });
+  const climbing = { path, state: 'moved', to: ['tests/calc/unit/../b.test.mjs'] };
+  assert.deepEqual(setStates([entry(path)], [climbing], context), {
+    fault: 'tests/calc/unit/../b.test.mjs is no locked unit suite',
+  });
+});
+
+test('setStates matches the letter case of a path when case counts', () => {
+  const change = { path: 'Tests/calc/a.test.mjs', state: 'stays', reason: 'why' };
+  assert.deepEqual(setStates([entry('tests/calc/a.test.mjs')], [change], context), {
+    fault: 'Tests/calc/a.test.mjs is not in the Slow Test List',
+  });
 });

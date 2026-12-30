@@ -1,5 +1,6 @@
 // Oracle edit check: tells /pull-work whether a fixture, regression, or call test-fix Card's uncommitted Oracle edit
-// keeps every locked assertion, and whether a Card whose draft missed gets its one retry.
+// keeps every locked assertion, whether a move Card's edit moved exactly its cases, and whether a Card whose draft
+// missed gets its one retry.
 // Read-only: it reads the plan, the phase file, and changed files, writes nothing, and runs only git diff, ls-files,
 // ls-tree, cat-file, and config --bool.
 // check exits 0: pass line. 1: fail lines. retry exits 0: keep or restore, and the Brief line. 1: no retry.
@@ -11,7 +12,9 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { backticked, findMisses, parseCard, parseDiff, retryOf, under } from './oracle-edit-core.mjs';
+import { foldPath } from './gate-core.mjs';
+import { pathsAtRef } from './lint-paths.mjs';
+import { backticked, findMisses, lockedRemovals, parseCard, parseDiff, retryOf, under } from './oracle-edit-core.mjs';
 
 const USAGE = [
   'usage: node oracle-edit.mjs check <slug> <SNN>',
@@ -85,6 +88,30 @@ function bothTexts(base, path) {
   ];
 }
 
+// The texts of each old file and unit suite of a move Card, keyed as on the Card; a side without the file is null.
+// Both sides are read under the name that Git lists, which may differ from the Card's in letter case.
+function moveTexts(base, moves, ignoreCase) {
+  const listed = names(git(['ls-files', '-z', '--cached', '--others', '--exclude-standard']));
+  const fold = (path) => foldPath(path, ignoreCase);
+  const nameNow = (path) => (listed.includes(path) ? path : (listed.find((name) => fold(name) === fold(path)) ?? path));
+  const textsOf = (path) => {
+    const [atBase] = pathsAtRef(process.cwd(), base, [path], ignoreCase);
+    const now = nameNow(path);
+    return [
+      atBase === undefined ? null : git(['cat-file', 'blob', `${base}:${atBase}`]),
+      existsSync(now) ? readFileSync(now, 'utf8') : null,
+    ];
+  };
+  const paths = new Set(moves.flatMap(({ path, to }) => [path, ...to]));
+  return new Map([...paths].map((path) => [path, textsOf(path)]));
+}
+
+// The texts that the check of the Card's scope reads.
+function scopeTexts({ scope, moves }, base, ofCard, ignoreCase) {
+  if (scope === 'move') return moveTexts(base, moves, ignoreCase);
+  return new Map(scope === 'call' ? ofCard.map((path) => [path, bothTexts(base, path)]) : []);
+}
+
 function readInputs(slug, id) {
   const planDir = `.workflow/plans/${slug}`;
   let plan;
@@ -101,7 +128,7 @@ function readInputs(slug, id) {
   const text = readFileSync(`${planDir}/${phase}`, 'utf8');
   const card = parseCard(text, id);
   if (card === null) throw new EditStop(`no Card ${id}`);
-  if (card.kind !== 'test-fix' || !['fixture', 'regression', 'call'].includes(card.scope)) {
+  if (card.kind !== 'test-fix' || !['fixture', 'regression', 'call', 'move'].includes(card.scope)) {
     throw new EditStop(`${id} is not a fixture, regression, or call test-fix Card`);
   }
   const oracle = backticked(/^- Oracle: ([^\n]*)/m.exec(plan)?.[1] ?? '');
@@ -111,7 +138,7 @@ function readInputs(slug, id) {
   const base = lane === 'small' || locked === undefined ? 'HEAD' : locked;
   const header = text.split(/(?<![^\n])## S\d+ /)[0];
   const assertSource = /^ {2}- assert: `([^\n]+)`[ \t]*\r?(?=\n|(?![\s\S]))/m.exec(header)?.[1];
-  // Without the regex a fixture or call edit cannot be judged, so it must not pass.
+  // Without the regex a fixture, call, or move edit cannot be judged, so it must not pass.
   if (card.scope !== 'regression' && assertSource === undefined) throw new Error('no assert line in the phase header');
   const assertRe = assertSource === undefined ? null : new RegExp(assertSource);
   return { card, oracle, base, assertRe };
@@ -124,11 +151,11 @@ function judge(slug, id) {
   const changed = [...names(git(['diff', '--name-only', '-z', '--no-renames', base, '--', ...oracle])), ...newFiles];
   const ignoreCase = ignoresCase();
   const ofCard = changed.filter((path) => under(path, card.paths, ignoreCase));
-  const texts = new Map(card.scope === 'call' ? ofCard.map((path) => [path, bothTexts(base, path)]) : []);
+  const texts = scopeTexts(card, base, ofCard, ignoreCase);
   // Git's own paths stand next to the Card's, which may differ from them in letter case; git reads each file once.
   const lines = cardLines(base, [...card.paths, ...ofCard]);
   const misses = findMisses({ ...card, changed, lines, assertRe, newFiles, texts, ignoreCase });
-  return { card, base, assertRe, changed, newFiles, ofCard, lines, misses };
+  return { card, base, assertRe, changed, newFiles, ofCard, lines, texts, ignoreCase, misses };
 }
 
 function check(slug, id) {
@@ -138,13 +165,12 @@ function check(slug, id) {
 }
 
 function retry(slug, id, given) {
-  const { card, base, assertRe, changed, newFiles, ofCard, lines, misses } = judge(slug, id);
+  const { card, base, assertRe, changed, newFiles, ofCard, lines, texts, ignoreCase, misses } = judge(slug, id);
   // A locked file outside the Card's paths counts too; `check` diffs no such file.
   const outside = changed.filter((path) => !newFiles.includes(path) && !ofCard.includes(path));
-  // With no assert line in the phase header, any removed line counts.
-  const removedAsserts = [...lines, ...cardLines(base, outside)].filter(
-    ({ sign, text }) => sign === '-' && (assertRe === null || assertRe.test(text)),
-  );
+  const { scope, moves } = card;
+  const all = [...lines, ...cardLines(base, outside)];
+  const removedAsserts = lockedRemovals(all, { scope, assertRe, moves, texts, ignoreCase });
   return retryOf({ id, retried: card.retried, removedAsserts, editMisses: misses, given });
 }
 

@@ -375,6 +375,39 @@
       "approvedBy": "mutation-reviewer"
     },
     {
+      "file": "core/skills/pull-work/scripts/moved-cases-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "    return new Set(text === null ? [] : casesOf(text, file).map(({ id }) => id));",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "only a direct `moveGaps` call with the non-ID string `Stryker was here` in `ids` or `stays` separates them; that is outside the Scenario ID contract (`R<n>-<n>` or `Q-<name>`), and both production callers pass only parsed IDs",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/moved-cases-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    const kept = move === null ? readKept(entry) : null;",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "`readKept` has no side effect and does not throw on a move line, and `kept` is read only when `move` is null",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/moved-cases-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "    while (end > line && lines[end - 1].trim() === '') end -= 1;",
+      "diff": "end >= line",
+      "occurrences": [
+        1
+      ],
+      "reason": "at `end == line` the row holds the opener's `(` and is not blank, and when `end < line` both conditions are false",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
       "file": "core/skills/pull-work/scripts/mutation-result-core.mjs",
       "mutator": "ArithmeticOperator",
       "source": "    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;",
@@ -541,6 +574,17 @@
     },
     {
       "file": "core/skills/pull-work/scripts/oracle-edit-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  const gone = moveGaps({ path: entry.path, to: [], ids: [], stays: unlisted }, textOf);",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "the surviving mutant is on `to` (column 49), and with `ids: []` the unit set and `to.join` are never used",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/oracle-edit-core.mjs",
       "mutator": "ConditionalExpression",
       "source": "    if (adds.includes(id)) tagged.add(id);",
       "diff": "true",
@@ -552,6 +596,39 @@
     },
     {
       "file": "core/skills/pull-work/scripts/oracle-edit-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  for (let at = index - 1; at >= 0 && indent > 0; at -= 1) {",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "reports/mutation/mutation.json shows #3 is `indent > 0` -> true (columns 39-49), and at indent 0 every row is skipped; its waiver signature also matches the non-equivalent `at >= 0` -> true mutant, which the `alone` case in tests/unit/oracle-edit.test.mjs should kill by TypeError (from reading, not run)",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/oracle-edit-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  return above === -1 || !removed.has(above + 1);",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "removed lines from a git diff start at 1, so `!removed.has(0)` is true whenever `above` is -1",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/oracle-edit-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  for (let at = index - 1; at >= 0 && indent > 0; at -= 1) {",
+      "diff": "indent >= 0",
+      "occurrences": [
+        1
+      ],
+      "reason": "`indent >= 0` only walks on at indent 0, where no row can pass the `indentOf(row) >= indent` skip",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/oracle-edit-core.mjs",
       "mutator": "EqualityOperator",
       "source": "  return a.path < b.path ? -1 : 1;",
       "diff": "a.path <= b.path",
@@ -559,6 +636,17 @@
         1
       ],
       "reason": "line 129 returns for equal paths in both uses of `byPathThenLine`, so `<` and `<=` agree on every pair of string paths that reaches line 130.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/oracle-edit-core.mjs",
+      "mutator": "Regex",
+      "source": "  const named = new Set(gaps.flatMap((gap) => gap.split(/[\\s,]+/)));",
+      "diff": "/[\\s,]/",
+      "occurrences": [
+        1
+      ],
+      "reason": "single-character splitting adds only empty strings, and no ID is empty",
       "approvedBy": "mutation-reviewer"
     },
     {
@@ -1454,6 +1542,39 @@
       "approvedBy": "mutation-reviewer"
     },
     {
+      "file": "core/skills/work-planner/scripts/move-cards-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  const units = uniquePaths(entry.to ?? [], ignoreCase);",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "`units` of an entry without `to` is never read, because every reader checks `isMove` first",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/work-planner/scripts/move-cards-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (start === -1) return found;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "`cardLines` always starts at the `## ` heading, so `slice(0)` breaks at once with the same empty result",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/work-planner/scripts/move-cards-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  const off = LIMIT_OFF.test(headerLine(phaseText, 'Move limit')?.line ?? '');",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "neither `''` nor the replacement matches the anchored `LIMIT_OFF`",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
       "file": "core/skills/work-planner/scripts/phase-cut-core.mjs",
       "mutator": "ConditionalExpression",
       "source": "    const named = card.files.find((path) => commandKey !== null && key(path) === commandKey);",
@@ -1511,6 +1632,17 @@
     {
       "file": "core/skills/work-planner/scripts/slow-tests-core.mjs",
       "mutator": "ConditionalExpression",
+      "source": "  entry.state === change.state &&",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "only a change without its `reason` or `to` separates them; that is outside the change shape `setStates` is specified for, and `slow-tests.mjs` always supplies a non-empty value from the parsed `Moves` line",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/work-planner/scripts/slow-tests-core.mjs",
+      "mutator": "ConditionalExpression",
       "source": "  if (a === b) return 0;",
       "diff": "false",
       "occurrences": [
@@ -1550,6 +1682,17 @@
         1
       ],
       "reason": "for parsed JSON entries, which is what every caller passes, an absent key becomes `undefined` and `JSON.stringify` omits it; only a hand-built object with inherited list keys would differ.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/work-planner/scripts/slow-tests-core.mjs",
+      "mutator": "MethodExpression",
+      "source": "  Object.entries(stateValue(change)).every(([key, value]) => quoted(entry[key]) === quoted(value));",
+      "diff": "Object.entries(stateValue(change)).some(([key, value]) => quoted(entry[key]) === quoted(value))",
+      "occurrences": [
+        1
+      ],
+      "reason": "`stateValue` returns exactly one key, so `some` and `every` agree",
       "approvedBy": "mutation-reviewer"
     },
     {

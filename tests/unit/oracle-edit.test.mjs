@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   findMisses,
+  lockedRemovals,
   parseCard,
   parseDiff,
   retryOf,
@@ -44,12 +45,16 @@ test('parseCard reads one Card, with folder paths and the Adds list', () => {
     adds: ['R3-05', 'Q-no-loss'],
     calls: [],
     bad: [],
+    moves: [],
+    kept: [],
+    badMoves: [],
     retried: false,
   });
 });
 
 test('parseCard does not borrow fields from another Card', () => {
-  const empty = { kind: 'build', scope: '', paths: [], adds: [], calls: [], bad: [], retried: false };
+  const none = { calls: [], bad: [], moves: [], kept: [], badMoves: [] };
+  const empty = { kind: 'build', scope: '', paths: [], adds: [], ...none, retried: false };
   assert.deepEqual(parseCard(PHASE, 'S02'), empty);
   assert.equal(parseCard(PHASE, 'S03'), null);
 });
@@ -225,7 +230,8 @@ test('parseCard reads both paths of a field holding a line separator or lone CR,
     assert.deepEqual(parseCard(text, 'S01').paths, ['a/x', 'b/y']);
   }
   const text = '## S01 - One\n\nProse ## S02 - fake\n\n- **Kind:** build\n- **Acceptance tests:** `t/a`\n';
-  const expected = { kind: 'build', scope: '', paths: ['t/a'], adds: [], calls: [], bad: [], retried: false };
+  const none = { calls: [], bad: [], moves: [], kept: [], badMoves: [] };
+  const expected = { kind: 'build', scope: '', paths: ['t/a'], adds: [], ...none, retried: false };
   assert.deepEqual(parseCard(text, 'S01'), expected);
   assert.equal(parseCard(text, 'S02'), null);
 });
@@ -369,4 +375,392 @@ test('retryOf labels the line by verdict and collapses the white space of a give
     code: 0,
     lines: ['Retry: restore', 'Repair retry: S01 - t/a is a new file'],
   });
+});
+
+test('parseCard reads the Moves lines into moves, kept, and badMoves', () => {
+  const rows = ['  - t/a -> t/u: moves R1-02; stays none', '  - t/b: stays R1-01 - slow', '  - t/c'];
+  const card = parseCard(['## S01 - One', '', '- **Moves:**', ...rows, ''].join('\n'), 'S01');
+  assert.deepEqual(card.moves, [{ path: 't/a', to: ['t/u'], ids: ['R1-02'], stays: [] }]);
+  assert.deepEqual(card.kept, [{ path: 't/b', ids: ['R1-01'], reason: 'slow' }]);
+  assert.deepEqual(card.badMoves, ['t/c']);
+  assert.deepEqual(card.bad, []);
+});
+
+test('findMisses in move scope puts the gaps after the path and line misses', () => {
+  const result = misses({
+    scope: 'move',
+    moves: [{ path: 't/a', to: ['t/u'], ids: ['R1-02'], stays: [] }],
+    changed: ['z', 't/a'],
+    lines: [line('t/a', '-', 1, 'assert(x)'), line('t/u', '+', 1, 'assert(x)')],
+    texts: new Map([['t/a', ['', '']]]),
+  });
+  assert.deepEqual(result, [
+    't/a:1 assert line removed outside the moved cases',
+    "z outside the Card's Acceptance tests",
+    't/a has no case left and still exists',
+    'no case of R1-02 in t/u',
+  ]);
+});
+
+test('lockedRemovals keeps the removed assert lines, and every removed line without a regex', () => {
+  const lines = [line('t/a', '-', 1, 'x'), line('t/a', '-', 2, 'assert(x)'), line('t/a', '+', 3, 'assert(y)')];
+  assert.deepEqual(lockedRemovals(lines, { assertRe: /assert/ }), [{ path: 't/a', line: 2 }]);
+  assert.deepEqual(lockedRemovals(lines, { assertRe: null }), [
+    { path: 't/a', line: 1 },
+    { path: 't/a', line: 2 },
+  ]);
+});
+
+const OLD = 't/a.test.mjs';
+const MOVED_BASE = [
+  'function helper() {',
+  '  assert(1);',
+  '}',
+  'describe(() => {',
+  "  test('[R1-01] stays', () => {",
+  '    assert(2);',
+  '  });',
+  "  test('[R1-02] moves', () => {",
+  '    assert(3);',
+  '  });',
+  '});',
+];
+const moveEntry = { path: OLD, to: ['t/u.test.mjs'], ids: ['R1-02'], stays: ['R1-01'] };
+const removedRows = (...numbers) => numbers.map((n) => line(OLD, '-', n, MOVED_BASE[n - 1]));
+const lockedLines = (lines) =>
+  lockedRemovals(lines, {
+    scope: 'move',
+    assertRe: /^\s*assert/,
+    moves: [moveEntry],
+    texts: new Map([[OLD, [MOVED_BASE.join('\r\n'), null]]]),
+  }).map((removal) => removal.line);
+
+test('lockedRemovals in move scope drops the moved cases and a helper that is gone as a whole', () => {
+  assert.deepEqual(lockedLines(removedRows(1, 2, 3, 9)), []);
+  assert.deepEqual(lockedLines(removedRows(2, 6, 9)), [2, 6]);
+  assert.deepEqual(lockedLines([line('t/other', '-', 1, 'assert(x)')]), [1]);
+});
+
+test('findMisses in move scope reads no line of a path that is a miss as a whole', () => {
+  const result = misses({
+    scope: 'move',
+    paths: ['t'],
+    moves: [moveEntry],
+    changed: ['t/u.test.mjs'],
+    lines: [line('t/u.test.mjs', '+', 1, 'const x = 1;')],
+    texts: new Map([
+      [OLD, [MOVED_BASE.join('\n'), null]],
+      ['t/u.test.mjs', [null, "test('[R1-02] moves', () => {});"]],
+    ]),
+  });
+  assert.deepEqual(result, ['t/u.test.mjs is no file whose cases move', `${OLD} has no case of R1-01`]);
+});
+
+const caseOf = (id) => `test('[${id}] a', () => {\n  assert(1);\n});\n`;
+const movedFrom = (path, to) => ({ path, to, ids: ['R1-02'], stays: [] });
+const sharedMisses = (moves, files) => misses({ scope: 'move', moves, texts: new Map(Object.entries(files)) });
+
+test('findMisses counts an ID over the entries that a chain of shared unit suites joins', () => {
+  const moves = [movedFrom('t/a', ['t/u']), movedFrom('t/b', ['t/v']), movedFrom('t/c', ['t/u', 't/v'])];
+  const one = [null, caseOf('R1-02')];
+  const gone = [caseOf('R1-02'), null];
+  const files = { 't/a': gone, 't/b': gone, 't/c': gone, 't/u': one, 't/v': one };
+  assert.deepEqual(sharedMisses(moves, files), ['R1-02 had 3 cases and has 2']);
+  assert.deepEqual(sharedMisses(moves.slice(0, 2), files), []);
+});
+
+test('findMisses counts a shared suite once in any letter case with ignoreCase', () => {
+  const moves = [movedFrom('t/a', ['t/u']), movedFrom('t/b', ['t/U'])];
+  const gone = [caseOf('R1-02'), null];
+  const one = [null, caseOf('R1-02')];
+  const texts = new Map([
+    ['t/a', gone],
+    ['t/b', gone],
+    ['t/u', one],
+    ['t/U', one],
+  ]);
+  assert.deepEqual(misses({ scope: 'move', moves, texts, ignoreCase: true }), ['R1-02 had 2 cases and has 1']);
+  assert.deepEqual(misses({ scope: 'move', moves, texts }), []);
+});
+
+test('findMisses names a lost unlisted case before an emptied file and the unit gaps', () => {
+  const moves = [movedFrom('t/a', ['t/u'])];
+  const files = { 't/a': [caseOf('R1-02') + caseOf('R1-04'), ''] };
+  assert.deepEqual(sharedMisses(moves, files), [
+    't/a has no case of R1-04',
+    't/a has no case left and still exists',
+    'no case of R1-02 in t/u',
+  ]);
+});
+
+// The removed lines of `rows` that stay locked when the lines `drop` are removed and no other line.
+const lockedOf = (rows, drop) =>
+  lockedRemovals(
+    drop.map((n) => line(OLD, '-', n, rows[n - 1])),
+    { scope: 'move', assertRe: /assert/, moves: [moveEntry], texts: new Map([[OLD, [rows.join('\n'), null]]]) },
+  ).map((removal) => removal.line);
+
+const NESTED_CASES = [
+  'describe(() => {',
+  "  test('[R1-01] stays', () => {",
+  '  });',
+  "  test('[R1-02] moves', () => {",
+  '  });',
+  '});',
+];
+
+test('lockedRemovals in move scope reads a removed declaration line as the header of its own helper', () => {
+  const headers = [
+    'function assertA() {}',
+    'async function assertB() {}',
+    'const assertC = 1;',
+    'let assertD;',
+    'var assertE;',
+    'class AssertF {} // assert',
+    'def assert_g(): pass',
+    'export const assertH = 1;',
+    'export default function assertI() {}',
+    'export  const assertJ = 1;',
+    'export default  function assertK() {}',
+    'async  function assertL() {}',
+  ];
+  const rows = [...headers, ...NESTED_CASES];
+  for (let n = 1; n <= headers.length; n += 1) assert.deepEqual(lockedOf(rows, [n]), []);
+});
+
+test('lockedRemovals in move scope keeps a removed statement that is no declaration', () => {
+  const rows = [
+    'const kept = 1;',
+    'assert(kept);',
+    'for (const x of y) assert(x);',
+    'constant(assert);',
+    ...NESTED_CASES,
+  ];
+  assert.deepEqual(lockedOf(rows, [2]), [2]);
+  assert.deepEqual(lockedOf(rows, [3]), [3]);
+  assert.deepEqual(lockedOf(rows, [4]), [4]);
+});
+
+test('lockedRemovals in move scope keeps a declaration line inside a helper whose header line stays', () => {
+  const rows = [
+    'function helper(a, {',
+    '  b,',
+    '}) {',
+    '  const first = assert(a);',
+    '  if (b) {',
+    '  }',
+    '}',
+    ...NESTED_CASES,
+  ];
+  assert.deepEqual(lockedOf(rows, [4]), [4]);
+});
+
+test('lockedRemovals in move scope drops a one-line method helper of a class that stays', () => {
+  const path = 't/test_a.py';
+  const rows = [
+    'class TestSum:',
+    '    def assert_total(self): pass',
+    '',
+    '    @case("[R1-01] stays")',
+    '    def test_stays(self): pass',
+  ];
+  const removals = lockedRemovals([line(path, '-', 2, rows[1])], {
+    scope: 'move',
+    assertRe: /assert/,
+    moves: [{ ...moveEntry, path }],
+    texts: new Map([[path, [rows.join('\n'), null]]]),
+  });
+  assert.deepEqual(removals, []);
+});
+
+const moved = { path: 't/a.test.mjs', to: ['t/u'], ids: ['R1-02'], stays: [] };
+const moveRun = (entry, texts, more = {}) =>
+  misses({ scope: 'move', moves: [entry], texts: new Map(Object.entries(texts)), ...more });
+
+test('findMisses in move scope lets a moved file gain only blank lines and imports', () => {
+  const added = (text) =>
+    moveRun(
+      moved,
+      { [moved.path]: ['', null], 't/u': [null, caseOf('R1-02')] },
+      { lines: [line(moved.path, '+', 1, text)] },
+    );
+  for (const text of ['  from a import b', '   ']) assert.deepEqual(added(text), [], text);
+  assert.deepEqual(added('run(); // import'), [`${moved.path}:1 line added`]);
+});
+
+test('findMisses in move scope takes an old file without any text as a file without cases', () => {
+  assert.deepEqual(moveRun(moved, { 't/u': [null, caseOf('R1-02')] }), []);
+});
+
+const changedOf = (before, after) =>
+  moveRun({ ...moved, ids: [], stays: ['R1-01'] }, { [moved.path]: [before, after], 't/u': [null, caseOf('R1-01')] });
+const CHANGED = [`case of R1-01 changed in ${moved.path}`];
+const body = (rows) => `test('[R1-01] a', () => {\n${rows}\n});\n`;
+const [ONE_CALL, TWO_CALL, THREE_CALL] = ['  one();', '  two();', '  three();'].map(body);
+
+test('findMisses in move scope compares the lines of a staying case, not only its characters', () => {
+  assert.deepEqual(changedOf(body('  x = 1 +\n2;'), body('  x = 1 \n+2;')), CHANGED);
+  assert.deepEqual(changedOf(body('  // a\rb'), body('  // ab')), CHANGED);
+  assert.deepEqual(changedOf(body('  run();').replaceAll('\n', '\r\n'), body('  run();')), []);
+});
+
+test('findMisses in move scope locks every case of a staying ID', () => {
+  assert.deepEqual(changedOf(ONE_CALL + TWO_CALL, ONE_CALL), CHANGED);
+  assert.deepEqual(changedOf(ONE_CALL, ONE_CALL + TWO_CALL), CHANGED);
+  assert.deepEqual(changedOf(ONE_CALL + TWO_CALL, ONE_CALL + THREE_CALL), CHANGED);
+});
+
+test('findMisses in move scope lets a moving and staying ID lose cases but not change one', () => {
+  const entry = { ...moved, ids: ['R1-01'], stays: ['R1-01'] };
+  const run = (after) => moveRun(entry, { [moved.path]: [ONE_CALL + TWO_CALL, after], 't/u': [null, TWO_CALL] });
+  assert.deepEqual(run(ONE_CALL), []);
+  assert.deepEqual(run(ONE_CALL + THREE_CALL), CHANGED);
+});
+
+const goneFile = (count) => [caseOf('R1-02').repeat(count), null];
+const newSuite = [null, caseOf('R1-02')];
+
+test('findMisses counts entries without a common unit suite apart', () => {
+  const moves = [movedFrom('t/a', ['t/u']), movedFrom('t/b', ['t/v'])];
+  const files = { 't/a': goneFile(2), 't/b': goneFile(2), 't/u': newSuite, 't/v': newSuite };
+  assert.deepEqual(sharedMisses(moves, files), ['R1-02 had 2 cases and has 1']);
+});
+
+test('findMisses joins two unit suites through one shared suite only', () => {
+  const moves = [movedFrom('t/a', ['t/u']), movedFrom('t/c', ['t/u', 't/v']), movedFrom('t/b', ['t/v'])];
+  const files = { 't/a': goneFile(1), 't/b': goneFile(1), 't/c': goneFile(1), 't/u': newSuite, 't/v': newSuite };
+  assert.deepEqual(sharedMisses(moves, files), ['R1-02 had 3 cases and has 2']);
+});
+
+test('findMisses leaves an entry that does not move the ID out of its count', () => {
+  const other = { path: 't/b', to: ['t/u'], ids: ['R1-03'], stays: ['R1-02'] };
+  const files = {
+    't/a': goneFile(2),
+    't/b': [caseOf('R1-02') + caseOf('R1-03'), caseOf('R1-02')],
+    't/u': [null, caseOf('R1-02') + caseOf('R1-03')],
+  };
+  assert.deepEqual(sharedMisses([movedFrom('t/a', ['t/u']), other], files), ['R1-02 had 2 cases and has 1']);
+});
+
+test('findMisses counts only the whole set once a later entry joins it', () => {
+  const moves = [movedFrom('t/a', ['t/u']), movedFrom('t/c', ['t/u']), movedFrom('t/d', ['t/u', 't/w'])];
+  const files = { 't/a': goneFile(1), 't/c': goneFile(1), 't/d': goneFile(0), 't/u': newSuite, 't/w': newSuite };
+  assert.deepEqual(sharedMisses(moves, files), []);
+});
+
+test('findMisses names one entry that lost a case although its set lost none', () => {
+  const moves = [movedFrom('t/a', ['t/u']), movedFrom('t/b', ['t/u', 't/w'])];
+  const files = { 't/a': goneFile(2), 't/b': goneFile(0), 't/u': newSuite, 't/w': newSuite };
+  assert.deepEqual(sharedMisses(moves, files), ['R1-02 had 2 cases and has 1']);
+});
+
+test('findMisses counts no case in a unit suite without a text', () => {
+  const moves = [movedFrom('t/a', ['t/u', 't/none'])];
+  assert.deepEqual(sharedMisses(moves, { 't/a': goneFile(1), 't/u': newSuite }), []);
+});
+
+test('findMisses names a lost unlisted case after the lost staying ones and before the unit gaps', () => {
+  const entry = { ...moved, stays: ['R1-01'] };
+  const texts = { [moved.path]: [caseOf('R1-01') + caseOf('R1-02') + caseOf('R1-04'), ''] };
+  const lost = [`${moved.path} has no case of R1-01`, `${moved.path} has no case of R1-04`];
+  assert.deepEqual(moveRun(entry, texts), [...lost, 'no case of R1-02 in t/u']);
+  assert.deepEqual(moveRun(entry, { ...texts, 't/u': newSuite }), lost);
+});
+
+test('findMisses in move scope without any Moves field reports the path and the missing line', () => {
+  assert.deepEqual(misses({ scope: 'move', changed: ['t/a'] }), ['t/a is no file whose cases move', 'no Moves line']);
+});
+
+test('findMisses reads no line of a moved file that lies outside the Card paths', () => {
+  const result = moveRun(
+    moved,
+    { [moved.path]: ['', null], 't/u': newSuite },
+    { paths: ['z'], changed: [moved.path], lines: [line(moved.path, '+', 1, 'const x = 1;')] },
+  );
+  assert.deepEqual(result, [`${moved.path} outside the Card's Acceptance tests`]);
+});
+
+test('findMisses outside move scope reads the lines of a path with any name', () => {
+  const lines = [line('Stryker was here', '+', 1, 'assert(x)')];
+  assert.deepEqual(misses({ scope: 'fixture', lines }), ['Stryker was here:1 assert line changed']);
+});
+
+const CASES_AT_4 = NESTED_CASES.map((row) => `  ${row}`);
+
+test('lockedRemovals in move scope finds the helper above a removed declaration', () => {
+  const inHelper = ['function helper() {', '  const first = assert(1);', '}', ...NESTED_CASES];
+  assert.deepEqual(lockedOf(inHelper, [2]), [2]);
+  const afterCloser = ['  function helper(a, {', '    b,', '  }) {', '    const first = assert(a);', '  }'];
+  assert.deepEqual(lockedOf([...afterCloser, ...CASES_AT_4], [4]), [4]);
+  const afterBlank = ['  function helper() {', ' ', '    const first = assert(1);', '  }'];
+  assert.deepEqual(lockedOf([...afterBlank, ...CASES_AT_4], [3]), [3]);
+});
+
+test('lockedRemovals in move scope drops a removed declaration without a kept helper around it', () => {
+  const alone = ['  const a = assert(1);', ...NESTED_CASES];
+  assert.deepEqual(lockedOf(alone, [1]), []);
+  const beforeOther = ['  const a = assert(1);', 'function next() {}', ...NESTED_CASES];
+  assert.deepEqual(lockedOf(beforeOther, [1]), []);
+  const sibling = ['  const kept = 1;', '  const a = assert(1);', ...NESTED_CASES];
+  assert.deepEqual(lockedOf(sibling, [2]), []);
+  const inCall = ['run(() => {', '  const a = assert(1);', '});', ...NESTED_CASES];
+  assert.deepEqual(lockedOf(inCall, [2]), []);
+  const goneHelper = ['function helper() {', '  const kept = 1;', '  const a = assert(1);', '}', ...NESTED_CASES];
+  assert.deepEqual(lockedOf(goneHelper, [1, 3]), []);
+});
+
+test('lockedRemovals in move scope judges a statement by the nearest line at the case depth or above it', () => {
+  const gone = (row) => ['function helper() {', row, '  assert(1);', '}', ...NESTED_CASES];
+  assert.deepEqual(lockedOf(gone('  '), [1, 3]), []);
+  assert.deepEqual(lockedOf(gone('      deeper();'), [1, 3]), []);
+  assert.deepEqual(lockedOf(gone('  run();'), [1, 3]), [3]);
+  const second = ['run();', 'function helper() {', '  assert(1);', '}', ...NESTED_CASES];
+  assert.deepEqual(lockedOf(second, [2, 3]), []);
+  const longCase = ['function helper() {', '    a();', '  assert(1);', '}', 'describe(() => {'];
+  const longRows = [...longCase, "  test('[R1-01] stays', () => {", '    b();', '    c();', '  });', '});'];
+  assert.deepEqual(lockedOf(longRows, [1, 3]), []);
+});
+
+test('lockedRemovals in move scope counts only removed lines of the old file as removed', () => {
+  const rows = ['function helper() {', '  const a = assert(1);', '}', ...NESTED_CASES];
+  const texts = new Map([[OLD, [rows.join('\n'), null]]]);
+  const options = { scope: 'move', assertRe: /assert/, moves: [moveEntry], texts };
+  const own = line(OLD, '-', 2, rows[1]);
+  const elsewhere = line('t/other', '-', 1, 'assert(x)');
+  assert.deepEqual(lockedRemovals([own, elsewhere], options), [
+    { path: OLD, line: 2 },
+    { path: 't/other', line: 1 },
+  ]);
+  assert.deepEqual(lockedRemovals([own, line(OLD, '+', 1, 'assert(y)')], options), [{ path: OLD, line: 2 }]);
+});
+
+test('lockedRemovals in move scope reads the last line of a case as part of it', () => {
+  const rows = ['describe(() => {', "  test('[R1-02] moves', () => assert(1));", '});'];
+  assert.deepEqual(lockedOf(rows, [2]), []);
+});
+
+test('lockedRemovals in move scope locks a line of a staying case nested in a moved one', () => {
+  const inner = ["  test('[R1-01] stays', () => {", '    assert(1);', '  });'];
+  const rows = ["test('[R1-02] moves', () => {", ...inner, '});'];
+  assert.deepEqual(lockedOf(rows, [3]), [3]);
+});
+
+test('lockedRemovals in move scope drops a case of a moving and staying ID that stayed unchanged', () => {
+  const texts = new Map([[OLD, [caseOf('R1-01').repeat(2), caseOf('R1-01')]]]);
+  const moves = [{ ...moveEntry, ids: ['R1-01'] }];
+  const removal = line(OLD, '-', 5, '  assert(1);');
+  assert.deepEqual(lockedRemovals([removal], { scope: 'move', assertRe: /assert/, moves, texts }), []);
+});
+
+test('lockedRemovals matches letter case by default, and reads Moves only in move scope', () => {
+  const texts = new Map([[OLD, [MOVED_BASE.join('\n'), null]]]);
+  const options = { assertRe: /assert/, moves: [moveEntry], texts };
+  const other = [line('t/A.test.mjs', '-', 9, 'assert(3);')];
+  assert.deepEqual(lockedRemovals(other, { ...options, scope: 'move' }), [{ path: 't/A.test.mjs', line: 9 }]);
+  assert.deepEqual(lockedRemovals(removedRows(9), { ...options, scope: 'regression' }), [{ path: OLD, line: 9 }]);
+});
+
+test('lockedRemovals in move scope locks a removed line of an old file without any text', () => {
+  const options = { scope: 'move', assertRe: /assert/, moves: [moveEntry] };
+  assert.deepEqual(lockedRemovals([line(OLD, '-', 1, 'assert(x)')], options), [{ path: OLD, line: 1 }]);
 });

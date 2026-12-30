@@ -320,7 +320,7 @@ flowchart LR
 | `repo-scout` | `work-planner` | Read-only survey → cited fact sheet; keeps raw reading out of the main context | Cheap, `low` |
 | `planner` | User (optional) | Plan mode on the strongest model for large / architecture-heavy first plans | Strongest, `high` |
 | `test-author` | `pull-work` | Failing black-box acceptance tests per Card, and locked unit tests for its `(unit)` scenarios; edits on `test-fix` Cards that keep every locked expectation | Mid, `medium` |
-| `test-reviewer` | `pull-work` | Approves/rejects fixture repairs so the author never approves its own edit | Mid, `medium` |
+| `test-reviewer` | `pull-work` | Approves/rejects fixture repairs and the cases of a move Card so the author never approves its own edit | Mid, `medium` |
 | `junior-engineer` | `pull-work` | One `junior` Card until its locked tests pass; no design decisions, never asks | Cheap or local, `medium` |
 | `senior-engineer` | `pull-work` / `work-planner` | One `senior`, setup, or escalated Card within its `Files`; never asks | Mid, `medium` |
 | `code-review` | `pull-work` (before the mutation step and the full suite) | High-confidence defects in every code `Phase`, through three Review Lenses | Mid, `medium` |

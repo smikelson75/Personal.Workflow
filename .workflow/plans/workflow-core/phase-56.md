@@ -1,0 +1,651 @@
+# P56 - The move Card takes `waiting` slow tests along
+
+- **Outcome:** when a planned Card edits a module that has `waiting` slow tests, `/work-planner` adds one move Card that puts their logic cases into locked unit suites, `/pull-work` removes the old cases after the Developer approved it, and the `Slow Test List` shows each file as `moved` or `stays`.
+- **Covers:** R220, R217 (changes to `moved` and `stays`)
+- **Invariants:**
+  - ES modules (`.mjs`), zero dependencies, Node built-ins only; scripts run from the Project Repo root.
+  - A `-core.mjs` file is pure: no argv, environment, file, network, process, stdout, stderr, exit status, or clock. Its unit suite starts no process and touches no file.
+  - A locked unit suite lies in `core/tools/workflow-core/tests/unit/` and calls only functions that its Card lists under `Public functions`.
+  - A move Card is a Card with `Kind: test-fix` and `Scope: move`. Its field `- **Moves:**` holds one sub-bullet per slow test file, in one of two forms: `<old path> -> <unit suite>[, <unit suite>...]: moves <ID>[, <ID>...]; stays <none|ID[, ID...]>`, or `<old path>: stays <ID>[, <ID>...] - <reason>` for a file none of whose cases can move.
+  - The new locked unit cases are written and compared with the old ones before `Phase Review`. The old cases are removed in `/pull-work`'s Fixture Repair, after every Card that the move Card depends on.
+  - Two paths that differ only in letter case are the same path when Git's `core.ignorecase` is `true`.
+  - Every `Scope` that exists today, and a Phase without a move Card, behaves as before, byte for byte.
+  - No `SKILL.md`, no file under `core/skills/*/references/`, and no `core/agents/*.agent.md` holds the text `slow-tests.json`.
+  - No file under `core/` names a mutation or lint tool, or spells the name of the agent-instructions file (locked `[R22-03]`).
+- **Harness:**
+  - run: `node --test --test-reporter=tap`; select `--test-name-pattern="<regex of IDs>"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R220-01]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R220: that `/work-planner` asks the list for each edited module and takes whole files, slowest first, is session behavior. S05 checks the skill's markers, and S04 checks the limit of one Card.
+  - R220: that a moved case keeps its input values and its expected result is judged by `test-reviewer`, which reads both cases. S05 checks its markers. The scripts of S01, S02, and S04 check that no ID and no case is lost.
+- **Planning sweeps:**
+  - Locked tests: none
+  - Sibling rules: not applicable - no Card adds or changes a rule about a clean tree or reverting changes
+  - Path case: S01; S02; S03; S04
+- **Modules:**
+  - Made private: none
+  - Split: none
+  - Wide, not split: none
+- **Product Map:** add workflow-core core/skills/pull-work/scripts/moved-cases-core.mjs; add workflow-core tests/unit/move-cards-core.test.mjs; add workflow-core tests/unit/moved-cases-core.test.mjs
+- **Old lint errors:** 1 in 1 files; in Cards: S02 (1); cleanup Cards: none
+- **Card Check:** 5 Cards checked (S01, S02, S03, S04, S05); 12 faults fixed (S01, S02, S04, S05); 0 unresolved
+- **Gate:**
+  - suite: `node --test --test-reporter=tap "core/tools/workflow-check/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/unit/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" "tests/integration/*.test.mjs" "tests/cli/*.test.mjs"`
+  - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace workflow-core P56` R220-01 R220-02 R220-03 R220-04 R220-12 R220-05 R220-06 R220-07 R220-08 R217-23 R217-24 R217-25 R217-26 R217-27 R220-09 R220-10 R220-11 R220-13 R220-14 R220-15 R220-16 R220-17 R220-18 R220-19 R220-20 R220-21 R220-22 R220-23 R220-24 R220-25 R220-26 R220-27 R220-28 R220-29 R220-30
+  - lock: `git diff --exit-code <Tests locked> -- core/tools/workflow-core/tests`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - Walking skeleton: core/skills/pull-work/scripts/oracle-edit.mjs check of a move Card
+
+- **Kind:** build
+- **Goal:** `oracle-edit.mjs check` accepts the draft of a move Card that removes exactly the moved cases, and names each case that is still in its old file or missing in its new one.
+- **Depends on:** none
+- **Tier:** senior - pins the `Moves` field and the reader that every later Card uses
+- **Scenarios:**
+  - Base: Plan `calc` with `Oracle` `tests/calc` and `Tests locked` at a commit that holds `tests/calc/p01-s01.test.mjs` with the cases `R1-01`, `R1-02`, and `R1-03`, and `tests/calc/unit/p04-s03.test.mjs` with the cases `R1-02` and `R1-03`. P04's Card S03 is a move Card with the line `tests/calc/p01-s01.test.mjs -> tests/calc/unit/p04-s03.test.mjs: moves R1-02, R1-03; stays R1-01`, and both files stand in its `Acceptance tests`.
+  - R220-01 (acceptance): Given the base and a draft that removes the cases `R1-02` and `R1-03` and an import that only they used, when `oracle-edit.mjs check calc S03` runs, then stdout is `Oracle edit check: pass (move)` and it exits 0; when the draft removes only `R1-02`, then stdout is `Oracle edit check: fail - tests/calc/p01-s01.test.mjs still has a case of R1-03` and it exits 1.
+  - R220-02 (unit): Given a Card section with one line of each form of `Moves`, one of them with two unit suites and `stays none`, when `readMoves` reads it, then it returns the values in file order, with `stays` as an empty array for `none`; given a line without `moves`, a line `a.test.mjs: stays R1-01 - ` with no reason, a line `a.test.mjs: stays - slow` with no ID, and a line with the ID `R1`, then each stands in `bad`; given a section without the field, then all three arrays are empty.
+  - R220-03 (unit): Given the text of a `.mjs` test file with a one-line case, a case that holds a template literal with lines at column 0 and an `assert` line after it, a case whose title stands on the line after `test(`, a helper function between two cases, and a template literal that holds the line `test('[R1-09] x', () => {`, when `casesOf` reads it, then it returns each case with its ID, first line, and last line, the helper's lines belong to no case, and `R1-09` is not returned; given a `.py` text, then each case ends before the next one.
+  - R220-04 (unit): Given an entry that moves `R1-02` and keeps `R1-01`, when `moveGaps` runs on texts where the old file still has `R1-02`, has lost `R1-01`, or the unit suite has no `R1-02`, then it returns the matching text of `Decisions` for each; given an entry with `stays` empty whose old file exists with no case, then `<path> has no case left and still exists`; given the same entry with the old file gone, then an empty array; given an ID that stands under `moves` and under `stays`, then a case in both files is no gap (failure guard).
+  - R220-12 (acceptance): Given the base with `core.ignorecase` `true` and a Card that spells the old file `tests/calc/P01-S01.test.mjs` in `Moves` and in `Acceptance tests`, when `check calc S03` runs on the right draft of R220-01, then it prints the pass line; on the draft that removes only `R1-02`, then it fails with `tests/calc/P01-S01.test.mjs still has a case of R1-03`.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p56-s01.test.mjs`, `core/tools/workflow-core/tests/unit/p56-s01.test.mjs`
+- **Files:** create `core/skills/pull-work/scripts/moved-cases-core.mjs`; edit `core/skills/pull-work/scripts/oracle-edit-core.mjs`; edit `core/skills/pull-work/scripts/oracle-edit.mjs`; edit `core/skills/pull-work/scripts/module-reader-core.mjs`; create `tests/unit/moved-cases-core.test.mjs`; edit `tests/unit/oracle-edit.test.mjs`; edit `tests/unit/module-reader-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/changed-call-core.mjs:33 - readChangedCalls(), a sub-bullet field with its unusable lines`; `core/skills/pull-work/scripts/oracle-edit-core.mjs:21 - parseCard(), which spreads the fields of a scope`; `core/skills/pull-work/scripts/oracle-edit-core.mjs:134 - findMisses()`; `core/skills/pull-work/scripts/oracle-edit.mjs:121 - judge(), which reads the texts of a call Card`; `core/skills/pull-work/scripts/module-reader-core.mjs:258 - afterGroup(), the end of a bracket group`; `core/skills/pull-work/scripts/lint-paths.mjs:73 - pathsAtRef(), the name that Git lists for a path`
+- **Decisions:**
+  - A sub-bullet of `- **Moves:**` has one of two forms: `<old path> -> <unit suite>[, <unit suite>...]: moves <ID>[, <ID>...]; stays <none|ID[, ID...]>` and `<old path>: stays <ID>[, <ID>...] - <reason>`.
+  - `readMoves(sectionText)` returns `{ moves: [{ path, to, ids, stays }], kept: [{ path, ids, reason }], bad }`. `to`, `ids`, and `stays` are arrays; `bad` holds the text of each unusable line, trimmed and without the leading `- `. The lines stand directly below `- **Moves:**`, each starting with two spaces and `- `. Backticks around a path are dropped. An ID is `R<n>-<n>` or `Q-<name>`.
+  - `casesOf(text, path)` returns `[{ id, line, end }]` with line numbers from 1, in file order. A case starts on a line that has no quote and no `(` before one `(`, an optional `name =`, and a quoted title that starts with `[<ID>]`; the title may stand on the next line. It is the rule of `OPENER` in `oracle-edit-core.mjs`, read over line ends.
+  - For a `.mjs`, `.cjs`, or `.js` path, a case is only a call that `callSpans` returns for that line, and it ends on the line of the call's closing bracket. So text inside a string or a template literal neither starts nor ends a case. For every other path, a case ends on the last line that is not blank before the next case or the end of the file.
+  - `callSpans(source)` is a new function of `module-reader-core.mjs`. It returns `{ line, end }` for each word that a `(` follows, over the tokens that `readModule` reads: the line of the word and the line of the matching `)`. With several calls on one line, `casesOf` takes the first.
+  - `moveGaps(entry, textOf)` returns texts in this order: per ID of `ids` that is not in `stays`, `<path> still has a case of <ID>`; per ID of `stays`, `<path> has no case of <ID>`; `<path> has no case left and still exists`, only when `stays` is empty; per ID of `ids`, `no case of <ID> in <to joined with ", ">`. `textOf(path)` returns the text, or null when the file is gone.
+  - `parseCard` of `oracle-edit-core.mjs` also returns `moves`, `kept`, and `badMoves` from `readMoves`. `findMisses` gives a `move` Card the texts of `moveGaps`, after the misses that have a path and line. An assert line that a `move` draft removes is no miss in this Card's version; S02 adds the rules that protect the staying cases.
+  - `lockedRemovals(lines, { scope, assertRe, moves, texts, ignoreCase })` is a new function of `oracle-edit-core.mjs` with the filter that `retry` in `oracle-edit.mjs` applies today; `retry` calls it. S02 changes only its body.
+  - In `oracle-edit.mjs`, `readInputs` accepts the scope `move`; the text of the stop for every other Card stays byte-identical, because the locked `p26-s01.test.mjs` asserts it. For a `move` Card, `texts` maps each `path` and each `to` of `moves`, spelled as on the Card, to `[<text at the base>, <text now>]`, with null for a side without the file. The pass line names the scope, as today.
+  - Both sides are read under the name that Git lists for the path. When `core.ignorecase` is `true`, a name that differs only in letter case is that name; an exact match wins. The misses print the path as on the Card.
+- **Public functions:**
+  - core/skills/pull-work/scripts/moved-cases-core.mjs: readMoves(sectionText) -> { moves, kept, bad } - used by core/skills/pull-work/scripts/oracle-edit-core.mjs
+  - core/skills/pull-work/scripts/moved-cases-core.mjs: casesOf(text, path) -> { id, line, end }[] - used by core/skills/pull-work/scripts/oracle-edit-core.mjs
+  - core/skills/pull-work/scripts/module-reader-core.mjs: callSpans(source) -> { line, end }[] - used by core/skills/pull-work/scripts/moved-cases-core.mjs
+  - core/skills/pull-work/scripts/moved-cases-core.mjs: moveGaps({ path, to, ids, stays }, textOf) -> string[] - used by core/skills/pull-work/scripts/oracle-edit-core.mjs
+  - core/skills/pull-work/scripts/oracle-edit-core.mjs: findMisses({ scope, paths, adds, calls, bad, moves, kept, badMoves, changed, lines, assertRe, newFiles, texts, ignoreCase }) -> string[] - used by core/skills/pull-work/scripts/oracle-edit.mjs
+  - core/skills/pull-work/scripts/oracle-edit-core.mjs: lockedRemovals(lines, { scope, assertRe, moves, texts, ignoreCase }) -> { path, line }[] - used by core/skills/pull-work/scripts/oracle-edit.mjs
+- **Do not:** edit `core/tools/workflow-core/tests/**`; change a miss, a pass line, or a retry answer of the scopes `fixture`, `regression`, and `call`; edit `own-tests-core.mjs`; edit a `SKILL.md`
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R220-01|R220-02|R220-03|R220-04|R220-12)\]" core/tools/workflow-core/tests/acceptance/p56-s01.test.mjs core/tools/workflow-core/tests/unit/p56-s01.test.mjs` and `node --test --test-reporter=tap tests/unit/moved-cases-core.test.mjs tests/unit/oracle-edit.test.mjs tests/unit/module-reader-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 7 files
+
+## S02 - The staying cases of a move keep every line
+
+- **Kind:** build
+- **Goal:** the check and the retry of a move Card protect every case that stays, and the Card's own tests still run when a whole file is gone.
+- **Depends on:** S01
+- **Tier:** senior - decides which edits of a locked file pass without the Developer
+- **Scenarios:**
+  - R220-05 (unit): Given the base of S01 as inputs, when `findMisses` runs on a draft that removes a line inside the staying case `R1-01`, then it returns `case of R1-01 changed in tests/calc/p01-s01.test.mjs`, and when the line is rewritten, `tests/calc/p01-s01.test.mjs:<line> line added` stands before it; on a draft that adds a line that is no import, then `tests/calc/p01-s01.test.mjs:<line> line added`; on a draft that removes one assert line of a helper and keeps the helper, then `tests/calc/p01-s01.test.mjs:<line at the base> assert line removed outside the moved cases`; on a draft that changes the unit suite, then `tests/calc/unit/p04-s03.test.mjs is no file whose cases move`; on a Card without a `Moves` line, then `no Moves line`; on a Card with an unusable line, then `Moves line not usable: <text>`; on a draft that removes the moved cases, narrows an import, and removes a whole helper with an assert line, then an empty array.
+  - R220-06 (unit): Given `Moves` with `tests/calc/p01-s01.test.mjs` and the changed path `tests/calc/P01-S01.test.mjs`, when `findMisses` runs with `ignoreCase` true, then the path is no miss; with false, then it is `tests/calc/P01-S01.test.mjs outside the Card's Acceptance tests`. Given an ID that stands under `moves` and under `stays` with two cases at the base, when one case moved and the other is unchanged, then there is no miss; when the staying one changed, then `case of <ID> changed in <path>`; given an ID that stands only under `moves`, with two cases at the base and one case in the unit suite, then `<ID> had 2 cases and has 1` (failure).
+  - R220-07 (acceptance): Given the base of S01 with `stays none` and a file that holds only `R1-02` and `R1-03`, when the draft deletes the file, then `oracle-edit.mjs check calc S03` prints `Oracle edit check: pass (move)`, and `done-when.mjs own calc P04 S03` prints one command that names the unit suite and not the deleted file; before the deletion, the command names both files.
+  - R220-08 (acceptance): Given the base of S01 and a draft that also changes the expected value of `R1-01`, when `oracle-edit.mjs retry calc S03` runs, then stdout is `Retry: none - locked assertion line changed: tests/calc/p01-s01.test.mjs:<line at the base>` and it exits 1; given a draft that only leaves `R1-03` in, then the first line is `Retry: restore` and it exits 0 (failure).
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p56-s02.test.mjs`, `core/tools/workflow-core/tests/unit/p56-s02.test.mjs`
+- **Files:** edit `core/skills/pull-work/scripts/oracle-edit-core.mjs`; edit `core/skills/pull-work/scripts/done-when.mjs`; edit `tests/unit/oracle-edit.test.mjs`
+- **Old lint fixes:**
+  - core/skills/pull-work/scripts/done-when.mjs:55 no-shadow - 'run' is already declared in the upper scope on line 199 column 10.
+- **Patterns:** `core/skills/pull-work/scripts/oracle-edit-core.mjs:95 - pathMiss(), one miss per changed path`; `core/skills/pull-work/scripts/oracle-edit-core.mjs:118 - fieldMisses(), the misses of the Card's own fields`; `core/skills/pull-work/scripts/done-when.mjs:104 - ownCommands()`
+- **Decisions:**
+  - A case stays when its ID stands under `stays` and not under `ids` of its file's entry. For an ID that stands under both, each case that the file holds now must have the text of one of its base cases; otherwise the text is `case of <ID> changed in <path>`.
+  - No case is lost: for each ID of `ids`, the cases of the ID in the old file now plus those in the unit suites of the entry are at least as many as its cases in the old file at the base; otherwise `<ID> had <n> cases and has <m>`. It is not printed for an ID that `moveGaps` already names.
+  - The staying cases of a file are compared by their text: the lines `line` to `end` of `casesOf`, in order, at the base and now. A difference gives one `case of <ID> changed in <path>` per ID. A staying ID with no case now gives only the text of `moveGaps`.
+  - An added line that is not blank gives `<path>:<line> line added`, unless its first word is `import`, `from`, `using`, or `#include`. So a helper is never rewritten.
+  - A removed line that matches the `assert` regex and lies in no case is a miss, `<path>:<line> assert line removed outside the moved cases`, unless its helper is gone as a whole: the nearest line above it that is not blank and is indented no deeper than the first case of the file is removed too. Any other removed line outside the staying cases is no miss.
+  - A changed or new path that lies under the Card's `Acceptance tests` and is no `path` of `moves` gives `<path> is no file whose cases move`. That covers the unit suites, the files under `kept`, and new files. A path that gives a path miss gives no line miss.
+  - `lockedRemovals` keeps, for a `move` Card, the removed assert lines that lie in a staying case, in a case of an ID under both lists whose `case of ... changed` text is a miss, or outside every case under the rule above. A removed assert line in any other file still counts.
+  - Order of the misses: path and line misses as today, then `case of ... changed`, then `moveGaps`, then `had <n> cases`, then the misses of the field.
+  - In `done-when.mjs`, `ownCommands` leaves out the paths of a `Scope: move` Card that do not exist. When none is left, it stops with `<SNN> has no own test`. The IDs come from `Restores`, as for every other `test-fix` Card, so `own-tests-core.mjs` does not change.
+- **Public functions:**
+  - core/skills/pull-work/scripts/oracle-edit-core.mjs: findMisses({ scope, paths, adds, calls, bad, moves, kept, badMoves, changed, lines, assertRe, newFiles, texts, ignoreCase }) -> string[] - used by core/skills/pull-work/scripts/oracle-edit.mjs
+  - core/skills/pull-work/scripts/oracle-edit-core.mjs: lockedRemovals(lines, { scope, assertRe, moves, texts, ignoreCase }) -> { path, line }[] - used by core/skills/pull-work/scripts/oracle-edit.mjs
+- **Do not:** edit `core/tools/workflow-core/tests/**`; edit `oracle-edit.mjs` or `moved-cases-core.mjs`; change a miss or a retry answer of the scopes `fixture`, `regression`, and `call`
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R220-05|R220-06|R220-07|R220-08)\]" core/tools/workflow-core/tests/acceptance/p56-s02.test.mjs core/tools/workflow-core/tests/unit/p56-s02.test.mjs` and `node --test --test-reporter=tap tests/unit/oracle-edit.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S03 - `slow-tests.mjs` sets entries to `moved` and `stays`
+
+- **Kind:** build
+- **Goal:** `slow-tests.mjs moved` and `slow-tests.mjs stays` change the state of the files that a move Card names, and refuse a file whose moved cases are still in it.
+- **Depends on:** S01
+- **Tier:** senior - the only writer of the two states that P57 counts
+- **Scenarios:**
+  - Base: the base of S01 with the moved cases removed, and a list with `tests/calc/p01-s01.test.mjs` (`waiting`, 12.5), `tests/calc/p01-s02.test.mjs` (`waiting`, 5), and `tests/calc/p01-s03.test.mjs` (`waiting`, 4). S03's `Moves` also holds `tests/calc/p01-s03.test.mjs: stays R1-07 - connection between two commands`.
+  - R217-23 (acceptance): Given the base, when `slow-tests.mjs moved calc P04 S03` runs, then the entry of `p01-s01.test.mjs` has the state `moved`, `seconds` 12.5, and `to` with the one unit suite, the other two entries are unchanged, stdout is `Slow tests: 1 moved, 2 waiting`, and it exits 0; when it runs again, then stdout is empty, the file is byte-identical, and it exits 0.
+  - R217-24 (acceptance): Given the base with the case `R1-03` still in the old file, when `moved calc P04 S03` runs, then stdout is `Slow Test List stopped: tests/calc/p01-s01.test.mjs still has a case of R1-03`, it exits 3, and the list is byte-identical (failure).
+  - R217-25 (acceptance): Given the base, when `slow-tests.mjs stays calc P04 S03` runs, then stdout is `Slow tests: 1 stays, 2 waiting`, and `list --state stays` prints `tests/calc/p01-s03.test.mjs - stays - 4.0s - connection between two commands`.
+  - R217-26 (acceptance): Given no list, when `moved calc P04 S03` runs, then stdout is `No Slow Test List` and it exits 3; given a list that is no JSON, then stdout is `Slow Test List not valid - not valid JSON` and it exits 2; given no Card S09, when `stays calc P04 S09` runs, then stdout is `Slow Test List stopped: no Card S09 in .workflow/plans/calc/phase-04.md` and it exits 3; given `moved calc P04`, then stderr starts with `usage: node slow-tests.mjs` and it exits 2 (failure).
+  - R217-27 (unit): Given entries, when `setStates` gets a change for a path with no entry, then it returns `{ fault: '<path> is not in the Slow Test List' }`; for an entry with the state `stays` that is to become `moved`, then `{ fault: '<path> is stays, not waiting' }`; for a `to` outside every `unit/` folder, then `{ fault: '<path> is no locked unit suite' }`; for an entry that already has the wanted state and value, then `changed` is 0 and the entries are equal; for `Tests/Calc/a.test.mjs` with `ignoreCase` true, then the entry `tests/calc/a.test.mjs` changes and keeps its own spelling.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p56-s03.test.mjs`, `core/tools/workflow-core/tests/unit/p56-s03.test.mjs`
+- **Files:** edit `core/skills/work-planner/scripts/slow-tests.mjs`; edit `core/skills/work-planner/scripts/slow-tests-core.mjs`; edit `tests/unit/slow-tests-core.test.mjs`
+- **Patterns:** `core/skills/work-planner/scripts/slow-tests.mjs:142 - update(), which writes the list only when it changes`; `core/skills/work-planner/scripts/slow-tests.mjs:155 - fill(), the answers for a list that is not valid`; `core/skills/work-planner/scripts/slow-tests-core.mjs:42 - isUnitSuite()`; `core/skills/pull-work/scripts/lint-exception-core.mjs:12 - cardSection(), the text of one Card`
+- **Decisions:**
+  - Both verbs take `<slug> <PNN> <SNN>` and read `readMoves(cardSection(<phase text>, <SNN>))` of `.workflow/plans/<slug>/phase-NN.md`. The usage text gains one line with both verbs.
+  - `setStates(entries, changes, { oracles, ignoreCase })` returns `{ entries, changed }` or `{ fault }` for the first fault. A change is `{ path, state: 'moved', to }` or `{ path, state: 'stays', reason }`. Only a `waiting` entry changes. An entry keeps its `path` and `seconds`, and gets only the key of its state. The three faults are `<path> is not in the Slow Test List`, `<path> is <state>, not waiting`, and `<path> is no locked unit suite`, whose path is the offending one of `to`.
+  - `moved` takes the entries of `moves`, and `stays` those of `kept`. A Card without such an entry prints nothing and exits 0. An unusable `Moves` line prints `Slow Test List stopped: Moves line not usable: <text>` and exits 3.
+  - `moved` first runs `moveGaps` on the working tree for every entry; the first text stops it. No entry changes when any stops.
+  - The printed line is `Slow tests: <n> <moved|stays>, <w> waiting`, with `<n>` the entries this run changed. Neither verb runs Git or commits.
+  - `isUnitSuite` becomes public, unchanged, for S04.
+- **Public functions:**
+  - core/skills/work-planner/scripts/slow-tests-core.mjs: setStates(entries, changes, { oracles, ignoreCase }) -> { entries, changed } | { fault } - used by core/skills/work-planner/scripts/slow-tests.mjs
+  - core/skills/work-planner/scripts/slow-tests-core.mjs: isUnitSuite(path, { oracles, ignoreCase }) -> boolean - used by core/skills/work-planner/scripts/card-review.mjs
+- **Do not:** edit `core/tools/workflow-core/tests/**`; change `list`, `fill`, `commit`, or `slow-fill-core.mjs`; set an entry back to `waiting`; edit a `SKILL.md`
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R217-23|R217-24|R217-25|R217-26|R217-27)\]" core/tools/workflow-core/tests/acceptance/p56-s03.test.mjs core/tools/workflow-core/tests/unit/p56-s03.test.mjs` and `node --test --test-reporter=tap tests/unit/slow-tests-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S04 - `card-review.mjs ready` checks the move Card
+
+- **Kind:** build
+- **Goal:** no Checkpoint is shown while a move Card names a file that is not `waiting`, loses a `Scenario` ID, or is the second one of its Phase.
+- **Depends on:** S01, S03
+- **Tier:** senior - gates every Checkpoint that edits locked tests
+- **Scenarios:**
+  - Base: `calc` P05 with the planned `build` Card S01 that edits `src/total.mjs`, and the planned move Card S02 that depends on S01, lists `src/total.mjs: total(items) -> number` under `Public functions`, and moves `R1-02` and `R1-03` of `tests/calc/p01-s01.test.mjs`, which holds `R1-01` to `R1-03`, to `tests/calc/unit/p05-s02.test.mjs`. The old cases are still in place, the unit suite holds both new cases, the list has the old file as `waiting`, and both Cards are checked.
+  - R220-09 (acceptance): Given the base, when `card-review.mjs ready calc P05` runs, then stdout is `Checkpoint ready: S01, S02` and it exits 0; given a second move Card S03, then a line is `Move Cards: S02, S03 - a Phase has one` and it exits 1; given also the header line `- **Move limit:** off - R1 moves every slow test`, then it exits 0.
+  - R220-10 (acceptance): Given the base with a fourth case `R1-04` in the old file, then a line is `Moves: S02: tests/calc/p01-s01.test.mjs has a case of R1-04 that the Card does not list`; with no `R1-03` in the unit suite, then `Moves: S02: no case of R1-03 in tests/calc/unit/p05-s02.test.mjs`; with no list, then `Moves: S02: tests/calc/p01-s01.test.mjs is not waiting in the Slow Test List`; each exits 1 (failure).
+  - R220-11 (unit): Given one fault per phase text, when `moveCardProblems` runs, then it returns the matching text of `Decisions` for each: the `small` lane, a Card with no `Moves` line, an unusable line, a path that stands twice, an ID with two old cases and one new one, an ID of the Card that the old file does not hold, a path or suite that `Acceptance tests` does not name, an ID that `Restores` does not name, a suite that is no locked unit suite, and a Card that edits a listed module and that the move Card does not depend on; given `ignoreCase` true and a path in another letter case, then none.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p56-s04.test.mjs`, `core/tools/workflow-core/tests/unit/p56-s04.test.mjs`
+- **Files:** create `core/skills/work-planner/scripts/move-cards-core.mjs`; edit `core/skills/work-planner/scripts/card-review.mjs`; create `tests/unit/move-cards-core.test.mjs`
+- **Patterns:** `core/skills/work-planner/scripts/phase-cut-core.mjs:45 - cutProblems(), a pure check of the phase text`; `core/skills/work-planner/scripts/modules-line-core.mjs:54 - edits(), whether a Card edits a path`; `core/skills/work-planner/scripts/card-review.mjs:195 - ready(), which joins the problems`
+- **Decisions:**
+  - `moveCardProblems(phaseText, { presented, lane, waiting, textOf, isSuite, ignoreCase })` returns the problems, `[]` without a move Card. `waiting` holds the paths of the active `Product`'s `waiting` entries, `textOf(path)` the text or null, `isSuite(path)` whether it is a locked unit suite of the active Plan. Only the Cards in `presented` are checked one by one; the limit counts every move Card of the phase file.
+  - The problems of the Phase: `Move Cards: the small lane has none`; `Move Cards: <SNN>, <SNN>[, ...] - a Phase has one`, unless the phase header holds `- **Move limit:** off - <reason>` with a reason.
+  - The problems of a Card, each starting `Moves: <SNN>: `, in this order: `line is missing`; `cannot read <text>`; `<path> is named twice`; `<path> is not waiting in the Slow Test List`; `<path> has a case of <ID> that the Card does not list`; `<path> has no case of <ID>`; `no case of <ID> in <suites joined with ", ">`; `<ID> has <n> cases in <path> and <m> in the unit suites`, for an ID that stands only under `moves` and has at least 1 new case but fewer than old ones; `<path> is no locked unit suite`; `Acceptance tests does not name <path>`; `Restores does not name <ID>`; `must depend on <SNN>, which edits <path>`.
+  - `<text>` of an unusable line is as `readMoves` returns it in `bad`. A path that stands on several lines gives `<path> is named twice` once, and only its first line is checked further.
+  - A `kept` entry is checked for a readable line, for standing once, for its `waiting` state, and for the IDs of its file; its file stands in no other field.
+  - The last problem concerns each Card of the Phase, except `test-fix` Cards, whose `Files` hold the path of a function that the move Card lists under `Public functions`. The dependency may go through other Cards (`allDepends`).
+  - `Moves` is no checked field of `Card Check` (R174), so a change to it makes no check due. `card-review-core.mjs` does not change.
+  - `ready` runs the check without `--setup` only, after the `Walking skeleton` problems. A list that is missing or not valid gives an empty `waiting`. The list is read through `readSlowTests` and `selectEntries`.
+- **Public functions:**
+  - core/skills/work-planner/scripts/move-cards-core.mjs: moveCardProblems(phaseText, { presented, lane, waiting, textOf, isSuite, ignoreCase }) -> string[] - used by core/skills/work-planner/scripts/card-review.mjs
+- **Do not:** edit `core/tools/workflow-core/tests/**`; edit `slow-tests.mjs`, `slow-tests-core.mjs`, `moved-cases-core.mjs`, or `card-review-core.mjs`; print the path of the list file; compare expected results in the script
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R220-09|R220-10|R220-11)\]" core/tools/workflow-core/tests/acceptance/p56-s04.test.mjs core/tools/workflow-core/tests/unit/p56-s04.test.mjs` and `node --test --test-reporter=tap tests/unit/move-cards-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S05 - The skills, formats, and agents carry a move Card from plan to `moved`
+
+- **Kind:** build
+- **Goal:** `/work-planner` plans and presents a move Card, `/pull-work` removes the old cases and records the state, and the two test agents know the rules of a move.
+- **Depends on:** S02, S03, S04
+- **Tier:** senior - joins two skills, two formats, and two agents without a contradiction
+- **Scenarios:**
+  - R220-13 (acceptance): Given work-planner's `SKILL.md`, when it is read, then it holds the heading `## Slow Tests` with lines that start with `- Ask:`, `- Limit:`, `- Never:`, `- Card:`, `- Compare:`, and `- Approved:`; `- Ask:` names `slow-tests.mjs list --product <slug> --state waiting --for`; `- Limit:` names `Move limit`; `- Never:` names `Relief`, `small`, and `sibling`; `- Compare:` names `test-reviewer`; `- Approved:` names `slow-tests.mjs stays <slug> <PNN> <SNN>`; and step `0b.` and step 1 of Phase Review name `## Slow Tests`.
+  - R220-14 (acceptance): Given pull-work's `SKILL.md`, when it is read, then `## Fixture Repair` holds one line that starts with `- Move Card:` and names `Scope: move`, `Depends on`, `done-when.mjs own`, `slow-tests.mjs moved <slug> <PNN> <SNN>`, `test(<slug>): move cases for SNN`, and `blocked`; and the row `Fixture Repair passed` of `## Commits` holds `test(<slug>): move cases for SNN`.
+  - R220-15 (acceptance): Given `PHASE-FORMAT.md` and `PLAN-FORMAT.md`, when they are read, then the `Scope` field names `move`, one line starts with `- **Moves:**` and holds both forms of its sub-bullets, one line starts with `- **Move limit:**`, `## Fixture Repair Check` names `Scope: move`, and the lines `PNN S03, S04` and `fixture repair S06` of `PLAN-FORMAT.md` name `Scope: move`.
+  - R220-16 (acceptance): Given `test-author.agent.md` and `test-reviewer.agent.md`, when they are read, then `test-author` holds one line that starts with ``- `test-fix` cards with `Scope: move` `` and names `Scenario` ID, `input values`, and `expected result`; `test-reviewer` holds one line that starts with `- Move cards:`, names the same three, and names `replace checks 1-4`.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p56-s05.test.mjs`
+- **Files:** edit `core/skills/work-planner/SKILL.md`; edit `core/skills/work-planner/references/PHASE-FORMAT.md`; edit `core/skills/work-planner/references/PLAN-FORMAT.md`; edit `core/skills/pull-work/SKILL.md`; edit `core/agents/test-author.agent.md`; edit `core/agents/test-reviewer.agent.md`
+- **Patterns:** `core/skills/work-planner/SKILL.md:220 - ## Modules, a section of labeled lines that Plan mode names`; `core/skills/pull-work/SKILL.md:115 - the - Tag retry: line of ## Fixture Repair`; `core/skills/work-planner/references/PHASE-FORMAT.md:48 - the Changed calls field of one Scope`
+- **Decisions:**
+  - The line `- **Moves:**` of `PHASE-FORMAT.md` holds both forms of a sub-bullet, word for word: `<old path> -> <unit suite>[, <unit suite>...]: moves <ID>[, <ID>...]; stays <none|ID[, ID...]>` and `<old path>: stays <ID>[, <ID>...] - <reason>`.
+  - `- Ask:` at Phase Review, after step `0b.` and before `Card Check`, so that the planned Cards of Plan, Reconcile, and Defect are all covered: for each existing module that a planned Card edits, and for its command shell, run `node .github/skills/work-planner/scripts/slow-tests.mjs list --product <slug> --state waiting --for <module> --for <shell>`. Exit 3 or exit 2 plans no Card. With at least 1 line, add one move Card.
+  - `- Limit:` one move Card per Phase, however many modules have `waiting` tests. It takes whole files, slowest first, while the Card stays under about 60 lines. A file that does not fit stays `waiting`. Only a Phase whose requirement is to move slow tests has more, with the header line `- **Move limit:** off - <reason>`.
+  - `- Never:` a `Relief` Phase, the `small` lane, a Phase whose planned Cards edit no module, a Card that `/pull-work` writes, and a new Phase that holds only a defect fix (R21) get none; `waiting` tests of a sibling `Product` are never moved.
+  - `- Card:` title `## SNN - Move slow tests of <module>`, `Kind: test-fix`, `Scope: move`, `Moves` (PHASE-FORMAT), `Restores` with every ID that the `->` lines name, `Acceptance tests` with each old file and each unit suite, `Public functions` with what the new cases call, `Files: none`, and `Depends on` with every Card that edits, narrows, or splits a listed module. A case moves when it proves only what a listed public function returns. A case for a command, a file, or a connection stays, and each of them that the file proved keeps at least 1 acceptance case. A file none of whose cases can move gets a `stays <IDs> - <reason>` line. Every ID that a file holds stands on its line.
+  - `- Compare:` at Phase Review step 1, `test-author` (or the session, by the rule of that step) writes the new unit cases from the old ones and leaves the old files unchanged. Then `test-reviewer` compares each new case with its old one. On `reject` the author corrects the cases once and `test-reviewer` runs once more; a case that is still rejected does not move: its new case is removed and its ID goes under `stays`, and a file with no ID left to move leaves the Card and stays `waiting`. So the Card is never presented with a rejected case. The Checkpoint shows, per file, its IDs, the IDs that move, and the IDs that stay.
+  - `- Approved:` run `slow-tests.mjs stays <slug> <PNN> <SNN>` when the Card has a line without `->`, before the commit that holds `plan.md`. The Card becomes `ready`, or `completed` when no line has `->`. A `ready` move Card never stands in a `PNN S..` part of `Next`; the line `PNN S03, S04` of `PLAN-FORMAT.md` gets that exception.
+  - `- Move Card:` when every Card in its `Depends on` is `completed` and no slice other than a move Card is `ready` or `in progress`, set `Next: fixture repair SNN` for the lowest such move Card, one after the other. Before step 1, run the output of `done-when.mjs own <slug> <PNN> <SNN>`: the old and the new cases pass. A failure takes the blocked path of `## Escalation`. Then steps 1 to 4 run, with `test-author` removing the moved cases and whatever only they used, or the whole file when no case stays. After the approval and before the first commit, run `slow-tests.mjs moved <slug> <PNN> <SNN>` and copy its line into the Brief; a non-zero exit stops nothing. The commits are `test(<slug>): move cases for SNN` and `docs(<slug>): relock tests after SNN`, which carries the list. On a reject the Card keeps `Scope: move` and takes the blocked path instead of `- Reject:`.
+  - The `- Move cards:` line of `test-reviewer` says that these checks replace checks 1-4 for a move Card. It names two moments: before the removal the reviewer reads the old and new cases, and after it the diff. In both it rejects a moved case whose ID, input values, or expected result differ, and a staying case that changed.
+  - The `## Fixture Repair` heading paragraph, the `When a Scope: fixture ...` paragraph of `## Dispatch`, and the existing bullets keep their text; each new rule is a new line or an added clause.
+- **Public functions:** none
+- **Do not:** edit `core/tools/workflow-core/tests/**`; name the list file; edit a README or `docs/**`; change a rule of the scopes `fixture`, `regression`, `call`, and `assertion`
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R220-13|R220-14|R220-15|R220-16)\]" core/tools/workflow-core/tests/acceptance/p56-s05.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S06 - Regression cases for S07
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R220-18, R220-19, R220-20, R220-21, R220-22
+- **Restores:** R220-18, R220-19, R220-20, R220-21, R220-22
+- **Acceptance tests:** `core/tools/workflow-core/tests/unit/p56-s02.test.mjs`, `core/tools/workflow-core/tests/unit/p56-s04.test.mjs`
+- **Goal:** a move never loses a locked case without a miss (R218, R220). The findings: one new case satisfies two old files that share an ID and a unit suite, so one locked case is lost; and a draft can remove or change a locked case whose ID the Card lists under neither `moves` nor `stays`. Each case below is one new test with the ID in its title. Failing inputs:
+  - R220-18 (in `p56-s02.test.mjs`): two entries, `a.test.mjs -> unit/u.test.mjs: moves R1-02; stays none` and the same for `b.test.mjs`; each old file holds one `R1-02` case at the base, `u` holds one `R1-02` case at the base and now, and the draft deletes both old files. `findMisses` returns exactly `R1-02 had 2 cases and has 1`. Now it returns an empty array.
+  - R220-19 (in `p56-s04.test.mjs`): a move Card S02 with the same two `Moves` lines, both old files still in place with one `R1-02` case each, and one `R1-02` case in the unit suite. `moveCardProblems` returns one problem, and it starts with `Moves: S02: R1-02 has 2 cases in `. Now it returns an empty array.
+  - R220-20 (in `p56-s02.test.mjs`): an old file with the cases `R1-01`, `R1-02`, and `R1-04`, and the entry `moves R1-02; stays R1-01`; the draft removes `R1-02` and `R1-04`. `findMisses` returns `<path> has no case of R1-04`, and `lockedRemovals` returns the assert lines of `R1-04` at the base. Now both are empty.
+  - R220-21 (in `p56-s02.test.mjs`): the same entry and old file; the draft removes `R1-02` and only the assert line inside `R1-04`. `findMisses` returns `case of R1-04 changed in <path>`. Now it is empty.
+  - R220-22 (in `p56-s02.test.mjs`): an old file with `R1-02` and `R1-04`, the entry `moves R1-02; stays none`, and the whole file deleted. `findMisses` returns `<path> has no case of R1-04`. Now it is empty.
+- **Public functions:**
+  - core/skills/pull-work/scripts/oracle-edit-core.mjs: findMisses({ scope, paths, adds, calls, bad, moves, kept, badMoves, changed, lines, assertRe, newFiles, texts, ignoreCase }) -> string[] - used by core/skills/pull-work/scripts/oracle-edit.mjs
+  - core/skills/pull-work/scripts/oracle-edit-core.mjs: lockedRemovals(lines, { scope, assertRe, moves, texts, ignoreCase }) -> { path, line }[] - used by core/skills/pull-work/scripts/oracle-edit.mjs
+  - core/skills/work-planner/scripts/move-cards-core.mjs: moveCardProblems(phaseText, { presented, lane, waiting, textOf, isSuite, ignoreCase }) -> string[] - used by core/skills/work-planner/scripts/card-review.mjs
+- **Verdict:** approve
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R220-18|R220-19|R220-20|R220-21|R220-22)\]" core/tools/workflow-core/tests/unit/p56-s02.test.mjs core/tools/workflow-core/tests/unit/p56-s04.test.mjs` exits 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 2 files
+
+## S07 - Review round 1 fix: a move loses a locked case that no miss names
+
+- **Kind:** fix
+- **Goal:** the Checkpoint check, the draft check, and the retry of a move Card name every locked case that a move would lose; reaches: `Scope: move` Cards; `standard` lane; `card-review.mjs ready`, `oracle-edit.mjs check` and `retry`; two or more `->` lines that hold the same ID and share at least one unit suite, with the old files kept or deleted; an old file whose base holds an unlisted ID, with the case removed, with the case changed, or with the whole file deleted under `stays none`
+- **Depends on:** S06
+- **Tier:** senior - counts over several entries and decides which removed lines a retry may not restore
+- **Restores:** review - one new case satisfies two old files that share an ID and a unit suite, so one locked case is lost with no miss; a draft can remove or change a locked case whose ID the Card lists under neither `moves` nor `stays`; reaches: `Scope: move` Cards; `standard` lane; `card-review.mjs ready`, `oracle-edit.mjs check` and `retry`; two or more `->` lines that hold the same ID and share at least one unit suite, with the old files kept or deleted; an old file whose base holds an unlisted ID, with the case removed, with the case changed, or with the whole file deleted under `stays none`
+- **Pre-fix:** aeb55801e7b9731e7aa5b002e5c85717b956d104
+- **Files:** edit `core/skills/pull-work/scripts/oracle-edit-core.mjs`; edit `core/skills/work-planner/scripts/move-cards-core.mjs`; edit `tests/unit/oracle-edit.test.mjs`; edit `tests/unit/move-cards-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/oracle-edit-core.mjs:196 - lostCases(), the count of one entry`; `core/skills/pull-work/scripts/oracle-edit-core.mjs:118 - changedStays(), the staying IDs of one entry`; `core/skills/pull-work/scripts/oracle-edit-core.mjs:240 - countsInMove(), which removed assert lines a retry counts`; `core/skills/work-planner/scripts/move-cards-core.mjs:80 - fewerCases(), the count of one entry`
+- **Decisions:**
+  - The count per entry stays. In addition, an ID that stands under `ids` of two or more entries that share a unit suite is counted over all those entries together, with each file counted once.
+  - In `findMisses`, a shortfall of that joined count gives `<ID> had <n> cases and has <m>`, with `<n>` the cases in the old files at the base and `<m>` the cases in the old files now plus those in the unit suites. One ID gives this text once. It is still not printed for an ID that `moveGaps` already names.
+  - In `moveCardProblems`, a shortfall of that joined count gives `<ID> has <n> cases in <old paths joined with ", "> and <m> in the unit suites`, once per ID. The other conditions of that text stay: the ID stands only under `moves` and has at least 1 new case.
+  - An ID that the old file holds at the base and that the Card lists under neither `moves` nor `stays` counts as a staying ID of that file, in both `findMisses` and `lockedRemovals`. Its texts are the existing ones: `<path> has no case of <ID>` when no case is left, and `case of <ID> changed in <path>` when a case changed.
+  - `<path> has no case left and still exists` keeps its rule: it is given only when the `stays` list of the Card is empty and the file holds no case.
+  - A draft that leaves an unlisted case unchanged gives no miss for it.
+  - The order of the misses stays as it is today.
+- **Public functions:** none
+- **Do not:** edit `core/tools/workflow-core/tests/**`; edit `moved-cases-core.mjs`, `oracle-edit.mjs`, or `card-review.mjs`; change a miss or a retry answer of the scopes `fixture`, `regression`, and `call`
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R220-18|R220-19|R220-20|R220-21|R220-22)\]" core/tools/workflow-core/tests/unit/p56-s02.test.mjs core/tools/workflow-core/tests/unit/p56-s04.test.mjs` and `node --test --test-reporter=tap tests/unit/oracle-edit.test.mjs tests/unit/move-cards-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 4 files
+- **Old lint errors left:** 0
+
+## S08 - Regression cases for S09
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R220-17
+- **Restores:** R220-17
+- **Acceptance tests:** `core/tools/workflow-core/tests/unit/p56-s02.test.mjs`
+- **Goal:** a helper that a move removes as a whole is no miss, also when its header line matches the `assert` regex (R220). The finding: the header line of such a helper is read as an assert line outside every case, so `check` fails and `retry` answers `Retry: none`. One new test with the ID in its title. Failing input:
+  - R220-17: an old file with a kept import, below it the top-level line `const isTotal = (text) => /^total/.test(text);`, a staying case, and a moved case that alone calls `isTotal`, with the `assert` regex `^\s*assert|\btest\(`. The draft removes that line and the moved case. `findMisses` returns an empty array and `lockedRemovals` returns an empty array. Now both name the helper line. In the same test, a removed top-level statement `assert.ok(true);` still gives `<path>:<line at the base> assert line removed outside the moved cases`.
+- **Public functions:**
+  - core/skills/pull-work/scripts/oracle-edit-core.mjs: findMisses({ scope, paths, adds, calls, bad, moves, kept, badMoves, changed, lines, assertRe, newFiles, texts, ignoreCase }) -> string[] - used by core/skills/pull-work/scripts/oracle-edit.mjs
+  - core/skills/pull-work/scripts/oracle-edit-core.mjs: lockedRemovals(lines, { scope, assertRe, moves, texts, ignoreCase }) -> { path, line }[] - used by core/skills/pull-work/scripts/oracle-edit.mjs
+- **Verdict:** approve
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R220-17)\]" core/tools/workflow-core/tests/unit/p56-s02.test.mjs` exits 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S09 - Review round 1 fix: a helper removed as a whole is reported as a loose assert line
+
+- **Kind:** fix
+- **Goal:** the draft check and the retry of a move Card accept a helper that is gone as a whole, whatever its header line holds; reaches: `test-fix` Cards with `Scope: move`; `standard` lane; `oracle-edit.mjs check` and `retry`; a one-line helper, or a longer helper whose header line matches the regex, when the line above it that `isLooseRemoval` finds stays
+- **Depends on:** S07, S08
+- **Tier:** senior - decides which removed assert lines pass without the Developer
+- **Restores:** review - the header line of a helper that is removed as a whole is read as an assert line outside every case when that line matches the `assert` regex; reaches: `test-fix` Cards with `Scope: move`; `standard` lane; `oracle-edit.mjs check` and `retry`; a one-line helper, or a longer helper whose header line matches the regex, when the line above it that `isLooseRemoval` finds stays
+- **Pre-fix:** aeb55801e7b9731e7aa5b002e5c85717b956d104
+- **Files:** edit `core/skills/pull-work/scripts/oracle-edit-core.mjs`; edit `tests/unit/oracle-edit.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/oracle-edit-core.mjs:147 - isLooseRemoval(), which looks only at the lines above the removed line`
+- **Decisions:**
+  - A removed line that opens its own helper is no loose removal. Such a line lies in no case, is indented no deeper than the first case of the file, and starts a declaration: `function`, `async function`, `const`, `let`, `var`, `class`, or `def`, each also after `export` or `export default`.
+  - A bare top-level statement stays a miss when it is removed: `assert...`, a loop, or a call that is no declaration.
+  - A removed assert line inside a helper whose header line stays is still a miss.
+  - `findMisses` and `lockedRemovals` use the same rule.
+- **Public functions:** none
+- **Do not:** edit `core/tools/workflow-core/tests/**`; edit `oracle-edit.mjs` or `moved-cases-core.mjs`; change a miss or a retry answer of the scopes `fixture`, `regression`, and `call`
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R220-17)\]" core/tools/workflow-core/tests/unit/p56-s02.test.mjs` and `node --test --test-reporter=tap tests/unit/oracle-edit.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 2 files
+- **Old lint errors left:** 0
+
+## S10 - Regression cases for S11
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R220-23, R220-24, R220-25, R220-26
+- **Restores:** R220-23, R220-24, R220-25, R220-26
+- **Acceptance tests:** `core/tools/workflow-core/tests/unit/p56-s04.test.mjs`
+- **Goal:** the Checkpoint refuses each path that `oracle-edit.mjs` and `slow-tests.mjs` refuse after the approval (R217, R220). The finding: `moveCardProblems` compares paths after `posix.normalize` and the later scripts do not, so a path that is not in plain repo-relative form passes the Checkpoint and fails after it. The base of each case is the right move Card S02 of `p56-s04.test.mjs`, with `textOf` also reading the changed spelling. Each case is one new test with the ID in its title. Failing inputs:
+  - R220-23: the `Moves` line `./tests/calc/p01-s01.test.mjs -> tests/calc/unit/p05-s02.test.mjs: moves R1-02, R1-03; stays R1-01`. The problems hold `Moves: S02: ./tests/calc/p01-s01.test.mjs is not waiting in the Slow Test List`.
+  - R220-24: the line `./tests/calc/p01-s01.test.mjs: stays R1-01, R1-02, R1-03 - command`. The problems hold `Moves: S02: ./tests/calc/p01-s01.test.mjs is not waiting in the Slow Test List`.
+  - R220-25: a plain `Moves` line, and `Acceptance tests` that names `./tests/calc/p01-s01.test.mjs` in place of the plain path. The problems hold `Moves: S02: Acceptance tests does not name tests/calc/p01-s01.test.mjs`.
+  - R220-26: the suite `tests/calc/unit//p05-s02.test.mjs` in `Moves` and in `Acceptance tests`, with an `isSuite` that answers true for it. The problems hold `Moves: S02: tests/calc/unit//p05-s02.test.mjs is no locked unit suite`.
+- **Public functions:**
+  - core/skills/work-planner/scripts/move-cards-core.mjs: moveCardProblems(phaseText, { presented, lane, waiting, textOf, isSuite, ignoreCase }) -> string[] - used by core/skills/work-planner/scripts/card-review.mjs
+- **Verdict:** approve
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R220-23|R220-24|R220-25|R220-26)\]" core/tools/workflow-core/tests/unit/p56-s04.test.mjs` exits 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S11 - Review round 1 fix: the Checkpoint accepts a path spelling that the later scripts refuse
+
+- **Kind:** fix
+- **Goal:** `card-review.mjs ready` refuses each path of a move Card that is not in plain repo-relative form; reaches: `Scope: move` Cards; `standard` lane; `card-review.mjs ready`, then `oracle-edit.mjs check` and `retry`, and `slow-tests.mjs moved` and `stays`; `./`, `//`, `/./`, or `/../` in an old path, a kept path, or an `Acceptance tests` path, and `//`, `/./`, `/../`, or a backslash after `unit/` in a suite path
+- **Depends on:** S07, S10
+- **Tier:** junior - one comparison and one path rule, pinned
+- **Restores:** review - a path of a move Card that is not in plain repo-relative form passes the Checkpoint and fails after approval; reaches: `Scope: move` Cards; `standard` lane; `card-review.mjs ready`, then `oracle-edit.mjs check` and `retry`, and `slow-tests.mjs moved` and `stays`; `./`, `//`, `/./`, or `/../` in an old path, a kept path, or an `Acceptance tests` path, and `//`, `/./`, `/../`, or a backslash after `unit/` in a suite path
+- **Pre-fix:** aeb55801e7b9731e7aa5b002e5c85717b956d104
+- **Files:** edit `core/skills/work-planner/scripts/move-cards-core.mjs`; edit `tests/unit/move-cards-core.test.mjs`
+- **Patterns:** `core/skills/work-planner/scripts/move-cards-core.mjs:16 - keyOf(), which normalizes the path`; `core/skills/work-planner/scripts/move-cards-core.mjs:91 - fieldProblems(), the text for a suite`; `core/skills/pull-work/scripts/oracle-edit-core.mjs:102 - movedEntry(), which compares with foldPath only`
+- **Decisions:**
+  - `moveCardProblems` compares the paths of `Moves`, of `Acceptance tests`, and of `waiting` with `foldPath` only, and never after `posix.normalize`. So `./a.test.mjs` is not `a.test.mjs`.
+  - A suite path of `to` is in plain repo-relative form when it holds no backslash, equals its own `posix.normalize`, does not start with `/`, and does not start with `../`. A suite path that is not gives `<path> is no locked unit suite`, also when `isSuite` answers true.
+  - The lookup of the `Public functions` paths in `dependProblems` stays as it is, with `posix.normalize`.
+  - A path that differs only in letter case is still the same path when `ignoreCase` is true.
+  - No text and no order of the problems changes.
+- **Public functions:** none
+- **Do not:** edit `core/tools/workflow-core/tests/**`; edit `card-review.mjs`, `slow-tests-core.mjs`, or a script under `core/skills/pull-work/`; make a later script accept such a path
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R220-23|R220-24|R220-25|R220-26)\]" core/tools/workflow-core/tests/unit/p56-s04.test.mjs` and `node --test --test-reporter=tap tests/unit/move-cards-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 2 files
+- **Old lint errors left:** 0
+
+## S12 - Regression cases for S13
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R220-27, R220-28
+- **Restores:** R220-27, R220-28
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p56-s05.test.mjs`
+- **Goal:** every rule of `/pull-work` that a move Card reaches names it (R220). The findings: `Retry: keep` for a move Card has no rule, and a waiting `ready` move Card blocks the rule that sets `Next: phase review PNN`. Each case is one new test with the ID in its title, and it reads `core/skills/pull-work/SKILL.md` as the tests in that file do. Failing inputs:
+  - R220-27: the line of `## Fixture Repair` that starts with `- Tag retry:` names `Scope: move`. Now it does not.
+  - R220-28: the line of `## Dispatch` that holds ``other `planned` cards remain`` and `Next: phase review PNN` also names `move Card` and `Depends on`. Now it does not.
+- **Verdict:** approve
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R220-27|R220-28)\]" core/tools/workflow-core/tests/acceptance/p56-s05.test.mjs` exits 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S13 - Review round 1 fix: a `/pull-work` rule leaves out the move Card
+
+- **Kind:** fix
+- **Goal:** `/pull-work` has a rule for a move Card whose draft has only lint or format misses, and for a move Card that waits on a held Card; reaches: `Scope: move` Cards; `standard` lane, `/pull-work` Fixture Repair; first misses that are only `lint:`, `format:`, or `exception:` lines; `build`, `fix`, and other `planned` Cards that are held while a `Scope: move` Card is `ready`; `standard` lane, `/pull-work` Dispatch; a move Card with a `Depends on` Card that is not `completed`
+- **Depends on:** S12
+- **Tier:** junior - two clauses in two lines, pinned
+- **Restores:** review - the `- Tag retry:` line does not name `Scope: move`, so `Retry: keep` for a move Card has no rule; the `Next: phase review PNN` rule needs that nothing is `ready`, so a waiting `ready` move Card blocks it; reaches: `Scope: move` Cards; `standard` lane, `/pull-work` Fixture Repair; first misses that are only `lint:`, `format:`, or `exception:` lines; `build`, `fix`, and other `planned` Cards that are held while a `Scope: move` Card is `ready`; `standard` lane, `/pull-work` Dispatch; a move Card with a `Depends on` Card that is not `completed`
+- **Pre-fix:** aeb55801e7b9731e7aa5b002e5c85717b956d104
+- **Files:** edit `core/skills/pull-work/SKILL.md`
+- **Patterns:** `core/skills/pull-work/SKILL.md:127 - the - Tag retry: line`; `core/skills/pull-work/SKILL.md:90 - the paragraph of ## Dispatch that sets Next: phase review PNN`; `core/skills/pull-work/SKILL.md:124 - the - Move Card: line`
+- **Decisions:**
+  - In the `- Tag retry:` line, the sentence on `focused-lint.mjs tests check` names ``a `Scope: fixture`, `Scope: regression`, `Scope: call`, or `Scope: move` Card``. The rest of the line keeps its text.
+  - The same line says that a miss or `reject` on the rerun of a move Card takes the reject path of `- Move Card:`.
+  - In the paragraph of `## Dispatch`, one sentence directly after the sentence with ``other `planned` cards remain`` says that a `ready` move Card whose `Depends on` is not all `completed` does not count as `ready` in that rule.
+  - The words ``other `planned` cards remain``, and every other sentence of both lines, stay as they are, because locked tests read them.
+- **Public functions:** none
+- **Do not:** edit `core/tools/workflow-core/tests/**`; name the file of the `Slow Test List`; change a rule of the scopes `fixture`, `regression`, `call`, and `assertion`
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R220-27|R220-28)\]" core/tools/workflow-core/tests/acceptance/p56-s05.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S14 - Kill P56 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 1
+- **Round base:** `4b628ccd4062ff80726cb10ed42f0c32a84ba55f`
+- **Targets:**
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:9:Regex#2` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:9` Regex -> `/^\S*(?:import|from|using|#include)(?!\w)/`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:9:Regex` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:9` Regex -> `/\s*(?:import|from|using|#include)(?!\w)/`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:13:Regex#5` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:13` Regex -> `/^\s*(?:export\s(?:default\s+)?)?(async\s+function|function|const|let|var|class|def)(?![\w$])/`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:13:Regex#7` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:13` Regex -> `/^\s*(?:export\s+(?:default\s)?)?(async\s+function|function|const|let|var|class|def)(?![\w$])/`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:13:Regex#14` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:13` Regex -> `/^\s*(?:export\s+(?:default\s+)?)?(async\sfunction|function|const|let|var|class|def)(?![\w$])/`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:15:Regex` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:15` Regex -> `/\s*[)\]}]/`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:15:Regex#2` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:15` Regex -> `/^\S*[)\]}]/`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:111:StringLiteral#2` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:111` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:111:Regex` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:111` Regex -> `/\r/`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:115:ArrayDeclaration` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:115` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:117:StringLiteral` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:117` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:122:OptionalChaining` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:122` OptionalChaining -> `texts.get(path)[0]`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:140:ConditionalExpression#2` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:140` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:140:MethodExpression` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:140` MethodExpression -> `held.every(body => !then.includes(body))`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:141:ConditionalExpression` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:141` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:141:MethodExpression` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:141` MethodExpression -> `then.every((body, index) => body !== held[index])`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:149:OptionalChaining` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:149` OptionalChaining -> `texts.get(entry.path)[0]`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:150:MethodExpression` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:150` MethodExpression -> `lines`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:151:ConditionalExpression#3` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:151` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:151:LogicalOperator` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:151` LogicalOperator -> `"sign === '-' || movedEntry(path, {\n  moves: [entry],\n  ignoreCase\n}) !== undefined"` (JSON string)
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:151:ConditionalExpression` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:151` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:151:ConditionalExpression#4` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:151` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:156:EqualityOperator#3` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:156` EqualityOperator -> `line < found.end`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:162:ArithmeticOperator` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:162` ArithmeticOperator -> `index + 1`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:162:ConditionalExpression` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:162` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:162:LogicalOperator` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:162` LogicalOperator -> `at >= 0 || indent > 0`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:162:ConditionalExpression#3` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:162` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:162:EqualityOperator#4` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:162` EqualityOperator -> `indent >= 0`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:164:LogicalOperator` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:164` LogicalOperator -> `row.trim() === '' && indentOf(row) >= indent`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:164:ConditionalExpression#2` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:164` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:164:ConditionalExpression#5` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:164` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:164:MethodExpression` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:164` MethodExpression -> `row`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:164:ConditionalExpression` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:164` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:164:StringLiteral` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:164` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:164:EqualityOperator#3` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:164` EqualityOperator -> `indentOf(row) > indent`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:165:OptionalChaining` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:165` OptionalChaining -> `DECLARATION.exec(row)[1]`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:166:ConditionalExpression` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:166` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:166:ArithmeticOperator` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:166` ArithmeticOperator -> `at - 1`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:179:ConditionalExpression` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:179` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:179:ArithmeticOperator` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:179` ArithmeticOperator -> `line + 1`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:180:ConditionalExpression#3` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:180` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:180:ConditionalExpression` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:180` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:180:LogicalOperator` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:180` LogicalOperator -> `row.trim() !== '' || indentOf(row) <= depth`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:180:MethodExpression#2` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:180` MethodExpression -> `row`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:180:StringLiteral` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:180` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:180:ConditionalExpression#4` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:180` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:181:ConditionalExpression` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:181` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:181:UnaryOperator` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:181` UnaryOperator -> `+1`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:188:MethodExpression` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:188` MethodExpression -> `text`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:227:ArrowFunction#2` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:227` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:231:MethodExpression` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:231` MethodExpression -> `sets`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:229:MethodExpression` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:229` MethodExpression -> `moves`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:231:MethodExpression#2` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:231` MethodExpression -> `set.every(other => suites(other).some(unit => own.includes(unit)))`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:231:MethodExpression#3` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:231` MethodExpression -> `suites(other).every(unit => own.includes(unit))`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:232:MethodExpression` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:232` MethodExpression -> `sets`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:242:OptionalChaining` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:242` OptionalChaining -> `texts.get(file)[side]`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:251:Regex#2` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:251` Regex -> `/[\s,]/`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:256:ArrayDeclaration#2` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:256` ArrayDeclaration -> `[]`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:270:ConditionalExpression#2` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:270` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:270:MethodExpression` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:270` MethodExpression -> `gap.endsWith('no case of ')`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:270:StringLiteral` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:270` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:269:ArrayDeclaration` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:269` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:270:StringLiteral#2` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:270` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:275:ArrayDeclaration#2` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:275` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:271:UnaryOperator` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:271` UnaryOperator -> `+1`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:271:ConditionalExpression` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:271` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:313:MethodExpression` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:313` MethodExpression -> `"found.every(({\n  id\n}) => entry.stays.includes(id) && (!entry.ids.includes(id) || changed.includes(id)))"` (JSON string)
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:318:BooleanLiteral` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:318` BooleanLiteral -> `true`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:313:ConditionalExpression#3` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:313` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:313:LogicalOperator` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:313` LogicalOperator -> `entry.stays.includes(id) || !entry.ids.includes(id) || changed.includes(id)`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:322:ConditionalExpression` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:322` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:332:ArrayDeclaration` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:332` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:332:ConditionalExpression` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:332` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:335:ConditionalExpression` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:335` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:332:StringLiteral` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:332` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:332:ArrowFunction` - `core/skills/pull-work/scripts/oracle-edit-core.mjs:332` ArrowFunction -> `() => undefined`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:11:Regex` - `core/skills/work-planner/scripts/move-cards-core.mjs:11` Regex -> `/- \*\*Move limit:\*\*\s*off - \S/`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:11:Regex#4` - `core/skills/work-planner/scripts/move-cards-core.mjs:11` Regex -> `/^- \*\*Move limit:\*\*\soff - \S/`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:12:Regex` - `core/skills/work-planner/scripts/move-cards-core.mjs:12` Regex -> `/- \*\*Moves:\*\*\s*$/`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:12:Regex#2` - `core/skills/work-planner/scripts/move-cards-core.mjs:12` Regex -> `/^- \*\*Moves:\*\*\S*$/`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:12:Regex#4` - `core/skills/work-planner/scripts/move-cards-core.mjs:12` Regex -> `/^- \*\*Moves:\*\*\s*/`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:14:Regex#4` - `core/skills/work-planner/scripts/move-cards-core.mjs:14` Regex -> `/(?<![\w-])(?:R\d+-\d+|Q-[^a-z0-9-]+)(?![\w-])/g`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:14:Regex#5` - `core/skills/work-planner/scripts/move-cards-core.mjs:14` Regex -> `/(?<![\w-])(?:R\d+-\d+|Q-[a-z0-9-])(?![\w-])/g`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:14:Regex#10` - `core/skills/work-planner/scripts/move-cards-core.mjs:14` Regex -> `/(?<![\w-])(?:R\d-\d+|Q-[a-z0-9-]+)(?![\w-])/g`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:20:ArrowFunction` - `core/skills/work-planner/scripts/move-cards-core.mjs:20` ArrowFunction -> `() => undefined`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:38:MethodExpression` - `core/skills/work-planner/scripts/move-cards-core.mjs:38` MethodExpression -> `path.endsWith('/')`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:38:MethodExpression#2` - `core/skills/work-planner/scripts/move-cards-core.mjs:38` MethodExpression -> `path.endsWith('../')`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:45:ConditionalExpression` - `core/skills/work-planner/scripts/move-cards-core.mjs:45` ConditionalExpression -> `false`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:45:UnaryOperator` - `core/skills/work-planner/scripts/move-cards-core.mjs:45` UnaryOperator -> `+1`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:61:ConditionalExpression` - `core/skills/work-planner/scripts/move-cards-core.mjs:61` ConditionalExpression -> `false`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:66:ArrayDeclaration` - `core/skills/work-planner/scripts/move-cards-core.mjs:66` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:88:ArrowFunction` - `core/skills/work-planner/scripts/move-cards-core.mjs:88` ArrowFunction -> `() => undefined`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:88:ArrowFunction#2` - `core/skills/work-planner/scripts/move-cards-core.mjs:88` ArrowFunction -> `() => undefined`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:96:MethodExpression` - `core/skills/work-planner/scripts/move-cards-core.mjs:96` MethodExpression -> `entry.ids`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:99:EqualityOperator#2` - `core/skills/work-planner/scripts/move-cards-core.mjs:99` EqualityOperator -> `has >= 0`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:99:ConditionalExpression` - `core/skills/work-planner/scripts/move-cards-core.mjs:99` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:105:ArrowFunction#2` - `core/skills/work-planner/scripts/move-cards-core.mjs:105` ArrowFunction -> `() => undefined`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:109:MethodExpression` - `core/skills/work-planner/scripts/move-cards-core.mjs:109` MethodExpression -> `sets`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:109:MethodExpression#2` - `core/skills/work-planner/scripts/move-cards-core.mjs:109` MethodExpression -> `set.every(other => suites(other).some(unit => own.includes(unit)))`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:109:MethodExpression#3` - `core/skills/work-planner/scripts/move-cards-core.mjs:109` MethodExpression -> `suites(other).every(unit => own.includes(unit))`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:110:ArrowFunction` - `core/skills/work-planner/scripts/move-cards-core.mjs:110` ArrowFunction -> `() => undefined`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:110:BooleanLiteral` - `core/skills/work-planner/scripts/move-cards-core.mjs:110` BooleanLiteral -> `touching.includes(set)`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:110:MethodExpression` - `core/skills/work-planner/scripts/move-cards-core.mjs:110` MethodExpression -> `sets`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:119:MethodExpression` - `core/skills/work-planner/scripts/move-cards-core.mjs:119` MethodExpression -> `moving`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:119:ConditionalExpression#2` - `core/skills/work-planner/scripts/move-cards-core.mjs:119` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:119:LogicalOperator` - `core/skills/work-planner/scripts/move-cards-core.mjs:119` LogicalOperator -> `entry.ids.includes(id) || !entry.stays.includes(id)`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:120:MethodExpression` - `core/skills/work-planner/scripts/move-cards-core.mjs:120` MethodExpression -> `sharingSets(only, ignoreCase)`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:121:ConditionalExpression#2` - `core/skills/work-planner/scripts/move-cards-core.mjs:121` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:121:EqualityOperator#2` - `core/skills/work-planner/scripts/move-cards-core.mjs:121` EqualityOperator -> `set.length >= 1`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:128:EqualityOperator#2` - `core/skills/work-planner/scripts/move-cards-core.mjs:128` EqualityOperator -> `has >= 0`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:128:ConditionalExpression` - `core/skills/work-planner/scripts/move-cards-core.mjs:128` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:159:ConditionalExpression#2` - `core/skills/work-planner/scripts/move-cards-core.mjs:159` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:158:ArrowFunction` - `core/skills/work-planner/scripts/move-cards-core.mjs:158` ArrowFunction -> `() => undefined`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:158:MethodExpression` - `core/skills/work-planner/scripts/move-cards-core.mjs:158` MethodExpression -> `uniqueBy(listed, path => normalKeyOf(path, ignoreCase))`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:159:EqualityOperator#2` - `core/skills/work-planner/scripts/move-cards-core.mjs:159` EqualityOperator -> `"changedNamed({\n  files: other.files,\n  deleted: [],\n  changed: [path],\n  ignoreCase\n}).length >= 0"` (JSON string)
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:159:ArrayDeclaration` - `core/skills/work-planner/scripts/move-cards-core.mjs:159` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:189:StringLiteral#2` - `core/skills/work-planner/scripts/move-cards-core.mjs:189` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:199:ConditionalExpression` - `core/skills/work-planner/scripts/move-cards-core.mjs:199` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:201:MethodExpression` - `core/skills/work-planner/scripts/move-cards-core.mjs:201` MethodExpression -> `moveCards`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:4:Regex#4` - `core/skills/pull-work/scripts/moved-cases-core.mjs:4` Regex -> `/^- \*\*Moves:\*\*\s*/`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:6:Regex#6` - `core/skills/pull-work/scripts/moved-cases-core.mjs:6` Regex -> `/^(.+?) -> (.+?): moves (.+?); stays (.+)/`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:6:Regex` - `core/skills/pull-work/scripts/moved-cases-core.mjs:6` Regex -> `/(.+?) -> (.+?): moves (.+?); stays (.+)$/`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:4:Regex#2` - `core/skills/pull-work/scripts/moved-cases-core.mjs:4` Regex -> `/^- \*\*Moves:\*\*\S*$/`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:4:Regex` - `core/skills/pull-work/scripts/moved-cases-core.mjs:4` Regex -> `/- \*\*Moves:\*\*\s*$/`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:7:Regex#5` - `core/skills/pull-work/scripts/moved-cases-core.mjs:7` Regex -> `/^(.+?): stays (.+?) - (.+)/`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:7:Regex` - `core/skills/pull-work/scripts/moved-cases-core.mjs:7` Regex -> `/(.+?): stays (.+?) - (.+)$/`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:8:Regex` - `core/skills/pull-work/scripts/moved-cases-core.mjs:8` Regex -> `/(?:R\d+-\d+|Q-[a-z0-9-]+)$/`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:8:Regex#6` - `core/skills/pull-work/scripts/moved-cases-core.mjs:8` Regex -> `/^(?:R\d+-\d+|Q-[a-z0-9-]+)/`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:8:Regex#8` - `core/skills/pull-work/scripts/moved-cases-core.mjs:8` Regex -> `/^(?:R\d-\d+|Q-[a-z0-9-]+)$/`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:10:Regex` - `core/skills/pull-work/scripts/moved-cases-core.mjs:10` Regex -> `` /[^'"`(\r\n]*\(\s*(?:\w+\s*=\s*)?['"`]\[(R\d+-\d+|Q-[a-z0-9-]+)\]/gm ``
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:10:Regex#18` - `core/skills/pull-work/scripts/moved-cases-core.mjs:10` Regex -> `` /^[^'"`(\r\n]*\(\s*(?:\w\s*=\s*)?['"`]\[(R\d+-\d+|Q-[a-z0-9-]+)\]/gm ``
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:10:Regex#5` - `core/skills/pull-work/scripts/moved-cases-core.mjs:10` Regex -> `` /^[^'"`(\r\n]*\(\s*(?:\W+\s*=\s*)?['"`]\[(R\d+-\d+|Q-[a-z0-9-]+)\]/gm ``
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:10:Regex#6` - `core/skills/pull-work/scripts/moved-cases-core.mjs:10` Regex -> `` /^[^'"`(\r\n]*\(\s*(?:\w+\S*=\s*)?['"`]\[(R\d+-\d+|Q-[a-z0-9-]+)\]/gm ``
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:10:Regex#17` - `core/skills/pull-work/scripts/moved-cases-core.mjs:10` Regex -> `` /^[^'"`(\r\n]*\(\s*(?:\w+\s=\s*)?['"`]\[(R\d+-\d+|Q-[a-z0-9-]+)\]/gm ``
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:10:Regex#8` - `core/skills/pull-work/scripts/moved-cases-core.mjs:10` Regex -> `` /^[^'"`(\r\n]*\(\s*(?:\w+\s*=\s)?['"`]\[(R\d+-\d+|Q-[a-z0-9-]+)\]/gm ``
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:10:Regex#7` - `core/skills/pull-work/scripts/moved-cases-core.mjs:10` Regex -> `` /^[^'"`(\r\n]*\(\s*(?:\w+\s*=\S*)?['"`]\[(R\d+-\d+|Q-[a-z0-9-]+)\]/gm ``
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:11:Regex` - `core/skills/pull-work/scripts/moved-cases-core.mjs:11` Regex -> `/\.(?:mjs|cjs|js)/`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:10:Regex#14` - `core/skills/pull-work/scripts/moved-cases-core.mjs:10` Regex -> `` /^[^'"`(\r\n]*\(\s*(?:\w+\s*=\s*)?['"`]\[(R\d-\d+|Q-[a-z0-9-]+)\]/gm ``
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:10:Regex#12` - `core/skills/pull-work/scripts/moved-cases-core.mjs:10` Regex -> `` /^[^'"`(\r\n]*\(\s*(?:\w+\s*=\s*)?['"`]\[(R\d+-\d+|Q-[a-z0-9-])\]/gm ``
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:45:ConditionalExpression` - `core/skills/pull-work/scripts/moved-cases-core.mjs:45` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:38:MethodExpression` - `core/skills/pull-work/scripts/moved-cases-core.mjs:38` MethodExpression -> `reason`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:45:UnaryOperator` - `core/skills/pull-work/scripts/moved-cases-core.mjs:45` UnaryOperator -> `+1`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:48:MethodExpression#3` - `core/skills/pull-work/scripts/moved-cases-core.mjs:48` MethodExpression -> `line.slice(ENTRY.length)`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:56:ConditionalExpression#2` - `core/skills/pull-work/scripts/moved-cases-core.mjs:56` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:88:EqualityOperator#2` - `core/skills/pull-work/scripts/moved-cases-core.mjs:88` EqualityOperator -> `end >= line`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:88:ConditionalExpression` - `core/skills/pull-work/scripts/moved-cases-core.mjs:88` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:88:MethodExpression` - `core/skills/pull-work/scripts/moved-cases-core.mjs:88` MethodExpression -> `lines[end - 1]`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:102:ArrayDeclaration` - `core/skills/pull-work/scripts/moved-cases-core.mjs:102` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:106:ConditionalExpression#5` - `core/skills/pull-work/scripts/moved-cases-core.mjs:106` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/slow-tests-core.mjs:121:MethodExpression` - `core/skills/work-planner/scripts/slow-tests-core.mjs:121` MethodExpression -> `Object.entries(stateValue(change)).some(([key, value]) => quoted(entry[key]) === quoted(value))`
+  - `core/skills/work-planner/scripts/slow-tests-core.mjs:120:ConditionalExpression` - `core/skills/work-planner/scripts/slow-tests-core.mjs:120` ConditionalExpression -> `true`
+- **No coverage:**
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs` - 4 no-coverage mutants on lines 106, 132, 149, 275
+  - `core/skills/work-planner/scripts/move-cards-core.mjs` - 4 no-coverage mutants on lines 61, 88, 137
+- **Waived:** 20
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:162:ConditionalExpression#3` - reports/mutation/mutation.json shows #3 is `indent > 0` -> true (columns 39-49), and at indent 0 every row is skipped; its waiver signature also matches the non-equivalent `at >= 0` -> true mutant, which the `alone` case in tests/unit/oracle-edit.test.mjs should kill by TypeError (from reading, not run)
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:162:EqualityOperator#4` - `indent >= 0` only walks on at indent 0, where no row can pass the `indentOf(row) >= indent` skip
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:181:ConditionalExpression` - removed lines from a git diff start at 1, so `!removed.has(0)` is true whenever `above` is -1
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:251:Regex#2` - single-character splitting adds only empty strings, and no ID is empty
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:269:ArrayDeclaration` - the surviving mutant is on `to` (column 49), and with `ids: []` the unit set and `to.join` are never used
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:45:ConditionalExpression` - `cardLines` always starts at the `## ` heading, so `slice(0)` breaks at once with the same empty result
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:66:ArrayDeclaration` - `units` of an entry without `to` is never read, because every reader checks `isMove` first
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:189:StringLiteral#2` - neither `''` nor the replacement matches the anchored `LIMIT_OFF`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:56:ConditionalExpression#2` - `readKept` has no side effect and does not throw on a move line, and `kept` is read only when `move` is null
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:88:EqualityOperator#2` - at `end == line` the row holds the opener's `(` and is not blank, and when `end < line` both conditions are false
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:102:ArrayDeclaration` - only a direct `moveGaps` call with the non-ID string `Stryker was here` in `ids` or `stays` separates them; that is outside the Scenario ID contract (`R<n>-<n>` or `Q-<name>`), and both production callers pass only parsed IDs
+  - `core/skills/work-planner/scripts/slow-tests-core.mjs:121:MethodExpression` - `stateValue` returns exactly one key, so `some` and `every` agree
+  - `core/skills/work-planner/scripts/slow-tests-core.mjs:120:ConditionalExpression` - only a change without its `reason` or `to` separates them; that is outside the change shape `setStates` is specified for, and `slow-tests.mjs` always supplies a non-empty value from the parsed `Moves` line
+- **Claims:**
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:162:ConditionalExpression#3` - at indent 0 every row above is skipped, so walking on returns false all the same.
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:162:EqualityOperator#4` - `indent >= 0` only walks on at indent 0, where every row is skipped.
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:181:ConditionalExpression` - when `above` is -1, `!removed.has(0)` is already true because diff lines count from 1.
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:251:Regex#2` - splitting on single characters only adds empty strings to the set, and no ID is empty.
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:269:ArrayDeclaration` - with `ids: []`, nothing that `moveGaps` reads from the `to` files reaches its result.
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:11:Regex` - `headerLine` returns only a line that starts with `- **Move limit:**`.
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:45:ConditionalExpression` - with no field, `slice(0)` starts at the Card heading, which is no sub-bullet, so the loop stops with the same empty result.
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:66:ArrayDeclaration` - only an entry without `to` gets the default, and `units` is never read for such an entry.
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:189:StringLiteral#2` - neither the empty string nor the replacement matches `LIMIT_OFF`.
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:56:ConditionalExpression#2` - `kept` is used only when `move` is null, so reading it for a move line changes nothing.
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:88:EqualityOperator#2` - the line at `end == line` is the title opener, which is never blank.
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:88:ConditionalExpression` - the loop still stops at the title opener line, which is never blank.
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:102:ArrayDeclaration` - every ID passed to `moveGaps` comes from `CASE_ID` or `casesOf`, so none equals the added string.
+  - `core/skills/work-planner/scripts/slow-tests-core.mjs:121:MethodExpression` - `stateValue` returns exactly one key, so `some` and `every` agree.
+  - `core/skills/work-planner/scripts/slow-tests-core.mjs:120:ConditionalExpression` - a parsed entry has `to` only when moved and `reason` only when stays, so an entry in another state never equals the change's value.
+- **Waiver drafts:**
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:162:ConditionalExpression#3` - `{"file":"core/skills/pull-work/scripts/oracle-edit-core.mjs","mutator":"ConditionalExpression","source":"  for (let at = index - 1; at >= 0 && indent > 0; at -= 1) {","diff":"true","occurrences":[1]}` - 2 survivors: `core/skills/pull-work/scripts/oracle-edit-core.mjs:162:ConditionalExpression`, `core/skills/pull-work/scripts/oracle-edit-core.mjs:162:ConditionalExpression#3`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:162:EqualityOperator#4` - `{"file":"core/skills/pull-work/scripts/oracle-edit-core.mjs","mutator":"EqualityOperator","source":"  for (let at = index - 1; at >= 0 && indent > 0; at -= 1) {","diff":"indent >= 0","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/oracle-edit-core.mjs:162:EqualityOperator#4`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:181:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/oracle-edit-core.mjs","mutator":"ConditionalExpression","source":"  return above === -1 || !removed.has(above + 1);","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/oracle-edit-core.mjs:181:ConditionalExpression`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:251:Regex#2` - `{"file":"core/skills/pull-work/scripts/oracle-edit-core.mjs","mutator":"Regex","source":"  const named = new Set(gaps.flatMap((gap) => gap.split(/[\\s,]+/)));","diff":"/[\\s,]/","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/oracle-edit-core.mjs:251:Regex#2`
+  - `core/skills/pull-work/scripts/oracle-edit-core.mjs:269:ArrayDeclaration` - `{"file":"core/skills/pull-work/scripts/oracle-edit-core.mjs","mutator":"ArrayDeclaration","source":"  const gone = moveGaps({ path: entry.path, to: [], ids: [], stays: unlisted }, textOf);","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/oracle-edit-core.mjs:269:ArrayDeclaration`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:11:Regex` - `{"file":"core/skills/work-planner/scripts/move-cards-core.mjs","mutator":"Regex","source":"const LIMIT_OFF = /^- \\*\\*Move limit:\\*\\*\\s*off - \\S/;","diff":"/- \\*\\*Move limit:\\*\\*\\s*off - \\S/","occurrences":[1]}` - 1 survivors: `core/skills/work-planner/scripts/move-cards-core.mjs:11:Regex`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:45:ConditionalExpression` - `{"file":"core/skills/work-planner/scripts/move-cards-core.mjs","mutator":"ConditionalExpression","source":"  if (start === -1) return found;","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/work-planner/scripts/move-cards-core.mjs:45:ConditionalExpression`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:66:ArrayDeclaration` - `{"file":"core/skills/work-planner/scripts/move-cards-core.mjs","mutator":"ArrayDeclaration","source":"  const units = uniquePaths(entry.to ?? [], ignoreCase);","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/work-planner/scripts/move-cards-core.mjs:66:ArrayDeclaration`
+  - `core/skills/work-planner/scripts/move-cards-core.mjs:189:StringLiteral#2` - `{"file":"core/skills/work-planner/scripts/move-cards-core.mjs","mutator":"StringLiteral","source":"  const off = LIMIT_OFF.test(headerLine(phaseText, 'Move limit')?.line ?? '');","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `core/skills/work-planner/scripts/move-cards-core.mjs:189:StringLiteral#2`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:56:ConditionalExpression#2` - `{"file":"core/skills/pull-work/scripts/moved-cases-core.mjs","mutator":"ConditionalExpression","source":"    const kept = move === null ? readKept(entry) : null;","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/moved-cases-core.mjs:56:ConditionalExpression#2`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:88:EqualityOperator#2` - `{"file":"core/skills/pull-work/scripts/moved-cases-core.mjs","mutator":"EqualityOperator","source":"    while (end > line && lines[end - 1].trim() === '') end -= 1;","diff":"end >= line","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/moved-cases-core.mjs:88:EqualityOperator#2`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:88:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/moved-cases-core.mjs","mutator":"ConditionalExpression","source":"    while (end > line && lines[end - 1].trim() === '') end -= 1;","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/moved-cases-core.mjs:88:ConditionalExpression`
+  - `core/skills/pull-work/scripts/moved-cases-core.mjs:102:ArrayDeclaration` - `{"file":"core/skills/pull-work/scripts/moved-cases-core.mjs","mutator":"ArrayDeclaration","source":"    return new Set(text === null ? [] : casesOf(text, file).map(({ id }) => id));","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/moved-cases-core.mjs:102:ArrayDeclaration`
+  - `core/skills/work-planner/scripts/slow-tests-core.mjs:121:MethodExpression` - `{"file":"core/skills/work-planner/scripts/slow-tests-core.mjs","mutator":"MethodExpression","source":"  Object.entries(stateValue(change)).every(([key, value]) => quoted(entry[key]) === quoted(value));","diff":"Object.entries(stateValue(change)).some(([key, value]) => quoted(entry[key]) === quoted(value))","occurrences":[1]}` - 1 survivors: `core/skills/work-planner/scripts/slow-tests-core.mjs:121:MethodExpression`
+  - `core/skills/work-planner/scripts/slow-tests-core.mjs:120:ConditionalExpression` - `{"file":"core/skills/work-planner/scripts/slow-tests-core.mjs","mutator":"ConditionalExpression","source":"  entry.state === change.state &&","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/work-planner/scripts/slow-tests-core.mjs:120:ConditionalExpression`
+- **Files:** edit `tests/unit/module-reader-core.test.mjs`; edit `tests/unit/move-cards-core.test.mjs`; edit `tests/unit/moved-cases-core.test.mjs`; edit `tests/unit/oracle-edit.test.mjs`; edit `tests/unit/public-functions-core.test.mjs`; edit `tests/unit/slow-tests-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap core/tools/workflow-core/tests/unit/p55-s01.test.mjs core/tools/workflow-core/tests/unit/p55-s06.test.mjs core/tools/workflow-core/tests/unit/p55-s08.test.mjs core/tools/workflow-core/tests/unit/p56-s01.test.mjs core/tools/workflow-core/tests/unit/p56-s02.test.mjs core/tools/workflow-core/tests/unit/p56-s03.test.mjs core/tools/workflow-core/tests/unit/p56-s04.test.mjs tests/unit/module-reader-core.test.mjs tests/unit/move-cards-core.test.mjs tests/unit/moved-cases-core.test.mjs tests/unit/oracle-edit.test.mjs tests/unit/public-functions-core.test.mjs tests/unit/slow-tests-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Lint checked:** 6 files
+
+## S15 - Regression cases for S16
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R220-29, R220-30
+- **Restores:** R220-29, R220-30
+- **Acceptance tests:** `core/tools/workflow-core/tests/unit/p56-s01.test.mjs`, `core/tools/workflow-core/tests/unit/p56-s02.test.mjs`
+- **Goal:** a case never ends before its own first line, so a locked assert line of a staying case always counts (R147, R220). The finding: in a test file that is no `.mjs`, `.cjs`, or `.js` file, two case openers can stand on one `\n` line, with a lone CR, U+2028, or U+2029 between them; `casesOf` then gives the first case the `end` 0, so `lockedRemovals` does not see its assert line and the retry answers `Retry: restore`. Each case below is one new test with the ID in its title. Failing inputs:
+  - R220-29 (in `p56-s01.test.mjs`): `casesOf` on the text `("[R1-01] a")`, a lone CR, `("[R1-02] b")` with the path `t/a.py`, and on the same text with U+2028 and with U+2029 in place of the CR. Each returns `[{ id: 'R1-01', line: 1, end: 1 }, { id: 'R1-02', line: 1, end: 1 }]`. Now the first `end` is 0.
+  - R220-30 (in `p56-s02.test.mjs`): `lockedRemovals` with the scope `move`, the `assert` regex `/assert/`, and the entry `{ path: 't/a.py', to: ['t/unit/b.py'], ids: ['R1-02'], stays: ['R1-01'] }`. The text of `t/a.py` at the base is `it("[R1-01] a", assert 1)`, a lone CR, `it("[R1-02] b", assert 2)`, and a line end; its text now is `it("[R1-01] a", assert 9)` and a line end; the lines hold the removed row 1 and the added row 1. The same with U+2028 and with U+2029 in place of the CR. Each returns `[{ path: 't/a.py', line: 1 }]`. Now each returns an empty array.
+- **Public functions:**
+  - core/skills/pull-work/scripts/moved-cases-core.mjs: casesOf(text, path) -> { id, line, end }[] - used by core/skills/pull-work/scripts/oracle-edit-core.mjs
+  - core/skills/pull-work/scripts/oracle-edit-core.mjs: lockedRemovals(lines, { scope, assertRe, moves, texts, ignoreCase }) -> { path, line }[] - used by core/skills/pull-work/scripts/oracle-edit.mjs
+- **Verdict:** approve
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R220-29|R220-30)\]" core/tools/workflow-core/tests/unit/p56-s01.test.mjs core/tools/workflow-core/tests/unit/p56-s02.test.mjs` exits 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 2 files
+
+## S16 - Claim fix: a case ends before its own first line
+
+- **Kind:** fix
+- **Goal:** `casesOf` never returns an `end` below the `line` of the same case; reaches: `test-fix` Cards with `Scope: move`; `standard` lane; `oracle-edit.mjs retry` (through `lockedRemovals`) and the case text that `findMisses` compares in `check`; a test file that is no `.mjs`, `.cjs`, or `.js` file in which a lone CR, U+2028, or U+2029 stands between two case openers
+- **Depends on:** S15
+- **Tier:** junior - one lower bound in one function, pinned
+- **Restores:** review - `textCases` returns a case with `end` 0, below its own `line` 1, when two case openers stand on one `\n` line, so a staying case loses its text and its locked assert line; reaches: `test-fix` Cards with `Scope: move`; `standard` lane; `oracle-edit.mjs retry` (through `lockedRemovals`) and the case text that `findMisses` compares in `check`; a test file that is no `.mjs`, `.cjs`, or `.js` file in which a lone CR, U+2028, or U+2029 stands between two case openers
+- **Pre-fix:** 0529a266a2716670bf0b5490068590f30e2c03b0
+- **Files:** edit `core/skills/pull-work/scripts/moved-cases-core.mjs`; edit `tests/unit/moved-cases-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/moved-cases-core.mjs:87 - textCases(), the end of a case before a next case`
+- **Decisions:**
+  - In `textCases`, the end of a case before a next case is `Math.max(line, <line of the next case> - 1)`, so it is never below its own `line`.
+  - Line numbers keep counting `\n` only, because the diff lines that they are compared with count the same way. A lone CR, U+2028, and U+2029 do not become line breaks.
+  - `scriptCases` and the shape that `casesOf` returns stay as they are.
+- **Public functions:** none
+- **Do not:** edit `core/tools/workflow-core/tests/**`; edit `oracle-edit-core.mjs`; change the cases of a `.mjs`, `.cjs`, or `.js` file
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R220-29|R220-30)\]" core/tools/workflow-core/tests/unit/p56-s01.test.mjs core/tools/workflow-core/tests/unit/p56-s02.test.mjs` and `node --test --test-reporter=tap tests/unit/moved-cases-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 2 files
+- **Old lint errors left:** 0
+
+## S17 - Repair fixtures for S05
+
+- **Kind:** test-fix
+- **Scope:** fixture
+- **Late Fix:** round 1
+- **Pre-fix:** 1dea38949c37d78b8be2c8aa55bc62f025b73e01
+- **Goal:** the case `[Q-suite-preservation]` can start its inner `node --test` on Windows again. The five acceptance files of S01 to S05 made the command line of that start 32833 characters long, above the limit of 32767, so the start fails with `ENAMETOOLONG`, the exit status is `null`, and no test runs.
+- **Depends on:** none
+- **Tier:** senior - applied by `test-author` in Fixture Repair
+- **Restores:** Q-suite-preservation in `core/tools/workflow-core/tests/acceptance/glossary-alignment-p02-s04.test.mjs`
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/glossary-alignment-p02-s04.test.mjs`
+- **Files:** none
+- **Patterns:** `core/tools/workflow-core/tests/acceptance/glossary-alignment-p02-s04.test.mjs:64 - files.push(), the path of each test file for the inner start`
+- **Decisions:**
+  - The inner start gets each test file by its path relative to `REPO`, with `relative` of `node:path`. Its working folder is `REPO` already, so the same files are named in the same order.
+  - The list of folders, the checks that each folder exists and holds test files, the options of the start, the environment, every assert line, and every test title stay byte-identical.
+- **Do not:** change what the case expects; leave a test file out; change the environment of the inner start; edit another file
+- **Verdict:** approve
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(Q-suite-preservation)\]" core/tools/workflow-core/tests/acceptance/glossary-alignment-p02-s04.test.mjs` exits 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; an assertion must change; same failure after 3 attempts
+- **Lint checked:** 1 files

@@ -37,11 +37,11 @@ Decisions that passed the ADR Gate and await the user's approval at the next che
 
 One line stating what happens next. During execution it can join the parts below with `;`, for example `Next: P02 S05; running S03; blocked S04 - pointer missing`.
 
-- `PNN S03, S04` lists `ready` slices whose dependencies are `completed` and whose `Files` don't overlap each other or any `in progress` slice. They can run in parallel.
+- `PNN S03, S04` lists `ready` slices whose dependencies are `completed` and whose `Files` don't overlap each other or any `in progress` slice. They can run in parallel. A `ready` `Scope: move` Card is the exception: it is never listed here and runs as `fixture repair SNN`.
 - `running S03` lists slices that are `in progress`.
 - `blocked S04 - <reason>` lists slices awaiting Revise.
 - `phase review PNN` means `planned` cards need tests and user approval.
-- `fixture repair S06` means a `Scope: fixture`, `Scope: regression`, or `Scope: call` card runs Fixture Repair without the user.
+- `fixture repair S06` means a `Scope: fixture`, `Scope: regression`, or `Scope: call` card runs Fixture Repair without the user. It also names a `ready` `Scope: move` card, whose removal of the old cases the user approved at phase review.
 - `gate PNN` means that `Review` completed, and the mutation step, the full suite, and the checks of the `Phase` run.
 - `review PNN` means every slice is `completed` and the `Review Lenses` run.
 - `triage PNN` means the gate or review failed.

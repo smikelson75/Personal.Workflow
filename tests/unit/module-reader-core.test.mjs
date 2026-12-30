@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readModule } from '../../core/skills/pull-work/scripts/module-reader-core.mjs';
+import { callSpans, readModule } from '../../core/skills/pull-work/scripts/module-reader-core.mjs';
 
 const usesOf = (source) => readModule(source).uses.map(({ specifier, name }) => [specifier, name]);
 
@@ -285,4 +285,18 @@ test('a source that stops in the middle of a statement is read without an error'
 test('a bracket in a template that is never closed is text, not code', () => {
   assert.deepEqual(exportsOf('export const {[`)\\'), []);
   assert.deepEqual(readModule("const m = await import('./x.mjs').catch`(\\").namespaces, []);
+});
+
+test('callSpans gives the line of each called word and of its closing bracket', () => {
+  const source = ["test('a', () => {", '  t.ok(`)', '${f(1)}`);', '});', "// g(', ')')", "const s = 'h(';"].join('\n');
+  assert.deepEqual(callSpans(source), [
+    { line: 1, end: 4 },
+    { line: 2, end: 3 },
+    { line: 3, end: 3 },
+  ]);
+});
+
+test('callSpans ends an unclosed call on the last line, and a word without a bracket is no call', () => {
+  assert.deepEqual(callSpans('f(a,\nb'), [{ line: 1, end: 2 }]);
+  assert.deepEqual(callSpans('const a = b;'), []);
 });
