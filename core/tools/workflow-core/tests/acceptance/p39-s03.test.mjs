@@ -71,6 +71,10 @@ function phaseText(fx) {
     '  - run: `node --test`',
     '- **Not expressible:** none',
     ...sweepLines(fx.sweeps),
+    '- **Modules:**',
+    '  - Made private: none',
+    '  - Split: none',
+    '  - Wide, not split: none',
     ...(fx.cardCheck ?? []),
     '- **Gate:**',
     '  - suite: `node --test`',
@@ -122,6 +126,8 @@ function fixture(opts = {}) {
   repo.write(SPEC, specText());
   repo.write('src/pattern.mjs', 'export const pattern = 1;\n');
   for (const id of ids) repo.write(`src/${id}.mjs`, `export const ${id.toLowerCase()} = 1;\n`);
+  // A production user of every module that a Card edits, so no public name is left without one.
+  repo.write('src/uses.mjs', ids.map((id, i) => `import * as m${i + 1} from './${id}.mjs';\n`).join(''));
   fx.writePhase();
   repo.commit('fixture');
   return fx;

@@ -228,7 +228,7 @@ export function readReport(reportText, { ids, linesOf, specPath = 'the spec' }) 
 }
 
 // The Card IDs a finding line names.
-export function namedIds(line) {
+function namedIds(line) {
   const m = /^(?:Fault: (S\d{2,})|Contradiction: (S\d{2,}(?:, S\d{2,})*)) /.exec(line);
   if (!m) return [];
   return m[1] ? [m[1]] : m[2].split(', ');
@@ -286,21 +286,6 @@ export function isDue(saved, now) {
   return nowKeys.some((k) => !Object.hasOwn(was, k) || was[k] !== now.files[k]);
 }
 
-// The `Card Check` line of the phase header and the text of its sub-bullets; null with no such line.
-export function headerCheck(phaseText) {
-  const lines = phaseText.split('\n').map((l) => l.replace(/\r$/, ''));
-  const end = lines.findIndex((l) => l.startsWith('## '));
-  const header = end === -1 ? lines : lines.slice(0, end);
-  const at = header.findIndex((l) => l.startsWith('- **Card Check:**'));
-  if (at === -1) return null;
-  const subs = [];
-  for (const line of header.slice(at + 1)) {
-    if (!line.startsWith('  - ')) break;
-    subs.push(line.slice(4));
-  }
-  return { line: header[at], subs };
-}
-
 const header = (phaseText) => {
   const lines = phaseText.split('\n').map((l) => l.replace(/\r$/, ''));
   const end = lines.findIndex((l) => l.startsWith('## '));
@@ -315,6 +300,32 @@ function subBullets(lines, at) {
     subs.push(line.slice(4));
   }
   return subs;
+}
+
+// The header line `- **<label>:**` and the text of its sub-bullets; null with no such line.
+export function headerLine(phaseText, label) {
+  const lines = header(phaseText);
+  const at = lines.findIndex((l) => l.startsWith(`- **${label}:**`));
+  return at === -1 ? null : { line: lines[at], subs: subBullets(lines, at) };
+}
+
+// The `Card Check` line of the phase header and the text of its sub-bullets; null with no such line.
+export function headerCheck(phaseText) {
+  return headerLine(phaseText, 'Card Check');
+}
+
+// Every Card ID that Card `id` depends on, directly or through other Cards.
+export function allDepends(cards, id) {
+  const seen = new Set();
+  const visit = (from) => {
+    for (const next of cards.find((card) => card.id === from)?.depends ?? []) {
+      if (seen.has(next)) continue;
+      seen.add(next);
+      visit(next);
+    }
+  };
+  visit(id);
+  return [...seen];
 }
 
 const SWEEP_LABELS = ['Locked tests', 'Sibling rules', 'Path case'];

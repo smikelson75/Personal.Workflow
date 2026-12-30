@@ -69,17 +69,6 @@
     {
       "file": "core/skills/pull-work/scripts/gate-suites-core.mjs",
       "mutator": "EqualityOperator",
-      "source": "  for (let index = at + 2; index < lines.length && lines[index] !== `${indent}  ...`; index += 1) {",
-      "diff": "index <= lines.length",
-      "occurrences": [
-        1
-      ],
-      "reason": "the extra pass runs the pattern on `undefined` (the text \"undefined\"), which does not match.",
-      "approvedBy": "developer"
-    },
-    {
-      "file": "core/skills/pull-work/scripts/gate-suites-core.mjs",
-      "mutator": "EqualityOperator",
       "source": "  return a.slug < b.slug ? -1 : 1;",
       "diff": "a.slug <= b.slug",
       "occurrences": [
@@ -152,17 +141,6 @@
         1
       ],
       "reason": "the outcome is only compared with `failed`, `passed` and `silent`.",
-      "approvedBy": "developer"
-    },
-    {
-      "file": "core/skills/pull-work/scripts/gate-suites-core.mjs",
-      "mutator": "StringLiteral",
-      "source": "  return run.whole && run.status === 0 ? 'silent' : 'none';",
-      "diff": "\"\"",
-      "occurrences": [
-        1
-      ],
-      "reason": "the outcome is only compared with `failed`, `passed` and `silent`, as on line 384.",
       "approvedBy": "developer"
     },
     {
@@ -1452,6 +1430,39 @@
       ],
       "reason": "the replacement text contains no R heading, so headingIds returns the same empty set as for the empty string.",
       "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/work-planner/scripts/modules-line-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "      else items.push({ label, ...found.groups, names: found.groups.names?.split(', ') ?? [] });",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "`names` is read only for `Made private` items (lines 108 and 128, both fed by `made`), and their pattern always captures `names`, so the `?? []` fallback never reaches an output.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/work-planner/scripts/modules-line-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  const made = items.filter((item) => item.label === MADE && presented.includes(item.id));",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "the survivor replaces only `item.label === MADE`; the added `Split` and `Wide, not split` items have `names` of `[]`, so they add no name problem and list no hit.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/work-planner/scripts/phase-cut-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    const named = card.files.find((path) => commandKey !== null && key(path) === commandKey);",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "`key(path)` always returns a string, so with a null `commandKey` the comparison `key(path) === commandKey` is already false.",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/work-planner/scripts/product-map-core.mjs",

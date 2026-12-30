@@ -20,7 +20,7 @@ export function changedNamed({ files, deleted, changed, ignoreCase }) {
 }
 
 // The repo-relative path a specifier names from the file `from`, or null.
-export function resolveSpecifier(from, specifier) {
+function resolveSpecifier(from, specifier) {
   if (!/^\.\.?\//.test(specifier) || specifier.includes('\\')) return null;
   const encoded = specifier.split(/[?#]/, 1)[0];
   // Node refuses a percent-encoded path separator.
@@ -72,19 +72,34 @@ function usedBy(kind, target, context) {
   return (name) => names.has(name);
 }
 
-// The public names of the module at `path` that production does not use, in file order, as `{ name, hit }` with `hit`
-// `tests` or `unused`. `files` lists `{ path, kind, module }`, the module itself among them, with `kind` `production`
-// or `test` and `module` as `readModule` returns it.
-export function moduleHits({ path, files, ignoreCase }) {
+// The files by their keys, and the key of the file that a specifier names.
+function contextOf(files, ignoreCase) {
   const key = (name) => foldPath(name, ignoreCase);
-  const context = {
+  return {
     files: new Map(files.map((file) => [key(file.path), file])),
     keyOf: (from, specifier) => {
       const found = resolveSpecifier(from, specifier);
       return found === null ? null : key(found);
     },
   };
-  const target = key(path);
+}
+
+// The paths of the files that use the name `name` of the module at `path`, in the order of `files`, which is as
+// `moduleHits` takes it. A file that uses the whole module uses every name.
+export function usersOf({ path, name, files, ignoreCase }) {
+  const context = contextOf(files, ignoreCase);
+  const target = foldPath(path, ignoreCase);
+  return [...context.files]
+    .filter(([key, file]) => key !== target && (usedNames(file, target, context)?.includes(name) ?? true))
+    .map(([, file]) => file.path);
+}
+
+// The public names of the module at `path` that production does not use, in file order, as `{ name, hit }` with `hit`
+// `tests` or `unused`. `files` lists `{ path, kind, module }`, the module itself among them, with `kind` `production`
+// or `test` and `module` as `readModule` returns it.
+export function moduleHits({ path, files, ignoreCase }) {
+  const context = contextOf(files, ignoreCase);
+  const target = foldPath(path, ignoreCase);
   const own = context.files.get(target);
   if (own === undefined) return [];
   const inProduction = usedBy('production', target, context);

@@ -15,7 +15,14 @@ import { cardSection } from './lint-exception-core.mjs';
 import { fromRoot, ignoresCase } from './lint-paths.mjs';
 import { readModule } from './module-reader-core.mjs';
 import { isTestFile as isTestName, oracleEntries, parseCards } from './own-tests-core.mjs';
-import { changedNamed, moduleHits, readPublicFunctions, suiteLines, UNLISTED } from './public-functions-core.mjs';
+import {
+  changedNamed,
+  moduleHits,
+  readPublicFunctions,
+  suiteLines,
+  UNLISTED,
+  usersOf,
+} from './public-functions-core.mjs';
 
 const PLANS = '.workflow/plans';
 const USAGE = [
@@ -67,11 +74,9 @@ function cardsOf(slug, phase) {
   });
 }
 
-// The `edit` paths of the `planned` Cards of the Phase.
-const editedPaths = (slug, phase) =>
-  cardsOf(slug, phase).flatMap((card) =>
-    card.files.filter((path) => !card.created.includes(path) && !card.deleted.includes(path)),
-  );
+// The `edit` paths of the Cards.
+const editedPaths = (cards) =>
+  cards.flatMap((card) => card.files.filter((path) => !card.created.includes(path) && !card.deleted.includes(path)));
 
 // `production`, `test`, or null for a file that counts for nothing.
 function kindOf(path, { tracked, oracles, ignoreCase }) {
@@ -111,37 +116,64 @@ function readFiles(tracked, context) {
     });
 }
 
-// The lines of one module of a Card.
-function linesOf(card, files, ignoreCase) {
+// One module of a Card as `{ card, reason }` when it cannot be read, else as `{ card, path, files, hits }`.
+function readCardModule(card, files, ignoreCase) {
   const path = fromRoot(card);
   const extension = posix.extname(path);
   if (extension !== '.mjs') {
     const kind = extension || 'a file with no extension';
-    return [`Not checked: ${card} - no reader for ${kind}`];
+    return { card, reason: `no reader for ${kind}` };
   }
   const source = readText(path);
-  if (source === null) return [`Not checked: ${card} - cannot be read`];
+  if (source === null) return { card, reason: 'cannot be read' };
   const key = foldPath(path, ignoreCase);
   const others = files.filter((file) => foldPath(file.path, ignoreCase) !== key);
-  const own = { path, kind: 'production', module: readModule(source) };
-  return moduleHits({ path, files: [...others, own], ignoreCase }).map(
-    ({ name, hit }) => `${HITS[hit]}: ${card}: ${name}`,
-  );
+  const all = [...others, { path, kind: 'production', module: readModule(source) }];
+  return { card, path, files: all, hits: moduleHits({ path, files: all, ignoreCase }) };
 }
 
-// The lines of the module paths, read against every tracked and untracked JavaScript file.
-function hitLines(paths, context) {
+// The module paths, read against every tracked and untracked JavaScript file.
+function readModules(paths, context) {
   if (paths.length === 0) return [];
   const files = readFiles(git('ls-files', '-z'), context);
-  return paths.flatMap((path) => linesOf(path, files, context.ignoreCase));
+  return paths.map((path) => readCardModule(path, files, context.ignoreCase));
 }
 
-function modules(slug, phase) {
-  const entries = editedPaths(slug, phase);
-  if (entries.length === 0) return [];
+const moduleLines = ({ card, reason, hits }) =>
+  reason === undefined
+    ? hits.map(({ name, hit }) => `${HITS[hit]}: ${card}: ${name}`)
+    : [`Not checked: ${card} - ${reason}`];
+
+// The modules that the `edit` entries name, each as `readCardModule` returns it, and the context they were read in.
+function editedModules(entries) {
+  if (entries.length === 0) return { read: [] };
   const context = { oracles: readOracles(), ignoreCase: ignoresCase(process.cwd()) };
   const tracked = git('ls-files', '-z');
-  return hitLines(modulePaths(entries, tracked, context), context);
+  return { read: readModules(modulePaths(entries, tracked, context), context), context };
+}
+
+const modules = (slug, phase) => editedModules(editedPaths(cardsOf(slug, phase))).read.flatMap(moduleLines);
+
+// What `modules` reports for the Cards `ids`: `hits` as `{ path, name, lockedBy }`, with `lockedBy` the files inside an
+// `Oracle` that use the name, and `unread`, the paths it does not check. `{ stopped }` with the reason of a stop.
+export function moduleFacts(slug, phase, ids) {
+  try {
+    const cards = cardsOf(slug, phase).filter((card) => ids.includes(card.id));
+    const { read, context } = editedModules(editedPaths(cards));
+    const lockedBy = (path, name, files) =>
+      usersOf({ path, name, files, ignoreCase: context.ignoreCase }).filter((user) =>
+        matchesEntry(user, context.oracles, context.ignoreCase),
+      );
+    const hits = read
+      .filter(({ reason }) => reason === undefined)
+      .flatMap(({ card, path, files, hits: found }) =>
+        found.map(({ name }) => ({ path: card, name, lockedBy: lockedBy(path, name, files) })),
+      );
+    return { hits, unread: read.filter(({ reason }) => reason !== undefined).map(({ card }) => card) };
+  } catch (error) {
+    if (!(error instanceof Stop)) throw error;
+    return { stopped: error.message };
+  }
 }
 
 // The paths that the branch changed since the merge base with `main`, without the deleted ones.
@@ -170,7 +202,7 @@ function phaseLines(slug, phase) {
     changed,
     ignoreCase: context.ignoreCase,
   });
-  return hitLines(modulePaths(named, changed, context), context);
+  return readModules(modulePaths(named, changed, context), context).flatMap(moduleLines);
 }
 
 // The files of one `Acceptance tests` entry: the file itself, or the test files in a folder.

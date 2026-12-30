@@ -91,6 +91,10 @@ function phaseText({ oldLine, checked, cards }) {
     '  - Sibling rules: not applicable - no Card adds a rule',
     '  - Path case: none',
     ...(oldLine === null ? [] : [oldLine]),
+    '- **Modules:**',
+    '  - Made private: none',
+    '  - Split: none',
+    '  - Wide, not split: none',
     `- **Card Check:** ${checked.length} Cards checked (${checked.join(', ')}); 0 faults fixed (none); 0 unresolved`,
     '- **Gate:**',
     '  - suite: `node --test`',
@@ -161,6 +165,11 @@ function withRepo({ total = source('total'), api = source('api'), cards = [S02, 
     repo.write('src/total.mjs', total);
     repo.write('src/api.mjs', api);
     repo.write('src/old.mjs', source('old'));
+    // A production user of every module that a Card edits, so no public name is left without one.
+    repo.write(
+      'src/uses.mjs',
+      "import * as m1 from './setup.mjs';\nimport * as m2 from './total.mjs';\nimport * as m3 from './api.mjs';\n",
+    );
     write();
     repo.commit('fixture');
 

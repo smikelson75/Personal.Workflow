@@ -5,10 +5,11 @@ import {
   cardLines,
   checkProblems,
   checkedText,
+  allDepends,
   headerCheck,
+  headerLine,
   isDue,
   mergeState,
-  namedIds,
   namedPaths,
   oldLintProblems,
   plannedCards,
@@ -401,14 +402,14 @@ test('readReport reads Contradiction lines and ignores ones for Cards that were 
   });
 });
 
-test('namedIds reads the Card ids of a finding line', () => {
-  assert.deepEqual(namedIds('Fault: S01 Goal - x'), ['S01']);
-  assert.deepEqual(namedIds('Fault: S123 Goal - x'), ['S123']);
-  assert.deepEqual(namedIds('Contradiction: S01 - x'), ['S01']);
-  assert.deepEqual(namedIds('Contradiction: S10, S123, S04 - x'), ['S10', 'S123', 'S04']);
-  assert.deepEqual(namedIds('Contradiction: S01, S12 - x'), ['S01', 'S12']);
-  assert.deepEqual(namedIds('junk'), []);
-  assert.deepEqual(namedIds('see Fault: S01 x'), []);
+test('mergeState reads the Card ids of a finding line from its start only', () => {
+  const dropped = (finding, ids) =>
+    mergeState({ version: 1, cards: {}, findings: [finding] }, { ids, cards: {}, findings: [] }).findings.length === 0;
+  assert.equal(dropped('Fault: S123 Goal - x', ['S123']), true);
+  assert.equal(dropped('Contradiction: S01 - x', ['S01']), true);
+  assert.equal(dropped('Contradiction: S10, S123, S04 - x', ['S10', 'S123', 'S04']), true);
+  assert.equal(dropped('Contradiction: S10, S123, S04 - x', ['S10', 'S123']), false);
+  assert.equal(dropped('see Fault: S01 x', ['S01']), false);
 });
 
 test('mergeState keeps findings that name no Card or a Card that was not given', () => {
@@ -733,4 +734,20 @@ test('oldLintProblems separates the listed Cards and cleanup Cards with a comma'
   ];
   const line = olHead('4 in 4 files; in Cards: S03 (1), S04 (1); cleanup Cards: S01 (a, 1), S02 (b, 1)');
   assert.deepEqual(oldLintProblems(olPhase(line), { entries, cards }), []);
+});
+
+test('headerLine finds a header line by its label, above the first Card only', () => {
+  const text = '# P\n- **Modules:**\n  - Split: none\n- **Gate:**\n## S01 - One\n- **Late:** x\n';
+  assert.deepEqual(headerLine(text, 'Modules'), { line: '- **Modules:**', subs: ['Split: none'] });
+  assert.equal(headerLine(text, 'Late'), null);
+});
+
+test('allDepends follows direct and indirect dependencies once, through a cycle', () => {
+  const cards = [
+    { id: 'S01', depends: ['S03'] },
+    { id: 'S02', depends: ['S01'] },
+    { id: 'S03', depends: ['S02'] },
+  ];
+  assert.deepEqual(allDepends(cards, 'S03'), ['S02', 'S01', 'S03']);
+  assert.deepEqual(allDepends(cards, 'S09'), []);
 });

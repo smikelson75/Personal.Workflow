@@ -1,0 +1,286 @@
+# P54 - Planned Cards narrow modules, and Phases are cut by module
+
+- **Outcome:** a planned Card makes private what no production file uses, a module with two jobs is split before its public functions change, a `Phase` is cut into Cards by module behind one `Walking Skeleton`, and `card-review.mjs ready` refuses a Checkpoint whose header or cut breaks these rules.
+- **Covers:** R215, R216
+- **Invariants:**
+  - ES modules (`.mjs`), zero dependencies, Node built-ins only; scripts run from the Project Repo root.
+  - A `-core.mjs` file is pure: no argv, environment, file, network, process, stdout, stderr, exit status, or clock. Its unit suite starts no process and touches no file.
+  - A locked unit suite lies in `core/tools/workflow-core/tests/unit/` and calls only functions that its Card lists under `Public functions`.
+  - Two paths that differ only in letter case are the same path when Git's `core.ignorecase` is `true`.
+  - `card-review.mjs ready` prints one problem per line and exits 1, prints `Checkpoint ready: <SNN>[, ...]` and exits 0 when there is none, and exits 3 with `card-review: <reason>` on a stop.
+  - P54 itself is planned under the installed skill, so its header holds no `Modules:` line and it has no `Walking Skeleton`.
+  - No file under `core/` names a mutation or lint tool, or spells the name of the agent-instructions file (locked `[R22-03]`).
+- **Harness:**
+  - run: `node --test --test-reporter=tap`; select `--test-name-pattern="<regex of IDs>"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R215-01]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R215: that `/work-planner` judges rightly that a module has two jobs, that a split Card changes no behavior, and that the unlocked unit tests of a private function are rewritten or removed, is judgment. S02 checks the header line and S04 the rules in the text.
+  - R216: that a `Phase` in which two changed modules meet gets a `Walking Skeleton`, that a module's file is in one `build` Card when there is none, and that a `Scenario` is owned by the last Card that makes it pass, is judgment. S03 checks a `Walking Skeleton` that exists and S04 the rules in the text.
+- **Planning sweeps:**
+  - Locked tests: none
+  - Sibling rules: not applicable - no Card changes a rule about a clean tree or reverting
+  - Path case: S02; S03
+- **Product Map:** add workflow-core tests/unit/modules-line-core.test.mjs; add workflow-core tests/unit/phase-cut-core.test.mjs
+- **Old lint errors:** none
+- **Card Check:** 4 Cards checked (S01, S02, S03, S04); 2 faults fixed (S04); 0 unresolved
+- **Gate:**
+  - suite: `node --test --test-reporter=tap "core/tools/workflow-check/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/unit/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" "tests/integration/*.test.mjs" "tests/cli/*.test.mjs"`
+  - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace workflow-core P54` R215-01 R215-02 R215-03 R215-04 R215-05 R215-06 R215-07 R215-08 R215-09 R216-01 R216-02 R216-03 R216-04 R216-05 R216-06 R216-07 R215-10 R215-11 R215-12 R215-13 R216-08 R216-09 R216-10 R215-14
+  - lock: `git diff --exit-code <Tests locked> -- core/tools/workflow-core/tests`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - Repair fixtures for S02
+
+- **Kind:** test-fix
+- **Scope:** fixture
+- **Goal:** the fixtures of the `ready` suites hold a whole `Modules:` header line and no public name without a production user, so S02's new check finds only the fault that each test sets up.
+- **Depends on:** none
+- **Tier:** senior - applied by `test-author` in Fixture Repair
+- **Restores:** R172-01, R172-02, R172-03, R172-04, R178-01, R178-02, R178-03, R178-04, R178-05, R178-06, R195-11, R195-12, R195-13, R195-14, R199-07, R212-10, R212-17 - S02 makes `ready` refuse a header with no `Modules:` line and a module with an unused public name; these fixtures have both, beyond the fault of their scenario
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p39-s03.test.mjs`, `core/tools/workflow-core/tests/acceptance/p47-s03.test.mjs`, `core/tools/workflow-core/tests/acceptance/p51-s02.test.mjs`
+- **Files:** none
+- **Patterns:** `core/tools/workflow-core/tests/acceptance/p39-s03.test.mjs:62 - phaseText(), the header lines`; `core/tools/workflow-core/tests/acceptance/p47-s03.test.mjs:79 - phaseText(), the header lines`; `core/tools/workflow-core/tests/acceptance/p51-s02.test.mjs:39 - phaseText(), the header lines`
+- **Decisions:**
+  - Each phase header gets these four lines directly above its `Card Check` line, also in a fixture that leaves the `Card Check` or the `Planning sweeps` line out: `- **Modules:**`, `  - Made private: none`, `  - Split: none`, `  - Wide, not split: none`.
+  - `p39-s03` and `p47-s03` also get the committed file `src/uses.mjs`, which imports every `src/` module that a Card of the fixture edits as a whole, one line per module: `import * as m1 from './S01.mjs';`. No Card names `src/uses.mjs`. `p51-s02` needs no such file, because its presented Cards only create files.
+  - Every expected line, exit code, test title, and assert line stays byte-identical.
+- **Do not:** change an assert line or a test title; add or remove a test; edit another test file
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R172-01|R172-02|R172-03|R172-04|R178-01|R178-02|R178-03|R178-04|R178-05|R178-06|R195-11|R195-12|R195-13|R195-14|R199-07|R212-10|R212-17)\]" core/tools/workflow-core/tests/acceptance/p39-s03.test.mjs core/tools/workflow-core/tests/acceptance/p47-s03.test.mjs core/tools/workflow-core/tests/acceptance/p51-s02.test.mjs` exit 0
+- **Stop and report if:** a test needs another expected line; a file outside Acceptance tests must change
+- **Verdict:** approve
+- **Lint checked:** 3 files
+
+## S02 - `ready` refuses a `Modules:` header line that is missing or wrong
+
+- **Kind:** build
+- **Goal:** `card-review.mjs ready` checks the phase header's `Modules:` line against the Cards and against the functions that the program reports for the modules the presented Cards edit.
+- **Depends on:** S01
+- **Tier:** senior - joins two programs, and a wrong hit would block every later Checkpoint
+- **Scenarios:**
+  - Base: `calc` with P05, `planned` build Card S02 that edits `src/total.mjs`, a saved check of S02, and an otherwise whole header. `src/total.mjs` exports `total`, which `bin/calc.mjs` imports, and `parseRow`, which only `tests/unit/total.test.mjs` imports. The `Oracle` of `calc` is `tests/calc`. "All `none`" is the `Modules:` line with three sub-bullets `none`.
+  - R215-01 (acceptance): Given a header with no `Modules:` line, when `ready calc P05` runs, then it prints `Modules: line is missing` and exits 1 (failure); given `planned` setup Card S01 and the same header, when `ready calc P05 --setup` runs, then no output line starts with `Modules:`.
+  - R215-02 (acceptance): Given `Made private: src/total.mjs: parseRow - S02` and two `none`, when `ready` runs, then stdout is `Checkpoint ready: S02` and it exits 0; given all `none`, then stdout is `Modules: src/total.mjs: parseRow is used by no other production file and is not under Made private` and it exits 1 (failure).
+  - R215-03 (acceptance): Given `tests/calc/a.test.mjs` also imports `parseRow`, when `ready` runs with all `none`, then it exits 0; with `Made private: src/total.mjs: parseRow - S02`, then stdout is `Modules: src/total.mjs: parseRow is used by tests/calc/a.test.mjs, and no test-fix Card changes that test` and it exits 1 (failure); with that line and a `planned`, checked S01 of `Kind: test-fix`, `Scope: assertion`, whose `Acceptance tests` name `tests/calc/a.test.mjs`, then it exits 0.
+  - R215-04 (acceptance): Given the only `planned` Card is a `fix` Card with a `Pre-fix:` line that edits `src/total.mjs`, and all `none`, when `ready` runs, then no output line starts with `Modules:` (failure guard).
+  - R215-05 (unit): Given a header whose `Modules:` line lacks the `Split:` sub-bullet, holds the three in another order, holds an empty one, or holds `Split: src/report.mjs`, when `modulesProblems` reads it with no hit, then it returns the matching message of `Decisions` for each (failure).
+  - R215-06 (unit): Given `Split: src/report.mjs - S01`, setup Card S01 that edits `src/report.mjs`, and presented S03 that edits it, when S03 depends on S01 directly or through S02, then it returns `[]`; when it does not, then `['Modules: S03 edits src/report.mjs and must depend on S01']`; when S01 is a `build` Card, then `['Modules: S01 is not a setup Card']` (failure).
+  - R215-07 (unit): Given `Wide, not split: src/report.mjs - S03`, when S03 edits that file, then it returns `[]`; when S03 does not edit it, when no Card S03 exists, or when `Split:` names the same path, then the matching message (failure).
+  - R215-08 (unit): Given `Made private: src/total.mjs: total - S02` and no hit for `total`, when it runs, then it returns `['Modules: src/total.mjs: total is not reported by public-functions.mjs']`; given `src/total.mjs` is in `unread`, then `[]`; given S02 is not presented, then `[]`.
+  - R215-09 (unit): Given a Card that edits `src/Total.mjs`, a hit for `src/Total.mjs`, and the item `src/total.mjs: parseRow - S02`, when it runs with `ignoreCase` true, then it returns `[]`; with false, then it returns at least one message.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p54-s02.test.mjs`, `core/tools/workflow-core/tests/unit/p54-s02.test.mjs`
+- **Files:** create `core/skills/work-planner/scripts/modules-line-core.mjs`; create `tests/unit/modules-line-core.test.mjs`; edit `core/skills/work-planner/scripts/card-review.mjs`; edit `core/skills/work-planner/scripts/card-review-core.mjs`; edit `tests/unit/card-review-core.test.mjs`; edit `core/skills/pull-work/scripts/public-functions.mjs`; edit `core/skills/pull-work/scripts/public-functions-core.mjs`; edit `tests/unit/public-functions-core.test.mjs`
+- **Patterns:** `core/skills/work-planner/scripts/card-review.mjs:188 - ready(), the list of problems`; `core/skills/work-planner/scripts/card-review.mjs:234 - cardErrors(), presented Cards without autonomous fix Cards and their edit paths`; `core/skills/work-planner/scripts/card-review.mjs:262 - allDepends(), direct and indirect dependencies`; `core/skills/work-planner/scripts/product-map.mjs:287 - headerProblems(), a function that one shell offers to card-review.mjs`; `core/skills/pull-work/scripts/public-functions-core.mjs:78 - moduleHits()`
+- **Decisions:**
+  - `ready` without `--setup` adds the problems of `modulesProblems` after those of `sweepProblems` and before the old lint errors. With `--setup` it skips them. The presented Cards are the `planned` ones without those for which `isAutonomousFix` is true.
+  - `moduleFacts(slug, phase, ids)` reads the `edit` paths of the Cards `ids` as `modules` does and returns `{ hits, unread }`: `hits` lists `{ path, name, lockedBy }` per name that `modules` would report, `path` as the Card spells it, `lockedBy` the tracked or untracked files inside the `Oracle` of any Plan that use the name, in path order; `unread` lists the paths that `modules` prints as `Not checked:`. A `Stop` returns `{ stopped: <message> }`, and `ready` then stops with exit 3 and that message. The three verbs print what they print today.
+  - `usersOf` returns the paths of the files that use the name, with the rules of `moduleHits`: a whole-module use counts as a use of every name.
+  - `headerLine(phaseText, label)` finds the header line `- **<label>:**` above the first `## ` heading, with the text of its `  - ` sub-bullets. `headerCheck` returns `headerLine(phaseText, 'Card Check')` and keeps its result.
+  - `allDepends(cards, id)` moves unchanged from `card-review.mjs` to `card-review-core.mjs`, so the pure modules can use it.
+  - Labels in order: `Made private`, `Split`, `Wide, not split`. A value is `none` or items separated by `; `. Item forms: `<path>: <name>[, <name>...] - <SNN>` for `Made private`, `<path> - <SNN>` for the other two.
+  - Messages: `Modules: line is missing`; `Modules: sub-bullets must be Made private, Split, and Wide, not split`; `Modules: <label>: is missing or empty`; `Modules: cannot read <label>: <item>`; `Modules: no Card <SNN>`; `Modules: <SNN> does not edit <path>`; `Modules: <SNN> is not a setup Card`; `Modules: <path> is under Split and under Wide, not split`; and the four that the scenarios quote. A missing line gives its message alone. An unknown, repeated, or misplaced label gives the `must be` message, and a missing one also its own `is missing or empty`.
+  - An item names a Card of the phase file in any status. The `is not reported` check and the locked-test check cover only an item whose Card is presented. The locked-test check gives one message per file of `lockedBy` that no Card with `Kind: test-fix` and `Scope: assertion` names in `Acceptance tests`, as the file or a folder above it.
+  - A hit with an empty `lockedBy` must be under `Made private` for its path, whichever presented Card the item names. A hit with a locked user may be left out.
+  - `must depend on` covers each presented Card that edits the split path, other than the split Card.
+  - `resolveSpecifier` of `public-functions-core.mjs` and `namedIds` of `card-review-core.mjs`, which only unlocked unit tests use, become private. Their cases in `tests/unit/` are rewritten to reach them through `moduleHits` or `suiteLines` and through `mergeState`, or removed when another case already proves the same result.
+  - All path comparisons fold letter case under `ignoreCase`; a unit case also pins it for `lockedBy` against `Acceptance tests`.
+- **Public functions:**
+  - core/skills/work-planner/scripts/modules-line-core.mjs: modulesProblems(phaseText, { presented, hits, unread, ignoreCase }) -> string[] - used by core/skills/work-planner/scripts/card-review.mjs
+  - core/skills/work-planner/scripts/card-review-core.mjs: headerLine(phaseText, label) -> { line, subs } or null - used by core/skills/work-planner/scripts/modules-line-core.mjs
+  - core/skills/work-planner/scripts/card-review-core.mjs: allDepends(cards, id) -> string[] - used by core/skills/work-planner/scripts/card-review.mjs
+  - core/skills/pull-work/scripts/public-functions.mjs: moduleFacts(slug, phase, ids) -> { hits, unread } or { stopped } - used by core/skills/work-planner/scripts/card-review.mjs
+  - core/skills/pull-work/scripts/public-functions-core.mjs: usersOf({ path, name, files, ignoreCase }) -> string[] - used by core/skills/pull-work/scripts/public-functions.mjs
+- **Do not:** edit `core/tools/workflow-core/tests/**`; change a line that `public-functions.mjs` prints; change another problem line of `ready`; check the `Modules:` line in `due`, `old`, `report`, or `record`
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R215-01|R215-02|R215-03|R215-04|R215-05|R215-06|R215-07|R215-08|R215-09)\]" core/tools/workflow-core/tests/acceptance/p54-s02.test.mjs core/tools/workflow-core/tests/unit/p54-s02.test.mjs` and `node --test --test-reporter=tap tests/unit/modules-line-core.test.mjs tests/unit/card-review-core.test.mjs tests/unit/public-functions-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 8 files
+
+## S03 - `ready` refuses a `Walking Skeleton` whose module Cards are cut wrong
+
+- **Kind:** build
+- **Goal:** when a `Phase` has a Card titled `Walking skeleton: ...`, `card-review.mjs ready` checks that Card and the module Cards after it against R216.
+- **Depends on:** S02
+- **Tier:** junior - one pure function that follows S02's, with every message pinned
+- **Scenarios:**
+  - Base: `calc` P05 with `planned`, checked build Cards. S01 is `Walking skeleton: bin/calc.mjs tax`, `Tier: senior`, owns `R7-01 (acceptance)`, and creates `bin/calc.mjs`, `src/rates.mjs`, and `src/tax.mjs`; its `Public functions` list one function of each `src/` file. S02 edits `src/rates.mjs`, S03 edits `src/tax.mjs`, each lists its module's function, and both depend on S01. The rest of the header is whole.
+  - R216-01 (acceptance): Given the base, when `ready calc P05` runs, then stdout is `Checkpoint ready: S01, S02, S03` and it exits 0; given S03 also edits `bin/calc.mjs`, then stdout is `Walking skeleton: S03 names the command's file bin/calc.mjs` and it exits 1 (failure).
+  - R216-02 (unit): Given S01's `Public functions` list only `src/rates.mjs`, when `cutProblems` runs, then it returns `['Walking skeleton: S01 lists fewer than 2 modules in Public functions']` (failure).
+  - R216-03 (unit): Given S03 depends on nothing, then it returns `['Walking skeleton: S03 must depend on S01']`; given S03 depends on S02 and S02 on S01, then `[]`.
+  - R216-04 (unit): Given S02 and S03 both name `src/shared.mjs` in `Files`, then it returns `['Walking skeleton: S02 and S03 both name src/shared.mjs in Files']` (failure).
+  - R216-05 (unit): Given S01 has `Tier: junior`, owns only `R7-01 (unit)`, or stands after build Card S02, then it returns the matching message of `Decisions` for each (failure).
+  - R216-06 (unit): Given `lane` is `small`, then it returns `['Walking skeleton: the small lane has none']`; given a `Phase` with no such title, in either lane and with two Cards that share a file, then `[]` (failure guard).
+  - R216-07 (unit): Given S03 edits `Bin/Calc.mjs`, when it runs with `ignoreCase` true, then it returns the message for the command's file; with false, then `[]`.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p54-s03.test.mjs`, `core/tools/workflow-core/tests/unit/p54-s03.test.mjs`
+- **Files:** create `core/skills/work-planner/scripts/phase-cut-core.mjs`; create `tests/unit/phase-cut-core.test.mjs`; edit `core/skills/work-planner/scripts/card-review.mjs`
+- **Patterns:** `core/skills/work-planner/scripts/card-review.mjs:188 - ready(), the list of problems`; `core/skills/pull-work/scripts/own-tests-core.mjs:66 - parseCards(), the fields of every Card`; `core/skills/pull-work/scripts/public-functions-core.mjs:103 - readPublicFunctions(), the listed functions of a Card section`; `core/skills/work-planner/scripts/card-review-core.mjs:10 - cardLines(), the lines of a Card with its title`
+- **Decisions:**
+  - `ready` without `--setup` adds the problems of `cutProblems` directly after those of `modulesProblems`. `lane` is the first word after `- Lane:` in `plan.md`, or an empty string.
+  - The Cards are those of `Kind: build`, in the order of the phase file, whatever their status. The skeleton is the first one whose title starts with `Walking skeleton: `. With no such Card the result is `[]`, and in the `small` lane it is only the `small` message.
+  - Its modules are the paths of its `Public functions`, each once, that its `Files` name. A module Card is a later build Card whose `Files` name one of them.
+  - The command's file is the first word of the title after `Walking skeleton: `, without backticks, when the skeleton's `Files` name it. Otherwise that check gives nothing.
+  - Messages, in this order: `Walking skeleton: the small lane has none`; `Walking skeleton: S01 is not the first build Card`; `Walking skeleton: S01 is not Tier senior`; `Walking skeleton: S01 owns no acceptance Scenario`; `Walking skeleton: S01 lists fewer than 2 modules in Public functions`; then per module Card in Card order `Walking skeleton: S03 must depend on S01` and `Walking skeleton: S03 names the command's file <path>`; then per pair and shared path `Walking skeleton: S02 and S03 both name <path> in Files`. `<path>` is written as the later Card spells it.
+  - `must depend on` accepts a dependency through other Cards, read with `allDepends` of `card-review-core.mjs`. A scenario with no kind counts as an acceptance case. A build Card that names no module of the skeleton is checked for nothing.
+  - All path comparisons fold letter case under `ignoreCase`.
+- **Public functions:**
+  - core/skills/work-planner/scripts/phase-cut-core.mjs: cutProblems(phaseText, { lane, ignoreCase }) -> string[] - used by core/skills/work-planner/scripts/card-review.mjs
+- **Do not:** edit `core/tools/workflow-core/tests/**`; report a `Phase` that has no `Walking skeleton` title; change another problem line of `ready`
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R216-01|R216-02|R216-03|R216-04|R216-05|R216-06|R216-07)\]" core/tools/workflow-core/tests/acceptance/p54-s03.test.mjs core/tools/workflow-core/tests/unit/p54-s03.test.mjs` and `node --test --test-reporter=tap tests/unit/phase-cut-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S04 - `/work-planner` narrows modules and cuts Cards by module
+
+- **Kind:** build
+- **Goal:** the skill, its formats, and the fix Card rules carry R215 and R216, so the planner writes what `ready` checks and no fix Card narrows or splits a module.
+- **Depends on:** S03
+- **Tier:** senior - these lines decide how every later `Phase` is cut
+- **Scenarios:**
+  - R215-10 (acceptance): Given work-planner's `SKILL.md`, when `## Modules` is read, then one line each starts with `- Make private:`, `- Split:`, `- No split:`, `- Header:`, and `- Fix Cards:`; `- Make private:` names `Public only for tests`, `Public but unused`, `Decisions`, `rewritten`, `removed`, and `test-fix`; `- Split:` names `Kind: setup`, `changes no behavior`, `depends on`, `import paths`, and `limit of 2`; `- No split:` names `Wide, not split:`.
+  - R215-11 (acceptance): Given the same file, when it is read, then step `4c.` of `### Plan` and step `0b.` of `### Phase Review` each name `## Modules`, step `0b.` stands before step `0a.`, and the `small` line of `## Lanes` names `split Card`.
+  - R215-12 (acceptance): Given PHASE-FORMAT, when `## Phase Header` and `## Skeleton` are read, then each holds `- **Modules:**` followed by three sub-bullets that start with `Made private:`, `Split:`, and `Wide, not split:` in that order.
+  - R215-13 (acceptance): Given pull-work's `SKILL.md` and `phase-lead.agent.md`, when they are read, then each holds one line that starts with `- Modules:` and names `private`, `split Card`, and `never`, and the line of pull-work also names `Late Fix`, `mutation fix`, and `Modules:`.
+  - R216-08 (acceptance): Given work-planner's `SKILL.md`, when `## Slicing` is read, then no line of the file holds `One slice is one observable behavior` or `thin vertical slices`; one line each starts with `- Cut by module:`, `- Walking skeleton:`, `- No walking skeleton:`, `- After the skeleton:`, and `- Scenario owner:`; `- Cut by module:` names `from the command to the result`, `one build Card`, and `shell`; `- Walking skeleton:` names `## SNN - Walking skeleton: <command or entry point>`, `two or more changed modules`, `at least 1 acceptance`, and `Tier: senior`.
+  - R216-09 (acceptance): Given the same section, when it is read, then `- No walking skeleton:` names `text-only`, `verify`, `fix Cards`, `small`, and `one Card`; `- After the skeleton:` names `depends on it`, `no Files path in common`, and `parallel`; `- Scenario owner:` names `last Card` and `depends on every`, and `- Pair coverage:` names `- Scenario owner:`.
+  - R216-10 (acceptance): Given PHASE-FORMAT and pull-work's `SKILL.md`, when they are read, then `## Rules` of PHASE-FORMAT holds `Walking skeleton:`, and pull-work's `## Dispatch` still says that Cards whose `Files` do not overlap run in parallel.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p54-s04.test.mjs`
+- **Files:** edit `core/skills/work-planner/SKILL.md`; edit `core/skills/work-planner/README.md`; edit `core/skills/work-planner/references/PHASE-FORMAT.md`; edit `core/skills/pull-work/SKILL.md`; edit `core/agents/phase-lead.agent.md`
+- **Patterns:** `core/skills/work-planner/SKILL.md:205 - ## Old Lint Errors, a section that a mode step runs`; `core/skills/work-planner/SKILL.md:176 - the - Scenario kinds: line of ## Slicing`; `core/skills/pull-work/SKILL.md:82 - the - Public functions: line of ## Dispatch`; `core/agents/phase-lead.agent.md:37 - the line that groups fix Cards`
+- **Decisions:**
+  - `## Modules` stands between `## Old Lint Errors` and `## Card Check`. It applies when a planned Card edits an existing module, in both lanes, with or without a `Mutation Config`, and adds no question. Its lines carry the rules below.
+  - `- Make private:` the Card makes every function private that `public-functions.mjs modules` reports as `Public only for tests` or `Public but unused`, and its `Decisions` name them. Unlocked unit tests of such a function are rewritten in the same Card to reach it through a public function, or removed when another case already proves the same result. A function that a locked test uses stays public, unless a `test-fix` Card with `Scope: assertion` of the same Phase changes that test.
+  - `- Split:` a module is wide when its public functions fall into two groups that serve different behaviors of the spec and each group makes sense without the other. A wide module gets one split Card `## SNN - Split <path> into <job> and <job>` (`Kind: setup`, `Tier: senior`) only when a planned Card adds or removes a public function of it, or changes a name, the parameters, or the result of one. Making a function private is no such change. Every Card that edits the module depends on it. It changes no behavior: the existing suites pass, with only import paths of unlocked suites changed. When the mixed-file rule also splits the file, one Card does both. It is no slice for the `small` lane's limit of 2. A split that is first needed at `Phase Review` goes through Setup-Card Approval and Setup Build before the Checkpoint.
+  - `- No split:` a Card that changes only code inside a wide module gets no split Card, and the module is listed under `Wide, not split:`.
+  - `- Header:` write the `Modules:` line with exactly three sub-bullets, each `none` when it has no item. `card-review.mjs ready` checks it. `Phase Review` shows it.
+  - `- Fix Cards:` `Review` fix, `Late Fix`, `Claim fix`, and mutation fix Cards never make a function private, get no split Card, and are not listed. The `- Modules:` line of pull-work (in `## Dispatch`) and of `phase-lead` (below its line that groups fix Cards) says the same.
+  - Plan step `4c.` runs `public-functions.mjs modules` and `## Modules` after step `4b.`, so that a split Card is a setup Card of this Phase, and step 5 also opens the Phase for a split Card. Step `0b.` keeps its command and its `Not checked:` sentence, and its hits go through `## Modules`.
+  - `## Slicing`: the first line `One slice is one observable behavior, ...` is replaced by `- Cut by module:` a Phase as a whole delivers at least one behavior that a user or caller can observe from the command to the result, and a Card can deliver one module of it. For every code change, a module's file is in the `Files` of one build Card, apart from the skeleton and split Cards. A changed module is a production file with public functions that a Card creates or changes; a thin command or I/O shell is no module, and one module with its command shell is one Card.
+  - `- Walking skeleton:` the first build Card of a Phase in which two or more changed modules meet in one path. It creates or edits the command and every such module, with the public functions in the shape that the module Cards list, owns at least 1 acceptance `Scenario`, the simplest case of the path, which passes through the real functions, and is `Tier: senior`.
+  - `- No walking skeleton:` text-only and `verify`-only Phases, fix Cards, the `small` lane, and a Phase in which no two changed modules meet in one path.
+  - `- After the skeleton:` every module Card depends on it, has no `Files` path in common with another module Card, and does not name the command's file, so `/pull-work` runs them in parallel.
+  - `- Scenario owner:` a `Scenario` that needs several modules is owned by the last Card that makes it pass. That Card depends on every other Card whose module the `Scenario` needs. When no module Card fits, a separate Card comes after them.
+  - Replaces SKILL.md:173 "The card that adds a capability owns the scenarios for every earlier rule that governs it." with: The Card that adds a capability owns the scenarios for every earlier rule that governs it, unless a scenario needs several modules; then `- Scenario owner:` decides.
+  - Replaces SKILL.md:13 "Deliver it as phases of thin vertical slices. Each slice closes when its pre-written acceptance tests pass." with: Deliver it as Phases that each work end to end, cut into Cards by module. Each Card closes when its pre-written acceptance tests pass. The `description` of the file and line 3 of its README say the same in place of `thin vertical slices`.
+  - The other lines of `## Slicing` stay. Each marker of a scenario is written literally on its line, with code marks around paths and field names where the file uses them, and `no Files path in common` without code marks.
+- **Public functions:** none
+- **Do not:** edit `core/tools/workflow-core/tests/**` or a script; change a marker that another line of these files holds; name a mutation or lint tool
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R215-10|R215-11|R215-12|R215-13|R216-08|R216-09|R216-10)\]" core/tools/workflow-core/tests/acceptance/p54-s04.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S05 - Regression cases for S06
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R215-14
+- **Restores:** R215-14
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p54-s05.test.mjs`
+- **Goal:** the skill says that the `Modules:` header line is written for every Phase (R215). The finding: `## Modules` of work-planner's `SKILL.md` applies, its `- Header:` line included, only when a planned Card edits an existing module, but `card-review.mjs ready` requires the line in every run without `--setup`, and no line of the skill says to write all three sub-bullets as `none` in the other case. Failing input:
+  - R215-14: work-planner's `core/skills/work-planner/SKILL.md`, `## Modules`, the one line that starts with `- Header:`: it must name `every Phase`, `no planned Card edits an existing module`, and `none`; now it names only `none`.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R215-14)\]" core/tools/workflow-core/tests/acceptance/p54-s05.test.mjs` exits 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S06 - Review round 1 fix: conditional skill rule for a header line that is always required
+
+- **Kind:** fix
+- **Goal:** `## Modules` of work-planner's `SKILL.md` says that the `Modules:` header line is written for every Phase, with three `none` when no planned Card edits an existing module (R215); reaches any Checkpoint run of `ready` without `--setup` where no planned Card edits an existing module; Card Kinds `build`, `fix`, `verify`, `test-fix`, `setup`; lanes `small` and `standard`, with or without a `Mutation Config`; edge-case inputs: Cards that only create files, text-only Phases, `verify`-only or `test-fix`-only Phases, and Phases whose only planned Cards are fix Cards with a `Pre-fix:` line
+- **Depends on:** S05
+- **Tier:** junior - one text rule in one section, with its markers pinned
+- **Restores:** review - `## Modules` applies, its `- Header:` line included, only when a planned Card edits an existing module, but `card-review.mjs ready` requires the `Modules:` line in every run without `--setup`; reaches any Checkpoint run of `ready` without `--setup` where no planned Card edits an existing module; Card Kinds `build`, `fix`, `verify`, `test-fix`, `setup`; lanes `small` and `standard`, with or without a `Mutation Config`; edge-case inputs: Cards that only create files, text-only Phases, `verify`-only or `test-fix`-only Phases, and Phases whose only planned Cards are fix Cards with a `Pre-fix:` line
+- **Pre-fix:** dfc11d853e0cd5f24d2f072f7354f2f998bac51c
+- **Files:** edit `core/skills/work-planner/SKILL.md`
+- **Patterns:** `core/skills/work-planner/SKILL.md:220 - ## Modules, its condition and its lines`; `core/skills/work-planner/SKILL.md:218 - the - Header: line of ## Old Lint Errors`
+- **Decisions:**
+  - The `- Header:` line of `## Modules` says that the `Modules:` line is written for every Phase, and that all three sub-bullets are `none` when no planned Card edits an existing module. It names `every Phase`, `no planned Card edits an existing module`, and `none` literally, and keeps the rest of its text.
+  - The condition below the heading `## Modules` no longer covers `- Header:`: the other lines apply when a planned Card edits an existing module, in both lanes, with or without a `Mutation Config`, and `- Header:` applies to every Phase. The section still adds no question.
+  - Step `4c.` stays conditional and unchanged.
+- **Do not:** edit `core/tools/workflow-core/tests/**` or a script; change the start of another line of `## Modules` or a marker that R215-10 and R215-11 name; name a mutation or lint tool
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R215-14)\]" core/tools/workflow-core/tests/acceptance/p54-s05.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S07 - Kill P54 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 1
+- **Round base:** `d660880ee1314c5a0da6dc6c63612b132cd2baca`
+- **Targets:**
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:13:Regex` - `core/skills/work-planner/scripts/modules-line-core.mjs:13` Regex -> `/(?<path>[^:]+) - (?<id>S\d{2,})$/`
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:13:Regex#6` - `core/skills/work-planner/scripts/modules-line-core.mjs:13` Regex -> `/^(?<path>[^:]+) - (?<id>S\d{2,})/`
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:15:Regex` - `core/skills/work-planner/scripts/modules-line-core.mjs:15` Regex -> `/(?<path>[^:]+): (?<names>[\w$]+(?:, [\w$]+)*) - (?<id>S\d{2,})$/`
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:15:Regex#11` - `core/skills/work-planner/scripts/modules-line-core.mjs:15` Regex -> `/^(?<path>[^:]+): (?<names>[\w$]+(?:, [\w$]+)*) - (?<id>S\d{2,})/`
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:15:Regex#7` - `core/skills/work-planner/scripts/modules-line-core.mjs:15` Regex -> `/^(?<path>[^:]+): (?<names>[\w$]+(?:, [\w$])*) - (?<id>S\d{2,})$/`
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:21:ArrowFunction` - `core/skills/work-planner/scripts/modules-line-core.mjs:21` ArrowFunction -> `() => undefined`
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:35:UnaryOperator` - `core/skills/work-planner/scripts/modules-line-core.mjs:35` UnaryOperator -> `+1`
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:35:ConditionalExpression` - `core/skills/work-planner/scripts/modules-line-core.mjs:35` ConditionalExpression -> `false`
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:37:MethodExpression#2` - `core/skills/work-planner/scripts/modules-line-core.mjs:37` MethodExpression -> `sub.slice(0, colon)`
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:47:ArrayDeclaration` - `core/skills/work-planner/scripts/modules-line-core.mjs:47` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:56:ArrayDeclaration` - `core/skills/work-planner/scripts/modules-line-core.mjs:56` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:88:ConditionalExpression` - `core/skills/work-planner/scripts/modules-line-core.mjs:88` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:99:ConditionalExpression#3` - `core/skills/work-planner/scripts/modules-line-core.mjs:99` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:99:LogicalOperator` - `core/skills/work-planner/scripts/modules-line-core.mjs:99` LogicalOperator -> `other.name === name || keyOf(other.path, ignoreCase) === key`
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:99:ConditionalExpression` - `core/skills/work-planner/scripts/modules-line-core.mjs:99` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:99:ConditionalExpression#4` - `core/skills/work-planner/scripts/modules-line-core.mjs:99` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:101:ConditionalExpression#4` - `core/skills/work-planner/scripts/modules-line-core.mjs:101` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:108:ConditionalExpression#2` - `core/skills/work-planner/scripts/modules-line-core.mjs:108` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:108:ConditionalExpression#3` - `core/skills/work-planner/scripts/modules-line-core.mjs:108` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:108:LogicalOperator` - `core/skills/work-planner/scripts/modules-line-core.mjs:108` LogicalOperator -> `item.names.includes(name) || keyOf(item.path, ignoreCase) === keyOf(path, ignoreCase)`
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:118:ConditionalExpression` - `core/skills/work-planner/scripts/modules-line-core.mjs:118` ConditionalExpression -> `false`
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:121:ConditionalExpression` - `core/skills/work-planner/scripts/modules-line-core.mjs:121` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:10:Regex` - `core/skills/work-planner/scripts/phase-cut-core.mjs:10` Regex -> `/\s+- (?:R\d+-\d+|Q-[a-z0-9-]+)(?: \(([^)]*)\))?/`
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:10:Regex#11` - `core/skills/work-planner/scripts/phase-cut-core.mjs:10` Regex -> `/^\s+- (?:R\d-\d+|Q-[a-z0-9-]+)(?: \(([^)]*)\))?/`
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:10:Regex#6` - `core/skills/work-planner/scripts/phase-cut-core.mjs:10` Regex -> `/^\s+- (?:R\d+-\d+|Q-[a-z0-9-])(?: \(([^)]*)\))?/`
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:10:Regex#5` - `core/skills/work-planner/scripts/phase-cut-core.mjs:10` Regex -> `/^\s+- (?:R\d+-\d+|Q-[^a-z0-9-]+)(?: \(([^)]*)\))?/`
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:23:MethodExpression` - `core/skills/work-planner/scripts/phase-cut-core.mjs:23` MethodExpression -> `l.endsWith('- **Scenarios:**')`
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:24:UnaryOperator` - `core/skills/work-planner/scripts/phase-cut-core.mjs:24` UnaryOperator -> `+1`
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:24:ConditionalExpression` - `core/skills/work-planner/scripts/phase-cut-core.mjs:24` ConditionalExpression -> `false`
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:26:MethodExpression` - `core/skills/work-planner/scripts/phase-cut-core.mjs:26` MethodExpression -> `line.endsWith('- **')`
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:26:ConditionalExpression` - `core/skills/work-planner/scripts/phase-cut-core.mjs:26` ConditionalExpression -> `false`
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:28:MethodExpression` - `core/skills/work-planner/scripts/phase-cut-core.mjs:28` MethodExpression -> `m[1]`
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:52:StringLiteral` - `core/skills/work-planner/scripts/phase-cut-core.mjs:52` StringLiteral -> `""`
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:52:MethodExpression` - `core/skills/work-planner/scripts/phase-cut-core.mjs:52` MethodExpression -> `path`
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:52:StringLiteral#2` - `core/skills/work-planner/scripts/phase-cut-core.mjs:52` StringLiteral -> `""`
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:56:MethodExpression` - `core/skills/work-planner/scripts/phase-cut-core.mjs:56` MethodExpression -> `uniqueBy(listed, key)`
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:64:StringLiteral#2` - `core/skills/work-planner/scripts/phase-cut-core.mjs:64` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:64:StringLiteral` - `core/skills/work-planner/scripts/phase-cut-core.mjs:64` StringLiteral -> `""`
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:65:LogicalOperator` - `core/skills/work-planner/scripts/phase-cut-core.mjs:65` LogicalOperator -> `commandFile !== '' || skeletonKeys.has(key(commandFile))`
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:65:ConditionalExpression#3` - `core/skills/work-planner/scripts/phase-cut-core.mjs:65` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:65:ConditionalExpression` - `core/skills/work-planner/scripts/phase-cut-core.mjs:65` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:65:StringLiteral` - `core/skills/work-planner/scripts/phase-cut-core.mjs:65` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:74:ConditionalExpression` - `core/skills/work-planner/scripts/phase-cut-core.mjs:74` ConditionalExpression -> `true`
+- **No coverage:**
+  - `core/skills/work-planner/scripts/modules-line-core.mjs` - 5 no-coverage mutants on lines 36, 118
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs` - 2 no-coverage mutants on lines 17, 24
+- **Waived:** 3
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:47:ArrayDeclaration` - `names` is read only for `Made private` items (lines 108 and 128, both fed by `made`), and their pattern always captures `names`, so the `?? []` fallback never reaches an output.
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:121:ConditionalExpression` - the survivor replaces only `item.label === MADE`; the added `Split` and `Wide, not split` items have `names` of `[]`, so they add no name problem and list no hit.
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:74:ConditionalExpression` - `key(path)` always returns a string, so with a null `commandKey` the comparison `key(path) === commandKey` is already false.
+- **Taken back:**
+  - tests/unit/modules-line-core.test.mjs - a listed name is reported only by a hit of the same name and path
+  - tests/unit/modules-line-core.test.mjs - a listed item covers a hit only for the same name and path
+- **Claims:**
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:47:ArrayDeclaration` - the `?? []` fallback applies only to `Split` and `Wide, not split` items, whose `names` are never read (only `Made private` items reach the name checks).
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:121:ConditionalExpression` - the mutant replaces only `item.label === MADE`, and the extra items it lets in have empty `names`, so they add no name problem and list no hit.
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:65:ConditionalExpression#3` - it differs only when `commandFile` is empty and the skeleton's `Files` names the repository root `.`, which is not a file.
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:65:StringLiteral` - `commandFile` is one whitespace-free word so never equals the placeholder, and an empty one would matter only if `Files` named the repository root `.`.
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:74:ConditionalExpression` - `key(path)` always returns a string, so it never equals a null `commandKey`.
+- **Waiver drafts:**
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:47:ArrayDeclaration` - `{"file":"core/skills/work-planner/scripts/modules-line-core.mjs","mutator":"ArrayDeclaration","source":"      else items.push({ label, ...found.groups, names: found.groups.names?.split(', ') ?? [] });","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/work-planner/scripts/modules-line-core.mjs:47:ArrayDeclaration`
+  - `core/skills/work-planner/scripts/modules-line-core.mjs:121:ConditionalExpression` - `{"file":"core/skills/work-planner/scripts/modules-line-core.mjs","mutator":"ConditionalExpression","source":"  const made = items.filter((item) => item.label === MADE && presented.includes(item.id));","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/work-planner/scripts/modules-line-core.mjs:121:ConditionalExpression`
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:65:ConditionalExpression#3` - `{"file":"core/skills/work-planner/scripts/phase-cut-core.mjs","mutator":"ConditionalExpression","source":"  const commandKey = commandFile !== '' && skeletonKeys.has(key(commandFile)) ? key(commandFile) : null;","diff":"true","occurrences":[1]}` - 2 survivors: `core/skills/work-planner/scripts/phase-cut-core.mjs:65:ConditionalExpression#3`, `core/skills/work-planner/scripts/phase-cut-core.mjs:65:ConditionalExpression`
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:65:StringLiteral` - `{"file":"core/skills/work-planner/scripts/phase-cut-core.mjs","mutator":"StringLiteral","source":"  const commandKey = commandFile !== '' && skeletonKeys.has(key(commandFile)) ? key(commandFile) : null;","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `core/skills/work-planner/scripts/phase-cut-core.mjs:65:StringLiteral`
+  - `core/skills/work-planner/scripts/phase-cut-core.mjs:74:ConditionalExpression` - `{"file":"core/skills/work-planner/scripts/phase-cut-core.mjs","mutator":"ConditionalExpression","source":"    const named = card.files.find((path) => commandKey !== null && key(path) === commandKey);","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/work-planner/scripts/phase-cut-core.mjs:74:ConditionalExpression`
+- **Files:** edit `tests/unit/card-review-core.test.mjs`; edit `tests/unit/modules-line-core.test.mjs`; edit `tests/unit/phase-cut-core.test.mjs`; edit `tests/unit/public-functions-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap core/tools/workflow-core/tests/unit/p54-s02.test.mjs core/tools/workflow-core/tests/unit/p54-s03.test.mjs tests/unit/card-review-core.test.mjs tests/unit/modules-line-core.test.mjs tests/unit/phase-cut-core.test.mjs tests/unit/public-functions-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Lint checked:** 4 files

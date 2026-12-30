@@ -15,7 +15,9 @@ import { lintSetup, stopLines } from '../../pull-work/scripts/lint-run.mjs';
 import { entryKey, entryLine, withoutTaken } from '../../pull-work/scripts/old-lint-core.mjs';
 import { oldLint } from '../../pull-work/scripts/old-lint.mjs';
 import { parseCards } from '../../pull-work/scripts/own-tests-core.mjs';
+import { moduleFacts } from '../../pull-work/scripts/public-functions.mjs';
 import {
+  allDepends,
   cardFields,
   cardLines,
   checkProblems,
@@ -30,6 +32,8 @@ import {
   readState,
   sweepProblems,
 } from './card-review-core.mjs';
+import { modulesProblems } from './modules-line-core.mjs';
+import { cutProblems } from './phase-cut-core.mjs';
 import { headerProblems } from './product-map.mjs';
 
 const USAGE = [
@@ -185,10 +189,13 @@ function record(slug, phase, ids) {
   return { code: 0, line: `Recorded: ${ids.join(', ')}` };
 }
 
+// The first word after `- Lane:` in the plan text, or an empty string.
+const laneOf = (planText) => /^- Lane:[ \t]*(\S*)/m.exec(planText)?.[1] ?? '';
+
 function ready(slug, phase, setup) {
   const found = presentedCards(slug, phase, setup);
   if (found.code !== undefined) return found;
-  const { presented, phaseText } = found;
+  const { presented, phaseText, planText } = found;
   if (presented.length === 0) return stop(`no planned Card in ${slug} ${phase}`);
   const spec =
     git('log', '--no-show-signature', '--no-follow', '-1', '--format=%H', '--', `.workflow/specs/${slug}-spec.md`) ??
@@ -204,14 +211,31 @@ function ready(slug, phase, setup) {
   };
   const lint = lintProblems(slug, phase, found);
   if (lint.code !== undefined) return lint;
+  const modules = setup ? { problems: [] } : moduleLineProblems(slug, phase, found);
+  if (modules.code !== undefined) return modules;
   const problems = [
     ...(setup ? [] : sweepProblems(phaseText)),
+    ...modules.problems,
+    ...(setup ? [] : cutProblems(phaseText, { lane: laneOf(planText), ignoreCase: ignoresCase(process.cwd()) })),
     ...lint.problems,
     ...checkProblems(phaseText, { presented, unchecked, lineAt }),
     ...headerProblems(slug, phase, { phaseText, setup }),
   ];
   if (problems.length > 0) return { code: 1, line: problems.join('\n') };
   return { code: 0, line: `Checkpoint ready: ${presented.join(', ')}` };
+}
+
+// The presented Cards without the fix Cards that `/pull-work` added.
+const withoutAutonomousFixes = (presented, phaseText) =>
+  presented.filter((id) => !isAutonomousFix(cardSection(phaseText, id) ?? ''));
+
+// The `Modules:` problems of the presented Cards; else a stop.
+function moduleLineProblems(slug, phase, { presented, phaseText }) {
+  const ids = withoutAutonomousFixes(presented, phaseText);
+  const facts = moduleFacts(slug, phase, ids);
+  if (facts.stopped !== undefined) return stop(facts.stopped);
+  const ignoreCase = ignoresCase(process.cwd());
+  return { problems: modulesProblems(phaseText, { presented: ids, ...facts, ignoreCase }) };
 }
 
 const APPROVED = ['ready', 'in progress', 'blocked'];
@@ -235,7 +259,7 @@ function cardErrors(slug, phase, { presented, phaseText, planText }, options) {
   const root = process.cwd();
   const cards = parseCards(phaseText);
   const ignoreCase = ignoresCase(root);
-  const planned = presented.filter((id) => !isAutonomousFix(cardSection(phaseText, id) ?? ''));
+  const planned = withoutAutonomousFixes(presented, phaseText);
   const edits = planned.map((id) => {
     const { files, created, deleted } = cards.find((card) => card.id === id);
     return { id, paths: files.filter((path) => !created.includes(path) && !deleted.includes(path)) };
@@ -256,20 +280,6 @@ function cardErrors(slug, phase, { presented, phaseText, planText }, options) {
     return { id, paths: entries.map((entry) => entry.path).filter((path) => keys.has(keyOf(path))) };
   });
   return { cards, entries, held };
-}
-
-// Every Card ID that Card `id` depends on, directly or through other Cards.
-function allDepends(cards, id) {
-  const seen = new Set();
-  const visit = (from) => {
-    for (const next of cards.find((card) => card.id === from)?.depends ?? []) {
-      if (seen.has(next)) continue;
-      seen.add(next);
-      visit(next);
-    }
-  };
-  visit(id);
-  return [...seen];
 }
 
 // The `Old lint errors:` problems of the presented Cards, none without a Lint Config; else a stop.

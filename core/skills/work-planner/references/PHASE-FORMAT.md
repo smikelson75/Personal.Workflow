@@ -24,6 +24,10 @@ A card is the brief. The main session sends a `junior` or `senior` card's sectio
 - **Product Map:** only in a repository with two or more `Product`s: `none`, `created`, or the changes `add <slug> <path>` and `remove <slug> <path>`, separated by `; `, as `product-map.mjs propose` prints them.
   - No owner: <path> - <SNN>
 - **Old lint errors:** <n> in <m> files; in Cards: <SNN> (<k>)[, ...]; cleanup Cards: <SNN> (<path>, <k>)[, ...]. An empty list is `none`. With 0 errors the line is `- **Old lint errors:** none`, and it is written only with a Lint Config.
+- **Modules:** written by `/work-planner` (`## Modules`) and checked by `card-review.mjs ready`. Each value is its items separated by `; `, or `none`.
+  - Made private: `none`, or each `<path>: <name>[, <name>...] - <SNN>`.
+  - Split: `none`, or each `<path> - <SNN>`.
+  - Wide, not split: `none`, or each `<path> - <SNN>`.
 - **Card Check:** <n> Cards checked (<SNN>[, ...]); <f> faults fixed (<SNN>[, ...]); <u> unresolved. Written by `/work-planner` before the Checkpoint; `(none)` replaces the list when 0 faults were fixed. Each Card that a contradiction names is held.
   - <SNN>: disputed - the field, the quoted line, and the reason.
   - <SNN>[, <SNN>...]: contradiction - <spec path>:<line> "<quote>" vs <spec path>:<line> "<quote>"
@@ -134,6 +138,7 @@ A miss goes to `node .github/skills/pull-work/scripts/oracle-edit.mjs retry <slu
 
 - card IDs are `S01`, `S02`, ... in dependency order; fix cards from Triage continue the numbering
 - each scenario has exactly one owning `build` card; `fix` and `test-fix` cards reference scenarios through `Restores` and never own them
+- Walking skeleton: a phase in which two or more changed modules meet in one path starts its `build` cards with `## SNN - Walking skeleton: <command or entry point>` (work-planner `## Slicing`)
 - slices whose `Files` overlap never run in parallel
 - a card states its own context: copy the invariants it needs rather than linking to the header
 - keep each card under ~60 lines
@@ -158,6 +163,10 @@ A miss goes to `node .github/skills/pull-work/scripts/oracle-edit.mjs retry <slu
   - Locked tests: none
   - Sibling rules: not applicable - no Card changes such a rule
   - Path case: not applicable - no Card compares Git paths
+- **Modules:**
+  - Made private: none
+  - Split: none
+  - Wide, not split: none
 - **Card Check:** 2 Cards checked (S01, S02); 0 faults fixed (none); 0 unresolved
 - **Gate:**
   - suite: `npx mocha --reporter=tap "tests/**/*.test.ts"`

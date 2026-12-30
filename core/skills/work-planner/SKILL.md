@@ -1,6 +1,6 @@
 ---
 name: work-planner
-description: "Turn the behavior spec into a phased plan of thin vertical slices, each with pre-written acceptance tests and a closed-world card a weaker model can execute."
+description: "Turn the behavior spec into a plan of Phases that each work end to end, cut into Cards by module, with pre-written acceptance tests and closed-world Cards a weaker model can execute."
 argument-hint: "[<slug>] or [<slug>] bug: <description>. Use /pull-work to execute a plan."
 user-invocable: true
 ---
@@ -10,7 +10,7 @@ user-invocable: true
 Question rules: follow `.github/user-interaction.md`.
 Core paths: when the environment variable WORKFLOW_HOME is set (Home layout), read each Workflow Core path written here as follows: .github/skills/ is $WORKFLOW_HOME/.claude/skills/, .github/agents/ is $WORKFLOW_HOME/.claude/agents/, .github/tools/ is $WORKFLOW_HOME/.workflow-core/tools/, .github/hooks/ is $WORKFLOW_HOME/.workflow-core/hooks/, .github/user-interaction.md is $WORKFLOW_HOME/.workflow-core/user-interaction.md; run every command from the Project Repo root and never from $WORKFLOW_HOME. Without WORKFLOW_HOME (copy layout) read the paths as written.
 
-After `behavior-spec`, plan the gap between the repo as it is and the spec's target. Deliver it as phases of thin vertical slices. Each slice closes when its pre-written acceptance tests pass.
+After `behavior-spec`, plan the gap between the repo as it is and the spec's target. Deliver it as Phases that each work end to end, cut into Cards by module. Each Card closes when its pre-written acceptance tests pass.
 
 Formats: [references/PLAN-FORMAT.md](references/PLAN-FORMAT.md) and [references/PHASE-FORMAT.md](references/PHASE-FORMAT.md). Artifacts live in `.workflow/plans/<artifact-slug>/`; the slug matches the spec's.
 
@@ -50,7 +50,7 @@ The `planner` agent is opt-in: the user picks it when a first plan needs the str
 
 Pick the lane in Plan mode and record it on `plan.md`'s `Lane` line.
 
-- `small`: the whole change fits in at most 2 slices, adds no new product interface, and raises no ADR candidate. One phase. The main session writes the acceptance tests and the locked unit tests itself, there is no lock ref, and the gate is the full suite only. Like every lane, it plans in `/work-planner` and executes in `/pull-work`.
+- `small`: the whole change fits in at most 2 slices, adds no new product interface, and raises no ADR candidate. One phase. The main session writes the acceptance tests and the locked unit tests itself, there is no lock ref, and the gate is the full suite only. A split Card of `## Modules` is no slice for the limit of 2. Like every lane, it plans in `/work-planner` and executes in `/pull-work`.
 - `standard`: everything else.
 
 Move a `small` plan to `standard` as soon as any condition stops holding, and tell the user.
@@ -93,7 +93,8 @@ Preflight's `mode` picks the mode. After each mode, re-read `Next` and continue 
 4. Write the active `phase-NN.md`: header, then every card (see Slicing).
 4a. Mixed-file check: only when the recorded line is `mutation: <A> (<stack>)`; with `mutation: none` or `skipped` skip it. For each file a Card would edit that is mixed (judgment against the Slicing rule; no detector script runs), print `warning: mixed file <path> - unit-tested logic and CLI or I/O in one file; S<NN> splits it first` and add one split Card `## SNN - Split <path> into logic and shell` (`Kind: setup`, `Tier: senior`; `Files`: the mixed file, a new logic file `<base>-core.mjs` beside it, and their unit suites; `Done when`: the file's existing unit and acceptance suites, passing unchanged) ahead of every Card that edits that file or its unit suites in the slice table.
 4b. Done when: a `setup` Card's `Done when` is written by hand in Plan mode, naming each suite its change affects by file path. Each other new Card's `Done when` is written at Phase Review step 1, after its test paths are recorded, as the output of `node .github/skills/pull-work/scripts/done-when.mjs own <slug> <PNN> <SNN>`.
-5. If the harness or the suite baseline needs work, the phase opens with setup cards, which run before any test authoring. Run `## Old Lint Errors` with `--setup`, then `node .github/skills/pull-work/scripts/public-functions.mjs modules <slug> <PNN>` for the setup Cards you will present (step `0b.` of Phase Review says how to read its lines), then `## Card Check` with `--setup` first. Present them, their tiers, and any `ADR candidates` to the user. On approval, record approved candidates (see ADR Gate), set the setup cards `ready`, the phase `in progress`, and `Next: PNN S01`, then run Setup Build. Otherwise set `Next: phase review PNN`.
+4c. Modules: when a planned Card edits an existing module, after step `4b.`, run `node .github/skills/pull-work/scripts/public-functions.mjs modules <slug> <PNN>` and then `## Modules`, so that a split Card is a setup Card of this Phase.
+5. If the harness or the suite baseline needs work, or `## Modules` planned a split Card, the phase opens with setup cards, which run before any test authoring. Run `## Old Lint Errors` with `--setup`, then `node .github/skills/pull-work/scripts/public-functions.mjs modules <slug> <PNN>` for the setup Cards you will present (step `0b.` of Phase Review says how to read its lines), then `## Card Check` with `--setup` first. Present them, their tiers, and any `ADR candidates` to the user. On approval, record approved candidates (see ADR Gate), set the setup cards `ready`, the phase `in progress`, and `Next: PNN S01`, then run Setup Build. Otherwise set `Next: phase review PNN`.
 6. Commit `plan.md` and the phase file, then continue straight into Phase Review when `Next` says so; don't ask whether to start it.
 
 ### Carry-forward (`Next: carry-forward PNN`, or `Next: carry-forward`)
@@ -109,7 +110,7 @@ Preflight's `mode` picks the mode. After each mode, re-read `Next` and continue 
 
 0. Planning sweeps: run `## Planning Sweeps` for every `planned` Card before any acceptance case is written, in both lanes, and again after Revise, Reconcile, Defect, and Triage. Write the result to the phase header's `- **Planning sweeps:**` sub-bullets.
    - Old lint errors: run `## Old Lint Errors` after the planning sweeps, and write the result to the phase header's `- **Old lint errors:**` line.
-0b. Public functions: run `node .github/skills/pull-work/scripts/public-functions.mjs modules <slug> <PNN>` before step `0a.` does its work. Its `Public only for tests:` and `Public but unused:` lines name functions that the Card can make private. Judge each `Not checked:` file by reading it. This step asks no question.
+0b. Public functions: run `node .github/skills/pull-work/scripts/public-functions.mjs modules <slug> <PNN>` before step `0a.` does its work. Its `Public only for tests:` and `Public but unused:` lines name functions that the Card can make private. Judge each `Not checked:` file by reading it. Its hits go through `## Modules`. This step asks no question.
 0a. Card Check: run `## Card Check` after the planning sweeps and before any acceptance case is written, in both lanes.
 1. Get failing acceptance tests and locked unit tests for every `planned` card with scenarios, except a held or disputed Card, which gets no acceptance case, and the test diff for every `planned` `test-fix` card with `Scope: assertion`. Give each card its own test file paths, and pass the spec path and `.workflow/language.md` with each card.
    - `small` lane, or at most 2 such cards: write them yourself, following the rules in `.github/agents/test-author.agent.md`.
@@ -168,9 +169,13 @@ Commit the revision (Commits), then continue from `Next`.
 
 ## Slicing
 
-- One slice is one observable behavior, thin through every layer it touches. If a slice needs two behaviors to be useful, resplit.
+- Cut by module: a Phase as a whole delivers at least one behavior that a user or caller can observe from the command to the result, and a Card can deliver one module of it. For every code change, a module's file is in the `Files` of one `build` Card, apart from the skeleton and split Cards. A changed module is a production file with public functions that a Card creates or changes. A thin command or I/O shell is no module, and one module with its command shell is one Card.
+- Walking skeleton: the first `build` Card of a Phase in which two or more changed modules meet in one path, titled `## SNN - Walking skeleton: <command or entry point>`. It creates or edits the command and every such module, with the public functions in the shape that the module Cards list. It owns at least 1 acceptance `Scenario`, the simplest case of the path, which passes through the real functions. It is `Tier: senior`.
+- No walking skeleton: text-only and `verify`-only Phases, fix Cards, the `small` lane, and a Phase in which no two changed modules meet in one path get none. One module with its command shell is one Card.
+- After the skeleton: every module Card depends on it, has no Files path in common with another module Card, and does not name the command's file, so `/pull-work` runs them in parallel.
+- Scenario owner: a `Scenario` that needs several modules is owned by the last Card that makes it pass. That Card depends on every other Card whose module the `Scenario` needs. When no module Card fits, a separate Card comes after them.
 - Every scenario has exactly one owning card. IDs: `R<n>-<nn>` for requirements; `Q-<short-name>` for quality thresholds. They are stable across phases.
-- Pair coverage: derive at least one scenario for every pair of a spec rule and a capability it governs (a Rule ID, command, skill, agent, or product interface; a class rule governs each enumerated member). The card that adds a capability owns the scenarios for every earlier rule that governs it. A rule about skill or agent behavior is tested through stable markers (commands, commit templates, file paths, labels); a pair with no stable marker and no other black-box test is presented at Phase Review and listed in the phase file's `Not expressible` line, never dropped.
+- Pair coverage: derive at least one scenario for every pair of a spec rule and a capability it governs (a Rule ID, command, skill, agent, or product interface; a class rule governs each enumerated member). The card that adds a capability owns the scenarios for every earlier rule that governs it, unless a scenario needs several modules; then `- Scenario owner:` decides. A rule about skill or agent behavior is tested through stable markers (commands, commit templates, file paths, labels); a pair with no stable marker and no other black-box test is presented at Phase Review and listed in the phase file's `Not expressible` line, never dropped.
 - Derive scenarios from the spec's rules, failure outcomes, examples, and quality thresholds: at least one per failure outcome and per destructive, security, or validation rule. Use the spec's concrete values. A threshold no black-box test can measure goes to the user at phase review, never silently dropped.
 - Acceptance tests drive the product boundary (the spec's `Product Interfaces`: CLI, API, file format). Add browser or multi-service E2E only when that boundary is a UI or a deployment. When the recorded line is `mutation: <A> (<stack>)`, every `build` card that creates or edits mutated production code must include the matching unit-test file path(s) in `Files` so the implementer writes unit tests alongside the implementation; otherwise unit tests are the implementer's choice, never a gate.
 - Scenario kinds: give each `Scenario` one kind and show it after its ID, as `R3-01 (acceptance)` or `R3-02 (unit)`. It is `acceptance` when the outcome is a command's behavior (arguments, output, exit code), the content of a file or format, text that an agent or skill reads, or the connection between two or more parts, and `unit` for every other outcome; a result that a listed public function returns is never proven through a command. A command, file format, or connection that a Card adds or changes has at least 1 acceptance case, and its input variants that only change what a function returns are unit cases. This holds in both lanes, on every stack, and with `mutation: none`. A unit case calls only functions that its Card lists in `Public functions` and stands in a locked unit suite, in `unit/` directly inside an `Oracle` path of the `Product`; the Card names the suite in `Acceptance tests`, its file belongs to one Card, and the phase header's suite line names that folder once it holds a suite. Unlocked unit suites in `Files` keep the rule of the line above.
@@ -211,6 +216,16 @@ Write the result to the phase header's `- **Planning sweeps:**` sub-bullets; eac
 - Locked tests: no Card cleans up a locked test, and a cleanup changes none.
 - Fix Cards of /pull-work: a `Kind: fix` Card with a `- **Pre-fix:**` line gets no `Old lint fixes` and no cleanup Card; `card-review.mjs` leaves it out.
 - Header: write the phase header's `Old lint errors` line. `card-review.mjs ready` prints the line it must be. The Checkpoint shows it with the cleanup Cards and the Cards that take a fix, and adds no question.
+
+## Modules
+
+It applies when a planned Card edits an existing module, in both lanes, with or without a `Mutation Config`, except that its `- Header:` line applies to every Phase. It adds no question.
+
+- Make private: the Card makes every function private that `public-functions.mjs modules` reports as `Public only for tests` or `Public but unused`, and its `Decisions` name them. Unlocked unit tests of such a function are rewritten in the same Card to reach it through a public function, or removed when another case already proves the same result. A function that a locked test uses stays public, unless a `test-fix` Card with `Scope: assertion` of the same Phase changes that test.
+- Split: a module is wide when its public functions fall into two groups that serve different behaviors of the spec and each group makes sense without the other. A wide module gets one split Card `## SNN - Split <path> into <job> and <job>` (`Kind: setup`, `Tier: senior`) only when a planned Card adds or removes a public function of it, or changes a name, the parameters, or the result of one. Making a function private is no such change. Every Card that edits the module depends on it. It changes no behavior: the existing suites pass, with only import paths of unlocked suites changed. When the mixed-file rule also splits the file, one Card does both. It is no slice for the `small` lane's limit of 2. A split that is first needed at `Phase Review` goes through `Setup-Card Approval` and Setup Build before the Checkpoint.
+- No split: a Card that changes only code inside a wide module gets no split Card, and the module is listed under `Wide, not split:`.
+- Header: write the phase header's `Modules:` line (PHASE-FORMAT) in every Phase, with exactly three sub-bullets, each `none` when it has no item; when no planned Card edits an existing module, all three are `none`. `card-review.mjs ready` checks it. `Phase Review` shows it.
+- Fix Cards: `Review` fix, `Late Fix`, `Claim fix`, and mutation fix Cards never make a function private, get no split Card, and are not listed.
 
 ## Card Check
 

@@ -256,7 +256,7 @@ See [`language-addons/README.md`](./language-addons/README.md) for stack details
 - **[Incubate](./core/skills/incubate/README.md)** — exploratory sense-making with plain-text ASCII visuals, comparison tables, web research, and living notes.
 - **[Brain Storm](./core/skills/brain-storm/README.md)** — guided requirements discovery, Session Chain, and Glossary maintenance.
 - **[Behavior Spec](./core/skills/behavior-spec/README.md)** — black-box behavioral contract generation and assumption review.
-- **[Work Planner](./core/skills/work-planner/README.md)** — Phase planning, vertical Slices, Cards, Tiers, Lanes, and Gate structure.
+- **[Work Planner](./core/skills/work-planner/README.md)** — Phase planning, Cards cut by module, Tiers, Lanes, and Gate structure.
 - **[Pull Work](./core/skills/pull-work/README.md)** — single-command execution loop, automated commits, and locked-test safety nets.
 - **[Skill Review](./core/skills/skill-review/README.md)** — post-phase Deep Review of one Conversation per run, with its findings settled by the Developer, in the Home layout; also finds a Conversation by a statement and runs the one-time setup from the hand reviews.
 - **[ADR Writer](./core/skills/adr-writer/README.md)** — capturing approved, hard-to-reverse architecture decisions.

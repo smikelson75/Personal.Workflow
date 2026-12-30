@@ -241,7 +241,7 @@ Start a fresh Conversation in your Harness and type:
 1. **Plan Mode (automatic):**
    - Reads the `Stack:` line in `AGENTS.md`, then dispatches `repo-scout` to inspect your repo (`package.json`, Vitest config, ESLint config).
    - On the first plan no Mutation Config exists yet, so Plan mode prints `warning: mutation: no Mutation Config at mutation.workflow.json` and asks one question: pick `continue without mutation (default)`. Mutation gating starts at the next Plan mode after `/stryker-javascript` (Part 2.3) has written `mutation.workflow.json`.
-   - Creates `.workflow/plans/calc-repl/plan.md` and `.workflow/plans/calc-repl/phase-01.md` with thin vertical Slices and their Cards (`S01`, `S02`, …).
+   - Creates `.workflow/plans/calc-repl/plan.md` and `.workflow/plans/calc-repl/phase-01.md` with a Phase that works end to end, cut into Cards by module (`S01`, `S02`, …).
    - Commits `docs(calc-repl): plan P01`.
 
 2. **Setup-Card Approval (if the phase needs harness setup, e.g., `tests/support/cli.js`):**

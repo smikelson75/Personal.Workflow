@@ -5,8 +5,8 @@ import {
   changedNamed,
   moduleHits,
   readPublicFunctions,
-  resolveSpecifier,
   suiteLines,
+  usersOf,
 } from '../../core/skills/pull-work/scripts/public-functions-core.mjs';
 
 const file = (path, source, kind = 'production') => ({ path, kind, module: readModule(source) });
@@ -14,12 +14,39 @@ const hits = (files, ignoreCase = false) =>
   moduleHits({ path: 'src/m.mjs', files, ignoreCase }).map(({ name, hit }) => `${name}:${hit}`);
 const MODULE = file('src/m.mjs', 'export const a = 1;\nexport const b = 2;');
 
-test('resolveSpecifier reads relative specifiers only', () => {
-  assert.equal(resolveSpecifier('bin/c.mjs', '../src/m.mjs?x#y'), 'src/m.mjs');
-  assert.equal(resolveSpecifier('src/n.mjs', './m%20n.mjs'), 'src/m n.mjs');
-  for (const specifier of ['node:fs', 'pkg', '../../out.mjs', './a%2fb.mjs', './%zz.mjs', './a\\b.mjs']) {
-    assert.equal(resolveSpecifier('bin/c.mjs', specifier), null, specifier);
+const importsA = (specifier) => `import { a } from '${specifier}';`;
+
+test('only a relative specifier names a module, without its query and with its escapes decoded', () => {
+  const unused = (path, user, specifier) =>
+    moduleHits({
+      path,
+      files: [file(path, 'export const a = 1;'), file(user, importsA(specifier))],
+      ignoreCase: false,
+    }).length;
+  assert.equal(unused('src/m.mjs', 'bin/c.mjs', '../src/m.mjs?x#y'), 0);
+  assert.equal(unused('src/m n.mjs', 'src/n.mjs', './m%20n.mjs'), 0);
+  for (const [path, specifier] of [
+    ['out.mjs', '../../out.mjs'],
+    ['bin/a/b.mjs', './a%2fb.mjs'],
+    ['bin/%zz.mjs', './%zz.mjs'],
+    ['bin/a\\b.mjs', './a\\\\b.mjs'],
+    ['pkg', 'pkg'],
+  ]) {
+    assert.equal(unused(path, 'bin/c.mjs', specifier), 1, specifier);
   }
+});
+
+test('usersOf names the files that use a name, a whole use as a use of every name, and never the module', () => {
+  const files = [
+    file('src/M.mjs', "import { a } from './M.mjs';\nexport const a = 1;\nexport const b = 2;"),
+    file('t/a.test.mjs', importsA('../src/m.mjs'), 'test'),
+    file('t/b.test.mjs', "run(await import('../src/m.mjs'));", 'test'),
+    file('t/c.test.mjs', "import * as m from '../src/m.mjs';\nm.b;", 'test'),
+  ];
+  const users = (name, ignoreCase) => usersOf({ path: 'src/m.mjs', name, files, ignoreCase });
+  assert.deepEqual(users('a', true), ['t/a.test.mjs', 't/b.test.mjs']);
+  assert.deepEqual(users('b', true), ['t/b.test.mjs', 't/c.test.mjs']);
+  assert.deepEqual(usersOf({ path: 'src/M.mjs', name: 'a', files, ignoreCase: false }), []);
 });
 
 test('a test namespace uses its members, or all names when it escapes or is not bound', () => {
@@ -121,8 +148,12 @@ test('a deleted glob entry names nothing, and an entry of only stars is a glob',
 });
 
 test('a specifier that is not relative from its start, or that names the parent of the root, gives no path', () => {
-  for (const specifier of ['pkg/./m.mjs', '.././..']) {
-    assert.equal(resolveSpecifier('bin/c.mjs', specifier), null, specifier);
+  for (const [path, specifier] of [
+    ['bin/pkg/m.mjs', 'pkg/./m.mjs'],
+    ['..', '.././..'],
+  ]) {
+    const files = [file(path, 'export const a = 1;'), file('bin/c.mjs', importsA(specifier))];
+    assert.equal(moduleHits({ path, files, ignoreCase: false }).length, 1, specifier);
   }
 });
 

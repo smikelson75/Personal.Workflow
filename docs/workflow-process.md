@@ -144,7 +144,7 @@ flowchart TD
 
 ## 6. Work Planner (Phases, Lanes, Tiers, Cards)
 
-`work-planner` (loaded by `/pull-work`) turns the Behavior Spec into a phased plan of thin vertical Slices. Each Slice closes when acceptance tests — written beforehand — pass. It writes `plan.md` (routing and status) plus one `phase-NN.md` per Phase (invariants, gate, Cards). In a repository with two or more `Product`s, each Phase Review also shows the changes to the `Product Map`, which records which `Product` owns which files, and writes them on approval.
+`work-planner` (loaded by `/pull-work`) turns the Behavior Spec into a plan of Phases that each work end to end, cut into Cards by module. When two or more changed modules meet in one path, the Phase starts with a walking skeleton Card, and the module Cards after it can run in parallel. Each Card closes when acceptance tests — written beforehand — pass. It writes `plan.md` (routing and status) plus one `phase-NN.md` per Phase (invariants, gate, Cards). In a repository with two or more `Product`s, each Phase Review also shows the changes to the `Product Map`, which records which `Product` owns which files, and writes them on approval.
 
 ```mermaid
 flowchart TD
