@@ -133,7 +133,7 @@ flowchart LR
     Round -->|"engineer stops, or a check fails"| Over["Round over: tests reverted"] --> Suite
 ```
 
-The fix round is one `fix` Card described in [PHASE-FORMAT.md](../../core/skills/work-planner/references/PHASE-FORMAT.md#mutation-fix-card). A mutation step has at most one. Its `Targets` list holds one line per `survived` survivor with its exact mutated code; `no-coverage` survivors are summed up in one `No coverage` line per file (count and line ranges) and carry no `id`, so a Card stays short however many there are.
+The fix round is one `fix` Card described in [PHASE-FORMAT.md](../../core/skills/work-planner/references/PHASE-FORMAT.md#mutation-fix-card). A mutation step has at most one. Its `Files` never hold an `Oracle` path of any plan, so the round changes no locked unit suite. It edits the unit suites outside every `Oracle`. When there is none, it creates one under `tests/unit`, or under `unlocked/tests/unit` when `tests/unit` lies in an `Oracle`. Its `Targets` list holds one line per `survived` survivor with its exact mutated code; `no-coverage` survivors are summed up in one `No coverage` line per file (count and line ranges) and carry no `id`, so a Card stays short however many there are.
 
 - **Judged before the rerun.** `mutation-reviewer` names each test case that pins something the spec does not require, and `/pull-work` takes back only those cases. The other new tests stay.
 - **Equivalents ask nothing.** Every equivalent that the reviewer confirms is saved to the Waiver File and listed in the Brief, however many there are.

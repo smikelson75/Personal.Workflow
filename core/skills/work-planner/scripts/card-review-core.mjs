@@ -1,7 +1,7 @@
 // Pure core of card-review: reads Card fields, validates a card-reviewer report, and merges saved state.
 // It reads no file and runs no git; the shell hands it text and a `linesOf` callback.
 
-const FIELDS = ['Goal', 'Scenarios', 'Restores', 'Files', 'Patterns', 'Decisions', 'Do not'];
+const FIELDS = ['Goal', 'Scenarios', 'Restores', 'Files', 'Patterns', 'Decisions', 'Public functions', 'Do not'];
 const FIELD_RE = FIELDS.join('|');
 
 const trimEnd = (line) => line.replace(/\s+$/, '');
@@ -21,7 +21,7 @@ export function cardLines(phaseText, id) {
   return lines.slice(start, end);
 }
 
-// The seven checked fields of a Card as a map from field name to text; null with no such Card.
+// The checked fields of a Card as a map from field name to text; null with no such Card.
 export function cardFields(phaseText, id) {
   const lines = cardLines(phaseText, id);
   if (lines === null) return null;
@@ -43,9 +43,11 @@ export function cardFields(phaseText, id) {
   return fields;
 }
 
-// The text that is hashed to tell whether a Card changed.
+// The text that is hashed to tell whether a Card changed. A Card without `Public functions` leaves that name out, so
+// the hash saved for it before the field existed still matches.
 export function checkedText(fields) {
-  return FIELDS.map((f) => `${f}\n${fields[f] ?? ''}`).join('\n');
+  const present = FIELDS.filter((f) => f !== 'Public functions' || fields[f]);
+  return present.map((f) => `${f}\n${fields[f] ?? ''}`).join('\n');
 }
 
 // Every path in the code spans of Files, and the path before `:<line>` of each code span of Patterns.
@@ -71,25 +73,36 @@ function* indexesOf(text, marker) {
   for (let i = text.indexOf(marker); i !== -1; i = text.indexOf(marker, i + 1)) yield i;
 }
 
+// Every way to read `<q2>" - <why>` with both parts filled.
+function* tailSplits(tail) {
+  for (const j of indexesOf(tail, '" - ')) {
+    const q2 = tail.slice(0, j);
+    const why = tail.slice(j + 4);
+    if (q2 !== '' && why !== '') yield { q2, why };
+  }
+}
+
+// Every way to split `rest` at `marker` into a filled first quote, the matched source, and the tail after it.
+function* sourceSplits(rest, marker, sourceRe) {
+  for (const i of indexesOf(rest, marker)) {
+    const q1 = rest.slice(0, i);
+    const after = rest.slice(i + marker.length);
+    const m = sourceRe.exec(after);
+    if (q1 !== '' && m) yield { q1, m, tail: after.slice(m[0].length) };
+  }
+}
+
+const FAULT_SOURCES = { spec: /^([^"]+) line (\d+) "/, file: /^([^"\s]+):(\d+) "/ };
+
 // Every way to read a Fault: line: { id, field, kind, source, n, path, q1, q2, why }.
 function faultSplits(line) {
   const head = new RegExp(`^Fault: (S\\d{2,}) (${FIELD_RE}) - card: "`).exec(line);
   if (!head) return [];
   const rest = line.slice(head[0].length);
   const out = [];
-  for (const kind of ['spec', 'file']) {
-    const marker = `" - ${kind}: `;
-    for (const i of indexesOf(rest, marker)) {
-      const q1 = rest.slice(0, i);
-      if (q1 === '') continue;
-      const after = rest.slice(i + marker.length);
-      const m = kind === 'spec' ? /^([^"]+) line (\d+) "/.exec(after) : /^([^"\s]+):(\d+) "/.exec(after);
-      if (!m) continue;
-      const tail = after.slice(m[0].length);
-      for (const j of indexesOf(tail, '" - ')) {
-        const q2 = tail.slice(0, j);
-        const why = tail.slice(j + 4);
-        if (q2 === '' || why === '') continue;
+  for (const [kind, sourceRe] of Object.entries(FAULT_SOURCES)) {
+    for (const { q1, m, tail } of sourceSplits(rest, `" - ${kind}: `, sourceRe)) {
+      for (const { q2, why } of tailSplits(tail)) {
         out.push({ id: head[1], field: head[2], kind, source: m[1], n: Number(m[2]), q1, q2, why });
       }
     }
@@ -102,17 +115,8 @@ function contradictionSplits(line) {
   if (!head) return [];
   const rest = line.slice(head[0].length);
   const out = [];
-  for (const i of indexesOf(rest, '" - spec: line ')) {
-    const q1 = rest.slice(0, i);
-    if (q1 === '') continue;
-    const after = rest.slice(i + '" - spec: line '.length);
-    const m = /^(\d+) "/.exec(after);
-    if (!m) continue;
-    const tail = after.slice(m[0].length);
-    for (const j of indexesOf(tail, '" - ')) {
-      const q2 = tail.slice(0, j);
-      const why = tail.slice(j + 4);
-      if (q2 === '' || why === '') continue;
+  for (const { q1, m, tail } of sourceSplits(rest, '" - spec: line ', /^(\d+) "/)) {
+    for (const { q2, why } of tailSplits(tail)) {
       out.push({ ids: head[1], n1: Number(head[2]), q1, n2: Number(m[1]), q2, why });
     }
   }
@@ -144,71 +148,82 @@ function resolveFinding(splits, targets, build) {
   return { cause: `quote not in ${bad.name}: "${bad.quote}"` };
 }
 
+// Why the Checked: line does not cover every ID; null when it does.
+function checkedCause(lines, ids) {
+  const checked = lines.find((l) => l.startsWith('Checked:'));
+  if (checked === undefined) return 'no Checked: line';
+  const named = checked.slice('Checked:'.length).split(/[,\s]/);
+  const missing = ids.find((id) => !named.includes(id));
+  return missing === undefined ? null : `Checked: does not name ${missing}`;
+}
+
+// Reads one Fault: line; returns { line }, { ignored }, or { cause }.
+function readFault(line, { ids, get, specPath }) {
+  const who = /^Fault: (S\d{2,}) /.exec(line);
+  if (who && !ids.includes(who[1])) return { ignored: `Ignored: ${who[1]} was not given` };
+  const splits = faultSplits(line);
+  if (splits.length === 0) return { cause: `cannot read "${line}"` };
+  return resolveFinding(
+    splits,
+    (s) => [
+      { quote: s.q1, name: s.id, lines: get({ card: s.id }), n: Infinity },
+      s.kind === 'spec'
+        ? { quote: s.q2, name: specPath, lines: get({ spec: true }), n: s.n }
+        : { quote: s.q2, name: normPath(s.source), lines: get({ path: normPath(s.source) }), n: s.n },
+    ],
+    (s, [, n]) =>
+      s.kind === 'spec'
+        ? `Fault: ${s.id} ${s.field} - card: "${s.q1}" - spec: ${s.source} line ${n} "${s.q2}" - ${s.why}`
+        : `Fault: ${s.id} ${s.field} - card: "${s.q1}" - file: ${s.source}:${n} "${s.q2}" - ${s.why}`,
+  );
+}
+
+// Reads one Contradiction: line; returns { line }, { ignored }, or { cause }.
+function readContradiction(line, { ids, get, specPath }) {
+  const splits = contradictionSplits(line);
+  if (splits.length === 0) return { cause: `cannot read "${line}"` };
+  const list = splits[0].ids.split(', ');
+  if (!list.some((id) => ids.includes(id))) return { ignored: `Ignored: ${list.join(', ')} was not given` };
+  const specLines = () => get({ spec: true });
+  return resolveFinding(
+    splits,
+    (s) => [
+      { quote: s.q1, name: specPath, lines: specLines(), n: s.n1 },
+      { quote: s.q2, name: specPath, lines: specLines(), n: s.n2 },
+    ],
+    (s, [a, b]) => `Contradiction: ${s.ids} - spec: line ${a} "${s.q1}" - spec: line ${b} "${s.q2}" - ${s.why}`,
+  );
+}
+
+const FINDING_READERS = [
+  ['Fault:', readFault],
+  ['Contradiction:', readContradiction],
+];
+
 // Reads a card-reviewer report: { ok: true, findings, ignored } or { ok: false, cause }.
 export function readReport(reportText, { ids, linesOf, specPath = 'the spec' }) {
   const lines = reportText.split('\n').map((l) => normLine(l.replace(/\r$/, '')));
-  const checked = lines.find((l) => l.startsWith('Checked:'));
-  if (checked === undefined) return { ok: false, cause: 'no Checked: line' };
-  const named = checked.slice('Checked:'.length).split(/[,\s]/);
-  const missing = ids.find((id) => !named.includes(id));
-  if (missing !== undefined) return { ok: false, cause: `Checked: does not name ${missing}` };
+  const uncovered = checkedCause(lines, ids);
+  if (uncovered !== null) return { ok: false, cause: uncovered };
   const findings = [];
   const ignored = [];
-  let none = false;
   const cache = new Map();
   const get = (source) => {
     const key = JSON.stringify(source);
     if (!cache.has(key)) cache.set(key, linesOf(source));
     return cache.get(key);
   };
-  const specLines = () => get({ spec: true });
   for (const line of lines) {
-    if (line.startsWith('Faults: none')) {
-      none = true;
-    } else if (line.startsWith('Fault:')) {
-      const who = /^Fault: (S\d{2,}) /.exec(line);
-      if (who && !ids.includes(who[1])) {
-        ignored.push(`Ignored: ${who[1]} was not given`);
-        continue;
-      }
-      const splits = faultSplits(line);
-      if (splits.length === 0) return { ok: false, cause: `cannot read "${line}"` };
-      const result = resolveFinding(
-        splits,
-        (s) => [
-          { quote: s.q1, name: s.id, lines: get({ card: s.id }), n: Infinity },
-          s.kind === 'spec'
-            ? { quote: s.q2, name: specPath, lines: specLines(), n: s.n }
-            : { quote: s.q2, name: normPath(s.source), lines: get({ path: normPath(s.source) }), n: s.n },
-        ],
-        (s, [, n]) =>
-          s.kind === 'spec'
-            ? `Fault: ${s.id} ${s.field} - card: "${s.q1}" - spec: ${s.source} line ${n} "${s.q2}" - ${s.why}`
-            : `Fault: ${s.id} ${s.field} - card: "${s.q1}" - file: ${s.source}:${n} "${s.q2}" - ${s.why}`,
-      );
-      if (result.cause) return { ok: false, cause: result.cause };
-      findings.push(result.line);
-    } else if (line.startsWith('Contradiction:')) {
-      const splits = contradictionSplits(line);
-      if (splits.length === 0) return { ok: false, cause: `cannot read "${line}"` };
-      const list = splits[0].ids.split(', ');
-      if (!list.some((id) => ids.includes(id))) {
-        ignored.push(`Ignored: ${list.join(', ')} was not given`);
-        continue;
-      }
-      const result = resolveFinding(
-        splits,
-        (s) => [
-          { quote: s.q1, name: specPath, lines: specLines(), n: s.n1 },
-          { quote: s.q2, name: specPath, lines: specLines(), n: s.n2 },
-        ],
-        (s, [a, b]) => `Contradiction: ${s.ids} - spec: line ${a} "${s.q1}" - spec: line ${b} "${s.q2}" - ${s.why}`,
-      );
-      if (result.cause) return { ok: false, cause: result.cause };
-      findings.push(result.line);
-    }
+    const reader = FINDING_READERS.find(([prefix]) => line.startsWith(prefix));
+    if (!reader) continue;
+    const result = reader[1](line, { ids, get, specPath });
+    if (result.cause) return { ok: false, cause: result.cause };
+    if (result.ignored) ignored.push(result.ignored);
+    else findings.push(result.line);
   }
-  if (findings.length === 0 && ignored.length === 0 && !none) return { ok: false, cause: 'no finding and no Faults: none' };
+  const none = lines.some((l) => l.startsWith('Faults: none'));
+  if (findings.length === 0 && ignored.length === 0 && !none)
+    return { ok: false, cause: 'no finding and no Faults: none' };
   return { ok: true, findings, ignored };
 }
 
@@ -309,6 +324,55 @@ const fieldIs = (lines, name, value) => {
   return lines.some((l) => l.startsWith(label) && l.slice(label.length).trim() === value);
 };
 
+// The problem of the sub-bullet labels when one is unknown, repeated, or out of order.
+function orderProblems(parsed) {
+  const order = parsed.map((p) => SWEEP_LABELS.indexOf(p.label));
+  if (!order.includes(-1) && !order.some((o, i) => o <= order[i - 1])) return [];
+  return ['Planning sweeps: sub-bullets must be Locked tests, Sibling rules, Path case'];
+}
+
+const unreadable = (label, hit) => [`Planning sweeps: cannot read ${label}: ${hit}`];
+
+const missingCard = (phaseText, id) => (cardLines(phaseText, id) === null ? [`Planning sweeps: no Card ${id}`] : []);
+
+function lockedTestProblems(phaseText, hit) {
+  const m = /^\[([^\]\s]+)\] (\S+) - (?:owned by (\S+)|(S\d{2,}))$/.exec(hit);
+  if (!m) return unreadable('Locked tests', hit);
+  const id = m[4];
+  if (!id) return [];
+  const missing = missingCard(phaseText, id);
+  if (missing.length > 0) return missing;
+  const card = cardLines(phaseText, id);
+  const isFix = fieldIs(card, 'Kind', 'test-fix') && fieldIs(card, 'Scope', 'assertion');
+  return isFix ? [] : [`Planning sweeps: ${id} is not a test-fix Card with Scope: assertion`];
+}
+
+function siblingRuleProblems(phaseText, hit) {
+  const m = /^(\S+?):(\d+) - (S\d{2,})$/.exec(hit);
+  if (!m) return unreadable('Sibling rules', hit);
+  const missing = missingCard(phaseText, m[3]);
+  if (missing.length > 0) return missing;
+  const listed = [...cardFields(phaseText, m[3]).Files.matchAll(/`([^`]+)`/g)].map((x) => normPath(x[1].trim()));
+  return listed.includes(normPath(m[1])) ? [] : [`Planning sweeps: ${m[3]} does not list ${m[1]} in Files`];
+}
+
+const pathCaseProblems = (phaseText, hit) =>
+  /^S\d{2,}$/.test(hit) ? missingCard(phaseText, hit) : unreadable('Path case', hit);
+
+const HIT_CHECKS = {
+  'Locked tests': lockedTestProblems,
+  'Sibling rules': siblingRuleProblems,
+  'Path case': pathCaseProblems,
+};
+
+// The problems of the sub-bullet of one sweep label.
+function labelProblems(phaseText, label, parsed) {
+  const sub = parsed.find((p) => p.label === label);
+  if (!sub || sub.value === '') return [`Planning sweeps: ${label}: is missing or empty`];
+  if (sub.value === 'none' || /^not applicable - \S/.test(sub.value)) return [];
+  return sub.value.split('; ').flatMap((hit) => HIT_CHECKS[label](phaseText, hit));
+}
+
 // The problems of the `Planning sweeps` line, one text per problem; [] when whole.
 export function sweepProblems(phaseText) {
   const lines = header(phaseText);
@@ -318,47 +382,7 @@ export function sweepProblems(phaseText) {
     const m = /^([^:]+):(.*)$/.exec(s);
     return m ? { label: m[1].trim(), value: m[2].trim() } : { label: s, value: '' };
   });
-  const problems = [];
-  const labels = parsed.map((p) => p.label);
-  const order = labels.map((l) => SWEEP_LABELS.indexOf(l));
-  if (order.includes(-1) || order.some((o, i) => o <= order[i - 1])) {
-    problems.push('Planning sweeps: sub-bullets must be Locked tests, Sibling rules, Path case');
-  }
-  const noCard = (id) => cardLines(phaseText, id) === null;
-  const missingCard = (id, out) => {
-    if (!noCard(id)) return false;
-    out.push(`Planning sweeps: no Card ${id}`);
-    return true;
-  };
-  for (const label of SWEEP_LABELS) {
-    const sub = parsed.find((p) => p.label === label);
-    if (!sub || sub.value === '') {
-      problems.push(`Planning sweeps: ${label}: is missing or empty`);
-      continue;
-    }
-    if (sub.value === 'none' || /^not applicable - \S/.test(sub.value)) continue;
-    for (const hit of sub.value.split('; ')) {
-      const bad = () => problems.push(`Planning sweeps: cannot read ${label}: ${hit}`);
-      if (label === 'Locked tests') {
-        const m = /^\[([^\]\s]+)\] (\S+) - (?:owned by (\S+)|(S\d{2,}))$/.exec(hit);
-        if (!m) bad();
-        else if (m[4] && !missingCard(m[4], problems)) {
-          const card = cardLines(phaseText, m[4]);
-          const isFix = fieldIs(card, 'Kind', 'test-fix') && fieldIs(card, 'Scope', 'assertion');
-          if (!isFix) problems.push(`Planning sweeps: ${m[4]} is not a test-fix Card with Scope: assertion`);
-        }
-      } else if (label === 'Sibling rules') {
-        const m = /^(\S+?):(\d+) - (S\d{2,})$/.exec(hit);
-        if (!m) bad();
-        else if (!missingCard(m[3], problems)) {
-          const listed = [...cardFields(phaseText, m[3]).Files.matchAll(/`([^`]+)`/g)].map((x) => normPath(x[1].trim()));
-          if (!listed.includes(normPath(m[1]))) problems.push(`Planning sweeps: ${m[3]} does not list ${m[1]} in Files`);
-        }
-      } else if (!/^S\d{2,}$/.test(hit)) bad();
-      else missingCard(hit, problems);
-    }
-  }
-  return problems;
+  return [...orderProblems(parsed), ...SWEEP_LABELS.flatMap((label) => labelProblems(phaseText, label, parsed))];
 }
 
 // Gives each fix text of each Card the first untaken entry that it names, in table order; `entry` is null with none.
@@ -400,7 +424,9 @@ export function oldLintProblems(phaseText, { entries, cards }) {
   for (const { card, fixes } of named) {
     for (const { text, entry } of fixes) {
       if (entry === null) {
-        problems.push(`Old lint errors: ${card.id} names ${text.split(' - ')[0]}, which the lint check does not report`);
+        problems.push(
+          `Old lint errors: ${card.id} names ${text.split(' - ')[0]}, which the lint check does not report`,
+        );
       } else if (!card.paths.includes(entry.path)) {
         problems.push(`Old lint errors: ${card.id} names ${entry.key} but does not edit ${entry.path}`);
       }
@@ -409,7 +435,8 @@ export function oldLintProblems(phaseText, { entries, cards }) {
   for (const cleanup of cards.filter((c) => c.cleanup)) {
     for (const card of cards.filter((c) => !c.cleanup && !c.depends.includes(cleanup.id))) {
       const path = card.paths.find((p) => cleanup.paths.includes(p));
-      if (path !== undefined) problems.push(`Old lint errors: ${card.id} edits ${path} and must depend on ${cleanup.id}`);
+      if (path !== undefined)
+        problems.push(`Old lint errors: ${card.id} edits ${path} and must depend on ${cleanup.id}`);
     }
   }
   const line = oldLintLine(entries, named);
@@ -419,47 +446,66 @@ export function oldLintProblems(phaseText, { entries, cards }) {
 }
 
 const IDS = 'S\\d{2,}(?:, S\\d{2,})*';
-const CHECK_RE = new RegExp(`^- \\*\\*Card Check:\\*\\* (\\d+) Cards checked \\((${IDS})\\); (\\d+) faults fixed \\((none|${IDS})\\); (\\d+) unresolved$`);
+const CHECK_RE = new RegExp(
+  `^- \\*\\*Card Check:\\*\\* (\\d+) Cards checked \\((${IDS})\\); (\\d+) faults fixed \\((none|${IDS})\\); (\\d+) unresolved$`,
+);
+
+// The problems of a readable `Card Check` match against the presented Cards and its sub-bullets.
+function countProblems(m, subs, presented) {
+  const problems = [];
+  const listed = m[2].split(', ');
+  const same =
+    listed.length === presented.length &&
+    presented.every((id) => listed.includes(id)) &&
+    new Set(listed).size === listed.length;
+  if (!same || Number(m[1]) !== listed.length)
+    problems.push(`Card Check: Cards checked must be ${presented.join(', ')}`);
+  if ((Number(m[3]) === 0) !== (m[4] === 'none'))
+    problems.push('Card Check: 0 faults fixed goes with (none) and only with it');
+  if (Number(m[5]) !== subs.length) problems.push(`Card Check: ${m[5]} unresolved but ${subs.length} sub-bullets`);
+  return problems;
+}
+
+// The problems of the `Card Check` line and its sub-bullets.
+function lineProblems(phaseText, { presented, lineAt }) {
+  const lines = header(phaseText);
+  const at = lines.findIndex((l) => l.startsWith('- **Card Check:**'));
+  if (at === -1) return ['Card Check: line is missing'];
+  const m = CHECK_RE.exec(lines[at]);
+  if (!m) return ['Card Check: cannot read the line'];
+  const subs = subBullets(lines, at);
+  return [...countProblems(m, subs, presented), ...subs.flatMap((sub) => subProblems(sub, lineAt))];
+}
 
 // The problems of the `Card Check` line, its sub-bullets, and the unchecked Cards; [] when whole.
 export function checkProblems(phaseText, { presented, unchecked, lineAt }) {
-  const problems = [];
-  const lines = header(phaseText);
-  const at = lines.findIndex((l) => l.startsWith('- **Card Check:**'));
-  if (at === -1) problems.push('Card Check: line is missing');
-  else {
-    const m = CHECK_RE.exec(lines[at]);
-    if (!m) problems.push('Card Check: cannot read the line');
-    else {
-      const listed = m[2].split(', ');
-      const same = listed.length === presented.length && presented.every((id) => listed.includes(id)) && new Set(listed).size === listed.length;
-      if (!same || Number(m[1]) !== listed.length) problems.push(`Card Check: Cards checked must be ${presented.join(', ')}`);
-      if ((Number(m[3]) === 0) !== (m[4] === 'none')) problems.push('Card Check: 0 faults fixed goes with (none) and only with it');
-      const subs = subBullets(lines, at);
-      if (Number(m[5]) !== subs.length) problems.push(`Card Check: ${m[5]} unresolved but ${subs.length} sub-bullets`);
-      for (const sub of subs) problems.push(...subProblems(sub, lineAt));
-    }
+  return [
+    ...lineProblems(phaseText, { presented, lineAt }),
+    ...unchecked.map((id) => `Card Check: ${id} has no saved check of its current text`),
+  ];
+}
+
+// The two `<path>:<line> "<quote>"` sides of a contradiction, from the first ` vs ` that reads; null with none.
+function quoteSides(rest) {
+  for (const i of indexesOf(rest, '" vs ')) {
+    const a = /^(\S+?):(\d+) "(.+)$/.exec(rest.slice(0, i));
+    const b = /^(\S+?):(\d+) "(.+)$/.exec(rest.slice(i + 5));
+    const bq = b && b[3].endsWith('"') ? b[3].slice(0, -1) : null;
+    if (!a || !b || bq === null || bq === '') continue;
+    return [
+      [a[1], a[2], a[3]],
+      [b[1], b[2], bq],
+    ];
   }
-  for (const id of unchecked) problems.push(`Card Check: ${id} has no saved check of its current text`);
-  return problems;
+  return null;
 }
 
 function subProblems(sub, lineAt) {
   if (new RegExp(`^S\\d{2,}: disputed - \\S`).test(sub)) return [];
   const head = new RegExp(`^${IDS}: contradiction - `).exec(sub);
-  if (head) {
-    const rest = sub.slice(head[0].length);
-    for (const i of indexesOf(rest, '" vs ')) {
-      const a = /^(\S+?):(\d+) "(.+)$/.exec(rest.slice(0, i));
-      const b = /^(\S+?):(\d+) "(.+)$/.exec(rest.slice(i + 5));
-      const bq = b && b[3].endsWith('"') ? b[3].slice(0, -1) : null;
-      if (!a || !b || bq === null || bq === '') continue;
-      const out = [];
-      for (const [p, n, q] of [[a[1], a[2], a[3]], [b[1], b[2], bq]]) {
-        if (!(lineAt(p, Number(n)) ?? '').includes(q)) out.push(`Card Check: quote not at ${p}:${n}`);
-      }
-      return out;
-    }
-  }
-  return [`Card Check: cannot read sub-bullet ${sub}`];
+  const sides = head && quoteSides(sub.slice(head[0].length));
+  if (!sides) return [`Card Check: cannot read sub-bullet ${sub}`];
+  return sides
+    .filter(([p, n, q]) => !(lineAt(p, Number(n)) ?? '').includes(q))
+    .map(([p, n]) => `Card Check: quote not at ${p}:${n}`);
 }

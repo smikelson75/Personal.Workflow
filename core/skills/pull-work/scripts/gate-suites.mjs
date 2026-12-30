@@ -1,5 +1,5 @@
-// Runs the suite step of a phase Gate: the whole suite line once, the active Product's part and each sibling Product's
-// paths in a run of its own, then each failing test once by itself. Results and the local record go to
+// Runs the suite step of a phase Gate: the whole suite line once, the active Product's part with the paths no Oracle
+// holds, and each sibling Product's paths in a run of its own, then each failing test once by itself. Results and the local record go to
 // `git rev-parse --git-path workflow-core/gate/<slug>-<PNN>`; nothing is written to the working tree.
 // `rerun` runs only the open breaks and the own tests of the `Late Fix`es since the full run, or the whole suite again
 // when one of them changed a file that suite.workflow.json lists.
@@ -23,20 +23,21 @@ import {
   judge,
   latestCompleted,
   mergeResults,
+  partChain,
   partCommand,
   readPassFile,
   readRuns,
   readTap,
   report,
   rerunResult,
+  resultCounts,
   reverifyLines,
   splitSuite,
-  stepCommands,
   traceIds,
   traceReport,
   cmdQuotes,
 } from './gate-suites-core.mjs';
-import { oracleEntries, ownTests, parseCards } from './own-tests-core.mjs';
+import { isTestFile, oracleEntries, ownTests, parseCards } from './own-tests-core.mjs';
 import { headerLines, pickRunner, readSuite, scopeRunner } from './suite-line-core.mjs';
 import { modifiedProducts, phaseRows } from './land.mjs';
 import { openBreak, withSuite } from './phase-record-core.mjs';
@@ -47,7 +48,14 @@ const PLANS = '.workflow/plans';
 const SHARED_FILE = 'suite.workflow.json';
 const SELECT_SPAN = /(?<![^\n]) {2}- run:[^\n]*\bselect(?: with)? `([^`\n]+)`/;
 const TEST_FILE = /\.(?:test|spec)\.[^/]+$/;
+const MARKDOWN_FILE = /\.(?:md|markdown)$/i;
 const LATER_FILE = /^(alone|rerun)-(\d+)\.tap$/;
+// The reporter of every Node runner step, as a URL that needs no shell quoting: every character outside
+// `A-Za-z0-9_./:%-` is percent-encoded, so the URL keeps only letters, digits, `_`, `.`, `/`, `:`, `%` and `-`.
+const REPORTER = new URL('./gate-reporter.mjs', import.meta.url).href.replace(
+  /[^A-Za-z0-9_./:%-]/g,
+  (char) => `%${char.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`,
+);
 
 class Stop extends Error {}
 
@@ -124,7 +132,8 @@ function readLine(slug, phase) {
   const others = planSlugs()
     .filter((other) => other !== slug)
     .map((other) => ({ slug: other, oracles: oraclesOf(other) }));
-  const active = oraclesOf(slug);
+  // A glob entry holds its files.
+  const active = oraclesOf(slug).flatMap((entry) => (/[*?[{]/.test(entry) ? [...filesOf([entry])] : [entry]));
   const header = headerLines(phaseText);
   const marked = header.marker !== null;
   const read = readSuite(suite, { exists: (path) => fs.existsSync(path) });
@@ -143,15 +152,20 @@ function filesSelected(split) {
 // was split and no path of it is the active Product's; `steps` is the number of steps of a part.
 function planRun(slug, phase) {
   const { suite, excludeSpan, known, phaseText, header, marked, active, others, read, split } = readLine(slug, phase);
-  const commandOf = (part) => ({ command: commandFor(part, { known, excludeSpan }) });
-  const own = split.own === null ? [] : [{ name: 'own', ...commandOf(split.own) }];
+  const chainOf = (part) => {
+    const { chain, stop } = partChain(part, { known, excludeSpan, cmd: startsInCmd, reporter: REPORTER });
+    if (stop !== undefined) throw new Stop(stop);
+    return { chain };
+  };
+  const own = split.own === null ? [] : [{ name: 'own', part: split.own }];
+  const runParts = [...own, ...split.siblings.map(({ slug: name, part }) => ({ name, part }))];
   return {
     suite,
     known,
     excludeSpan,
     split,
     note: deferralNote(read, { marked, active, others }),
-    parts: [...own, ...split.siblings.map(({ slug: name, part }) => ({ name, ...commandOf(part) }))],
+    parts: runParts.map(({ name, part }) => ({ name, ...chainOf(part) })),
     runner: pickRunner({ suite, run: header.run, exists: fs.existsSync }),
     selectForm: SELECT_SPAN.exec(phaseText)?.[1] ?? null,
   };
@@ -159,24 +173,26 @@ function planRun(slug, phase) {
 
 // The command that starts `part`, or a stop when its Known Failures cannot be left out.
 function commandFor(part, { known, excludeSpan }) {
-  const command = partCommand(part, { known, excludeSpan, cmd: startsInCmd });
+  const command = partCommand(part, { known, excludeSpan, cmd: startsInCmd, reporter: REPORTER });
   if (command.stop !== undefined) throw new Stop(command.stop);
   return command;
 }
 
-// Runs one part, one child per step of its line, all into `<name>-1.tap`. The chain ends at a step that fails and
-// names no failing test. Returns the `{ status, text }` of each child.
-function runPart({ name, command }, folder) {
-  const commands = command.argv === undefined ? stepCommands(command.shell).map((shell) => ({ shell })) : [command];
+// Runs one part, one child per step of its line, or per batch of a step, all into `<name>-1.tap`. The chain ends after a
+// step of which a child fails and names no failing test. Returns the `{ status, text }` of each child.
+function runPart({ name, chain }, folder) {
   const runs = [];
   let seen = 0;
-  for (const [index, step] of commands.entries()) {
-    const status = start(step, folder, `${name}-1`, index === 0 ? 'w' : 'a');
+  const runChild = (command) => {
+    const status = start(command, folder, `${name}-1`, runs.length === 0 ? 'w' : 'a');
     const all = readText(join(folder, `${name}-1.tap`)) ?? '';
     const text = all.slice(seen);
     seen = all.length;
     runs.push({ status, text });
-    if (status !== 0 && !readTap(text).results.some((result) => result.failed)) break;
+    return status !== 0 && !readTap(text).results.some((result) => result.failed);
+  };
+  for (const group of chain) {
+    if (group.map(runChild).includes(true)) break;
   }
   return runs;
 }
@@ -220,18 +236,20 @@ function selectedFiles(words) {
   return [...new Set(selected)].sort();
 }
 
-// Every tracked or new test file of the repository.
-function repositoryTests() {
+// Every tracked or new file of the repository.
+function repositoryFiles() {
   const listed = git('ls-files', '-z', '--cached', '--others', '--exclude-standard');
-  return listed === null ? [] : listed.split('\0').filter((file) => TEST_FILE.test(file));
+  return listed === null ? [] : listed.split('\0').filter((file) => file !== '');
 }
+
+const repositoryTests = () => repositoryFiles().filter((file) => TEST_FILE.test(file));
 
 // A path or title as it is compared: with every `\` removed.
 const plainText = (text) => text.replaceAll('\\', '');
 
 // The repository path of the file a `location:` names, or null when it names no file inside the repository.
 function insideRepository(location) {
-  if (location === null) return null;
+  if (!location) return null;
   const path = location.startsWith('file:') ? fileURLToPath(location) : location;
   if (!fs.existsSync(path)) return null;
   const inside = relative(fs.realpathSync.native('.'), fs.realpathSync.native(path));
@@ -251,7 +269,7 @@ function locate(failing, files) {
   const found = new Map();
   let lost = false;
   for (const test of failing) {
-    const file = insideRepository(test.location);
+    const file = insideRepository(test.started) ?? insideRepository(test.location);
     const paths = file === null ? holding(test.title) : [file];
     if (paths.length === 0) lost = true;
     else found.set(JSON.stringify([paths, test.title]), { ...test, paths });
@@ -480,6 +498,48 @@ function foreignCheck(slug) {
   };
 }
 
+// A function that calls `read` at its first call and gives that value from then on.
+function once(read) {
+  let value;
+  return () => (value ??= read());
+}
+
+// `counts(result, id)` of a trace: `resultCounts` with the files of the repository. `byTitle` says that the line ran
+// whole or with a path above the Oracle, and `mixed` that the split own part also runs paths outside every Oracle. The
+// files are read once, when a result first needs them.
+function titleCheck(slug, { byTitle, mixed }) {
+  const realFiles = (files) => new Set([...files].map(insideRepository).filter((file) => file !== null));
+  const activeFiles = once(() => realFiles(filesOf(oraclesOf(slug))));
+  const plannedFiles = once(() => realFiles(filesOf(planSlugs().flatMap(oraclesOf))));
+  const textsOf = (files) => [...files].map((file) => readText(file) ?? '');
+  const beside = (oracle, wanted) =>
+    textsOf(repositoryFiles().filter((file) => wanted(file) && !oracle.has(insideRepository(file))));
+  const isOther = (file) => !isTestFile(file) && !file.startsWith('.workflow/') && !MARKDOWN_FILE.test(file);
+  const textsBeside = (oracle) => ({
+    outside: once(() => beside(oracle(), isTestFile)),
+    other: once(() => beside(oracle(), isOther)),
+  });
+  const inside = once(() => textsOf(activeFiles()));
+  const besideActive = textsBeside(activeFiles);
+  const besideEvery = textsBeside(plannedFiles);
+  const inOracle = (file) => file !== null && activeFiles().has(file);
+  return (result, id) => {
+    const file = insideRepository(result.location);
+    return resultCounts(result.title, id, {
+      located: {
+        test: file !== null && isTestFile(file),
+        inOracle: inOracle(file),
+        text: () => (file === null ? '' : (readText(file) ?? '')),
+      },
+      started: result.started ? { inOracle: inOracle(insideRepository(result.started)) } : null,
+      oracleOnly: !byTitle && !mixed,
+      later: result.later === true,
+      inside,
+      ...(byTitle || result.later ? besideActive : besideEvery),
+    });
+  };
+}
+
 // The sorted `.tap` names of the results folder; none when the folder cannot be read.
 function tapNames(folder) {
   try {
@@ -543,8 +603,17 @@ function traceSuites(slug, phase) {
     passed: suite.alone.map(({ title }) => title),
     rerun: laterResults(folder, 'rerun'),
   });
-  const isForeign = suite.files === null ? foreignCheck(slug) : undefined;
-  const traced = traceReport({ ids, files, known: gateSettings(phaseText, phase).known, isForeign });
+  // A whole line, or an own part with a path above the Oracle, can run any file of the repository.
+  const own = ownPart(slug, phase);
+  const byTitle = suite.files === null || own?.unlocated === true;
+  const mixed = !byTitle && own?.outside === true;
+  const traced = traceReport({
+    ids,
+    files,
+    known: gateSettings(phaseText, phase).known,
+    isForeign: byTitle ? foreignCheck(slug) : undefined,
+    counts: titleCheck(slug, { byTitle, mixed }),
+  });
   return traced.code === 0 && openBreak(suite) ? { code: 1, lines: breakLines(suite) } : traced;
 }
 
@@ -571,13 +640,26 @@ const standingRuns = () =>
     return standingFor(slug, phase) === null && !openBreak(suite) ? [suite] : [];
   });
 
+// True for the error of a suite line that cannot be read or split.
+const unreadableLine = (error) => error instanceof Stop || error.message.startsWith('cannot quote ');
+
+// The own part of the split suite line, or null without one. A line that cannot be read counts as `unlocated`.
+function ownPart(slug, phase) {
+  try {
+    return readLine(slug, phase).split.own;
+  } catch (error) {
+    if (unreadableLine(error)) return { unlocated: true };
+    throw error;
+  }
+}
+
 // The suite line of a Phase as `covers` reads it; a line that cannot be read is covered by no run.
 function lineOf(slug, phase) {
   try {
     const { suite, split } = readLine(slug, phase);
     return { command: suite, files: filesSelected(split) };
   } catch (error) {
-    if (error instanceof Stop || error.message.startsWith('cannot quote ')) return { command: null, files: null };
+    if (unreadableLine(error)) return { command: null, files: null };
     throw error;
   }
 }
@@ -634,7 +716,7 @@ function run(argv) {
   try {
     return verb === 'landing' ? landing() : step(slug, phase);
   } catch (error) {
-    if (error instanceof Stop || error.message.startsWith('cannot quote ')) {
+    if (unreadableLine(error)) {
       return { code: 3, lines: [`Gate suites stopped: ${error.message}`] };
     }
     throw error;

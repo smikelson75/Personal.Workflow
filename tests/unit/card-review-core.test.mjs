@@ -1,6 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cardFields, cardLines, checkProblems, checkedText, headerCheck, isDue, mergeState, namedIds, namedPaths, oldLintProblems, plannedCards, readReport, readState, sweepProblems } from '../../core/skills/work-planner/scripts/card-review-core.mjs';
+import {
+  cardFields,
+  cardLines,
+  checkProblems,
+  checkedText,
+  headerCheck,
+  isDue,
+  mergeState,
+  namedIds,
+  namedPaths,
+  oldLintProblems,
+  plannedCards,
+  readReport,
+  readState,
+  sweepProblems,
+} from '../../core/skills/work-planner/scripts/card-review-core.mjs';
 
 const phase = [
   '# P01',
@@ -16,7 +31,11 @@ const phase = [
 ].join('\n');
 
 const spec = ['Note 1.', 'An empty cart totals 0.', 'Print "total" - then stop.'];
-const linesOf = (s) => (s.card ? phase.split('\n') : s.spec ? spec : s.path === 'f.md' ? ['Rule x.'] : null);
+const linesOf = (s) => {
+  if (s.card) return phase.split('\n');
+  if (s.spec) return spec;
+  return s.path === 'f.md' ? ['Rule x.'] : null;
+};
 const read = (text, ids = ['S01']) => readReport(text, { ids, linesOf, specPath: 'SPEC' });
 
 test('cardFields reads the fields and returns null for a missing Card', () => {
@@ -32,7 +51,8 @@ test('namedPaths lists Files spans and Patterns paths', () => {
 });
 
 test('readReport fixes a line number and keeps quotes with dashes', () => {
-  const line = 'Fault: S01 Decisions - card: "Print "total" once." - spec: R2 line 1 "Print "total" - then stop." - never stops';
+  const line =
+    'Fault: S01 Decisions - card: "Print "total" once." - spec: R2 line 1 "Print "total" - then stop." - never stops';
   const res = read(`Checked: S01\n${line}`);
   assert.equal(res.ok, true);
   assert.equal(res.findings[0], line.replace('line 1', 'line 3'));
@@ -53,7 +73,11 @@ test('readReport ignores a Card that was not given', () => {
 });
 
 test('mergeState replaces given Cards and drops their old findings', () => {
-  const state = { version: 1, cards: { S01: { text: 'a' }, S02: { text: 'b' } }, findings: ['Fault: S01 Goal - x', 'Fault: S02 Goal - y'] };
+  const state = {
+    version: 1,
+    cards: { S01: { text: 'a' }, S02: { text: 'b' } },
+    findings: ['Fault: S01 Goal - x', 'Fault: S02 Goal - y'],
+  };
   const next = mergeState(state, { ids: ['S01'], cards: { S01: { text: 'c' } }, findings: ['Fault: S01 Goal - z'] });
   assert.deepEqual(next.cards, { S01: { text: 'c' }, S02: { text: 'b' } });
   assert.deepEqual(next.findings, ['Fault: S02 Goal - y', 'Fault: S01 Goal - z']);
@@ -66,7 +90,8 @@ test('readState reads bad state as empty', () => {
 });
 
 test('plannedCards reads planned rows in order and null with no table', () => {
-  const plan = '## P02 slices\n\n| # | Slice | Status |\n|---|---|---|\n| S01 | a | planned |\n| S02 | b | ready |\n| S03 | c | planned |\n\n## P03 slices\n| S09 | z | planned |\n';
+  const plan =
+    '## P02 slices\n\n| # | Slice | Status |\n|---|---|---|\n| S01 | a | planned |\n| S02 | b | ready |\n| S03 | c | planned |\n\n## P03 slices\n| S09 | z | planned |\n';
   assert.deepEqual(plannedCards(plan, 'P02'), ['S01', 'S03']);
   assert.equal(plannedCards(plan, 'P05'), null);
 });
@@ -88,14 +113,23 @@ test('headerCheck reads the Card Check line and its sub-bullets', () => {
 });
 
 const sweepPhase = (sub) =>
-  ['# P01', '- **Planning sweeps:**', ...sub, '- **Gate:**', '## S01 - One', '- **Kind:** build', '- **Files:** edit `a.md`'].join('\n');
+  [
+    '# P01',
+    '- **Planning sweeps:**',
+    ...sub,
+    '- **Gate:**',
+    '## S01 - One',
+    '- **Kind:** build',
+    '- **Files:** edit `a.md`',
+  ].join('\n');
 const WHOLE = ['  - Locked tests: none', '  - Sibling rules: none', '  - Path case: none'];
 
-test('sweepProblems reads whole, missing, misplaced, and unreadable sweeps', async () => {
-  const { sweepProblems } = await import('../../core/skills/work-planner/scripts/card-review-core.mjs');
+test('sweepProblems reads whole, missing, misplaced, and unreadable sweeps', () => {
   assert.deepEqual(sweepProblems(sweepPhase(WHOLE)), []);
   assert.deepEqual(sweepProblems(sweepPhase(WHOLE.slice(0, 2))), ['Planning sweeps: Path case: is missing or empty']);
-  assert.deepEqual(sweepProblems(sweepPhase([WHOLE[1], WHOLE[0], WHOLE[2]])), ['Planning sweeps: sub-bullets must be Locked tests, Sibling rules, Path case']);
+  assert.deepEqual(sweepProblems(sweepPhase([WHOLE[1], WHOLE[0], WHOLE[2]])), [
+    'Planning sweeps: sub-bullets must be Locked tests, Sibling rules, Path case',
+  ]);
   assert.deepEqual(sweepProblems(sweepPhase([WHOLE[0], '  - Sibling rules: a.md:3 - S01', WHOLE[2]])), []);
   assert.deepEqual(sweepProblems(sweepPhase([WHOLE[0], '  - Sibling rules: b.md:3 - S01', '  - Path case: S09'])), [
     'Planning sweeps: S01 does not list b.md in Files',
@@ -104,19 +138,24 @@ test('sweepProblems reads whole, missing, misplaced, and unreadable sweeps', asy
   assert.equal(sweepProblems('# P01\n').length, 3);
 });
 
-test('checkProblems reads the line, sub-bullets, and unchecked Cards', async () => {
-  const { checkProblems } = await import('../../core/skills/work-planner/scripts/card-review-core.mjs');
+test('checkProblems reads the line, sub-bullets, and unchecked Cards', () => {
   const text = (...l) => ['# P01', ...l, '## S01 - One'].join('\n');
   const args = { presented: ['S01'], unchecked: [], lineAt: (p, n) => (p === 'f.md' && n === 2 ? 'a b c' : null) };
   const ok = '- **Card Check:** 1 Cards checked (S01); 0 faults fixed (none); 0 unresolved';
   assert.deepEqual(checkProblems(text(ok), args), []);
   assert.deepEqual(checkProblems(text(), args), ['Card Check: line is missing']);
   assert.deepEqual(checkProblems(text('- **Card Check:** x'), args), ['Card Check: cannot read the line']);
-  assert.deepEqual(checkProblems(text(ok), { ...args, unchecked: ['S01'] }), ['Card Check: S01 has no saved check of its current text']);
-  assert.deepEqual(checkProblems(text(ok.replace('0 faults fixed (none)', '0 faults fixed (S01)')), args), ['Card Check: 0 faults fixed goes with (none) and only with it']);
+  assert.deepEqual(checkProblems(text(ok), { ...args, unchecked: ['S01'] }), [
+    'Card Check: S01 has no saved check of its current text',
+  ]);
+  assert.deepEqual(checkProblems(text(ok.replace('0 faults fixed (none)', '0 faults fixed (S01)')), args), [
+    'Card Check: 0 faults fixed goes with (none) and only with it',
+  ]);
   const one = ok.replace('0 unresolved', '1 unresolved');
   assert.deepEqual(checkProblems(text(one, '  - S01: contradiction - f.md:2 "a b" vs f.md:2 "c"'), args), []);
-  assert.deepEqual(checkProblems(text(one, '  - S01: contradiction - f.md:2 "a b" vs f.md:3 "c"'), args), ['Card Check: quote not at f.md:3']);
+  assert.deepEqual(checkProblems(text(one, '  - S01: contradiction - f.md:2 "a b" vs f.md:3 "c"'), args), [
+    'Card Check: quote not at f.md:3',
+  ]);
   assert.deepEqual(checkProblems(text(one, '  - S01: nope'), args), ['Card Check: cannot read sub-bullet S01: nope']);
 });
 
@@ -126,7 +165,8 @@ const SPEC2 = ['x beta', 'gamma', 'An empty cart totals 0.', 'Note 1.', 'Rule', 
 const FILES = { 'dir/f.md': ['Rule x.', 'Rule y.'], 'g.md': ['Gee.'] };
 const lo = (calls) => (s) => {
   if (calls) calls.push(s);
-  if (s.card) return { S01: ['Do it.', 'Other S01.', 'alpha" - spec: R line 1 "beta'], S02: ['Two text.'] }[s.card] ?? null;
+  if (s.card)
+    return { S01: ['Do it.', 'Other S01.', 'alpha" - spec: R line 1 "beta'], S02: ['Two text.'] }[s.card] ?? null;
   if (s.spec) return SPEC2;
   if (s.path) return FILES[s.path] ?? null;
   return null;
@@ -136,12 +176,36 @@ const bad = (cause) => ({ ok: false, cause });
 
 test('cardFields splits every field, stops at stray bullets, and flushes the last field', () => {
   const text = [
-    '# P', '## S01 - One', '- **Kind:** build', 'stray after kind', '- **Goal:** g1', '  more goal  ', '  - **Do not:** nested',
-    '- **Bold** not a field', 'orphan', '- **Scenarios:** sc', '- **Restores:** rs', '- **Tier:** t', '- **Files:** f',
-    '- **Patterns:** p', '- **Decisions:** d', '- **Do not:** dn', '## S02 - Two', '- **Goal:** only',
+    '# P',
+    '## S01 - One',
+    '- **Kind:** build',
+    'stray after kind',
+    '- **Goal:** g1',
+    '  more goal  ',
+    '  - **Do not:** nested',
+    '- **Bold** not a field',
+    'orphan',
+    '- **Scenarios:** sc',
+    '- **Restores:** rs',
+    '- **Tier:** t',
+    '- **Files:** f',
+    '- **Patterns:** p',
+    '- **Decisions:** d',
+    '- **Do not:** dn',
+    '## S02 - Two',
+    '- **Goal:** only',
   ].join('\n');
   const f = cardFields(text, 'S01');
-  assert.deepEqual(Object.keys(f), ['Goal', 'Scenarios', 'Restores', 'Files', 'Patterns', 'Decisions', 'Do not']);
+  assert.deepEqual(Object.keys(f), [
+    'Goal',
+    'Scenarios',
+    'Restores',
+    'Files',
+    'Patterns',
+    'Decisions',
+    'Public functions',
+    'Do not',
+  ]);
   assert.deepEqual(f, {
     Goal: '- **Goal:** g1\n  more goal\n  - **Do not:** nested',
     Scenarios: '- **Scenarios:** sc',
@@ -149,14 +213,37 @@ test('cardFields splits every field, stops at stray bullets, and flushes the las
     Files: '- **Files:** f',
     Patterns: '- **Patterns:** p',
     Decisions: '- **Decisions:** d',
+    'Public functions': '',
     'Do not': '- **Do not:** dn',
   });
-  assert.deepEqual(cardFields(text, 'S02'), { Goal: '- **Goal:** only', Scenarios: '', Restores: '', Files: '', Patterns: '', Decisions: '', 'Do not': '' });
+  assert.deepEqual(cardFields(text, 'S02'), {
+    Goal: '- **Goal:** only',
+    Scenarios: '',
+    Restores: '',
+    Files: '',
+    Patterns: '',
+    Decisions: '',
+    'Public functions': '',
+    'Do not': '',
+  });
   assert.equal(cardFields(phase, 'S02').Goal, '- **Goal:** Other.');
 });
 
 test('checkedText joins every field name and text', () => {
-  assert.equal(checkedText({ Goal: 'g' }), 'Goal\ng\nScenarios\n\nRestores\n\nFiles\n\nPatterns\n\nDecisions\n\nDo not\n');
+  assert.equal(
+    checkedText({ Goal: 'g' }),
+    'Goal\ng\nScenarios\n\nRestores\n\nFiles\n\nPatterns\n\nDecisions\n\nDo not\n',
+  );
+});
+
+test('checkedText leaves Public functions out of a Card without the field', () => {
+  const without = 'Goal\n- **Goal:** g\nScenarios\n\nRestores\n\nFiles\n\nPatterns\n\nDecisions\n\nDo not\n';
+  assert.equal(checkedText(cardFields('## S01 - One\n- **Goal:** g', 'S01')), without);
+  const listed = cardFields('## S01 - One\n- **Public functions:**\n  - a.mjs: f() -> n - used by b.mjs', 'S01');
+  assert.match(
+    checkedText(listed),
+    /\nDecisions\n\nPublic functions\n- \*\*Public functions:\*\*\n {2}- a\.mjs: f\(\) -> n - used by b\.mjs\nDo not\n$/,
+  );
 });
 
 test('cardLines drops one trailing carriage return per line only', () => {
@@ -173,18 +260,32 @@ test('namedPaths trims, dedupes, and reads the path of each Patterns span', () =
 });
 
 test('readReport reads each field name and fixes the line number', () => {
-  for (const f of ['Goal', 'Scenarios', 'Restores', 'Files', 'Patterns', 'Decisions', 'Do not']) {
+  const names = ['Goal', 'Scenarios', 'Restores', 'Files', 'Patterns', 'Decisions', 'Public functions', 'Do not'];
+  for (const f of names) {
     const line = `Fault: S01 ${f} - card: "Do it." - spec: R line 1 "Note 1." - w`;
-    assert.deepEqual(rd(`Checked: S01\n${line}`), { ok: true, findings: [line.replace('line 1', 'line 4')], ignored: [] });
+    assert.deepEqual(rd(`Checked: S01\n${line}`), {
+      ok: true,
+      findings: [line.replace('line 1', 'line 4')],
+      ignored: [],
+    });
   }
   const one = (n, q) => rd(`Checked: S01\nFault: S01 Goal - card: "Do it." - spec: R line ${n} "${q}" - w`).findings[0];
   assert.equal(one(6, 'Rule'), 'Fault: S01 Goal - card: "Do it." - spec: R line 6 "Rule" - w');
   assert.equal(one(2, 'Rule'), 'Fault: S01 Goal - card: "Do it." - spec: R line 5 "Rule" - w');
   assert.equal(one(1, 'empty cart'), 'Fault: S01 Goal - card: "Do it." - spec: R line 3 "empty cart" - w');
   assert.equal(one(12, 'Note 1.'), 'Fault: S01 Goal - card: "Do it." - spec: R line 4 "Note 1." - w');
-  assert.deepEqual(rd('Checked: S01\nFault: S01 Goal - card: "Do it." - spec: R line 1 "Nope." - w'), bad('quote not in SPEC: "Nope."'));
-  assert.deepEqual(rd('Checked: S01\nFault: S01 Goal - card: "Do it." - spec: R line 1 "Nope." - w', { specPath: undefined }), bad('quote not in the spec: "Nope."'));
-  assert.deepEqual(rd('Checked: S01\nFault: S01 Goal - card: "Do it." - file: dir/f.md:1 "Nope." - w'), bad('quote not in dir/f.md: "Nope."'));
+  assert.deepEqual(
+    rd('Checked: S01\nFault: S01 Goal - card: "Do it." - spec: R line 1 "Nope." - w'),
+    bad('quote not in SPEC: "Nope."'),
+  );
+  assert.deepEqual(
+    rd('Checked: S01\nFault: S01 Goal - card: "Do it." - spec: R line 1 "Nope." - w', { specPath: undefined }),
+    bad('quote not in the spec: "Nope."'),
+  );
+  assert.deepEqual(
+    rd('Checked: S01\nFault: S01 Goal - card: "Do it." - file: dir/f.md:1 "Nope." - w'),
+    bad('quote not in dir/f.md: "Nope."'),
+  );
 });
 
 test('readReport reads a file quote with a backslash path and keeps the printed source', () => {
@@ -225,12 +326,20 @@ test('readReport tolerates indented bullets, CRLF, and extra text after Faults: 
   const line = 'Fault: S01 Goal - card: "Do it." - spec: R line 4 "Note 1." - why';
   assert.deepEqual(rd(`Checked: S01\r\n${line}\r\n`), { ok: true, findings: [line], ignored: [] });
   const mid = 'Fault: S01 Goal - card: "Do\rit." - spec: R line 4 "Note 1." - why';
-  assert.deepEqual(rd(`Checked: S01\n${mid}`, { linesOf: (s) => (s.card ? ['Do\rit.'] : SPEC2) }), { ok: true, findings: [mid], ignored: [] });
+  assert.deepEqual(rd(`Checked: S01\n${mid}`, { linesOf: (s) => (s.card ? ['Do\rit.'] : SPEC2) }), {
+    ok: true,
+    findings: [mid],
+    ignored: [],
+  });
 });
 
 test('readReport matches Checked ids whole and refuses with ok false', () => {
   assert.deepEqual(rd('Checked: S011\nFaults: none'), bad('Checked: does not name S01'));
-  assert.deepEqual(rd('Checked: S01,S02\nFaults: none', { ids: ['S01', 'S02'] }), { ok: true, findings: [], ignored: [] });
+  assert.deepEqual(rd('Checked: S01,S02\nFaults: none', { ids: ['S01', 'S02'] }), {
+    ok: true,
+    findings: [],
+    ignored: [],
+  });
   assert.deepEqual(rd('Checked: S01'), bad('no finding and no Faults: none'));
   assert.deepEqual(rd('Faults: none'), bad('no Checked: line'));
 });
@@ -276,9 +385,20 @@ test('readReport reads Contradiction lines and ignores ones for Cards that were 
     findings: ['Contradiction: S01, S07 - spec: line 4 "Note 1." - spec: line 3 "An empty cart totals 0." - because'],
     ignored: [],
   });
-  assert.deepEqual(rd('Checked: S01\nContradiction: S08, S09 - spec: line 1 "a" - spec: line 1 "b" - w'), { ok: true, findings: [], ignored: ['Ignored: S08, S09 was not given'] });
-  assert.deepEqual(rd('Checked: S01\nContradiction: S01 - spec: line 1 "Note 1." - spec: line 1 "Nope." - w'), bad('quote not in SPEC: "Nope."'));
-  assert.deepEqual(rd('Checked: S01\nFault: S07 Goal - card: "x" - spec: R line 1 "y" - z'), { ok: true, findings: [], ignored: ['Ignored: S07 was not given'] });
+  assert.deepEqual(rd('Checked: S01\nContradiction: S08, S09 - spec: line 1 "a" - spec: line 1 "b" - w'), {
+    ok: true,
+    findings: [],
+    ignored: ['Ignored: S08, S09 was not given'],
+  });
+  assert.deepEqual(
+    rd('Checked: S01\nContradiction: S01 - spec: line 1 "Note 1." - spec: line 1 "Nope." - w'),
+    bad('quote not in SPEC: "Nope."'),
+  );
+  assert.deepEqual(rd('Checked: S01\nFault: S07 Goal - card: "x" - spec: R line 1 "y" - z'), {
+    ok: true,
+    findings: [],
+    ignored: ['Ignored: S07 was not given'],
+  });
 });
 
 test('namedIds reads the Card ids of a finding line', () => {
@@ -309,7 +429,8 @@ test('readState keeps good state and reads every other shape as empty', () => {
   assert.deepEqual(readState(JSON.stringify(good)), good);
   assert.deepEqual(readState('{"version":1,"cards":{},"findings":[]}'), empty);
   for (const text of [
-    'null', 'not json',
+    'null',
+    'not json',
     '{"version":2,"cards":{},"findings":[]}',
     '{"version":1,"findings":[]}',
     '{"version":1,"cards":null,"findings":[]}',
@@ -318,13 +439,24 @@ test('readState keeps good state and reads every other shape as empty', () => {
     '{"version":1,"cards":{}}',
     '{"version":1,"cards":{},"findings":"x"}',
     '{"cards":{},"findings":[]}',
-  ]) assert.deepEqual(readState(text), empty, text);
+  ])
+    assert.deepEqual(readState(text), empty, text);
 });
 
 test('plannedCards reads only whole planned rows under the exact heading', () => {
   const plan = [
-    '## P02 slices  ', '', '| S01 | a | planned |', '|S04|d|planned|', '| S08 | a | planned | ', '| S02 | b | ready |',
-    '| S06 | a | planned | extra', 'text | S05 | z | planned |', '| S07 | c\rd | planned |', '| S10 | e | planned |', '## P03 slices', '| S09 | z | planned |',
+    '## P02 slices  ',
+    '',
+    '| S01 | a | planned |',
+    '|S04|d|planned|',
+    '| S08 | a | planned | ',
+    '| S02 | b | ready |',
+    '| S06 | a | planned | extra',
+    'text | S05 | z | planned |',
+    '| S07 | c\rd | planned |',
+    '| S10 | e | planned |',
+    '## P03 slices',
+    '| S09 | z | planned |',
   ].join('\r\n');
   assert.deepEqual(plannedCards(plan, 'P02'), ['S01', 'S04', 'S08', 'S10']);
   assert.deepEqual(plannedCards(` ${plan}`, 'P02'), plannedCards(plan, 'P02'));
@@ -344,15 +476,39 @@ test('isDue treats odd saved shapes as due and compares file sets', () => {
 
 test('headerCheck reads a header with no Card heading, CRLF, and a stray carriage return', () => {
   assert.deepEqual(headerCheck('# P\n- **Card Check:** x\n  - a'), { line: '- **Card Check:** x', subs: ['a'] });
-  assert.deepEqual(headerCheck('# P\r\n- **Card Check:** x\r\n  - a\r\n## S01 - One\r\n'), { line: '- **Card Check:** x', subs: ['a'] });
+  assert.deepEqual(headerCheck('# P\r\n- **Card Check:** x\r\n  - a\r\n## S01 - One\r\n'), {
+    line: '- **Card Check:** x',
+    subs: ['a'],
+  });
   assert.deepEqual(headerCheck('# P\n- **Card Check:** x\ry\r\n'), { line: '- **Card Check:** x\ry', subs: [] });
 });
 
 const sp = (sub, extra = []) =>
-  ['# P01', '- **Planning sweeps:**', ...sub, '- **Gate:**', '## S01 - One', '- **Kind:** build', '- **Files:** edit `a.md`, ` c.md `', ...extra].join('\n');
+  [
+    '# P01',
+    '- **Planning sweeps:**',
+    ...sub,
+    '- **Gate:**',
+    '## S01 - One',
+    '- **Kind:** build',
+    '- **Files:** edit `a.md`, ` c.md `',
+    ...extra,
+  ].join('\n');
 const CARDS = [
-  '## S02 - Two', '- **Kind:**  test-fix  ', '- **Scope:** assertion', '## S03 - Three', '- **Kind:** test-fix', '- **Scope:** line',
-  '## S04 - Four', '- **Kind:** build', '- **Scope:** assertion', '## S05 - Five', '- **Files:** x', '## S06 - Six', '- **Files:**', '  - edit `d.md`',
+  '## S02 - Two',
+  '- **Kind:**  test-fix  ',
+  '- **Scope:** assertion',
+  '## S03 - Three',
+  '- **Kind:** test-fix',
+  '- **Scope:** line',
+  '## S04 - Four',
+  '- **Kind:** build',
+  '- **Scope:** assertion',
+  '## S05 - Five',
+  '- **Files:** x',
+  '## S06 - Six',
+  '- **Files:**',
+  '  - edit `d.md`',
 ];
 const NONE = '  - Locked tests: none';
 const SIB = '  - Sibling rules: none';
@@ -397,7 +553,10 @@ test('sweepProblems checks the sub-bullet labels, their order, and empty values'
   const order = pre('sub-bullets must be Locked tests, Sibling rules, Path case');
   assert.deepEqual(sweepProblems(sp(['  - Locked tests:', SIB, PATH])), [pre('Locked tests: is missing or empty')]);
   assert.deepEqual(sweepProblems(sp(['  - Locked tests : none', SIB, PATH])), []);
-  assert.deepEqual(sweepProblems(sp(['  - :Locked tests: none', SIB, PATH])), [order, pre('Locked tests: is missing or empty')]);
+  assert.deepEqual(sweepProblems(sp(['  - :Locked tests: none', SIB, PATH])), [
+    order,
+    pre('Locked tests: is missing or empty'),
+  ]);
   assert.deepEqual(sweepProblems(sp([NONE, NONE, SIB, PATH])), [order]);
   assert.deepEqual(sweepProblems(sp(['  - Locked tests: not applicable - reason', SIB, PATH])), []);
 });
@@ -416,7 +575,12 @@ const OK = '- **Card Check:** 1 Cards checked (S01); 0 faults fixed (none); 0 un
 const ONE = OK.replace('0 unresolved', '1 unresolved');
 const LINES = { 'f.md:2': 'a b c', 'g.md:12': 'b x' };
 const cp = (lines, over = {}) =>
-  checkProblems(['# P', ...lines, '## S01 - One'].join('\n'), { presented: ['S01'], unchecked: [], lineAt: (p, n) => LINES[`${p}:${n}`] ?? null, ...over });
+  checkProblems(['# P', ...lines, '## S01 - One'].join('\n'), {
+    presented: ['S01'],
+    unchecked: [],
+    lineAt: (p, n) => LINES[`${p}:${n}`] ?? null,
+    ...over,
+  });
 const cc = (ids) => `Card Check: Cards checked must be ${ids}`;
 
 test('checkProblems compares the listed Cards with the presented ones', () => {
@@ -433,7 +597,9 @@ test('checkProblems compares the listed Cards with the presented ones', () => {
 
 test('checkProblems checks the fault count and the unresolved count', () => {
   assert.deepEqual(cp([OK.replace('0 faults fixed (none)', '1 faults fixed (S01)')]), []);
-  assert.deepEqual(cp([OK.replace('0 faults fixed (none)', '1 faults fixed (none)')]), ['Card Check: 0 faults fixed goes with (none) and only with it']);
+  assert.deepEqual(cp([OK.replace('0 faults fixed (none)', '1 faults fixed (none)')]), [
+    'Card Check: 0 faults fixed goes with (none) and only with it',
+  ]);
   assert.deepEqual(cp([OK.replace('0 unresolved', '2 unresolved')]), ['Card Check: 2 unresolved but 0 sub-bullets']);
 });
 
@@ -469,9 +635,18 @@ test('readReport reads a Contradiction line only from its start and with multi-d
 });
 
 test('readReport prefers the longest file quote when two quotes share a card quote', () => {
-  const linesOf = (s) => (s.card ? ['Do it.'] : s.path === 'dir/f.md' ? ['Rule x." - extra', 'Rule x.'] : null);
-  const res = rd('Checked: S01\nFault: S01 Goal - card: "Do it." - file: dir/f.md:2 "Rule x." - extra" - why', { linesOf });
-  assert.deepEqual(res, { ok: true, findings: ['Fault: S01 Goal - card: "Do it." - file: dir/f.md:1 "Rule x." - extra" - why'], ignored: [] });
+  const twoQuotes = (s) => {
+    if (s.card) return ['Do it.'];
+    return s.path === 'dir/f.md' ? ['Rule x." - extra', 'Rule x.'] : null;
+  };
+  const res = rd('Checked: S01\nFault: S01 Goal - card: "Do it." - file: dir/f.md:2 "Rule x." - extra" - why', {
+    linesOf: twoQuotes,
+  });
+  assert.deepEqual(res, {
+    ok: true,
+    findings: ['Fault: S01 Goal - card: "Do it." - file: dir/f.md:1 "Rule x." - extra" - why'],
+    ignored: [],
+  });
 });
 
 test('readReport reads Checked ids that follow the colon directly', () => {
@@ -487,7 +662,10 @@ test('readState refuses another version even when the cards and findings are fil
 test('sweepProblems reads a sub-bullet without a colon and a stray carriage return after the colon', () => {
   const order = pre('sub-bullets must be Locked tests, Sibling rules, Path case');
   assert.deepEqual(sweepProblems(sp(['  - Locked tests', SIB, PATH])), [pre('Locked tests: is missing or empty')]);
-  assert.deepEqual(sweepProblems(sp(['  - Locked tests: no\rne', SIB, PATH])), [order, pre('Locked tests: is missing or empty')]);
+  assert.deepEqual(sweepProblems(sp(['  - Locked tests: no\rne', SIB, PATH])), [
+    order,
+    pre('Locked tests: is missing or empty'),
+  ]);
 });
 
 test('sweepProblems reads a Locked tests hit only when it fills the whole text', () => {

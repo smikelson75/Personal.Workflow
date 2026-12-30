@@ -9,13 +9,18 @@ const GLOB = /[*?[{]/;
 const PLAN_LINE = /^1\.\.(\d+)\b/;
 const RESULT_LINE = /^(\s*)(not ok|ok)\b(?:[ \t]+\d+(?!\w))?(?:[ \t]+-(?=[ \t]))?[ \t]*(.*)$/s;
 const DIRECTIVE = / # (?:SKIP|TODO)(?!\w)/;
-const LOCATION = /^\s*location: '(.*)'\s*$/;
+const LOCATION = /^\s*location: (['"`])(.*)\1\s*$/;
+const STARTED = /^\s*started: (['"`])(.*)\1\s*$/;
+// The escapes a location or started value holds for its own quote: the backslash and that quote.
+const LOCATION_ESCAPES = { "'": /\\([\\'])/g, '"': /\\([\\"])/g, '`': /\\([\\`])/g };
 const SCENARIO_ID = /^\[(R\d+-\d+|Q-[a-z0-9-]+)\]/;
 // The words that change the shell the later steps of a line run in.
 const STATE_STEPS = new Set(['cd', 'pushd', 'export', 'set', 'source', '.']);
 const QUOTED_SPANS = /"[^"]*"|'[^']*'/g;
 // A quote with no partner, or a character that joins or groups commands.
 const UNSPLITTABLE = /["';|()]|(?<![<>])&(?![<>])/;
+// The owner of a path that no Plan's Oracle holds.
+const OUTSIDE = Symbol('outside');
 
 const linesOf = (text) => text.split('\n').map((line) => line.replace(/\r$/, ''));
 
@@ -62,14 +67,22 @@ function staticPrefix(path) {
 const above = (folder, entry) =>
   folder === '' || folder === '.' ? bare(entry) !== folder : bare(entry).startsWith(`${folder}/`);
 
-// The sibling slug that owns `path`, or null when the active Product's part runs it.
+// The sibling slug that owns `path`, null when the active Product's Oracle holds it, or `OUTSIDE`. The active Product's
+// part runs the paths of both null and `OUTSIDE`.
 function ownerOf(path, active, others) {
   if (under(path, active)) return null;
-  return others.find(({ oracles }) => under(path, oracles))?.slug ?? null;
+  return others.find(({ oracles }) => under(path, oracles))?.slug ?? OUTSIDE;
 }
 
-// The paths a test path token stands for, each with its owner. A glob above an Oracle entry stands for its files
-// when one of them is a sibling's; otherwise the token stays as written.
+// True when a glob's files must be listed one by one: a sibling holds one, or they lie inside and outside the Oracle of
+// the active Product.
+const mixed = (files) =>
+  files.some(({ owner }) => typeof owner === 'string') ||
+  (files.some(({ owner }) => owner === null) && files.some(({ owner }) => owner === OUTSIDE));
+
+// The paths a test path token stands for, each with its owner. A glob above an Oracle entry stands for its files when
+// their owners differ; otherwise the token stays as written. A path above the active Product's Oracle that is not
+// expanded stays in its part, marked `unlocated`: it can run files outside the Oracle.
 function classify(token, { active, others, expand }) {
   const path = bare(token.text);
   const prefix = staticPrefix(path);
@@ -79,9 +92,12 @@ function classify(token, { active, others, expand }) {
       token: { text: file, expanded: true },
       owner: ownerOf(bare(file), active, others),
     }));
-    if (files.some((file) => file.owner !== null)) return files;
+    if (mixed(files)) return files;
+    if (files.length > 0) return [{ token, owner: files[0].owner }];
   }
-  return [{ token, owner: ownerOf(prefix, active, others) }];
+  const owner = ownerOf(prefix, active, others);
+  const unlocated = owner === OUTSIDE && active.some((entry) => above(prefix, entry));
+  return [unlocated ? { token, owner: null, unlocated } : { token, owner }];
 }
 
 // A step that holds a `|`, `;`, `&` or redirect outside double quotes needs a shell, and `readSuite` refuses it first.
@@ -140,28 +156,32 @@ export function cmdQuotes(text) {
   return out;
 }
 
-// The words of the path tokens: an expanded name as it is, any other token read by `shellWords`.
-function pathWords(tokens) {
-  const words = [];
+// The path tokens as `{ raw, words }` units, in order: each expanded name as it is, and each run of other tokens as one
+// unit read by `shellWords`. `rawOf` gives the text of an expanded name in a step.
+function pathUnits(tokens, rawOf) {
+  const units = [];
   let run = [];
   const flush = () => {
-    words.push(...shellWords(run.join(' ')));
+    const raw = run.join(' ');
+    if (run.length > 0) units.push({ raw, words: shellWords(raw) });
     run = [];
   };
   for (const token of tokens) {
     if (token.expanded) {
       flush();
-      words.push(token.text);
+      units.push({ raw: rawOf(token), words: [token.text] });
     } else {
       run.push(token.raw);
     }
   }
   flush();
-  return words;
+  return units;
 }
 
 // One part: its command text, its steps, the index of the runner step, and whether one child can start it from the
-// words of its only step with no shell. A split part also holds `prefixText` and `files` of its runner step.
+// words of its only step with no shell. A split part also holds `prefixText` and `files` of its runner step, and
+// `unlocated` when a path of it lies above the active Product's Oracle and is not expanded, and `units`, its path units,
+// when a glob was expanded into it.
 const partOf = (steps, runnerAt, direct, extra = {}) => ({
   text: steps.join(' && '),
   steps,
@@ -177,8 +197,9 @@ function bySlug(a, b) {
 }
 
 // Splits a suite line into `{ whole, own, siblings: [{ slug, part }] }`. `read` is the `readSuite` result of the line.
-// A marked line, or one `readSuite` refuses, is one own part with the whole line as written. `own` is null when no path
-// of a split line is the active Product's.
+// A marked line, or one `readSuite` refuses, is one own part with the whole line as written. The own part of a split line
+// holds the active Product's paths and the paths no Plan's Oracle holds, in the order of the line, and is null without
+// either. It holds `outside` when one of its paths is in no Oracle.
 export function splitSuite(read, { suite, marked = false, active, others, expand }) {
   if (marked || !read.ok) {
     const steps = segments(suite);
@@ -192,25 +213,27 @@ export function splitSuite(read, { suite, marked = false, active, others, expand
   const found = read.paths.flatMap((token) => classify(token, { active, others: sorted, expand }));
   const before = read.before === '' ? [] : segments(read.before);
   const after = read.after === '' ? [] : segments(read.after);
-  const build = (owner) => {
-    const tokens = found.filter((file) => file.owner === owner).map((file) => file.token);
+  const build = (...owners) => {
+    const held = found.filter((file) => owners.includes(file.owner));
+    const tokens = held.map((file) => file.token);
     if (tokens.length === 0) return null;
     const prefixText = read.prefix.map((token) => token.raw).join(' ');
     const direct = before.length === 0 && after.length === 0;
     // The step text of a lenient part is never started: its argv comes from `part.files`. So an expanded name that no
     // quoting fits is written as it is there, and `quoteArg` is only called when a shell starts the part.
     const lenient = direct && isNodeRunner(scan(prefixText));
-    const rawOf = (token) => {
-      if (!token.expanded) return token.raw;
-      return lenient ? token.text : quoteArg(token.text);
-    };
-    const runner = [prefixText, ...tokens.map(rawOf)].join(' ');
+    const units = pathUnits(tokens, (token) => (lenient ? token.text : quoteArg(token.text)));
+    const runner = [prefixText, ...units.map((unit) => unit.raw)].join(' ');
     const steps = [...before, runner, ...after];
-    return partOf(steps, before.length, direct, { split: true, prefixText, files: pathWords(tokens) });
+    const extra = { split: true, prefixText, files: units.flatMap((unit) => unit.words) };
+    if (tokens.some((token) => token.expanded)) extra.units = units;
+    if (held.some((file) => file.unlocated)) extra.unlocated = true;
+    if (held.some((file) => file.owner === OUTSIDE)) extra.outside = true;
+    return partOf(steps, before.length, direct, extra);
   };
   return {
     whole: false,
-    own: build(null),
+    own: build(null, OUTSIDE),
     siblings: sorted.flatMap(({ slug }) => {
       const part = build(slug);
       return part === null ? [] : [{ slug, part }];
@@ -234,18 +257,25 @@ const unescapeTap = (title) => title.replace(/\\([\\#])/g, '$1');
 // The characters a double-quoted shell span would change.
 const SHELL_UNSAFE = /["$`\\%]/;
 
+const PERMISSION_OPTIONS = new Set(['--permission', '--experimental-permission']);
+
+// The `words` of the Node runner step `step` with `reporter` in place of `tap`. A step under the permission model keeps
+// `tap`, because Node may be denied reading the reporter.
+function withReporter(words, step, reporter) {
+  if (scan(step).some(({ text }) => PERMISSION_OPTIONS.has(text))) return words;
+  return words.map((word) => (word === '--test-reporter=tap' ? `--test-reporter=${reporter}` : word));
+}
+
 // How to start one part: `{ argv }` with no shell, `{ shell: text }`, or `{ stop }`. Every Node runner step gets TAP and
 // the skip pattern; with no Node runner step the exclude span ends the runner step, or the last step of a whole line.
 // `cmd` is true when a shell start is cmd.exe, which does not strip single quotes: the quoted words of the runner step of
-// a split part and of each Node runner step then use double quotes.
-export function partCommand(part, { known, excludeSpan, cmd = false }) {
+// a split part and of each Node runner step then use double quotes. `reporter` is the TAP reporter of Node runner steps.
+export function partCommand(part, { known, excludeSpan, cmd = false, reporter = 'tap' }) {
   const regex = known.map((title) => `^${escapeRegex(unescapeTap(title))}$`).join('|');
   const node = part.steps.map((step) => isNodeRunner(scan(step)));
   if (part.direct && node[0]) {
-    const argv =
-      part.files === undefined
-        ? shellWords(withTap(part.steps[0]))
-        : [...shellWords(withTap(part.prefixText)), ...part.files];
+    const tapped = shellWords(withTap(part.files === undefined ? part.steps[0] : part.prefixText));
+    const argv = [...withReporter(tapped, part.steps[0], reporter), ...(part.files ?? [])];
     if (known.length > 0) argv.splice(argv.indexOf('--test') + 1, 0, `--test-skip-pattern=${regex}`);
     return { argv };
   }
@@ -256,7 +286,8 @@ export function partCommand(part, { known, excludeSpan, cmd = false }) {
   const inCmd = (text) => (cmd ? cmdQuotes(text) : text);
   const steps = part.steps.map((step, index) => {
     if (node[index]) {
-      const words = scan(withTap(inCmd(step))).map((token) => token.raw);
+      const tapped = scan(withTap(inCmd(step))).map((token) => token.raw);
+      const words = withReporter(tapped, step, reporter);
       if (known.length > 0) words.splice(words.indexOf('--test') + 1, 0, `--test-skip-pattern="${regex}"`);
       return words.join(' ');
     }
@@ -267,22 +298,116 @@ export function partCommand(part, { known, excludeSpan, cmd = false }) {
   return { shell: steps.join(' && ') };
 }
 
-// The file of the `location:` line in the YAML block under the result line at `at`, or null without one.
-function locationOf(lines, at, indent) {
-  if (lines[at + 1] !== `${indent}  ---`) return null;
-  for (let index = at + 2; index < lines.length && lines[index] !== `${indent}  ...`; index += 1) {
-    const found = LOCATION.exec(lines[index]);
-    if (found !== null)
-      return found[1]
-        .replaceAll("''", "'")
-        .replaceAll('\\\\', '\\')
-        .replace(/:\d+:\d+$/, '');
+// What one command may hold. Below the limits of the operating system, 32767 characters for a direct start and 8191
+// through cmd.exe, is room for quotes, escapes, and what a shell or a script runner puts around the command.
+const DIRECT_ROOM = 32000;
+const SHELL_ROOM = 7500;
+
+// At most what one argument adds to a command line: itself, an escape per quote or backslash, two quotes, one space.
+const argumentLength = (arg) => arg.length + (arg.match(/["\\]/g)?.length ?? 0) + 3;
+const argvLength = (argv) => argv.reduce((sum, arg) => sum + argumentLength(arg), 0);
+
+// `items` in order, in batches in which `base` and the cost of each item stay within `room`. There is always one batch,
+// and an item too long for any batch has one of its own.
+function inBatches(items, { base, costOf, room }) {
+  const batches = [[]];
+  let length = base;
+  for (const item of items) {
+    const added = costOf(item);
+    if (length + added > room && batches.at(-1).length > 0) {
+      batches.push([]);
+      length = base;
+    }
+    batches.at(-1).push(item);
+    length += added;
   }
-  return null;
+  return batches;
 }
 
-// `{ results: [{ title, passed, failed, top, depth, location }], complete }` of one TAP text. `top` marks a column-0
-// result, `depth` is its indent, and `location` the file its YAML block names, or null.
+// `files` in the batches of direct starts that each begin with the words of `command`.
+export const directBatches = (command, files) =>
+  inBatches(files, { base: argvLength(command), costOf: argumentLength, room: DIRECT_ROOM });
+
+// `part` with only `units` as the paths of its runner step.
+function withUnits(part, units) {
+  const runner = [part.prefixText, ...units.map((unit) => unit.raw)].join(' ');
+  return {
+    ...part,
+    files: units.flatMap((unit) => unit.words),
+    steps: part.steps.map((step, index) => (index === part.runnerAt ? runner : step)),
+  };
+}
+
+// The one group of direct starts that run the units of `part`.
+function argvChain(part, options) {
+  const commandOf = (units) => partCommand(withUnits(part, units), options);
+  const batches = inBatches(part.units, {
+    base: argvLength(commandOf([]).argv),
+    costOf: (unit) => argvLength(unit.words),
+    room: DIRECT_ROOM,
+  });
+  return [batches.map(commandOf)];
+}
+
+// The shell starts of `part`: the steps before the runner step, one group with a command per batch, the steps after it.
+function shellChain(part, options) {
+  const stepsOf = (units) => segments(partCommand(withUnits(part, units), options).shell);
+  const empty = stepsOf([]);
+  const batches = inBatches(part.units, {
+    base: empty[part.runnerAt].length,
+    costOf: (unit) => unit.raw.length + 1,
+    room: SHELL_ROOM,
+  });
+  const alone = (steps) => (steps.length === 0 ? [] : stepCommands(steps.join(' && ')).map((shell) => [{ shell }]));
+  return [
+    ...alone(empty.slice(0, part.runnerAt)),
+    batches.map((units) => ({ shell: stepsOf(units)[part.runnerAt] })),
+    ...alone(empty.slice(part.runnerAt + 1)),
+  ];
+}
+
+const fits = ({ argv, shell }) => (argv === undefined ? shell.length <= SHELL_ROOM : argvLength(argv) <= DIRECT_ROOM);
+
+// How to run one part: `{ stop }`, or `{ chain }`, the groups of commands in order. The commands of a group all run; a
+// group holds several only when the expanded files of the part are too long for one command.
+export function partChain(part, options) {
+  const command = partCommand(part, options);
+  if (command.stop !== undefined) return command;
+  const commands = command.argv === undefined ? stepCommands(command.shell).map((shell) => ({ shell })) : [command];
+  if (part.units === undefined || commands.every(fits)) return { chain: commands.map((one) => [one]) };
+  return { chain: command.argv === undefined ? shellChain(part, options) : argvChain(part, options) };
+}
+
+// The lines of the YAML block under the result line at `at`; none without a block.
+function blockOf(lines, at, indent) {
+  if (lines[at + 1] !== `${indent}  ---`) return [];
+  const end = lines.indexOf(`${indent}  ...`, at + 2);
+  return lines.slice(at + 2, end === -1 ? lines.length : end);
+}
+
+// The quoted value of a block line that `pattern` reads, or null for any other line.
+function valueOf(line, pattern) {
+  const found = pattern.exec(line);
+  if (found === null) return null;
+  const [, quote, value] = found;
+  const unquoted = quote === "'" ? value.replaceAll("''", "'") : value;
+  return unquoted.replace(LOCATION_ESCAPES[quote], '$1');
+}
+
+// `{ location, started }`, the files that the YAML block under a result line names, each null without one. `started` is
+// read only from the last line, where the reporter writes it, so that no text of an error stands for it.
+function filesNamed(lines, at, indent) {
+  const block = blockOf(lines, at, indent);
+  const location = block.map((line) => valueOf(line, LOCATION)).find((value) => value !== null);
+  return {
+    location: location?.replace(/:\d+:\d+$/, '') ?? null,
+    started: valueOf(block.at(-1) ?? '', STARTED),
+  };
+}
+
+// `{ results: [{ title, passed, failed, top, depth, location, started }], complete }` of one TAP text. `top` marks a
+// column-0 result, `depth` is its indent, `location` the file its YAML block names, or null, and `started` the file the
+// runner started, or null.
 export function readTap(text) {
   const lines = linesOf(text);
   const results = [];
@@ -301,7 +426,7 @@ export function readTap(text) {
       failed: directive === null && status === 'not ok',
       top: indent === '',
       depth: indent.length,
-      location: locationOf(lines, at, indent),
+      ...filesNamed(lines, at, indent),
     });
   }
   return { results, complete: planned !== null && planned === results.filter((result) => result.top).length };
@@ -338,8 +463,9 @@ function nest(results) {
   });
 }
 
-// The failing tests of one TAP text that are no Known Failure, as `{ title, id, location, covered }`. `covered` marks a
-// test without an ID whose failing nested tests are all listed themselves, so it asks for no run of its own.
+// The failing tests of one TAP text that are no Known Failure, as `{ title, id, location, started, covered }`.
+// `covered` marks a test without an ID whose failing nested tests are all listed themselves, so it asks for no run of
+// its own.
 function failingTests(text, isKnown) {
   return nest(readTap(text).results)
     .filter(({ result }) => result.failed && !isKnown(result.title))
@@ -347,7 +473,7 @@ function failingTests(text, isKnown) {
       const id = SCENARIO_ID.exec(result.title)?.[1] ?? null;
       const failed = nested.filter((other) => other.failed);
       const covered = id === null && failed.length > 0 && failed.every((other) => !isKnown(other.title));
-      return { title: result.title, id, location: result.location, covered };
+      return { title: result.title, id, location: result.location, started: result.started, covered };
     });
 }
 
@@ -378,14 +504,21 @@ export function aloneRuns(tests) {
   return [...files.keys()].sort().map((path) => files.get(path));
 }
 
-// What the run by itself of one file says about `title`: `failed`, `passed`, `silent` (the whole file passed and does
-// not report it), or `none`.
-function outcomeOf(run, title) {
+// True when `title` is the name of the file `path` itself, as a runner reports a file as one test.
+function namesFile(title, path) {
+  const plain = (text) => text.replaceAll('\\', '/').replace(/^\.\//, '');
+  return plain(title) === plain(path) || plain(title).endsWith(`/${plain(path)}`);
+}
+
+// What the run by itself of the file `path` says about `title`: `failed`, `passed`, `silent` (the whole file passed,
+// reported a passing test, and does not report `title`), or `none`.
+function outcomeOf(run, title, path) {
   if (run === undefined) return 'none';
   const reported = run.results.filter((result) => result.title === title);
   if (reported.some((result) => result.failed)) return 'failed';
   if (reported.some((result) => result.passed)) return 'passed';
-  return run.whole && run.status === 0 ? 'silent' : 'none';
+  const ran = run.results.some((result) => result.passed && !namesFile(result.title, path));
+  return run.whole && run.status === 0 && ran ? 'silent' : 'none';
 }
 
 // `{ breaks, alone }` of the failing tests, each entry `{ path, title, id }`. `runs` maps a path to the
@@ -395,7 +528,7 @@ export function judge(tests, runs) {
   const breaks = [];
   const alone = [];
   for (const { title, id, paths } of tests) {
-    const outcomes = paths.map((path) => ({ path, outcome: outcomeOf(runs.get(path), title) }));
+    const outcomes = paths.map((path) => ({ path, outcome: outcomeOf(runs.get(path), title, path) }));
     const failed = outcomes.filter(({ outcome }) => outcome === 'failed');
     const passed =
       outcomes.find(({ outcome }) => outcome === 'passed') ?? outcomes.find(({ outcome }) => outcome === 'silent');
@@ -416,7 +549,9 @@ const testKey = ({ path, title }) => JSON.stringify([path, title]);
 // The open breaks after a rerun: a break that passed leaves, and a failing test that is none yet joins.
 function rerunBreaks(breaks, runs, known) {
   const byPath = new Map(runs.map((run) => [run.path, { ...run, results: readTap(run.text).results }]));
-  const open = breaks.filter(({ path, title }) => !['passed', 'silent'].includes(outcomeOf(byPath.get(path), title)));
+  const open = breaks.filter(
+    ({ path, title }) => !['passed', 'silent'].includes(outcomeOf(byPath.get(path), title, path)),
+  );
   const found = new Set(open.map(testKey));
   for (const { path, status, text } of runs) {
     for (const { title, id } of readRuns([{ status, text }], known).failing) {
@@ -490,19 +625,36 @@ export function readPassFile(name, text) {
   return { own, results, complete };
 }
 
-// Takes over what a later TAP file says: for each title its last result wins.
-function takeResults(entries, results) {
-  const failedByTitle = new Map();
-  for (const { title, passed, failed } of results) {
-    if (passed || failed) failedByTitle.set(title, failed || failedByTitle.get(title) === true);
+// True when two results with one title can be of one test: the same file, or a side that names none.
+const sameFile = (a, b) => !a || !b || a === b;
+
+// True when `entry` can be the test a later result is of: its title, and both its files.
+const sameTest = (entry, { title, location, started }) =>
+  entry.title === title && sameFile(entry.location, location) && sameFile(entry.started, started);
+
+// What one TAP file says last of each title, located file, and started file that passed or failed.
+function lastResults(results) {
+  const taken = new Map();
+  for (const { title, passed, failed, location, started } of results) {
+    if (!passed && !failed) continue;
+    const key = JSON.stringify([title, location, started]);
+    taken.set(key, { title, location, started, failed: failed || taken.get(key)?.failed === true });
   }
-  for (const [title, failed] of failedByTitle) {
-    const same = entries.filter((entry) => entry.title === title);
+  return [...taken.values()];
+}
+
+// Takes over what a later TAP file says: for each title, located file, and started file its last result wins. `later`
+// marks a result that no file of the full run holds.
+function takeResults(entries, results) {
+  for (const result of lastResults(results)) {
+    const { title, location, started, failed } = result;
+    const same = entries.filter((entry) => sameTest(entry, result));
     for (const entry of same) {
       if (failed || entry.failed) Object.assign(entry, { passed: !failed, failed });
     }
     const settled = same.some((entry) => (failed ? entry.failed : entry.passed));
-    if (!settled) entries.push({ title, passed: !failed, failed, own: true });
+    const files = { ...(location ? { location } : {}), ...(started ? { started } : {}) };
+    if (!settled) entries.push({ title, passed: !failed, failed, ...files, own: true, later: true });
   }
 }
 
@@ -519,17 +671,64 @@ export function mergeResults({ files, alone, passed, rerun }) {
   return [true, false].map((own) => ({ own, results: entries.filter((entry) => entry.own === own) }));
 }
 
+// A title or a file text as the two are compared: with every `\` removed.
+const unslashed = (text) => text.replaceAll('\\', '');
+
+// The characters a string literal can start with.
+const OPENERS = new Set(['"', "'", '`']);
+
+// True when one of the `texts` can give `title`, which starts with `tag`: after one of its `tag`s, what stands up to
+// the first quote, backtick, `$`, `%`, `{`, or line end is a beginning of the title's text after the tag. With `quoted`
+// only a `tag` directly behind a quote or a backtick is one. Every `\` is left out of the comparison.
+function canGive(texts, tag, title, { quoted = false } = {}) {
+  const rest = unslashed(title).slice(tag.length);
+  return texts.some((text) => {
+    const parts = unslashed(text).split(tag);
+    return parts
+      .slice(1)
+      .some(
+        (after, index) =>
+          (!quoted || OPENERS.has(parts[index].at(-1))) &&
+          rest.startsWith(after.split(/["'`$%{\r\n]/, 1)[0].replace(/ +$/, '')),
+      );
+  });
+}
+
+// True when a passing `title` of a result whose file is not known counts for `id`: an Oracle file holds the literal
+// `[<ID>]` and no outside file can give the title. `inside` are the texts of the Oracle files, `outside` those of the
+// outside test files, and `other` those of the other outside files, where only a quoted `[<ID>]` gives a title.
+export function countsInside(title, id, { inside, outside, other = [] }) {
+  const tag = `[${id}]`;
+  if (!inside.some((text) => text.includes(tag))) return false;
+  return !canGive(outside, tag, title) && !canGive(other, tag, title, { quoted: true });
+}
+
+// True when a passing result counts for `id`. `facts` hold: `located`, `{ test, inOracle, text }` of the file its
+// `location` names; `started`, `{ inOracle }` of the file the runner started, or null when that is not known;
+// `oracleOnly`, the own part runs only Oracle paths; `later`, no file of the full run holds the result; and `inside`,
+// `outside`, and `other`, which give the texts `countsInside` reads.
+export function resultCounts(title, id, { located, started, oracleOnly, later, inside, outside, other }) {
+  if (located.test) return located.inOracle;
+  if (started !== null) {
+    if (!started.inOracle) return false;
+    if (oracleOnly || located.inOracle) return true;
+    return countsInside(title, id, { inside: inside(), outside: [located.text()] });
+  }
+  if (oracleOnly && !later) return true;
+  return countsInside(title, id, { inside: inside(), outside: outside(), other: other() });
+}
+
 // `{ code, lines }` of the trace step. `files` are the readPassFile results of the pass, `known` the titles of the
 // Known Failures owned by a later Phase. A failing test not in `known` is listed; an ID counts as covered only by a
 // passing result of an own file whose title starts with `[<ID>]` and is not `isForeign` (a title that a sibling Product
-// also holds). Pass: one line with the count of IDs.
-export function traceReport({ ids, files, known, isForeign = () => false }) {
+// also holds) and `counts(result, id)` accepts it. Pass: one line with the count of IDs.
+export function traceReport({ ids, files, known, isForeign = () => false, counts = () => true }) {
   const isKnown = knownCheck(known);
   const covered = new Set();
   const lines = [];
   for (const { own, results } of files) {
     for (const result of results) {
-      if (own && result.passed && !isForeign(result.title)) markCovered(result.title, ids, covered);
+      if (own && result.passed && !isForeign(result.title)) markCovered(result, { ids, covered, counts });
       if (result.failed && !isKnown(result.title)) lines.push(`unlisted failing test: ${result.title}`);
     }
   }
@@ -539,10 +738,10 @@ export function traceReport({ ids, files, known, isForeign = () => false }) {
   return { code: 0, lines: [`Traceability: pass - ${ids.length} IDs`] };
 }
 
-// Adds to `covered` each of `ids` that the passing `title` starts with as `[<ID>]`.
-function markCovered(title, ids, covered) {
+// Adds to `covered` each of `ids` that the passing result's title starts with as `[<ID>]` and that `counts` accepts.
+function markCovered(result, { ids, covered, counts }) {
   for (const id of ids) {
-    if (title.startsWith(`[${id}]`)) covered.add(id);
+    if (!covered.has(id) && result.title.startsWith(`[${id}]`) && counts(result, id)) covered.add(id);
   }
 }
 

@@ -16,6 +16,9 @@ import {
   parseVerdict,
   rerunFailedLine,
   settleLine,
+  roundSuites,
+  underOracle,
+  withoutSuite,
 } from '../../core/skills/pull-work/scripts/mutation-round-core.mjs';
 
 test('a malformed Waiver File line is a breach, only at the start of a line', () => {
@@ -257,4 +260,103 @@ test('a dropped claim with a reason is taken', () => {
 
 test('a rerun that printed no stopped line has no result', () => {
   assert.equal(rerunFailedLine(''), "Mutation rerun failed: no result - the round's tests were reverted");
+});
+
+const suitesFor = (unitSuites, more = {}) =>
+  roundSuites({
+    unitSuites,
+    oracles: ['tests/calc/'],
+    tests: ['tests/calc/unit/a.test.mjs', 'tests/unit/a.test.mjs'],
+    source: 'src/a.mjs',
+    phase: 'P04',
+    ignoreCase: false,
+    ...more,
+  });
+
+test('a path that differs from an Oracle path only in letter case is inside it only with ignoreCase', () => {
+  const entry = 'tests/Calc/unit/a.test.mjs';
+  assert.deepEqual(suitesFor([entry]), { edit: [entry], create: null });
+  assert.deepEqual(suitesFor([entry], { ignoreCase: true }), {
+    edit: [],
+    create: 'tests/unit/p04-survivors.test.mjs',
+  });
+  assert.equal(underOracle('TESTS/CALC', ['tests/calc'], true), true);
+  assert.equal(underOracle('TESTS/CALC', ['tests/calc'], false), false);
+  assert.equal(underOracle('tests/calculator/a.test.mjs', ['tests/calc'], true), false);
+});
+
+test('a glob or folder on both sides becomes its files outside every Oracle, else it stays as written', () => {
+  for (const entry of ['tests/**/*.test.mjs', 'tests', 'tests/']) {
+    assert.deepEqual(suitesFor([entry]).edit, ['tests/unit/a.test.mjs'], entry);
+  }
+  assert.deepEqual(suitesFor(['tests/unit/*.test.mjs', 'tests/unit/']).edit, ['tests/unit/*.test.mjs', 'tests/unit/']);
+  assert.deepEqual(suitesFor(['tests/calc/unit/*.test.mjs']).edit, []);
+});
+
+test('the new suite takes the source extension and the first free number', () => {
+  const tests = ['tests/unit/P04-survivors.test.ts', 'tests/unit/p04-survivors-2.test.ts'];
+  const options = { tests, source: 'src/a.ts' };
+  assert.equal(suitesFor([], { ...options, ignoreCase: true }).create, 'tests/unit/p04-survivors-3.test.ts');
+  assert.equal(suitesFor([], options).create, 'tests/unit/p04-survivors.test.ts');
+});
+
+test('only the missing new suite leaves a command, and every other suite still runs', () => {
+  const empty = 'node --test --test-reporter=tap';
+  const path = 'tests/unit/p04-survivors.test.mjs';
+  const command = `${empty} "tests/calc/**/*.test.mjs" unit_dir ${path}`;
+  assert.deepEqual(withoutSuite([command, 'npm run x'], path, empty), [
+    `${empty} "tests/calc/**/*.test.mjs" unit_dir`,
+    'npm run x',
+  ]);
+  assert.deepEqual(withoutSuite([`${empty} ${path}`], path, empty), []);
+});
+
+const createFor = (oracles, tests = [], ignoreCase = false) =>
+  roundSuites({ unitSuites: [], oracles, tests, source: 'src/a.mjs', phase: 'P04', ignoreCase }).create;
+
+test('the new suite goes under tests/unit when no Oracle holds that folder', () => {
+  assert.equal(createFor(['tests/calc']), 'tests/unit/p04-survivors.test.mjs');
+  assert.equal(createFor(['tests/unit/calc']), 'tests/unit/p04-survivors.test.mjs');
+});
+
+test('the new suite goes under unlocked/tests/unit when an Oracle holds tests/unit', () => {
+  assert.equal(createFor(['tests']), 'unlocked/tests/unit/p04-survivors.test.mjs');
+  assert.equal(createFor(['tests/calc', 'tests/unit']), 'unlocked/tests/unit/p04-survivors.test.mjs');
+});
+
+test('the numbered name is the first free one under unlocked/tests/unit', () => {
+  const tests = ['unlocked/tests/unit/p04-survivors.test.mjs', 'unlocked/tests/unit/p04-survivors-2.test.mjs'];
+  assert.equal(createFor(['tests'], tests), 'unlocked/tests/unit/p04-survivors-3.test.mjs');
+});
+
+test('an Oracle that differs from tests/unit only in letter case moves the suite only with ignoreCase', () => {
+  assert.equal(createFor(['TESTS/UNIT'], [], false), 'tests/unit/p04-survivors.test.mjs');
+  assert.equal(createFor(['TESTS/UNIT'], [], true), 'unlocked/tests/unit/p04-survivors.test.mjs');
+});
+
+test('underOracle drops only a leading ./ and every trailing slash', () => {
+  assert.equal(underOracle('tests/a./b', ['tests/ab'], false), false);
+  assert.equal(underOracle('./tests/calc/a.mjs', ['tests/calc'], false), true);
+  assert.equal(underOracle('tests/calc', ['tests/calc//'], false), true);
+});
+
+test('a unit suite entry is read with its leading ./ only dropped', () => {
+  const tests = ['x./unit/a.test.mjs', 'x./unit/locked/b.test.mjs'];
+  const oracles = ['x./unit/locked'];
+  assert.deepEqual(suitesFor(['x./unit/'], { tests, oracles }).edit, ['x./unit/a.test.mjs']);
+  assert.deepEqual(suitesFor(['./tests']).edit, ['tests/unit/a.test.mjs']);
+});
+
+test('an entry inside an Oracle is never editable, also when it holds no file yet', () => {
+  assert.deepEqual(suitesFor(['tests/calc/empty/']).edit, []);
+});
+
+test('withoutSuite drops the quoted new suite, and no word that only holds a quote', () => {
+  const empty = 'node --test';
+  const path = 'tests/unit/its.test.mjs';
+  for (const word of [`"${path}"`, `'${path}'`]) {
+    assert.deepEqual(withoutSuite([`${empty} a.mjs ${word}`], path, empty), [`${empty} a.mjs`], word);
+  }
+  const other = `${empty} tests/unit/it's.test.mjs`;
+  assert.deepEqual(withoutSuite([other, empty], path, empty), [other, empty]);
 });

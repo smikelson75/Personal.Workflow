@@ -4,17 +4,21 @@ import {
   aloneRuns,
   breakLines,
   cmdQuotes,
+  countsInside,
   covers,
   deferralNote,
   gateSettings,
   judge,
   latestCompleted,
   mergeResults,
+  partChain,
   partCommand,
+  directBatches,
   readRuns,
   readPassFile,
   readTap,
   report,
+  resultCounts,
   rerunResult,
   reverifyLines,
   splitSuite,
@@ -713,7 +717,7 @@ test('cmd.exe joins adjacent quoted spans and leaves an unpaired quote, a quote 
   const mocha = (word) => partCommand(split(`npx mocha ${word} "tests/own/*.js"`).own, { ...options, cmd: true }).shell;
   assert.equal(mocha(`--grep='a''b'`), 'npx mocha --grep="ab" "tests/own/*.js"');
   assert.equal(mocha(`--grep=''`), 'npx mocha --grep="" "tests/own/*.js"');
-  assert.equal(mocha(`it's.mjs`), `npx mocha it's.mjs "tests/own/*.js"`);
+  assert.equal(mocha(`tests/own/it's.mjs`), `npx mocha tests/own/it's.mjs "tests/own/*.js"`);
   assert.equal(mocha(`--grep='a"b'`), `npx mocha --grep='a"b' "tests/own/*.js"`);
   assert.equal(mocha(`--grep="a b`), 'npx mocha --grep="a b "tests/own/*.js"');
 });
@@ -803,7 +807,7 @@ test('aloneRuns selects IDs per file, runs a file whole for a test without one, 
 
 test('judge passes a reported pass, or a silent pass of a whole file, and breaks everything else', () => {
   const runs = new Map([
-    ['whole', { status: 0, whole: true, results: [] }],
+    ['whole', { status: 0, whole: true, results: [result('other', 'ok')] }],
     ['ids', { status: 0, whole: false, results: [result('p', 'ok'), result('f', 'not ok'), result('f', 'ok')] }],
   ]);
   const of = (title, ...paths) => ({ title, id: null, paths });
@@ -910,6 +914,22 @@ test('readTap takes a location only from a whole location line inside the block 
   assert.equal(at('  diagnostic', "  location: '/p/a.mjs:1:1'"), null);
   assert.equal(at('  ---', '  code: 1', '  ...', "  location: '/p/a.mjs:1:1'"), null);
   assert.equal(at('  ---', '  code: 1'), null);
+});
+
+test('readTap reads a location in single, double, or backtick quotes, and unescapes only the quote and the backslash', () => {
+  const at = (line) => readTap(['not ok 1 - t', '  ---', line, '  ...'].join('\n')).results[0].location;
+  assert.equal(at("  location: '/p/a.mjs:1:1'"), '/p/a.mjs');
+  assert.equal(at('  location: "/p/a.mjs:1:1"'), '/p/a.mjs');
+  assert.equal(at('  location: `/p/a.mjs:1:1`'), '/p/a.mjs');
+  assert.equal(at('  location: "/p/it\'s.mjs:1:1"'), "/p/it's.mjs");
+  assert.equal(at('  location: `/p/a"b.mjs:1:1`'), '/p/a"b.mjs');
+  assert.equal(at('  location: "/p/a\\"b.mjs:1:1"'), '/p/a"b.mjs');
+  assert.equal(at("  location: '/p/a\\'b.mjs:1:1'"), "/p/a'b.mjs");
+  assert.equal(at('  location: "/p/a\'\'b.mjs:1:1"'), "/p/a''b.mjs");
+  assert.equal(at("  location: 'C:\\\\repo\\\\a.mjs:1:1'"), 'C:\\repo\\a.mjs');
+  assert.equal(at('  location: "C:\\temp\\new.mjs:1:1"'), 'C:\\temp\\new.mjs');
+  assert.equal(at('  location: "/p/a.mjs:1:1\''), null);
+  assert.equal(at("  location: '/p/a.mjs:1:1`"), null);
 });
 
 test('readTap finds a location that follows other keys of its block', () => {
@@ -1057,11 +1077,318 @@ test('mergeResults takes no result from a skipped test and keeps a failure of th
 test('mergeResults leaves a skipped entry skipped when its title passes later', () => {
   const [own, other] = merged([skipped], [passing]);
   assert.deepEqual(other.results, [{ ...skipped, own: false }]);
-  assert.deepEqual(own.results, [{ ...passing, own: true }]);
+  assert.deepEqual(own.results, [{ ...passing, own: true, later: true }]);
 });
 
 test('cmdQuotes writes paired single-quoted spans in double quotes and keeps every other span', () => {
   assert.equal(cmdQuotes("node --test 'a $b/`c`.mjs' 'x/*.mjs'"), 'node --test "a $b/`c`.mjs" "x/*.mjs"');
   assert.equal(cmdQuotes(`run "it's" 'say "hi"' don't`), `run "it's" 'say "hi"' don't`);
   assert.equal(cmdQuotes(`--grep="x"'ab'`), '--grep="xab"');
+});
+
+test('splitSuite keeps the paths no Oracle holds in the own part, in line order, and marks that part', () => {
+  const run = (suite, files) => split(suite, { others: [], expand: files && (() => files) }).own;
+  const script = run('node tools/run.mjs tests/own');
+  assert.deepEqual([script.text, script.outside], ['node tools/run.mjs tests/own', true]);
+  const both = run('node --test "tests/**/*.mjs"', ['tests/own/a.mjs', 'tests/unit/b.mjs']);
+  assert.deepEqual([both.files, both.outside], [['tests/own/a.mjs', 'tests/unit/b.mjs'], true]);
+  const beside = run('node --test "tests/**/*.mjs"', ['tests/unit/b.mjs']);
+  assert.deepEqual([beside.files, beside.outside], [['tests/**/*.mjs'], true]);
+  assert.equal(run('node --test "tests/**/*.mjs"', ['tests/own/a.mjs']).outside, undefined);
+  assert.equal(run('node --test tests/own').outside, undefined);
+});
+
+test('countsInside takes a title an Oracle file holds, or its ID when no other test file holds the title', () => {
+  const counts = (inside, outside) => countsInside('[R3-02] a "b"', 'R3-02', { inside, outside });
+  const title = String.raw`test("[R3-02] a \"b\"")`;
+  const template = 'test(`[R3-02] a ${b}`)';
+  assert.equal(counts([title], [title]), false);
+  assert.equal(counts([template], []), true);
+  assert.equal(counts([template], [title]), false);
+  assert.equal(counts(['[R3-01] other'], []), false);
+  assert.equal(counts([], [title]), false);
+});
+
+test('traceReport asks counts about a passing own result before it covers its ID', () => {
+  const passed = { title: '[R3-01] t', passed: true, failed: false };
+  const files = [{ own: true, results: [passed] }];
+  const traced = (counts) => traceReport({ ids: ['R3-01'], files, known: [], counts });
+  assert.equal(traced(() => false).code, 1);
+  assert.equal(traced((found, id) => found === passed && id === 'R3-01').code, 0);
+});
+
+test('splitSuite marks an own part unlocated only for an unexpanded path above the active Oracle', () => {
+  const own = (suite, active = ['tests/own'], expand = undefined) =>
+    splitSuite(readSuite(suite, { exists: () => true }), { suite, active, others, expand }).own;
+  for (const path of ['tests', './tests/', '"tests/**/*.mjs"']) {
+    assert.equal(own(`node --test ${path}`).unlocated, true, path);
+  }
+  assert.equal(own('node --test tests/own/a.mjs tests').unlocated, true);
+  assert.equal(own('node --test "tests/**/*.mjs"', ['tests/own'], () => []).unlocated, true);
+  for (const path of ['tests/own', './tests/own/', '"tests/own/**/*.mjs"', 'tests/own/a.mjs']) {
+    assert.equal(own(`node --test ${path}`).unlocated, undefined, path);
+  }
+  assert.equal(own('node --test tests', ['tests', 'tests/own']).unlocated, undefined);
+  const listed = own('node --test "tests/**/*.mjs"', ['tests/own'], () => ['tests/own/a.mjs', 'tests/unit/b.mjs']);
+  assert.equal(listed.unlocated, undefined);
+});
+
+const names = (count) => Array.from({ length: count }, (_, index) => `tests/beta/${'x'.repeat(100)}-${index}.mjs`);
+const expandedPart = (suite, files) => split(suite, { expand: () => files }).siblings[0].part;
+const argvSize = (argv) => argv.join(' ').length;
+
+test('partChain keeps a part that fits as one command, and runs a longer direct part in batches below the limit', () => {
+  const few = expandedPart('node --test "tests/**/*.mjs"', names(2));
+  assert.deepEqual(partChain(few, options), { chain: [[partCommand(few, options)]] });
+
+  const files = names(700);
+  const { chain } = partChain(expandedPart('node --test "tests/**/*.mjs"', files), { ...options, known: ['old'] });
+  assert.equal(chain.length, 1);
+  assert.equal(chain[0].length > 2, true);
+  const head = ['node', '--test', '--test-skip-pattern=^old$', '--test-reporter=tap'];
+  for (const { argv } of chain[0]) {
+    assert.deepEqual(argv.slice(0, head.length), head);
+    assert.equal(argvSize(argv) < 32767, true);
+  }
+  assert.deepEqual(
+    chain[0].flatMap(({ argv }) => argv.slice(head.length)),
+    files,
+  );
+});
+
+test('partChain batches only the runner step of a shell part, with each other step and written path once', () => {
+  const files = names(200);
+  const suite = 'npm run lint && node --test tests/beta/a.mjs "tests/**/*.mjs" tests/beta/z.mjs && npm run after';
+  const { chain } = partChain(expandedPart(suite, files), options);
+  assert.deepEqual([chain[0], chain.at(-1)], [[{ shell: 'npm run lint' }], [{ shell: 'npm run after' }]]);
+  assert.equal(chain.length, 3);
+  assert.equal(chain[1].length > 1, true);
+  const head = 'node --test --test-reporter=tap ';
+  for (const { shell } of chain[1]) {
+    assert.equal(shell.startsWith(head), true);
+    assert.equal(shell.length < 8191, true);
+  }
+  assert.deepEqual(
+    chain[1].flatMap(({ shell }) => shell.slice(head.length).split(' ')),
+    ['tests/beta/a.mjs', ...files, 'tests/beta/z.mjs'],
+  );
+});
+
+test('partChain appends the exclude span to each batch of another runner, and passes on a stop', () => {
+  const part = expandedPart('npx mocha "tests/**/*.mjs"', names(200));
+  const { chain } = partChain(part, { known: ['old'], excludeSpan: '--skip "<regex>"' });
+  assert.equal(chain.length, 1);
+  assert.equal(chain[0].length > 1, true);
+  assert.equal(
+    chain[0].every(({ shell }) => shell.startsWith('npx mocha ') && shell.endsWith(' --skip "^old$"')),
+    true,
+  );
+  assert.deepEqual(partChain(part, { ...options, known: ['old'] }), { stop: 'cannot exclude a Known Failure' });
+});
+
+test('directBatches gives one batch for a short list, and keeps each file once and in order in a long one', () => {
+  assert.deepEqual(directBatches(['node', '--test'], ['a.mjs', 'b.mjs']), [['a.mjs', 'b.mjs']]);
+  const files = names(700);
+  const batches = directBatches(['node', '--test'], files);
+  assert.equal(batches.length > 2, true);
+  assert.equal(
+    batches.every((batch) => argvSize(['node', '--test', ...batch]) < 32767),
+    true,
+  );
+  assert.deepEqual(batches.flat(), files);
+});
+
+test('a path above any one active Oracle entry, not all of them, is unlocated', () => {
+  const suite = 'node --test tests';
+  const existing = readSuite(suite, { exists: () => true });
+  const ownOf = (active) => splitSuite(existing, { suite, active, others }).own;
+  assert.equal(ownOf(['tests/own', 'spec/own']).unlocated, true);
+  assert.deepEqual([ownOf([]).unlocated, ownOf([]).outside], [undefined, true]);
+});
+
+const chainOf = (suite, files, settings = options) => partChain(split(suite, { expand: () => files }).own, settings);
+// Own files whose names are `length` characters long.
+const ownFile = (index, length = 100) => `tests/own/${String(index).padStart(4, '0')}`.padEnd(length, 'x');
+const ownFiles = (count) => Array.from({ length: count }, (_, index) => ownFile(index));
+
+test('partChain runs each step of a shell part as a command of its own, before and after the batches', () => {
+  const suite = 'npm run a && npm run b && npx mocha "tests/**/*.mjs" && npm run c && npm run d';
+  for (const files of [ownFiles(2), ownFiles(200)]) {
+    const commands = chainOf(suite, [...files, 'tests/beta/b.mjs']).chain.map((group) => group[0].shell);
+    assert.deepEqual(
+      [...commands.slice(0, 2), ...commands.slice(3)],
+      ['npm run a', 'npm run b', 'npm run c', 'npm run d'],
+    );
+  }
+});
+
+// A step with parentheses cannot be cut from its line, so such a line is one command when it fits.
+const UNCUT = 'echo (done)';
+
+test('a part with only written paths stays one command however long it is', () => {
+  const suite = `npx mocha ${ownFiles(100).join(' ')} && ${UNCUT}`;
+  const { own } = split(suite);
+  assert.deepEqual(partChain(own, options), { chain: [[{ shell: suite }]] });
+});
+
+test('directBatches gives an item too long for any batch one of its own, with no empty batch', () => {
+  const huge = 'x'.repeat(40000);
+  assert.deepEqual(directBatches(['node'], [huge, 'a']), [[huge], ['a']]);
+});
+
+const unknownFile = (outside, title = '[R3-02] totals 0') =>
+  countsInside(title, 'R3-02', { inside: ['test("[R3-02] x")'], outside: [outside] });
+
+test('an outside text that can give the title stops a result of an unknown file', () => {
+  for (const outside of [
+    "test('[R3-02] totals 0', f)",
+    'test(`[R3-02] totals ${n}`, f)',
+    "test('[R3-02] totals ' + n, f)",
+    "test.each('[R3-02] totals %s', f)",
+    'test(`[R3-02] {name}`, f)',
+    "const tag = '[R3-02]';",
+    '// [R3-02] totals   \r\nmore',
+    '[R3-02] other\n[R3-02] totals',
+  ]) {
+    assert.equal(unknownFile(outside), false, outside);
+  }
+});
+
+test('a longer outside title or another comment does not stop a result of an unknown file', () => {
+  for (const outside of ["test('[R3-02] totals 0 of a list', f)", '// see [R3-02] for why', '[R3-01] totals 0']) {
+    assert.equal(unknownFile(outside), true, outside);
+  }
+  assert.equal(unknownFile(String.raw`test("[R3-02] a \"b\"")`, '[R3-02] a "c"'), false);
+  assert.equal(unknownFile("test('[R3-02] totals 1', f)"), true);
+});
+
+const at = (location, passed) => ({ title: 't', passed, failed: !passed, location });
+const mergedAt = (full, later) =>
+  mergeResults({ files: [{ own: true, results: full }], alone: [], passed: [], rerun: [later] })[0].results;
+
+test('mergeResults replaces only a result of the same title and location', () => {
+  assert.deepEqual(mergedAt([at('/a', false), at('/b', false)], [at('/b', true)]), [
+    { ...at('/a', false), own: true },
+    { ...at('/b', true), own: true },
+  ]);
+  assert.deepEqual(mergedAt([at('/a', false)], [at('/b', true)]), [
+    { ...at('/a', false), own: true },
+    { ...at('/b', true), own: true, later: true },
+  ]);
+});
+
+test('mergeResults lets the title decide when a side has no location', () => {
+  for (const [full, later] of [
+    [null, '/b'],
+    ['/a', null],
+  ]) {
+    assert.deepEqual(mergedAt([at(full, false)], [at(later, true)]), [{ ...at(full, true), own: true }]);
+  }
+});
+
+const reported = { ...options, reporter: 'file:///r.mjs' };
+
+test('partCommand starts a Node runner step with the given reporter, directly and through a shell', () => {
+  assert.deepEqual(partCommand(direct('node --test a.mjs'), reported), {
+    argv: ['node', '--test', '--test-reporter=file:///r.mjs', 'a.mjs'],
+  });
+  const chained = { steps: ['lint', 'node --test a.mjs'], runnerAt: 1, direct: false };
+  assert.deepEqual(partCommand(chained, reported), {
+    shell: 'lint && node --test --test-reporter=file:///r.mjs a.mjs',
+  });
+});
+
+test('partCommand keeps the tap reporter in a step under the permission model', () => {
+  for (const option of ['--permission', '--experimental-permission']) {
+    const step = `node ${option} --test a.mjs`;
+    assert.equal(partCommand(direct(step), reported).argv.includes('--test-reporter=tap'), true, option);
+    const chained = { steps: ['lint', step], runnerAt: 1, direct: false };
+    assert.equal(partCommand(chained, reported).shell.includes('--test-reporter=tap'), true, option);
+  }
+});
+
+test('readTap reads the started file only from the last line of the block of its result', () => {
+  const block = (...lines) => readTap(['ok 1 - t', '  ---', ...lines, '  ...'].join('\n')).results[0];
+  const both = block("  location: '/p/h.mjs:1:1'", "  started: '/p/a.mjs'");
+  assert.deepEqual([both.location, both.started], ['/p/h.mjs', '/p/a.mjs']);
+  assert.equal(block('  started: "C:\\\\repo\\\\it\'s.mjs"').started, "C:\\repo\\it's.mjs");
+  assert.equal(block("  started: '/p/a.mjs'", '  duration_ms: 1').started, null);
+  assert.equal(block('  duration_ms: 1').started, null);
+  assert.equal(readTap('ok 1 - t').results[0].started, null);
+});
+
+test('mergeResults replaces only a result of the same title, location, and started file, and keeps the file', () => {
+  const from = (entry, started) => ({ ...entry, location: '/h.mjs', ...(started ? { started } : {}) });
+  const shape = ([own, other]) => [...own.results, ...other.results].map((entry) => [entry.failed, entry.started]);
+  assert.deepEqual(shape(merged([from(failing, '/a.mjs')], [from(passing, '/b.mjs')])), [
+    [false, '/b.mjs'],
+    [true, '/a.mjs'],
+  ]);
+  assert.deepEqual(shape(merged([from(failing, '/a.mjs')], [from(passing, '/a.mjs')])), [[false, '/a.mjs']]);
+  assert.deepEqual(shape(merged([from(failing, '/a.mjs')], [from(passing)])), [[false, '/a.mjs']]);
+});
+
+test('judge takes a silent pass of a whole file only when it passed a test other than the file itself', () => {
+  const path = 'tests/own/h.test.mjs';
+  const passes = (...results) => {
+    const runs = new Map([[path, { status: 0, whole: true, results }]]);
+    return judge([{ title: 't', id: null, paths: [path] }], runs).alone.length;
+  };
+  assert.equal(passes(result('another', 'ok')), 1);
+  assert.equal(passes(), 0);
+  assert.equal(passes(result(path, 'ok')), 0);
+  assert.equal(passes(result('tests\\own\\h.test.mjs', 'ok')), 0);
+  assert.equal(passes(result('/repo/tests/own/h.test.mjs', 'ok')), 0);
+});
+
+const facts = (extra) => ({
+  located: { test: false, inOracle: false, text: () => 'export const check = (title) => test(title);' },
+  started: null,
+  oracleOnly: false,
+  later: false,
+  inside: () => ["check('[R3-02] a')"],
+  outside: () => [],
+  other: () => [],
+  ...extra,
+});
+const counted = (extra = {}) => resultCounts('[R3-02] a', 'R3-02', facts(extra));
+const gives = () => ["check('[R3-02] a')"];
+
+test('resultCounts lets a located test file decide before the started file', () => {
+  const located = (inOracle) => ({ test: true, inOracle, text: () => '' });
+  assert.equal(counted({ located: located(true), started: { inOracle: false } }), true);
+  assert.equal(counted({ located: located(false), started: { inOracle: true }, oracleOnly: true }), false);
+});
+
+test('resultCounts never counts a started file outside the Oracle', () => {
+  assert.equal(counted({ started: { inOracle: false }, oracleOnly: true }), false);
+  assert.equal(counted({ started: { inOracle: false } }), false);
+});
+
+test('resultCounts counts a started Oracle file unless the located file can give the title', () => {
+  const started = { inOracle: true };
+  const located = (inOracle) => ({ test: false, inOracle, text: () => '// [R3-02] a' });
+  assert.equal(counted({ started, oracleOnly: true, later: true, located: located(false) }), true);
+  assert.equal(counted({ started, located: located(true) }), true);
+  assert.equal(counted({ started, located: located(false) }), false);
+  assert.equal(counted({ started, outside: gives }), true);
+  assert.equal(counted({ started, inside: () => [] }), false);
+});
+
+test('resultCounts takes the unknown-file rule without a started file', () => {
+  assert.equal(counted({ oracleOnly: true, outside: gives }), true);
+  assert.equal(counted({ oracleOnly: true, later: true, outside: gives }), false);
+  assert.equal(counted(), true);
+  assert.equal(counted({ outside: () => ['// [R3-02] a'] }), false);
+  assert.equal(counted({ other: gives }), false);
+});
+
+test('countsInside lets another outside file give a title only from a quoted ID', () => {
+  const counts = (text) => countsInside('[R3-02] a', 'R3-02', { inside: ['[R3-02]'], outside: [], other: [text] });
+  for (const text of ["'[R3-02] a'", '"[R3-02] a"', '`[R3-02] ${name}`', "'\\[R3-02] a'"]) {
+    assert.equal(counts(text), false, text);
+  }
+  for (const text of ['// [R3-02] a', '[R3-02] a', "'see [R3-02] a'", "'[R3-02] b'"]) {
+    assert.equal(counts(text), true, text);
+  }
 });

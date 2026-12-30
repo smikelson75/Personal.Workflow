@@ -1,5 +1,7 @@
 // Pure parts of the mutation fix round: the `Mutation stopped:` lines of a mutation-run.mjs run, the record of the
-// step, and its summary lines. Reads no argv, env, file, or network.
+// step, its unit suites, and its summary lines. Reads no argv, env, file, or network.
+import { posix } from 'node:path';
+import { foldPath, globRegex, scan } from './gate-core.mjs';
 import { scoreText } from './mutation-score-core.mjs';
 
 const STOPPED_PREFIX = 'Mutation stopped: ';
@@ -155,6 +157,73 @@ export function applySettle({ unproven, questions }, claims, results) {
 export function rerunFailedLine(stdout) {
   const cause = stoppedLines(stdout)[0]?.slice(STOPPED_PREFIX.length) ?? 'no result';
   return `Mutation rerun failed: ${cause} - the round's tests were reverted`;
+}
+
+const bare = (path) => path.replace(/^\.\//, '').replace(/\/+$/, '');
+
+// Whether `path` is one of the `oracles` paths or lies in one.
+export function underOracle(path, oracles, ignoreCase) {
+  const target = foldPath(bare(path), ignoreCase);
+  return oracles.some((oracle) => {
+    const root = foldPath(bare(oracle), ignoreCase);
+    return target === root || target.startsWith(`${root}/`);
+  });
+}
+
+// The `tests` that the entry of `unitSuites` holds, when it is a glob or a folder; else the entry itself.
+function heldBy(entry, tests, ignoreCase) {
+  const wanted = foldPath(entry.replace(/^\.\//, ''), ignoreCase);
+  if (/[*?]/.test(wanted)) {
+    const pattern = globRegex(wanted);
+    return tests.filter((path) => pattern.test(foldPath(path, ignoreCase)));
+  }
+  const folder = `${bare(wanted)}/`;
+  const inside = tests.filter((path) => foldPath(path, ignoreCase).startsWith(folder));
+  return inside.length > 0 || entry.endsWith('/') ? inside : [entry];
+}
+
+// The entries of `unitSuites` that a fix round may edit: none holds a file of a path of `oracles`.
+function editable(unitSuites, { oracles, tests, ignoreCase }) {
+  const entries = unitSuites.flatMap((entry) => {
+    if (underOracle(entry, oracles, ignoreCase)) return [];
+    const held = heldBy(entry, tests, ignoreCase);
+    const open = held.filter((path) => !underOracle(path, oracles, ignoreCase));
+    return open.length === held.length ? [entry] : open;
+  });
+  return [...new Set(entries)];
+}
+
+// The first free path for a new unit suite of `phase`, with the extension of the `source` file. The suite goes under
+// `unlocked/tests/unit` when `tests/unit` lies in an Oracle.
+function newSuite({ tests, source, phase, oracles, ignoreCase }) {
+  const taken = new Set(tests.map((path) => foldPath(path, ignoreCase)));
+  const folder = underOracle('tests/unit', oracles, ignoreCase) ? 'unlocked/tests/unit' : 'tests/unit';
+  const stem = `${folder}/${phase.toLowerCase()}-survivors`;
+  const end = `.test${posix.extname(source)}`;
+  let path = `${stem}${end}`;
+  for (let n = 2; taken.has(foldPath(path, ignoreCase)); n += 1) path = `${stem}-${n}${end}`;
+  return path;
+}
+
+// The unit suites of a fix round as { edit, create }: the entries it may edit, and, only when there is none, the path of
+// the suite it creates, else null. `tests` are the files that exist, `source` is the first target's file.
+export function roundSuites({ unitSuites, oracles, tests, source, phase, ignoreCase }) {
+  const edit = editable(unitSuites, { oracles, tests, ignoreCase });
+  return { edit, create: edit.length > 0 ? null : newSuite({ tests, source, phase, oracles, ignoreCase }) };
+}
+
+// `commands` without the word that names `path`, a new suite that was not created. `empty` is the runner's command with
+// no suite: a command left like that is dropped, because the runner would discover its whole default suite.
+export function withoutSuite(commands, path, empty) {
+  const words = (command) => scan(command).map(({ raw }) => raw);
+  const bareRunner = words(empty).join(' ');
+  return commands.flatMap((command) => {
+    const all = words(command);
+    const kept = all.filter((word) => word.replace(/^['"]|['"]$/g, '') !== path);
+    if (kept.length === all.length) return [command];
+    const left = kept.join(' ');
+    return left === bareRunner ? [] : [left];
+  });
 }
 
 // The record after its mutation step ended with `mutation`. A step that ends covers every earlier Late Fix.

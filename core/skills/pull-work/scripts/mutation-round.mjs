@@ -9,6 +9,7 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -32,11 +33,15 @@ import {
   parseSettle,
   parseVerdict,
   rerunFailedLine,
+  roundSuites,
   settleLine,
   skippedLine,
   stoppedLines,
   summaryLines,
+  underOracle,
+  withoutSuite,
 } from './mutation-round-core.mjs';
+import { oracleEntries, parseCards } from './own-tests-core.mjs';
 import { changedLinesOf, isChanged, scoreOf } from './mutation-score-core.mjs';
 import { readRecord, recordFolder, writeRecord } from './phase-record.mjs';
 import { entryLine } from './old-lint-core.mjs';
@@ -429,6 +434,26 @@ function firstRun(ctx, record) {
   return code;
 }
 
+// The Oracle paths of every Plan.
+function allOracles() {
+  return readdirSync(PLANS)
+    .map((slug) => `${PLANS}/${slug}/plan.md`)
+    .filter((file) => existsSync(file))
+    .flatMap((file) => oracleEntries(readFileSync(file, 'utf8')));
+}
+
+// The round's unit suites by `roundSuites`, over the tracked files and each file that has the new suite's path.
+function suitesOf(unitSuites, source, phase) {
+  const options = { unitSuites, oracles: allOracles(), source, phase, ignoreCase: ignoresCase() };
+  let tests = git(['ls-files', '-z']).stdout.split('\0').filter(Boolean);
+  let suites = roundSuites({ ...options, tests });
+  while (suites.create !== null && existsSync(suites.create)) {
+    tests = [...tests, suites.create];
+    suites = roundSuites({ ...options, tests });
+  }
+  return suites;
+}
+
 // Writes the round's Card and plan row. Returns 3, or 1 when a lint stop ended the run.
 function openCard(ctx, facts, targets) {
   const { phase, file, planFile, phaseText, planText } = ctx;
@@ -441,9 +466,10 @@ function openCard(ctx, facts, targets) {
   const id = `S${String(Math.max(0, ...ids) + 1).padStart(2, '0')}`;
   const { unitSuites } = facts.result;
   if (stoppedByLint(ctx)) return 1;
-  const formatted = formatRound(ctx, id, unitSuites);
+  const suites = suitesOf(unitSuites, targets[0].file, phase);
+  const formatted = formatRound(ctx, id, suites.edit);
   if (formatted === null) return 1;
-  const fixes = oldFixesFor(ctx, unitSuites);
+  const fixes = suites.edit.length === 0 ? [] : oldFixesFor(ctx, suites.edit);
   if (fixes === null) return 1;
 
   const card = buildCard({
@@ -454,6 +480,7 @@ function openCard(ctx, facts, targets) {
     noCoverage: noCoverageLines(targets),
     waived: facts.waived.length,
     unitSuites,
+    suites,
     phaseText,
     oracle,
     oldFixes: fixes,
@@ -491,13 +518,21 @@ function isRealDir(path) {
   }
 }
 
-function buildCard({ phase, id, base, targetLines, noCoverage, waived, unitSuites, phaseText, oracle, oldFixes }) {
+// The runner of the phase's suite line, or a stop.
+function runnerOf(phaseText) {
   const { suite, run } = headerLines(phaseText);
   const runner = pickRunner({ suite, run, exists: existsSync });
   if (runner.stop !== undefined) throw new Stop(1, [`done-when: no usable runner - ${runner.stop}`]);
+  return runner;
+}
+
+function buildCard(round) {
+  const { phase, id, base, targetLines, noCoverage, waived, unitSuites, suites, phaseText, oracle, oldFixes } = round;
+  const { edit, create } = suites;
+  const runner = runnerOf(phaseText);
   let done;
   try {
-    done = scopeRunner(runner, unitSuites, { isDir });
+    done = scopeRunner(runner, create === null ? unitSuites : [...unitSuites, create], { isDir });
   } catch (error) {
     if (error instanceof Error && UNQUOTABLE.test(error.message))
       throw new Stop(1, [`Mutation stopped: ${error.message}`]);
@@ -519,10 +554,13 @@ function buildCard({ phase, id, base, targetLines, noCoverage, waived, unitSuite
     '- **Critique:** none',
     ...(oldFixes.length === 0 ? [] : ['- **Old lint fixes:**', ...oldFixes.map((f) => `  - ${f}`)]),
     '- **Confirmed equivalents:** none',
-    `- **Files:** ${unitSuites.map((e) => `edit ${codeSpan(e)}`).join('; ')}`,
+    `- **Files:** ${create === null ? edit.map((e) => `edit ${codeSpan(e)}`).join('; ') : `create ${codeSpan(create)}`}`,
     '- **Patterns:** none',
     '- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code' +
-      (oldFixes.length === 0 ? '' : '; fix each line under Old lint fixes without changing what an assertion checks'),
+      (oldFixes.length === 0 ? '' : '; fix each line under Old lint fixes without changing what an assertion checks') +
+      (create === null
+        ? ''
+        : `; create ${codeSpan(create)} only for a new case; with claims only, create no suite and leave its path out of the Done when`),
     `- **Do not:** edit production code, \`${oracle}\`, a tool config, or \`mutation.workflow.json\`; run the mutation gate or any mutation tool; /pull-work reruns it; commit`,
     `- **Done when:** ${codeSpan(done)} exits 0`,
     '- **Stop and report if:** a file outside Files must change; same failure after 3 attempts',
@@ -686,16 +724,6 @@ function runDrafts(doc, cards) {
 
 // ---- the open round: check, fail, verdict ----
 
-function oraclesOf(planText) {
-  const line = planText.split(/\r?\n/).find((l) => l.startsWith('- Oracle:')) ?? '';
-  const raw = line.slice('- Oracle:'.length);
-  if (ticks(raw).length > 0) return ticks(raw);
-  return raw
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
-
 // The open round: its Card, the Card's Round base, and the step's record.
 function loadRound(args) {
   const phaseText = readText(args.file, 'phase file');
@@ -778,12 +806,14 @@ function writeClaims(ctx, accepted) {
 // The first changed path that the round may not change, or undefined.
 function strayPath(ctx, changed) {
   const entries = ticks(ctx.doc.field(ctx.id, 'Files')?.line ?? '');
-  const oracles = oraclesOf(ctx.planText).map((o) => o.replace(/\/$/, ''));
-  const underOracle = (p) => oracles.some((o) => p === o || p.startsWith(`${o}/`));
+  const oracles = allOracles();
   const ignoreCase = ignoresCase();
   return changed.find(
     (p) =>
-      p === 'mutation.workflow.json' || p === WAIVER_FILE || underOracle(p) || !matchesFiles(p, entries, ignoreCase),
+      p === 'mutation.workflow.json' ||
+      p === WAIVER_FILE ||
+      underOracle(p, oracles, ignoreCase) ||
+      !matchesFiles(p, entries, ignoreCase),
   );
 }
 
@@ -874,11 +904,22 @@ function inCardFiles(ctx, paths) {
   return paths.filter((path) => !isNested(path) && matchesFiles(path, entries, ignoreCase));
 }
 
-// Runs each command of the Card's `Done when` once, up to the first that fails; its output goes to stderr.
-function doneWhenPasses(ctx) {
-  const doneWhen = cardDoneWhen(readFileSync(ctx.file, 'utf8'), ctx.id);
+// The commands of the Card's `Done when`, without a suite that the Card creates and that does not exist.
+function doneWhenCommands(ctx) {
+  const phaseText = readFileSync(ctx.file, 'utf8');
+  const doneWhen = cardDoneWhen(phaseText, ctx.id);
   const commands = typeof doneWhen === 'string' ? materialize(doneWhen, null) : [];
   if (commands.length === 0) throw new Stop(2, [`no Done when on ${ctx.id}`], 'stderr');
+  const { created } = parseCards(phaseText).find((card) => card.id === ctx.id);
+  const missing = created.filter((path) => !existsSync(path));
+  if (missing.length === 0) return commands;
+  const empty = scopeRunner(runnerOf(phaseText), [], { isDir });
+  return missing.reduce((left, path) => withoutSuite(left, path, empty), commands);
+}
+
+// Runs each command of the Card's `Done when` once, up to the first that fails; its output goes to stderr.
+function doneWhenPasses(ctx) {
+  const commands = doneWhenCommands(ctx);
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
   const options = { shell: true, env, stdio: ['ignore', 2, 2] };

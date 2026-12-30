@@ -263,6 +263,7 @@ Start a fresh Conversation in your Harness and type:
 3. **Phase Review:**
    - Runs the planning sweeps, then one `Card Check`: the read-only `card-reviewer` compares the Cards with the Behavior Spec and the files they edit. Clear faults are fixed without a question; anything unresolved is shown at this checkpoint.
    - Authors failing black-box acceptance tests in `tests/CalcRepl.AcceptanceTests/` tagged with `[R1-01]`, `[R1-02]`, … that pipe expressions into the built `CalcRepl.Cli` executable (spawned with redirected stdin/stdout/stderr) and assert on its output and exit code (never referencing `CalcRepl.Core` internals).
+   - Also authors failing locked unit tests, in a `unit/` folder directly inside an `Oracle` path, for scenarios marked `(unit)`. They call only the functions that the card lists in `Public functions`. Because C# is compiled, the phase then starts with a setup card that creates these functions with bodies that only fail.
    - Presents all cards, tests, `junior`/`senior`/`main` tiers, and any ADR candidates in one checkpoint.
    - Reply in your **Harness**:
 

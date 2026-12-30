@@ -2,7 +2,7 @@
 
 [← Phase Gate hub](./README.md)
 
-The fourth and last Gate step proves the oracle was not weakened: `git diff --exit-code <Tests locked> -- <oracle paths>` must show the acceptance tests byte-identical to the commit where they were locked. This is the backstop behind the real-time guard hook — together they stop an implementer from making code pass by changing what the tests expect.
+The fourth and last Gate step proves the oracle was not weakened: `git diff --exit-code <Tests locked> -- <oracle paths>` must show the acceptance tests and the locked unit tests byte-identical to the commit where they were locked. This is the backstop behind the real-time guard hook — together they stop an implementer from making code pass by changing what the tests expect.
 
 ## The Pieces
 
@@ -10,6 +10,8 @@ The fourth and last Gate step proves the oracle was not weakened: `git diff --ex
 | --- | --- | --- |
 | `Tests locked:` ref | [plan.md](../../core/skills/work-planner/references/PLAN-FORMAT.md) | One plan-wide git ref: the commit the approved tests were locked at (`none (small lane)` for small plans) |
 | `Oracle:` line | plan.md | Repo-relative paths whose union holds every Card's `Acceptance tests`, fixtures, and test configuration |
+| Locked unit suites | A `unit/` folder directly inside an `Oracle` path | The tests of `(unit)` scenarios. They call only functions that the Card lists in `Public functions`, start no process, and touch no file. The Card names them under `Acceptance tests`, so the lock, the guard hook, and Fixture Repair treat them like acceptance tests |
+| [public-functions.mjs](../../core/skills/pull-work/scripts/public-functions.mjs) `tests` | pull-work script, run by `/work-planner` before the Phase Review question | Names each function that a locked unit suite uses and its Card does not list. The Card stays `planned` until the line is gone |
 | `Gate: lock:` | [phase-NN.md header](../../core/skills/work-planner/references/PHASE-FORMAT.md) | `git diff --exit-code <Tests locked> -- <oracle paths>` |
 | [guard-locked-tests.mjs](../../core/hooks/scripts/guard-locked-tests.mjs) + [claude-settings.json](../../core/claude-settings.json) | Pre-tool hook | Denies edit/create/write/patch tool calls that target locked paths, in real time. Also denies `sleep`, `Start-Sleep`, `git archive`, and `git clone` to `junior-engineer` and `senior-engineer` |
 | Fixture Repair pipeline | [pull-work SKILL.md](../../core/skills/pull-work/SKILL.md) + `test-author` + `test-reviewer` | The only sanctioned way a locked file changes mid-Phase without the user: fixture or harness-environment repairs, added regression cases, and changed calls of a public function, never a changed expectation |
@@ -56,7 +58,7 @@ flowchart TD
 `Next: fixture repair SNN` opens a narrow window (no user involved) for a `test-fix` Card of one of three kinds:
 
 - **`Scope: fixture`:** a locked test fails because its fixture had a second, unchecked fault, or because of its harness environment (environment variables, spawn options, temp folders, working folder). A harness-environment repair may touch a shared support file that the Card's `Acceptance tests` name. A `senior-engineer` stop can raise this Card as well as a `Late Fix`.
-- **`Scope: regression`:** a Review fix gets new tagged cases that show the defect, with no existing line changed. Every regression Card of a Review round is locked before any fix Card of that round starts.
+- **`Scope: regression`:** a Review fix gets new tagged cases that show the defect, with no existing line changed. A case is a unit case when its outcome is only what a listed public function returns. Every other case is an acceptance case. Every regression Card of a Review round is locked before any fix Card of that round starts.
 - **`Scope: call`:** a public function that a Card lists needs another shape, so the locked unit tests that call it must follow. The Card names each function in `Changed calls` as `<path>: <old shape> -> <new shape>`. Only the import, the name, the form of the arguments, or the way the result is read may change. The input values, assertions, and titles stay. A call Card of a Review round is locked together with the regression Cards.
 
 ```mermaid

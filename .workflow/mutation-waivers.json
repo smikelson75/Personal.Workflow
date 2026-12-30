@@ -36,13 +36,13 @@
     {
       "file": "core/skills/pull-work/scripts/gate-suites-core.mjs",
       "mutator": "ArrowFunction",
-      "source": "export function traceReport({ ids, files, known, isForeign = () => false }) {",
+      "source": "export function traceReport({ ids, files, known, isForeign = () => false, counts = () => true }) {",
       "diff": "() => undefined",
       "occurrences": [
         1
       ],
-      "reason": "the default's result is only negated.",
-      "approvedBy": "developer"
+      "reason": "A default `isForeign` that returns undefined is as falsy as false at its one call.",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/pull-work/scripts/gate-suites-core.mjs",
@@ -87,6 +87,17 @@
       ],
       "reason": "equal slugs have already returned on line 175.",
       "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/gate-suites-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "const fits = ({ argv, shell }) => (argv === undefined ? shell.length <= SHELL_ROOM : argvLength(argv) <= DIRECT_ROOM);",
+      "diff": "argvLength(argv) < DIRECT_ROOM",
+      "occurrences": [
+        1
+      ],
+      "reason": "A direct part of exactly the room is rebatched into one identical command.",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/pull-work/scripts/gate-suites-core.mjs",
@@ -243,6 +254,149 @@
       "approvedBy": "mutation-reviewer"
     },
     {
+      "file": "core/skills/pull-work/scripts/module-reader-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  const braces = []; // one entry per open brace; true when it opened a template substitution",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "The extra string is never `=== true`, the same as popping an empty brace stack.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/module-reader-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  const parens = []; // one entry per open parenthesis; true when it opened a statement head",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "The extra string is never `=== true`, the same as popping an empty parenthesis stack.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/module-reader-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    if (depth === 0 && (closes(token) || [',', ';'].includes(token.value) || (i > start && lineEnds(tokens, i)))) {",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "Every expression start follows `=` or `[`, which ends no operand, so the line-end test is false at `start`.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/module-reader-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  (token.type === 'template' && token.value.endsWith('${'));",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "Only a template token can end with `${`, so the type test changes nothing.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/module-reader-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (token.type === 'word') return !KEYWORDS_BEFORE_OPERAND.has(token.value);",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "Strings and regexes are never keywords, and neither a `${` template nor an unclosed template can be the previous token where a line end is tested.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/module-reader-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (tokens[i + 1]?.value !== '(' || tokens[i + 2]?.type !== 'string') return null;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "The only caller has already checked that the next token is `(`.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/module-reader-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "    if (depth === 0 && (closes(token) || [',', ';'].includes(token.value) || (i > start && lineEnds(tokens, i)))) {",
+      "diff": "i >= start",
+      "occurrences": [
+        1
+      ],
+      "reason": "`i >= start` differs only at `start`, where the line-end test is false.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/module-reader-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  for (let i = close; i >= 0; i -= 1) {",
+      "diff": "i > 0",
+      "occurrences": [
+        1
+      ],
+      "reason": "A brace at index 0 has no `const` before it, so -1 and 0 both give null.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/module-reader-core.mjs",
+      "mutator": "LogicalOperator",
+      "source": "    if (text[pos] !== '/' || text[pos + 1] === '/' || text[pos + 1] === '*') return null;",
+      "diff": "text[pos] !== '/' && text[pos + 1] === '/'",
+      "occurrences": [
+        1
+      ],
+      "reason": "The extra cases that continue are a non-slash or `//`, and the sticky regex pattern matches neither.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/module-reader-core.mjs",
+      "mutator": "OptionalChaining",
+      "source": "  if (tokens[i + 1]?.value !== '(' || tokens[i + 2]?.type !== 'string') return null;",
+      "diff": "tokens[i + 1].value",
+      "occurrences": [
+        1
+      ],
+      "reason": "The only caller has already checked that the next token exists.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/module-reader-core.mjs",
+      "mutator": "OptionalChaining",
+      "source": "  return tokens[keyword + 1]?.value === '*' ? tokens[keyword + 2] : tokens[keyword + 1];",
+      "diff": "tokens[keyword + 1].value",
+      "occurrences": [
+        1
+      ],
+      "reason": "When the token is missing, both versions throw a TypeError on `.value`.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/module-reader-core.mjs",
+      "mutator": "Regex",
+      "source": "  /(\\s+|\\/\\/[^\\n\\r\\u2028\\u2029]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$))|('(?:\\\\[\\s\\S]|[^'\\\\\\r\\n])*'|\"(?:\\\\[\\s\\S]|[^\"\\\\\\r\\n])*\")|([\\p{ID_Continue}$#\\u200C\\u200D]+)|(\\.\\.\\.|\\+\\+|--|[\\s\\S])/uy;",
+      "diff": "/(\\s+|\\/\\/[^\\n\\r\\u2028\\u2029]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$))|('(?:\\\\[\\s\\S]|[^'\\\\\\r\\n])*'|\"(?:\\\\[\\s\\S]|[^\"\\\\\\r\\n])*\")|([\\p{ID_Continue}$#\\u200C\\u200D]+)|(\\.\\.\\.|\\+\\+|--|[\\S\\S])/uy",
+      "occurrences": [
+        1
+      ],
+      "reason": "The first alternative already takes every whitespace character, so the last one only sees non-whitespace.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/module-reader-core.mjs",
+      "mutator": "Regex",
+      "source": "  /(\\s+|\\/\\/[^\\n\\r\\u2028\\u2029]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$))|('(?:\\\\[\\s\\S]|[^'\\\\\\r\\n])*'|\"(?:\\\\[\\s\\S]|[^\"\\\\\\r\\n])*\")|([\\p{ID_Continue}$#\\u200C\\u200D]+)|(\\.\\.\\.|\\+\\+|--|[\\s\\S])/uy;",
+      "diff": "/(\\s|\\/\\/[^\\n\\r\\u2028\\u2029]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$))|('(?:\\\\[\\s\\S]|[^'\\\\\\r\\n])*'|\"(?:\\\\[\\s\\S]|[^\"\\\\\\r\\n])*\")|([\\p{ID_Continue}$#\\u200C\\u200D]+)|(\\.\\.\\.|\\+\\+|--|[\\s\\S])/uy",
+      "occurrences": [
+        1
+      ],
+      "reason": "Consuming whitespace one character at a time skips the same text and counts the same lines.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
       "file": "core/skills/pull-work/scripts/mutation-result-core.mjs",
       "mutator": "ArithmeticOperator",
       "source": "    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;",
@@ -307,6 +461,61 @@
       ],
       "reason": "a list of 0 or 1 elements fails the `length !== 3` check either way.",
       "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-round-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  return inside.length > 0 || entry.endsWith('/') ? inside : [entry];",
+      "diff": "[]",
+      "occurrences": [
+        1
+      ],
+      "reason": "Returning `[]` for `[entry]` still makes `editable` return `[entry]`.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-round-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  return inside.length > 0 || entry.endsWith('/') ? inside : [entry];",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "`[]` and `[entry]` both make `editable` return `[entry]`.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-round-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  return inside.length > 0 || entry.endsWith('/') ? inside : [entry];",
+      "diff": "inside.length >= 0",
+      "occurrences": [
+        1
+      ],
+      "reason": "It only swaps `[entry]` for `[]`, which `editable` treats the same.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-round-core.mjs",
+      "mutator": "MethodExpression",
+      "source": "  return inside.length > 0 || entry.endsWith('/') ? inside : [entry];",
+      "diff": "entry.startsWith('/')",
+      "occurrences": [
+        1
+      ],
+      "reason": "With nothing inside, it only chooses between `[]` and `[entry]`, which `editable` treats the same.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-round-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  return inside.length > 0 || entry.endsWith('/') ? inside : [entry];",
+      "diff": "\"\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "It only changes the choice between `[]` and `[entry]`, which `editable` treats the same.",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/pull-work/scripts/mutation-score-core.mjs",
@@ -428,6 +637,39 @@
       ],
       "reason": "the line was already picked by ^- Next:, so the unanchored match is at index 0 and replaces the same text",
       "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/public-functions-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    if (!/[*?]/.test(entry)) return key(entry) === key(path);",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "`globRegex` of a path with no `*` or `?` matches exactly that path.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/public-functions-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  const named = uses.filter((use) => use.name !== null).map((use) => use.name);",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "The added null names only enter a Set that is queried with string names.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/public-functions-core.mjs",
+      "mutator": "MethodExpression",
+      "source": "  const named = uses.filter((use) => use.name !== null).map((use) => use.name);",
+      "diff": "uses",
+      "occurrences": [
+        1
+      ],
+      "reason": "The added null names only enter a Set that is queried with string names.",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/pull-work/scripts/review-scope-core.mjs",

@@ -260,6 +260,7 @@ Start a fresh Conversation in your Harness and type:
 3. **Phase Review:**
    - Runs the planning sweeps, then one `Card Check`: the read-only `card-reviewer` compares the Cards with the Behavior Spec and the files they edit. Clear faults are fixed without a question; anything unresolved is shown at this checkpoint.
    - Authors failing acceptance tests (`tests/acceptance/p01-s02.test.ts`, etc.) with `[R1-01]` scenario tags that spawn `node dist/cli.js` (never importing `src/`).
+   - Also authors failing locked unit tests, in a `unit/` folder directly inside an `Oracle` path, for scenarios marked `(unit)`. They call only the functions that the card lists in `Public functions`.
    - Presents cards, tests, `junior`/`senior`/`main` tiers, and any ADR candidates in one checkpoint.
    - Reply in your **Harness**:
 

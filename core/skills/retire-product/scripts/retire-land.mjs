@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { SLUG_RE } from '../../behavior-spec/scripts/placement.mjs';
 import { BranchStop, changedPaths, checkHead, folderLines, git, syncMain } from '../../pull-work/scripts/branch.mjs';
 import { formatTrackedDocsLine } from '../../pull-work/scripts/doc-refresh.mjs';
+import { directBatches } from '../../pull-work/scripts/gate-suites-core.mjs';
 import { startedLine } from '../../pull-work/scripts/gate-suites.mjs';
 import { findTagged } from '../../pull-work/scripts/tracked-docs.mjs';
 import { untestedFromFold } from './fold-rules.mjs';
@@ -148,12 +149,17 @@ function testFilesIn(folder) {
     .map((entry) => `${folder}/${entry.name}`);
 }
 
-// The test files of one Oracle path: the file itself, or those of the folder and of its `acceptance` folder.
+// The test files of one Oracle path: the file itself, or those of the folder, of its `acceptance` folder, and of its `unit` folder.
 function testFilesAt(path) {
   if (!existsSync(path)) return [];
   if (path.endsWith('.test.mjs')) return [path];
   const accDir = `${path}/acceptance`;
-  return [...testFilesIn(path), ...(existsSync(accDir) ? testFilesIn(accDir) : [])];
+  const unitDir = `${path}/unit`;
+  return [
+    ...testFilesIn(path),
+    ...(existsSync(accDir) ? testFilesIn(accDir) : []),
+    ...(existsSync(unitDir) ? testFilesIn(unitDir) : []),
+  ];
 }
 
 function collectTestFiles(oraclePaths) {
@@ -224,7 +230,8 @@ function harnessCommand(line) {
         .trim();
 }
 
-// Runs the suite of a Plan's text, by its `- harness:` command or its Oracle tests; null when it names neither.
+// Runs the suite of a Plan's text, by its `- harness:` command or its Oracle tests, the tests in as many starts as their
+// names need; returns the results of the starts, or null when it names neither.
 function spawnSuite(text) {
   const lines = text.split(/\r?\n/);
   const env = { ...process.env };
@@ -233,25 +240,37 @@ function spawnSuite(text) {
   const harnessLine = lines.find((l) => /^- harness:/.test(l));
   if (harnessLine) {
     const cmd = harnessCommand(harnessLine);
-    return cmd ? spawnSync(startedLine(cmd), { shell: true, encoding: 'utf8', env }) : null;
+    return cmd ? [spawnSync(startedLine(cmd), { shell: true, encoding: 'utf8', env })] : null;
   }
   const oracleLine = lines.find((l) => /^- Oracle:/.test(l));
   const files = oracleLine ? collectTestFiles(backticked(oracleLine)) : [];
   if (files.length === 0) return null;
-  return spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...files], { encoding: 'utf8', env });
+  const command = [process.execPath, '--test', '--test-reporter=tap'];
+  const [program, ...options] = command;
+  return directBatches(command, files).map((batch) =>
+    spawnSync(program, [...options, ...batch], { encoding: 'utf8', env }),
+  );
+}
+
+// The failures one start names, or its exit status when it failed and named none.
+function failuresOf(res, slug) {
+  const failures = parseTapFailures(res.stdout ?? '', slug);
+  return res.status !== 0 && failures.length === 0 ? [`${slug} > suite exited ${res.status}`] : failures;
 }
 
 function runProductSuite(slug) {
   const planPath = planPathOf(slug);
-  const res = existsSync(planPath) ? spawnSuite(readFileSync(planPath, 'utf8')) : null;
-  if (res === null) return { ran: false, ok: true, failures: [] };
+  const runs = existsSync(planPath) ? spawnSuite(readFileSync(planPath, 'utf8')) : null;
+  if (runs === null) return { ran: false, ok: true, failures: [] };
 
-  if (res.error) throw res.error;
-  const failures = parseTapFailures(res.stdout ?? '', slug);
-  if (res.status !== 0 && failures.length === 0) {
-    failures.push(`${slug} > suite exited ${res.status}`);
-  }
-  return { ran: true, ok: res.status === 0 && failures.length === 0, failures };
+  const broken = runs.find((res) => res.error);
+  if (broken) throw broken.error;
+  // Two starts that failed with the same status and named no failure give one line.
+  const exited = `${slug} > suite exited `;
+  const failures = runs
+    .flatMap((res) => failuresOf(res, slug))
+    .filter((line, index, all) => !line.startsWith(exited) || all.indexOf(line) === index);
+  return { ran: true, ok: runs.every((res) => res.status === 0) && failures.length === 0, failures };
 }
 
 function listSiblingProducts(slug, targets) {

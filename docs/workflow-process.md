@@ -181,7 +181,7 @@ flowchart TD
 
     Next --> Route{Route}
     Route -->|no phase yet| PlanStep["Plan Phase + Setup Cards<br/>(work-planner, repo-scout)"]
-    PlanStep --> Author["Write failing acceptance tests<br/>(test-author per Card;<br/>main session for small phases)"]
+    PlanStep --> Author["Write failing acceptance tests<br/>and locked unit tests<br/>(test-author per Card;<br/>main session for small phases)"]
     Author --> CP["Phase Review Checkpoint:<br/>user approves Cards, tests,<br/>tiers, ADR candidates"]
     CP --> Lock["Commit + lock tests (standard lane)<br/>write approved ADRs (adr-writer)"]
 
@@ -319,7 +319,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | `repo-scout` | `work-planner` | Read-only survey → cited fact sheet; keeps raw reading out of the main context | Cheap, `low` |
 | `planner` | User (optional) | Plan mode on the strongest model for large / architecture-heavy first plans | Strongest, `high` |
-| `test-author` | `pull-work` | Failing black-box acceptance tests per Card; edits on `test-fix` Cards that keep every locked expectation | Mid, `medium` |
+| `test-author` | `pull-work` | Failing black-box acceptance tests per Card, and locked unit tests for its `(unit)` scenarios; edits on `test-fix` Cards that keep every locked expectation | Mid, `medium` |
 | `test-reviewer` | `pull-work` | Approves/rejects fixture repairs so the author never approves its own edit | Mid, `medium` |
 | `junior-engineer` | `pull-work` | One `junior` Card until its locked tests pass; no design decisions, never asks | Cheap or local, `medium` |
 | `senior-engineer` | `pull-work` / `work-planner` | One `senior`, setup, or escalated Card within its `Files`; never asks | Mid, `medium` |

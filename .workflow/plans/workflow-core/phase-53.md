@@ -1,0 +1,1056 @@
+# P53 - Locked unit tests and listed public functions
+
+- **Outcome:** logic is proven by locked unit tests that call listed public functions, commands and files by acceptance tests, and a program names every function that is public only for tests, unused, or not listed on its Card.
+- **Covers:** R213, R214, R128 (fix Cards stay outside every `Oracle`), R150 (new unit suite), R174 (`Public functions`)
+- **Invariants:**
+  - ES modules (`.mjs`), zero dependencies, Node built-ins only; scripts run from the Project Repo root.
+  - A `-core.mjs` file is pure: no argv, environment, file, network, process, stdout, stderr, exit status, or clock. Its unit suite starts no process and touches no file.
+  - A locked unit suite is a test file under a folder `unit/` directly inside an `Oracle` path. The Card's `Acceptance tests` field names it beside the acceptance files, so the lock, the guard, and `done-when.mjs` treat both alike.
+  - The kind of a `Scenario` stands after its ID: `R3-01 (acceptance): Given ...` or `R3-02 (unit): Given ...`. A `Scenario` with no kind is an acceptance case of a Card approved earlier.
+  - A Card with no `Public functions` field and no kinds is built as approved.
+  - P53 itself is planned under the installed skill, so its own `Scenario`s have no kind and its Cards have no `Public functions` field.
+  - No file under `core/` names a mutation or lint tool, or spells the name of the agent-instructions file (locked `[R22-03]`).
+- **Harness:**
+  - run: `node --test --test-reporter=tap`; select `--test-name-pattern="<regex of IDs>"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R214-01]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R213: that `/work-planner` gives a `Scenario` the right kind, and that `test-author` writes a unit case that touches no file and starts no process, is judgment. S08 checks the rules in the text.
+  - R214: that the author corrects an unlisted function once, and that `card-reviewer` tells an internal step from behavior, is session behavior. S03 and S05 check the program and the text.
+- **Planning sweeps:**
+  - Locked tests: none
+  - Sibling rules: not applicable - no Card changes a rule about a clean tree or reverting
+  - Path case: S02; S03; S04; S07
+- **Product Map:** add workflow-core core/skills/pull-work/scripts/gate-reporter.mjs; add workflow-core core/skills/pull-work/scripts/module-reader-core.mjs; add workflow-core core/skills/pull-work/scripts/public-functions-core.mjs; add workflow-core core/skills/pull-work/scripts/public-functions.mjs; add workflow-core tests/unit/module-reader-core.test.mjs; add workflow-core tests/unit/public-functions-core.test.mjs
+- **Old lint errors:** 13 in 2 files; in Cards: S05 (6); cleanup Cards: S01 (core/skills/work-planner/scripts/card-review-core.mjs, 7)
+- **Card Check:** 9 Cards checked (S01, S02, S03, S04, S05, S06, S07, S08, S09); 11 faults fixed (S02, S03, S04, S05, S06, S07, S08); 0 unresolved
+- **Gate:**
+  - suite: `node --test --test-reporter=tap "core/tools/workflow-check/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/acceptance/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" "tests/integration/*.test.mjs" "tests/cli/*.test.mjs"`
+  - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace workflow-core P53` R214-01 R214-02 R214-03 R214-04 R214-05 R214-06 R214-07 R214-08 R214-09 R214-10 R214-11 R214-12 R214-13 R214-14 R174-25 R174-26 R174-27 R214-15 R213-01 R213-02 R213-03 R128-40 R128-41 R128-42 R128-43 R150-57 R213-04 R213-05 R213-06 R213-07 R213-08 R213-09 R213-10 R213-11 R213-12 R213-13 R171-15 R170-66 R170-67 R143-17 R128-44 R128-45 R213-14 R213-15 R213-16 R213-17 R213-18 R213-19 R213-20 R213-21 R213-22 R213-23 R202-09 R213-24 R213-25 R213-26 R213-27 R202-10 R201-12 R170-68
+  - lock: `git diff --exit-code <Tests locked> -- core/tools/workflow-core/tests`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - Clean up lint errors in core/skills/work-planner/scripts/card-review-core.mjs
+
+- **Kind:** fix
+- **Goal:** `card-review-core.mjs` has no old lint error and behaves as before.
+- **Depends on:** none
+- **Tier:** senior - splits five long functions with no behavior change
+- **Restores:** cleanup - old lint errors in core/skills/work-planner/scripts/card-review-core.mjs
+- **Files:** edit `core/skills/work-planner/scripts/card-review-core.mjs`
+- **Suites:** `tests/unit/card-review-core.test.mjs`, `core/tools/workflow-core/tests/acceptance/p39-s01.test.mjs`, `core/tools/workflow-core/tests/acceptance/p39-s02.test.mjs`, `core/tools/workflow-core/tests/acceptance/p39-s03.test.mjs`, `core/tools/workflow-core/tests/acceptance/p47-s02.test.mjs`, `core/tools/workflow-core/tests/acceptance/p47-s03.test.mjs`, `core/tools/workflow-core/tests/acceptance/p51-s02.test.mjs`
+- **Old lint fixes:**
+  - core/skills/work-planner/scripts/card-review-core.mjs:75 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 20 to the 15 allowed.
+  - core/skills/work-planner/scripts/card-review-core.mjs:148 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 28 to the 15 allowed.
+  - core/skills/work-planner/scripts/card-review-core.mjs:313 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 37 to the 15 allowed.
+  - core/skills/work-planner/scripts/card-review-core.mjs:348 max-depth - Blocks are nested too deeply (5). Maximum allowed is 4.
+  - core/skills/work-planner/scripts/card-review-core.mjs:355 max-depth - Blocks are nested too deeply (5). Maximum allowed is 4.
+  - core/skills/work-planner/scripts/card-review-core.mjs:425 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 19 to the 15 allowed.
+  - core/skills/work-planner/scripts/card-review-core.mjs:447 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 18 to the 15 allowed.
+- **Patterns:** `core/skills/work-planner/scripts/card-review-core.mjs:75 - faultSplits(): one exported behavior made of small helpers`
+- **Decisions:** every exported name, parameter list, return value, and message text stays the same; new helpers are not exported.
+- **Do not:** edit `core/tools/workflow-core/tests/**` or a unit suite; change behavior; add a lint exception
+- **Done when:** `node --test --test-reporter=tap tests/unit/card-review-core.test.mjs core/tools/workflow-core/tests/acceptance/p39-s01.test.mjs core/tools/workflow-core/tests/acceptance/p39-s02.test.mjs core/tools/workflow-core/tests/acceptance/p39-s03.test.mjs core/tools/workflow-core/tests/acceptance/p47-s02.test.mjs core/tools/workflow-core/tests/acceptance/p47-s03.test.mjs core/tools/workflow-core/tests/acceptance/p51-s02.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a suite needs another result; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S02 - The program names functions that are public only for tests or unused
+
+- **Kind:** build
+- **Goal:** `public-functions.mjs modules <slug> <PNN>` prints, for each existing module that a `planned` Card edits, one line per function that only tests use or nothing uses, and one line per module it cannot read.
+- **Depends on:** none
+- **Tier:** senior - creates the module reader that S03, S04, and P54 build on
+- **Scenarios:**
+  - Base: `calc` in the `standard` lane with P04, `Oracle` `tests/calc`, and `planned` Card S02 with `Files: edit src/total.mjs`. `src/total.mjs` exports the functions `total`, `parseRow`, and `roundHalf`. The tracked `bin/calc.mjs` imports `total`, and `tests/unit/total.test.mjs` imports `total` and `parseRow`.
+  - R214-01: Given the base, when `modules calc P04` runs, then stdout is exactly `Public only for tests: src/total.mjs: parseRow` and `Public but unused: src/total.mjs: roundHalf`, it exits 0, and `git status --porcelain` is unchanged.
+  - R214-02: Given `bin/calc.mjs` instead uses the module whole, through `import * as sums from`, `export * from`, or `await import('../src/total.mjs')`, when it runs, then it prints nothing and exits 0; given only `src/total.mjs` itself, a file under `.workflow/`, or an untracked `bin/new.mjs` uses `roundHalf`, then the `Public but unused` line for `roundHalf` stays.
+  - R214-03: Given S02 edits `src/Total.cs`, `src/total.mjs`, `docs/notes.md`, and `tests/unit/total.test.mjs`, when it runs, then it prints `Not checked: docs/notes.md - no reader for .md`, `Not checked: src/Total.cs - no reader for .cs`, and the two lines of R214-01, in path order, no line for the test file, and exits 0; given S02 edits `bin/run`, then the line is `Not checked: bin/run - no reader for a file with no extension`; given S02 edits the missing `src/gone.mjs`, then the line is `Not checked: src/gone.mjs - cannot be read` (failure).
+  - R214-04: Given a module with `export default`, `export class`, `export const { low, high } =`, `export { inner as outer }`, and `export { rate } from './rate.mjs'`, none used elsewhere, when it runs, then it prints one `Public but unused:` line each for `default`, the class, `low`, `high`, `outer`, and `rate`, in file order; an `export` or `import` inside a comment, a string, a template text, or a regular expression counts for nothing.
+  - R214-05: Given `core.ignorecase` is `true` and `bin/calc.mjs` imports `parseRow` from `'../src/Total.mjs'`, when it runs, then no line names `parseRow`; given it is `false`, then the `Public only for tests` line for `parseRow` stays.
+  - R214-06: Given no phase file for P09, when `modules calc P09` runs, then stdout is `public-functions: no phase file .workflow/plans/calc/phase-09.md` and it exits 3; given an unknown verb or a missing argument, then stderr holds `usage: node public-functions.mjs modules <slug> <PNN>` and it exits 2; given P04 with no `planned` Card, then it prints nothing and exits 0 (failure).
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p53-s02.test.mjs`
+- **Files:** create `core/skills/pull-work/scripts/public-functions.mjs`; create `core/skills/pull-work/scripts/public-functions-core.mjs`; create `core/skills/pull-work/scripts/module-reader-core.mjs`; create `tests/unit/public-functions-core.test.mjs`; create `tests/unit/module-reader-core.test.mjs`
+- **Patterns:** `language-addons/node-esm/stryker-node-esm/scripts/suite-imports-core.mjs:32 - tokenize(): copy the tokenizer with its regexes and add a line number per token`; `core/skills/work-planner/scripts/product-map.mjs:1 - a CLI shell over a pure core with exit codes 0, 2, and 3`; `core/skills/pull-work/scripts/own-tests-core.mjs:66 - parseCards(): the files and created paths of a Card`
+- **Decisions:**
+  - `module-reader-core.mjs` exports `readModule(source)`, which returns `{ exports, stars, uses }`. `exports` holds each public name once in file order. `stars` holds the specifiers of `export * from`. `uses` holds `{ specifier, name, line, dynamic }`, where `name` is `null` for a whole module. `export { a } from` and `export * as ns from` add a use as well as a name.
+  - A dynamic import is read only with one plain string argument. Its use is whole, except for `const { a, b: c } = await import('...')`, which uses `a` and `b`. For a name that is bound with `import * as ns from` or with `const ns = await import('...')`, with or without a `.catch(...)` after it, `readModule` also returns `namespaces`: `{ specifier, members: [{ name, line }], escapes }`. `members` are the `ns.name` reads, and `escapes` is `true` when `ns` is used in any other way.
+  - The core is a copy of the tokenizer and not an import, because `core/` must work without a `Language Add-on`.
+  - `public-functions-core.mjs` exports `resolveSpecifier(from, specifier)` with the rules of the add-on's function of that name, and `moduleHits({ path, files, ignoreCase })`. `files` is a list of `{ path, kind, module }` with `kind` `production` or `test`.
+  - A production file is a tracked file outside every Plan's `Oracle` and `.workflow/` for which `isTestFile` of `fixture-leak.mjs` is false. A test file is a tracked or new file that is in an `Oracle` or for which it is true. The shell sorts the files and reads them; it skips every other file.
+  - A production file that names a module whole uses all its functions. A test file that does so uses its `members`, or all functions when the namespace `escapes`. A module never uses itself.
+  - `export * from` offers the names of its target too, followed through further `export * from` lines, each file once.
+  - The modules are the `edit` paths of the `Files` of every Card whose slice row is `planned`, each once, in path order. A glob stands for the tracked files it matches (`globRegex` of `gate-core.mjs`). Left out are only test files and `Oracle` and `.workflow/` paths, which are no production files. Every other file that is no `.mjs` file gets its `Not checked:` line.
+  - Paths are compared with `foldPath()` of `gate-core.mjs` when `ignoresCase()` of `lint-paths.mjs` says so. Printed paths are the ones on the Card.
+  - The program prints hits only. It has no closing line, so no output means no hit.
+- **Do not:** edit `core/tools/workflow-core/tests/**`, `language-addons/`, or `fixture-leak.mjs`; name a tool; write a file
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R214-01|R214-02|R214-03|R214-04|R214-05|R214-06)\]" core/tools/workflow-core/tests/acceptance/p53-s02.test.mjs` and `node --test --test-reporter=tap tests/unit/public-functions-core.test.mjs tests/unit/module-reader-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 5 files
+
+## S03 - The program names a function that a locked unit test uses and its Card does not list
+
+- **Kind:** build
+- **Goal:** `public-functions.mjs tests <slug> <PNN>` prints one `Unlisted function:` line per function that a `planned` Card's locked unit suite uses and its `Public functions` field does not list, and `/work-planner` runs both verbs at their steps.
+- **Depends on:** S02
+- **Tier:** senior - a missed form would let an unlisted function through
+- **Scenarios:**
+  - Base: `calc` as in S02, where S02 names `tests/calc/p04-s02.test.mjs` and `tests/calc/unit/p04-s02.test.mjs` as `Acceptance tests` and holds `- **Public functions:**` with the sub-bullet `src/total.mjs: total(items) -> number - used by bin/calc.mjs`. `src/total.mjs` does not exist.
+  - R214-07: Given line 3 of the locked unit suite is `import { roundHalf, total } from '../../../src/total.mjs';`, when `tests calc P04` runs, then stdout is exactly `Unlisted function: tests/calc/unit/p04-s02.test.mjs:3 roundHalf - S02`, and it exits 1.
+  - R214-08: Given the suite uses only `total`, when it runs, then it prints nothing and exits 0; given only Card S03 lists `roundHalf`, then the line for S02 stays (failure guard).
+  - R214-09: Given the suite holds `const sums = await import('../../../src/total.mjs').catch(() => ({}));` and calls `sums.total` and, on line 9, `sums.roundHalf`, when it runs, then it prints the line with `:9 roundHalf`; given it calls only `sums.total` and also passes `sums` on as a value, then it prints `Not checked: tests/calc/unit/p04-s02.test.mjs - uses src/total.mjs as a whole` and exits 0; given it does so and also calls `sums.roundHalf`, then it prints the `Unlisted function:` line and the `Not checked:` line, and exits 1.
+  - R214-10: Given S02 has `- **Public functions:** none` or no such field, when the suite uses `total`, then `total` is unlisted; given the acceptance file `tests/calc/p04-s02.test.mjs` or a helper under `tests/calc/` is imported or imports a module, then no line names it; given S02 is `ready`, then it prints nothing.
+  - R214-11: Given work-planner's `SKILL.md` and `core/user-interaction.md`, when they are read, then `### Phase Review` holds one line that starts with `0b. Public functions:` and names `public-functions.mjs modules <slug> <PNN>`; the line that starts with `5. If the harness` of `### Plan` names `public-functions.mjs modules <slug> <PNN>` before `## Card Check`, and `### Phase Review` holds one line that starts with `1d. Unlisted functions:` and names `public-functions.mjs tests <slug> <PNN>`, `written or changed`, `corrects`, `once`, `approve all`, and `planned`; and `## Checkpoint` holds one line that starts with `- **Unlisted functions:**` and names `approve all` and `planned`.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p53-s03.test.mjs`
+- **Files:** edit `core/skills/pull-work/scripts/public-functions.mjs`; edit `core/skills/pull-work/scripts/public-functions-core.mjs`; edit `tests/unit/public-functions-core.test.mjs`; edit `core/skills/work-planner/SKILL.md`; edit `core/user-interaction.md`
+- **Patterns:** `core/skills/pull-work/scripts/changed-call-core.mjs:1 - a pure reader of one Card field with sub-bullets`; `core/skills/work-planner/SKILL.md:119 - the 1b. line of ### Phase Review`; `core/user-interaction.md:22 - the - **Lint misses:** bullet`
+- **Decisions:**
+  - `public-functions-core.mjs` exports `readPublicFunctions(sectionText)`, which returns `[{ path, name }]`. It reads the two-space sub-bullets directly below `- **Public functions:**`. The path ends at the first `: `, and the name is the leading `[A-Za-z_$][\w$]*` after it. A line that does not fit lists nothing. Backticks around the entry are removed first.
+  - A locked unit suite of a Card is each path in its `Acceptance tests` under a folder `unit/` directly inside an `Oracle` path of the active Plan. A folder entry stands for the test files in it.
+  - A used module counts when its resolved path is outside every `Oracle` and `.workflow/` and is no test file, also when the file does not exist yet. Bare and `node:` specifiers never count.
+  - One line per file and name, with the line of its first use, in path, line, and name order. The exit code is 1 with at least one `Unlisted function:` line, otherwise 0. A suite that is no `.mjs` file gives `Not checked: <path> - no reader for <extension>`.
+  - `0b.` runs before `0a. Card Check` does its work and says so: its lines name functions that the Card can make private, and `Not checked:` files are judged by reading them. It asks no question. Step 5 of `### Plan` runs the same command before the `Card Check` with `--setup`, for the setup Cards it presents.
+  - A suite whose namespace `escapes` still gets its `Unlisted function:` lines for the `members` that are not listed.
+  - `1d.` runs after step 1b, also again for a Card whose tests are written or changed while the Checkpoint is discussed, before that Card is approved. On exit 1 the author corrects the tests once, and the command runs again. A line that is left is shown with its Card, the Card is discussed as a named item, also after approve all, and it stays `planned` until the line is gone.
+  - Step 3 of `### Phase Review` stays as it is: only approved Cards are set `ready`.
+  - Unit cases pin the order of the lines, backticks around an entry, and that a listed path and a used path that differ only in letter case are the same with `ignoreCase` and differ without it.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; change a line that `modules` prints; add a question
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R214-07|R214-08|R214-09|R214-10|R214-11)\]" core/tools/workflow-core/tests/acceptance/p53-s03.test.mjs` and `node --test --test-reporter=tap tests/unit/public-functions-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S04 - `/pull-work` prints the hits of the modules a `Phase` changed
+
+- **Kind:** build
+- **Goal:** `public-functions.mjs phase <slug> <PNN>` prints the lines of `modules` for the modules that the `Phase` changed, and `/pull-work` runs it once when the last planned Card is `completed`.
+- **Depends on:** S03
+- **Tier:** junior - reuses the judgment of S02 with another list of modules
+- **Scenarios:**
+  - R214-12: Given branch `workflow/calc-p04`, `completed` Card S02 that edits `src/total.mjs` and `src/rate.mjs`, and a commit since `main` that changed only `src/total.mjs`, when `phase calc P04` runs, then it prints the lines for `src/total.mjs` as `modules` does, none for `src/rate.mjs`, and exits 0.
+  - R214-13: Given S02 also creates `src/tax.mjs` with an unused export, and an earlier P03 of the same branch changed `src/old.mjs`, when it runs, then it prints `Public but unused: src/tax.mjs: <name>` and no line for `src/old.mjs`; given no branch `main`, then stdout is `public-functions: cannot compare with main` and it exits 3 (failure).
+  - R214-14: Given pull-work's `SKILL.md`, when it is read, then `## Dispatch` holds one line that starts with `- Public functions:` and names `public-functions.mjs phase <slug> <PNN>`, `once`, `last planned Card`, `Brief`, `no Review round`, `no Card`, and `no question`.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p53-s04.test.mjs`
+- **Files:** edit `core/skills/pull-work/scripts/public-functions.mjs`; edit `core/skills/pull-work/scripts/public-functions-core.mjs`; edit `tests/unit/public-functions-core.test.mjs`; edit `core/skills/pull-work/SKILL.md`
+- **Patterns:** `core/skills/pull-work/scripts/branch-exceptions.mjs:1 - what a branch changed since git merge-base main HEAD`; `core/skills/pull-work/SKILL.md:81 - the - Formatting: line of ## Dispatch`
+- **Decisions:**
+  - The modules are the `create` and `edit` paths of every Card of the phase file that `git diff --name-only -z <git merge-base main HEAD> HEAD` also names, compared with folded case under `core.ignorecase`. Deleted files are left out. Test files and `Oracle` and `.workflow/` paths are left out, and every other changed file that is no `.mjs` file gets its `Not checked:` line, as in S02.
+  - The line in `## Dispatch` covers both lanes: when the last planned Card is `completed` and before the next step, run the command once and copy its lines into the Brief. They start no Review round, no Card, and no question, and the next planned Card on that module acts on them. Exit 3 is copied into the Brief and stops nothing.
+  - Unit cases pin that a path on a Card and a changed path that differ only in letter case are the same with `ignoreCase` and differ without it, and that a deleted file gives no line.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; edit `phase-step.mjs`; change a line that `modules` or `tests` prints
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R214-12|R214-13|R214-14)\]" core/tools/workflow-core/tests/acceptance/p53-s04.test.mjs` and `node --test --test-reporter=tap tests/unit/public-functions-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S05 - `Card Check` judges the `Public functions` of a Card
+
+- **Kind:** build
+- **Goal:** `Public functions` is a checked field of a Card, and `card-reviewer` reports a listed function that is an internal step or that no production file uses.
+- **Depends on:** S01, S03
+- **Tier:** senior - a changed hash would make every Card of an older plan due again
+- **Scenarios:**
+  - Base: `calc` with P04 and `planned` Card S02 that holds `- **Public functions:**` with the sub-bullets `src/total.mjs: total(items) -> number - used by bin/calc.mjs` and `src/total.mjs: splitWords(text) -> string[] - used by bin/calc.mjs`.
+  - R174-25: Given a report with `Checked: S02` and `Fault: S02 Public functions - card: "src/total.mjs: splitWords(text) -> string[] - used by bin/calc.mjs" - spec: R3 line <n> "<text of that spec line>" - an internal step is public`, when `card-review.mjs report` reads it, then it exits 0 and prints that `Fault:` line.
+  - R174-26: Given S02 was recorded as checked, when only a sub-bullet of its `Public functions` changes, then `card-review.mjs due calc P04` names S02; when only its `Tier` changes, then it prints `Check due: none`.
+  - R174-27: Given the texts, when they are read, then the `- Fields:` line of `card-reviewer.agent.md` names `Public functions`, and one line of its `## Rules` starts with `- Public functions:` and names `internal step`, `production file`, `uses`, and `created by a Card`; the `- Developer change:` line of work-planner's `SKILL.md` names `Public functions`; and `## Card Schema` of PHASE-FORMAT holds one line that starts with `- **Public functions:**` and names `<path>: <name and parameters> -> <result> - used by <production path>` and `none`.
+  - R214-15: Given `junior-engineer.agent.md` and `senior-engineer.agent.md`, when they are read, then each holds one line that starts with `- Public functions:` and names `not listed`, `only for a test`, and `stop`.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p53-s05.test.mjs`
+- **Files:** edit `core/skills/work-planner/scripts/card-review-core.mjs`; edit `tests/unit/card-review-core.test.mjs`; edit `core/agents/card-reviewer.agent.md`; edit `core/agents/junior-engineer.agent.md`; edit `core/agents/senior-engineer.agent.md`; edit `core/skills/work-planner/SKILL.md`; edit `core/skills/work-planner/references/PHASE-FORMAT.md`
+- **Old lint fixes:**
+  - tests/unit/card-review-core.test.mjs:19 sonarjs/no-nested-conditional - Extract this nested ternary operation into an independent statement.
+  - tests/unit/card-review-core.test.mjs:19 sonarjs/no-nested-conditional - Extract this nested ternary operation into an independent statement.
+  - tests/unit/card-review-core.test.mjs:95 no-shadow - 'sweepProblems' is already declared in the upper scope on line 3 column 169.
+  - tests/unit/card-review-core.test.mjs:108 no-shadow - 'checkProblems' is already declared in the upper scope on line 3 column 33.
+  - tests/unit/card-review-core.test.mjs:472 no-shadow - 'linesOf' is already declared in the upper scope on line 19 column 7.
+  - tests/unit/card-review-core.test.mjs:472 sonarjs/no-nested-conditional - Extract this nested ternary operation into an independent statement.
+- **Patterns:** `core/skills/work-planner/scripts/card-review-core.mjs:4 - FIELDS, the list of checked fields`; `core/agents/card-reviewer.agent.md:24 - the - Fields: rule`
+- **Decisions:**
+  - `FIELDS` becomes `Goal`, `Scenarios`, `Restores`, `Files`, `Patterns`, `Decisions`, `Public functions`, `Do not`.
+  - `checkedText()` leaves `Public functions` out when the Card has no such field, so its text, and with it the saved hash of a Card without the field, stays byte-identical to today. A unit case pins this.
+  - The new rule of `card-reviewer`: a listed function that is an internal step and not behavior that the spec describes is a spec fault, and the report quotes the spec rule that the Card's scenarios for the module prove. A listed function is a fault too unless its `used by` path is a production file (outside every `Oracle` and `.workflow/`, and no test file) that uses the function today or that a Card of the Phase creates or edits to use it. The report quotes the spec rule that the Card breaks, or the line of the file. For a module that the program cannot read, the agent judges the list by reading the file.
+  - PHASE-FORMAT says who writes the field: a Card that creates or changes a module, or that writes locked unit tests; `none` when its modules offer nothing. An older Card without it is built as approved. Both engineer agents get the rule: make no function public only for a test, and stop when the Card needs a public function that is not listed; a Card with no `Public functions` field keeps the rules of today.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; change a report line; add a tool to the agent
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R174-25|R174-26|R174-27|R214-15)\]" core/tools/workflow-core/tests/acceptance/p53-s05.test.mjs` and `node --test --test-reporter=tap tests/unit/card-review-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 2 files
+
+## S06 - `Traceability` counts only cases inside the `Oracle`
+
+- **Kind:** build
+- **Goal:** an owned ID whose only passing case is in a test file outside the active `Product`'s `Oracle` fails `Traceability`.
+- **Depends on:** none
+- **Tier:** senior - changes how the full suite is started and traced
+- **Scenarios:**
+  - Base: `calc` with P04, `Oracle` `tests/calc`, a suite line that runs `tests/calc/*.test.mjs`, `tests/calc/unit/*.test.mjs`, and `tests/unit/*.test.mjs`, and owned IDs `R3-01` and `R3-02`.
+  - R213-01: Given `[R3-01]` passes in `tests/calc/p04-s02.test.mjs` and `[R3-02]` in `tests/calc/unit/p04-s02.test.mjs`, when `gate-suites.mjs run` and then `trace` run, then `trace` prints `Traceability: pass - 2 IDs` and exits 0.
+  - R213-02: Given `[R3-02]` passes only in `tests/unit/total.test.mjs`, when both run, then `trace` prints `no passing test for: R3-02` and exits 1; the same holds when that title is built from a template, when the locked suite holds the same title but skips the case, and, with a literal title, when the suite line carries the deferral marker and runs whole (failure).
+  - R213-03: Given the same title `[R3-02] an empty list totals 0` stands in `tests/unit/total.test.mjs` and in the locked unit suite, when both pass, then the ID counts; given a case in an `Oracle` file builds its title from a template, then its ID counts too; and `Suite: pass - <n> tests` counts the tests of all files once.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p53-s06.test.mjs`
+- **Files:** edit `core/skills/pull-work/scripts/gate-suites.mjs`; edit `core/skills/pull-work/scripts/gate-suites-core.mjs`; edit `tests/unit/gate-suites-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/gate-suites.mjs:470 - foreignCheck(): titles found in the text of files, with every backslash removed`; `core/skills/pull-work/scripts/gate-suites-core.mjs:182 - splitSuite(): one part per owner`
+- **Decisions:**
+  - `splitSuite()` returns a third group `outside`: the paths that no Plan's `Oracle` holds. A glob above an active `Oracle` path is expanded when its files lie on both sides; without `expand` it stays in `own`. The group runs as its own process after `own`, with its results in `_outside-1.tap`, a name no `Product` can have. So `readPassFile()` reads it as not own, and its passing tests cover no ID.
+  - A result whose file is not known by a run of its own is judged by its title: every result of a line that runs whole, and a title that only an `alone-<n>.tap` or `rerun-<n>.tap` file holds. It counts when the text of an `Oracle` file holds the title, or when no other test file holds it and an `Oracle` file holds the literal `[<ID>]`. Titles and texts are compared with every `\` removed. The pure function is `countsInside(title, id, { inside, outside })` in `gate-suites-core.mjs`.
+  - `inside` are the files of the active Plan's `Oracle`; `outside` are the other tracked and new test files, by `isTestFile` of `own-tests-core.mjs`. Texts are read once, and only when a title needs them. The sibling check of today for a line that runs whole stays.
+  - The selected files of a run, which `covers()` compares, hold the files of all groups.
+  - A failing test is still listed wherever it stands, and no output line changes.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; run a test file twice in a full run; start a test in `trace`
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R213-01|R213-02|R213-03)\]" core/tools/workflow-core/tests/acceptance/p53-s06.test.mjs` and `node --test --test-reporter=tap tests/unit/gate-suites-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S07 - A mutation fix Card never holds a locked unit suite
+
+- **Kind:** build
+- **Goal:** the `Files` of a mutation fix Card hold only unit suites outside every `Oracle`, or one new suite when there is none, and its `Done when` still runs every suite.
+- **Depends on:** S04, S05
+- **Tier:** senior - a wrong path would let a fix round change locked tests
+- **Scenarios:**
+  - Base: `calc` with P04, `Oracle` `tests/calc`, and a gate script that exits 2 with one `survived` survivor in `src/total.mjs`.
+  - R128-40: Given `unitSuites` names `tests/calc/unit/total.test.mjs` and `tests/unit/total.test.mjs`, when `mutation-round.mjs open calc P04` runs, then the new Card's `Files` line is exactly ``- **Files:** edit `tests/unit/total.test.mjs` ``, and its `Done when` names both files.
+  - R128-41: Given `unitSuites` names only `tests/calc/unit/total.test.mjs`, when `open` runs, then the `Files` line is exactly ``- **Files:** create `tests/unit/p04-survivors.test.mjs` ``, its `Done when` names both files, and no file was created or formatted; given `unitSuites` is the one glob `tests/**/unit/*.test.mjs` and `tests/unit/total.test.mjs` exists too, then `Files` holds only ``edit `tests/unit/total.test.mjs` ``.
+  - R128-42: Given the Card of R128-41, when the locked `tests/calc/unit/total.test.mjs` is changed and `check` runs, then the change is reverted, the round ends with `changed tests/calc/unit/total.test.mjs outside unitSuites`, and the script exits as for every other path outside `Files`; the same holds for a suite inside a sibling Plan's `Oracle` (failure).
+  - R128-43: Given `tests/unit/p04-survivors.test.mjs` exists already and imports no mutated file, when `open` runs as in R128-41, then the created path is `tests/unit/p04-survivors-2.test.mjs`.
+  - R150-57: Given the Card of R128-41 whose only new case is rejected and whose suite is removed again, when `verdict` runs with `--took-back`, then it does not print `Mutation round: Done when failed`; given pull-work's `SKILL.md`, then the `- Exit 3:` line of `## Mutation Fix Rounds` says that a `create` suite that does not exist is left out of the check after the Card, and the Card's `Decisions` line holds `with claims only, create no suite and leave its path out of the Done when`.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p53-s07.test.mjs`
+- **Files:** edit `core/skills/pull-work/scripts/mutation-round.mjs`; edit `core/skills/pull-work/scripts/mutation-round-core.mjs`; edit `tests/unit/mutation-round-core.test.mjs`; edit `core/skills/pull-work/SKILL.md`; edit `core/skills/work-planner/references/PHASE-FORMAT.md`
+- **Patterns:** `core/skills/pull-work/scripts/mutation-round.mjs:494 - buildCard(): the Files and Done when lines`; `core/skills/pull-work/scripts/own-tests-core.mjs:182 - dropCreated(): a command without the test files a Card creates`
+- **Decisions:**
+  - The pure `roundSuites({ unitSuites, oracles, tests, source, phase, ignoreCase })` in `mutation-round-core.mjs` returns `{ edit, create }`. `edit` are the entries that hold no file inside a path of `oracles`. An entry inside an `Oracle` is left out. A glob or folder that holds files on both sides is replaced by its tracked files outside every `Oracle` (`globRegex` of `gate-core.mjs`), and one with no `Oracle` file stays as written. `create` is `null` when `edit` is not empty, otherwise the new path. `oracles` are those of every Plan, read with `oracleEntries` of `own-tests-core.mjs`, and paths are compared with folded case under `core.ignorecase`.
+  - The new path is `tests/unit/<phase in lower case>-survivors.test<extension of the first target's file>`. The folder is always `tests/unit`, the place of unlocked unit suites that the mutation run reads. When the path exists, `-2`, `-3`, and so on goes before `.test`.
+  - The formatting commit and the old lint errors of the round cover only the `edit` entries. The `Done when` runs `unitSuites` in their order, then the new path.
+  - `strayPath()` takes the `Oracle` paths of every Plan. Its message stays.
+  - `doneWhenPasses()` leaves out a `create` path that does not exist. The Card's `Decisions` line says to create the suite only for a new case and holds `with claims only, create no suite and leave its path out of the Done when`, so such a round ends with a passing check and keeps its claims. The `- Exit 3:` line says the same for the check of the session.
+  - PHASE-FORMAT, `## Mutation Fix Card`: `Files` never holds an `Oracle` path, and the `Done when` runs the `unitSuites` and the new suite.
+  - Unit cases pin `roundSuites()` for paths that differ from an `Oracle` path only in letter case, with and without `ignoreCase`, and that only the missing `create` path leaves the `Done when`: every other suite still runs.
+- **Do not:** edit `core/tools/workflow-core/tests/**` or a `Language Add-on`; change an exit code or a printed line; name a tool
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R128-40|R128-41|R128-42|R128-43|R150-57)\]" core/tools/workflow-core/tests/acceptance/p53-s07.test.mjs` and `node --test --test-reporter=tap tests/unit/mutation-round-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S08 - `/work-planner` and `test-author` write locked unit tests
+
+- **Kind:** build
+- **Goal:** the planner gives each `Scenario` a kind, `test-author` writes the unit cases before the build so that each one is reported on its own, and regression cases follow the same choice.
+- **Depends on:** S07
+- **Tier:** senior - these lines decide what every later `Phase` proves by a unit case
+- **Scenarios:**
+  - R213-04: Given work-planner's `SKILL.md`, when `## Slicing` is read, then one line starts with `- Scenario kinds:` and names `(acceptance)`, `(unit)`, `Public functions`, `unit/`, `at least 1 acceptance`, `mutation: none`, and `never proven through a command`, and one line starts with `- Stub setup Card:` and names `setup`, `bodies that only fail`, and `before the tests are written`.
+  - R213-05: Given the same file, when it is read, then step 1 of `### Phase Review` names `locked unit`, and the `small` line of `## Lanes` names `locked unit tests`.
+  - R213-06: Given PHASE-FORMAT and PLAN-FORMAT, when they are read, then the `- **Scenarios**` or `- **Scenarios:**` line of `## Card Schema` holds `R3-02 (unit): Given`, the `- **Acceptance tests**` line names `locked unit suite` and `unit/`, the `suite:` line of the phase header names `unit/`, and the `Oracle` line of PLAN-FORMAT names `locked unit suites`.
+  - R213-07: Given `test-author.agent.md`, when it is read, then one line starts with `- Locked unit suite:` and names `await import(`, `.catch(`, `own title`, `starts no process`, `reads or writes no file`, and `Public functions`, and the line that holds `Never import internal modules` names `locked unit suite`.
+  - R213-08: Given `phase-lead.agent.md` and pull-work's `SKILL.md`, when they are read, then the `Regression:` bullet of `## Review round` names `unit/` and `listed public function`, and the `- Regression cases:` line names `unit/` and `Public functions`.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p53-s08.test.mjs`
+- **Files:** edit `core/skills/work-planner/SKILL.md`; edit `core/skills/work-planner/references/PHASE-FORMAT.md`; edit `core/skills/work-planner/references/PLAN-FORMAT.md`; edit `core/agents/test-author.agent.md`; edit `core/agents/phase-lead.agent.md`; edit `core/skills/pull-work/SKILL.md`
+- **Patterns:** `core/skills/work-planner/SKILL.md:173 - the - Acceptance tests drive line of ## Slicing`; `core/agents/test-author.agent.md:24 - the - Call on its own line: rule`
+- **Decisions:**
+  - Kinds: `acceptance` when the outcome is a command's behavior (arguments, output, exit code), the content of a file or format, text that an agent or skill reads, or the connection between two or more parts; `unit` for every other outcome. A command, file format, or connection that a Card adds or changes has at least 1 acceptance case, and its input variants that only change what a function returns are unit cases. This holds in both lanes, on every stack, and with `mutation: none`.
+  - The line `- Acceptance tests drive the product boundary` stays for acceptance cases. Unlocked unit suites in `Files` keep their rule.
+  - A locked unit suite lies in `unit/` directly inside an `Oracle` path of the `Product`, and its file belongs to one Card. The phase header's suite line names that folder once it holds a suite.
+  - A suite loads its module with `const <name> = await import('<path>').catch(() => ({}));` and calls `<name>.<function>(...)`, so a missing module fails each case under its own title. On another stack it uses the form that gives the same result. A stack that cannot start the test run while a function is missing gets the `Stub setup Card`.
+  - A locked unit case starts no process, opens no network connection, reads or writes no file, calls only functions that its Card lists, and holds its `Scenario` ID as a literal tag.
+  - A regression Card with a unit case holds `Public functions` too: `/pull-work` copies the entry of the function from the Card that lists it. When no Card lists the function, the case is an acceptance case.
+  - Where these files speak of a Card's acceptance tests, the rule also holds for its locked unit tests; one sentence in `## Slicing` says so, and no other rule text changes.
+- **Do not:** edit `core/tools/workflow-core/tests/**` or a script; change a marker that another line of these files holds; name a test runner other than in PHASE-FORMAT
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R213-04|R213-05|R213-06|R213-07|R213-08)\]" core/tools/workflow-core/tests/acceptance/p53-s08.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S09 - Every check treats a locked unit suite like an acceptance test
+
+- **Kind:** verify
+- **Goal:** the scripts that run, lock, and check acceptance tests do the same for a suite in the `unit/` folder of the `Oracle`.
+- **Depends on:** S06
+- **Tier:** senior - no engineer runs it; a failure means a product fix
+- **Scenarios:**
+  - Base: `calc` with P04, `Oracle` `tests/calc`, and `build` Card S02 with `R3-01 (acceptance): Given ...` and `R3-02 (unit): Given ...`, whose `Acceptance tests` name `tests/calc/p04-s02.test.mjs` and `tests/calc/unit/p04-s02.test.mjs`. The unit suite loads `src/total.mjs`, which does not exist, with `await import(...).catch(() => ({}))`.
+  - R213-09: Given the base, when `done-when.mjs own` and `before` run for S02, then both commands name both files and select `R3-01` and `R3-02`; and the command of `before` reports a `not ok` line under the own title of each of the two cases.
+  - R213-10: Given `Tests locked` holds the unit suite and `Next` is `P04 S02`, when the guard gets an edit of `tests/calc/unit/p04-s02.test.mjs`, then it denies it; and when the file is changed on disk, then `card-check.mjs calc S02` prints `Oracle changed: tests/calc/unit/p04-s02.test.mjs` and exits 1 (failure).
+  - R213-11: Given a `small`-lane plan with `Tests locked: none (small lane)`, `main` Card S01, and a committed locked unit suite, when the suite is changed on disk, then `card-check.mjs calc S01` prints the `Oracle changed:` line and exits 1 (failure guard).
+  - R213-12: Given a regression Card whose new case `[R3-05]` stands in a new file under `tests/calc/unit/`, when `oracle-edit.mjs check` runs, then it passes; and when `fixture-leak.mjs` gets the unit suite as `--tests` and a `--src` file that holds one of its literals, then it prints 1 hit.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p53-s09.test.mjs`
+- **Files:** none
+- **Patterns:** none
+- **Decisions:** the lint check of new and locked tests works on the paths of `Acceptance tests` and has no rule about folders, so it needs no case here.
+- **Do not:** edit a product file
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R213-09|R213-10|R213-11|R213-12)\]" core/tools/workflow-core/tests/acceptance/p53-s09.test.mjs` exits 0
+- **Stop and report if:** a scenario fails on the current code
+
+## S10 - Regression cases for S11
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R213-13, R171-15
+- **Restores:** R213-13, R171-15
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p53-s10.test.mjs`
+- **Goal:** `gate-suites.mjs trace` covers an owned ID only with a case inside the active `Product`'s `Oracle`, also when the suite line names a folder above it (R213, R171). The finding: a folder token above the active `Oracle` stays unexpanded in the `own` part, and `trace` accepts its results without checking which file holds them. Failing inputs, each with `Oracle` `tests/calc`, `R3-01` passing in `tests/calc/`, and the suite line `npm run suite -- tests`, where `suite` is a `package.json` script that starts a runner which walks the given folders and prints TAP:
+  - R213-13: no sibling Plan, and `[R3-02]` passes only in `tests/unit/total.test.mjs`; the same with the token `./tests/`: after `run`, `trace` must print `no passing test for: R3-02` and exit 1; now it prints `Traceability: pass - 2 IDs`.
+  - R171-15: the sibling Plan `ledger` with `Oracle` `tests/ledger`, and `[R3-02]` passes only in `tests/ledger/total.test.mjs`: after `run`, `trace` must print `no passing test for: R3-02` and exit 1; now it passes.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R213-13|R171-15)\]" core/tools/workflow-core/tests/acceptance/p53-s10.test.mjs` exits 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S11 - Review round 1 fix: unlocated results of a broad suite path cover an ID
+
+- **Kind:** fix
+- **Goal:** a passing result of an `own` part that holds an unexpanded path above the active `Oracle` covers an owned ID only when its title shows that the case stands inside the `Oracle`; reaches Card Kinds: every Card that owns a scenario ID; lanes or run modes: `standard` lane, `gate-suites.mjs trace` after a full run; edge-case inputs: a splittable, unmarked line with a runner that takes folders, the tokens `tests` and `./tests/`, the only passing case in an unlocked suite, the only passing case in a sibling `Oracle` below that folder, and a glob above the `Oracle` on a Node without `fs.globSync`
+- **Depends on:** S10
+- **Tier:** senior - a missed form would let an unlocked test prove a scenario
+- **Restores:** review - a folder token above the active `Oracle` stays unexpanded in the `own` part, and `trace` accepts its results without checking which file holds them, so a case outside the `Oracle` covers an owned ID; reaches Card Kinds: every Card that owns a scenario ID; lanes or run modes: `standard` lane, `gate-suites.mjs trace` after a full run; edge-case inputs: a splittable, unmarked line with a runner that takes folders, the tokens `tests` and `./tests/`, the only passing case in an unlocked suite, the only passing case in a sibling `Oracle` below that folder, and a glob above the `Oracle` on a Node without `fs.globSync`
+- **Pre-fix:** fd03de5a468b0baf904c874517d8716d2d48481b
+- **Files:** edit `core/skills/pull-work/scripts/gate-suites-core.mjs`; edit `core/skills/pull-work/scripts/gate-suites.mjs`; edit `tests/unit/gate-suites-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/gate-suites.mjs:494 - titleCheck(): counts(result, id) of a trace`; `core/skills/pull-work/scripts/gate-suites.mjs:479 - foreignCheck(): the sibling title check`
+- **Decisions:**
+  - A result whose file is not known by a run of its own is judged by its title. This now also holds for every result of an `own` part that holds an unexpanded path above an active `Oracle` path.
+  - Such a result covers an ID only when `countsInside()` accepts it and the sibling title check of a line that runs whole does not name it a sibling's.
+  - A case inside the `Oracle` still counts through such a line. A line whose paths all lie inside the `Oracle`, or that is expanded to files, is judged as before.
+  - No printed line and no exit code changes.
+  - A unit case pins that `splitSuite()` tells such an `own` part from one whose paths all lie inside the `Oracle`.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; start a test in `trace`; expand a folder into files
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R213-13|R171-15)\]" core/tools/workflow-core/tests/acceptance/p53-s10.test.mjs` and `node --test --test-reporter=tap tests/unit/gate-suites-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 3 files
+- **Old lint errors left:** 0
+
+## S12 - Regression cases for S13
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R170-66, R170-67, R143-17
+- **Restores:** R170-66, R170-67, R143-17
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p53-s12.test.mjs`
+- **Goal:** a full suite runs also when the names of its test files are longer together than one command line may be (R170, R143). The finding: a suite glob is expanded into one command line with every file name, which can exceed the limit of the operating system (32767 characters for a direct start on Windows, 8191 for cmd.exe), so the suite cannot run. Failing inputs:
+  - R170-66: the suite line `node --test "tests/**/*.test.mjs"` with one case in `tests/calc/`, the active `Oracle`, and enough files under `tests/unit/` that their names exceed 32767 characters together; and a variant with those files in a sibling Plan's `Oracle`: `gate-suites.mjs run` must exit 0, count every test once in `Suite: pass - <n> tests`, and run each file exactly once; now it prints `Gate suites stopped: cannot start` and exits 3.
+  - R170-67: a shell start, `npm run suite -- "tests/**/*.test.mjs"`, and a line of two steps, `node -v && node --test "tests/**/*.test.mjs"`, each with file names that exceed 8191 characters together: `run` must exit 0 and count every test once; now it prints `Break: the full suite failed and named no failing test`.
+  - R143-17: `retire-land.mjs verify calc` with the sibling Plan `sib`, which has no `- harness:` line, and passing test files directly in its `Oracle` `tests/sib/` whose names exceed 32767 characters together: it must exit 0 and present `Branch Landing`; now it ends with `ENAMETOOLONG` and exits 1.
+  - Each case makes long file names, so that it needs few files, and holds one short passing test per file.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R170-66|R170-67|R143-17)\]" core/tools/workflow-core/tests/acceptance/p53-s12.test.mjs` exits 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S13 - Review round 1 fix: expanded test list exceeds the command-line limit
+
+- **Kind:** fix
+- **Goal:** the test files of one part start in batches that each stay below the command-line limit, and their results are read as one run; reaches Card Kinds: all; lanes or run modes: `standard` and `small` lanes, `gate-suites.mjs run` and a `rerun` that repeats the full suite, and `retire-land.mjs verify`; edge-case inputs: the `own`, `_outside`, and sibling parts, a repository with one `Product`, a direct start, a shell start, a line of several steps, and `node_modules` files that the glob matches
+- **Depends on:** S11, S12
+- **Tier:** senior - changes how the full suite is started
+- **Restores:** review - a suite glob is expanded into one command line with every file name, which can exceed the limit of the operating system, so the full suite cannot run; reaches Card Kinds: all; lanes or run modes: `standard` and `small` lanes, `gate-suites.mjs run` and a `rerun` that repeats the full suite, and `retire-land.mjs verify`; edge-case inputs: the `own`, `_outside`, and sibling parts, a repository with one `Product`, a direct start, a shell start, a line of several steps, and `node_modules` files that the glob matches
+- **Pre-fix:** fd03de5a468b0baf904c874517d8716d2d48481b
+- **Files:** edit `core/skills/pull-work/scripts/gate-suites-core.mjs`; edit `core/skills/pull-work/scripts/gate-suites.mjs`; edit `core/skills/retire-product/scripts/retire-land.mjs`; edit `tests/unit/gate-suites-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/lint-core.mjs:104 - splitPaths(): paths in order, in batches below a length`; `core/skills/pull-work/scripts/gate-suites.mjs:96 - start(): output added to one .tap file with the flag a`; `core/skills/retire-product/scripts/retire-land.mjs:228 - spawnSuite(): the direct start of the Oracle tests`
+- **Decisions:**
+  - The limit is 32767 characters for a direct start and 8191 for a start through cmd.exe. Each batch stays below the limit of its start, with room for quotes and escapes. The same limits hold on every system.
+  - Only the files that an expanded glob lists are split. Each file runs exactly once, in the order of today, and every other step of the line keeps its text and its place and runs once.
+  - A part that fits in one command starts exactly as today.
+  - All batches run, also after one that fails. The part fails when one batch fails.
+  - The results of all batches of a part stay in the one `.tap` file of the part, and `Suite: pass - <n> tests` counts all of them.
+  - `retire-land.mjs verify` splits the `Oracle` tests of a Plan with no `- harness:` line in the same way and reads the failures of all batches.
+  - A unit case pins that a part below the limit gives one command and a part above it gives several, each below the limit, with every file once and in order.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; run a test file twice; change a printed line or an exit code; leave out a file that the glob lists
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R170-66|R170-67|R143-17)\]" core/tools/workflow-core/tests/acceptance/p53-s12.test.mjs` and `node --test --test-reporter=tap tests/unit/gate-suites-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 4 files
+- **Old lint errors left:** 0
+
+## S14 - Regression cases for S15
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R128-44, R128-45
+- **Restores:** R128-44, R128-45
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p53-s14.test.mjs`
+- **Goal:** the new unit suite of a mutation fix Card lies outside every `Oracle` (R128). The finding: the new suite is always placed in `tests/unit`, also when that folder is inside an `Oracle`, and `check` then rejects the file that the Card names. Failing inputs, each with a gate script that exits 2 with one `survived` survivor in `src/total.mjs`:
+  - R128-44: `Oracle` `tests` and `unitSuites` only `tests/unit/total.test.mjs`: `mutation-round.mjs open` must write exactly one `create` path, outside `tests/`; and after that suite is written, `check` must exit 4 and not end the round; now the path is `tests/unit/p04-survivors.test.mjs`, and `check` ends the round with `changed tests/unit/p04-survivors.test.mjs outside unitSuites`.
+  - R128-45: active `Oracle` `tests/calc`, a sibling Plan with `Oracle` `tests/unit`, and `unitSuites` that names only locked suites: the `create` path must lie outside both, and `check` must accept it; now it lies in `tests/unit`.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R128-44|R128-45)\]" core/tools/workflow-core/tests/acceptance/p53-s14.test.mjs` exits 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S15 - Review round 1 fix: new mutation suite placed inside an Oracle
+
+- **Kind:** fix
+- **Goal:** the new unit suite of a mutation fix Card lies outside every `Oracle`; reaches Card Kinds: `fix` Cards of a mutation round; lanes or run modes: `standard` lane only; edge-case inputs: `unitSuites` that are all locked, an `Oracle` of the active Plan or of a sibling Plan that is or holds `tests/unit`, and the numbered names `-2` and `-3`
+- **Depends on:** S14
+- **Tier:** junior - one folder choice, pinned below
+- **Restores:** review - the new suite of a mutation fix Card is always placed in `tests/unit`, also when that folder is inside an `Oracle`; reaches Card Kinds: `fix` Cards of a mutation round; lanes or run modes: `standard` lane only; edge-case inputs: `unitSuites` that are all locked, an `Oracle` of the active Plan or of a sibling Plan that is or holds `tests/unit`, and the numbered names `-2` and `-3`
+- **Pre-fix:** fd03de5a468b0baf904c874517d8716d2d48481b
+- **Files:** edit `core/skills/pull-work/scripts/mutation-round-core.mjs`; edit `core/skills/work-planner/references/PHASE-FORMAT.md`; edit `tests/unit/mutation-round-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/mutation-round-core.mjs:197 - newSuite(): the first free path`; `core/skills/pull-work/scripts/mutation-round-core.mjs:165 - underOracle(): whether a path lies in an Oracle`
+- **Decisions:**
+  - `newSuite()` places the suite in `tests/unit` when that folder lies outside every path of `oracles`. Otherwise it places it in `unlocked/tests/unit`. The file name and the numbering stay the same in both folders.
+  - The folder is compared with folded case under `ignoreCase`, as `underOracle()` does.
+  - An `Oracle` path inside `tests/unit`, such as `tests/unit/calc`, does not move the suite; the path of the suite itself decides.
+  - PHASE-FORMAT, `## Mutation Fix Card`: the sentence that names `tests/unit` also says `or under unlocked/tests/unit when tests/unit lies in an Oracle`, with both paths in backticks.
+  - Unit cases pin both folders, a sibling `Oracle`, the numbered name in `unlocked/tests/unit`, and an `Oracle` path that differs only in letter case, with and without `ignoreCase`.
+- **Do not:** edit `core/tools/workflow-core/tests/**` or a `Language Add-on`; change an exit code or a printed line
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R128-44|R128-45)\]" core/tools/workflow-core/tests/acceptance/p53-s14.test.mjs` and `node --test --test-reporter=tap tests/unit/mutation-round-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 2 files
+- **Old lint errors left:** 0
+
+## S16 - Regression cases for S17
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R213-14, R213-15
+- **Restores:** R213-14, R213-15
+- **Verdict:** approve
+- **Repair retry:** core/tools/workflow-core/tests/acceptance/p53-s16.test.mjs:95 new case tag R1-01 is not in Adds
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p53-s16.test.mjs`
+- **Goal:** a locked unit suite runs in every suite that proves its `Product` (R213). The finding: a regression case in a new `unit/` folder is locked, but no step adds that folder to the Gate `suite:` line, and `retire-land.mjs verify` never runs the `unit/` folder of a sibling's `Oracle`. Failing inputs:
+  - R213-14: pull-work's `core/skills/pull-work/SKILL.md`: the line of `## Review` that starts with `- Regression cases:` must name `suite:` and `suite-line.mjs check` as well as `traceability:`; now it names only `traceability:`.
+  - R213-15: `retire-land.mjs verify calc` with the sibling Plan `sib`, which has `Oracle` `tests/sib` and no `- harness:` line, where `tests/sib/unit/sib.test.mjs` passes at `main` and fails on the retire branch: it must exit 3 with `new-sibling-failure`; now that file is never run.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R213-14|R213-15)\]" core/tools/workflow-core/tests/acceptance/p53-s16.test.mjs` exits 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S17 - Review round 1 fix: locked unit folder left out of the suite that runs
+
+- **Kind:** fix
+- **Goal:** the suite line names the `unit/` folder of a new regression case, and `retire-land.mjs verify` runs the locked unit suites of a sibling; reaches Card Kinds: `test-fix` with `Scope: regression` from a `Review` sweep, refix, or merge round, from a `Claim fix`, and from a `Late Fix` review; lanes or run modes: `standard` lane, where `Traceability` fails, and `small` lane, where the case never runs in the full suite; edge-case inputs: any `Oracle` path whose `unit/` folder no token of the suite line selects, and a sibling Plan with no `- harness:` line
+- **Depends on:** S13, S16
+- **Tier:** junior - one sentence and one folder, both pinned
+- **Restores:** review - a regression case in a new `unit/` folder is locked, but no step adds that folder to the Gate `suite:` line, and `retire-land.mjs verify` never runs that folder of a sibling; reaches Card Kinds: `test-fix` with `Scope: regression` from a `Review` sweep, refix, or merge round, from a `Claim fix`, and from a `Late Fix` review; lanes or run modes: `standard` lane, where `Traceability` fails, and `small` lane, where the case never runs in the full suite; edge-case inputs: any `Oracle` path whose `unit/` folder no token of the suite line selects, and a sibling Plan with no `- harness:` line
+- **Pre-fix:** fd03de5a468b0baf904c874517d8716d2d48481b
+- **Files:** edit `core/skills/pull-work/SKILL.md`; edit `core/skills/retire-product/scripts/retire-land.mjs`
+- **Patterns:** `core/skills/pull-work/SKILL.md:197 - the - Regression cases: line of ## Review`; `core/skills/retire-product/scripts/retire-land.mjs:152 - testFilesAt(): the folder and its acceptance folder`
+- **Decisions:**
+  - The `- Regression cases:` line says: when no token of the phase header's `suite:` line selects the `unit/` folder of a `Regression:` test path, add that folder's quoted glob to the `suite:` line and run `node .github/skills/pull-work/scripts/suite-line.mjs check <slug> <PNN>`, in the same edit that appends the IDs to the `traceability:` line.
+  - `- Settle:` and `## Late Fix` reuse the regression Card steps of this line, so they get no second copy.
+  - `testFilesAt()` also collects the test files directly in the folder `unit` of an `Oracle` folder, after those of its `acceptance` folder.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; change another marker of `SKILL.md`; change a printed line or an exit code
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R213-14|R213-15)\]" core/tools/workflow-core/tests/acceptance/p53-s16.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 1 files
+- **Old lint errors left:** 0
+
+## S18 - Kill P53 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 1
+- **Round base:** `e076b386155ae16d92be3d05497cf4f3e1d6ff6f`
+- **Targets:**
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:7` Regex -> `/(\s+|\/\/[\n\r\u2028\u2029]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:\\[\s\S]|[^'\\\r\n])*'|"(?:\\[\s\S]|[^"\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\s\S])/uy`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#24` - `core/skills/pull-work/scripts/module-reader-core.mjs:7` Regex -> `/(\s+|\/\/[^\n\r\u2028\u2029]|\/\*[\s\S]*?(?:\*\/|$))|('(?:\\[\s\S]|[^'\\\r\n])*'|"(?:\\[\s\S]|[^"\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\s\S])/uy`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#25` - `core/skills/pull-work/scripts/module-reader-core.mjs:7` Regex -> `/(\s|\/\/[^\n\r\u2028\u2029]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:\\[\s\S]|[^'\\\r\n])*'|"(?:\\[\s\S]|[^"\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\s\S])/uy`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#4` - `core/skills/pull-work/scripts/module-reader-core.mjs:7` Regex -> `/(\s+|\/\/[^\n\r\u2028\u2029]*|\/\*[\s\S](?:\*\/|$))|('(?:\\[\s\S]|[^'\\\r\n])*'|"(?:\\[\s\S]|[^"\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\s\S])/uy`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#23` - `core/skills/pull-work/scripts/module-reader-core.mjs:7` Regex -> `/(\s+|\/\/[^\n\r\u2028\u2029]*|\/\*[^\s\S]*?(?:\*\/|$))|('(?:\\[\s\S]|[^'\\\r\n])*'|"(?:\\[\s\S]|[^"\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\s\S])/uy`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#3` - `core/skills/pull-work/scripts/module-reader-core.mjs:7` Regex -> `/(\s+|\/\/[^\n\r\u2028\u2029]*|\/\*[\S\S]*?(?:\*\/|$))|('(?:\\[\s\S]|[^'\\\r\n])*'|"(?:\\[\s\S]|[^"\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\s\S])/uy`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#22` - `core/skills/pull-work/scripts/module-reader-core.mjs:7` Regex -> `/(\s+|\/\/[^\n\r\u2028\u2029]*|\/\*[\s\s]*?(?:\*\/|$))|('(?:\\[\s\S]|[^'\\\r\n])*'|"(?:\\[\s\S]|[^"\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\s\S])/uy`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#5` - `core/skills/pull-work/scripts/module-reader-core.mjs:7` Regex -> `/(\s+|\/\/[^\n\r\u2028\u2029]*|\/\*[\s\S]*?(?:\*\/))|('(?:\\[\s\S]|[^'\\\r\n])*'|"(?:\\[\s\S]|[^"\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\s\S])/uy`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#21` - `core/skills/pull-work/scripts/module-reader-core.mjs:7` Regex -> `/(\s+|\/\/[^\n\r\u2028\u2029]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:\\[^\s\S]|[^'\\\r\n])*'|"(?:\\[\s\S]|[^"\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\s\S])/uy`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#6` - `core/skills/pull-work/scripts/module-reader-core.mjs:7` Regex -> `/(\s+|\/\/[^\n\r\u2028\u2029]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:\\[\S\S]|[^'\\\r\n])*'|"(?:\\[\s\S]|[^"\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\s\S])/uy`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#20` - `core/skills/pull-work/scripts/module-reader-core.mjs:7` Regex -> `/(\s+|\/\/[^\n\r\u2028\u2029]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:\\[\s\s]|[^'\\\r\n])*'|"(?:\\[\s\S]|[^"\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\s\S])/uy`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#11` - `core/skills/pull-work/scripts/module-reader-core.mjs:7` Regex -> `/(\s+|\/\/[^\n\r\u2028\u2029]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:\\[\s\S]|[^'\\\r\n])*'|"(?:\\[\s\S]|[^"\\\r\n])")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\s\S])/uy`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#19` - `core/skills/pull-work/scripts/module-reader-core.mjs:7` Regex -> `/(\s+|\/\/[^\n\r\u2028\u2029]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:\\[\s\S]|[^'\\\r\n])*'|"(?:\\[^\s\S]|[^"\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\s\S])/uy`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#18` - `core/skills/pull-work/scripts/module-reader-core.mjs:7` Regex -> `/(\s+|\/\/[^\n\r\u2028\u2029]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:\\[\s\S]|[^'\\\r\n])*'|"(?:\\[\s\s]|[^"\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\s\S])/uy`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#9` - `core/skills/pull-work/scripts/module-reader-core.mjs:7` Regex -> `/(\s+|\/\/[^\n\r\u2028\u2029]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:\\[\s\S]|[^'\\\r\n])*'|"(?:\\[\S\S]|[^"\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\s\S])/uy`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#10` - `core/skills/pull-work/scripts/module-reader-core.mjs:7` Regex -> `/(\s+|\/\/[^\n\r\u2028\u2029]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:\\[\s\S]|[^'\\\r\n])*'|"(?:\\[\s\S]|["\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\s\S])/uy`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#14` - `core/skills/pull-work/scripts/module-reader-core.mjs:7` Regex -> `/(\s+|\/\/[^\n\r\u2028\u2029]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:\\[\s\S]|[^'\\\r\n])*'|"(?:\\[\s\S]|[^"\\\r\n])*")|([\p{ID_Continue}$#\u200C\u200D]+)|(\.\.\.|\+\+|--|[\S\S])/uy`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:8:Regex#5` - `core/skills/pull-work/scripts/module-reader-core.mjs:8` Regex -> `/\/(?:\\.|\[(?:\\.|[^\]\\\r\n])*\]|[^/\\[\r\n])\/[a-z]*/y`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:8:Regex` - `core/skills/pull-work/scripts/module-reader-core.mjs:8` Regex -> `/\/(?:\\.|\[(?:\\.|[\]\\\r\n])*\]|[^/\\[\r\n])+\/[a-z]*/y`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:8:Regex#6` - `core/skills/pull-work/scripts/module-reader-core.mjs:8` Regex -> `/\/(?:\\.|\[(?:\\.|[^\]\\\r\n])\]|[^/\\[\r\n])+\/[a-z]*/y`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:8:Regex#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:8` Regex -> `/\/(?:\\.|\[(?:\\.|[^\]\\\r\n])*\]|[/\\[\r\n])+\/[a-z]*/y`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:8:Regex#4` - `core/skills/pull-work/scripts/module-reader-core.mjs:8` Regex -> `/\/(?:\\.|\[(?:\\.|[^\]\\\r\n])*\]|[^/\\[\r\n])+\/[a-z]/y`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:8:Regex#3` - `core/skills/pull-work/scripts/module-reader-core.mjs:8` Regex -> `/\/(?:\\.|\[(?:\\.|[^\]\\\r\n])*\]|[^/\\[\r\n])+\/[^a-z]*/y`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:9:Regex#3` - `core/skills/pull-work/scripts/module-reader-core.mjs:9` Regex -> `` /(?:\\[\s\S]|\$(?!\{)|[^`\\$])*(`|\$\{)/y ``
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:9:Regex#7` - `core/skills/pull-work/scripts/module-reader-core.mjs:9` Regex -> `` /(?:\\[^\s\S]|\$(?!\{)|[^`\\$])*(`|\$\{)?/y ``
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:9:Regex` - `core/skills/pull-work/scripts/module-reader-core.mjs:9` Regex -> `` /(?:\\[\S\S]|\$(?!\{)|[^`\\$])*(`|\$\{)?/y ``
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:9:Regex#6` - `core/skills/pull-work/scripts/module-reader-core.mjs:9` Regex -> `` /(?:\\[\s\s]|\$(?!\{)|[^`\\$])*(`|\$\{)?/y ``
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:13:ArrayDeclaration` - `core/skills/pull-work/scripts/module-reader-core.mjs:13` ArrayDeclaration -> `[]`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:11:StringLiteral#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:11` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:11:StringLiteral` - `core/skills/pull-work/scripts/module-reader-core.mjs:11` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:13:StringLiteral` - `core/skills/pull-work/scripts/module-reader-core.mjs:13` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:13:StringLiteral#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:13` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:13:StringLiteral#3` - `core/skills/pull-work/scripts/module-reader-core.mjs:13` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:13:StringLiteral#5` - `core/skills/pull-work/scripts/module-reader-core.mjs:13` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:13:StringLiteral#4` - `core/skills/pull-work/scripts/module-reader-core.mjs:13` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:15:StringLiteral` - `core/skills/pull-work/scripts/module-reader-core.mjs:15` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:15:StringLiteral#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:15` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:16:StringLiteral` - `core/skills/pull-work/scripts/module-reader-core.mjs:16` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:16:ArrayDeclaration` - `core/skills/pull-work/scripts/module-reader-core.mjs:16` ArrayDeclaration -> `[]`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:16:StringLiteral#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:16` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:16:StringLiteral#3` - `core/skills/pull-work/scripts/module-reader-core.mjs:16` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:28:ArrayDeclaration` - `core/skills/pull-work/scripts/module-reader-core.mjs:28` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:29:ArrayDeclaration` - `core/skills/pull-work/scripts/module-reader-core.mjs:29` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:30:ArrayDeclaration` - `core/skills/pull-work/scripts/module-reader-core.mjs:30` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:31:MethodExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:31` MethodExpression -> `text.endsWith('#!')`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:48:ConditionalExpression#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:48` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:51:BlockStatement` - `core/skills/pull-work/scripts/module-reader-core.mjs:51` BlockStatement -> `{}`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:52:ConditionalExpression#4` - `core/skills/pull-work/scripts/module-reader-core.mjs:52` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:52:LogicalOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:52` LogicalOperator -> `text[pos] !== '/' && text[pos + 1] === '/'`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:52:LogicalOperator#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:52` LogicalOperator -> `(text[pos] !== '/' || text[pos + 1] === '/') && text[pos + 1] === '*'`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:52:ConditionalExpression#3` - `core/skills/pull-work/scripts/module-reader-core.mjs:52` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:52:EqualityOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:52` EqualityOperator -> `text[pos] === '/'`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:52:ConditionalExpression#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:52` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:52:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:52` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:52:StringLiteral` - `core/skills/pull-work/scripts/module-reader-core.mjs:52` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:56:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:56` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:56:EqualityOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:56` EqualityOperator -> `value !== '('`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:56:ConditionalExpression#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:56` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:56:StringLiteral` - `core/skills/pull-work/scripts/module-reader-core.mjs:56` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:56:UnaryOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:56` UnaryOperator -> `+1`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:56:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:56` OptionalChaining -> `tokens.at(-1).value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:57:ConditionalExpression#3` - `core/skills/pull-work/scripts/module-reader-core.mjs:57` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:57:ConditionalExpression#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:57` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:57:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:57` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:57:LogicalOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:57` LogicalOperator -> `value === ')' || parens.pop() === true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:57:EqualityOperator#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:57` EqualityOperator -> `parens.pop() !== true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:57:ConditionalExpression#4` - `core/skills/pull-work/scripts/module-reader-core.mjs:57` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:57:StringLiteral` - `core/skills/pull-work/scripts/module-reader-core.mjs:57` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:57:EqualityOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:57` EqualityOperator -> `value !== ')'`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:57:BooleanLiteral` - `core/skills/pull-work/scripts/module-reader-core.mjs:57` BooleanLiteral -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:59:ConditionalExpression#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:59` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:59:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:59` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:60:ObjectLiteral` - `core/skills/pull-work/scripts/module-reader-core.mjs:60` ObjectLiteral -> `{}`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:59:EqualityOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:59` EqualityOperator -> `value !== '{'`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:59:StringLiteral` - `core/skills/pull-work/scripts/module-reader-core.mjs:59` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:66:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:66` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:83:ConditionalExpression#3` - `core/skills/pull-work/scripts/module-reader-core.mjs:83` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:84:MethodExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:84` MethodExpression -> `token.value.startsWith('${')`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:84:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:84` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:87:BlockStatement` - `core/skills/pull-work/scripts/module-reader-core.mjs:87` BlockStatement -> `{}`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:85:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:85` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:88:ConditionalExpression#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:88` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:88:EqualityOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:88` EqualityOperator -> `token.type !== 'punct'`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:88:StringLiteral` - `core/skills/pull-work/scripts/module-reader-core.mjs:88` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:88:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:88` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:88:ArrayDeclaration` - `core/skills/pull-work/scripts/module-reader-core.mjs:88` ArrayDeclaration -> `[]`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:85:StringLiteral#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:85` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:88:StringLiteral#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:88` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:88:StringLiteral#4` - `core/skills/pull-work/scripts/module-reader-core.mjs:88` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:88:StringLiteral#6` - `core/skills/pull-work/scripts/module-reader-core.mjs:88` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:88:StringLiteral#3` - `core/skills/pull-work/scripts/module-reader-core.mjs:88` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:89:ConditionalExpression#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:89` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:88:StringLiteral#5` - `core/skills/pull-work/scripts/module-reader-core.mjs:88` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:89:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:89` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:89:EqualityOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:89` EqualityOperator -> `token.type !== 'word'`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:89:BooleanLiteral` - `core/skills/pull-work/scripts/module-reader-core.mjs:89` BooleanLiteral -> `KEYWORDS_BEFORE_OPERAND.has(token.value)`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:94:BlockStatement` - `core/skills/pull-work/scripts/module-reader-core.mjs:94` BlockStatement -> `{}`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:89:StringLiteral` - `core/skills/pull-work/scripts/module-reader-core.mjs:89` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:98:ConditionalExpression#4` - `core/skills/pull-work/scripts/module-reader-core.mjs:98` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:98:LogicalOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:98` LogicalOperator -> `token.line > prev.line || token.type === 'word'`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:98:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:98` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:98:EqualityOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:98` EqualityOperator -> `token.line <= prev.line`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:98:ConditionalExpression#6` - `core/skills/pull-work/scripts/module-reader-core.mjs:98` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:98:EqualityOperator#3` - `core/skills/pull-work/scripts/module-reader-core.mjs:98` EqualityOperator -> `token.type !== 'word'`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:98:EqualityOperator#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:98` EqualityOperator -> `token.line >= prev.line`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:98:StringLiteral` - `core/skills/pull-work/scripts/module-reader-core.mjs:98` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:98:BooleanLiteral` - `core/skills/pull-work/scripts/module-reader-core.mjs:98` BooleanLiteral -> `KEYWORDS_AFTER_OPERAND.has(token.value)`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:105:EqualityOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:105` EqualityOperator -> `i <= tokens.length`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:107:StringLiteral#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:107` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:107:ConditionalExpression#6` - `core/skills/pull-work/scripts/module-reader-core.mjs:107` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:107:ConditionalExpression#7` - `core/skills/pull-work/scripts/module-reader-core.mjs:107` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:107:EqualityOperator#3` - `core/skills/pull-work/scripts/module-reader-core.mjs:107` EqualityOperator -> `i >= start`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:107:EqualityOperator#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:107` EqualityOperator -> `i <= start`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:124:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:124` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:125:StringLiteral` - `core/skills/pull-work/scripts/module-reader-core.mjs:125` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:125:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:125` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:124:BooleanLiteral#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:124` BooleanLiteral -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:128:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:128` OptionalChaining -> `tokens[afterKey].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:138:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:138` OptionalChaining -> `tokens[i].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:140:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:140` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:140:ArrayDeclaration#3` - `core/skills/pull-work/scripts/module-reader-core.mjs:140` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:140:BooleanLiteral` - `core/skills/pull-work/scripts/module-reader-core.mjs:140` BooleanLiteral -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:145:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:145` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:145:EqualityOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:145` EqualityOperator -> `at <= tokens.length`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:150:ConditionalExpression#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:150` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:152:ConditionalExpression#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:152` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:154:ArithmeticOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:154` ArithmeticOperator -> `entry.end - 1`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:154:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:154` OptionalChaining -> `tokens[entry.end].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:163:EqualityOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:163` EqualityOperator -> `at <= tokens.length`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:163:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:163` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:170:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:170` OptionalChaining -> `tokens[at + 1].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:177:BooleanLiteral` - `core/skills/pull-work/scripts/module-reader-core.mjs:177` BooleanLiteral -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:183:ConditionalExpression#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:183` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:183:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:183` OptionalChaining -> `tokens[pattern.end].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:184:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:184` OptionalChaining -> `tokens[end].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:190:ConditionalExpression#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:190` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:183:ArithmeticOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:183` ArithmeticOperator -> `pattern.end - 1`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:190:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:190` OptionalChaining -> `tokens[end].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:198:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:198` OptionalChaining -> `tokens[i + 1].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:200:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:200` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:200:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:200` OptionalChaining -> `specifier.type`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:208:ConditionalExpression#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:208` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:209:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:209` OptionalChaining -> `tokens[keyword + 1].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:214:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:214` OptionalChaining -> `tokens[i + 1].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:220:ConditionalExpression#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:220` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:220:StringLiteral#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:220` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:230:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:230` OptionalChaining -> `tokens[at].type`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:232:ConditionalExpression#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:232` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:232:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:232` OptionalChaining -> `tokens[at + 1].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:234:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:234` OptionalChaining -> `tokens[at].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:237:ConditionalExpression#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:237` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:237:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:237` OptionalChaining -> `tokens[at].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:243:ConditionalExpression#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:243` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:243:LogicalOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:243` LogicalOperator -> `tokens[at]?.value !== 'from' && specifier?.type !== 'string'`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:243:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:243` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:243:OptionalChaining#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:243` OptionalChaining -> `specifier.type`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:243:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:243` OptionalChaining -> `tokens[at].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:243:ConditionalExpression#4` - `core/skills/pull-work/scripts/module-reader-core.mjs:243` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:252:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:252` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:252:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:252` OptionalChaining -> `tokens[i + 1].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:252:OptionalChaining#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:252` OptionalChaining -> `tokens[i + 2].type`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:254:ConditionalExpression#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:254` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:254:LogicalOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:254` LogicalOperator -> `tokens[i + 3]?.value === ',' || tokens[i + 4]?.value === ')'`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:253:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:253` OptionalChaining -> `tokens[i + 3].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:254:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:254` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:254:EqualityOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:254` EqualityOperator -> `tokens[i + 3]?.value !== ','`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:254:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:254` OptionalChaining -> `tokens[i + 3].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:254:StringLiteral` - `core/skills/pull-work/scripts/module-reader-core.mjs:254` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:254:ArithmeticOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:254` ArithmeticOperator -> `i - 3`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:258:BlockStatement` - `core/skills/pull-work/scripts/module-reader-core.mjs:258` BlockStatement -> `{}`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:260:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:260` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:260:EqualityOperator#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:260` EqualityOperator -> `at >= tokens.length`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:260:EqualityOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:260` EqualityOperator -> `at <= tokens.length`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:261:ConditionalExpression#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:261` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:260:BlockStatement` - `core/skills/pull-work/scripts/module-reader-core.mjs:260` BlockStatement -> `{}`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:262:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:262` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:261:AssignmentOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:261` AssignmentOperator -> `depth -= 1`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:263:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:263` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:263:ArithmeticOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:263` ArithmeticOperator -> `at - 1`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:262:AssignmentOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:262` AssignmentOperator -> `depth += 1`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:271:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:271` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:271:StringLiteral#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:271` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:271:StringLiteral#4` - `core/skills/pull-work/scripts/module-reader-core.mjs:271` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:272:ConditionalExpression#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:272` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:271:StringLiteral#3` - `core/skills/pull-work/scripts/module-reader-core.mjs:271` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:272:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:272` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:272:LogicalOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:272` LogicalOperator -> `token.line > tokens[i - 1].line || !['.', '(', '[', '?'].includes(token.value)`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:272:EqualityOperator#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:272` EqualityOperator -> `token.line >= tokens[i - 1].line`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:272:ArithmeticOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:272` ArithmeticOperator -> `i + 1`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:272:EqualityOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:272` EqualityOperator -> `token.line <= tokens[i - 1].line`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:277:EqualityOperator#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:277` EqualityOperator -> `i > 0`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:288:ConditionalExpression#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:288` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:288:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:288` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:288:LogicalOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:288` LogicalOperator -> `tokens[i - 1]?.value !== 'await' && tokens[i - 2]?.value !== '='`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:288:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:288` OptionalChaining -> `tokens[i - 1].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:288:ConditionalExpression#4` - `core/skills/pull-work/scripts/module-reader-core.mjs:288` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:288:OptionalChaining#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:288` OptionalChaining -> `tokens[i - 2].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:290:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:290` OptionalChaining -> `target.value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:292:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:292` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:292:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:292` OptionalChaining -> `tokens[start - 1].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:296:ConditionalExpression#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:296` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:296:LogicalOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:296` LogicalOperator -> `target?.type !== 'word' && tokens[i - 4]?.value !== 'const'`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:296:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:296` OptionalChaining -> `target.type`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:296:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:296` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:296:ConditionalExpression#4` - `core/skills/pull-work/scripts/module-reader-core.mjs:296` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:296:OptionalChaining#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:296` OptionalChaining -> `tokens[i - 4].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:297:LogicalOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:297` LogicalOperator -> `tokens[end]?.value === '.' || tokens[end + 1]?.value === 'catch'`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:297:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:297` OptionalChaining -> `tokens[end].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:297:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:297` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:297:ConditionalExpression#4` - `core/skills/pull-work/scripts/module-reader-core.mjs:297` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:297:OptionalChaining#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:297` OptionalChaining -> `tokens[end + 1].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:298:ArithmeticOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:298` ArithmeticOperator -> `end - 2`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:308:BooleanLiteral` - `core/skills/pull-work/scripts/module-reader-core.mjs:308` BooleanLiteral -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:311:ObjectLiteral` - `core/skills/pull-work/scripts/module-reader-core.mjs:311` ObjectLiteral -> `{}`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:311:BooleanLiteral` - `core/skills/pull-work/scripts/module-reader-core.mjs:311` BooleanLiteral -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:318:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:318` OptionalChaining -> `tokens[i - 1].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:319:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:319` OptionalChaining -> `tokens[i + 1].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:321:StringLiteral#4` - `core/skills/pull-work/scripts/module-reader-core.mjs:321` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:323:LogicalOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:323` LogicalOperator -> `tokens[dot]?.value === '.' || tokens[dot + 1]?.type === 'word'`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:323:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:323` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:323:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:323` OptionalChaining -> `tokens[dot].value`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:323:ConditionalExpression#4` - `core/skills/pull-work/scripts/module-reader-core.mjs:323` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:323:OptionalChaining#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:323` OptionalChaining -> `tokens[dot + 1].type`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:333:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:333` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:348:LogicalOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:348` LogicalOperator -> `token.type !== 'word' && tokens[i - 1]?.value === '.'`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:348:ConditionalExpression#4` - `core/skills/pull-work/scripts/module-reader-core.mjs:348` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:348:ConditionalExpression#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:348` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:348:ConditionalExpression` - `core/skills/pull-work/scripts/module-reader-core.mjs:348` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:348:ArithmeticOperator` - `core/skills/pull-work/scripts/module-reader-core.mjs:348` ArithmeticOperator -> `i + 1`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:348:StringLiteral#2` - `core/skills/pull-work/scripts/module-reader-core.mjs:348` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:351:OptionalChaining` - `core/skills/pull-work/scripts/module-reader-core.mjs:351` OptionalChaining -> `tokens[i + 1].value`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:14:MethodExpression` - `core/skills/pull-work/scripts/public-functions-core.mjs:14` MethodExpression -> `files`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:16:ConditionalExpression` - `core/skills/pull-work/scripts/public-functions-core.mjs:16` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:16:Regex` - `core/skills/pull-work/scripts/public-functions-core.mjs:16` Regex -> `/[^*?]/`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:24:Regex` - `core/skills/pull-work/scripts/public-functions-core.mjs:24` Regex -> `/\.\.?\//`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:35:ConditionalExpression` - `core/skills/pull-work/scripts/public-functions-core.mjs:35` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:35:StringLiteral` - `core/skills/pull-work/scripts/public-functions-core.mjs:35` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:45:ConditionalExpression` - `core/skills/pull-work/scripts/public-functions-core.mjs:45` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:58:MethodExpression` - `core/skills/pull-work/scripts/public-functions-core.mjs:58` MethodExpression -> `file.module.namespaces`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:59:MethodExpression` - `core/skills/pull-work/scripts/public-functions-core.mjs:59` MethodExpression -> `uses`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:59:ConditionalExpression#2` - `core/skills/pull-work/scripts/public-functions-core.mjs:59` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:61:MethodExpression` - `core/skills/pull-work/scripts/public-functions-core.mjs:61` MethodExpression -> `spaces.every(space => space.escapes)`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:84:ConditionalExpression` - `core/skills/pull-work/scripts/public-functions-core.mjs:84` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:89:ConditionalExpression` - `core/skills/pull-work/scripts/public-functions-core.mjs:89` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:92:ArrayDeclaration#2` - `core/skills/pull-work/scripts/public-functions-core.mjs:92` ArrayDeclaration -> `[]`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:97:Regex` - `core/skills/pull-work/scripts/public-functions-core.mjs:97` Regex -> `/- \*\*Public functions:\*\*\s*$/`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:97:Regex#2` - `core/skills/pull-work/scripts/public-functions-core.mjs:97` Regex -> `/^- \*\*Public functions:\*\*\S*$/`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:104:Regex` - `core/skills/pull-work/scripts/public-functions-core.mjs:104` Regex -> `/\r\n/`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:106:UnaryOperator` - `core/skills/pull-work/scripts/public-functions-core.mjs:106` UnaryOperator -> `+1`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:106:ConditionalExpression` - `core/skills/pull-work/scripts/public-functions-core.mjs:106` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:110:MethodExpression#2` - `core/skills/pull-work/scripts/public-functions-core.mjs:110` MethodExpression -> `line.slice(ENTRY.length)`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:113:Regex#3` - `core/skills/pull-work/scripts/public-functions-core.mjs:113` Regex -> `` /`(.*)`$/ ``
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:113:Regex#2` - `core/skills/pull-work/scripts/public-functions-core.mjs:113` Regex -> `` /^`(.*)`/ ``
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:116:EqualityOperator#2` - `core/skills/pull-work/scripts/public-functions-core.mjs:116` EqualityOperator -> `colon >= 0`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:136:MethodExpression` - `core/skills/pull-work/scripts/public-functions-core.mjs:136` MethodExpression -> `module.namespaces`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:136:ConditionalExpression#2` - `core/skills/pull-work/scripts/public-functions-core.mjs:136` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:137:MethodExpression` - `core/skills/pull-work/scripts/public-functions-core.mjs:137` MethodExpression -> `wholeUses`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:137:ConditionalExpression#4` - `core/skills/pull-work/scripts/public-functions-core.mjs:137` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:138:MethodExpression` - `core/skills/pull-work/scripts/public-functions-core.mjs:138` MethodExpression -> `spaces.every(space => space.escapes)`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:138:ArrowFunction` - `core/skills/pull-work/scripts/public-functions-core.mjs:138` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:140:MethodExpression#2` - `core/skills/pull-work/scripts/public-functions-core.mjs:140` MethodExpression -> `wholeUses.filter(use => isWhole(use.specifier)).map(use => targetOf(use.specifier))`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:143:ConditionalExpression#2` - `core/skills/pull-work/scripts/public-functions-core.mjs:143` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:147:EqualityOperator#2` - `core/skills/pull-work/scripts/public-functions-core.mjs:147` EqualityOperator -> `a >= b`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:147:ConditionalExpression` - `core/skills/pull-work/scripts/public-functions-core.mjs:147` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:147:EqualityOperator#3` - `core/skills/pull-work/scripts/public-functions-core.mjs:147` EqualityOperator -> `a <= b`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:147:ConditionalExpression#4` - `core/skills/pull-work/scripts/public-functions-core.mjs:147` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:168:MethodExpression` - `core/skills/pull-work/scripts/public-functions-core.mjs:168` MethodExpression -> `[...new Map(whole.map(target => [key(target), target])).values()]`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:95:MethodExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:95` MethodExpression -> `active.every(entry => above(prefix, entry))`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:225:ConditionalExpression#2` - `core/skills/pull-work/scripts/gate-suites-core.mjs:225` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:295:ArithmeticOperator` - `core/skills/pull-work/scripts/gate-suites-core.mjs:295` ArithmeticOperator -> `arg.length - (arg.match(/["\\]/g)?.length ?? 0)`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:295:Regex` - `core/skills/pull-work/scripts/gate-suites-core.mjs:295` Regex -> `/[^"\\]/g`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:305:ArithmeticOperator` - `core/skills/pull-work/scripts/gate-suites-core.mjs:305` ArithmeticOperator -> `length - added`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:305:EqualityOperator#2` - `core/skills/pull-work/scripts/gate-suites-core.mjs:305` EqualityOperator -> `length + added >= room`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:305:ConditionalExpression#4` - `core/skills/pull-work/scripts/gate-suites-core.mjs:305` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:305:EqualityOperator#4` - `core/skills/pull-work/scripts/gate-suites-core.mjs:305` EqualityOperator -> `batches.at(-1).length >= 0`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:343:ArrayDeclaration` - `core/skills/pull-work/scripts/gate-suites-core.mjs:343` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:346:ArithmeticOperator` - `core/skills/pull-work/scripts/gate-suites-core.mjs:346` ArithmeticOperator -> `unit.raw.length - 1`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:349:StringLiteral` - `core/skills/pull-work/scripts/gate-suites-core.mjs:349` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:357:ArrowFunction` - `core/skills/pull-work/scripts/gate-suites-core.mjs:357` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:357:ConditionalExpression#3` - `core/skills/pull-work/scripts/gate-suites-core.mjs:357` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:357:EqualityOperator#2` - `core/skills/pull-work/scripts/gate-suites-core.mjs:357` EqualityOperator -> `shell.length < SHELL_ROOM`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:357:EqualityOperator#4` - `core/skills/pull-work/scripts/gate-suites-core.mjs:357` EqualityOperator -> `argvLength(argv) < DIRECT_ROOM`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:357:ConditionalExpression#5` - `core/skills/pull-work/scripts/gate-suites-core.mjs:357` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:364:ConditionalExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:364` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:365:ConditionalExpression#2` - `core/skills/pull-work/scripts/gate-suites-core.mjs:365` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:365:LogicalOperator` - `core/skills/pull-work/scripts/gate-suites-core.mjs:365` LogicalOperator -> `part.units === undefined && commands.every(fits)`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:365:ConditionalExpression` - `core/skills/pull-work/scripts/gate-suites-core.mjs:365` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:636:ArrowFunction` - `core/skills/pull-work/scripts/gate-suites-core.mjs:636` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:162:Regex` - `core/skills/pull-work/scripts/mutation-round-core.mjs:162` Regex -> `/\.\//`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:162:StringLiteral` - `core/skills/pull-work/scripts/mutation-round-core.mjs:162` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:162:Regex#2` - `core/skills/pull-work/scripts/mutation-round-core.mjs:162` Regex -> `/\/$/`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:175:Regex` - `core/skills/pull-work/scripts/mutation-round-core.mjs:175` Regex -> `/\.\//`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:175:StringLiteral` - `core/skills/pull-work/scripts/mutation-round-core.mjs:175` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:182:ConditionalExpression#3` - `core/skills/pull-work/scripts/mutation-round-core.mjs:182` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:182:EqualityOperator#2` - `core/skills/pull-work/scripts/mutation-round-core.mjs:182` EqualityOperator -> `inside.length >= 0`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:182:MethodExpression` - `core/skills/pull-work/scripts/mutation-round-core.mjs:182` MethodExpression -> `entry.startsWith('/')`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:182:StringLiteral` - `core/skills/pull-work/scripts/mutation-round-core.mjs:182` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:182:ArrayDeclaration` - `core/skills/pull-work/scripts/mutation-round-core.mjs:182` ArrayDeclaration -> `[]`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:188:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-round-core.mjs:188` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:222:Regex` - `core/skills/pull-work/scripts/mutation-round-core.mjs:222` Regex -> `/['"]|['"]$/g`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:222:Regex#2` - `core/skills/pull-work/scripts/mutation-round-core.mjs:222` Regex -> `/^['"]|['"]/g`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:222:StringLiteral` - `core/skills/pull-work/scripts/mutation-round-core.mjs:222` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:223:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-round-core.mjs:223` ConditionalExpression -> `false`
+- **No coverage:**
+  - `core/skills/pull-work/scripts/module-reader-core.mjs` - 69 no-coverage mutants on lines 18-19, 21-24, 31, 52-53, 66-67, 90, 126, 129, 140, 254, 272, 282
+  - `core/skills/pull-work/scripts/public-functions-core.mjs` - 1 no-coverage mutants on lines 89
+- **Waived:** 12
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#25` - Consuming whitespace one character at a time skips the same text and counts the same lines.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#14` - The first alternative already takes every whitespace character, so the last one only sees non-whitespace.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:29:ArrayDeclaration` - The extra string is never `=== true`, the same as popping an empty brace stack.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:30:ArrayDeclaration` - The extra string is never `=== true`, the same as popping an empty parenthesis stack.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:52:LogicalOperator` - The extra cases that continue are a non-slash or `//`, and the sticky regex pattern matches neither.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:84:ConditionalExpression` - Only a template token can end with `${`, so the type test changes nothing.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:89:ConditionalExpression#2` - Strings and regexes are never keywords, and neither a `${` template nor an unclosed template can be the previous token where a line end is tested.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:107:ConditionalExpression#6` - Every expression start follows `=` or `[`, which ends no operand, so the line-end test is false at `start`.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:107:EqualityOperator#3` - `i >= start` differs only at `start`, where the line-end test is false.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:209:OptionalChaining` - When the token is missing, both versions throw a TypeError on `.value`.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:252:ConditionalExpression` - The only caller has already checked that the next token is `(`.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:252:OptionalChaining` - The only caller has already checked that the next token exists.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:277:EqualityOperator#2` - A brace at index 0 has no `const` before it, so -1 and 0 both give null.
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:16:ConditionalExpression` - `globRegex` of a path with no `*` or `?` matches exactly that path.
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:59:MethodExpression` - The added null names only enter a Set that is queried with string names.
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:59:ConditionalExpression#2` - The added null names only enter a Set that is queried with string names.
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:357:EqualityOperator#4` - A direct part of exactly the room is rebatched into one identical command.
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:636:ArrowFunction` - A default `isForeign` that returns undefined is as falsy as false at its one call.
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:182:ConditionalExpression#3` - `[]` and `[entry]` both make `editable` return `[entry]`.
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:182:EqualityOperator#2` - It only swaps `[entry]` for `[]`, which `editable` treats the same.
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:182:MethodExpression` - With nothing inside, it only chooses between `[]` and `[entry]`, which `editable` treats the same.
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:182:StringLiteral` - It only changes the choice between `[]` and `[entry]`, which `editable` treats the same.
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:182:ArrayDeclaration` - Returning `[]` for `[entry]` still makes `editable` return `[entry]`.
+- **Taken back:**
+  - tests/unit/gate-suites-core.test.mjs - a batch of a shell part may use its whole room, and no more
+  - tests/unit/gate-suites-core.test.mjs - a shell part that fits its whole room starts as the one command of its line
+  - tests/unit/gate-suites-core.test.mjs - directBatches counts an escape for each quote, and fills a batch up to its whole room
+  - tests/unit/public-functions-core.test.mjs - a star cycle back to the module reads each file once, so its targets come in order
+  - tests/unit/public-functions-core.test.mjs - suites are in path order, and in Card order for one path, from any input order
+- **Claims:**
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#25` - whitespace consumed one character at a time gives the same tokens and line numbers, and a regex can never start at whitespace.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#14` - the first alternative takes every whitespace character, so the last one only ever sees non-whitespace.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:29:ArrayDeclaration` - an extra string at the bottom of the brace stack is never `=== true`, the same as popping an empty stack.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:30:ArrayDeclaration` - an extra string at the bottom of the parenthesis stack is never `=== true`, the same as popping an empty stack.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:52:LogicalOperator` - the cases that now go on are a non-slash or `//`, and the sticky regex pattern matches neither.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:52:ConditionalExpression` - without the first test a non-slash goes on to a sticky pattern that requires `/`, so it still yields null.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:52:ConditionalExpression#2` - without the first two tests a non-slash or `//` goes on to a pattern that cannot match it.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:84:ConditionalExpression` - only a template token can end with `${`, so the type test changes nothing.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:89:ConditionalExpression#2` - strings and regexes are never keywords, and a `${` template is never the previous token at depth 0.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:107:ConditionalExpression#6` - every expression start follows `=` or `[`, which ends no operand, so the line-end test is false at `start`.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:107:EqualityOperator#3` - `i >= start` differs only at `start`, where the line-end test is false.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:124:BooleanLiteral#2` - the `open` flag of an array pattern is never read.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:140:BooleanLiteral` - the `open` flag of a single-name pattern is never read.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:152:ConditionalExpression#2` - a null key is pushed only where the keys are ignored or `open` already discards them.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:209:OptionalChaining` - when that token is missing, both versions throw the same TypeError on `.value`.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:252:ConditionalExpression` - the only caller has already checked that the next token is `(`.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:252:OptionalChaining` - the only caller has already checked that the next token exists.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:277:EqualityOperator#2` - a brace at index 0 has no `const` before it, so returning -1 instead of 0 also gives null.
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:348:ConditionalExpression` - the only non-word token that can equal `import` or `export` is a final unclosed template, and reading it adds nothing.
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:16:ConditionalExpression` - `globRegex` of a path with no `*` or `?` matches exactly that path.
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:59:MethodExpression` - the unfiltered list is used only when there are no whole uses, so it holds no null names.
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:59:ConditionalExpression#2` - same as above, the filter removes nothing whenever its result is used.
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:357:EqualityOperator#4` - a direct part that fails `fits` at the boundary is rebatched into one identical command.
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:357:ConditionalExpression#5` - a direct part that fits is rebatched into one identical command.
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:636:ArrowFunction` - a default `isForeign` that returns undefined is as falsy as false.
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:182:ConditionalExpression#3` - an empty list and `[entry]` both make `editable` return `[entry]`.
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:182:EqualityOperator#2` - same as above, `[]` and `[entry]` have the same effect in `editable`.
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:182:MethodExpression` - the condition only chooses between `[]` and `[entry]` when nothing is inside, which have the same effect.
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:182:StringLiteral` - same as above, it only changes the choice between `[]` and `[entry]`.
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:182:ArrayDeclaration` - returning `[]` for `[entry]` still makes `editable` return `[entry]`.
+- **Waiver drafts:**
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#25` - `{"file":"core/skills/pull-work/scripts/module-reader-core.mjs","mutator":"Regex","source":"  /(\\s+|\\/\\/[^\\n\\r\\u2028\\u2029]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$))|('(?:\\\\[\\s\\S]|[^'\\\\\\r\\n])*'|\"(?:\\\\[\\s\\S]|[^\"\\\\\\r\\n])*\")|([\\p{ID_Continue}$#\\u200C\\u200D]+)|(\\.\\.\\.|\\+\\+|--|[\\s\\S])/uy;","diff":"/(\\s|\\/\\/[^\\n\\r\\u2028\\u2029]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$))|('(?:\\\\[\\s\\S]|[^'\\\\\\r\\n])*'|\"(?:\\\\[\\s\\S]|[^\"\\\\\\r\\n])*\")|([\\p{ID_Continue}$#\\u200C\\u200D]+)|(\\.\\.\\.|\\+\\+|--|[\\s\\S])/uy","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#25`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#14` - `{"file":"core/skills/pull-work/scripts/module-reader-core.mjs","mutator":"Regex","source":"  /(\\s+|\\/\\/[^\\n\\r\\u2028\\u2029]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$))|('(?:\\\\[\\s\\S]|[^'\\\\\\r\\n])*'|\"(?:\\\\[\\s\\S]|[^\"\\\\\\r\\n])*\")|([\\p{ID_Continue}$#\\u200C\\u200D]+)|(\\.\\.\\.|\\+\\+|--|[\\s\\S])/uy;","diff":"/(\\s+|\\/\\/[^\\n\\r\\u2028\\u2029]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$))|('(?:\\\\[\\s\\S]|[^'\\\\\\r\\n])*'|\"(?:\\\\[\\s\\S]|[^\"\\\\\\r\\n])*\")|([\\p{ID_Continue}$#\\u200C\\u200D]+)|(\\.\\.\\.|\\+\\+|--|[\\S\\S])/uy","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/module-reader-core.mjs:7:Regex#14`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:29:ArrayDeclaration` - `{"file":"core/skills/pull-work/scripts/module-reader-core.mjs","mutator":"ArrayDeclaration","source":"  const braces = []; // one entry per open brace; true when it opened a template substitution","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/module-reader-core.mjs:29:ArrayDeclaration`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:30:ArrayDeclaration` - `{"file":"core/skills/pull-work/scripts/module-reader-core.mjs","mutator":"ArrayDeclaration","source":"  const parens = []; // one entry per open parenthesis; true when it opened a statement head","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/module-reader-core.mjs:30:ArrayDeclaration`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:52:LogicalOperator` - `{"file":"core/skills/pull-work/scripts/module-reader-core.mjs","mutator":"LogicalOperator","source":"    if (text[pos] !== '/' || text[pos + 1] === '/' || text[pos + 1] === '*') return null;","diff":"text[pos] !== '/' && text[pos + 1] === '/'","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/module-reader-core.mjs:52:LogicalOperator`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:52:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/module-reader-core.mjs","mutator":"ConditionalExpression","source":"    if (text[pos] !== '/' || text[pos + 1] === '/' || text[pos + 1] === '*') return null;","diff":"false","occurrences":[1]}` - 5 survivors: `core/skills/pull-work/scripts/module-reader-core.mjs:52:ConditionalExpression#3`, `core/skills/pull-work/scripts/module-reader-core.mjs:52:ConditionalExpression#2`, `core/skills/pull-work/scripts/module-reader-core.mjs:52:ConditionalExpression`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:84:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/module-reader-core.mjs","mutator":"ConditionalExpression","source":"  (token.type === 'template' && token.value.endsWith('${'));","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/module-reader-core.mjs:84:ConditionalExpression`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:89:ConditionalExpression#2` - `{"file":"core/skills/pull-work/scripts/module-reader-core.mjs","mutator":"ConditionalExpression","source":"  if (token.type === 'word') return !KEYWORDS_BEFORE_OPERAND.has(token.value);","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/module-reader-core.mjs:89:ConditionalExpression#2`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:107:ConditionalExpression#6` - `{"file":"core/skills/pull-work/scripts/module-reader-core.mjs","mutator":"ConditionalExpression","source":"    if (depth === 0 && (closes(token) || [',', ';'].includes(token.value) || (i > start && lineEnds(tokens, i)))) {","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/module-reader-core.mjs:107:ConditionalExpression#6`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:107:EqualityOperator#3` - `{"file":"core/skills/pull-work/scripts/module-reader-core.mjs","mutator":"EqualityOperator","source":"    if (depth === 0 && (closes(token) || [',', ';'].includes(token.value) || (i > start && lineEnds(tokens, i)))) {","diff":"i >= start","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/module-reader-core.mjs:107:EqualityOperator#3`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:124:BooleanLiteral#2` - `{"file":"core/skills/pull-work/scripts/module-reader-core.mjs","mutator":"BooleanLiteral","source":"  if (!inObject) return { ...readPattern(tokens, i), key: null, open: false };","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/module-reader-core.mjs:124:BooleanLiteral#2`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:140:BooleanLiteral` - `{"file":"core/skills/pull-work/scripts/module-reader-core.mjs","mutator":"BooleanLiteral","source":"    return { names: first === undefined ? [] : [first], keys: [], open: false, end: i + 1 };","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/module-reader-core.mjs:140:BooleanLiteral`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:152:ConditionalExpression#2` - `{"file":"core/skills/pull-work/scripts/module-reader-core.mjs","mutator":"ConditionalExpression","source":"    if (entry.key) found.keys.push(entry.key);","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/module-reader-core.mjs:152:ConditionalExpression#2`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:209:OptionalChaining` - `{"file":"core/skills/pull-work/scripts/module-reader-core.mjs","mutator":"OptionalChaining","source":"  return tokens[keyword + 1]?.value === '*' ? tokens[keyword + 2] : tokens[keyword + 1];","diff":"tokens[keyword + 1].value","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/module-reader-core.mjs:209:OptionalChaining`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:252:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/module-reader-core.mjs","mutator":"ConditionalExpression","source":"  if (tokens[i + 1]?.value !== '(' || tokens[i + 2]?.type !== 'string') return null;","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/module-reader-core.mjs:252:ConditionalExpression`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:252:OptionalChaining` - `{"file":"core/skills/pull-work/scripts/module-reader-core.mjs","mutator":"OptionalChaining","source":"  if (tokens[i + 1]?.value !== '(' || tokens[i + 2]?.type !== 'string') return null;","diff":"tokens[i + 1].value","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/module-reader-core.mjs:252:OptionalChaining`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:277:EqualityOperator#2` - `{"file":"core/skills/pull-work/scripts/module-reader-core.mjs","mutator":"EqualityOperator","source":"  for (let i = close; i >= 0; i -= 1) {","diff":"i > 0","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/module-reader-core.mjs:277:EqualityOperator#2`
+  - `core/skills/pull-work/scripts/module-reader-core.mjs:348:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/module-reader-core.mjs","mutator":"ConditionalExpression","source":"    if (token.type !== 'word' || tokens[i - 1]?.value === '.') return;","diff":"false","occurrences":[1]}` - 3 survivors: `core/skills/pull-work/scripts/module-reader-core.mjs:348:ConditionalExpression#4`, `core/skills/pull-work/scripts/module-reader-core.mjs:348:ConditionalExpression#2`, `core/skills/pull-work/scripts/module-reader-core.mjs:348:ConditionalExpression`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:16:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/public-functions-core.mjs","mutator":"ConditionalExpression","source":"    if (!/[*?]/.test(entry)) return key(entry) === key(path);","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/public-functions-core.mjs:16:ConditionalExpression`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:59:MethodExpression` - `{"file":"core/skills/pull-work/scripts/public-functions-core.mjs","mutator":"MethodExpression","source":"  const named = uses.filter((use) => use.name !== null).map((use) => use.name);","diff":"uses","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/public-functions-core.mjs:59:MethodExpression`
+  - `core/skills/pull-work/scripts/public-functions-core.mjs:59:ConditionalExpression#2` - `{"file":"core/skills/pull-work/scripts/public-functions-core.mjs","mutator":"ConditionalExpression","source":"  const named = uses.filter((use) => use.name !== null).map((use) => use.name);","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/public-functions-core.mjs:59:ConditionalExpression#2`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:357:EqualityOperator#4` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"EqualityOperator","source":"const fits = ({ argv, shell }) => (argv === undefined ? shell.length <= SHELL_ROOM : argvLength(argv) <= DIRECT_ROOM);","diff":"argvLength(argv) < DIRECT_ROOM","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:357:EqualityOperator#4`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:357:ConditionalExpression#5` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"ConditionalExpression","source":"const fits = ({ argv, shell }) => (argv === undefined ? shell.length <= SHELL_ROOM : argvLength(argv) <= DIRECT_ROOM);","diff":"false","occurrences":[1]}` - 2 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:357:ConditionalExpression#3`, `core/skills/pull-work/scripts/gate-suites-core.mjs:357:ConditionalExpression#5`
+  - `core/skills/pull-work/scripts/gate-suites-core.mjs:636:ArrowFunction` - `{"file":"core/skills/pull-work/scripts/gate-suites-core.mjs","mutator":"ArrowFunction","source":"export function traceReport({ ids, files, known, isForeign = () => false, counts = () => true }) {","diff":"() => undefined","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/gate-suites-core.mjs:636:ArrowFunction`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:182:ConditionalExpression#3` - `{"file":"core/skills/pull-work/scripts/mutation-round-core.mjs","mutator":"ConditionalExpression","source":"  return inside.length > 0 || entry.endsWith('/') ? inside : [entry];","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-round-core.mjs:182:ConditionalExpression#3`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:182:EqualityOperator#2` - `{"file":"core/skills/pull-work/scripts/mutation-round-core.mjs","mutator":"EqualityOperator","source":"  return inside.length > 0 || entry.endsWith('/') ? inside : [entry];","diff":"inside.length >= 0","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-round-core.mjs:182:EqualityOperator#2`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:182:MethodExpression` - `{"file":"core/skills/pull-work/scripts/mutation-round-core.mjs","mutator":"MethodExpression","source":"  return inside.length > 0 || entry.endsWith('/') ? inside : [entry];","diff":"entry.startsWith('/')","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-round-core.mjs:182:MethodExpression`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:182:StringLiteral` - `{"file":"core/skills/pull-work/scripts/mutation-round-core.mjs","mutator":"StringLiteral","source":"  return inside.length > 0 || entry.endsWith('/') ? inside : [entry];","diff":"\"\"","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-round-core.mjs:182:StringLiteral`
+  - `core/skills/pull-work/scripts/mutation-round-core.mjs:182:ArrayDeclaration` - `{"file":"core/skills/pull-work/scripts/mutation-round-core.mjs","mutator":"ArrayDeclaration","source":"  return inside.length > 0 || entry.endsWith('/') ? inside : [entry];","diff":"[]","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-round-core.mjs:182:ArrayDeclaration`
+- **Files:** edit `tests/unit/card-review-core.test.mjs`; edit `tests/unit/gate-suites-core.test.mjs`; edit `tests/unit/module-reader-core.test.mjs`; edit `tests/unit/mutation-round-core.test.mjs`; edit `tests/unit/public-functions-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap tests/unit/card-review-core.test.mjs tests/unit/gate-suites-core.test.mjs tests/unit/module-reader-core.test.mjs tests/unit/mutation-round-core.test.mjs tests/unit/public-functions-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Lint checked:** 5 files
+
+## S19 - Late Fix round 1: files outside every Oracle leave the active part
+
+- **Kind:** fix
+- **Late Fix:** round 1
+- **Goal:** the paths that no Plan's `Oracle` holds run in the active `Product`'s part again, in one run with its own paths, and a passing case of such a file still covers no owned ID.
+- **Depends on:** none
+- **Tier:** senior - changes how the full suite is split and traced
+- **Restores:** R170-07 in `core/tools/workflow-core/tests/acceptance/p37-s03.test.mjs`; R170-13 in `core/tools/workflow-core/tests/acceptance/p37-s03.test.mjs`; R170-14 in `core/tools/workflow-core/tests/acceptance/p37-s03.test.mjs`; R202-01 in `core/tools/workflow-core/tests/acceptance/p49-s07.test.mjs`; R201-01 in `core/tools/workflow-core/tests/acceptance/p49-s07.test.mjs`; R213-01 in `core/tools/workflow-core/tests/acceptance/p53-s06.test.mjs`; R213-02 in `core/tools/workflow-core/tests/acceptance/p53-s06.test.mjs`; R213-03 in `core/tools/workflow-core/tests/acceptance/p53-s06.test.mjs`
+- **Pre-fix:** 777732de50368bd7a693dceacc5ab7cbec9a8dc4
+- **Files:** edit `core/skills/pull-work/scripts/gate-suites-core.mjs`; edit `core/skills/pull-work/scripts/gate-suites.mjs`; edit `tests/unit/gate-suites-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/gate-suites-core.mjs:198 - splitSuite(): one part per owner`; `core/skills/pull-work/scripts/gate-suites-core.mjs:625 - countsInside(): whether a title counts for an ID`; `core/skills/pull-work/scripts/gate-suites.mjs:499 - titleCheck(): reads the test files once, when a title needs them`; `core/skills/pull-work/scripts/gate-suites.mjs:617 - unlocatedOwn(): reads the split of the suite line for trace`
+- **Decisions:**
+  - This Card replaces the first `Decisions` entry of S06. P37 S02 pins that a path no Plan's `Oracle` holds is never deferred and belongs to the own part, and the locked cases of P37 S03 and P49 S07 assert it. The split of S06 also takes a runner script out of its line: `node tools/acme-run.mjs tests/calc` became two commands.
+  - `splitSuite()` returns `{ whole, own, siblings }` with no `outside` group. The own part holds the active `Product`'s paths and the paths no Plan's `Oracle` holds, in the order of the line. No `_outside-1.tap` is written.
+  - An own part that holds a path outside every `Oracle` is marked, so that `trace` can tell it apart. `unlocated` keeps its meaning, and `foreignCheck` still applies only to a line that runs whole and to an `unlocated` part, because siblings run in parts of their own.
+  - In a marked own part that is not `unlocated`, each result is judged by its title with `countsInside()`. Its `outside` texts are those of the test files (`isTestFile`) that the own part runs and that lie outside the active Plan's `Oracle`, not those of the whole repository.
+  - There, a title that those outside files also hold counts only when the own run has more passing results with that title than those files hold it. So a locked case that is skipped or did not run is not covered by an outside case with the same title, and two passing cases with one title still count.
+  - The rule is a pure function in `gate-suites-core.mjs`. Results of `alone-<n>.tap` and `rerun-<n>.tap`, whole lines, and `unlocated` parts are judged as they are today.
+  - An own part with no path outside every `Oracle` counts every result of its file, as it does today.
+  - Unit cases that pin the separate group now pin these rules (P37 S02 and this Card). Every other unit case stays unchanged. New unit cases pin the counting rule for: a skipped locked case, a locked case that did not run, one title that passes in both files, and an outside file that holds the title twice.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; add a reporter or an option to a suite command; run a test file twice in a full run; start a test in `trace`; change a printed line or an exit code
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R170-07|R170-13|R170-14)\]" core/tools/workflow-core/tests/acceptance/p37-s03.test.mjs` and `node --test --test-reporter=tap --test-name-pattern="\[(R202-01|R201-01)\]" core/tools/workflow-core/tests/acceptance/p49-s07.test.mjs` and `node --test --test-reporter=tap --test-name-pattern="\[(R213-01|R213-02|R213-03)\]" core/tools/workflow-core/tests/acceptance/p53-s06.test.mjs` and `node --test --test-reporter=tap tests/unit/gate-suites-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 3 files
+- **Old lint errors left:** 0
+
+## S20 - Regression cases for S21
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Late Fix:** round 2
+- **Pre-fix:** eafa10e359a8212be94942da632c03dbdb4ec4f8
+- **Depends on:** none
+- **Adds:** R213-16, R213-17, R213-18, R213-19, R213-20, R213-21
+- **Restores:** R213-16, R213-17, R213-18, R213-19, R213-20, R213-21
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p53-s20.test.mjs`
+- **Goal:** a passing case outside the `Oracle` never covers an owned ID, and a passing locked case always covers its ID (R213). The finding: `trace` decides from the text of the files, not from the file that ran, whether a passing result came from an `Oracle` file. Base: `calc` with P04, `Oracle` `tests/calc`, no sibling Plan, owned IDs `R3-01` and `R3-02`, `[R3-01]` passes in the locked unit suite, and `run` then `trace`. The other runner is a script of the temporary repository that expands the folders and globs of its arguments and prints the plain TAP of Node. "Not covered" means that `trace` prints `no passing test for: R3-02` and exits 1. "Covered" means that it prints `Traceability: pass - 2 IDs` and exits 0. Failing inputs:
+  - R213-16: suite line `node --test "tests/calc/unit/*.test.mjs" "tests/unit/*.test.mjs"`; the locked `[R3-02] totals` passes, and `tests/unit/total.test.mjs` passes `[R3-02] totals of an empty list`, or as a variant holds the comment `// [R3-02] totals`: covered; now it is not covered.
+  - R213-17: the same suite line; the locked `[R3-02] an empty list totals 0` is skipped, and the outside file passes that title built from a template, built by concatenation, and as a literal in a `for` loop over two values; also the template with `node -v && ` before the line: each is not covered; now each is covered.
+  - R213-18: the same suite line with the deferral marker, so that it runs whole; the locked case is skipped, and the outside file passes the same literal title: not covered; now it is covered.
+  - R213-19: the other runner with the line `node tools/run.mjs tests/calc/unit "tests/unit/*.test.mjs"`; the locked case is skipped, and the outside title comes from a template, or is a literal in a loop; also the same literal title with the deferral marker, and the same literal title with the line `node tools/run.mjs tests`: each is not covered; now each is covered.
+  - R213-20: the other runner with the first line of R213-19; the locked `[R3-02] totals` passes, and the outside file passes `[R3-02] totals of an empty list`: covered; now it is not covered.
+  - R213-21: `run` and `trace` each started as `node --import <preload> <script>`, where the preload sets `fs.globSync` to undefined and calls `syncBuiltinESMExports()`; the Node line and the other-runner line; the locked case is skipped, and the outside file passes the same literal title: each is not covered; now each is covered. `gateRepo().run` cannot pass `--import`, so the case starts the script itself.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R213-16|R213-17|R213-18|R213-19|R213-20|R213-21)\]" core/tools/workflow-core/tests/acceptance/p53-s20.test.mjs` exits 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S21 - Late Fix round 2: a passing result is credited from file text
+
+- **Kind:** fix
+- **Late Fix:** round 2
+- **Goal:** a passing result covers an owned ID only when the file that ran it is in the active Plan's `Oracle`, and never when that cannot be told; reaches Card Kinds: every Kind that owns a scenario ID; lanes or run modes: `standard` lane only, `gate-suites.mjs trace` after `run` or a full rerun; edge-case inputs: a skipped locked case with an outside title from a template, a concatenation, or a loop, on a Node line of one or two steps and on a line of another runner; a longer outside title or a comment with the title of a passing locked case; a line with the deferral marker; a folder above the `Oracle`; and Node without `fs.globSync`
+- **Depends on:** S20
+- **Tier:** senior - changes how each suite child is started and how its results are traced
+- **Restores:** R213-16 in `core/tools/workflow-core/tests/acceptance/p53-s20.test.mjs`; R213-17 in `core/tools/workflow-core/tests/acceptance/p53-s20.test.mjs`; R213-18 in `core/tools/workflow-core/tests/acceptance/p53-s20.test.mjs`; R213-19 in `core/tools/workflow-core/tests/acceptance/p53-s20.test.mjs`; R213-20 in `core/tools/workflow-core/tests/acceptance/p53-s20.test.mjs`; R213-21 in `core/tools/workflow-core/tests/acceptance/p53-s20.test.mjs`; R213-01 in `core/tools/workflow-core/tests/acceptance/p53-s06.test.mjs`; R213-02 in `core/tools/workflow-core/tests/acceptance/p53-s06.test.mjs`; R213-03 in `core/tools/workflow-core/tests/acceptance/p53-s06.test.mjs`; R213-13 in `core/tools/workflow-core/tests/acceptance/p53-s10.test.mjs`; R171-15 in `core/tools/workflow-core/tests/acceptance/p53-s10.test.mjs`; review - a passing result is credited to the `Oracle` from file text instead of from the file that ran it, and without `fs.globSync` the outside files are read as an empty list
+- **Pre-fix:** eafa10e359a8212be94942da632c03dbdb4ec4f8
+- **Files:** create `core/skills/pull-work/scripts/gate-reporter.mjs`; edit `core/skills/pull-work/scripts/gate-suites-core.mjs`; edit `core/skills/pull-work/scripts/gate-suites.mjs`; edit `tests/unit/gate-suites-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/gate-suites-core.mjs:260 - partCommand(): how each part starts`; `core/skills/pull-work/scripts/gate-suites-core.mjs:386 - readTap(): reads the location line of a result`; `core/skills/pull-work/scripts/gate-suites-core.mjs:604 - mergeResults(): later results take the place of earlier ones`; `core/skills/pull-work/scripts/gate-suites.mjs:505 - titleCheck(): whether a result counts for an ID`
+- **Decisions:**
+  - This Card replaces the counting rule of S19 (`countsInOwnRun()`), its entry that takes the outside texts from the own part and not from the repository, and its ban on a reporter. It also replaces the second `Decisions` entry of S06, and its use in S11, where that entry lets a title count because an `Oracle` file holds it although an outside file may have given it. R213 decides: a case in a file outside the `Product`'s `Oracle` never counts. The rest of S19 stays: one own part, in line order, in one run, each file run once.
+  - Node runner lines: the run names the file. The TAP of Node gives a `location:` line only for a failing test. `gate-reporter.mjs` wraps `tap` of `node:test/reporters` and adds the same `location: '<file>:<line>:<column>'` line to the YAML block of each passing test, escaped as Node does it. All other output is unchanged, so `readTap()` reads it with no change. It is one wrapping reporter, because a second reporter needs destinations and R152 keeps TAP the only reporter.
+  - `partCommand()` gets the reporter as an option with the default `tap`, so the core stays pure. It uses the reporter in place of the value of `--test-reporter=tap` in every Node runner step: in direct and shell starts, own and sibling parts, whole lines, runs by itself, and reruns. `withTap()` and the `Done when` commands do not change.
+  - The reporter value is the `file:` URL of the script beside `gate-suites.mjs`, with `'`, `$`, `&`, `(`, `)`, and `!` percent-encoded, so that it needs no shell quoting.
+  - A step with `--permission` or `--experimental-permission` keeps `--test-reporter=tap`, because Node may be denied reading the reporter. Its results have an unknown file.
+  - Known file: the `location` of the result is a file of the repository that `isTestFile` accepts. The result counts only when that file is in the active Plan's `Oracle`. This holds for all results: split, whole, `unlocated`, `alone`, and `rerun`. No title is compared. The `isForeign` check stays as it is.
+  - Unknown file: a runner whose TAP names no file, a step with a permission option, or a case registered in a helper that is no test file. An own part with only `Oracle` paths (no `outside`, no `unlocated`) counts every result, as today. Everywhere else the result counts only when an `Oracle` file holds the literal `[<ID>]` and no outside test file can give the title.
+  - An outside file can give a title when, after one of its `[<ID>]` occurrences, the text up to the first quote, backtick, `$`, `%`, `{`, or line end, with trailing spaces removed, is a beginning of the text of the title after `[<ID>]`. Both sides are compared with every `\` removed. So a longer title or a comment such as `// see [<ID>] for why` does not block, and a template, a concatenation, a loop, or the same literal does.
+  - What still cannot be told is not covered: with an unknown file, a title that stands in the `Oracle` and in an outside test file does not count, even when both cases pass. `trace` prints the existing `no passing test for:` line. One limit stays: with a runner that names no file, an outside file that builds the ID itself at run time cannot be seen.
+  - The outside texts for an unknown file come from the tracked and new files of the repository that `isTestFile` accepts, never from the paths or globs of the line. For a split own part they leave out the files of every Plan's `Oracle`, because siblings run in parts of their own. For a whole line, an `unlocated` part, and a later result they leave out only the active Plan's `Oracle`, as today.
+  - `mergeResults()`: a later result replaces only the results with the same title and the same `location`. When either side has no location, the title alone decides, as today. A later result keeps its `location`.
+  - Unit cases: the `countsInOwnRun` cases go. In the case `countsInside takes a title an Oracle file holds...` one assertion changes: a title that both an `Oracle` file and an outside file hold gives `false`. Every other unit case stays unchanged. New unit cases pin the unknown-file rule, `mergeResults()` with and without a location, and the reporter option in a direct start, in a shell start, and in a step with `--permission`.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; run a test file twice in a full run; start a test in `trace`; change a printed line or an exit code; change `withTap()`
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R213-16|R213-17|R213-18|R213-19|R213-20|R213-21)\]" core/tools/workflow-core/tests/acceptance/p53-s20.test.mjs` and `node --test --test-reporter=tap --test-name-pattern="\[(R213-01|R213-02|R213-03)\]" core/tools/workflow-core/tests/acceptance/p53-s06.test.mjs` and `node --test --test-reporter=tap --test-name-pattern="\[(R213-13|R171-15)\]" core/tools/workflow-core/tests/acceptance/p53-s10.test.mjs` and `node --test --test-reporter=tap tests/unit/gate-suites-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 4 files
+- **Old lint errors left:** 0
+
+## S22 - Regression cases for S23
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Late Fix:** round 3
+- **Pre-fix:** f9375ff41df6bc49af541e86b713cbf6e1ff37ae
+- **Depends on:** none
+- **Adds:** R213-22, R213-23, R202-09
+- **Restores:** R213-22, R213-23, R202-09
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p53-s22.test.mjs`
+- **Goal:** a result names its file also when the path holds a `'` (R213, R202). The finding: Node and `gate-reporter.mjs` write the value of `location:` with `util.inspect`, which uses `"` for a path that holds `'` and a backtick for one that holds both, but `readTap()` reads only `'...'`. Base: the temporary repository of `calc` with P04 lies in a folder whose name holds `'`, such as `it's`, `Oracle` `tests/calc`, no sibling Plan, owned IDs `R3-01` and `R3-02`, `[R3-01]` passes in the locked unit suite, and `run` then `trace`. The support file cannot name the folder, so the case copies or moves the finished repository. "Covered" means that `trace` prints `Traceability: pass - 2 IDs` and exits 0. "Not covered" means that it prints `no passing test for: R3-02` and exits 1. Failing inputs, with the suite line `node --test "tests/calc/unit/*.test.mjs" "tests/unit/*.test.mjs"`:
+  - R213-22: the locked `[R3-02] totals` passes; (a) `tests/unit/total.test.mjs` holds the comment `// [R3-02] totals`; (b) with the deferral marker, the outside file passes the same literal title: each is covered; now each is not covered.
+  - R213-23: the locked `[R3-02] totals` is skipped, and the outside file passes `test('[R3-' + '02] totals', ...)`: not covered; now it is covered.
+  - R202-09: a test in `tests/calc/h.test.mjs` whose title comes from the template `flaky ${1}` fails once and passes by itself, and the suite line also runs that file: `run` exits 0 with `Passed by itself: tests/calc/h.test.mjs - flaky 1`; now it exits 1 with `Break: the full suite failed and named no failing test`.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R213-22|R213-23|R202-09)\]" core/tools/workflow-core/tests/acceptance/p53-s22.test.mjs` exits 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S23 - Late Fix round 3: a location in double quotes or backticks is not read
+
+- **Kind:** fix
+- **Late Fix:** round 3
+- **Goal:** `readTap()` reads every `location:` value that Node writes; reaches Card Kinds: every Kind that owns a scenario ID, and every Card whose Phase runs the full suite; lanes or run modes: `standard` lane for `trace`, both lanes for `run` and `rerun`; edge-case inputs: `'` in the path of the repository or of the test file, and on POSIX a path with both `'` and `"`
+- **Depends on:** S22
+- **Tier:** junior - one pattern and its unescape, both pinned
+- **Restores:** R213-22 in `core/tools/workflow-core/tests/acceptance/p53-s22.test.mjs`; R213-23 in `core/tools/workflow-core/tests/acceptance/p53-s22.test.mjs`; R202-09 in `core/tools/workflow-core/tests/acceptance/p53-s22.test.mjs`; review - `LOCATION` reads only `location: '...'`, but Node and `gate-reporter.mjs` write the value with `util.inspect`, which also uses `"` and backticks
+- **Pre-fix:** f9375ff41df6bc49af541e86b713cbf6e1ff37ae
+- **Files:** edit `core/skills/pull-work/scripts/gate-suites-core.mjs`; edit `tests/unit/gate-suites-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/gate-suites-core.mjs:12 - LOCATION: the pattern of a location line`; `core/skills/pull-work/scripts/gate-suites-core.mjs:394 - readTap(): takes the location of a result`
+- **Decisions:**
+  - `LOCATION` accepts `'`, `"`, or a backtick as the opening quote, and needs the same quote at the end.
+  - After the match, `\\` and the escaped form of that quote are unescaped. `''` inside `'...'` stays valid as today. `\t`, `\n`, and every other escape stay as they are, because another runner may print a Windows path that is not escaped.
+  - The removal of `:<line>:<column>` stays as it is.
+  - Unit cases pin the three quotes, a path with an escaped quote, an escaped Windows path, a Windows path that is not escaped (`C:\temp\new`), and an opening quote with another closing quote, which gives no location.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; change a printed line or an exit code; change another reader
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R213-22|R213-23|R202-09)\]" core/tools/workflow-core/tests/acceptance/p53-s22.test.mjs` and `node --test --test-reporter=tap tests/unit/gate-suites-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 2 files
+- **Old lint errors left:** 0
+
+## S24 - Regression cases for S25
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Late Fix:** round 3
+- **Pre-fix:** f9375ff41df6bc49af541e86b713cbf6e1ff37ae
+- **Depends on:** none
+- **Adds:** R213-24, R213-25, R213-26, R213-27, R202-10, R201-12
+- **Restores:** R213-24, R213-25, R213-26, R213-27, R202-10, R201-12
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p53-s24.test.mjs`
+- **Goal:** a result is credited to the file that the runner started, and a failing test is searched in that file (R213, R202, R201). The finding: `trace` and the search for a failing test know only the file in which a test was registered, not the file that the runner started. Base: `calc` with P04, `Oracle` `tests/calc`, no sibling Plan, owned IDs `R3-01` and `R3-02`, `[R3-01]` passes in the locked unit suite `tests/calc/unit/p04-s02.test.mjs`, and `run` then `trace`. The helper is `tests/support/cases.mjs`, a file that registers the test its caller names. The other runner is a script of the temporary repository that expands folders and globs, also runs `.mjs` files, and prints the plain TAP of Node. "Covered" means that `trace` prints `Traceability: pass - 2 IDs` and exits 0. "Not covered" means that it prints `no passing test for: R3-02` and exits 1. Failing inputs:
+  - R213-24: Node lines, the locked `[R3-02] totals` is skipped, and the outside file `tests/unit/totals.mjs` passes that title: named by its path; matched by the glob `"tests/unit/*.mjs"`; behind the first step `node -v && `; with the deferral marker; with the ID built as `'[R3-' + '02] totals'`, once split and once marked; and the line `node --test` with the outside file `tests/unit/totals-test.mjs`: each is not covered; now each is covered.
+  - R213-25: the locked case is skipped, and `tests/unit/total.test.mjs` calls `check('[R3-' + '02] totals')` of the helper, which calls `test(title, ...)`: not covered; now it is covered.
+  - R213-26: the locked case is skipped, and `tests/unit/totals.mjs` passes the literal title, with the other runner: named by its path, matched by the glob `"tests/unit/*.mjs"`, with the deferral marker, and with the folder `tests`; also on a Node line with `--permission --allow-fs-read=* --allow-fs-write=* --allow-child-process`: each is not covered; now each is covered.
+  - R213-27: `tests/unit/total.test.mjs` holds the comment `// [R3-02] totals`, and the passing locked case (a) stands in `tests/calc/unit/totals.mjs`, which `"tests/calc/unit/*.mjs"` runs, or (b) is registered through the helper: each is covered; now each is not covered.
+  - R202-10: `tests/calc/h.test.mjs` registers `shared check` through the helper, and the test always fails: on a Node line `run` exits 1 with `Break: tests/calc/h.test.mjs - shared check`; on the line `node tools/run.mjs tests/calc/h.test.mjs` it exits 1 with a line that starts with `Break:`; now both exit 0 with `Suite: pass`.
+  - R201-12: `[R3-02] shared` through the same helper fails in `run` and by itself, and then a commit with the trailer that the `rerun` cases of `p49-s09.test.mjs` use for a `Late Fix` repairs `tests/calc/h.test.mjs`: `rerun` prints `Late Fix rerun: pass - 1 tests`; now it prints `Late Fix rerun: fail - 0 of 2 tests`, because the `Late Fix` runs its own test too, and the break stays open.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R213-24|R213-25|R213-26|R213-27|R202-10|R201-12)\]" core/tools/workflow-core/tests/acceptance/p53-s24.test.mjs` exits 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S25 - Late Fix round 3: the file that the runner started is not known
+
+- **Kind:** fix
+- **Late Fix:** round 3
+- **Goal:** a result is credited to the file that the runner started, and a failing test is searched in that file; reaches Card Kinds: every Kind that owns a scenario ID, and every Card whose Phase runs the full suite; lanes or run modes: `standard` lane for `trace`, both lanes for `run` and `rerun`, and results of split, marked, whole, and folder-above lines and of `alone` and `rerun` files; edge-case inputs: an outside file that `isTestFile` rejects, named, matched by a glob, or behind a first step; `node --test` with no path; an outside file or an outside caller of a helper that builds the ID at run time; a runner that names no started file; a Node step with a permission option; a passing locked case in an `Oracle` file that `isTestFile` rejects or that goes through a helper; and a failing test registered through a helper, with and without an ID
+- **Depends on:** S23, S24
+- **Tier:** senior - changes the reporter, the counting, and the search for a failing test
+- **Restores:** R213-24 in `core/tools/workflow-core/tests/acceptance/p53-s24.test.mjs`; R213-25 in `core/tools/workflow-core/tests/acceptance/p53-s24.test.mjs`; R213-26 in `core/tools/workflow-core/tests/acceptance/p53-s24.test.mjs`; R213-27 in `core/tools/workflow-core/tests/acceptance/p53-s24.test.mjs`; R202-10 in `core/tools/workflow-core/tests/acceptance/p53-s24.test.mjs`; R201-12 in `core/tools/workflow-core/tests/acceptance/p53-s24.test.mjs`; `core/tools/workflow-core/tests/acceptance/p37-s03.test.mjs`; `core/tools/workflow-core/tests/acceptance/p49-s07.test.mjs`; `core/tools/workflow-core/tests/acceptance/p49-s09.test.mjs`; `core/tools/workflow-core/tests/acceptance/p53-s06.test.mjs`; `core/tools/workflow-core/tests/acceptance/p53-s10.test.mjs`; `core/tools/workflow-core/tests/acceptance/p53-s12.test.mjs`; `core/tools/workflow-core/tests/acceptance/p53-s20.test.mjs`; `core/tools/workflow-core/tests/acceptance/p53-s22.test.mjs`; review - the trace and the search for a failing test do not know which file the runner started
+- **Pre-fix:** f9375ff41df6bc49af541e86b713cbf6e1ff37ae
+- **Files:** edit `core/skills/pull-work/scripts/gate-reporter.mjs`; edit `core/skills/pull-work/scripts/gate-suites-core.mjs`; edit `core/skills/pull-work/scripts/gate-suites.mjs`; edit `tests/unit/gate-suites-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/gate-reporter.mjs:15 - gateReporter(): one wrapping reporter`; `core/skills/pull-work/scripts/gate-suites-core.mjs:491 - outcomeOf(): what the run of one file says about a title`; `core/skills/pull-work/scripts/gate-suites.mjs:260 - locate(): the files of the failing tests`; `core/skills/pull-work/scripts/gate-suites.mjs:509 - titleCheck(): whether a result counts for an ID`
+- **Decisions:**
+  - This Card replaces three entries of S21: the one that treats a case registered in a helper as an unknown file, the one that limits the outside texts to files that `isTestFile` accepts, and "All other output is unchanged" for the reporter. The limit for a runner that names no file and an ID built at run time stays.
+  - Reporter: Node sends a `test:summary` event with `file` after the results of each started file. The reporter holds the events of a file until that event. Then it adds one more line, `started: '<file>'`, escaped like `location:`, to the YAML block of each passing and each failing test of the file. A `test:summary` with no `file`, such as with `--test-isolation=none`, and a Node release without the event leave the line out, and the unknown-file rule applies. No event is lost or put in another order, also when the run ends early.
+  - `readTap()` reads `started:` with the reader of `location:` (S23) and gives it as `started`.
+  - `trace` decides in this order:
+    1. A `location` that `isTestFile` accepts decides as today.
+    2. A started file outside the active `Oracle` never counts.
+    3. A started file inside it counts as today in an own part with only `Oracle` paths. Otherwise it counts when the `location` is in the `Oracle`, or when an `Oracle` file holds the literal `[<ID>]` and the text of the located file cannot give the title.
+    4. With no started file, the unknown-file rule of S21 applies. Its outside texts also take every other tracked or new file outside the `Oracle` set, outside `.workflow/`, and that is no Markdown file. In those files only an `[<ID>]` directly behind a quote or a backtick can give a title.
+  - `mergeResults()` also compares and keeps the started file, by the rule that S21 pins for `location`.
+  - `locate()` uses the started file before the `location`. So a `Break:` line, a run by itself, and a `rerun` name the file that the runner started, not the helper.
+  - `outcomeOf()` returns `silent` only when the run of the whole file reported a passing result other than one with the name of the file itself. So a helper that runs no test never proves that a failing test passed.
+  - The counting and text rules are pure functions in `gate-suites-core.mjs`.
+  - Unit cases: `judge passes a reported pass, or a silent pass of a whole file...` gets one other passing result in its `whole` run; its expected values stay. Every other unit case stays unchanged. New unit cases pin `started:` in `readTap()`, `mergeResults()` with a started file, both `outcomeOf()` answers through `judge()`, and each counting rule.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; run a test file twice in a full run; start a test in `trace`; change the text of a printed line or an exit code beyond what the Decisions state; change `withTap()`
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R213-24|R213-25|R213-26|R213-27|R202-10|R201-12)\]" core/tools/workflow-core/tests/acceptance/p53-s24.test.mjs` and `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p37-s03.test.mjs` and `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p49-s07.test.mjs` and `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p49-s09.test.mjs` and `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p53-s06.test.mjs` and `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p53-s10.test.mjs` and `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p53-s12.test.mjs` and `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p53-s20.test.mjs` and `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p53-s22.test.mjs` and `node --test --test-reporter=tap tests/unit/gate-suites-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 4 files
+- **Old lint errors left:** 0
+
+## S26 - Regression cases for S27
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Late Fix:** round 3
+- **Pre-fix:** f9375ff41df6bc49af541e86b713cbf6e1ff37ae
+- **Depends on:** none
+- **Adds:** R170-68
+- **Restores:** R170-68
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p53-s26.test.mjs`
+- **Goal:** the full suite runs when the path of the installed skills holds a character that a shell reads (R170). The finding: the URL of the reporter goes unquoted into the text of a shell command, and its list of encoded characters leaves out `;` and `|`. Failing input:
+  - R170-68: `core/skills` is copied into the folder `<temp>/a;b/`, and its `gate-suites.mjs` starts `run` and then `trace` for `calc` P04 with the suite line `node -v && node --test "tests/calc/unit/*.test.mjs" "tests/unit/*.test.mjs"`, where every case passes: `run` exits 0 and `trace` passes; now `run` exits 1 with `Break: the full suite failed and named no failing test`. On POSIX the same holds for the folder `a|b`. On Windows the shell is `cmd.exe` unless `ComSpec` names another, and `cmd.exe` accepts `;`. So on Windows the case removes every spelling of `ComSpec` from the environment and sets it to the `sh.exe` of Git, and it is skipped with a reason when no `sh.exe` is found.
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R170-68)\]" core/tools/workflow-core/tests/acceptance/p53-s26.test.mjs` exits 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; the case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S27 - Late Fix round 3: the reporter URL breaks shell command text
+
+- **Kind:** fix
+- **Late Fix:** round 3
+- **Goal:** the URL of the reporter needs no quoting in any shell; reaches Card Kinds: every Card whose Phase runs the full suite; lanes or run modes: both lanes, `run`, runs by itself, and `rerun`, in every shell start of a Node runner step; edge-case inputs: `;` in the path of the installed skills with a POSIX shell, and `|` on POSIX
+- **Depends on:** S25, S26
+- **Tier:** junior - one replace pattern, pinned
+- **Restores:** R170-68 in `core/tools/workflow-core/tests/acceptance/p53-s26.test.mjs`; `core/tools/workflow-core/tests/acceptance/p53-s20.test.mjs`; review - the reporter URL goes unquoted into shell text and is encoded by a list of forbidden characters that leaves out `;` and `|`
+- **Pre-fix:** f9375ff41df6bc49af541e86b713cbf6e1ff37ae
+- **Files:** edit `core/skills/pull-work/scripts/gate-suites.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/gate-suites.mjs:52 - REPORTER: the encoded URL of the reporter`
+- **Decisions:**
+  - Every character of the URL outside `[A-Za-z0-9_./:%-]` is percent-encoded, in place of the list of characters to encode. A character above `U+007F` cannot occur, because the URL has already encoded it.
+  - The comment of the constant says which characters stay.
+- **Do not:** edit `core/tools/workflow-core/tests/**`; quote the reporter value; change a printed line or an exit code
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R170-68)\]" core/tools/workflow-core/tests/acceptance/p53-s26.test.mjs` and `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p53-s20.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 1 files
+- **Old lint errors left:** 0

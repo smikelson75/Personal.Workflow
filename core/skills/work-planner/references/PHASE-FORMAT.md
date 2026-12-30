@@ -28,7 +28,7 @@ A card is the brief. The main session sends a `junior` or `senior` card's sectio
   - <SNN>: disputed - the field, the quoted line, and the reason.
   - <SNN>[, <SNN>...]: contradiction - <spec path>:<line> "<quote>" vs <spec path>:<line> "<quote>"
 - **Gate:**
-  - suite: `<full test command>`, excluding `Known failures`; a runner other than `node --test` must be written to report TAP on stdout. The suite line is splittable, or it is followed by the marker line below, which names why the sibling suites stay off.
+  - suite: `<full test command>`, excluding `Known failures`; a runner other than `node --test` must be written to report TAP on stdout. It names each `unit/` folder of locked unit suites once that folder holds a suite. The suite line is splittable, or it is followed by the marker line below, which names why the sibling suites stay off.
     - deferral: off - <reason>
   - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace <slug> <PNN>` followed by the owned scenario IDs as plain text
   - lock: `git diff --exit-code <Tests locked> -- <oracle paths>`
@@ -45,12 +45,12 @@ Write cards in plain, literal sentences. No pronouns pointing at other cards and
 - **Goal:** one sentence describing the observable result
 - **Depends on:** card IDs, or `none`
 - **Tier:** `junior` (`junior-engineer` agent; the default) | `senior` (`senior-engineer` agent) | `main` (the `/pull-work` session, inline) - one-line reason; the former value `delegate` runs as `junior`
-- **Scenarios** (`build`, `verify` only): `R3-01: Given <concrete>, when <concrete>, then <concrete>`, one per line. This card owns them. The Given names only the fault; the rest of the fixture is implicitly valid under the whole spec.
+- **Scenarios** (`build`, `verify` only): `R3-01 (acceptance): Given <concrete>, when <concrete>, then <concrete>` or `R3-02 (unit): Given <concrete>, when <concrete>, then <concrete>`, one per line, each with its kind after the ID (work-planner `## Slicing`); a scenario with no kind is an acceptance case of a Card approved earlier. This card owns them. The Given names only the fault; the rest of the fixture is implicitly valid under the whole spec.
 - **Restores:** (`fix` and `test-fix` only): scenario IDs owned by other cards, plus the gate finding being addressed; or `review - <finding>` for a defect from Review that no black-box test can express; or `cleanup - old lint errors in <path>` for a cleanup Card. Each entry is `<ID>`, `<ID>` in a backticked path (a sibling `Product`'s test), or a backticked path (a failing test with no scenario ID, run whole).
 - **Late Fix:** (`Late Fix` Cards only): `round <r>`; the Card also carries `- **Pre-fix:** <sha>`, `HEAD` before the round.
 - **Pre-fix:** <sha> (`Review` fix, `Claim fix`, and `Late Fix` Cards only; written only by `/pull-work`): `HEAD` before the round of the Card.
 - **Repair retry:** (`test-fix` Cards only; written only by `/pull-work`): the misses of the Card's one retry in Fixture Repair; a Card with this line gets no second retry.
-- **Acceptance tests** (`build`, `verify`, `test-fix`): repo-relative paths in backticks, with no aliases, written during phase review, including fixtures (a folder ends in `/`). Each card's tests live in files no other card uses. They are locked; implementers never edit them. The locked-test guard hook reads this line during Fixture Repair.
+- **Acceptance tests** (`build`, `verify`, `test-fix`): repo-relative paths in backticks, with no aliases, written during phase review, including fixtures (a folder ends in `/`). Each card's tests live in files no other card uses. A locked unit suite is named here too; it lies in `unit/` directly inside an `Oracle` path of the `Product`. They are locked; implementers never edit them. The locked-test guard hook reads this line during Fixture Repair.
 - **Files:** `create <path>` / `edit <path>`, the complete list (or `none` for `verify` cards). When a mutation Language Add-on is installed, `build` cards that add or edit mutated production code include the matching unit-test file path(s) here.
 - **Lint exceptions** (optional, only with a Lint Config): the Card's planned `Lint Exception`s, one sub-bullet each: `add <path> - <rule>[, <rule>...] - <line|function> - <reason>`, `add <path> - <rule>[, <rule>...] - file until <YYYY-MM-DD> - <reason>`, or `remove <path> - <rule>[, <rule>...] - <reason>`; a `file until` date is after the day of approval; approved with the Card at its Checkpoint.
 - **Suites** (cleanup Cards only): the existing suites that exercise the file, each a backticked path, or `none`.
@@ -60,6 +60,7 @@ Write cards in plain, literal sentences. No pronouns pointing at other cards and
 - **Old lint errors left** (optional, only with a Lint Config): the number of old lint errors in the files that the check after a `Review` fix, `Claim fix`, or `Late Fix` Card covered; written only by `focused-lint.mjs record`.
 - **Patterns:** `<path>:<line> - <what to copy from it>`, at least one per new file; name the function or text at that line, so the place is found when lines move
 - **Decisions:** pinned facts such as names, signatures, data shapes, and error categories, stated as facts and not as options
+- **Public functions:** (a Card that creates or changes a module, or that writes locked unit tests): one sub-bullet `<path>: <name and parameters> -> <result> - used by <production path>` per public function of its modules; `none` when its modules offer nothing. An older Card without the field is built as approved.
 - **Do not:** out-of-bounds files, behaviors, and dependencies; for engineer kinds this always includes the oracle paths
 - **Done when:** the output lines of `node .github/skills/pull-work/scripts/done-when.mjs own <slug> <PNN> <SNN>`, written after the Card's other fields, each line one command that exits 0. Each code span on this line is one command. Each command names test files one by one, never an Oracle folder or a glob. A `setup` Card names each suite its change affects by file path, written by hand. Target IDs, regexes, counts, and expected output stay plain text. A command holding a backtick is fenced with one backtick more than its longest backtick run, with one space inside each fence.
 - **Stop and report if:** conditions under which the agent must stop rather than improvise. Always includes needing a file outside `Files`, needing to change a locked test (engineer kinds), and the same failure after 3 attempts.
@@ -68,7 +69,7 @@ Write cards in plain, literal sentences. No pronouns pointing at other cards and
 
 ## Mutation Fix Card
 
-`/pull-work`'s `mutation-round.mjs` writes these `fix` Cards during a Gate, and nobody else edits them. Each one is a Card Schema card that also carries these labels, one bullet each:
+`/pull-work`'s `mutation-round.mjs` writes these `fix` Cards during a Gate, and nobody else edits them. Each one is a Card Schema card. Its `Files` never holds an `Oracle` path of any Plan: it edits the unit suites outside every `Oracle`, or creates one new suite under `tests/unit`, or under `unlocked/tests/unit` when `tests/unit` lies in an Oracle, when there is none, and its `Done when` runs the `unitSuites` and the new suite. The Card also carries these labels, one bullet each:
 
 - `Round base`: snapshot tree sha that the round's diff is measured from
 - `Targets`: one line per `survived` survivor the round must kill: its `id`, `file:line`, mutator, and exact mutated code; code holding a line break or outer spaces is a JSON string, marked `(JSON string)`
@@ -171,8 +172,8 @@ A miss goes to `node .github/skills/pull-work/scripts/oracle-edit.mjs retry <slu
 - **Depends on:** none
 - **Tier:** junior - mirrors an existing command handler
 - **Scenarios:**
-  - R3-01: Given ..., when ..., then ...
-  - R3-02: Given ..., when ..., then ... (failure)
+  - R3-01 (acceptance): Given ..., when ..., then ...
+  - R3-02 (acceptance): Given ..., when ..., then ... (failure)
 - **Acceptance tests:** `tests/acceptance/p02-s01.test.ts`, `tests/acceptance/fixtures/p02-s01/`
 - **Files:** create `src/...`; edit `src/...`; create `tests/unit/p02-s01.test.ts`
 - **Patterns:** `src/cli/check.ts:12 - command registration and exit-code handling`

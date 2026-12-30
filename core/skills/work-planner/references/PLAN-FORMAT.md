@@ -10,7 +10,7 @@ Phase files sit beside it as `phase-NN.md` ([format](PHASE-FORMAT.md)).
 - `Lane` line: `small` or `standard` (SKILL.md Lanes)
 - `Next` line
 - `Tests locked` ref
-- `Oracle` line: the repo-relative paths, in backticks, whose union holds every card's `Acceptance tests`, fixtures, and test configuration. The gate's lock command and the locked-test guard hook (`.github/hooks/scripts/guard-locked-tests.mjs`) read it.
+- `Oracle` line: the repo-relative paths, in backticks, whose union holds every card's `Acceptance tests` (locked unit suites included), fixtures, and test configuration. The gate's lock command and the locked-test guard hook (`.github/hooks/scripts/guard-locked-tests.mjs`) read it.
 - `Phase base` ref (legacy, optional): older plans carry it; `/pull-work` reads it only on `main`; on a Working Branch Gate mutation and Review diff against `main`, and Branch Landing drops a branch-only one
 - `Reconciled` line: the commit that last changed the spec when the plan was last reconciled with it; `/pull-work` compares the spec at `HEAD` with that commit
 - `Review pending` line, only while the active phase is in Review: the IDs of review-driven `fix` Cards still pending
