@@ -13,7 +13,10 @@ const SPEC = /^\.workflow\/specs\/([^/]+)-spec\.md$/;
 const PLAN = /^\.workflow\/plans\/([^/]+)\/plan\.md$/;
 const INCUBATION = /^\.workflow\/incubations\//;
 
-const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+function byUnit(a, b) {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+}
 const unixText = (text) => text.replace(/\r\n/g, '\n');
 const goodNext = (next) => next === 'done' || next === 'carry-forward';
 // An Entry is its name and `again`: a name that is used again is a new Entry.
@@ -46,7 +49,7 @@ export function parseLog(text) {
 }
 
 // The commit hash that a Plan's `Reconciled:` line names, or null.
-export const reconciledOf = (planText) => /^- Reconciled:\s*`([0-9a-f]{7,40})/m.exec(planText)?.[1] ?? null;
+const reconciledOf = (planText) => /^- Reconciled:\s*`([0-9a-f]{7,40})/m.exec(planText)?.[1] ?? null;
 
 export const refKey = (ref, slug) => `${ref}:${slug}`;
 
@@ -61,27 +64,38 @@ function sourcesOf(spec) {
   return names;
 }
 
+// The Product slugs whose Plan or spec a step changes; keeps the text of each changed Plan in `plans`.
+function changedSlugs(step, plans) {
+  const slugs = new Set();
+  for (const [path, text] of Object.entries(step.files)) {
+    const plan = PLAN.exec(path);
+    if (plan) {
+      plans.set(plan[1], text);
+      slugs.add(plan[1]);
+    }
+    const spec = SPEC.exec(path);
+    if (spec) slugs.add(spec[1]);
+  }
+  return slugs;
+}
+
+// The Reconciled commit of a Plan whose `Next` is finished, or null.
+function landedRef(planText) {
+  const ref = planText === null ? null : reconciledOf(planText);
+  return ref === null || !goodNext(nextOf(planText)) ? null : ref;
+}
+
 // The [{ ref, slug }] pairs whose spec text at the Reconciled commit a replay of the steps needs.
 export function reconciledRequests(steps) {
   const plans = new Map();
   const seen = new Set();
   const out = [];
   for (const step of steps) {
-    const slugs = new Set();
-    for (const [path, text] of Object.entries(step.files)) {
-      const plan = PLAN.exec(path);
-      if (plan) {
-        plans.set(plan[1], text);
-        slugs.add(plan[1]);
-      }
-      const spec = SPEC.exec(path);
-      if (spec) slugs.add(spec[1]);
-    }
+    const slugs = changedSlugs(step, plans);
     if (!step.onMain) continue;
     for (const slug of slugs) {
-      const text = plans.get(slug) ?? null;
-      const ref = text === null ? null : reconciledOf(text);
-      if (ref === null || !goodNext(nextOf(text)) || seen.has(refKey(ref, slug))) continue;
+      const ref = landedRef(plans.get(slug) ?? null);
+      if (ref === null || seen.has(refKey(ref, slug))) continue;
       seen.add(refKey(ref, slug));
       out.push({ ref, slug });
     }
@@ -143,21 +157,23 @@ export function replay({ steps, refSpecs = {}, mainDecides = false }) {
   };
 
   // A Relief stays the same one while consecutive versions of the file hold the same name, `again`, and Product.
-  const updateRelief = (relief, step) => {
+  const updateRelief = (relief) => {
     if (relief === null) {
       held = null;
       return;
     }
     const same = held !== null && isSameRelief(held.relief, relief);
     // `owner` stands for this Relief as the Entry that owns Sessions, also after it leaves the file.
-    held = same ? { ...held, relief } : {
-      relief,
-      heldAt: null,
-      heldStep: null,
-      shared: true,
-      baseline: null,
-      owner: { feature: { products: [relief.product] }, done: null, dropped: false },
-    };
+    held = same
+      ? { ...held, relief }
+      : {
+          relief,
+          heldAt: null,
+          heldStep: null,
+          shared: true,
+          baseline: null,
+          owner: { feature: { products: [relief.product] }, done: null, dropped: false },
+        };
   };
 
   // The Phases that `main` holds as `completed` when it first holds the Relief never count for it.
@@ -173,7 +189,9 @@ export function replay({ steps, refSpecs = {}, mainDecides = false }) {
     const candidates = entries.filter((e) => !e.dropped && (e.done === null || e.done >= first.step));
     const own = candidates.find((e) => e.feature.source === `${SESSION_DIR}${file}`);
     if (own !== undefined) return own;
-    const named = candidates.filter((e) => e.feature.source !== undefined && INCUBATION.test(e.feature.source) && text.includes(e.feature.source));
+    const named = candidates.filter(
+      (e) => e.feature.source !== undefined && INCUBATION.test(e.feature.source) && text.includes(e.feature.source),
+    );
     if (named.length === 1) return named[0];
     return first.rule3 !== null && !first.rule3.dropped ? first.rule3 : null;
   };
@@ -185,10 +203,11 @@ export function replay({ steps, refSpecs = {}, mainDecides = false }) {
     }
   };
 
-  const reliefDone = () => held.heldAt !== null
-    && completedOf(held.relief.product).filter((id) => !held.baseline.has(id)).length >= held.relief.phases;
+  const reliefDone = () =>
+    held.heldAt !== null &&
+    completedOf(held.relief.product).filter((id) => !held.baseline.has(id)).length >= held.relief.phases;
 
-  const recordGood = (touched, t) => {
+  const recordGood = (touched) => {
     const slugs = new Set();
     for (const path of touched) {
       const hit = PLAN.exec(path) ?? SPEC.exec(path);
@@ -207,7 +226,10 @@ export function replay({ steps, refSpecs = {}, mainDecides = false }) {
   };
 
   const evaluate = (e, owners) => {
-    const owned = [...owners].filter(([, owner]) => owner === e).map(([file]) => file).sort(byUnit);
+    const owned = [...owners]
+      .filter(([, owner]) => owner === e)
+      .map(([file]) => file)
+      .sort(byUnit);
     const belongs = owned.map((file) => ({ file, ...factsOf(state.get(`${SESSION_DIR}${file}`)) }));
     const specs = {};
     for (const slug of e.feature.products) {
@@ -224,7 +246,8 @@ export function replay({ steps, refSpecs = {}, mainDecides = false }) {
 
   const ownersNow = () => {
     const owners = new Map();
-    for (const [file, first] of sessions) if (state.has(`${SESSION_DIR}${file}`)) owners.set(file, ownerOf(file, first));
+    for (const [file, first] of sessions)
+      if (state.has(`${SESSION_DIR}${file}`)) owners.set(file, ownerOf(file, first));
     return owners;
   };
 
@@ -234,29 +257,32 @@ export function replay({ steps, refSpecs = {}, mainDecides = false }) {
     return held.heldStep < t || held.heldAt === 'tip' ? held.owner : null;
   };
 
-  steps.forEach((step, t) => {
-    // Read before this step changes the completed Phases.
-    const wasDone = held !== null && reliefDone();
-    const touched = apply(step);
-    if (step.onMain) recordCompleted(touched);
-    if (touched.has(QUEUE_FILE)) {
-      const parsed = parseQueue(state.get(QUEUE_FILE) ?? null);
-      if (parsed.ok) {
-        updateEntries(parsed.queue.features, t);
-        if (step.onMain || !mainDecides) updateRelief(parsed.queue.relief);
-      }
-    }
-    if (held !== null && held.heldAt === null) {
-      if (step.onMain && touched.has(QUEUE_FILE)) hold(step.hash, t, step.shared !== false);
-      else if (step.tip && t === steps.length - 1) hold('tip', t, true);
-    }
+  const readQueue = (step, t) => {
+    const parsed = parseQueue(state.get(QUEUE_FILE) ?? null);
+    if (!parsed.ok) return;
+    updateEntries(parsed.queue.features, t);
+    if (step.onMain || !mainDecides) updateRelief(parsed.queue.relief);
+  };
+
+  const holdAt = (step, t, touched) => {
+    if (held === null || held.heldAt !== null) return;
+    if (step.onMain && touched.has(QUEUE_FILE)) hold(step.hash, t, step.shared !== false);
+    else if (step.tip && t === steps.length - 1) hold('tip', t, true);
+  };
+
+  const recordSessions = (touched, t, wasDone) => {
     for (const path of touched) {
       const hit = SESSION.exec(path);
       if (hit && state.has(path) && !sessions.has(hit[1])) {
-        sessions.set(hit[1], { step: t, rule3: currentRelief(t, wasDone) ?? inFile.find((e) => e.done === null) ?? null });
+        sessions.set(hit[1], {
+          step: t,
+          rule3: currentRelief(t, wasDone) ?? inFile.find((e) => e.done === null) ?? null,
+        });
       }
     }
-    if (step.onMain) recordGood(touched, t);
+  };
+
+  const closeEntries = (t) => {
     const open = inFile.filter((e) => e.done === null);
     if (open.length === 0) return;
     const owners = ownersNow();
@@ -264,10 +290,25 @@ export function replay({ steps, refSpecs = {}, mainDecides = false }) {
       e.last = evaluate(e, owners);
       if (e.last.landed.length === e.feature.products.length) e.done = t;
     }
+  };
+
+  steps.forEach((step, t) => {
+    // Read before this step changes the completed Phases.
+    const wasDone = held !== null && reliefDone();
+    const touched = apply(step);
+    if (step.onMain) recordCompleted(touched);
+    if (touched.has(QUEUE_FILE)) readQueue(step, t);
+    holdAt(step, t, touched);
+    recordSessions(touched, t, wasDone);
+    if (step.onMain) recordGood(touched);
+    closeEntries(t);
   });
 
   return {
-    relief: held === null ? null : { relief: held.relief, heldAt: held.heldAt, done: reliefDone(), ...evaluate(held.owner, ownersNow()) },
+    relief:
+      held === null
+        ? null
+        : { relief: held.relief, heldAt: held.heldAt, done: reliefDone(), ...evaluate(held.owner, ownersNow()) },
     entries: inFile.map((e) => ({
       feature: e.feature,
       done: e.done !== null,

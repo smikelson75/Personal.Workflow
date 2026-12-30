@@ -658,17 +658,17 @@
     {
       "path": "core/tools/workflow-core/tests/acceptance/p41-s02.test.mjs",
       "state": "waiting",
-      "seconds": 226.6
+      "seconds": 39.9
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p41-s03.test.mjs",
       "state": "waiting",
-      "seconds": 161
+      "seconds": 16.3
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p41-s04.test.mjs",
       "state": "waiting",
-      "seconds": 252.4
+      "seconds": 47.5
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p41-s05.test.mjs",
@@ -688,12 +688,12 @@
     {
       "path": "core/tools/workflow-core/tests/acceptance/p42-s01.test.mjs",
       "state": "waiting",
-      "seconds": 181.2
+      "seconds": 34.7
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p42-s02.test.mjs",
       "state": "waiting",
-      "seconds": 125
+      "seconds": 22.5
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p42-s03.test.mjs",
@@ -703,12 +703,13 @@
     {
       "path": "core/tools/workflow-core/tests/acceptance/p42-s04.test.mjs",
       "state": "waiting",
-      "seconds": 147.4
+      "seconds": 100.7
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p42-s05.test.mjs",
-      "state": "waiting",
-      "seconds": 111.9
+      "state": "stays",
+      "seconds": 111.9,
+      "reason": "every case proves what `apply` commits, restores, or leaves unwritten in a real repository"
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p42-s06.test.mjs",
@@ -738,22 +739,22 @@
     {
       "path": "core/tools/workflow-core/tests/acceptance/p43-s02.test.mjs",
       "state": "waiting",
-      "seconds": 135.8
+      "seconds": 20.5
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p43-s03.test.mjs",
       "state": "waiting",
-      "seconds": 168
+      "seconds": 54.4
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p43-s04.test.mjs",
       "state": "waiting",
-      "seconds": 133.6
+      "seconds": 19.8
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p43-s05.test.mjs",
       "state": "waiting",
-      "seconds": 387
+      "seconds": 90
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p43-s07.test.mjs",
@@ -768,22 +769,25 @@
     {
       "path": "core/tools/workflow-core/tests/acceptance/p43-s11.test.mjs",
       "state": "waiting",
-      "seconds": 384.6
+      "seconds": 43
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p43-s12.test.mjs",
       "state": "waiting",
-      "seconds": 320.1
+      "seconds": 69.9
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p43-s17.test.mjs",
       "state": "waiting",
-      "seconds": 536.9
+      "seconds": 57.3
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p43-s18.test.mjs",
-      "state": "waiting",
-      "seconds": 220.4
+      "state": "moved",
+      "seconds": 220.4,
+      "to": [
+        "core/tools/workflow-core/tests/unit/p57-s05.test.mjs"
+      ]
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p43-s19.test.mjs",
@@ -1221,6 +1225,11 @@
       "seconds": 25.1
     },
     {
+      "path": "tests/home-repo-workflow/p03-s02.test.mjs",
+      "state": "waiting",
+      "seconds": 9.8
+    },
+    {
       "path": "tests/home-repo-workflow/p03-s03.test.mjs",
       "state": "waiting",
       "seconds": 23.9
@@ -1599,6 +1608,11 @@
       "path": "tests/skill-review/p09-s06.test.mjs",
       "state": "waiting",
       "seconds": 87.2
+    },
+    {
+      "path": "tests/skill-review/p09-s07.test.mjs",
+      "state": "waiting",
+      "seconds": 13.6
     },
     {
       "path": "tests/skill-review/p09-s09.test.mjs",

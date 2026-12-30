@@ -70,23 +70,6 @@ test('[R191-13] an uncommitted Feature Queue (unstaged, staged, or untracked) ex
   }
 });
 
-test('[R191-14] main checked out with an open Working Branch exits 3 open-working-branch', () => {
-  for (const sub of SUBS) {
-    const repo = queueRepo();
-    try {
-      base(repo);
-      repo.git('checkout', '-b', 'workflow/calc-p02');
-      repo.plan('calc', { next: 'P02 S03', rows: [['P01', 'completed'], ['P02', 'in progress']] });
-      repo.phase('calc', 'P02', [['S03', 'build']]);
-      repo.commit('work: calc p02');
-      repo.git('checkout', 'main');
-      expectStop(repo, sub, 'queue: open-working-branch: switch to workflow/calc-p02, then rerun.');
-    } finally {
-      repo.cleanup();
-    }
-  }
-});
-
 test('[R191-15] a detached HEAD exits 3 detached-head and a merge in progress exits 3 merge-in-progress', () => {
   for (const sub of SUBS) {
     const repo = queueRepo();

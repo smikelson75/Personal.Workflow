@@ -48,18 +48,6 @@ function openPhase(repo) {
   repo.commit('work: P03');
 }
 
-// A `fix-total` that `main` held before P03 landed there, so it is done.
-function doneReliefRepo() {
-  const repo = baseRepo();
-  holdRelief(repo);
-  repo.plan('calc', {
-    next: 'plan P04',
-    rows: [['P01', 'completed'], ['P02', 'completed'], ['P03', 'completed'], ['P04', 'planned']],
-  });
-  repo.commit('feat: land P03');
-  return repo;
-}
-
 function withRepo(build, body) {
   const repo = build();
   try {
@@ -146,92 +134,5 @@ test('[R189-10] a second add-relief is refused while the Relief is pending or ac
   });
   withRepo(activeReliefRepo, (repo) => {
     assertRefused(repo, 'apply', [other], 'queue: relief-exists: fix-total is active; finish or drop it first.');
-  });
-});
-
-test('[R191-25] apply removes a done Relief, lets a new one replace it, and refuses its name again', () => {
-  withRepo(doneReliefRepo, (repo) => {
-    const before = repo.git('rev-parse', 'HEAD');
-    assertOk(repo, 'apply', []);
-    assert.deepEqual(committedQueue(repo), { features: [EXPORT], relief: null });
-    assert.equal(repo.git('rev-parse', 'HEAD~1'), before);
-  });
-  withRepo(doneReliefRepo, (repo) => {
-    const out = assertOk(repo, 'apply', [{ ...ADD, name: 'other' }]);
-    assert.deepEqual(committedQueue(repo), { features: [EXPORT], relief: { ...RELIEF, name: 'other' } });
-    assert.ok(out.includes('Relief: other on calc (defect) - active'), out.join('\n'));
-    assert.ok(repo.status().includes('Relief: other on calc (defect) - active'), repo.status().join('\n'));
-  });
-  withRepo(doneReliefRepo, (repo) => {
-    assertRefused(repo, 'apply', [ADD], 'queue: duplicate-name: fix-total');
-  });
-});
-
-test('[R190-13] amend-relief to the change route gives the brain-storm command', () => {
-  withRepo(activeReliefRepo, (repo) => {
-    const out = assertOk(repo, 'apply', [{ op: 'amend-relief', name: 'fix-total', route: 'change' }]);
-    assert.deepEqual(committedQueue(repo).relief, { ...RELIEF, route: 'change' });
-    assert.equal(
-      out.at(-1),
-      'Next: /brain-storm total ignores negative rows - Relief fix-total, Product: calc, one Phase only',
-      out.join('\n'),
-    );
-  });
-});
-
-test('[R190-14] amend-relief raises phases of a done Relief by exactly 1 and makes it active again', () => {
-  withRepo(doneReliefRepo, (repo) => {
-    assertOk(repo, 'apply', [{ op: 'amend-relief', name: 'fix-total', phases: 2 }]);
-    assert.deepEqual(committedQueue(repo).relief, { ...RELIEF, phases: 2 });
-    const shown = repo.status();
-    assert.ok(shown.includes(ACTIVE_LINE), shown.join('\n'));
-    assert.ok(shown.includes('Paused: export'), shown.join('\n'));
-  });
-  for (const phases of [1, 3]) {
-    withRepo(doneReliefRepo, (repo) => {
-      assertRefused(
-        repo,
-        'apply',
-        [{ op: 'amend-relief', name: 'fix-total', phases }],
-        'queue: invalid-change: changes[0].phases is not 2, one more than now',
-      );
-    });
-  }
-});
-
-test('[R191-26] preview refuses each badly formed Relief change with its own detail', () => {
-  const { route, ...noRoute } = ADD;
-  const additions = [
-    [noRoute, 'changes[0].route is missing'],
-    [{ ...ADD, phases: 2 }, 'changes[0] has extra field phases'],
-    [{ ...ADD, route: 'urgent' }, 'changes[0].route is not defect or change'],
-    [{ ...ADD, product: 'Calc' }, 'changes[0].product is not a Product slug'],
-    [{ ...ADD, focus: '' }, 'changes[0].focus is not one non-empty line'],
-  ];
-  const amendments = [
-    [{ op: 'amend-relief', name: 'fix-total' }, 'changes[0] changes nothing'],
-    [{ op: 'amend-relief', name: 'fix-total', phases: 0 }, 'changes[0].phases is not an integer of 1 or more'],
-  ];
-  // An add runs with no Relief in the file, and an amend with one, so each change has one fault.
-  for (const [build, cases] of [[baseRepo, additions], [activeReliefRepo, amendments]]) {
-    withRepo(build, (repo) => {
-      for (const [change, detail] of cases) {
-        assertRefused(repo, 'preview', [change], `queue: invalid-change: ${detail}`);
-      }
-    });
-  }
-});
-
-test('[R188-11] a Relief change names only the Relief, its name is unique, and drop ends it', () => {
-  withRepo(activeReliefRepo, (repo) => {
-    for (const name of ['export', 'ghost']) {
-      assertRefused(repo, 'preview', [{ op: 'amend-relief', name, focus: 'totals' }], `queue: unknown-entry: ${name}`);
-    }
-    const out = assertOk(repo, 'preview', [{ op: 'drop', name: 'fix-total' }]);
-    assert.ok(out.includes('Active: export'), out.join('\n'));
-    assert.ok(!out.some((line) => line.startsWith('Relief:')), out.join('\n'));
-  });
-  withRepo(baseRepo, (repo) => {
-    assertRefused(repo, 'preview', [{ ...ADD, name: 'export' }], 'queue: duplicate-name: export');
   });
 });

@@ -2,7 +2,6 @@
 // Queue, in `queue.mjs status`, `preview`, `apply`, and `relief.mjs`.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { repoRoot } from '../../support/harness.mjs';
@@ -12,12 +11,8 @@ const RELIEF_SCRIPT = join(repoRoot, 'core/skills/queue/scripts/relief.mjs');
 const SESSION = 'context-2026-12-21-0900.md';
 const EXPORT = { name: 'export', products: ['calc'], focus: 'faster export' };
 const FIX = { name: 'fix-total', product: 'calc', route: 'defect', focus: 'total ignores negative rows', phases: 1 };
-const ADD_FIX = { op: 'add-relief', name: 'fix-total', product: 'calc', route: 'defect', focus: 'total ignores negative rows' };
-const DROP_FIX = { op: 'drop', name: 'fix-total' };
-const OTHER = { op: 'add-relief', name: 'other', product: 'calc', route: 'defect', focus: 'another harm' };
 const DONE_TWO = [['P01', 'completed'], ['P02', 'completed']];
 const ACTIVE = 'Relief: fix-total on calc (defect) - active';
-const pending = (branch) => `Relief: fix-total on calc (defect) - pending until ${branch} lands on main`;
 
 function withRepo(body) {
   const repo = queueRepo();
@@ -107,29 +102,6 @@ const assertReliefLines = (lines, expected, label) =>
 
 const reliefAt = (repo, rev) => JSON.parse(repo.git('show', `${rev}:${QUEUE_FILE}`)).relief;
 
-// `apply` of a second Relief must be refused and change neither HEAD nor the file.
-function assertReliefExists(repo, state) {
-  const snap = () => ({ head: repo.git('rev-parse', 'HEAD'), file: readFileSync(join(repo.dir, QUEUE_FILE), 'utf8') });
-  const before = snap();
-  const res = run(repo, 'apply', [OTHER]);
-  assert.equal(res.status, 3, `apply of a second Relief: exit code; stdout:\n${res.stdout}stderr: ${res.stderr}`);
-  assert.equal(res.stderr, `queue: relief-exists: fix-total is ${state}; finish or drop it first.\n`);
-  assert.equal(res.stdout, '');
-  assert.deepEqual(snap(), before, 'a refused apply changed HEAD or the file');
-}
-
-// `calc-p03` and `report-p01` are cut before any Relief; `fix-total` is applied on `report-p01`, which lands.
-function landedAddRepo(repo) {
-  baseRepo(repo);
-  openCalcBranch(repo);
-  openProductBranch(repo, 'report');
-  repo.git('checkout', '-q', 'workflow/report-p01');
-  assertOk(repo, 'apply', [ADD_FIX]);
-  landProductBranch(repo, 'report');
-  assert.equal(reliefAt(repo, 'main')?.name, 'fix-total', 'setup: main holds fix-total');
-  assert.equal(reliefAt(repo, 'workflow/calc-p03'), null, 'setup: calc-p03 holds no Relief');
-}
-
 // Branch `notes` changes only docs/n.md and is cut before `main` holds `fix-total`; `notes` is left checked out.
 function notesRepo(repo) {
   baseRepo(repo);
@@ -143,76 +115,12 @@ function notesRepo(repo) {
   assert.equal(reliefAt(repo, 'HEAD'), null, 'setup: notes holds no Relief');
 }
 
-test('[R189-11] a Relief that landed with one branch is pending for an older open branch that lacks it', () => {
-  withRepo((repo) => {
-    landedAddRepo(repo);
-    const line = pending('workflow/calc-p03');
-    for (const branch of ['main', 'workflow/calc-p03']) {
-      repo.git('checkout', '-q', branch);
-      const lines = statusLines(repo);
-      assertReliefLines(lines, [line], `status on ${branch}`);
-      assert.equal(lines[lines.indexOf(line) + 1], 'Active: export', `status on ${branch}; output:\n${lines.join('\n')}`);
-      assert.equal(lines.at(-1), 'Next: /pull-work calc', `status on ${branch}; output:\n${lines.join('\n')}`);
-    }
-  });
-});
-
-test('[R189-12] an older open branch that lacks main\'s pending Relief cannot add a second one', () => {
-  withRepo((repo) => {
-    landedAddRepo(repo);
-    repo.git('checkout', '-q', 'workflow/calc-p03');
-    assertReliefExists(repo, 'pending');
-  });
-});
-
-test('[R189-13] a branch with no Phase work that lacks main\'s Relief shows it active and cannot add a second one', () => {
-  withRepo((repo) => {
-    notesRepo(repo);
-    const lines = statusLines(repo);
-    assertReliefLines(lines, [ACTIVE], 'status on notes');
-    assert.deepEqual(lines.filter((line) => line.startsWith('Paused:')), ['Paused: export'], lines.join('\n'));
-    assertReliefExists(repo, 'active');
-  });
-});
-
-test('[R189-14] an older open retire branch leaves main\'s Relief pending', () => {
-  withRepo((repo) => {
-    baseRepo(repo);
-    repo.git('branch', 'workflow/retire-aaa');
-    holdRelief(repo);
-    assert.equal(reliefAt(repo, 'workflow/retire-aaa'), null, 'setup: the retire branch holds no Relief');
-    const lines = statusLines(repo);
-    assert.equal(lines[0], 'Feature Queue: workflow/retire-aaa', `setup: the retire branch is read; output:\n${lines.join('\n')}`);
-    assertReliefLines(lines, [pending('workflow/retire-aaa')], 'status on main');
-  });
-});
-
 test('[R190-23] relief.mjs on a branch that lacks main\'s active Relief prints it', () => {
   withRepo((repo) => {
     notesRepo(repo);
     const res = repo.run(['calc'], { script: RELIEF_SCRIPT });
     assert.equal(res.status, 0, `relief.mjs exit code; stderr: ${res.stderr}`);
     assert.equal(res.stdout, '{"name":"fix-total","route":"defect","sessions":[]}\n');
-  });
-});
-
-test('[R186-28] a Relief that another branch dropped and landed is not brought back by an older copy', () => {
-  withRepo((repo) => {
-    baseRepo(repo);
-    holdRelief(repo);
-    openCalcBranch(repo);
-    openProductBranch(repo, 'report');
-    repo.git('checkout', '-q', 'workflow/report-p01');
-    assertOk(repo, 'apply', [DROP_FIX]);
-    landProductBranch(repo, 'report');
-    assert.equal(reliefAt(repo, 'main'), null, 'setup: main dropped fix-total');
-    assert.equal(reliefAt(repo, 'workflow/calc-p03')?.name, 'fix-total', 'setup: calc-p03 holds the old copy');
-
-    for (const branch of ['main', 'workflow/calc-p03']) {
-      repo.git('checkout', '-q', branch);
-      assertReliefLines(statusLines(repo), [], `status on ${branch}`);
-    }
-    assertOk(repo, 'preview', [OTHER]);
   });
 });
 

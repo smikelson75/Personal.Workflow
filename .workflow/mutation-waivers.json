@@ -960,25 +960,24 @@
     {
       "file": "core/skills/queue/scripts/queue-change-core.mjs",
       "mutator": "CallExpression",
-      "source": "        live.delete(name);",
+      "source": "    draft.live.delete(name);",
       "diff": ";",
-      "occurrences": [
-        1,
-        2
-      ],
-      "reason": "nothing reads live between the delete and insert, and insert ends with live.add(feature.name)",
-      "approvedBy": "developer"
-    },
-    {
-      "file": "core/skills/queue/scripts/queue-change-core.mjs",
-      "mutator": "ConditionalExpression",
-      "source": "    if (inFlight === null || indexOf(inFlight) < 0) return null;",
-      "diff": "false",
       "occurrences": [
         1
       ],
-      "reason": "inFlight is normalised to null and no Feature name is null, so indexOf(null) < 0 returns null either way",
-      "approvedBy": "developer"
+      "reason": "`live` is only tested for Features in the draft, and a re-added name is put in `live` by `insert`",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-change-core.mjs",
+      "mutator": "CallExpression",
+      "source": "  draft.live.delete(name);",
+      "diff": ";",
+      "occurrences": [
+        1
+      ],
+      "reason": "`insert` counts only the remaining Features and adds the moved name back",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/queue/scripts/queue-change-core.mjs",
@@ -989,6 +988,17 @@
         1
       ],
       "reason": "no input within the contract differs: featureAgain passes find() results, and reliefAgain could pass null only with an undefined name, which parseChanges refuses",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-change-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (inFlight === null || indexOf(draft, inFlight) < 0) return null;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "this is the `inFlight === null` operand; no Feature has a null name, so `indexOf` is below 0 and null is still returned",
       "approvedBy": "mutation-reviewer"
     },
     {
@@ -1027,13 +1037,24 @@
     {
       "file": "core/skills/queue/scripts/queue-core.mjs",
       "mutator": "ArrayDeclaration",
-      "source": "  const wanted = active ? [held.relief.product] : feature?.products ?? [];",
+      "source": "  const wanted = active ? [held.relief.product] : (feature?.products ?? []);",
       "diff": "[\"Stryker was here\"]",
       "occurrences": [
         1
       ],
-      "reason": "wanted is only compared with branch Product slugs, and the mutant string is not a slug",
-      "approvedBy": "developer"
+      "reason": "the placeholder has an undefined `cut`, whose index -1 is never greater than `held`",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  warning = [],",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "a one-item `warning` prints nothing",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/queue/scripts/queue-core.mjs",
@@ -1070,17 +1091,6 @@
     },
     {
       "file": "core/skills/queue/scripts/queue-core.mjs",
-      "mutator": "ArrayDeclaration",
-      "source": "export function renderStatus({ branch, open, parked, live = null, relief = null, allDone = false, warning = [], next = null, blocked = null, mismatch = [] }) {",
-      "diff": "[\"Stryker was here\"]",
-      "occurrences": [
-        1
-      ],
-      "reason": "warning is read only by the length > 1 test and the join inside it, so a default of length 1 prints nothing",
-      "approvedBy": "developer"
-    },
-    {
-      "file": "core/skills/queue/scripts/queue-core.mjs",
       "mutator": "ConditionalExpression",
       "source": "      if (cells.length >= 3 && /^P\\d+$/.test(cells[0])) rows.push(cells);",
       "diff": "true",
@@ -1104,46 +1114,79 @@
     {
       "file": "core/skills/queue/scripts/queue-core.mjs",
       "mutator": "ConditionalExpression",
-      "source": "const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);",
+      "source": "  return a > b ? 1 : 0;",
       "diff": "false",
       "occurrences": [
         1
       ],
-      "reason": "same reason as EqualityOperator#3",
-      "approvedBy": "developer"
+      "reason": "V8 `sort` only tests whether the result is below 0",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/queue/scripts/queue-core.mjs",
       "mutator": "ConditionalExpression",
-      "source": "const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);",
+      "source": "  return a > b ? 1 : 0;",
       "diff": "true",
       "occurrences": [
         1
       ],
-      "reason": "same reason as EqualityOperator#3",
-      "approvedBy": "developer"
+      "reason": "unique keys, so the `true` result for non-less pairs equals the original",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/queue/scripts/queue-core.mjs",
       "mutator": "EqualityOperator",
-      "source": "const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);",
+      "source": "  if (a < b) return -1;",
       "diff": "a <= b",
       "occurrences": [
         1
       ],
-      "reason": "changes only the result for a greater name or equal keys, and V8 sort acts only on a result below 0",
-      "approvedBy": "developer"
+      "reason": "the sorted keys are unique, so equal pairs never occur",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/queue/scripts/queue-core.mjs",
       "mutator": "EqualityOperator",
-      "source": "const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);",
+      "source": "  return a > b ? 1 : 0;",
+      "diff": "a <= b",
+      "occurrences": [
+        1
+      ],
+      "reason": "V8 `sort` only tests whether the result is below 0",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  return a > b ? 1 : 0;",
       "diff": "a >= b",
       "occurrences": [
         1
       ],
-      "reason": "same reason as EqualityOperator#3",
-      "approvedBy": "developer"
+      "reason": "the sorted keys are unique",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "    { hasPlan: true, spec: plan.specChanged ? 'changed' : 'unchanged', parts: partsOf(plan.next) },",
+      "diff": "\"\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "this is the `'unchanged'` literal, and `planningDueReason` only tests for `'changed'`",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  'landed',",
+      "diff": "\"\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "`featureStatus` takes only Features that are not done, so not every row is `landed`",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/queue/scripts/queue-core.mjs",
@@ -1159,35 +1202,13 @@
     {
       "file": "core/skills/queue/scripts/queue-core.mjs",
       "mutator": "StringLiteral",
-      "source": "  const supersedes = line.includes('Supersedes:') ? line.slice(line.indexOf('Supersedes:')).match(/context-[^\\s`,;]*\\.md/g) ?? [] : [];",
+      "source": "  const supersedes = line.includes('Supersedes:')",
       "diff": "\"\"",
       "occurrences": [
         1
       ],
-      "reason": "for the empty default line, slice(-1) is empty and match gives null, so the result is [] as before",
-      "approvedBy": "developer"
-    },
-    {
-      "file": "core/skills/queue/scripts/queue-core.mjs",
-      "mutator": "StringLiteral",
-      "source": "  { hasPlan: true, spec: plan.specChanged ? 'changed' : 'unchanged', parts: partsOf(plan.next) },",
-      "diff": "\"\"",
-      "occurrences": [
-        1
-      ],
-      "reason": "planningDueReason compares the spec value only to changed, so empty and unchanged behave the same",
-      "approvedBy": "developer"
-    },
-    {
-      "file": "core/skills/queue/scripts/queue-core.mjs",
-      "mutator": "StringLiteral",
-      "source": "const STAGES = ['draft session', 'needs session', 'needs spec', 'needs plan', 'planning', 'ready to land', 'building', 'landed'];",
-      "diff": "\"\"",
-      "occurrences": [
-        1
-      ],
-      "reason": "differs only for a Feature whose Products all landed, which is done and never reaches featureStatus",
-      "approvedBy": "developer"
+      "reason": "the line is empty or contains `Supersedes:`, and both give the same list",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/queue/scripts/queue-file-core.mjs",
@@ -1247,24 +1268,24 @@
     {
       "file": "core/skills/queue/scripts/queue-history-core.mjs",
       "mutator": "BooleanLiteral",
-      "source": "      shared: true,",
+      "source": "          shared: true,",
       "diff": "false",
       "occurrences": [
         1
       ],
-      "reason": "shared is read only when heldAt is not null, and hold sets both at the same time",
-      "approvedBy": "developer"
+      "reason": "`hold` sets `shared` before anything reads it",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/queue/scripts/queue-history-core.mjs",
       "mutator": "ConditionalExpression",
-      "source": "      const ref = text === null ? null : reconciledOf(text);",
-      "diff": "false",
+      "source": "      (e) => e.feature.source !== undefined && INCUBATION.test(e.feature.source) && text.includes(e.feature.source),",
+      "diff": "true",
       "occurrences": [
         1
       ],
-      "reason": "reconciledOf(null) tests the text null and gives null, the same as the null branch",
-      "approvedBy": "developer"
+      "reason": "this is the `source !== undefined` operand, and `INCUBATION` rejects the string `undefined`",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/queue/scripts/queue-history-core.mjs",
@@ -1302,17 +1323,6 @@
     {
       "file": "core/skills/queue/scripts/queue-history-core.mjs",
       "mutator": "ConditionalExpression",
-      "source": "    const named = candidates.filter((e) => e.feature.source !== undefined && INCUBATION.test(e.feature.source) && text.includes(e.feature.source));",
-      "diff": "true",
-      "occurrences": [
-        1
-      ],
-      "reason": "INCUBATION.test(undefined) tests the text undefined and fails, so the guard is redundant",
-      "approvedBy": "developer"
-    },
-    {
-      "file": "core/skills/queue/scripts/queue-history-core.mjs",
-      "mutator": "ConditionalExpression",
       "source": "    if (!factsCache.has(text)) factsCache.set(text, sessionFacts(text));",
       "diff": "true",
       "occurrences": [
@@ -1335,13 +1345,13 @@
     {
       "file": "core/skills/queue/scripts/queue-history-core.mjs",
       "mutator": "ConditionalExpression",
-      "source": "    if (touched.has(QUEUE_FILE)) {",
+      "source": "    if (touched.has(QUEUE_FILE)) readQueue(step, t);",
       "diff": "true",
       "occurrences": [
         1
       ],
-      "reason": "re-parsing unchanged queue text gives equal Entries with the same names",
-      "approvedBy": "developer"
+      "reason": "re-reading an unchanged queue leaves the Entries and the Relief as they are",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/queue/scripts/queue-history-core.mjs",
@@ -1357,46 +1367,68 @@
     {
       "file": "core/skills/queue/scripts/queue-history-core.mjs",
       "mutator": "ConditionalExpression",
-      "source": "const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);",
+      "source": "  const ref = planText === null ? null : reconciledOf(planText);",
       "diff": "false",
       "occurrences": [
         1
       ],
-      "reason": "a greater name gives 0 instead of 1, and V8 sort acts only on a result below 0",
-      "approvedBy": "developer"
+      "reason": "`reconciledOf(null)` matches nothing and returns null",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/queue/scripts/queue-history-core.mjs",
       "mutator": "ConditionalExpression",
-      "source": "const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);",
+      "source": "  return a > b ? 1 : 0;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "V8 `sort` only tests whether the result is below 0",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-history-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  return a > b ? 1 : 0;",
       "diff": "true",
       "occurrences": [
         1
       ],
-      "reason": "unique names never compare equal, and V8 sort acts only on a result below 0",
-      "approvedBy": "developer"
+      "reason": "unique names, so non-less pairs are always greater",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/queue/scripts/queue-history-core.mjs",
       "mutator": "EqualityOperator",
-      "source": "const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);",
+      "source": "  if (a < b) return -1;",
       "diff": "a <= b",
       "occurrences": [
         1
       ],
-      "reason": "a greater name gives 0 instead of 1, and V8 sort acts only on a result below 0",
-      "approvedBy": "developer"
+      "reason": "the sorted file names are unique",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/queue/scripts/queue-history-core.mjs",
       "mutator": "EqualityOperator",
-      "source": "const byUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);",
+      "source": "  return a > b ? 1 : 0;",
+      "diff": "a <= b",
+      "occurrences": [
+        1
+      ],
+      "reason": "V8 `sort` only tests whether the result is below 0",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-history-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  return a > b ? 1 : 0;",
       "diff": "a >= b",
       "occurrences": [
         1
       ],
-      "reason": "unique names never compare equal, and V8 sort acts only on a result below 0",
-      "approvedBy": "developer"
+      "reason": "the sorted file names are unique",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/queue/scripts/queue-history-core.mjs",
@@ -1408,6 +1440,513 @@
       ],
       "reason": "parseQueue already forces a source to start with .workflow/, so the missing ^ cannot change a result",
       "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "      [],",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "the placeholder is not a slug, so no Product counts as changed",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  const declared = relief?.state === 'active' ? [] : (open[0]?.feature.products ?? []);",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "the placeholder is no Product slug, so the order does not change",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  const modified = lead === null ? [] : lead.products;",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "`modified` is only tested against validated Product slugs, and the placeholder is not one",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "BlockStatement",
+      "source": "  for (const slug of repo.planSlugs()) {",
+      "diff": "{}",
+      "occurrences": [
+        1
+      ],
+      "reason": "Plan texts are used only from `onMain` steps, and the final step is not one",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "BooleanLiteral",
+      "source": "    const facts = planFacts(source, slug, true);",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "`openBranchNext` and `planningDue` do not read `changed`",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "      if (kind !== undefined && kinds[`${phase}/${id}`] === undefined) kinds[`${phase}/${id}`] = kind;",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "for the `kind !== undefined` operand, undefined is stored only where the key already reads undefined; the other two `true` mutants on the line are separate and not equivalent",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    .filter((b) => b.name.startsWith(RETIRE) || (b.name !== 'main' && b.products.length > 0));",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "the names are `workflow/*` branches or the current non-main branch, never `main`",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    allDone: tree.open.length === 0 && parsed.queue.features.length > 0,",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "with an open Feature, the `Next:` line returns before `allDone` is read",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    else if (id !== null) {",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "a null id writes only `phase/null` keys, and lookups use `SNN` ids",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    fileReliefState = own === null ? null : 'done';",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "with no Relief in the file, its state is never read before `add-relief` overwrites it",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    if ('source' in change) sources[change.source] = repo.read(change.source);",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "reading an undefined path returns null and only adds `sources.undefined`, which no change looks up",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    if (facts !== undefined) plans[slug] = facts;",
+      "diff": "true",
+      "occurrences": [
+        1,
+        2
+      ],
+      "reason": "`own` reads an undefined value the same as a missing key",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    if (phase !== undefined) kinds = { ...kinds, ...kindsOf(source, slug, phase) };",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "an undefined phase adds only `undefined/SNN` keys, which no lookup uses",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    if (text !== null) files[`${PLANS}/${slug}/plan.md`] = text;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "Plan texts in the final step have no effect",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    if (text !== null) files[`${PLANS}/${slug}/plan.md`] = text;",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "a null Plan entry in the final step is only deleted again",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    return { open, held, allDone: open.length === 0 && parsed.queue.features.length > 0 };",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "with a leading branch `allDone` is never printed",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    return { open, held, allDone: open.length === 0 && parsed.queue.features.length > 0 };",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "with a leading branch `allDone` is never printed",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  const parsed = text === null ? null : parseQueue(text);",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "`parseQueue(null)` is an empty queue, and every reader of the result treats it like null",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  const wanted = commits.flatMap((c) => c.changes.filter((x) => x.status !== 'D').map((x) => `${c.hash}:${x.path}`));",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "a deleted path's text is never used, because status `D` maps to null",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (open.length === 0) return [];",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "with no open Entry, `flatMap` returns an empty list, and `list` does not throw for a missing path",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (planText === null || next === null) return undefined;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "`nextOf(null)` is null, so the `next === null` test returns the same value",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (queue !== null) files[QUEUE_FILE] = queue;",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "a null queue in the full step deletes an absent path, and re-reading it as an empty queue changes no Entry or Relief",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  return branch === 'main' ? leadingBranch({ branches, held, feature: open[0]?.feature, ...facts }) : branches[0];",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "off main there is one branch, `leadingBranch` returns it, and nothing on that path throws",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  steps.push({ hash: null, onMain: false, full: true, tip: mainCheckedOut && lead === null, files: final });",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "no caller passes `mainCheckedOut` true together with a `lead`",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "    if (text !== null) files[`${PLANS}/${slug}/plan.md`] = text;",
+      "diff": "text === null",
+      "occurrences": [
+        1
+      ],
+      "reason": "only null values or nothing is stored, with no effect on the replay",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "    return { open, held, allDone: open.length === 0 && parsed.queue.features.length > 0 };",
+      "diff": "open.length !== 0",
+      "occurrences": [
+        1
+      ],
+      "reason": "with a leading branch `allDone` is never printed",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "LogicalOperator",
+      "source": "    return { open, held, allDone: open.length === 0 && parsed.queue.features.length > 0 };",
+      "diff": "open.length === 0 || parsed.queue.features.length > 0",
+      "occurrences": [
+        1
+      ],
+      "reason": "with a leading branch `allDone` is never printed",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "MethodExpression",
+      "source": "    ...modified.filter((slug) => !declared.includes(slug)),",
+      "diff": "modified",
+      "occurrences": [
+        1
+      ],
+      "reason": "duplicates come after their first occurrence, and only first matches are used",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "MethodExpression",
+      "source": "    log.map((commit) => ({ ...commit, onMain, changes: commit.changes.filter((c) => isRelevant(c.path)) }));",
+      "diff": "commit.changes",
+      "occurrences": [
+        1
+      ],
+      "reason": "the replay ignores irrelevant paths, so only extra blobs are read",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "MethodExpression",
+      "source": "  const wanted = commits.flatMap((c) => c.changes.filter((x) => x.status !== 'D').map((x) => `${c.hash}:${x.path}`));",
+      "diff": "c.changes",
+      "occurrences": [
+        1
+      ],
+      "reason": "the extra requests are for deleted paths, whose texts are never used",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "OptionalChaining",
+      "source": "  const stages = live.products.map((line) => /^- \\S+: ([a-z ]+?)(?: \\(|$)/.exec(line)?.[1]);",
+      "diff": "/^- \\S+: ([a-z ]+?)(?: \\(|$)/.exec(line)[1]",
+      "occurrences": [
+        1
+      ],
+      "reason": "every Product line built by `productLine` matches the pattern",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "Regex",
+      "source": "    ...reliefStatus({ relief, sessions: source.list(SESSIONS, /^context-.*\\.md$/), owned, landed, spec, plan }),",
+      "diff": "/^context-.*\\.md/",
+      "occurrences": [
+        1
+      ],
+      "reason": "only owned Session files are read from the list",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "Regex",
+      "source": "    ...reliefStatus({ relief, sessions: source.list(SESSIONS, /^context-.*\\.md$/), owned, landed, spec, plan }),",
+      "diff": "/context-.*\\.md$/",
+      "occurrences": [
+        1
+      ],
+      "reason": "only owned Session files are read from the list",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "Regex",
+      "source": "    const phase = /^P(\\d+)\\s+S\\d/.exec(part.trim())?.[1];",
+      "diff": "/P(\\d+)\\s+S\\d/",
+      "occurrences": [
+        1
+      ],
+      "reason": "anchored parts load the same phases, and extra phase keys are never looked up",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "Regex",
+      "source": "    sessions: source.list(SESSIONS, /^context-.*\\.md$/),",
+      "diff": "/^context-.*\\.md/",
+      "occurrences": [
+        1
+      ],
+      "reason": "only owned Session files are read from the list",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "Regex",
+      "source": "    sessions: source.list(SESSIONS, /^context-.*\\.md$/),",
+      "diff": "/context-.*\\.md$/",
+      "occurrences": [
+        1
+      ],
+      "reason": "only owned Session files are read from the list",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "Regex",
+      "source": "  const sessions = source.list(SESSIONS, /^context-.*\\.md$/);",
+      "diff": "/^context-.*\\.md/",
+      "occurrences": [
+        1
+      ],
+      "reason": "only owned Session files are read from the list",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "Regex",
+      "source": "  const sessions = source.list(SESSIONS, /^context-.*\\.md$/);",
+      "diff": "/context-.*\\.md$/",
+      "occurrences": [
+        1
+      ],
+      "reason": "only owned Session files are read from the list",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "Regex",
+      "source": "  const stages = live.products.map((line) => /^- \\S+: ([a-z ]+?)(?: \\(|$)/.exec(line)?.[1]);",
+      "diff": "/- \\S+: ([a-z ]+?)(?: \\(|$)/",
+      "occurrences": [
+        1
+      ],
+      "reason": "every Product line starts with `- `, so the first match is at position 0",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "Regex",
+      "source": "  for (const [name, text] of Object.entries(repo.list(SESSIONS, /^context-.*\\.md$/)))",
+      "diff": "/^context-.*\\.md/",
+      "occurrences": [
+        1
+      ],
+      "reason": "the extra names fail the anchored `SESSION` pattern in the replay",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "Regex",
+      "source": "  for (const [name, text] of Object.entries(repo.list(SESSIONS, /^context-.*\\.md$/)))",
+      "diff": "/context-.*\\.md$/",
+      "occurrences": [
+        1
+      ],
+      "reason": "the extra names fail the anchored `SESSION` pattern in the replay",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "Regex",
+      "source": "  for (const [name, text] of Object.entries(repo.list(SPECS, /-spec\\.md$/))) files[`${SPECS}/${name}`] = text;",
+      "diff": "/-spec\\.md/",
+      "occurrences": [
+        1
+      ],
+      "reason": "the extra names fail the anchored `SPEC` pattern in the replay",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "    .filter((b) => b.name.startsWith(RETIRE) || (b.name !== 'main' && b.products.length > 0));",
+      "diff": "\"\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "`main` is never among the filtered names",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "    const text = repo.read(`${PLANS}/${slug}/plan.md`);",
+      "diff": "``",
+      "occurrences": [
+        1
+      ],
+      "reason": "reading `` gives null, and Plan texts in the final step have no effect",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "    if (text !== null) files[`${PLANS}/${slug}/plan.md`] = text;",
+      "diff": "``",
+      "occurrences": [
+        1
+      ],
+      "reason": "a `` key matches no pattern, and Plan texts in the final step have no effect",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/queue/scripts/queue-live-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  const wanted = commits.flatMap((c) => c.changes.filter((x) => x.status !== 'D').map((x) => `${c.hash}:${x.path}`));",
+      "diff": "\"\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "this is the `'D'` literal in the filter, and it only adds requests for deleted paths",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/retire-product/scripts/fold-rules.mjs",

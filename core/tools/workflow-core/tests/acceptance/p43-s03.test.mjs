@@ -1,11 +1,8 @@
 // P43 S03: a Relief waits for every Working Branch that was cut before main held it, and an active Relief's Product picks
 // the leading branch.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import test from 'node:test';
-import { QUEUE_FILE, SCRIPT, linesOf, queueRepo } from '../support/queue-repo.mjs';
+import { linesOf, queueRepo } from '../support/queue-repo.mjs';
 
 const SESSION = 'context-2026-12-21-0900.md';
 const FIX = { name: 'fix-total', product: 'calc', route: 'defect', focus: 'total ignores negative rows', phases: 1 };
@@ -52,26 +49,11 @@ function run(repo) {
   return linesOf(res.stdout);
 }
 
-const first = (out) => out[0];
 const last = (out) => out[out.length - 1];
 const reliefLines = (out) => out.filter((line) => line.startsWith('Relief:'));
 
 function assertHas(out, line) {
   assert.ok(out.includes(line), `missing "${line}" in:\n${out.join('\n')}`);
-}
-
-// Three open branches, all cut after main held `fix-total`; the paused Feature `export` is on `report`.
-function threeBranches(repo) {
-  base(repo, 'report');
-  repo.land('aaa', [], { next: 'plan P02', rows: [['P01', 'completed']] });
-  repo.land('calc', [], { next: 'plan P03', rows: [...DONE_TWO, ['P03', 'planned']] });
-  addRelief(repo, 'report');
-  branch(repo, 'workflow/aaa-p01', () => midPhase(repo, 'aaa', 'P02', [['P01', 'completed']]));
-  toMain(repo);
-  branch(repo, 'workflow/calc-p03', () => midPhase(repo, 'calc', 'P03', DONE_TWO));
-  toMain(repo);
-  branch(repo, 'workflow/report-p01', () => midPhase(repo, 'report', 'P03', DONE_TWO));
-  toMain(repo);
 }
 
 test('[R189-05] a Relief added on a branch is active after that Phase lands on main as one squash commit', () => {
@@ -118,58 +100,6 @@ test('[R189-06] a branch cut before main held the Relief keeps it pending, also 
       assert.equal(out[out.indexOf(pending) + 1], 'Active: export', out.join('\n'));
       assert.equal(last(out), 'Next: /pull-work report');
     }
-  } finally {
-    repo.cleanup();
-  }
-});
-
-test('[R189-07] a branch cut from a main commit that holds the Relief leaves it active', () => {
-  const repo = queueRepo();
-  try {
-    base(repo);
-    addRelief(repo);
-    branch(repo, 'workflow/calc-p03', () => midPhase(repo, 'calc', 'P03', DONE_TWO));
-    const onBranch = run(repo);
-    toMain(repo);
-    const onMain = run(repo);
-    for (const out of [onBranch, onMain]) {
-      assert.deepEqual(reliefLines(out), [ACTIVE], out.join('\n'));
-      assertHas(out, 'Paused: export');
-      assert.equal(last(out), 'Next: /pull-work calc');
-    }
-  } finally {
-    repo.cleanup();
-  }
-});
-
-test('[R187-15] with 3 open branches the one that changes the active Relief\'s Product leads', () => {
-  const repo = queueRepo();
-  try {
-    threeBranches(repo);
-    const out = run(repo);
-    assert.equal(first(out), 'Feature Queue: workflow/calc-p03', out.join('\n'));
-    assert.equal(last(out), 'Next: /pull-work calc');
-  } finally {
-    repo.cleanup();
-  }
-});
-
-test('[R191-24] preview on main names the branch of the active Relief\'s Product and changes nothing', () => {
-  const repo = queueRepo();
-  try {
-    threeBranches(repo);
-    const index = join(repo.dir, '.git', 'index');
-    const snap = () => ({
-      file: readFileSync(join(repo.dir, QUEUE_FILE), 'utf8'),
-      index: existsSync(index) ? readFileSync(index).toString('hex') : null,
-      head: repo.git('rev-parse', 'HEAD'),
-    });
-    const before = snap();
-    const res = spawnSync(process.execPath, [SCRIPT, 'preview'], { cwd: repo.dir, encoding: 'utf8', input: '[]' });
-    assert.equal(res.status, 3, `${res.stdout}|${res.stderr}`);
-    assert.equal(res.stdout, '');
-    assert.deepEqual(linesOf(res.stderr).slice(0, 1), ['queue: open-working-branch: switch to workflow/calc-p03, then rerun.']);
-    assert.deepEqual(snap(), before, 'preview changed the repository');
   } finally {
     repo.cleanup();
   }
