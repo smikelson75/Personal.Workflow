@@ -1498,6 +1498,72 @@
       "approvedBy": "mutation-reviewer"
     },
     {
+      "file": "core/skills/work-planner/scripts/slow-fill-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "    const found = lines[at + 1] === '  ---' ? DURATION.exec(lines[at + 2] ?? '') : null;",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the fallback only reaches `DURATION.exec`, which has no `g` flag and returns null for both texts.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/work-planner/scripts/slow-tests-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (a === b) return 0;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "`byText` is private, line 60 returns before line 61 sees equal paths, and both sorts act the same on 0 and 1 (a probe of 3000 arrays with duplicate keys gave identical order).",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/work-planner/scripts/slow-tests-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  return a < b ? -1 : 1;",
+      "diff": "a <= b",
+      "occurrences": [
+        1
+      ],
+      "reason": "line 19 returns for every equal pair of path strings, so `<` and `<=` agree on all values that reach line 20.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/work-planner/scripts/slow-tests-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  return before.length > 0 && byText(before.at(-1), path) > 0 ? 'is not in path order' : null;",
+      "diff": "byText(before.at(-1), path) >= 0",
+      "occurrences": [
+        1
+      ],
+      "reason": "`byText` is 0 only for identical strings, and line 60 has already returned \"is listed twice\" for those.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/work-planner/scripts/slow-tests-core.mjs",
+      "mutator": "MethodExpression",
+      "source": "      Object.fromEntries(KEYS.filter((key) => Object.hasOwn(entry, key)).map((key) => [key, entry[key]])),",
+      "diff": "KEYS",
+      "occurrences": [
+        1
+      ],
+      "reason": "for parsed JSON entries, which is what every caller passes, an absent key becomes `undefined` and `JSON.stringify` omits it; only a hand-built object with inherited list keys would differ.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/work-planner/scripts/slow-tests-core.mjs",
+      "mutator": "MethodExpression",
+      "source": "  const named = (joined.match(PATH_RUN) ?? [])",
+      "diff": "joined.match(PATH_RUN) ?? []",
+      "occurrences": [
+        1
+      ],
+      "reason": "a run that passes line 145 has a name that is a suffix of the run and ends in the path's last segment, so it passes `endsWith(file)` too; for an empty or slash-ended path `file` is '' and the filter removes nothing.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
       "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-check-core.mjs",
       "mutator": "ConditionalExpression",
       "source": "    if (character.length === length && isUtf8(character)) {",

@@ -248,7 +248,7 @@ const repositoryTests = () => repositoryFiles().filter((file) => TEST_FILE.test(
 const plainText = (text) => text.replaceAll('\\', '');
 
 // The repository path of the file a `location:` names, or null when it names no file inside the repository.
-function insideRepository(location) {
+export function insideRepository(location) {
   if (!location) return null;
   const path = location.startsWith('file:') ? fileURLToPath(location) : location;
   if (!fs.existsSync(path)) return null;
@@ -561,7 +561,7 @@ const laterResults = (folder, kind) =>
     .map(([name]) => readTap(readText(join(folder, name)) ?? '').results);
 
 // The files of the full run as `{ name, text, pass }`.
-const fullRunFiles = (folder) =>
+export const fullRunFiles = (folder) =>
   tapNames(folder)
     .filter((name) => !LATER_FILE.test(name))
     .map((name) => {

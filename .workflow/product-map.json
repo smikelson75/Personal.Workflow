@@ -201,8 +201,11 @@
       "tests/unit/queue-file-core.test.mjs",
       "tests/unit/queue-history-core.test.mjs",
       "tests/unit/retire-map-core.test.mjs",
+      "tests/unit/retire-slow-core.test.mjs",
       "tests/unit/review-round.test.mjs",
       "tests/unit/review-scope.test.mjs",
+      "tests/unit/slow-fill-core.test.mjs",
+      "tests/unit/slow-tests-core.test.mjs",
       "tests/unit/suite-line-core.test.mjs",
       "tests/unit/suite-paths.test.mjs"
     ]

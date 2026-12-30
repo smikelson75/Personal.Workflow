@@ -5,6 +5,7 @@ import { dirname, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SLUG_RE } from '../../behavior-spec/scripts/placement.mjs';
 import { BranchStop, changedPaths, checkHead, folderLines, git } from '../../pull-work/scripts/branch.mjs';
+import { foldPath } from '../../pull-work/scripts/gate-core.mjs';
 import { TAG_RE } from '../../pull-work/scripts/tracked-docs.mjs';
 import {
   applyOverrides,
@@ -16,8 +17,11 @@ import {
 } from './blast-radius.mjs';
 import { readMap } from '../../work-planner/scripts/product-map.mjs';
 import { formatMap } from '../../work-planner/scripts/product-map-core.mjs';
+import { readSlowTests } from '../../work-planner/scripts/slow-tests.mjs';
+import { formatList } from '../../work-planner/scripts/slow-tests-core.mjs';
 import { approvalRefusal, movesForTarget } from './fold-rules.mjs';
 import { withoutProduct } from './retire-map-core.mjs';
+import { retiredEntries } from './retire-slow-core.mjs';
 import { rewriteSuitePaths, SuitePathError } from './suite-paths.mjs';
 
 const USAGE =
@@ -108,7 +112,7 @@ function readTargets(words) {
   return [...new Set(parts)];
 }
 
-export function parseArgs(argv) {
+function parseArgs(argv) {
   if (!Array.isArray(argv) || argv.length < 2) {
     throw new UsageError(USAGE);
   }
@@ -564,6 +568,34 @@ function rewriteProductMap(plan, read) {
   }
 }
 
+// The new path of each moved file, and which paths leave with the outgoing Product.
+function retiredPaths(plan, { oracles, ignoreCase }) {
+  const fold = (path) => foldPath(path.replace(/\/+$/, ''), ignoreCase);
+  const inside = (path, entries) => entries.some((entry) => coversPath(fold(entry), fold(path)));
+  const others = oracles.filter((p) => p.slug !== plan.slug).flatMap((p) => p.paths);
+  const moved = new Map();
+  for (const suite of plan.suites) {
+    // A support file with several targets has one Move row for each; the first one names it.
+    if (suite.action === 'move' && !moved.has(fold(suite.path))) moved.set(fold(suite.path), suite.destPath);
+  }
+  return {
+    isOutgoing: (path) => inside(path, plan.outgoingOracles) && !inside(path, others),
+    newPathOf: (path) => moved.get(fold(path)) ?? null,
+  };
+}
+
+// 5c. Rewrite the Slow Test List: moved suites get their new paths, the other outgoing entries go
+// `read` is the list as it stood before the retirement began, when the outgoing Plan was still in the tree.
+function rewriteSlowTests(plan, read) {
+  if (!plan.slowTests) return;
+  try {
+    const entries = retiredEntries(read.entries, retiredPaths(plan, read));
+    writeFileSync(plan.slowTests.path, formatList(entries));
+  } catch (err) {
+    throw new RetireStepError('slow-tests', err.message);
+  }
+}
+
 // 6. Sweep leftover references (and collect report refs)
 function sweepReferences(plan, { slug, targets, locks }) {
   const reportRefs = [];
@@ -615,7 +647,7 @@ function commitRetirement(targets, commitSubject) {
   }
 }
 
-export function applyRetirement({ slug, targets = [], overrides = [], subject = null }) {
+function applyRetirement({ slug, targets = [], overrides = [], subject = null }) {
   const { branch } = checkPreconditions({ slug, targets });
   if (branch !== 'main') {
     throw new BranchStop([`not-on-main: On branch '${branch}'; apply requires 'main'.`]);
@@ -635,6 +667,7 @@ export function applyRetirement({ slug, targets = [], overrides = [], subject = 
 
   const locks = readOtherLocks(slug);
   const productMapRead = plan.productMap ? readMap() : null;
+  const slowTestsRead = plan.slowTests ? readSlowTests() : null;
 
   const sw = git(['switch', '-c', retireBranch, 'main']);
   if (sw.status !== 0) {
@@ -648,6 +681,7 @@ export function applyRetirement({ slug, targets = [], overrides = [], subject = 
     dropOutgoing(slug);
     rewriteKeepDocs(plan, locks);
     rewriteProductMap(plan, productMapRead);
+    rewriteSlowTests(plan, slowTestsRead);
     const reportRefs = sweepReferences(plan, { slug, targets, locks });
     commitRetirement(targets, commitSubject);
     return { branch: retireBranch, subject: commitSubject, reportRefs };
@@ -666,7 +700,7 @@ function parseTargetsFromSubject(slug, subject) {
     .filter(Boolean);
 }
 
-export function resumeRetirement(slug) {
+function resumeRetirement(slug) {
   const branch = checkHead('retire-product', slug);
   const retireBranch = `workflow/retire-${slug}`;
   if (branch !== 'main' && branch !== retireBranch) {

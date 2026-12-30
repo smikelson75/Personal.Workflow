@@ -5,6 +5,9 @@ import { posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listExistingSpecs } from '../../behavior-spec/scripts/placement.mjs';
 import { BranchStop, candidates, changedPaths, checkHead, folderLines, git } from '../../pull-work/scripts/branch.mjs';
+import { foldPath } from '../../pull-work/scripts/gate-core.mjs';
+import { ignoresCase } from '../../pull-work/scripts/lint-paths.mjs';
+import { isTestFile } from '../../pull-work/scripts/own-tests-core.mjs';
 import { findTagged, TAG_RE } from '../../pull-work/scripts/tracked-docs.mjs';
 import { asRuntimePath, isWorkflowSource } from '../../pull-work/scripts/workflow-source.mjs';
 import {
@@ -28,10 +31,13 @@ import {
 import { listReferences } from './suite-paths.mjs';
 import { mapRow } from './retire-map-core.mjs';
 import { readMap } from '../../work-planner/scripts/product-map.mjs';
+import { readSlowTests } from '../../work-planner/scripts/slow-tests.mjs';
+import { slowRow } from './retire-slow-core.mjs';
 
-export { namesProduct, oracleRefPattern, parseArgs, USAGE, UsageError } from './blast-radius-core.mjs';
+export { namesProduct, oracleRefPattern, UsageError } from './blast-radius-core.mjs';
 
 const MAP_PATH = '.workflow/product-map.json';
+const LIST_PATH = '.workflow/slow-tests.json';
 
 function byText(a, b) {
   if (a < b) return -1;
@@ -276,9 +282,19 @@ function computeTargetTestDir(target, targetOracles, trackedFiles) {
   return hasAcceptance ? acceptanceDir : base;
 }
 
-function computeSuiteDest(target, slug, suitePath, targetTestDirs) {
-  const dir = targetTestDirs.get(target) ?? `tests/${target}`;
-  return `${dir}/${slug}-${posix.basename(suitePath)}`;
+// True when `path` lies in the folder `unit/` directly inside one of the `Oracle` entries.
+function inUnitFolder(path, oracles, ignoreCase) {
+  const target = foldPath(path, ignoreCase);
+  return oracles.some((op) => target.startsWith(foldPath(`${op}/unit/`, ignoreCase)));
+}
+
+// Where a moved file goes in `target`. A locked unit suite stays one, in the `unit/` folder of the target.
+function computeSuiteDest(plan, suite, target) {
+  const { targetTestDirs, unitDirs, ignoreCase } = planState.get(plan);
+  const isUnitSuite =
+    (suite.kind === 'suite' || isTestFile(suite.path)) && inUnitFolder(suite.path, plan.outgoingOracles, ignoreCase);
+  const dir = (isUnitSuite ? unitDirs : targetTestDirs).get(target) ?? `tests/${target}`;
+  return `${dir}/${plan.slug}-${posix.basename(suite.path)}`;
 }
 
 // Lists the outgoing Oracle files; finalizePlan decides where each one goes.
@@ -422,7 +438,7 @@ function scanLeftoverReferences({ slug, outgoingOracles, suites, keepDocs, allOr
   const ctx = {
     slug,
     outgoingOracles,
-    excludedExact: new Set([`.workflow/specs/${slug}-spec.md`, MAP_PATH, ...suites.map((s) => s.path)]),
+    excludedExact: new Set([`.workflow/specs/${slug}-spec.md`, MAP_PATH, LIST_PATH, ...suites.map((s) => s.path)]),
     keepDocPaths: new Set(keepDocs.map((d) => d.path)),
   };
   const otherOraclePaths = [...allOracles.entries()].filter(([p]) => p !== slug).flatMap(([, paths]) => paths);
@@ -456,6 +472,20 @@ function productMapOf(slug, targets) {
   return row ? { path: MAP_PATH, ...row } : null;
 }
 
+// The Slow Test List row, or null without a list or without an outgoing file in it. A list that is not valid stops the
+// plan.
+function slowTestsOf(slug, outgoingOracles) {
+  const read = readSlowTests();
+  if (read.missing) return null;
+  if (read.detail !== undefined) throw new BranchStop([`Slow Test List not valid - ${read.detail}`]);
+  const fold = (path) => foldPath(normalizeOraclePath(path), read.ignoreCase);
+  const inside = (path, entries) => entries.some((entry) => coversPath(fold(entry), fold(path)));
+  const others = read.oracles.filter((p) => p.slug !== slug).flatMap((p) => p.paths);
+  const isOutgoing = (path) => inside(path, outgoingOracles) && !inside(path, others);
+  const row = slowRow({ entries: read.entries, isOutgoing });
+  return row ? { path: LIST_PATH, ...row } : null;
+}
+
 export function buildPlan({ slug, targets = [] }) {
   const productMap = productMapOf(slug, targets);
   const allOracles = readAllOracles();
@@ -466,6 +496,7 @@ export function buildPlan({ slug, targets = [] }) {
 
   const requirements = classifyRequirements(slug, targets);
   const { outgoingOracles, locked, suites } = classifyOraclesAndSuites(slug, allOracles, trackedFiles);
+  const slowTests = slowTestsOf(slug, outgoingOracles);
   const keepDocs = classifyTrackedDocs(slug, targets);
   const unfinishedWork = collectUnfinishedWork(slug);
   const planFileCount = trackedFiles.filter((f) => f.startsWith(`.workflow/plans/${slug}/`)).length;
@@ -487,22 +518,29 @@ export function buildPlan({ slug, targets = [] }) {
     suites,
     keepDocs,
     productMap,
+    slowTests,
     lockedOracles: locked,
     unfinishedWork,
     leftoverReferences,
     _targetTestDirs: Object.fromEntries(targetTestDirs),
   };
-  planState.set(plan, { tracked: new Set(trackedFiles), overridden: new Set(), pinned: new Map() });
+  planState.set(plan, {
+    tracked: new Set(trackedFiles),
+    overridden: new Set(),
+    pinned: new Map(),
+    targetTestDirs,
+    unitDirs: new Map(targets.map((t) => [t, `${allOracles.get(t)?.[0] ?? `tests/${t}`}/unit`])),
+    ignoreCase: ignoresCase(process.cwd()),
+  });
   return finalizePlan(plan, (path) => readIfExists(path) ?? '');
 }
 
 // Re-sorts every file from the current requirement actions and path overrides.
 function finalizePlan(plan, readText) {
   const { tracked, overridden, pinned } = planState.get(plan);
-  const targetTestDirs = new Map(Object.entries(plan._targetTestDirs));
   const withDest = (entry) => ({
     ...entry,
-    destPath: entry.action === 'move' ? computeSuiteDest(entry.target, plan.slug, entry.path, targetTestDirs) : null,
+    destPath: entry.action === 'move' ? computeSuiteDest(plan, entry, entry.target) : null,
   });
 
   const suites = plan.suites
@@ -556,13 +594,12 @@ function applySuiteOverride(plan, state, suite, ov) {
   state.overridden.add(suite.path);
   suite.action = ov.action;
   suite.target = ov.action === 'move' ? ov.target : null;
-  suite.destPath =
-    ov.action === 'move' ? computeSuiteDest(ov.target, plan.slug, suite.path, state.targetTestDirs) : null;
+  suite.destPath = ov.action === 'move' ? computeSuiteDest(plan, suite, ov.target) : null;
 }
 
 // An override on a Tracked Doc, a suite file, or an Oracle folder of them.
 function applyPathOverride(plan, ov, state) {
-  if (ov.item === MAP_PATH && ov.action === 'keep') return;
+  if ((ov.item === MAP_PATH || ov.item === LIST_PATH) && ov.action === 'keep') return;
   const doc = plan.keepDocs.find((d) => d.path === ov.item);
   if (doc && ov.action === 'keep') return;
   const matched = suitesForItem(plan, ov.item);
@@ -575,9 +612,8 @@ function applyPathOverride(plan, ov, state) {
 }
 
 export function applyOverrides(plan, overrides = []) {
-  const targetTestDirs = new Map(Object.entries(plan._targetTestDirs));
   const { overridden, pinned } = planState.get(plan);
-  const state = { targetTestDirs, overridden, pinned };
+  const state = { overridden, pinned };
 
   for (const ov of overrides) {
     if (/^R\d+$/.test(ov.item)) applyRequirementOverride(plan, ov);
@@ -588,7 +624,7 @@ export function applyOverrides(plan, overrides = []) {
 
 // A `-> move <t>` override on a file path is refused when that file's Move entry to <t> breaks <t>'s rules.
 // Each override is checked against the kept overrides before it; a refused one is left out of the returned list.
-export function resolveOverrides(parsed) {
+function resolveOverrides(parsed) {
   const kept = [];
   const refused = [];
   for (const ov of parsed.overrides) {
@@ -671,6 +707,7 @@ function keepRowsOf(plan) {
   }
   for (const d of plan.keepDocs) rows.push(keepDocRow(d));
   if (plan.productMap) rows.push(productMapRow(plan.productMap));
+  if (plan.slowTests) rows.push(`- ${plan.slowTests.path}: ${plan.slowTests.count} entries`);
   for (const l of plan.lockedOracles) rows.push(`- ${l.path}: locked by ${l.lockedBy}`);
   return rows;
 }
@@ -691,7 +728,7 @@ function leftoverRow(ref) {
   return `- ${ref.path} (${ref.lines.length}): lines ${ref.lines.join(', ')} - ${ref.kind}`;
 }
 
-export function formatPlan(plan) {
+function formatPlan(plan) {
   const lines = [headerLine(plan), `Working Branch: ${plan.branch}`, ''];
   lines.push('Move:', ...orNone(moveRowsOf(plan)), '');
   lines.push('Keep:', ...orNone(keepRowsOf(plan)), '');
