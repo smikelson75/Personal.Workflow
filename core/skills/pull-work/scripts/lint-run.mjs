@@ -3,9 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { lintStackOf, mergeLintResults, readConfigText, readLintRun, splitPaths } from './lint-core.mjs';
+import { LINT_CONFIG_FILE, stopLines } from './lint-stop-core.mjs';
 import { addonDirs, readStack } from './mutation-contract.mjs';
-
-export const LINT_CONFIG_FILE = 'lint.workflow.json';
 
 const MAX_BUFFER = 64 * 1024 * 1024;
 
@@ -71,15 +70,6 @@ export function runLint(root, operation, paths, { at } = {}) {
     results.push(run.result);
   }
   return { result: mergeLintResults(results), addon };
-}
-
-// The two lines of a stopped outcome: the cause, then what to do next.
-export function stopLines(outcome, command, slug) {
-  const next =
-    outcome.addon === null
-      ? `Correct or delete ${LINT_CONFIG_FILE}, then rerun /${command} ${slug}.`
-      : `Continue: run /${outcome.addon} in a fresh Conversation.`;
-  return [`Lint stopped: ${outcome.stopped}`, next];
 }
 
 // Returns null when the lint setup is usable or absent, else the two stop lines.

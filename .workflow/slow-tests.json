@@ -683,8 +683,11 @@
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p39-s03.test.mjs",
-      "state": "waiting",
-      "seconds": 128.3
+      "state": "moved",
+      "seconds": 128.3,
+      "to": [
+        "core/tools/workflow-core/tests/unit/p62-s09.test.mjs"
+      ]
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p40-s03.test.mjs",
@@ -936,8 +939,11 @@
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p45-s01.test.mjs",
-      "state": "waiting",
-      "seconds": 133.7
+      "state": "moved",
+      "seconds": 133.7,
+      "to": [
+        "core/tools/workflow-core/tests/unit/p62-s06.test.mjs"
+      ]
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p45-s02.test.mjs",
@@ -991,8 +997,11 @@
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p46-s16.test.mjs",
-      "state": "waiting",
-      "seconds": 120.3
+      "state": "moved",
+      "seconds": 120.3,
+      "to": [
+        "core/tools/workflow-core/tests/unit/p62-s07.test.mjs"
+      ]
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p47-s01.test.mjs",
@@ -1036,8 +1045,11 @@
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p48-s03.test.mjs",
-      "state": "waiting",
-      "seconds": 224.3
+      "state": "moved",
+      "seconds": 224.3,
+      "to": [
+        "core/tools/workflow-core/tests/unit/p62-s08.test.mjs"
+      ]
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p48-s12.test.mjs",
@@ -1117,8 +1129,11 @@
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p50-s03.test.mjs",
-      "state": "waiting",
-      "seconds": 179.7
+      "state": "moved",
+      "seconds": 179.7,
+      "to": [
+        "core/tools/workflow-core/tests/unit/p62-s07.test.mjs"
+      ]
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p50-s04.test.mjs",
@@ -1343,6 +1358,16 @@
       "path": "core/tools/workflow-core/tests/acceptance/p61-s03.test.mjs",
       "state": "waiting",
       "seconds": 13.4
+    },
+    {
+      "path": "core/tools/workflow-core/tests/acceptance/p62-lint-record.test.mjs",
+      "state": "waiting",
+      "seconds": 14
+    },
+    {
+      "path": "core/tools/workflow-core/tests/acceptance/p62-unreadable-files.test.mjs",
+      "state": "waiting",
+      "seconds": 23.5
     },
     {
       "path": "tests/home-repo-workflow/p01-s01.test.mjs",
@@ -1785,9 +1810,19 @@
       "seconds": 10.3
     },
     {
+      "path": "tests/skill-review/p09-s02.test.mjs",
+      "state": "waiting",
+      "seconds": 10.2
+    },
+    {
       "path": "tests/skill-review/p09-s03.test.mjs",
       "state": "waiting",
       "seconds": 25
+    },
+    {
+      "path": "tests/skill-review/p09-s04.test.mjs",
+      "state": "waiting",
+      "seconds": 10
     },
     {
       "path": "tests/skill-review/p09-s05.test.mjs",

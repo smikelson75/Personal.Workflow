@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -111,7 +111,6 @@ process.exitCode = errors.length > 0 ? 2 : 0;
 }
 
 const BAD = '// lint-bad';
-const OFF = `// lint-off ${JSON.stringify({ scope: 'line', rules: ['no-shadow'], reason: 'callback API fixes the name', until: null })}`;
 const CLEAN = 'export const total1 = 1;\n';
 
 function lintPhaseText(files) {
@@ -175,13 +174,6 @@ function withLintRepo({ files, sources, changes = {} }, fn) {
     for (const [path, text] of Object.entries(changes)) repo.write(path, text);
     fn({
       run: (verb) => runScript(repo.dir, 'focused-lint.mjs', [verb, 'calc', 'P04', 'S02']),
-      calls() {
-        if (!existsSync(logPath)) return [];
-        return readFileSync(logPath, 'utf8')
-          .split('\n')
-          .filter(Boolean)
-          .map((line) => JSON.parse(line).argv);
-      },
     });
   } finally {
     repo.cleanup();
@@ -198,38 +190,10 @@ function assertMiss(res, prefix, checked) {
   assert.ok(res.lines.includes(`Lint checked: ${checked} files`), res.note);
 }
 
-test('[R193-39] check reads the file a glob in another case names', () => {
-  everyInput(['src/Total*.mjs', 'src/*.MJS', './src/tota?.MJS', '**/Total.mjs'], (glob) => {
-    withLintRepo({ files: `edit \`${glob}\``, sources: { 'src/total.mjs': `${CLEAN}${BAD}\n` } }, (fx) => {
-      assertMiss(fx.run('check'), 'lint: src/total.mjs:', 1);
-    });
-  });
-});
-
 test('[R193-40] check reads the file a glob names through a folder in another case after a wildcard', () => {
   const sources = { 'src/total.mjs': CLEAN, 'src/deep/x.mjs': `export const x = 1;\n${BAD}\n` };
   withLintRepo({ files: 'edit `src/**/Deep/*.mjs`', sources }, (fx) => {
     assertMiss(fx.run('check'), 'lint: src/deep/x.mjs:', 1);
-  });
-});
-
-test('[R193-41] fix gives the lint script the file a glob in another case names', () => {
-  withLintRepo({ files: 'edit `src/Total*.mjs`', sources: { 'src/total.mjs': CLEAN } }, (fx) => {
-    const res = fx.run('fix');
-
-    assert.deepEqual(fx.calls(), [['fix', '--', 'src/total.mjs']], res.note);
-    assert.equal(res.status, 0, res.note);
-  });
-});
-
-test('[R197-27] check names a new exception in a file a glob in another case names', () => {
-  const setup = {
-    files: 'edit `src/Total*.mjs`',
-    sources: { 'src/total.mjs': CLEAN },
-    changes: { 'src/total.mjs': `${CLEAN}${OFF}\n` },
-  };
-  withLintRepo(setup, (fx) => {
-    assertMiss(fx.run('check'), 'exception: src/total.mjs:', 1);
   });
 });
 
@@ -376,10 +340,6 @@ function assertRoundKept(unitSuites) {
     fx.cleanup();
   }
 }
-
-test('[R128-26] check keeps a round edit that a glob or file unit-suite entry in another case names', () => {
-  everyInput(['test/unit/**/*.Test.mjs', 'test/unit/A.test.mjs'], (entry) => assertRoundKept([entry]));
-});
 
 test('[R128-27] check keeps a round edit that a folder unit-suite entry in another case names', (t) => {
   if (!insensitiveDisk()) {

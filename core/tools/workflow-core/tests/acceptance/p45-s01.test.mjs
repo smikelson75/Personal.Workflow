@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -137,13 +137,6 @@ function fixture({ config = '{"addon": "acme-lint"}\n', crash = null, extraCards
     subject: () => git('log', '-1', '--format=%s'),
     committed: () => git('diff-tree', '--no-commit-id', '--name-only', '-r', 'HEAD').split('\n'),
     read: (rel) => readFileSync(join(repo.dir, rel), 'utf8'),
-    calls() {
-      if (!existsSync(logPath)) return [];
-      return readFileSync(logPath, 'utf8')
-        .split('\n')
-        .filter(Boolean)
-        .map((line) => JSON.parse(line).argv);
-    },
     cleanup() {
       repo.cleanup();
       rmSync(outside, { recursive: true, force: true });
@@ -169,14 +162,10 @@ function format(fx, id) {
   const out = (res.stdout ?? '').replace(/\r?\n$/, '');
   return {
     status: res.status,
-    stdout: res.stdout,
-    stderr: res.stderr,
     lines: out === '' ? [] : out.split(/\r?\n/),
     note: `format ${id}\nstdout: ${res.stdout}\nstderr: ${res.stderr}`,
   };
 }
-
-const call = (...paths) => ['format', '--', ...paths];
 
 test('[R194-01] format commits exactly the formatted Card file and names the commit', () => {
   const fx = fixture();
@@ -193,90 +182,6 @@ test('[R194-01] format commits exactly the formatted Card file and names the com
     assert.equal(fx.status(), '');
   } finally {
     fx.cleanup();
-  }
-});
-
-test('[R194-02] a second format run prints nothing and makes no commit', () => {
-  const fx = fixture();
-  try {
-    const before = fx.head();
-    const first = format(fx, 'S02');
-    assert.equal(first.status, 0, first.note);
-    const formatted = fx.head();
-    assert.notEqual(formatted, before, first.note);
-
-    const res = format(fx, 'S02');
-    assert.equal(res.status, 0, res.note);
-    assert.equal(res.stdout, '', res.note);
-    assert.equal(fx.head(), formatted);
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R194-03] format leaves files the lint script does not cover and makes no commit', () => {
-  const json = '{ "name": "demo" }   \n';
-  const doc = '# Use   \n';
-  const fx = fixture({
-    extraCards: card('S05', 'edit `config/app.json`; edit `docs/use.md`'),
-    files: { 'config/app.json': json, 'docs/use.md': doc },
-  });
-  try {
-    const before = fx.head();
-    const res = format(fx, 'S05');
-    assert.equal(res.status, 0, res.note);
-    assert.equal(res.stdout, '', res.note);
-    assert.equal(fx.read('config/app.json'), json);
-    assert.equal(fx.read('docs/use.md'), doc);
-    assert.equal(fx.head(), before);
-    assert.equal(fx.status(), '');
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R194-04] a lint script that crashes on format stops the run and leaves the files at HEAD', () => {
-  const fx = fixture({ crash: 'the formatter crashed' });
-  try {
-    const before = fx.head();
-    const res = format(fx, 'S02');
-    assert.equal(res.status, 3, res.note);
-    assert.deepEqual(
-      res.lines,
-      ['Lint stopped: the formatter crashed', 'Continue: run /acme-lint in a fresh Conversation.'],
-      res.note,
-    );
-    assert.deepEqual(fx.calls(), [call('src/total.mjs')], res.note);
-    assert.equal(fx.read('src/total.mjs'), TOTAL);
-    assert.equal(fx.head(), before);
-    assert.equal(fx.status(), '');
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R194-05] format is skipped while a Card file holds uncommitted changes', () => {
-  const cases = [
-    { path: 'src/total.mjs', text: 'export const total = 2;   \n' },
-    { path: 'src/round.mjs', text: 'export const round = 1;   \n' },
-  ];
-  for (const { path, text } of cases) {
-    const fx = fixture();
-    try {
-      fx.repo.write(path, text);
-      const before = fx.head();
-      const status = fx.status();
-      const res = format(fx, 'S02');
-      assert.equal(res.status, 0, res.note);
-      assert.deepEqual(res.lines, [`Formatting skipped: S02 has uncommitted changes in ${path}`], res.note);
-      assert.deepEqual(fx.calls(), [], res.note);
-      assert.equal(fx.head(), before, res.note);
-      assert.equal(fx.status(), status, res.note);
-      assert.equal(fx.read(path), text, res.note);
-      if (path !== 'src/total.mjs') assert.equal(fx.read('src/total.mjs'), TOTAL, res.note);
-    } finally {
-      fx.cleanup();
-    }
   }
 });
 
@@ -303,50 +208,6 @@ test('[R194-06] the formatting commit leaves other staged and unstaged changes a
   }
 });
 
-test('[R194-07] format never touches a path in the Oracle of any Plan', () => {
-  const suite = "import { test } from 'node:test';   \ntest('[R1-02] six', () => {});   \n";
-  const cases = [
-    { entry: 'tests/s06.test.mjs', source: 'src/total.mjs', ignoreCase: false },
-    { entry: 'Tests/s06.test.mjs', source: 'Src/total.mjs', ignoreCase: true },
-  ];
-  for (const { entry, source, ignoreCase } of cases) {
-    const fx = fixture({
-      extraCards: card('S06', `edit \`${entry}\`; edit \`${source}\``),
-      files: { 'tests/s06.test.mjs': suite },
-    });
-    try {
-      if (ignoreCase) fx.git('config', 'core.ignorecase', 'true');
-      const res = format(fx, 'S06');
-      assert.equal(res.status, 0, `${entry}\n${res.note}`);
-      assert.deepEqual(fx.calls(), [call('src/total.mjs')], `${entry}\n${res.note}`);
-      assert.equal(fx.read('tests/s06.test.mjs'), suite, entry);
-      assert.deepEqual(fx.committed(), ['src/total.mjs'], entry);
-    } finally {
-      fx.cleanup();
-    }
-  }
-
-  const tax = 'export const tax = 1;   \n';
-  const fx = fixture({
-    extraCards: card('S09', 'edit `suites/*.mjs`'),
-    files: {
-      '.workflow/plans/tax/plan.md': planText('tax', 'suites/tax.test.mjs'),
-      'suites/tax.test.mjs': tax,
-      'suites/own.mjs': 'export const own = 1;   \n',
-    },
-  });
-  try {
-    const res = format(fx, 'S09');
-    assert.equal(res.status, 0, res.note);
-    assert.deepEqual(fx.calls(), [call('suites/own.mjs')], res.note);
-    assert.deepEqual(fx.committed(), ['suites/own.mjs']);
-    assert.equal(fx.read('suites/own.mjs'), 'export const own = 1;\n');
-    assert.equal(fx.read('suites/tax.test.mjs'), tax);
-  } finally {
-    fx.cleanup();
-  }
-});
-
 test('[R194-08] a rejected formatting commit restores the files and reports the hook output', () => {
   const fx = fixture();
   try {
@@ -366,79 +227,6 @@ test('[R194-08] a rejected formatting commit restores the files and reports the 
     assert.equal(fx.read('src/total.mjs'), TOTAL);
     assert.equal(fx.head(), before);
     assert.equal(fx.status(), '');
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R194-09] a folder entry and a glob entry format every file they name', () => {
-  const cases = [
-    { id: 'S07', entry: 'src/' },
-    { id: 'S08', entry: 'src/*.mjs' },
-  ];
-  for (const { id, entry } of cases) {
-    const fx = fixture({ extraCards: card(id, `edit \`${entry}\``) });
-    try {
-      const before = fx.head();
-      const res = format(fx, id);
-      assert.equal(res.status, 0, res.note);
-      assert.equal(fx.git('rev-parse', 'HEAD~1'), before, res.note);
-      assert.deepEqual(fx.committed(), ['src/old.mjs', 'src/total.mjs'], res.note);
-    } finally {
-      fx.cleanup();
-    }
-  }
-});
-
-test('[R194-10] an invalid Lint Config stops format and names the command to rerun', () => {
-  const cases = [
-    { id: 'S01', command: 'work-planner' },
-    { id: 'S02', command: 'pull-work' },
-  ];
-  for (const { id, command } of cases) {
-    const fx = fixture({ config: '[]\n', extraCards: card('S01', 'edit `src/total.mjs`', 'setup') });
-    try {
-      const before = fx.head();
-      const res = format(fx, id);
-      assert.equal(res.status, 3, res.note);
-      assert.equal(res.lines.at(-1), `Correct or delete lint.workflow.json, then rerun /${command} calc.`, res.note);
-      assert.equal(fx.head(), before, res.note);
-      assert.equal(fx.read('src/total.mjs'), TOTAL, res.note);
-    } finally {
-      fx.cleanup();
-    }
-  }
-});
-
-test('[R194-11] a lint error that formatting leaves does not fail format', () => {
-  const fx = fixture({ files: { 'src/total.mjs': `${TOTAL}var x = 1\n` } });
-  try {
-    const before = fx.head();
-    const res = format(fx, 'S02');
-    assert.equal(res.status, 0, res.note);
-    assert.equal(fx.git('rev-parse', 'HEAD~1'), before, res.note);
-    assert.equal(fx.subject(), 'style(calc): format files for S02');
-    assert.equal(fx.read('src/total.mjs'), `${TOTAL_FORMATTED}var x = 1\n`);
-    assert.deepEqual(
-      res.lines.filter((line) => line.startsWith('lint:')),
-      [],
-      res.note,
-    );
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R199-06] without a Lint Config format does nothing', () => {
-  const fx = fixture({ config: null });
-  try {
-    const before = fx.head();
-    const res = format(fx, 'S02');
-    assert.equal(res.status, 0, res.note);
-    assert.equal(res.stdout, '', res.note);
-    assert.equal(res.stderr, '', res.note);
-    assert.equal(fx.head(), before);
-    assert.equal(fx.read('src/total.mjs'), TOTAL);
   } finally {
     fx.cleanup();
   }

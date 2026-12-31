@@ -232,6 +232,50 @@
       "approvedBy": "developer"
     },
     {
+      "file": "core/skills/pull-work/scripts/lint-command-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (args.length < 3 || !SLUG.test(slug) || !PHASE.test(phase) || !CARD.test(id)) return null;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "with `args.length < 3` replaced by false, fewer than 3 args leave `id` undefined, which `CARD.test` rejects, so the result is still null.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/lint-command-core.mjs",
+      "mutator": "ObjectLiteral",
+      "source": "  if (!exceptions.some((exception) => files.includes(exception.file))) return { before: [] };",
+      "diff": "{}",
+      "occurrences": [
+        1
+      ],
+      "reason": "`head.stopped` stays undefined and `head.before` becomes undefined, and both readers (`unplannedExceptions` through `newOnes`, and `exceptionMisses`) default `before` to `[]`.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/lint-command-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  const parsed = focusedArgs('check', args.slice(0, 3));",
+      "diff": "\"\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "`record` passes `args.slice(0, 3)`, so `focusedArgs` returns at `option.length === 0` and never reads `operation`.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/lint-command-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  const plan = port.read(`.workflow/plans/${slug}/plan.md`) ?? '';",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the fallback text for a missing plan is read only by the two plan-line regexes, and it holds neither `- Lane:` nor `- Tests locked:`, so lane and sha stay undefined, as with `''`.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
       "file": "core/skills/pull-work/scripts/lint-core.mjs",
       "mutator": "Regex",
       "source": "const LINT_STACK_LINE = /^- \\*\\*Lint stack:\\*\\*\\s*(\\S.*)$/s;",
@@ -966,6 +1010,39 @@
         1
       ],
       "reason": "The added null names only enter a Set that is queried with string names.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/review-exceptions-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  const section = round.verb === 'sweep' ? blockedSection(port, judged, round) : '';",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the section text for a verb other than `sweep` is searched only for `<file>:<line>`, and the replacement has no colon, so it names nothing.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/review-exceptions-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  if (card === undefined) return '';",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "`names` needs `<file>:<line>`, which holds a colon, and the replacement section text has no colon, so it names nothing, as with `''`.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/review-exceptions-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  return phaseText === null ? '' : (cardSection(phaseText, card) ?? '');",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the section text for a missing Card is searched only for `<file>:<line>`, and the replacement has no colon, so it names nothing.",
       "approvedBy": "mutation-reviewer"
     },
     {
@@ -2332,6 +2409,72 @@
       ],
       "reason": "the replacement text contains no R heading, so headingIds returns the same empty set as for the empty string.",
       "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/work-planner/scripts/card-review-command-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  const ids = [];",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "the extra entry is only matched by `approved.includes(card.id)`, and `parseCards` yields only ids of the form `S<digits>`.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/work-planner/scripts/card-review-command-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  const ok = isPhase(slug, phase) && reportFile !== undefined && areCardIds(ids) && (!recheck || ids.length === 1);",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "the mutation report shows this is `reportFile !== undefined` replaced by true; `reportFile` is undefined only when `rest` is empty, so `ids` is empty and `areCardIds` rejects it.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/work-planner/scripts/card-review-command-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  const phaseText = port.exists(phaseFile) ? port.read(phaseFile, { required: true }) : '';",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "neither fallback phase text holds a Card or a header line, so a planned id stops with the same line, and with no planned id `due`, `old` and `ready` print the same result.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/work-planner/scripts/card-review-command-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  const planText = port.exists(planFile) ? port.read(planFile, { required: true }) : '';",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the fallback plan text has no `## PNN slices` heading with either value, so `plannedCards` returns null and the verb stops with the same line.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/work-planner/scripts/card-review-command-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "const isPhase = (slug, phase) => SLUG.test(slug ?? '') && PHASE.test(phase ?? '');",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "a missing phase becomes a text that `PHASE` rejects, whether it is `''` or the replacement.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/work-planner/scripts/card-review-command-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "const laneOf = (planText) => /^- Lane:[ \\t]*(\\S*)/m.exec(planText)?.[1] ?? '';",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the lane reaches only `cutProblems` and `moveCardProblems`, which only compare it with `small`, and neither fallback text equals `small`.",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/work-planner/scripts/modules-line-core.mjs",

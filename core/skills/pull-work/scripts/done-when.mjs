@@ -7,7 +7,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cardDoneWhen, materialize, quoteArg, withTap } from './gate-core.mjs';
-import { LINT_CONFIG_FILE } from './lint-run.mjs';
+import { LINT_CONFIG_FILE } from './lint-stop-core.mjs';
 import { headerLines, pickRunner, scopeRunner } from './suite-line-core.mjs';
 import { dropCreated, kindStop, oracleEntries, ownTests, parseCards, preDispatch } from './own-tests-core.mjs';
 

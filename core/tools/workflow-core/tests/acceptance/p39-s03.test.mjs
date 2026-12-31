@@ -13,8 +13,6 @@ const PLAN = '.workflow/plans/calc/plan.md';
 const L30 = 'An empty cart totals 0.';
 const L88 = 'An empty cart is rejected as empty-cart.';
 const L40 = 'A refund over 100 needs a manager, except for a damaged item.';
-const CONTRADICTION =
-  `.workflow/specs/calc-spec.md:30 "${L30}" vs .workflow/specs/calc-spec.md:88 "${L88}"`;
 
 function specText() {
   const lines = [];
@@ -150,12 +148,6 @@ function expectReady(fx, extra, expected) {
   assert.equal(r.status, 0);
 }
 
-function expectProblem(fx, lines) {
-  const r = fx.ready();
-  assert.deepEqual(outLines(r), lines);
-  assert.equal(r.status, 1);
-}
-
 function withFixture(opts, body) {
   const fx = fixture(opts);
   try {
@@ -183,152 +175,9 @@ test('[R176-03] record counts a fixed Card as checked', () => {
   });
 });
 
-test('[R176-04] record with no saved check stops', () => {
-  withFixture({}, (fx) => {
-    const rec = fx.repo.run(SCRIPT, ['record', 'calc', 'P02', 'S02']);
-    assert.deepEqual(outLines(rec), ['card-review: no usable report for calc P02']);
-    assert.equal(rec.status, 3);
-    const due = fx.repo.run(SCRIPT, ['due', 'calc', 'P02']);
-    assert.deepEqual(outLines(due), ['Check due: S01, S02, S03, S04']);
-  });
-});
-
 test('[R178-01] ready prints the checked Cards when the header is whole', () => {
   withFixture({}, (fx) => {
     fx.report(checkedAll(FOUR), FOUR);
     expectReady(fx, [], READY4);
-  });
-});
-
-test('[R178-02] ready refuses a header without the Card Check line', () => {
-  withFixture({ cardCheck: [] }, (fx) => {
-    fx.report(checkedAll(FOUR), FOUR);
-    expectProblem(fx, ['Card Check: line is missing']);
-  });
-});
-
-test('[R178-03] ready refuses a wrong Card list and unresolved with no sub-bullet', () => {
-  withFixture(
-    { cardCheck: ['- **Card Check:** 3 Cards checked (S01, S02, S03); 0 faults fixed (none); 0 unresolved'] },
-    (fx) => {
-      fx.report(checkedAll(FOUR), FOUR);
-      expectProblem(fx, ['Card Check: Cards checked must be S01, S02, S03, S04']);
-    },
-  );
-  withFixture(
-    { cardCheck: ['- **Card Check:** 4 Cards checked (S01, S02, S03, S04); 0 faults fixed (none); 1 unresolved'] },
-    (fx) => {
-      fx.report(checkedAll(FOUR), FOUR);
-      expectProblem(fx, ['Card Check: 1 unresolved but 0 sub-bullets']);
-    },
-  );
-});
-
-test('[R178-04] ready accepts disputed and contradiction sub-bullets', () => {
-  const ids = ['S01', 'S02', 'S03', 'S04', 'S05', 'S06'];
-  withFixture(
-    {
-      ids,
-      cardCheck: [
-        `- **Card Check:** 6 Cards checked (${ids.join(', ')}); 3 faults fixed (S02, S05); 2 unresolved`,
-        `  - S04: disputed - spec: R1 line 30 "${L30}" - the Card totals an empty cart to 0`,
-        `  - S06: contradiction - ${CONTRADICTION}`,
-      ],
-    },
-    (fx) => {
-      fx.report(checkedAll(ids), ids);
-      expectReady(fx, [], `Checkpoint ready: ${ids.join(', ')}`);
-    },
-  );
-});
-
-test('[R178-05] ready refuses a Card changed after its check', () => {
-  withFixture({}, (fx) => {
-    fx.report(checkedAll(FOUR), FOUR);
-    fx.setDecision('S03', 'Print the total twice.');
-    expectProblem(fx, ['Card Check: S03 has no saved check of its current text']);
-  });
-});
-
-test('[R178-06] ready refuses a contradiction quote that is not on its line', () => {
-  withFixture(
-    {
-      cardCheck: [
-        '- **Card Check:** 4 Cards checked (S01, S02, S03, S04); 0 faults fixed (none); 1 unresolved',
-        `  - S02: contradiction - .workflow/specs/calc-spec.md:30 "${L30}" vs .workflow/specs/calc-spec.md:88 "An empty cart is accepted."`,
-      ],
-    },
-    (fx) => {
-      fx.report(checkedAll(FOUR), FOUR);
-      expectProblem(fx, ['Card Check: quote not at .workflow/specs/calc-spec.md:88']);
-    },
-  );
-});
-
-test('[R178-07] ready --setup needs no Planning sweeps line', () => {
-  withFixture(
-    {
-      ids: ['S01', 'S02'],
-      card: { S01: { kind: 'setup' } },
-      sweeps: null,
-      cardCheck: ['- **Card Check:** 1 Cards checked (S01); 0 faults fixed (none); 0 unresolved'],
-    },
-    (fx) => {
-      fx.report(checkedAll(['S01']), ['S01']);
-      expectReady(fx, ['--setup'], 'Checkpoint ready: S01');
-    },
-  );
-});
-
-test('[R172-01] ready refuses a missing or empty sweep line', () => {
-  withFixture({ sweeps: { path: null } }, (fx) => {
-    fx.report(checkedAll(FOUR), FOUR);
-    expectProblem(fx, ['Planning sweeps: Path case: is missing or empty']);
-  });
-  withFixture({ sweeps: { locked: '' } }, (fx) => {
-    fx.report(checkedAll(FOUR), FOUR);
-    expectProblem(fx, ['Planning sweeps: Locked tests: is missing or empty']);
-  });
-});
-
-test('[R172-02] ready checks the Card that a locked test hit names', () => {
-  const hit = '[R2-04] tests/acceptance/p02-s02.test.mjs - S01';
-  withFixture({ sweeps: { locked: hit } }, (fx) => {
-    fx.report(checkedAll(FOUR), FOUR);
-    expectProblem(fx, ['Planning sweeps: S01 is not a test-fix Card with Scope: assertion']);
-  });
-  withFixture(
-    {
-      sweeps: { locked: hit },
-      card: { S01: { kind: 'test-fix', scope: 'assertion', restores: 'R2-04' } },
-    },
-    (fx) => {
-      fx.report(checkedAll(FOUR), FOUR);
-      expectReady(fx, [], READY4);
-    },
-  );
-  withFixture({ sweeps: { locked: '[R2-04] tests/ledger/a.test.mjs - owned by ledger' } }, (fx) => {
-    fx.report(checkedAll(FOUR), FOUR);
-    expectReady(fx, [], READY4);
-  });
-});
-
-test('[R172-03] ready refuses a sibling rule file missing from Files', () => {
-  withFixture({ sweeps: { sibling: '.github/skills/pull-work/SKILL.md:58 - S03' } }, (fx) => {
-    fx.report(checkedAll(FOUR), FOUR);
-    expectProblem(fx, [
-      'Planning sweeps: S03 does not list .github/skills/pull-work/SKILL.md in Files',
-    ]);
-  });
-});
-
-test('[R172-04] ready reads not applicable values and Path case hits', () => {
-  withFixture({ sweeps: { sibling: 'not applicable - no SKILL.md', path: 'S03' } }, (fx) => {
-    fx.report(checkedAll(FOUR), FOUR);
-    expectReady(fx, [], READY4);
-  });
-  withFixture({ sweeps: { path: 'not applicable' } }, (fx) => {
-    fx.report(checkedAll(FOUR), FOUR);
-    expectProblem(fx, ['Planning sweeps: cannot read Path case: not applicable']);
   });
 });

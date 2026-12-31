@@ -9,9 +9,10 @@ import { fileURLToPath } from 'node:url';
 import { branchExceptions, branchPaths, changedPhaseCards, phaseCards } from './branch-exceptions.mjs';
 import { foldPath } from './gate-core.mjs';
 import { modifiedProducts, productState } from './land.mjs';
-import { fromRoot, ignoresCase } from './lint-paths.mjs';
+import { fromRoot } from './lint-paths-core.mjs';
+import { ignoresCase } from './lint-paths.mjs';
 import { readLintRecord } from './lint-record-core.mjs';
-import { LINT_CONFIG_FILE } from './lint-run.mjs';
+import { LINT_CONFIG_FILE } from './lint-stop-core.mjs';
 
 const USAGE = 'usage: node landing-lint.mjs';
 const CLEANUP = 'cleanup - old lint errors in ';

@@ -11,7 +11,6 @@ const AGENT_INSTRUCTIONS = ['AGENTS', 'md'].join('.');
 const PHASE_FILE = '.workflow/plans/calc/phase-04.md';
 const API = 'src/api.mjs';
 const REASON = 'callback API fixes the name';
-const TRAILER = 'Audit-Review: P04 sweep contract=1 trust=0 sibling=0 fix=0 dropped=0';
 
 // The synthetic lint script: it covers existing .mjs files and reports each line that holds `lint-off` as a
 // `Lint Exception` with the scope, rules, reason, and until written on that line. With `--at <ref>` it reads the
@@ -143,21 +142,6 @@ const VERIFY_CARD = [
   '',
 ];
 
-// The Card of a round that ended in a stop.
-const blockedCard = (diagnosis) =>
-  [
-    '## S07 - Review round 1 fix: totals',
-    '',
-    '- **Kind:** fix',
-    '- **Goal:** the totals are right.',
-    '- **Depends on:** S02',
-    '- **Tier:** senior - one module',
-    '- **Files:** edit `src/total.mjs`',
-    '- **Done when:** `node --test tests/acceptance/p04-s02.test.mjs` exits 0',
-    `- **Diagnosis:** ${diagnosis}`,
-    '',
-  ];
-
 const phaseText = (...cards) => [...HEADER, ...cards.flat()].join('\n');
 
 const testFile = (extra = '') =>
@@ -264,88 +248,6 @@ test('[R198-01] sweep prints only the unplanned exception that is new on the bra
   };
   withRepo({ mainFiles: { 'src/old.mjs': oldModule }, more }, (fx) => {
     assertPrints(run(fx, 'sweep', 'calc', 'P04'), [printed(30)]);
-  });
-});
-
-test('[R198-02] refix prints an exception only when its comment or the code under it changed, or when it is new', () => {
-  const cases = [
-    { label: 'only line 5 changes', text: branchApi({ 5: 'export const api5 = 5;' }), lines: [] },
-    { label: '2 lines inserted at the top', text: `// first\n// second\n${branchApi()}`, lines: [] },
-    { label: 'the code line under the comment', text: branchApi({ 31: 'export const api31 = 31;' }), lines: [printed(30)] },
-    {
-      label: "the comment's reason",
-      text: branchApi({}, { reason: 'the caller fixes the name' }),
-      lines: [printed(30, 'the caller fixes the name')],
-    },
-    {
-      label: 'a second exception at line 50',
-      text: branchApi({ 50: off(['no-shadow'], { reason: 'second callback' }) }),
-      lines: [printed(50, 'second callback')],
-    },
-  ];
-  for (const { label, text, lines } of cases) {
-    withRepo({}, (fx) => {
-      const preFix = git(fx.repo, 'rev-parse', 'HEAD');
-      commitApi(fx, text);
-
-      assertPrints(run(fx, 'refix', 'calc', preFix), lines, label);
-    });
-  }
-});
-
-test('[R198-03] refix judges a function exception again for a change below it, not above it', () => {
-  const cases = [
-    { line: 45, lines: [printed(30)] },
-    { line: 10, lines: [] },
-  ];
-  for (const { line, lines } of cases) {
-    withRepo({ apiText: branchApi({}, { scope: 'function' }) }, (fx) => {
-      const preFix = git(fx.repo, 'rev-parse', 'HEAD');
-      commitApi(fx, branchApi({ [line]: `export const api${line} = ${line};` }, { scope: 'function' }));
-
-      assertPrints(run(fx, 'refix', 'calc', preFix), lines, `only line ${line} changes`);
-    });
-  }
-});
-
-test('[R198-04] sweep leaves out what an earlier round of the Phase judged and kept', () => {
-  const quiet = 'the fix round stopped on a failing test of src/total.mjs';
-  // The commit that ends a round: it writes Card S07 and carries the round's trailer.
-  const blockRound = (fx, { scope = 'calc', phase = 'P04', diagnosis = quiet } = {}) => {
-    fx.repo.write(PHASE_FILE, phaseText(BUILD_CARD, blockedCard(diagnosis)));
-    fx.repo.commit(`docs(${scope}): block S07\n\n${TRAILER.replace('P04', phase)}`);
-  };
-  const sweep = (fx) => run(fx, 'sweep', 'calc', 'P04');
-
-  withRepo({}, (fx) => {
-    blockRound(fx);
-    assertPrints(sweep(fx), [], 'nothing changed after the round');
-
-    commitApi(fx, branchApi({ 31: 'export const api31 = 310;' }));
-    assertPrints(sweep(fx), [printed(30)], 'the code line under the comment changed after the round');
-  });
-
-  for (const [label, options] of [
-    ['the trailer names P03', { phase: 'P03' }],
-    ["the commit's scope is ledger", { scope: 'ledger' }],
-  ]) {
-    withRepo({}, (fx) => {
-      blockRound(fx, options);
-      assertPrints(sweep(fx), [printed(30)], label);
-    });
-  }
-
-  withRepo({}, (fx) => {
-    blockRound(fx, { diagnosis: `the change at ${API}:30 broke a locked test` });
-    assertPrints(sweep(fx), [printed(30)], 'the Diagnosis names the line');
-
-    commitApi(fx, `// first\n// second\n${branchApi()}`);
-    assertPrints(sweep(fx), [printed(32)], 'the named line moved down by 2');
-  });
-
-  withRepo({}, (fx) => {
-    blockRound(fx, { diagnosis: `the change at ${API}:300 broke a locked test` });
-    assertPrints(sweep(fx), [], 'a longer line number is another line');
   });
 });
 

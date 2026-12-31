@@ -2,7 +2,7 @@
 // errors it left.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { lines, repoRoot, tempRepo } from '../../support/harness.mjs';
@@ -71,14 +71,7 @@ process.exitCode = errors.length + unformatted.length > 0 ? 2 : 0;
 `;
 }
 
-// A lint script whose tool is missing: every call is unusable.
-const BROKEN_LINT_SCRIPT = `console.log(JSON.stringify({ cause: ${JSON.stringify(CAUSE)} }));
-process.exitCode = 1;
-`;
-
 const err = (rule, message) => `// lint-err ${rule} ${message}`;
-const off = (rules, { scope = 'line', reason = 'callback API fixes the name', until = null } = {}) =>
-  `// lint-off ${JSON.stringify({ scope, rules, reason, until })}`;
 
 // A module of `count` lines. `marks` maps a line number to a comment that ends that line.
 function source(name, marks = {}, count = 12) {
@@ -156,15 +149,6 @@ const reviewFix = (preFix, files = 'edit `src/total.mjs`', extra = {}) => ({
 // A `fix` Card that `/work-planner` added: no `Pre-fix:` line.
 const plannedFix = (files = 'edit `src/total.mjs`') => ({ id: 'S03', restores: 'review - quoting defect', files });
 
-const lateFix = (preFix, files) => ({
-  id: 'S14',
-  title: 'Late Fix round 1: total',
-  lateFix: true,
-  restores: 'R1-01',
-  preFix,
-  files,
-});
-
 // The copy layout: no WORKFLOW_HOME.
 function environment() {
   const env = { ...process.env };
@@ -214,7 +198,6 @@ function withRepo({ sources = {}, cards = (sha) => [reviewFix(sha)], config, scr
       sha,
       readText,
       phaseNow: () => readText(PHASE_FILE),
-      remove: (path) => rmSync(join(repo.dir, path)),
       lint: (verb, id = 'S11', ...rest) => runScript(repo.dir, FOCUSED_LINT, [verb, 'calc', 'P04', id, ...rest]),
     });
   } finally {
@@ -229,133 +212,6 @@ function assertOutput(res, status, expected, label = '') {
 }
 
 const checked = (count) => `Lint checked: ${count} files`;
-const lintLine = (path, line, rule, message) => `lint: ${path}:${line} ${rule} - ${message}`;
-
-test('[R193-42] an old error that stays, moves, or gets worse prints no line', () => {
-  const total = source('total', THREE);
-  const cases = [
-    { label: 'one other line changes', now: total.replace('total1 = 1', 'total1 = 2') },
-    { label: '20 lines are inserted above', now: `${source('added', {}, 20)}${total}` },
-    { label: 'complexity 16 rises to 17', now: total.replace('complexity 16', 'complexity 17') },
-  ];
-  for (const { label, now } of cases) {
-    withRepo({ sources: { 'src/total.mjs': total } }, (fx) => {
-      fx.repo.write('src/total.mjs', now);
-
-      assertOutput(fx.lint('check'), 0, [checked(1)], label);
-    });
-  }
-});
-
-test('[R193-43] only the added error of a rule is printed, one line for each', () => {
-  withRepo({ sources: { 'src/total.mjs': source('total', THREE) } }, (fx) => {
-    fx.repo.write('src/total.mjs', source('total', { ...THREE, 11: err('no-unused', 'spare is never used') }));
-
-    const added = lintLine('src/total.mjs', 11, 'no-unused', 'spare is never used');
-    assertOutput(fx.lint('check'), 1, [added, checked(1)], 'a new rule');
-  });
-
-  const before = source('total', { 2: err('complexity', 'x'), 4: err('complexity', 'a') });
-  withRepo({ sources: { 'src/total.mjs': before } }, (fx) => {
-    const marks = { 1: err('complexity', 'b'), 5: err('complexity', 'a'), 9: err('complexity', 'a') };
-    fx.repo.write('src/total.mjs', source('total', marks));
-
-    const added = lintLine('src/total.mjs', 1, 'complexity', 'b');
-    assertOutput(fx.lint('check'), 1, [added, checked(1)], 'the message that HEAD does not hold');
-  });
-
-  withRepo({ sources: { 'src/total.mjs': source('total', { 3: err('complexity', 'a') }) } }, (fx) => {
-    fx.repo.write('src/total.mjs', source('total', { 3: err('complexity', 'a'), 8: err('complexity', 'a') }));
-
-    const res = fx.lint('check');
-
-    assert.equal(res.status, 1, res.note);
-    assert.equal(res.lines.length, 2, res.note);
-    assert.match(res.lines[0], /^lint: src\/total\.mjs:(3|8) complexity - a$/, res.note);
-    assert.equal(res.lines[1], checked(1), res.note);
-  });
-});
-
-test('[R193-44] a file that was unformatted at HEAD passes, and one that the Card unformatted fails', () => {
-  const formatted = source('total');
-  const unformatted = formatted.replace('total3 = 1;', 'total3 = 1;   ');
-
-  withRepo({ sources: { 'src/total.mjs': unformatted } }, (fx) => {
-    fx.repo.write('src/total.mjs', unformatted.replace('total1 = 1', 'total1 = 2'));
-
-    assertOutput(fx.lint('check'), 0, [checked(1)], 'unformatted at HEAD');
-  });
-
-  withRepo({ sources: { 'src/total.mjs': formatted } }, (fx) => {
-    fx.repo.write('src/total.mjs', unformatted);
-
-    assertOutput(fx.lint('check'), 1, ['format: src/total.mjs', checked(1)], 'formatted at HEAD');
-  });
-});
-
-test('[R193-45] a created file and a moved-to file have nothing old', () => {
-  const total = source('total', THREE);
-  const created = {
-    sources: { 'src/total.mjs': total },
-    cards: (sha) => [lateFix(sha, 'create `src/round.mjs`; edit `src/total.mjs`')],
-  };
-  withRepo(created, (fx) => {
-    fx.repo.write('src/round.mjs', source('round', { 2: err('no-unused', 'spare is never used') }));
-    fx.repo.write('src/total.mjs', total.replace('total1 = 1', 'total1 = 2'));
-
-    const added = lintLine('src/round.mjs', 2, 'no-unused', 'spare is never used');
-    assertOutput(fx.lint('check', 'S14'), 1, [added, checked(2)], 'a created file');
-  });
-
-  const old = source('old', { 2: err('complexity', 'complexity 16'), 5: err('complexity', 'complexity 18') });
-  const moved = {
-    sources: { 'src/old.mjs': old },
-    cards: (sha) => [lateFix(sha, 'delete `src/old.mjs`; create `src/new.mjs`')],
-  };
-  withRepo(moved, (fx) => {
-    fx.remove('src/old.mjs');
-    fx.repo.write('src/new.mjs', old);
-
-    const expected = [
-      lintLine('src/new.mjs', 2, 'complexity', 'complexity 16'),
-      lintLine('src/new.mjs', 5, 'complexity', 'complexity 18'),
-      checked(1),
-    ];
-    assertOutput(fx.lint('check', 'S14'), 1, expected, 'a moved file');
-  });
-});
-
-test('[R193-46] a fix Card without a Pre-fix line prints every error, and the Review fix Card only the added one', () => {
-  const old = { 3: err('complexity', 'complexity 16') };
-  const options = {
-    sources: { 'src/total.mjs': source('total', old) },
-    cards: (sha) => [plannedFix(), reviewFix(sha)],
-  };
-  const first = lintLine('src/total.mjs', 3, 'complexity', 'complexity 16');
-  const second = lintLine('src/total.mjs', 8, 'complexity', 'complexity 30');
-
-  withRepo(options, (fx) => {
-    assertOutput(fx.lint('check', 'S03'), 1, [first, checked(1)], 'S03 with its old error');
-
-    fx.repo.write('src/total.mjs', source('total', { ...old, 8: err('complexity', 'complexity 30') }));
-
-    assertOutput(fx.lint('check', 'S03'), 1, [first, second, checked(1)], 'S03 with an added error');
-    assertOutput(fx.lint('check', 'S11'), 1, [second, checked(1)], 'S11 with an added error');
-  });
-});
-
-test('[R193-47] a Review fix Card that edits a document and deletes a file passes with 0 files', () => {
-  const options = {
-    sources: { 'docs/use.md': '# Use\n', 'src/gone.mjs': source('gone', THREE) },
-    cards: (sha) => [reviewFix(sha, 'edit `docs/use.md`; delete `src/gone.mjs`')],
-  };
-  withRepo(options, (fx) => {
-    fx.repo.write('docs/use.md', '# Use\n\nImport a total.\n');
-    fx.remove('src/gone.mjs');
-
-    assertOutput(fx.lint('check'), 0, [checked(0)]);
-  });
-});
 
 test('[R193-48] fix removes the added format miss and reports no old error', () => {
   const total = source('total', { 3: err('complexity', 'complexity 16'), 6: err('complexity', 'complexity 18') });
@@ -389,69 +245,6 @@ test('[R193-49] the old errors of a file that Files spells in another case count
     fx.repo.write('src/total.mjs', total.replace('total1 = 1', 'total1 = 2'));
 
     assertOutput(fx.lint('check'), 0, [checked(1)]);
-  });
-});
-
-test('[R193-50] a lint script that is unusable only at HEAD stops the check', () => {
-  const total = source('total', { 3: err('complexity', 'complexity 16') });
-  withRepo({ sources: { 'src/total.mjs': total }, script: lintScript({ failAt: true }) }, (fx) => {
-    fx.repo.write('src/total.mjs', total.replace('total1 = 1', 'total1 = 2'));
-
-    assertOutput(fx.lint('check'), 3, [`Lint stopped: ${CAUSE}`]);
-  });
-});
-
-test('[R197-28] an old exception with no reason passes, and an added one fails', () => {
-  const none = off(['no-shadow'], { reason: null });
-  const total = source('total', { 4: none });
-  withRepo({ sources: { 'src/total.mjs': total } }, (fx) => {
-    fx.repo.write('src/total.mjs', total.replace('total1 = 1', 'total1 = 2'));
-
-    assertOutput(fx.lint('check'), 0, [checked(1)], 'the exception at HEAD');
-
-    fx.repo.write('src/total.mjs', source('total', { 4: none, 9: none }));
-
-    const added = 'exception: src/total.mjs:9 no-shadow - gives no reason';
-    assertOutput(fx.lint('check', 'S11', '--engineer', 'senior'), 1, [added, checked(1)], 'a second exception');
-  });
-});
-
-test('[R197-29] an added file exception and an exception that a remove line names fail', () => {
-  // The old error stands at HEAD, so it adds no line to either check.
-  const old = { 2: err('complexity', 'complexity 16') };
-
-  withRepo({ sources: { 'src/total.mjs': source('total', old) } }, (fx) => {
-    const added = off(['max-depth'], { scope: 'file', until: '2999-12-31' });
-    fx.repo.write('src/total.mjs', source('total', { ...old, 7: added }));
-
-    const miss = 'exception: src/total.mjs:7 max-depth - unplanned with file scope';
-    assertOutput(fx.lint('check', 'S11', '--engineer', 'senior'), 1, [miss, checked(1)], 'a file exception');
-  });
-
-  const field = ['- **Lint exceptions:**', '  - remove src/total.mjs - no-shadow - the name is free now'];
-  const held = source('total', { ...old, 7: off(['no-shadow']) });
-  const options = {
-    sources: { 'src/total.mjs': held },
-    cards: (sha) => [reviewFix(sha, 'edit `src/total.mjs`', { field })],
-  };
-  withRepo(options, (fx) => {
-    fx.repo.write('src/total.mjs', held.replace('total1 = 1', 'total1 = 2'));
-
-    const miss = 'exception: src/total.mjs:7 no-shadow - still there after its remove line';
-    assertOutput(fx.lint('check'), 1, [miss, checked(1)], 'a remove line');
-  });
-});
-
-test('[R198-12] the error that a removed exception hid counts as added', () => {
-  const comment = off(['complexity']);
-  const hidden = 'export const hidden = 1; // lint-err complexity complexity 17';
-  const visible = 'export const seen = 1; // lint-err complexity complexity 20';
-  const before = [visible, comment, hidden, ''].join('\n');
-  withRepo({ sources: { 'src/total.mjs': before } }, (fx) => {
-    fx.repo.write('src/total.mjs', [visible, hidden, ''].join('\n'));
-
-    const added = lintLine('src/total.mjs', 2, 'complexity', 'complexity 17');
-    assertOutput(fx.lint('check'), 1, [added, checked(1)]);
   });
 });
 
@@ -553,59 +346,6 @@ test('[R208-01] record writes the old lint errors that the Card left', () => {
 
     assertOutput(fx.lint('record'), 0, [recorded('S11', 2)]);
     assert.equal(fx.phaseNow(), expected, 'a second run leaves the phase file byte-identical');
-  });
-});
-
-test('[R208-02] a count of 0 is written, and a Card without a covered file or the mark gets no line', () => {
-  withRepo({ sources: { 'src/total.mjs': source('total') } }, (fx) => {
-    assertOutput(fx.lint('record'), 0, [recorded('S11', 1)]);
-    assert.equal(fx.phaseNow(), phaseText([reviewFix(fx.sha)], { added: { S11: [lintChecked(1), left(0)] } }));
-  });
-
-  const document = (sha) => [reviewFix(sha, 'edit `docs/use.md`')];
-  withRepo({ sources: { 'docs/use.md': '# Use\n' }, cards: document }, (fx) => {
-    assertOutput(fx.lint('record'), 0, [recorded('S11', 0)]);
-    assert.equal(fx.phaseNow(), phaseText(document(fx.sha)), 'no covered file');
-  });
-
-  const sources = { 'src/total.mjs': oldErrors('total', 3) };
-  withRepo({ sources, cards: () => [plannedFix()] }, (fx) => {
-    assertOutput(fx.lint('record', 'S03'), 0, [recorded('S03', 1)]);
-    assert.equal(fx.phaseNow(), phaseText([plannedFix()], { added: { S03: [lintChecked(1)] } }), 'no Pre-fix line');
-  });
-
-  withRepo({ sources, config: false }, (fx) => {
-    assertOutput(fx.lint('record'), 0, []);
-    assert.equal(fx.phaseNow(), phaseText([reviewFix(fx.sha)]), 'no Lint Config');
-  });
-});
-
-test('[R208-03] faulty Lint Exceptions count as old lint errors', () => {
-  const total = source('total', {
-    1: err('complexity', 'complexity 16'),
-    3: off([]),
-    5: off(['no-shadow'], { reason: null }),
-    7: off(['max-depth'], { scope: 'file', until: '2001-01-01' }),
-  });
-  withRepo({ sources: { 'src/total.mjs': total } }, (fx) => {
-    assertOutput(fx.lint('record'), 0, [recorded('S11', 1)]);
-    assert.equal(fx.phaseNow(), phaseText([reviewFix(fx.sha)], { added: { S11: [lintChecked(1), left(4)] } }));
-  });
-});
-
-test('[R208-04] an unusable lint run stops record and writes nothing', () => {
-  const sources = { 'src/total.mjs': oldErrors('total', 1) };
-  withRepo({ sources, script: BROKEN_LINT_SCRIPT }, (fx) => {
-    const before = fx.phaseNow();
-
-    assertOutput(fx.lint('record'), 3, [`Lint stopped: ${CAUSE}`]);
-    assert.equal(fx.phaseNow(), before, 'the phase file is byte-identical');
-
-    // The tool is the only fault: with it back, the same Card gets its count.
-    fx.repo.write('.github/skills/acme-lint/scripts/lint-check.mjs', lintScript());
-
-    assertOutput(fx.lint('record'), 0, [recorded('S11', 1)]);
-    assert.equal(fx.phaseNow(), phaseText([reviewFix(fx.sha)], { added: { S11: [lintChecked(1), left(1)] } }));
   });
 });
 

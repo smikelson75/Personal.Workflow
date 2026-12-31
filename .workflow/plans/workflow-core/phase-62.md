@@ -1,0 +1,566 @@
+# P62 - The 5 slowest lint and `Card Check` test files move to locked unit tests
+
+- **Outcome:** the decisions of the focused lint check, the formatting commit, the `Review` exception list, and the `Card Check` commands can be called without Git and without a lint process, and the 5 lint and `Card Check` files of the 40 slowest `workflow-core` acceptance test files prove their logic cases in locked unit suites, with every `Scenario` ID, input value, and expected result kept.
+- **Covers:** R218 (the 5 lint and `Card Check` files of the 40), Q-no-lost-ids-in-a-move (these files)
+- **Move limit:** off - R218 moves the 40 slowest test files, and R220's limit does not apply to its Phases
+- **Invariants:**
+  - ES modules (`.mjs`), zero dependencies, Node built-ins only; scripts run from the Project Repo root.
+  - A `-core.mjs` file is pure: no `process` global, environment, file, network, child process, or clock, and no import of a file that has one. Its unit suite starts no process and touches no file.
+  - `focused-lint.mjs`, `mutation-round.mjs`, `review-exceptions.mjs`, `landing-lint.mjs`, `done-when.mjs`, and `card-review.mjs` print the same stdout and stderr lines, exit with the same code, and leave the same files and Git state as before this Phase, for the same arguments and repository state.
+  - A locked unit suite lies in `core/tools/workflow-core/tests/unit/` and calls only functions that its Card lists under `Public functions`.
+  - A moved case keeps its `Scenario` ID, its input values, and its expected result. Every command, file format, and connection that the 5 files proved keeps at least 1 acceptance case.
+  - No file under `core/` names a mutation or lint tool, or spells the name of the agent-instructions file (locked `[R22-03]`).
+- **Harness:**
+  - run: `node --test --test-reporter=tap`; select `--test-name-pattern="<regex of IDs>"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R218-01]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R218: that a moved case keeps its input values and its expected result is judged by `test-reviewer`, which reads both cases. `card-review.mjs ready` and `oracle-edit.mjs check` check that no ID is lost.
+- **Planning sweeps:**
+  - Locked tests: none
+  - Sibling rules: not applicable - no Card adds or changes a rule about a clean tree or reverting changes
+  - Path case: not applicable - no Card compares paths reported by Git in a new way
+- **Old lint errors:** none
+- **Modules:**
+  - Made private: none
+  - Split: core/skills/pull-work/scripts/lint-paths.mjs - S01; core/skills/pull-work/scripts/lint-run.mjs - S02; core/skills/pull-work/scripts/lint-format.mjs - S02; core/skills/pull-work/scripts/old-lint.mjs - S02; core/skills/pull-work/scripts/focused-lint.mjs - S03; core/skills/pull-work/scripts/review-exceptions.mjs - S04; core/skills/work-planner/scripts/card-review.mjs - S05
+  - Wide, not split: none
+- **Card Check:** 4 Cards checked (S06, S07, S08, S09); 0 faults fixed (none); 0 unresolved
+- **Product Map:** add workflow-core core/skills/pull-work/scripts/lint-command-core.mjs; add workflow-core core/skills/pull-work/scripts/lint-format-core.mjs; add workflow-core core/skills/pull-work/scripts/lint-paths-core.mjs; add workflow-core core/skills/pull-work/scripts/lint-port.mjs; add workflow-core core/skills/pull-work/scripts/lint-stop-core.mjs; add workflow-core core/skills/pull-work/scripts/old-lint-step-core.mjs; add workflow-core core/skills/pull-work/scripts/review-exceptions-core.mjs; add workflow-core core/skills/work-planner/scripts/card-review-command-core.mjs; add workflow-core tests/unit/card-review-command-core.test.mjs; add workflow-core tests/unit/lint-command-core.test.mjs; add workflow-core tests/unit/lint-format-core.test.mjs; add workflow-core tests/unit/lint-paths-core.test.mjs; add workflow-core tests/unit/lint-stop-core.test.mjs; add workflow-core tests/unit/old-lint-step-core.test.mjs; add workflow-core tests/unit/review-exceptions-core.test.mjs; remove workflow-core core/skills/pull-work/scripts/lint-record.mjs; remove workflow-core core/skills/pull-work/scripts/lint-tests.mjs
+- **Gate:**
+  - suite: `node --test --test-reporter=tap --test-concurrency=26 "core/tools/workflow-check/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/unit/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" "tests/integration/*.test.mjs" "tests/cli/*.test.mjs"`
+  - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace workflow-core P62` R194-02 R194-03 R194-04 R194-05 R194-07 R194-09 R194-10 R194-11 R199-06 R194-01 R194-06 R194-08 R193-42 R193-43 R193-44 R193-45 R193-46 R193-47 R193-50 R197-28 R197-29 R198-12 R208-02 R208-03 R208-04 R193-48 R193-49 R195-22 R195-23 R208-01 R208-05 Q-no-forced-cleanup-in-a-fix R193-39 R193-41 R197-27 R128-26 R193-40 R128-27 R98-13 R99-34 R93-19 R94-23 R198-02 R198-03 R198-04 R198-01 R198-05 R198-06 R198-11 R176-04 R178-02 R178-03 R178-04 R178-05 R178-06 R178-07 R172-01 R172-02 R172-03 R172-04 R176-03 R178-01 R174-28 R174-29 R174-30 R174-31 R174-32 R178-12 R195-24 R200-16 R208-06
+  - lock: `git diff --exit-code <Tests locked> -- core/tools/workflow-core/tests`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - Split core/skills/pull-work/scripts/lint-paths.mjs into path rules and file system
+
+- **Kind:** setup
+- **Goal:** `lint-paths-core.mjs` holds the rules that turn `Files` entries into paths and match them with the names of a commit, and `lint-paths.mjs` keeps the file system and Git, with the same behavior.
+- **Depends on:** none
+- **Tier:** senior - S02 to S05 import the module that this Card creates
+- **Files:** create `core/skills/pull-work/scripts/lint-paths-core.mjs`; edit `core/skills/pull-work/scripts/lint-paths.mjs`; edit `core/skills/pull-work/scripts/old-lint.mjs`; edit `core/skills/pull-work/scripts/landing-lint.mjs`; edit `core/skills/pull-work/scripts/review-exceptions.mjs`; edit `core/skills/pull-work/scripts/public-functions.mjs`; edit `core/skills/work-planner/scripts/card-review.mjs`; edit `core/skills/work-planner/scripts/product-map.mjs`; edit `core/skills/work-planner/scripts/slow-tests.mjs`; create `tests/unit/lint-paths-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/lint-paths.mjs:33 - entryPaths(), whose decisions move`; `core/skills/pull-work/scripts/plan-rows-core.mjs:1 - a small pure module with its header comment`; `tests/unit/plan-rows-core.test.mjs:1 - its unit suite`
+- **Decisions:**
+  - `fromRoot` moves with its body unchanged. Each edited script other than `lint-paths.mjs` changes only its import lines, so that `fromRoot` comes from `lint-paths-core.mjs`. No file exports a moved function a second time.
+  - `expandEntries(entries, ignoreCase, disk)` holds the bodies of `lintPaths` and `entryPaths` and the constant `GLOB`. `disk` has exactly `kind(path)` -> 'folder', 'other', or null when the path names nothing, with links followed; and `filesUnder(folder)` -> the files under a folder as paths from the root, with '' for the root.
+  - `heldNames(names, paths, ignoreCase)` holds the match of `pathsAtRef`: an exact name wins over a name in another case, each name is given once, and a path that no name matches is left out.
+  - `lint-paths-core.mjs` imports only `gate-core.mjs`. `lint-paths.mjs` still exports `lintPaths(root, entries, ignoreCase)`, `ignoresCase(root)`, and `pathsAtRef(root, ref, paths, ignoreCase)` with the same results, and keeps `statOf`, `filesUnder`, and the Git calls.
+  - Git starts and folder reads happen no more often than today for the same call.
+  - The unit suite passes a plain object as `disk` and covers: a file entry, a plain name of nothing, a folder entry with and without its last `/`, a glob in the same and in another case, a glob below a fixed folder, `./` before an entry, one file named by two entries, and `heldNames` with an exact name, a name in another case with `ignoreCase` true and false, and a missing name.
+- **Public functions:**
+  - core/skills/pull-work/scripts/lint-paths-core.mjs: fromRoot(entry) -> path - used by core/skills/pull-work/scripts/landing-lint.mjs
+  - core/skills/pull-work/scripts/lint-paths-core.mjs: expandEntries(entries, ignoreCase, disk) -> paths - used by core/skills/pull-work/scripts/lint-paths.mjs
+  - core/skills/pull-work/scripts/lint-paths-core.mjs: heldNames(names, paths, ignoreCase) -> names - used by core/skills/pull-work/scripts/lint-paths.mjs
+- **Do not:** edit `core/tools/workflow-core/tests/**`; change the result or the order of the paths; add a `disk` member; add a dependency
+- **Done when:** `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p26-s01.test.mjs core/tools/workflow-core/tests/acceptance/p26-s03.test.mjs core/tools/workflow-core/tests/acceptance/p26-s04.test.mjs core/tools/workflow-core/tests/acceptance/p31-s03.test.mjs core/tools/workflow-core/tests/acceptance/p31-s06.test.mjs core/tools/workflow-core/tests/acceptance/p34-s02.test.mjs core/tools/workflow-core/tests/acceptance/p36-s05.test.mjs core/tools/workflow-core/tests/acceptance/p39-s01.test.mjs core/tools/workflow-core/tests/acceptance/p39-s02.test.mjs core/tools/workflow-core/tests/acceptance/p39-s03.test.mjs core/tools/workflow-core/tests/acceptance/p39-s06.test.mjs core/tools/workflow-core/tests/acceptance/p44-s01.test.mjs core/tools/workflow-core/tests/acceptance/p44-s02.test.mjs core/tools/workflow-core/tests/acceptance/p44-s05.test.mjs core/tools/workflow-core/tests/acceptance/p44-s06.test.mjs core/tools/workflow-core/tests/acceptance/p44-s09.test.mjs core/tools/workflow-core/tests/acceptance/p44-s10.test.mjs core/tools/workflow-core/tests/acceptance/p45-s01.test.mjs core/tools/workflow-core/tests/acceptance/p45-s04.test.mjs core/tools/workflow-core/tests/acceptance/p46-s01.test.mjs core/tools/workflow-core/tests/acceptance/p46-s02.test.mjs core/tools/workflow-core/tests/acceptance/p46-s04.test.mjs core/tools/workflow-core/tests/acceptance/p46-s05.test.mjs core/tools/workflow-core/tests/acceptance/p46-s11.test.mjs core/tools/workflow-core/tests/acceptance/p46-s16.test.mjs core/tools/workflow-core/tests/acceptance/p47-s01.test.mjs core/tools/workflow-core/tests/acceptance/p47-s02.test.mjs core/tools/workflow-core/tests/acceptance/p47-s03.test.mjs core/tools/workflow-core/tests/acceptance/p47-s05.test.mjs core/tools/workflow-core/tests/acceptance/p47-s07.test.mjs core/tools/workflow-core/tests/acceptance/p47-s08.test.mjs core/tools/workflow-core/tests/acceptance/p47-s12.test.mjs core/tools/workflow-core/tests/acceptance/p48-s01.test.mjs core/tools/workflow-core/tests/acceptance/p48-s02.test.mjs core/tools/workflow-core/tests/acceptance/p48-s03.test.mjs core/tools/workflow-core/tests/acceptance/p48-s04.test.mjs core/tools/workflow-core/tests/acceptance/p48-s05.test.mjs core/tools/workflow-core/tests/acceptance/p50-s03.test.mjs core/tools/workflow-core/tests/acceptance/p51-s01.test.mjs core/tools/workflow-core/tests/acceptance/p51-s02.test.mjs core/tools/workflow-core/tests/acceptance/p51-s05.test.mjs core/tools/workflow-core/tests/acceptance/p52-s02.test.mjs core/tools/workflow-core/tests/acceptance/p52-s03.test.mjs core/tools/workflow-core/tests/acceptance/p52-s04.test.mjs core/tools/workflow-core/tests/acceptance/p52-s05.test.mjs core/tools/workflow-core/tests/acceptance/p53-s02.test.mjs core/tools/workflow-core/tests/acceptance/p53-s03.test.mjs core/tools/workflow-core/tests/acceptance/p53-s04.test.mjs core/tools/workflow-core/tests/acceptance/p53-s05.test.mjs core/tools/workflow-core/tests/acceptance/p53-s09.test.mjs core/tools/workflow-core/tests/acceptance/p54-s02.test.mjs core/tools/workflow-core/tests/acceptance/p54-s03.test.mjs core/tools/workflow-core/tests/acceptance/p55-s01.test.mjs core/tools/workflow-core/tests/acceptance/p55-s02.test.mjs core/tools/workflow-core/tests/acceptance/p55-s03.test.mjs core/tools/workflow-core/tests/acceptance/p55-s04.test.mjs core/tools/workflow-core/tests/acceptance/p55-s08.test.mjs core/tools/workflow-core/tests/acceptance/p56-s01.test.mjs core/tools/workflow-core/tests/acceptance/p56-s02.test.mjs core/tools/workflow-core/tests/acceptance/p56-s03.test.mjs core/tools/workflow-core/tests/acceptance/p56-s04.test.mjs core/tools/workflow-core/tests/acceptance/p56-s05.test.mjs core/tools/workflow-core/tests/acceptance/p59-s01.test.mjs core/tools/workflow-core/tests/acceptance/p59-s02.test.mjs tests/cli/oracle-edit-cli.test.mjs tests/home-repo-workflow/p19-s03.test.mjs` and `node --test --test-reporter=tap tests/unit/lint-paths-core.test.mjs tests/unit/old-lint-core.test.mjs tests/unit/public-functions-core.test.mjs tests/unit/product-map-core.test.mjs tests/unit/slow-tests-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; an existing acceptance assertion must change; same failure after 3 attempts
+- **Lint checked:** 10 files
+
+## S02 - Split core/skills/pull-work/scripts/lint-format.mjs and old-lint.mjs into logic and shell
+
+- **Kind:** setup
+- **Goal:** two pure modules hold every decision of the formatting commit and of the search for old lint errors and reach the repository only through a `port` object; one shell module builds that `port`, and `lint-format.mjs` and `old-lint.mjs` only connect the two, with the same behavior.
+- **Depends on:** S01
+- **Tier:** senior - S03, S05, and S06 use the `port` and the functions that this split creates
+- **Files:** create `core/skills/pull-work/scripts/lint-port.mjs`; create `core/skills/pull-work/scripts/lint-stop-core.mjs`; create `core/skills/pull-work/scripts/lint-format-core.mjs`; create `core/skills/pull-work/scripts/old-lint-step-core.mjs`; edit `core/skills/pull-work/scripts/lint-format.mjs`; edit `core/skills/pull-work/scripts/old-lint.mjs`; edit `core/skills/pull-work/scripts/lint-run.mjs`; edit `core/skills/pull-work/scripts/lint-record.mjs`; edit `core/skills/pull-work/scripts/focused-lint.mjs`; edit `core/skills/pull-work/scripts/done-when.mjs`; edit `core/skills/pull-work/scripts/landing-lint.mjs`; edit `core/skills/pull-work/scripts/mutation-round.mjs`; edit `core/skills/pull-work/scripts/review-exceptions.mjs`; edit `core/skills/work-planner/scripts/card-review.mjs`; create `tests/unit/lint-stop-core.test.mjs`; create `tests/unit/lint-format-core.test.mjs`; create `tests/unit/old-lint-step-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/suite-command-core.mjs:1 - the header comment that lists each port member`; `core/skills/pull-work/scripts/lint-format.mjs:72 - formatCard(), which moves`; `core/skills/pull-work/scripts/old-lint.mjs:44 - oldLint(), which moves`; `core/skills/pull-work/scripts/lint-run.mjs:77 - stopLines(), which moves`; `tests/unit/suite-command-core.test.mjs:1 - a unit suite that passes a plain object as port`
+- **Decisions:**
+  - `lint-stop-core.mjs` gets `LINT_CONFIG_FILE` and `stopLines`, unchanged, and imports nothing. `lint-run.mjs` imports them and does not export them. `done-when.mjs`, `focused-lint.mjs`, `landing-lint.mjs`, `mutation-round.mjs`, `review-exceptions.mjs`, and `card-review.mjs` change only the import lines of these two names.
+  - `lintPort(root)` in `lint-port.mjs` returns the `port` and holds no decision. Each member runs its Git or lint call when it is called, never before.
+  - Members for files: `read(path)` -> text or null; `planSlugs()` -> the names in `.workflow/plans`, or []; `expand(entries, ignoreCase)` -> what `lintPaths` returns; `keeping(paths, run)` -> the result of `run()`, after which each file with other bytes than before gets its old bytes back, also when `run` throws.
+  - Members for lint and Git: `setup()` -> what `lintSetup` returns; `lint(operation, paths, options)` -> what `runLint` returns; `ignoresCase()`; `changedPaths()` -> what `changedPaths` returns today; `trackedFiles()` -> the tracked regular files; `differing()` -> the paths that differ from HEAD; `restore(paths)`; `commit(subject, paths)` -> `{ status, stdout, stderr }`; `head()` -> the sha of HEAD. `today()` -> the local date as `YYYY-MM-DD`.
+  - `formatCard(port, { slug, id, files, command })` holds the decisions of `formatCard` and `formatPaths`. `planOracles(port)` stays beside it. `oldLint(port, paths, { automatic })` holds the decisions of `oldLint` and `withAutomatic`.
+  - `lint-format-core.mjs` imports only `lint-core.mjs`, `lint-stop-core.mjs`, and `own-tests-core.mjs`; `old-lint-step-core.mjs` only `lint-core.mjs`, `lint-format-core.mjs`, `lint-paths-core.mjs`, and `old-lint-core.mjs`.
+  - `lint-format.mjs` still exports `formatCard(root, options)`, and `old-lint.mjs` still exports `oldLint(root, paths, options)`; each calls its core function with `lintPort(root)`. `localDate` moves to `lint-port.mjs`, and `lint-record.mjs` imports it from there.
+  - The order of the effects and the number of Git and lint starts stay as they are. Move bodies unchanged except for the `port` calls.
+  - The unit suites pass a plain object as `port` and cover each result line and exit code of `formatCard`, a restore after a stopped lint run and after a rejected commit, an `Oracle` path of another Plan, `oldLint` without a Lint Config, with a stopped setup, with no path, with a stopped run, and with `automatic` when `fix` stops, and both forms of `stopLines`.
+- **Public functions:**
+  - core/skills/pull-work/scripts/lint-stop-core.mjs: LINT_CONFIG_FILE -> 'lint.workflow.json' - used by core/skills/pull-work/scripts/lint-run.mjs
+  - core/skills/pull-work/scripts/lint-stop-core.mjs: stopLines(outcome, command, slug) -> two lines - used by core/skills/pull-work/scripts/lint-run.mjs
+  - core/skills/pull-work/scripts/lint-format-core.mjs: formatCard(port, { slug, id, files, command }) -> { code, lines } - used by core/skills/pull-work/scripts/lint-format.mjs
+  - core/skills/pull-work/scripts/lint-format-core.mjs: planOracles(port) -> entries - used by core/skills/pull-work/scripts/old-lint-step-core.mjs
+  - core/skills/pull-work/scripts/old-lint-step-core.mjs: oldLint(port, paths, { automatic }) -> null, { stopped, addon }, or { entries } - used by core/skills/pull-work/scripts/old-lint.mjs
+  - core/skills/pull-work/scripts/lint-port.mjs: lintPort(root) -> port - used by core/skills/pull-work/scripts/lint-format.mjs
+  - core/skills/pull-work/scripts/lint-port.mjs: localDate(now) -> YYYY-MM-DD - used by core/skills/pull-work/scripts/lint-record.mjs
+- **Do not:** edit `core/tools/workflow-core/tests/**` or a `-core.mjs` module other than the three new ones; change an output text, an exit code, or the order of the checks; add a `port` member; add a dependency
+- **Done when:** `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p39-s01.test.mjs core/tools/workflow-core/tests/acceptance/p39-s02.test.mjs core/tools/workflow-core/tests/acceptance/p39-s03.test.mjs core/tools/workflow-core/tests/acceptance/p39-s06.test.mjs core/tools/workflow-core/tests/acceptance/p44-s01.test.mjs core/tools/workflow-core/tests/acceptance/p44-s02.test.mjs core/tools/workflow-core/tests/acceptance/p44-s03.test.mjs core/tools/workflow-core/tests/acceptance/p44-s04.test.mjs core/tools/workflow-core/tests/acceptance/p44-s05.test.mjs core/tools/workflow-core/tests/acceptance/p44-s06.test.mjs core/tools/workflow-core/tests/acceptance/p44-s09.test.mjs core/tools/workflow-core/tests/acceptance/p44-s10.test.mjs core/tools/workflow-core/tests/acceptance/p45-s01.test.mjs core/tools/workflow-core/tests/acceptance/p45-s03.test.mjs core/tools/workflow-core/tests/acceptance/p45-s04.test.mjs core/tools/workflow-core/tests/acceptance/p46-s01.test.mjs core/tools/workflow-core/tests/acceptance/p46-s02.test.mjs core/tools/workflow-core/tests/acceptance/p46-s03.test.mjs core/tools/workflow-core/tests/acceptance/p46-s04.test.mjs core/tools/workflow-core/tests/acceptance/p46-s05.test.mjs core/tools/workflow-core/tests/acceptance/p46-s10.test.mjs core/tools/workflow-core/tests/acceptance/p46-s11.test.mjs core/tools/workflow-core/tests/acceptance/p46-s16.test.mjs core/tools/workflow-core/tests/acceptance/p47-s01.test.mjs core/tools/workflow-core/tests/acceptance/p47-s02.test.mjs core/tools/workflow-core/tests/acceptance/p47-s03.test.mjs core/tools/workflow-core/tests/acceptance/p47-s04.test.mjs core/tools/workflow-core/tests/acceptance/p47-s05.test.mjs core/tools/workflow-core/tests/acceptance/p47-s06.test.mjs core/tools/workflow-core/tests/acceptance/p47-s07.test.mjs core/tools/workflow-core/tests/acceptance/p47-s08.test.mjs core/tools/workflow-core/tests/acceptance/p47-s12.test.mjs core/tools/workflow-core/tests/acceptance/p48-s01.test.mjs core/tools/workflow-core/tests/acceptance/p48-s02.test.mjs core/tools/workflow-core/tests/acceptance/p48-s03.test.mjs core/tools/workflow-core/tests/acceptance/p48-s04.test.mjs core/tools/workflow-core/tests/acceptance/p48-s05.test.mjs core/tools/workflow-core/tests/acceptance/p50-s03.test.mjs core/tools/workflow-core/tests/acceptance/p51-s02.test.mjs core/tools/workflow-core/tests/acceptance/p52-s05.test.mjs core/tools/workflow-core/tests/acceptance/p53-s05.test.mjs core/tools/workflow-core/tests/acceptance/p53-s07.test.mjs core/tools/workflow-core/tests/acceptance/p54-s02.test.mjs core/tools/workflow-core/tests/acceptance/p54-s03.test.mjs core/tools/workflow-core/tests/acceptance/p56-s04.test.mjs tests/home-repo-workflow/p19-s03.test.mjs` and `node --test --test-reporter=tap tests/unit/lint-stop-core.test.mjs tests/unit/lint-format-core.test.mjs tests/unit/old-lint-step-core.test.mjs tests/unit/lint-core.test.mjs tests/unit/old-lint-core.test.mjs` exit 0
+- **Stop and report if:** a decision needs a repository fact that no `port` member gives; a file outside Files must change; an existing acceptance assertion must change; same failure after 3 attempts
+- **Lint checked:** 17 files
+
+## S03 - Split core/skills/pull-work/scripts/focused-lint.mjs, lint-record.mjs, and lint-tests.mjs into logic and shell
+
+- **Kind:** setup
+- **Goal:** `lint-command-core.mjs` holds every decision of the verbs of `focused-lint.mjs` and reaches the repository only through the `port` object; `focused-lint.mjs` only connects the two, with the same behavior.
+- **Depends on:** S01, S02
+- **Tier:** senior - S06 and S07 call the function that this split creates
+- **Files:** create `core/skills/pull-work/scripts/lint-command-core.mjs`; edit `core/skills/pull-work/scripts/focused-lint.mjs`; edit `core/skills/pull-work/scripts/lint-port.mjs`; delete `core/skills/pull-work/scripts/lint-record.mjs`; delete `core/skills/pull-work/scripts/lint-tests.mjs`; create `tests/unit/lint-command-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/suite-command-core.mjs:1 - a command as a pure function over a port, with the header comment`; `core/skills/pull-work/scripts/focused-lint.mjs:130 - focused(), which moves`; `core/skills/pull-work/scripts/lint-record.mjs:65 - recordCheck(), which moves`; `core/skills/pull-work/scripts/lint-tests.mjs:81 - lintTests(), which moves`; `tests/unit/suite-command-core.test.mjs:1 - a unit suite that passes a plain object as port`
+- **Decisions:**
+  - `lintCommand(args, port)` takes the command-line words after the script name and returns the exit code and the whole stdout and stderr text. It holds the usage text, the reminder, the argument checks, all verbs, and every decision of `lint-record.mjs` and `lint-tests.mjs` as private functions with their comments.
+  - `lintPort(root)` gets exactly these further members: `write(path, text)`; `exists(path)`; `isFolder(path)`; `spelled(path)` -> what `fromRootOf` returns; `stacks()` -> the `ids` of `readStack`; `setupStop(command, slug)` -> what `setupStop` returns; `namesAt(ref, paths, ignoreCase)` -> what `pathsAtRef` returns; `isCommit(ref)`.
+  - `localDate` loses the word `export` in `lint-port.mjs`, because only `today()` uses it. The core reads the date only through `port.today()`.
+  - `lint-command-core.mjs` imports only `added-lint-core.mjs`, `gate-core.mjs`, `lint-core.mjs`, `lint-exception-core.mjs`, `lint-format-core.mjs`, `lint-record-core.mjs`, `lint-stop-core.mjs`, `old-lint-core.mjs`, `old-lint-step-core.mjs`, and `own-tests-core.mjs`.
+  - `focused-lint.mjs` keeps its header comment, calls `lintCommand(process.argv.slice(2), lintPort(process.cwd()))`, writes both texts, and sets the exit code.
+  - `record` reads the phase file again after the lint runs, and a stop writes nothing, as today. The number of Git and lint starts and the order of the checks stay as they are. Move bodies unchanged except for the `port` calls and the collected output.
+  - The unit suite passes a plain object as `port` and covers every verb: each usage error, a missing Card, an invalid `Lint exceptions` line, no Lint Config, a stopped setup, a stopped run now and at HEAD, a pass, each kind of miss for a planned Card and for an autonomous fix Card, `tests` with new and locked files, in the `small` lane, and with an unreadable `Tests locked`, `record` for a `test-fix` Card and with `--stop`, `settings` and `old` with and without a hit, and `remind`.
+- **Public functions:**
+  - core/skills/pull-work/scripts/lint-command-core.mjs: lintCommand(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/focused-lint.mjs
+  - core/skills/pull-work/scripts/lint-port.mjs: lintPort(root) -> port - used by core/skills/pull-work/scripts/focused-lint.mjs
+- **Do not:** edit `core/tools/workflow-core/tests/**` or a `-core.mjs` module other than the new one; change an output text, an exit code, or the order of the checks; add another `port` member; add a dependency
+- **Done when:** `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p44-s01.test.mjs core/tools/workflow-core/tests/acceptance/p44-s02.test.mjs core/tools/workflow-core/tests/acceptance/p44-s03.test.mjs core/tools/workflow-core/tests/acceptance/p44-s04.test.mjs core/tools/workflow-core/tests/acceptance/p44-s05.test.mjs core/tools/workflow-core/tests/acceptance/p44-s06.test.mjs core/tools/workflow-core/tests/acceptance/p44-s09.test.mjs core/tools/workflow-core/tests/acceptance/p44-s10.test.mjs core/tools/workflow-core/tests/acceptance/p45-s01.test.mjs core/tools/workflow-core/tests/acceptance/p45-s03.test.mjs core/tools/workflow-core/tests/acceptance/p45-s04.test.mjs core/tools/workflow-core/tests/acceptance/p46-s01.test.mjs core/tools/workflow-core/tests/acceptance/p46-s02.test.mjs core/tools/workflow-core/tests/acceptance/p46-s03.test.mjs core/tools/workflow-core/tests/acceptance/p46-s04.test.mjs core/tools/workflow-core/tests/acceptance/p46-s05.test.mjs core/tools/workflow-core/tests/acceptance/p46-s10.test.mjs core/tools/workflow-core/tests/acceptance/p46-s11.test.mjs core/tools/workflow-core/tests/acceptance/p46-s16.test.mjs core/tools/workflow-core/tests/acceptance/p47-s01.test.mjs core/tools/workflow-core/tests/acceptance/p47-s04.test.mjs core/tools/workflow-core/tests/acceptance/p47-s05.test.mjs core/tools/workflow-core/tests/acceptance/p47-s06.test.mjs core/tools/workflow-core/tests/acceptance/p47-s07.test.mjs core/tools/workflow-core/tests/acceptance/p47-s08.test.mjs core/tools/workflow-core/tests/acceptance/p47-s12.test.mjs core/tools/workflow-core/tests/acceptance/p48-s01.test.mjs core/tools/workflow-core/tests/acceptance/p48-s02.test.mjs core/tools/workflow-core/tests/acceptance/p48-s04.test.mjs core/tools/workflow-core/tests/acceptance/p50-s03.test.mjs core/tools/workflow-core/tests/acceptance/p52-s05.test.mjs core/tools/workflow-core/tests/acceptance/p53-s07.test.mjs tests/home-repo-workflow/p19-s03.test.mjs` and `node --test --test-reporter=tap tests/unit/lint-command-core.test.mjs tests/unit/lint-format-core.test.mjs tests/unit/old-lint-step-core.test.mjs tests/unit/lint-record-core.test.mjs tests/unit/lint-exception-core.test.mjs tests/unit/added-lint-core.test.mjs` exit 0
+- **Stop and report if:** a decision needs a repository fact that no `port` member gives; a file outside Files must change; an existing acceptance assertion must change; same failure after 3 attempts
+- **Lint checked:** 4 files
+
+## S04 - Split core/skills/pull-work/scripts/review-exceptions.mjs into logic and shell
+
+- **Kind:** setup
+- **Goal:** `review-exceptions-core.mjs` holds every decision about which `Lint Exception`s a `Review` round judges and reaches the repository only through a `port` object; `review-exceptions.mjs` keeps Git and the child process, with the same behavior.
+- **Depends on:** S01, S02
+- **Tier:** senior - S08 calls the function that this split creates
+- **Files:** create `core/skills/pull-work/scripts/review-exceptions-core.mjs`; edit `core/skills/pull-work/scripts/review-exceptions.mjs`; create `tests/unit/review-exceptions-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/landing-command-core.mjs:1 - a small command as a pure function over a port`; `core/skills/pull-work/scripts/review-exceptions.mjs:67 - unjudged(), which moves`; `tests/unit/landing-command-core.test.mjs:1 - a unit suite that passes a plain object as port`
+- **Decisions:**
+  - `reviewExceptions(args, port)` takes the command-line words after the script name and returns the exit code and the whole stdout and stderr text. It holds the usage text, the argument check, the read of the `file: ` lines, `lastRound`, `judgedCommit`, `blockedSection`, `names`, `unjudged`, and the output lines.
+  - `port` has exactly these members: `hasConfig()`, true when the Lint Config is on disk; `scope(args)` -> `{ status, stdout, stderr }` of `review-scope.mjs`; `branchExceptions(base, paths)`; `mergeBase()`; `commitOf(ref)`; `commits()` -> `{ sha, subject, body }` of `main..HEAD`, newest first, with the whole message as `body`; `holdsConfig(sha)`; `subjectOf(sha)`; `textAt(sha, path)` -> text or null; `diff(sha, path)` -> the text of the `-U0` diff to HEAD with today's options.
+  - The core imports only `landing-audit-core.mjs`, `lint-exception-core.mjs`, `lint-paths-core.mjs`, `lint-stop-core.mjs`, and `review-scope-core.mjs`.
+  - An error from a `port` member passes through the core. The shell keeps its direct-run guard and its `catch`, which prints `review-exceptions: <message>` and exits 1.
+  - Without a Lint Config the command exits 0 before the argument check, as today. Git runs no more often than today for the same command. Move bodies unchanged except for the `port` calls and the collected output.
+  - The unit suite passes a plain object as `port` and covers: each usage error, no Lint Config, a passed-on stop of `scope`, a stopped `branchExceptions`, a planned entry, each verb with no judged commit, a judged commit without a Lint Config, a hunk that touches and one that does not touch an entry, a blocked Card that names the line, another line, or no Card, a trailer of another Phase and of another scope, and an entry with no rule or no reason.
+- **Public functions:**
+  - core/skills/pull-work/scripts/review-exceptions-core.mjs: reviewExceptions(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/review-exceptions.mjs
+- **Do not:** edit `core/tools/workflow-core/tests/**`, `branch-exceptions.mjs`, `review-scope.mjs`, or a `-core.mjs` module other than the new one; change an output text, an exit code, or the order of the checks; add a `port` member; add a dependency
+- **Done when:** `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p48-s03.test.mjs core/tools/workflow-core/tests/acceptance/p48-s05.test.mjs` and `node --test --test-reporter=tap tests/unit/review-exceptions-core.test.mjs tests/unit/review-scope.test.mjs tests/unit/lint-exception-core.test.mjs` exit 0
+- **Stop and report if:** a decision needs a repository fact that no `port` member gives; a file outside Files must change; an existing acceptance assertion must change; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S05 - Split core/skills/work-planner/scripts/card-review.mjs into logic and shell
+
+- **Kind:** setup
+- **Goal:** `card-review-command-core.mjs` holds every decision of the five verbs of `card-review.mjs` and reaches the repository only through a `port` object; `card-review.mjs` keeps Git, the files, and the hashes, with the same behavior.
+- **Depends on:** S01, S02
+- **Tier:** senior - S09 calls the function that this split creates
+- **Files:** create `core/skills/work-planner/scripts/card-review-command-core.mjs`; edit `core/skills/work-planner/scripts/card-review.mjs`; create `tests/unit/card-review-command-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/phase-step-command-core.mjs:1 - a command as a pure function over a port beside an older pure module`; `core/skills/work-planner/scripts/card-review.mjs:222 - ready(), which moves`; `tests/unit/phase-step-command-core.test.mjs:1 - a unit suite that passes a plain object as port`
+- **Decisions:**
+  - `cardReview(args, port)` takes the command-line words after the script name and returns the exit code and the whole stdout and stderr text. It holds the usage text, the argument checks, `report`, `due`, `record`, `ready`, `old`, and every function of `card-review.mjs` that the `port` list below does not name.
+  - Members for files: `read(path)` -> text or null; `exists(path)`; `digest(text)` and `fileDigest(path)` -> the SHA-256 hex text, with null for a file that cannot be read; `readState(slug, phase)` -> the saved text or ''; `writeState(slug, phase, text)`, which does nothing when Git gives no path; `slowTests()` -> what `readSlowTests` returns.
+  - Members for Git and lint: `specCommit(slug)` -> the sha or ''; `ignoresCase()`; `lintSetup()`; `oldLint(paths, options)`; `expand(paths, ignoreCase)` -> what `lintPaths` returns; `moduleFacts(slug, phase, ids)`; `mapProblems(slug, phase, { phaseText, setup })` -> what `headerProblems` returns.
+  - The core imports only `card-review-core.mjs`, `modules-line-core.mjs`, `move-cards-core.mjs`, `phase-cut-core.mjs`, and `slow-tests-core.mjs` beside it, and `added-lint-core.mjs`, `gate-core.mjs`, `lint-exception-core.mjs`, `lint-paths-core.mjs`, `lint-stop-core.mjs`, `old-lint-core.mjs`, and `own-tests-core.mjs` of `core/skills/pull-work/scripts/`.
+  - The two copies of the state read in `due` and `loadState` become one function. The saved state keeps its place and its bytes.
+  - The shell keeps its direct-run guard, writes both texts, and sets the exit code. Git and lint run no more often than today for the same command. Move bodies unchanged except for the `port` calls and the collected output.
+  - The unit suite passes a plain object as `port` and covers every verb: each usage error, each stop line, a usable and an unusable report, `--recheck`, `due` with changed text, spec, and named file, `Unresolved:` lines with their saved faults, `ready` with a problem of each source and with none, `--setup`, `old` with and without a Lint Config, and an old error that an approved Card already takes.
+- **Public functions:**
+  - core/skills/work-planner/scripts/card-review-command-core.mjs: cardReview(args, port) -> { code, stdout, stderr } - used by core/skills/work-planner/scripts/card-review.mjs
+- **Do not:** edit `core/tools/workflow-core/tests/**`, `product-map.mjs`, `slow-tests.mjs`, `public-functions.mjs`, or a `-core.mjs` module other than the new one; change an output text, an exit code, or the order of the checks; add a `port` member; add a dependency
+- **Done when:** `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p39-s01.test.mjs core/tools/workflow-core/tests/acceptance/p39-s02.test.mjs core/tools/workflow-core/tests/acceptance/p39-s03.test.mjs core/tools/workflow-core/tests/acceptance/p39-s06.test.mjs core/tools/workflow-core/tests/acceptance/p47-s02.test.mjs core/tools/workflow-core/tests/acceptance/p47-s03.test.mjs core/tools/workflow-core/tests/acceptance/p47-s07.test.mjs core/tools/workflow-core/tests/acceptance/p50-s03.test.mjs core/tools/workflow-core/tests/acceptance/p51-s02.test.mjs core/tools/workflow-core/tests/acceptance/p53-s05.test.mjs core/tools/workflow-core/tests/acceptance/p54-s02.test.mjs core/tools/workflow-core/tests/acceptance/p54-s03.test.mjs core/tools/workflow-core/tests/acceptance/p56-s04.test.mjs` and `node --test --test-reporter=tap tests/unit/card-review-command-core.test.mjs tests/unit/card-review-core.test.mjs tests/unit/modules-line-core.test.mjs tests/unit/move-cards-core.test.mjs tests/unit/phase-cut-core.test.mjs tests/unit/slow-tests-core.test.mjs` exit 0
+- **Stop and report if:** a decision needs a repository fact that no `port` member gives; a file outside Files must change; an existing acceptance assertion must change; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S06 - Move slow formatting tests of core/skills/pull-work/scripts/lint-format-core.mjs
+
+- **Kind:** test-fix
+- **Scope:** move
+- **Goal:** the formatting cases that prove only which files are formatted and which lines are printed run as locked unit cases without Git and without a lint process, and the cases that prove a real commit stay.
+- **Depends on:** S01, S02, S03
+- **Tier:** senior - the in-memory repository that S07 also uses is written here
+- **Restores:** R194-02, R194-03, R194-04, R194-05, R194-07, R194-09, R194-10, R194-11, R199-06, R194-01, R194-06, R194-08
+- **Moves:**
+  - core/tools/workflow-core/tests/acceptance/p45-s01.test.mjs -> core/tools/workflow-core/tests/unit/p62-s06.test.mjs: moves R194-02, R194-03, R194-04, R194-05, R194-07, R194-09, R194-10, R194-11, R199-06; stays R194-01, R194-06, R194-08
+- **Repair retry:** core/tools/workflow-core/tests/acceptance/p45-s01.test.mjs:17 line added; core/tools/workflow-core/tests/acceptance/p45-s01.test.mjs:18 line added; core/tools/workflow-core/tests/acceptance/p45-s01.test.mjs:19 line added; core/tools/workflow-core/tests/acceptance/p45-s01.test.mjs:34 line added; core/tools/workflow-core/tests/acceptance/p45-s01.test.mjs:35 line added; core/tools/workflow-core/tests/acceptance/p45-s01.test.mjs:39 line added; core/tools/workflow-core/tests/acceptance/p45-s01.test.mjs:43 line added; core/tools/workflow-core/tests/acceptance/p45-s01.test.mjs:60 line added; core/tools/workflow-core/tests/acceptance/p45-s01.test.mjs:84 line added; core/tools/workflow-core/tests/acceptance/p45-s01.test.mjs:99 line added; core/tools/workflow-core/tests/acceptance/p45-s01.test.mjs:104 line added; core/tools/workflow-core/tests/acceptance/p45-s01.test.mjs:106 line added; core/tools/workflow-core/tests/acceptance/p45-s01.test.mjs:124 line added
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p45-s01.test.mjs`, `core/tools/workflow-core/tests/unit/p62-s06.test.mjs`, `core/tools/workflow-core/tests/support/lint-memory.mjs`
+- **Files:** none
+- **Patterns:** `core/tools/workflow-core/tests/support/suite-memory.mjs:127 - memorySuites(), an in-memory repository with builders and a port`; `core/tools/workflow-core/tests/unit/p60-s04.test.mjs:1 - a locked unit suite of moved cases`
+- **Decisions:**
+  - `lint-memory.mjs` offers `memoryLint({ config, script, ignoreCase })`: files and commits in memory, `write`, `remove`, `text`, `commit`, `head`, `subject`, `committed`, `changed`, `calls()` with the words of each lint call, and one `port` that has every member that the header comments of `lint-format-core.mjs`, `old-lint-step-core.mjs`, and `lint-command-core.mjs` list. It starts no process and touches no file.
+  - `script(operation, files)` is the synthetic lint script of a suite as a function: it gets the covered files with their texts and returns the result with the new texts. With `at`, the memory gives it the texts of that commit. `setup()` reads `config` with `readConfigText`. `expand` and `namesAt` call `expandEntries` and `heldNames` over the files in memory.
+  - A run of `focused-lint.mjs format` in an old case becomes `lintCommand(['format', 'calc', 'P04', id], port)`.
+  - R194-01 stays as the case of the command and its commit. R194-06 stays, because Git keeps the staged and unstaged changes apart, and R194-08, because a Git hook rejects the commit.
+  - A moved case keeps its title, its `Scenario` ID, its input values, and its expected lines, exit codes, and texts.
+- **Public functions:**
+  - core/skills/pull-work/scripts/lint-command-core.mjs: lintCommand(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/focused-lint.mjs
+  - core/skills/pull-work/scripts/lint-core.mjs: readConfigText(text) -> { kind, addon, args, detail } - used by core/skills/pull-work/scripts/lint-run.mjs
+  - core/skills/pull-work/scripts/lint-paths-core.mjs: expandEntries(entries, ignoreCase, disk) -> paths - used by core/skills/pull-work/scripts/lint-paths.mjs
+  - core/skills/pull-work/scripts/lint-paths-core.mjs: heldNames(names, paths, ignoreCase) -> names - used by core/skills/pull-work/scripts/lint-paths.mjs
+- **Do not:** edit a file outside `Acceptance tests`; change a line of a case that stays; start a process or touch a file in a unit case
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 --test-name-pattern="\[(R194-02|R194-03|R194-04|R194-05|R194-07|R194-09|R194-10|R194-11|R199-06|R194-01|R194-06|R194-08)\]" core/tools/workflow-core/tests/acceptance/p45-s01.test.mjs core/tools/workflow-core/tests/unit/p62-s06.test.mjs`
+- **Stop and report if:** a moved case needs another function than the listed ones; a moved case fails with its old expected result; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S07 - Move slow focused-check tests of core/skills/pull-work/scripts/lint-command-core.mjs
+
+- **Kind:** test-fix
+- **Scope:** move
+- **Goal:** the cases of the focused lint check, of its record, and of paths in another letter case that prove only logic run as locked unit cases without Git and without a lint process, and the cases that prove a file, a skill text, or a connection between commands stay.
+- **Depends on:** S01, S02, S03, S06
+- **Tier:** senior - the cases compare lint results now and at HEAD
+- **Restores:** R193-42, R193-43, R193-44, R193-45, R193-46, R193-47, R193-50, R197-28, R197-29, R198-12, R208-02, R208-03, R208-04, R193-48, R193-49, R195-22, R195-23, R208-01, R208-05, Q-no-forced-cleanup-in-a-fix, R193-39, R193-41, R197-27, R128-26, R193-40, R128-27, R98-13, R99-34, R93-19, R94-23
+- **Moves:**
+  - core/tools/workflow-core/tests/acceptance/p50-s03.test.mjs -> core/tools/workflow-core/tests/unit/p62-s07.test.mjs: moves R193-42, R193-43, R193-44, R193-45, R193-46, R193-47, R193-50, R197-28, R197-29, R198-12, R208-02, R208-03, R208-04; stays R193-48, R193-49, R195-22, R195-23, R208-01, R208-05, Q-no-forced-cleanup-in-a-fix
+  - core/tools/workflow-core/tests/acceptance/p46-s16.test.mjs -> core/tools/workflow-core/tests/unit/p62-s07.test.mjs: moves R193-39, R193-41, R197-27, R128-26; stays R193-40, R128-27, R98-13, R99-34, R93-19, R94-23
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p50-s03.test.mjs`, `core/tools/workflow-core/tests/acceptance/p46-s16.test.mjs`, `core/tools/workflow-core/tests/unit/p62-s07.test.mjs`
+- **Files:** none
+- **Patterns:** `core/tools/workflow-core/tests/unit/p60-s06.test.mjs:1 - a locked unit suite that uses the in-memory repository of another Card`
+- **Decisions:**
+  - The suite uses `memoryLint()` of `core/tools/workflow-core/tests/support/lint-memory.mjs` and does not change that file. R128-26 uses `memoryStep()` of `core/tools/workflow-core/tests/support/mutation-memory.mjs`, also unchanged, and passes `mutationStep` a copy of its `port` whose `ignoresCase` returns true.
+  - A run of `focused-lint.mjs` in an old case becomes `lintCommand`, and one of `mutation-round.mjs` becomes `mutationStep`.
+  - R193-48 stays as the case of `fix`, which writes a file, and R208-01 as the case of `record`, which writes the phase file. Q-no-forced-cleanup-in-a-fix stays as the connection of `done-when.mjs` with `check`, R195-22 as the connection of `card-review.mjs` with the lint run, and R208-05 as the one with `landing-lint.mjs`. R195-23 stays, because it reads skill and agent texts. R193-49 and R128-27 stay, because they need a disk that ignores letter case.
+  - R193-40 stays as the glob over real folders. R98-13, R99-34, R93-19, and R94-23 stay as the cases of `card-check.mjs` and `route.mjs` with the paths that Git reports.
+  - A moved case keeps its title, its `Scenario` ID, its input values, and its expected lines, exit codes, and texts.
+- **Public functions:**
+  - core/skills/pull-work/scripts/lint-command-core.mjs: lintCommand(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/focused-lint.mjs
+  - core/skills/pull-work/scripts/mutation-step-core.mjs: mutationStep(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/mutation-round.mjs
+- **Do not:** edit a file outside `Acceptance tests`; change a line of a case that stays; start a process or touch a file in a unit case
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 --test-name-pattern="\[(R193-42|R193-43|R193-44|R193-45|R193-46|R193-47|R193-50|R197-28|R197-29|R198-12|R208-02|R208-03|R208-04|R193-48|R193-49|R195-22|R195-23|R208-01|R208-05|Q-no-forced-cleanup-in-a-fix|R193-39|R193-41|R197-27|R128-26|R193-40|R128-27|R98-13|R99-34|R93-19|R94-23)\]" core/tools/workflow-core/tests/acceptance/p50-s03.test.mjs core/tools/workflow-core/tests/acceptance/p46-s16.test.mjs core/tools/workflow-core/tests/unit/p62-s07.test.mjs`
+- **Stop and report if:** a moved case needs another function than the listed ones, or a change of a `support/` file; a moved case fails with its old expected result; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S08 - Move slow Review exception tests of core/skills/pull-work/scripts/review-exceptions-core.mjs
+
+- **Kind:** test-fix
+- **Scope:** move
+- **Goal:** the cases that prove only which `Lint Exception`s a later `Review` round judges again run as locked unit cases without Git, and the cases that prove the command, a real merge, or a real diff stay.
+- **Depends on:** S01, S02, S04
+- **Tier:** senior - the cases compare line numbers over several commits
+- **Restores:** R198-02, R198-03, R198-04, R198-01, R198-05, R198-06, R198-11
+- **Moves:**
+  - core/tools/workflow-core/tests/acceptance/p48-s03.test.mjs -> core/tools/workflow-core/tests/unit/p62-s08.test.mjs: moves R198-02, R198-03, R198-04; stays R198-01, R198-05, R198-06, R198-11
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p48-s03.test.mjs`, `core/tools/workflow-core/tests/unit/p62-s08.test.mjs`
+- **Files:** none
+- **Patterns:** `core/tools/workflow-core/tests/unit/p60-s07.test.mjs:1 - a locked unit suite with its own small port`
+- **Decisions:**
+  - The suite holds its own small `port`: a list of commits with their subjects, messages, and texts of `src/api.mjs` and the phase file. `scope` answers with the line `file: src/api.mjs`. `branchExceptions` returns, with `planned: false`, each `lint-off` comment that HEAD holds and the base commit does not hold.
+  - `diff` gives one `-U0` hunk per run of differing lines when both texts have the same number of lines, else one hunk between their common first and last lines.
+  - A run of `review-exceptions.mjs` in an old case becomes `reviewExceptions([...], port)`, and its exit status becomes `code`.
+  - R198-01 stays as the case of `sweep` with the real scope and lint runs, R198-05 as the case of `merge`, because Git makes the merge, and R198-11 as the case of `refix`, because a Git attribute hides the diff. R198-06 stays as the case of the arguments, the exit codes, and the stop of `review-scope.mjs`.
+  - A moved case keeps its title, its `Scenario` ID, its input values, and its expected lines, exit codes, and texts.
+- **Public functions:**
+  - core/skills/pull-work/scripts/review-exceptions-core.mjs: reviewExceptions(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/review-exceptions.mjs
+- **Do not:** edit a file outside `Acceptance tests`; change a line of a case that stays; start a process or touch a file in a unit case
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 --test-name-pattern="\[(R198-02|R198-03|R198-04|R198-01|R198-05|R198-06|R198-11)\]" core/tools/workflow-core/tests/acceptance/p48-s03.test.mjs core/tools/workflow-core/tests/unit/p62-s08.test.mjs`
+- **Stop and report if:** a moved case needs another function than the listed ones; a moved case fails with its old expected result; same failure after 3 attempts
+- **Lint checked:** 2 files
+
+## S09 - Move slow Card Check tests of core/skills/work-planner/scripts/card-review-command-core.mjs
+
+- **Kind:** test-fix
+- **Scope:** move
+- **Goal:** the `Card Check` cases that prove only which problem lines a phase header gives run as locked unit cases without Git, and the cases that prove the commands and their saved state stay.
+- **Depends on:** S01, S02, S05
+- **Tier:** junior - every input is a plan text, a phase text, and a report, and the function gives the lines
+- **Restores:** R176-04, R178-02, R178-03, R178-04, R178-05, R178-06, R178-07, R172-01, R172-02, R172-03, R172-04, R176-03, R178-01
+- **Moves:**
+  - core/tools/workflow-core/tests/acceptance/p39-s03.test.mjs -> core/tools/workflow-core/tests/unit/p62-s09.test.mjs: moves R176-04, R178-02, R178-03, R178-04, R178-05, R178-06, R178-07, R172-01, R172-02, R172-03, R172-04; stays R176-03, R178-01
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p39-s03.test.mjs`, `core/tools/workflow-core/tests/unit/p62-s09.test.mjs`
+- **Files:** none
+- **Patterns:** `core/tools/workflow-core/tests/unit/p60-s07.test.mjs:1 - a locked unit suite with its own small port`
+- **Decisions:**
+  - The suite holds its own small `port`: a map of texts and a map of saved states. `digest` returns its text, and `fileDigest` the text of the file or null. `specCommit` returns one fixed sha, and `ignoresCase` returns false.
+  - The fixture has no Lint Config, one `Product`, no `Slow Test List`, and no function without a production user. So `lintSetup` returns null, `mapProblems` returns [], `slowTests` returns `{ text: null, oracles: [], ignoreCase: false, missing: true }`, and `moduleFacts` returns `{ hits: [], unread: [] }`.
+  - A run of `card-review.mjs` in an old case becomes `cardReview([...], port)`. The spec, plan, phase, and report texts keep the lines of the old file.
+  - R178-01 stays as the case of `report` and `ready`, and R176-03 as the connection of `report`, `due`, and `record` through the saved state.
+  - A moved case keeps its title, its `Scenario` ID, its input values, and its expected lines, exit codes, and texts.
+- **Public functions:**
+  - core/skills/work-planner/scripts/card-review-command-core.mjs: cardReview(args, port) -> { code, stdout, stderr } - used by core/skills/work-planner/scripts/card-review.mjs
+- **Do not:** edit a file outside `Acceptance tests`; change a line of a case that stays; start a process or touch a file in a unit case
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 --test-name-pattern="\[(R176-04|R178-02|R178-03|R178-04|R178-05|R178-06|R178-07|R172-01|R172-02|R172-03|R172-04|R176-03|R178-01)\]" core/tools/workflow-core/tests/acceptance/p39-s03.test.mjs core/tools/workflow-core/tests/unit/p62-s09.test.mjs`
+- **Stop and report if:** a moved case needs another function than the listed ones; a moved case fails with its old expected result; same failure after 3 attempts
+- **Lint checked:** 2 files
+
+## S10 - Regression cases for S11
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R174-28, R174-29, R174-30, R174-31, R174-32, R178-12, R195-24, R200-16, R208-06
+- **Restores:** R174-28, R174-29, R174-30, R174-31, R174-32, R178-12, R195-24, R200-16, R208-06
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p62-unreadable-files.test.mjs`, `core/tools/workflow-core/tests/acceptance/p62-lint-record.test.mjs`
+- **Goal:** a command that cannot read a file it needs ends with the error of the system, as before this Phase. The finding: a file that exists but cannot be read, or that is gone at a second read, reaches the core as `null` and crashes with `TypeError: Cannot read properties of null (reading 'split')`; before this Phase the read itself threw, and stderr named the real cause (`EISDIR`, `ENOENT`). Both files are new. Each case below is one new test with the ID in its title, and every run asserts exit code 1, an empty stdout, and a stderr that holds the named system error code and does not hold `TypeError`. A `folder` below is a folder that stands at the path of the file. Failing inputs:
+  - R174-28 (in `p62-unreadable-files.test.mjs`): `card-review.mjs report calc P02 <an existing folder> S01` with a valid phase file, spec, and Card, without and with `--recheck`; `EISDIR`.
+  - R174-29 (in `p62-unreadable-files.test.mjs`): `report calc P02 <report file> S01` while `.workflow/specs/calc-spec.md` is a folder; `EISDIR`.
+  - R174-30 (in `p62-unreadable-files.test.mjs`): `report calc P02 <report file> S01` while `.workflow/plans/calc/phase-02.md` is a folder; `EISDIR`.
+  - R174-31 (in `p62-unreadable-files.test.mjs`): `record calc P02 S01` while `phase-02.md` is a folder; `EISDIR`.
+  - R174-32 (in `p62-unreadable-files.test.mjs`): `due calc P02`, without and with `--setup`, once while `plan.md` is a folder and once while `phase-02.md` is a folder; `EISDIR`.
+  - R178-12 (in `p62-unreadable-files.test.mjs`): `ready calc P02`, without and with `--setup`, once while `plan.md` is a folder and once while `phase-02.md` is a folder; `EISDIR`.
+  - R195-24 (in `p62-unreadable-files.test.mjs`): `old calc P02`, without and with `--setup`, in a repository with a Lint Config, once while `plan.md` is a folder and once while `phase-02.md` is a folder; `EISDIR`.
+  - R200-16 (in `p62-lint-record.test.mjs`): `focused-lint.mjs record calc P04 <SNN>` for a `build` Card and for a `test-fix` Card, with a fixture lint script that removes the phase file during its run and then returns a clean result; `ENOENT`, and no phase file is written.
+  - R208-06 (in `p62-lint-record.test.mjs`): the same `record` run for a `fix` Card with a `Pre-fix` line, with a fixture lint script that replaces the phase file with a folder; `EISDIR`.
+- **Patterns:** `core/tools/workflow-core/tests/acceptance/p39-s03.test.mjs:1 - a suite that runs card-review.mjs on the Product calc`; `core/tools/workflow-core/tests/acceptance/p50-s03.test.mjs:1 - a suite that runs focused-lint.mjs record with a synthetic lint script`
+- **Public functions:** none
+- **Verdict:** approve
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 --test-name-pattern="\[(R174-28|R174-29|R174-30|R174-31|R174-32|R178-12|R195-24|R200-16|R208-06)\]" core/tools/workflow-core/tests/acceptance/p62-unreadable-files.test.mjs core/tools/workflow-core/tests/acceptance/p62-lint-record.test.mjs` exits 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 2 files
+
+## S11 - Review round 1 fix: a required read hides its failure as null
+
+- **Kind:** fix
+- **Goal:** a command that cannot read a file it needs ends with the original read error on stderr, exit code 1, and an empty stdout, as before this Phase; reaches: Card Kinds: all; lanes: `standard` and `small`; run modes: `card-review.mjs report` with and without `--recheck` (report file, spec, phase file), `card-review.mjs record` (phase file), `card-review.mjs due`, `ready`, and `old` with and without `--setup` (plan, phase file; `old` only with a Lint Config), `focused-lint.mjs record` (phase file read again after the lint run) and `focused-lint.mjs record --stop` (phase file read again); edge-case inputs: the file is a folder, and the phase file is removed or becomes a folder while the lint script runs
+- **Depends on:** S10
+- **Tier:** junior - each required read is named, and the shape of the fix is given
+- **Restores:** review - a file that exists but cannot be read, or that is gone at a second read, reaches the core as `null` and crashes with `TypeError: Cannot read properties of null (reading 'split')`; before this Phase the read itself threw, and stderr named the real cause (`EISDIR`, `ENOENT`); reaches: Card Kinds: all; lanes: `standard` and `small`; run modes: `card-review.mjs report` with and without `--recheck` (report file, spec, phase file), `card-review.mjs record` (phase file), `card-review.mjs due`, `ready`, and `old` with and without `--setup` (plan, phase file; `old` only with a Lint Config), `focused-lint.mjs record` (phase file read again after the lint run) and `focused-lint.mjs record --stop` (phase file read again); edge-case inputs: the file is a folder, and the phase file is removed or becomes a folder while the lint script runs
+- **Pre-fix:** 7d375fe2c150521d1be33e1ee23b652192c66ca9
+- **Files:** edit `core/skills/work-planner/scripts/card-review-command-core.mjs`; edit `core/skills/work-planner/scripts/card-review.mjs`; edit `core/skills/pull-work/scripts/lint-command-core.mjs`; edit `core/skills/pull-work/scripts/lint-port.mjs`
+- **Patterns:** `core/skills/work-planner/scripts/card-review-command-core.mjs:58 - a required read of report`; `core/skills/pull-work/scripts/lint-command-core.mjs:187 - the read after the lint run in recordCheck()`; `core/skills/work-planner/scripts/card-review.mjs:26 - textOf(), which returns null for a failed read`; `core/skills/pull-work/scripts/lint-port.mjs:65 - the same for the lint port`
+- **Decisions:**
+  - The core passes an optional second argument at each required read: `port.read(path, { required: true })`. The `read` members of `card-review.mjs` and `lint-port.mjs` then let the error of `readFileSync` through. Without the argument they return null for a failed read, as today.
+  - Required reads in `card-review-command-core.mjs`: line 58 (the phase file of `report`), 61 (the spec), 72 (the report file), 91 (the plan), 94 (the phase file), and 133 (the phase file of `record`). Required reads in `lint-command-core.mjs`: line 187 (`recordCheck`) and 194 (`recordStop`).
+  - Every other read keeps null for a file that cannot be read, because the code before this Phase did: the quoted file in `linesOf`, `lineAt` in `ready`, `textOf` for `moveCardProblems`, `lockedRef`, `findCard`, and `planOracles`.
+  - The error leaves the command uncaught: exit code 1, an empty stdout, and the error of the system on stderr. There is no new message, no new exit code, and no error text in a core.
+  - The `port` gets no new member, because the locked fake ports have only `read(path)` and ignore a second argument. The `read` entry in the header comments of both cores names the option.
+- **Public functions:** none
+- **Do not:** edit `core/tools/workflow-core/tests/**`; import a file, process, or Git module in a `-core.mjs` file; change the shape of `cardReview(args, port)`, `lintCommand(args, port)`, or `lintPort(root)`; change an output line or an exit code of another case; add a dependency
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 --test-name-pattern="\[(R174-28|R174-29|R174-30|R174-31|R174-32|R178-12|R195-24|R200-16|R208-06)\]" core/tools/workflow-core/tests/acceptance/p62-unreadable-files.test.mjs core/tools/workflow-core/tests/acceptance/p62-lint-record.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 4 files
+- **Old lint errors left:** 0
+
+## S12 - Kill P62 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 1
+- **Round base:** `30bffe483f79fdfd7585262edfe8ab2fd3ec564a`
+- **Targets:**
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:30:StringLiteral` - `core/skills/pull-work/scripts/lint-command-core.mjs:30` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:32:StringLiteral` - `core/skills/pull-work/scripts/lint-command-core.mjs:32` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:33:StringLiteral` - `core/skills/pull-work/scripts/lint-command-core.mjs:33` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:31:StringLiteral` - `core/skills/pull-work/scripts/lint-command-core.mjs:31` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:29:StringLiteral` - `core/skills/pull-work/scripts/lint-command-core.mjs:29` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:35:StringLiteral` - `core/skills/pull-work/scripts/lint-command-core.mjs:35` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:37:StringLiteral` - `core/skills/pull-work/scripts/lint-command-core.mjs:37` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:40:Regex#5` - `core/skills/pull-work/scripts/lint-command-core.mjs:40` Regex -> `/^[a-z0-9][a-z0-9-]*/`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:39:StringLiteral#2` - `core/skills/pull-work/scripts/lint-command-core.mjs:39` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:40:Regex` - `core/skills/pull-work/scripts/lint-command-core.mjs:40` Regex -> `/[a-z0-9][a-z0-9-]*$/`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:41:Regex` - `core/skills/pull-work/scripts/lint-command-core.mjs:41` Regex -> `/P\d{2,}$/`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:41:Regex#4` - `core/skills/pull-work/scripts/lint-command-core.mjs:41` Regex -> `/^P\d{2,}/`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:42:Regex` - `core/skills/pull-work/scripts/lint-command-core.mjs:42` Regex -> `/S\d{2,}$/`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:42:Regex#4` - `core/skills/pull-work/scripts/lint-command-core.mjs:42` Regex -> `/^S\d{2,}/`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:48:ArrayDeclaration#3` - `core/skills/pull-work/scripts/lint-command-core.mjs:48` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:53:StringLiteral#2` - `core/skills/pull-work/scripts/lint-command-core.mjs:53` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:54:Regex` - `core/skills/pull-work/scripts/lint-command-core.mjs:54` Regex -> `/- Lane: (\S+)/m`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:55:Regex` - `core/skills/pull-work/scripts/lint-command-core.mjs:55` Regex -> `` /- Tests locked: `([0-9a-f]{7,40})`/m ``
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:56:ConditionalExpression#4` - `core/skills/pull-work/scripts/lint-command-core.mjs:56` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:61:ArrowFunction` - `core/skills/pull-work/scripts/lint-command-core.mjs:61` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:65:ConditionalExpression#4` - `core/skills/pull-work/scripts/lint-command-core.mjs:65` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:65:ConditionalExpression` - `core/skills/pull-work/scripts/lint-command-core.mjs:65` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:65:EqualityOperator` - `core/skills/pull-work/scripts/lint-command-core.mjs:65` EqualityOperator -> `folder !== ''`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:65:StringLiteral` - `core/skills/pull-work/scripts/lint-command-core.mjs:65` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:65:StringLiteral#2` - `core/skills/pull-work/scripts/lint-command-core.mjs:65` StringLiteral -> ``` `` ```
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:92:ConditionalExpression` - `core/skills/pull-work/scripts/lint-command-core.mjs:92` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:94:ConditionalExpression#2` - `core/skills/pull-work/scripts/lint-command-core.mjs:94` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:94:EqualityOperator#2` - `core/skills/pull-work/scripts/lint-command-core.mjs:94` EqualityOperator -> `errors.length + exceptions.length >= 0`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:96:ConditionalExpression` - `core/skills/pull-work/scripts/lint-command-core.mjs:96` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:94:ArithmeticOperator` - `core/skills/pull-work/scripts/lint-command-core.mjs:94` ArithmeticOperator -> `errors.length - exceptions.length`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:108:ConditionalExpression` - `core/skills/pull-work/scripts/lint-command-core.mjs:108` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:108:StringLiteral` - `core/skills/pull-work/scripts/lint-command-core.mjs:108` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:113:ConditionalExpression` - `core/skills/pull-work/scripts/lint-command-core.mjs:113` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:123:ArrayDeclaration` - `core/skills/pull-work/scripts/lint-command-core.mjs:123` ArrayDeclaration -> `[]`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:137:ConditionalExpression` - `core/skills/pull-work/scripts/lint-command-core.mjs:137` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:138:StringLiteral` - `core/skills/pull-work/scripts/lint-command-core.mjs:138` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:145:ObjectLiteral` - `core/skills/pull-work/scripts/lint-command-core.mjs:145` ObjectLiteral -> `{}`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:163:ConditionalExpression#2` - `core/skills/pull-work/scripts/lint-command-core.mjs:163` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:163:EqualityOperator#2` - `core/skills/pull-work/scripts/lint-command-core.mjs:163` EqualityOperator -> `paths.length >= 0`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:163:StringLiteral` - `core/skills/pull-work/scripts/lint-command-core.mjs:163` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:167:ConditionalExpression` - `core/skills/pull-work/scripts/lint-command-core.mjs:167` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:194:ObjectLiteral` - `core/skills/pull-work/scripts/lint-command-core.mjs:194` ObjectLiteral -> `{}`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:187:ObjectLiteral` - `core/skills/pull-work/scripts/lint-command-core.mjs:187` ObjectLiteral -> `{}`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:194:BooleanLiteral` - `core/skills/pull-work/scripts/lint-command-core.mjs:194` BooleanLiteral -> `false`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:187:BooleanLiteral` - `core/skills/pull-work/scripts/lint-command-core.mjs:187` BooleanLiteral -> `false`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:223:ConditionalExpression` - `core/skills/pull-work/scripts/lint-command-core.mjs:223` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:223:LogicalOperator` - `core/skills/pull-work/scripts/lint-command-core.mjs:223` LogicalOperator -> `args.length < 3 && !SLUG.test(slug)`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:223:ConditionalExpression#2` - `core/skills/pull-work/scripts/lint-command-core.mjs:223` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:226:ConditionalExpression#6` - `core/skills/pull-work/scripts/lint-command-core.mjs:226` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:226:ConditionalExpression#7` - `core/skills/pull-work/scripts/lint-command-core.mjs:226` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:251:ConditionalExpression#2` - `core/skills/pull-work/scripts/lint-command-core.mjs:251` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:251:EqualityOperator#2` - `core/skills/pull-work/scripts/lint-command-core.mjs:251` EqualityOperator -> `found >= 0`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:283:ConditionalExpression#2` - `core/skills/pull-work/scripts/lint-command-core.mjs:283` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:283:EqualityOperator#2` - `core/skills/pull-work/scripts/lint-command-core.mjs:283` EqualityOperator -> `paths.length >= 0`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:295:ConditionalExpression#4` - `core/skills/pull-work/scripts/lint-command-core.mjs:295` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:311:StringLiteral` - `core/skills/pull-work/scripts/lint-command-core.mjs:311` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:312:ConditionalExpression` - `core/skills/pull-work/scripts/lint-command-core.mjs:312` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:333:ArrayDeclaration` - `core/skills/pull-work/scripts/lint-command-core.mjs:333` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:333:StringLiteral` - `core/skills/pull-work/scripts/lint-command-core.mjs:333` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:347:ConditionalExpression` - `core/skills/pull-work/scripts/lint-command-core.mjs:347` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:350:ConditionalExpression` - `core/skills/pull-work/scripts/lint-command-core.mjs:350` ConditionalExpression -> `false`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:42:Regex#5` - `core/skills/work-planner/scripts/card-review-command-core.mjs:42` Regex -> `/^[a-z0-9][a-z0-9-]*/`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:43:Regex` - `core/skills/work-planner/scripts/card-review-command-core.mjs:43` Regex -> `/P\d{2,}$/`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:43:Regex#4` - `core/skills/work-planner/scripts/card-review-command-core.mjs:43` Regex -> `/^P\d{2,}/`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:44:Regex#4` - `core/skills/work-planner/scripts/card-review-command-core.mjs:44` Regex -> `/^S\d{2,}/`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:44:Regex` - `core/skills/work-planner/scripts/card-review-command-core.mjs:44` Regex -> `/S\d{2,}$/`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:47:StringLiteral#2` - `core/skills/work-planner/scripts/card-review-command-core.mjs:47` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:47:Regex` - `core/skills/work-planner/scripts/card-review-command-core.mjs:47` Regex -> `/\r/`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:52:ConditionalExpression#2` - `core/skills/work-planner/scripts/card-review-command-core.mjs:52` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:59:BooleanLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:59` BooleanLiteral -> `false`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:59:ObjectLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:59` ObjectLiteral -> `{}`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:62:BooleanLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:62` BooleanLiteral -> `false`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:62:ObjectLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:62` ObjectLiteral -> `{}`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:73:ObjectLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:73` ObjectLiteral -> `{}`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:73:BooleanLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:73` BooleanLiteral -> `false`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:78:StringLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:78` StringLiteral -> `""`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:92:StringLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:92` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:95:StringLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:95` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:92:BooleanLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:92` BooleanLiteral -> `false`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:92:ObjectLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:92` ObjectLiteral -> `{}`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:95:ObjectLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:95` ObjectLiteral -> `{}`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:95:BooleanLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:95` BooleanLiteral -> `false`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:99:Regex#5` - `core/skills/work-planner/scripts/card-review-command-core.mjs:99` Regex -> `/^- \*\*Kind:\*\*\s*setup\s*/`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:99:Regex` - `core/skills/work-planner/scripts/card-review-command-core.mjs:99` Regex -> `/- \*\*Kind:\*\*\s*setup\s*$/`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:99:Regex#3` - `core/skills/work-planner/scripts/card-review-command-core.mjs:99` Regex -> `/^- \*\*Kind:\*\*\s*setup\S*$/`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:99:Regex#6` - `core/skills/work-planner/scripts/card-review-command-core.mjs:99` Regex -> `/^- \*\*Kind:\*\*\ssetup\s*$/`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:116:Regex` - `core/skills/work-planner/scripts/card-review-command-core.mjs:116` Regex -> `/(S\d{2,}): disputed\b/`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:117:MethodExpression` - `core/skills/work-planner/scripts/card-review-command-core.mjs:117` MethodExpression -> `state.findings`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:117:StringLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:117` StringLiteral -> ``` `` ```
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:134:ObjectLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:134` ObjectLiteral -> `{}`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:134:BooleanLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:134` BooleanLiteral -> `false`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:140:ObjectLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:140` ObjectLiteral -> `{}`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:140:ArrayDeclaration` - `core/skills/work-planner/scripts/card-review-command-core.mjs:140` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:141:StringLiteral#2` - `core/skills/work-planner/scripts/card-review-command-core.mjs:141` StringLiteral -> `""`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:145:Regex#2` - `core/skills/work-planner/scripts/card-review-command-core.mjs:145` Regex -> `/^- Lane:[ \t](\S*)/m`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:145:Regex` - `core/skills/work-planner/scripts/card-review-command-core.mjs:145` Regex -> `/- Lane:[ \t]*(\S*)/m`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:152:ArrayDeclaration` - `core/skills/work-planner/scripts/card-review-command-core.mjs:152` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:145:StringLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:145` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:153:ArrowFunction` - `core/skills/work-planner/scripts/card-review-command-core.mjs:153` ArrowFunction -> `() => undefined`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:154:ArrowFunction` - `core/skills/work-planner/scripts/card-review-command-core.mjs:154` ArrowFunction -> `() => undefined`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:155:StringLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:155` StringLiteral -> `""`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:155:ArrowFunction` - `core/skills/work-planner/scripts/card-review-command-core.mjs:155` ArrowFunction -> `() => undefined`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:154:MethodExpression` - `core/skills/work-planner/scripts/card-review-command-core.mjs:154` MethodExpression -> `oracles`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:156:ArrowFunction` - `core/skills/work-planner/scripts/card-review-command-core.mjs:156` ArrowFunction -> `() => undefined`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:175:ObjectLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:175` ObjectLiteral -> `{}`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:177:ObjectLiteral#2` - `core/skills/work-planner/scripts/card-review-command-core.mjs:177` ObjectLiteral -> `{}`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:185:ObjectLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:185` ObjectLiteral -> `{}`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:193:MethodExpression` - `core/skills/work-planner/scripts/card-review-command-core.mjs:193` MethodExpression -> `presented`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:193:LogicalOperator` - `core/skills/work-planner/scripts/card-review-command-core.mjs:193` LogicalOperator -> `cardSection(phaseText, id) && ''`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:204:StringLiteral#3` - `core/skills/work-planner/scripts/card-review-command-core.mjs:204` StringLiteral -> `""`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:209:MethodExpression` - `core/skills/work-planner/scripts/card-review-command-core.mjs:209` MethodExpression -> `l`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:210:ArrayDeclaration` - `core/skills/work-planner/scripts/card-review-command-core.mjs:210` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:204:StringLiteral#2` - `core/skills/work-planner/scripts/card-review-command-core.mjs:204` StringLiteral -> `""`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:213:Regex#13` - `core/skills/work-planner/scripts/card-review-command-core.mjs:213` Regex -> `/^\|\s*(S\d+)\s*\|.*\|\s*([^|]*?)\s*\|\s*/`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:212:ConditionalExpression` - `core/skills/work-planner/scripts/card-review-command-core.mjs:212` ConditionalExpression -> `false`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:213:Regex` - `core/skills/work-planner/scripts/card-review-command-core.mjs:213` Regex -> `/\|\s*(S\d+)\s*\|.*\|\s*([^|]*?)\s*\|\s*$/`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:212:MethodExpression` - `core/skills/work-planner/scripts/card-review-command-core.mjs:212` MethodExpression -> `line.endsWith('## ')`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:213:Regex#3` - `core/skills/work-planner/scripts/card-review-command-core.mjs:213` Regex -> `/^\|\s(S\d+)\s*\|.*\|\s*([^|]*?)\s*\|\s*$/`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:213:Regex#17` - `core/skills/work-planner/scripts/card-review-command-core.mjs:213` Regex -> `/^\|\s*(S\d+)\s\|.*\|\s*([^|]*?)\s*\|\s*$/`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:213:Regex#8` - `core/skills/work-planner/scripts/card-review-command-core.mjs:213` Regex -> `/^\|\s*(S\d+)\s*\|.*\|\s([^|]*?)\s*\|\s*$/`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:213:Regex#11` - `core/skills/work-planner/scripts/card-review-command-core.mjs:213` Regex -> `/^\|\s*(S\d+)\s*\|.*\|\s*([^|]*?)\s*\|\S*$/`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:213:Regex#14` - `core/skills/work-planner/scripts/card-review-command-core.mjs:213` Regex -> `/^\|\s*(S\d+)\s*\|.*\|\s*([^|]*?)\s\|\s*$/`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:226:ConditionalExpression#2` - `core/skills/work-planner/scripts/card-review-command-core.mjs:226` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:227:ConditionalExpression#2` - `core/skills/work-planner/scripts/card-review-command-core.mjs:227` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:227:MethodExpression` - `core/skills/work-planner/scripts/card-review-command-core.mjs:227` MethodExpression -> `files`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:227:LogicalOperator` - `core/skills/work-planner/scripts/card-review-command-core.mjs:227` LogicalOperator -> `!created.includes(path) || !deleted.includes(path)`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:233:StringLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:233` StringLiteral -> `""`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:238:ArrowFunction` - `core/skills/work-planner/scripts/card-review-command-core.mjs:238` ArrowFunction -> `() => undefined`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:236:MethodExpression` - `core/skills/work-planner/scripts/card-review-command-core.mjs:236` MethodExpression -> `cards`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:241:MethodExpression` - `core/skills/work-planner/scripts/card-review-command-core.mjs:241` MethodExpression -> `entries.map(entry => entry.path)`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:249:ObjectLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:249` ObjectLiteral -> `{}`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:252:ConditionalExpression#2` - `core/skills/work-planner/scripts/card-review-command-core.mjs:252` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:253:ConditionalExpression#2` - `core/skills/work-planner/scripts/card-review-command-core.mjs:253` ConditionalExpression -> `false`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:253:ConditionalExpression#3` - `core/skills/work-planner/scripts/card-review-command-core.mjs:253` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:253:EqualityOperator` - `core/skills/work-planner/scripts/card-review-command-core.mjs:253` EqualityOperator -> `card.kind !== 'fix'`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:253:ConditionalExpression` - `core/skills/work-planner/scripts/card-review-command-core.mjs:253` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:253:LogicalOperator` - `core/skills/work-planner/scripts/card-review-command-core.mjs:253` LogicalOperator -> `card.kind === 'fix' || card.restores.startsWith('cleanup')`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:256:ObjectLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:256` ObjectLiteral -> `{}`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:253:StringLiteral` - `core/skills/work-planner/scripts/card-review-command-core.mjs:253` StringLiteral -> `""`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:269:MethodExpression` - `core/skills/work-planner/scripts/card-review-command-core.mjs:269` MethodExpression -> `held`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:271:StringLiteral#2` - `core/skills/work-planner/scripts/card-review-command-core.mjs:271` StringLiteral -> `""`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:273:ArrowFunction` - `core/skills/work-planner/scripts/card-review-command-core.mjs:273` ArrowFunction -> `() => undefined`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:278:StringLiteral#2` - `core/skills/work-planner/scripts/card-review-command-core.mjs:278` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:279:MethodExpression` - `core/skills/work-planner/scripts/card-review-command-core.mjs:279` MethodExpression -> `ids.some(id => CARD_ID.test(id))`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:294:ConditionalExpression` - `core/skills/work-planner/scripts/card-review-command-core.mjs:294` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:294:LogicalOperator` - `core/skills/work-planner/scripts/card-review-command-core.mjs:294` LogicalOperator -> `isPhase(slug, phase) || reportFile !== undefined`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:294:ConditionalExpression#5` - `core/skills/work-planner/scripts/card-review-command-core.mjs:294` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:303:ConditionalExpression#2` - `core/skills/work-planner/scripts/card-review-command-core.mjs:303` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/lint-format-core.mjs:33:ConditionalExpression#4` - `core/skills/pull-work/scripts/lint-format-core.mjs:33` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/lint-format-core.mjs:43:ConditionalExpression` - `core/skills/pull-work/scripts/lint-format-core.mjs:43` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/lint-format-core.mjs:58:MethodExpression#2` - `core/skills/pull-work/scripts/lint-format-core.mjs:58` MethodExpression -> `line`
+  - `core/skills/pull-work/scripts/lint-paths-core.mjs:13:Regex#2` - `core/skills/pull-work/scripts/lint-paths-core.mjs:13` Regex -> `/\/+/`
+  - `core/skills/pull-work/scripts/lint-paths-core.mjs:13:Regex` - `core/skills/pull-work/scripts/lint-paths-core.mjs:13` Regex -> `/\/$/`
+  - `core/skills/pull-work/scripts/lint-paths-core.mjs:14:ConditionalExpression` - `core/skills/pull-work/scripts/lint-paths-core.mjs:14` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/lint-paths-core.mjs:7:Regex` - `core/skills/pull-work/scripts/lint-paths-core.mjs:7` Regex -> `/(?:\.(?:\/+|$))+/`
+  - `core/skills/pull-work/scripts/lint-paths-core.mjs:7:Regex#2` - `core/skills/pull-work/scripts/lint-paths-core.mjs:7` Regex -> `/^(?:\.(?:\/+))+/`
+  - `core/skills/pull-work/scripts/lint-paths-core.mjs:7:Regex#3` - `core/skills/pull-work/scripts/lint-paths-core.mjs:7` Regex -> `/^(?:\.(?:\/+|$))/`
+  - `core/skills/pull-work/scripts/lint-paths-core.mjs:7:Regex#4` - `core/skills/pull-work/scripts/lint-paths-core.mjs:7` Regex -> `/^(?:\.(?:\/|$))+/`
+  - `core/skills/pull-work/scripts/lint-paths-core.mjs:46:ConditionalExpression#2` - `core/skills/pull-work/scripts/lint-paths-core.mjs:46` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/old-lint-step-core.mjs:16:MethodExpression` - `core/skills/pull-work/scripts/old-lint-step-core.mjs:16` MethodExpression -> `[...new Set(entries.map(entry => entry.path))]`
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:18:OptionalChaining` - `core/skills/pull-work/scripts/review-exceptions-core.mjs:18` OptionalChaining -> `SCOPE.exec(subject)[1]`
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:29:ConditionalExpression` - `core/skills/pull-work/scripts/review-exceptions-core.mjs:29` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:38:StringLiteral` - `core/skills/pull-work/scripts/review-exceptions-core.mjs:38` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:40:StringLiteral` - `core/skills/pull-work/scripts/review-exceptions-core.mjs:40` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:38:ConditionalExpression` - `core/skills/pull-work/scripts/review-exceptions-core.mjs:38` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:40:StringLiteral#2` - `core/skills/pull-work/scripts/review-exceptions-core.mjs:40` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:53:StringLiteral#2` - `core/skills/pull-work/scripts/review-exceptions-core.mjs:53` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:53:ConditionalExpression#2` - `core/skills/pull-work/scripts/review-exceptions-core.mjs:53` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:61:MethodExpression` - `core/skills/pull-work/scripts/review-exceptions-core.mjs:61` MethodExpression -> `text.replace(/\s+/g, ' ')`
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:76:Regex#5` - `core/skills/pull-work/scripts/review-exceptions-core.mjs:76` Regex -> `/^[a-z0-9][a-z0-9-]*/`
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:76:StringLiteral` - `core/skills/pull-work/scripts/review-exceptions-core.mjs:76` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:78:StringLiteral#2` - `core/skills/pull-work/scripts/review-exceptions-core.mjs:78` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:78:Regex` - `core/skills/pull-work/scripts/review-exceptions-core.mjs:78` Regex -> `/P\d{2,}$/`
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:78:Regex#4` - `core/skills/pull-work/scripts/review-exceptions-core.mjs:78` Regex -> `/^P\d{2,}/`
+- **No coverage:**
+  - `core/skills/pull-work/scripts/lint-command-core.mjs` - 18 no-coverage mutants on lines 137, 165, 175, 233, 240, 285-286
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs` - 8 no-coverage mutants on lines 154, 193, 253, 270, 278
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:53:StringLiteral#2` - the fallback text for a missing plan is read only by the two plan-line regexes, and it holds neither `- Lane:` nor `- Tests locked:`, so lane and sha stay undefined, as with `''`.
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:145:ObjectLiteral` - `head.stopped` stays undefined and `head.before` becomes undefined, and both readers (`unplannedExceptions` through `newOnes`, and `exceptionMisses`) default `before` to `[]`.
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:223:ConditionalExpression` - with `args.length < 3` replaced by false, fewer than 3 args leave `id` undefined, which `CARD.test` rejects, so the result is still null.
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:311:StringLiteral` - `record` passes `args.slice(0, 3)`, so `focusedArgs` returns at `option.length === 0` and never reads `operation`.
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:92:StringLiteral` - the fallback plan text has no `## PNN slices` heading with either value, so `plannedCards` returns null and the verb stops with the same line.
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:95:StringLiteral` - neither fallback phase text holds a Card or a header line, so a planned id stops with the same line, and with no planned id `due`, `old` and `ready` print the same result.
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:145:StringLiteral` - the lane reaches only `cutProblems` and `moveCardProblems`, which only compare it with `small`, and neither fallback text equals `small`.
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:210:ArrayDeclaration` - the extra entry is only matched by `approved.includes(card.id)`, and `parseCards` yields only ids of the form `S<digits>`.
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:278:StringLiteral#2` - a missing phase becomes a text that `PHASE` rejects, whether it is `''` or the replacement.
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:294:ConditionalExpression#5` - the mutation report shows this is `reportFile !== undefined` replaced by true; `reportFile` is undefined only when `rest` is empty, so `ids` is empty and `areCardIds` rejects it.
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:38:StringLiteral` - `names` needs `<file>:<line>`, which holds a colon, and the replacement section text has no colon, so it names nothing, as with `''`.
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:40:StringLiteral` - the section text for a missing phase file is searched only for `<file>:<line>`, and the replacement has no colon, so it names nothing.
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:40:StringLiteral#2` - the section text for a missing Card is searched only for `<file>:<line>`, and the replacement has no colon, so it names nothing.
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:53:StringLiteral#2` - the section text for a verb other than `sweep` is searched only for `<file>:<line>`, and the replacement has no colon, so it names nothing.
+- **Taken back:**
+  - tests/unit/lint-command-core.test.mjs - the usage text names every verb, one form per line
+  - tests/unit/lint-command-core.test.mjs - a slug, Phase, Card, or option that is only partly right is a usage error
+  - tests/unit/lint-paths-core.test.mjs - heldNames takes the first of two names that differ only in case
+  - tests/unit/card-review-command-core.test.mjs - ready asks for Modules facts and map problems of the presented Cards
+- **Claims:**
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:53:StringLiteral#2` - the replacement text holds neither `- Lane:` nor `- Tests locked:`, so lane and sha stay undefined, as with `''`.
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:145:ObjectLiteral` - `head.before` becomes undefined, and both readers default `before` to `[]`.
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:223:ConditionalExpression` - with fewer than 3 args `id` is undefined and `CARD.test` rejects it, so the result is still null.
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:311:StringLiteral` - `record` passes only 3 args, so there is no option and `operation` is never read.
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:92:StringLiteral` - either text has no slice table, so `plannedCards` returns null and the verb stops.
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:95:StringLiteral` - either text has no Card and no header line, so every verb prints the same result.
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:145:StringLiteral` - the lane is only compared with `small`, which neither text equals.
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:210:ArrayDeclaration` - the extra id is only matched against Card ids, which have the form `S<digits>`.
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:278:StringLiteral#2` - `PHASE` rejects both `''` and the replacement.
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:294:ConditionalExpression#5` - `reportFile` is undefined only when there are no ids, and `areCardIds` rejects that.
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:38:StringLiteral` - `names` needs `<file>:<line>` in the section, and the replacement has no colon.
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:40:StringLiteral` - same reason: the replacement section text has no colon, so it names nothing.
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:40:StringLiteral#2` - same reason: the replacement section text has no colon, so it names nothing.
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:53:StringLiteral#2` - same reason: the replacement section text has no colon, so it names nothing.
+- **Waiver drafts:**
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:53:StringLiteral#2` - `` {"file":"core/skills/pull-work/scripts/lint-command-core.mjs","mutator":"StringLiteral","source":"  const plan = port.read(`.workflow/plans/${slug}/plan.md`) ?? '';","diff":"\"Stryker was here!\"","occurrences":[1]} `` - 1 survivors: `core/skills/pull-work/scripts/lint-command-core.mjs:53:StringLiteral#2`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:145:ObjectLiteral` - `{"file":"core/skills/pull-work/scripts/lint-command-core.mjs","mutator":"ObjectLiteral","source":"  if (!exceptions.some((exception) => files.includes(exception.file))) return { before: [] };","diff":"{}","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/lint-command-core.mjs:145:ObjectLiteral`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:223:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/lint-command-core.mjs","mutator":"ConditionalExpression","source":"  if (args.length < 3 || !SLUG.test(slug) || !PHASE.test(phase) || !CARD.test(id)) return null;","diff":"false","occurrences":[1]}` - 2 survivors: `core/skills/pull-work/scripts/lint-command-core.mjs:223:ConditionalExpression`, `core/skills/pull-work/scripts/lint-command-core.mjs:223:ConditionalExpression#2`
+  - `core/skills/pull-work/scripts/lint-command-core.mjs:311:StringLiteral` - `{"file":"core/skills/pull-work/scripts/lint-command-core.mjs","mutator":"StringLiteral","source":"  const parsed = focusedArgs('check', args.slice(0, 3));","diff":"\"\"","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/lint-command-core.mjs:311:StringLiteral`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:92:StringLiteral` - `{"file":"core/skills/work-planner/scripts/card-review-command-core.mjs","mutator":"StringLiteral","source":"  const planText = port.exists(planFile) ? port.read(planFile, { required: true }) : '';","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `core/skills/work-planner/scripts/card-review-command-core.mjs:92:StringLiteral`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:95:StringLiteral` - `{"file":"core/skills/work-planner/scripts/card-review-command-core.mjs","mutator":"StringLiteral","source":"  const phaseText = port.exists(phaseFile) ? port.read(phaseFile, { required: true }) : '';","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `core/skills/work-planner/scripts/card-review-command-core.mjs:95:StringLiteral`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:145:StringLiteral` - `{"file":"core/skills/work-planner/scripts/card-review-command-core.mjs","mutator":"StringLiteral","source":"const laneOf = (planText) => /^- Lane:[ \\t]*(\\S*)/m.exec(planText)?.[1] ?? '';","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `core/skills/work-planner/scripts/card-review-command-core.mjs:145:StringLiteral`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:210:ArrayDeclaration` - `{"file":"core/skills/work-planner/scripts/card-review-command-core.mjs","mutator":"ArrayDeclaration","source":"  const ids = [];","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/work-planner/scripts/card-review-command-core.mjs:210:ArrayDeclaration`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:278:StringLiteral#2` - `{"file":"core/skills/work-planner/scripts/card-review-command-core.mjs","mutator":"StringLiteral","source":"const isPhase = (slug, phase) => SLUG.test(slug ?? '') && PHASE.test(phase ?? '');","diff":"\"Stryker was here!\"","occurrences":[1]}` - 2 survivors: `core/skills/work-planner/scripts/card-review-command-core.mjs:278:StringLiteral#2`
+  - `core/skills/work-planner/scripts/card-review-command-core.mjs:294:ConditionalExpression#5` - `{"file":"core/skills/work-planner/scripts/card-review-command-core.mjs","mutator":"ConditionalExpression","source":"  const ok = isPhase(slug, phase) && reportFile !== undefined && areCardIds(ids) && (!recheck || ids.length === 1);","diff":"true","occurrences":[1]}` - 2 survivors: `core/skills/work-planner/scripts/card-review-command-core.mjs:294:ConditionalExpression`, `core/skills/work-planner/scripts/card-review-command-core.mjs:294:ConditionalExpression#5`
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:38:StringLiteral` - `{"file":"core/skills/pull-work/scripts/review-exceptions-core.mjs","mutator":"StringLiteral","source":"  if (card === undefined) return '';","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/review-exceptions-core.mjs:38:StringLiteral`
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:40:StringLiteral` - `{"file":"core/skills/pull-work/scripts/review-exceptions-core.mjs","mutator":"StringLiteral","source":"  return phaseText === null ? '' : (cardSection(phaseText, card) ?? '');","diff":"\"Stryker was here!\"","occurrences":[1]}` - 2 survivors: `core/skills/pull-work/scripts/review-exceptions-core.mjs:40:StringLiteral`, `core/skills/pull-work/scripts/review-exceptions-core.mjs:40:StringLiteral#2`
+  - `core/skills/pull-work/scripts/review-exceptions-core.mjs:53:StringLiteral#2` - `{"file":"core/skills/pull-work/scripts/review-exceptions-core.mjs","mutator":"StringLiteral","source":"  const section = round.verb === 'sweep' ? blockedSection(port, judged, round) : '';","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/review-exceptions-core.mjs:53:StringLiteral#2`
+- **Files:** edit `tests/unit/card-review-command-core.test.mjs`; edit `tests/unit/lint-command-core.test.mjs`; edit `tests/unit/lint-format-core.test.mjs`; edit `tests/unit/lint-paths-core.test.mjs`; edit `tests/unit/lint-stop-core.test.mjs`; edit `tests/unit/old-lint-step-core.test.mjs`; edit `tests/unit/review-exceptions-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 core/tools/workflow-core/tests/unit/p62-s06.test.mjs core/tools/workflow-core/tests/unit/p62-s07.test.mjs core/tools/workflow-core/tests/unit/p62-s08.test.mjs core/tools/workflow-core/tests/unit/p62-s09.test.mjs tests/unit/card-review-command-core.test.mjs tests/unit/lint-command-core.test.mjs tests/unit/lint-format-core.test.mjs tests/unit/lint-paths-core.test.mjs tests/unit/lint-stop-core.test.mjs tests/unit/old-lint-step-core.test.mjs tests/unit/review-exceptions-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Lint checked:** 7 files

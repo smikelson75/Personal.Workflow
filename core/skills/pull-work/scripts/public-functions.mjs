@@ -12,7 +12,8 @@ import { isTestFile } from './fixture-leak.mjs';
 import { foldPath, globRegex } from './gate-core.mjs';
 import { matchesEntry } from './lint-core.mjs';
 import { cardSection } from './lint-exception-core.mjs';
-import { fromRoot, ignoresCase } from './lint-paths.mjs';
+import { fromRoot } from './lint-paths-core.mjs';
+import { ignoresCase } from './lint-paths.mjs';
 import { readModule } from './module-reader-core.mjs';
 import { isTestFile as isTestName, oracleEntries, parseCards } from './own-tests-core.mjs';
 import {

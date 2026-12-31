@@ -14,7 +14,8 @@ import { moveGaps, readMoves } from '../../pull-work/scripts/moved-cases-core.mj
 import { readTap } from '../../pull-work/scripts/gate-suites-core.mjs';
 import { fullRunFiles, insideRepository } from '../../pull-work/scripts/gate-suites.mjs';
 import { foldPath } from '../../pull-work/scripts/gate-core.mjs';
-import { fromRoot, ignoresCase } from '../../pull-work/scripts/lint-paths.mjs';
+import { fromRoot } from '../../pull-work/scripts/lint-paths-core.mjs';
+import { ignoresCase } from '../../pull-work/scripts/lint-paths.mjs';
 import { isTestFile, oracleEntries } from '../../pull-work/scripts/own-tests-core.mjs';
 import { readRecord, recordFolder } from '../../pull-work/scripts/phase-record.mjs';
 import { phaseRows } from '../../pull-work/scripts/plan-rows-core.mjs';
