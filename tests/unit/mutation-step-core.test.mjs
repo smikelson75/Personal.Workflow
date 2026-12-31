@@ -1300,3 +1300,34 @@ test('only a plan whose Lane line says small skips the late run', () => {
   for (const line of ['- Lane: small', '- Lane:small', '- Lane:   small']) assert.deepEqual(lane(line), [], line);
   assert.deepEqual(lane('not - Lane: small'), ['gate late-facts.json']);
 });
+
+test('a run revert unstages first, then hands the rest to resetPaths and resets what it returns', () => {
+  const card = roundCard().replace('edit `tests/unit/a.test.mjs`', 'edit `tests/unit/`');
+  const repo = inRound({
+    card,
+    changed: ['tests/unit/inner/', 'tests/unit/a.test.mjs', 'tests/unit/inner/a.mjs', PLAN],
+    runs: [gate(1, null, { stdout: 'Mutation stopped: x\n' })],
+  });
+  repo.tree.set(PLAN, planHead);
+  repo.port.resetPaths = (paths) => {
+    repo.log.push(`resetPaths ${paths.join(' ')}`);
+    return [PLAN];
+  };
+  assert.equal(step(repo, 'open', '--again').code, 1);
+  assert.deepEqual(repo.log, [
+    'gate facts.json',
+    'unstage tests/unit/inner/a.mjs',
+    `resetPaths tests/unit/a.test.mjs ${PLAN}`,
+    `reset ${PLAN}`,
+  ]);
+});
+
+test('a take-back restores through restorePaths and then one by one what it returns', () => {
+  const repo = inRound({ diffed: ['tests/unit/a.test.mjs'] });
+  repo.port.restorePaths = (tree, paths) => {
+    repo.log.push(`restorePaths ${tree} ${paths.join(' ')}`);
+    return paths;
+  };
+  step(repo, 'fail', '--reason', 'no result');
+  assert.deepEqual(repo.log, ['restorePaths base1 tests/unit/a.test.mjs', 'restore base1 tests/unit/a.test.mjs']);
+});

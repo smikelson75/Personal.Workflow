@@ -5,11 +5,24 @@
 // --revert: restores every changed path that is not ignored to HEAD (untracked paths are deleted),
 //   prints `reverted: <path>` per path, sorted. A nested Git repository (or a path that is one, or
 //   holds one) is never restored or deleted: it is only unstaged, and prints `Left in place: <path>/`
-//   after the reverted lines, sorted. Exits 1 when any path is left in place, else 0.
+//   after the reverted lines, sorted. Exits 1 when any path is left in place, else 0. A file moved out of
+//   an ignored path goes back to where it was; when that place is taken, the moved file is deleted.
+//   A file moved into an ignored path stays there, and only its old path is restored.
 // Exit 2: a usage line, or an unknown Card, on stderr.
 // Usage: node card-check.mjs <slug> <SNN> [--revert]   (run from the repository root)
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+} from 'node:fs';
+import { dirname, join } from 'node:path';
 import { codeSpans, foldPath, touchesNested } from './gate-core.mjs';
 
 const USAGE = 'usage: node card-check.mjs <slug> <SNN> [--revert]';
@@ -28,7 +41,7 @@ const toSlash = (path) => path.replace(/\\/g, '/');
 const sorted = (paths) => [...new Set(paths)].sort();
 
 function git(args, { allowFail = false } = {}) {
-  const res = spawnSync('git', args, { encoding: 'utf8' });
+  const res = spawnSync('git', args, { encoding: 'utf8', maxBuffer: Infinity });
   if (res.error) throw res.error;
   if (res.status !== 0 && !allowFail) throw new Error(`git ${args.join(' ')} failed: ${res.stderr.trim()}`);
   return res;
@@ -133,19 +146,36 @@ function changedEntries() {
   return entries;
 }
 
+// True when HEAD holds `path` itself; a folder of HEAD at that path does not count.
 function inHead(path) {
-  return git(['cat-file', '-e', `HEAD:${path}`], { allowFail: true }).status === 0;
+  const res = git(['cat-file', '-t', `HEAD:${path}`], { allowFail: true });
+  return res.status === 0 && res.stdout.trim() !== 'tree';
 }
 
+// The lstat of `path`, or null when nothing stands there, also when a file stands at a folder above it.
+function statAt(path) {
+  try {
+    return lstatSync(path);
+  } catch (err) {
+    if (err.code === 'ENOENT' || err.code === 'ENOTDIR') return null;
+    throw err;
+  }
+}
+
+// True when something that is not a folder stands at `path`.
+const isFileAt = (path) => statAt(path)?.isDirectory() === false;
+
+const unstagePath = (path) => git(['update-index', '--force-remove', '--', path]);
+
 // Restores one path to HEAD: tracked paths through git restore, paths absent from HEAD are
-// unstaged and deleted.
+// unstaged, and deleted unless a folder stands there.
 function revertPath(path) {
   if (inHead(path)) {
     git(['restore', '--source=HEAD', '--staged', '--worktree', '--', `:(literal)${path}`]);
     return;
   }
-  git(['rm', '-q', '-f', '--cached', '--ignore-unmatch', '--', `:(literal)${path}`]);
-  rmSync(path, { force: true });
+  unstagePath(path);
+  if (isFileAt(path)) rmSync(path, { force: true });
 }
 
 // `path` spelled as its folders are named on disk; a status path may carry the index's case instead.
@@ -184,32 +214,110 @@ function revertOne(path, { repos, ignoreCase }, out) {
   if (repo !== undefined) out.left.push(repo);
 }
 
-// Reverts one status entry into `out`. A rename is two changed paths, each judged on its own; when only
-// its original path is ignored (another running Card's file or the plan folder), the file is moved back
-// with its content instead of being deleted.
-function revertEntry(entry, ignored, nested, out) {
-  const newIgnored = ignored(entry.path);
-  if (entry.source === null) {
-    if (!newIgnored) revertOne(entry.path, nested, out);
-    return;
+// Splits the status entries into what a revert does. A rename is two changed paths, each judged on its
+// own; when only its original path is ignored (another running Card's file or the plan folder), it is a
+// move-back, which keeps the file's content instead of deleting it. `paths` are all other paths to revert.
+function revertWork(entries, ignored, { repos, ignoreCase }) {
+  const moves = [];
+  const paths = [];
+  for (const { path, source } of entries) {
+    const movesBack = source !== null && ignored(source) && !ignored(path) && !touchesNested(path, repos, ignoreCase);
+    if (movesBack) moves.push({ path, source });
+    else paths.push(...[path, source].filter((each) => each !== null && !ignored(each)));
   }
-  const sourceIgnored = ignored(entry.source);
-  if (newIgnored && sourceIgnored) return;
-  if (newIgnored) {
-    revertOne(entry.source, nested, out);
-    return;
+  return { moves, paths };
+}
+
+// Moves a file or symlink itself; copies it only when the Git folder is on another device.
+function moveFile(from, to) {
+  try {
+    renameSync(from, to);
+  } catch (err) {
+    if (err.code !== 'EXDEV') throw err;
+    cpSync(from, to, { verbatimSymlinks: true, preserveTimestamps: true });
+    rmSync(from);
   }
-  if (sourceIgnored) {
-    if (touchesNested(entry.path, nested.repos, nested.ignoreCase)) {
-      revertOne(entry.path, nested, out);
-      return;
+}
+
+// Takes a move-back's file away from its new path to `slot` and drops that path from the index. When no
+// file stands there any more, the staged content is written below `slot` instead. `cacheInfo` is the
+// index entry for the source, or null.
+function takeAway({ path, source }, slot) {
+  const record = git(['ls-files', '-s', '-z', '--', `:(literal)${path}`]).stdout.split('\0')[0];
+  const [mode, sha] = record.split(' ');
+  const cacheInfo = record === '' ? null : `${mode},${sha},${source}`;
+  let file = null;
+  if (isFileAt(path)) {
+    file = slot;
+    moveFile(path, file);
+  } else if (cacheInfo !== null) {
+    git(['checkout-index', `--prefix=${slot}/`, '--', path]);
+    file = `${slot}/${path}`;
+  }
+  unstagePath(path);
+  return { path, source, file, cacheInfo };
+}
+
+function holdsFile(dir) {
+  return readdirSync(dir, { withFileTypes: true }).some(
+    (entry) => !entry.isDirectory() || holdsFile(`${dir}/${entry.name}`),
+  );
+}
+
+// True when a file can be put at `source` without a change to anything that stands on disk.
+function isFree(source, { repos, ignoreCase }) {
+  const places = source.split('/').map((_, i, parts) => parts.slice(0, i + 1).join('/'));
+  if (touchesNested(source, repos, ignoreCase) || places.some((place) => existsSync(`${place}/.git`))) return false;
+  if (places.slice(0, -1).some(isFileAt)) return false;
+  const stat = statAt(source);
+  return stat === null || (stat.isDirectory() && !holdsFile(source));
+}
+
+const indexPaths = () => git(['ls-files', '-z']).stdout.split('\0').filter(Boolean);
+
+// Puts a taken file at its source. When the source is not free, the file is dropped, and the index entry
+// of the source goes back to HEAD unless the index holds a path that takes its place.
+function putBack({ source, file, cacheInfo }, nested) {
+  if (!isFree(source, nested)) {
+    const others = indexPaths().filter((path) => path !== source);
+    if (!touchesNested(source, others, nested.ignoreCase)) {
+      git(['reset', '-q', 'HEAD', '--', `:(literal)${source}`]);
     }
-    git(['mv', '-f', '--', entry.path, entry.source]);
-    out.reverted.push(entry.path);
+    if (file !== null) rmSync(file, { force: true });
     return;
   }
-  revertOne(entry.path, nested, out);
-  revertOne(entry.source, nested, out);
+  mkdirSync(dirname(source), { recursive: true });
+  // A free source holds at most empty folders.
+  rmSync(source, { recursive: true, force: true });
+  if (file !== null) moveFile(file, source);
+  if (cacheInfo !== null && !indexPaths().includes(source)) {
+    git(['update-index', '--add', '--replace', '--cacheinfo', cacheInfo]);
+  }
+}
+
+// A new folder inside the Git folder for the files that are taken away.
+function asideFolder() {
+  const gitDir = git(['rev-parse', '--absolute-git-dir']).stdout.trim();
+  return toSlash(mkdtempSync(join(gitDir, 'card-revert-')));
+}
+
+// Reverts all changes that are not ignored into `out`: first every move-back's file is taken away, then
+// every path that HEAD does not hold is removed, then the taken files are put at their sources, last every
+// path that HEAD holds is restored. On a file system that ignores case, a later removal or move-back of a
+// case variant would take a file that was just restored. After an error, the files that are not yet put
+// back stay in the folder inside the Git folder.
+function revertAll(entries, ignored, nested, out) {
+  const { moves, paths } = revertWork(entries, ignored, nested);
+  const held = new Set(paths.filter(inHead));
+  const aside = moves.length > 0 ? asideFolder() : null;
+  const taken = moves.map((move, i) => takeAway(move, `${aside}/${i}`));
+  for (const path of paths.filter((each) => !held.has(each))) revertOne(path, nested, out);
+  for (const move of taken) {
+    putBack(move, nested);
+    out.reverted.push(move.path);
+  }
+  for (const path of held) revertOne(path, nested, out);
+  if (aside !== null) rmSync(aside, { recursive: true, force: true });
 }
 
 function cardCheck(argv) {
@@ -234,7 +342,7 @@ function cardCheck(argv) {
   if (revert) {
     const nested = { repos: nestedRepos(entries, ignoreCase), ignoreCase };
     const out = { reverted: [], left: [] };
-    for (const entry of entries) revertEntry(entry, ignored, nested, out);
+    revertAll(entries, ignored, nested, out);
     const lines = [
       ...sorted(out.reverted).map((path) => `reverted: ${path}`),
       ...sorted(out.left).map((path) => `Left in place: ${path}/`),
@@ -253,7 +361,12 @@ function cardCheck(argv) {
   const locked = lockedLine === null ? null : /`([0-9a-f]{7,40})`/i.exec(lockedLine);
   if (locked !== null && oracle.length > 0) {
     const diff = git(['diff', '--name-only', '-z', locked[1], '--', ...oracle]).stdout.split('\0');
-    oracleChanged.push(...diff.filter(Boolean).map(toSlash).filter((path) => !ignored(path)));
+    oracleChanged.push(
+      ...diff
+        .filter(Boolean)
+        .map(toSlash)
+        .filter((path) => !ignored(path)),
+    );
   }
   const oracleSet = new Set(oracleChanged);
   const outside = changed.filter((path) => !oracleSet.has(path) && !matches(path, files, ignoreCase));

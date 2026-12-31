@@ -20,10 +20,18 @@ function git(...args) {
   return res.status === 0 ? res.stdout : null;
 }
 
+// The successful answers of recordFolder, by folder of the process, slug, and Phase.
+const folders = new Map();
+
 export function recordFolder(slug, phase) {
+  const key = JSON.stringify([process.cwd(), slug, phase]);
+  const known = folders.get(key);
+  if (known !== undefined) return known;
   const path = git('rev-parse', '--git-path', `workflow-core/gate/${slug}-${phase}`);
   if (path === null) throw new Error('cannot find the Git folder of the repository');
-  return resolve(path.replace(/\r?\n$/, ''));
+  const folder = resolve(path.replace(/\r?\n$/, ''));
+  folders.set(key, folder);
+  return folder;
 }
 
 export function readRecord(slug, phase) {

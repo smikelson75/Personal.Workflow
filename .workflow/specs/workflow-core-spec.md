@@ -2640,7 +2640,9 @@
   - **Record**: one line in the phase file of the `Phase` that delivers this requirement: `Gate wall time: before <m>, <m>, <m> min (<PNN>, <PNN>, <PNN>); after <m> min`.
 - Rules:
   - The `Gate` `suite` line of that `Phase`, and of every phase file written later for any `Product` of `Personal.Workflow`, has the option `--test-concurrency=26` before its first test path. The line stays splittable (R170), so each command of a split run has the option too.
-  - The option stands only in this repository's `Gate` `suite` lines. No `Done when`, mutation setting, skill, agent, or script gets it, so other repositories are not affected. `gate-suites.mjs` is byte-identical before and after the `Phase`, and still runs sibling suites one after the other.
+  - The option is written only in this repository's `Gate` `suite` lines. No mutation setting, skill, agent, or script holds it, so other repositories are not affected.
+  - A `Done when` that uses the runner prefix of such a line has the option too, because the prefix includes the line's options (R150, R170). It is never removed from a `Done when` or added to one by a separate step. A `Done when` that does not use the prefix, such as `git diff --check`, does not have it.
+  - `gate-suites.mjs` is byte-identical before and after the `Phase`, and still runs sibling suites one after the other.
   - **Before**: the last 3 full suite runs on this machine that ended before the `Phase`'s own, oldest first, each with its `Phase`. They are read from the kept results; no extra full suite run is made to measure them.
   - **After**: the `Phase`'s own full suite run whose results stand at completion (R170). It has all of R225, R226, and R227 in it.
   - The line is in the `Phase`'s completion commit, and the Brief shows it.
@@ -2650,6 +2652,7 @@
   - a test that fails only because more files run at the same time -> it is a failing test like any other (R201, R202).
 - Examples:
   - Given kept results of P58, P59, and P60 that add up to 21.5, 21.9, and 25.7 minutes, when P61 completes with a run of 14.2 minutes, then its completion commit holds `Gate wall time: before 21.5, 21.9, 25.7 min (P58, P59, P60); after 14.2 min`.
+  - Given a gate result with `unitSuites: ["tests/unit/total.test.mjs"]` and a `Gate` suite line that starts with `node --test --test-concurrency=26`, when the round's fix Card is written, then its `Done when` is `node --test --test-reporter=tap --test-concurrency=26 tests/unit/total.test.mjs`. The same command without `--test-concurrency=26` violates R150 (failure).
   - Given the own run takes 26.3 minutes, when P61 completes, then the line holds `after 26.3 min`, and P61 is `completed` (failure guard).
   - Given a clone with no kept results, when the `Phase` completes, then the line starts with `Gate wall time: before not measured - ` and the `Phase` is `completed` (failure).
 
@@ -2943,6 +2946,7 @@
 - R225: templates are built at the first call and not at import - many test files import the helpers only to read files.
 - R225: a `gateRepo()` call with any option makes its own commits - the Session caches only the default repository.
 - R225: `git rev-parse HEAD` is the last fallback of `commit()` - the Session names only `packed-refs`, and a wrong or empty ID would hide in a test.
+- R227: a `Done when` keeps the option it gets from the suite line's runner prefix - R150 builds every `Done when` from that prefix, the session limits where the option is set and not what is built from it, and removing it would need a script change outside the session's scope; which tests a Card runs stays the same.
 - R227: Gate wall time counts only the full suite - the option does not reach the mutation step, whose time depends on the changed code.
 - R227: 3 earlier runs instead of 1 - the kept results of P58, P59, and P60 give 21.5, 21.9, and 25.7 minutes, and in P60 the `home-repo-workflow` part alone took 12.7 minutes against 3.8 before, so one run can mislead.
 - R227: the record is one line in the phase file and the Brief - the phase file is the committed record of a `Phase`, and it needs no new file.

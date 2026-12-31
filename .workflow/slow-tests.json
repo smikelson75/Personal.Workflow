@@ -1,6 +1,21 @@
 {
   "tests": [
     {
+      "path": "core/tools/workflow-check/tests/acceptance/p01-s06.test.mjs",
+      "state": "waiting",
+      "seconds": 5.8
+    },
+    {
+      "path": "core/tools/workflow-check/tests/acceptance/p02-s04.test.mjs",
+      "state": "waiting",
+      "seconds": 6
+    },
+    {
+      "path": "core/tools/workflow-check/tests/acceptance/p04-s02.test.mjs",
+      "state": "waiting",
+      "seconds": 4.3
+    },
+    {
       "path": "core/tools/workflow-check/tests/acceptance/p05-s03.test.mjs",
       "state": "waiting",
       "seconds": 4.1
@@ -635,6 +650,11 @@
       "path": "core/tools/workflow-core/tests/acceptance/p38-s06.test.mjs",
       "state": "waiting",
       "seconds": 14.5
+    },
+    {
+      "path": "core/tools/workflow-core/tests/acceptance/p38-s07.test.mjs",
+      "state": "waiting",
+      "seconds": 3.3
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p38-s11.test.mjs",
@@ -1290,6 +1310,31 @@
       "seconds": 27
     },
     {
+      "path": "core/tools/workflow-core/tests/acceptance/p61-card-revert.test.mjs",
+      "state": "waiting",
+      "seconds": 92.7
+    },
+    {
+      "path": "core/tools/workflow-core/tests/acceptance/p61-s01.test.mjs",
+      "state": "waiting",
+      "seconds": 52.2
+    },
+    {
+      "path": "core/tools/workflow-core/tests/acceptance/p61-s02-mutation.test.mjs",
+      "state": "waiting",
+      "seconds": 104.3
+    },
+    {
+      "path": "core/tools/workflow-core/tests/acceptance/p61-s02.test.mjs",
+      "state": "waiting",
+      "seconds": 89.1
+    },
+    {
+      "path": "core/tools/workflow-core/tests/acceptance/p61-s03.test.mjs",
+      "state": "waiting",
+      "seconds": 13.4
+    },
+    {
       "path": "tests/home-repo-workflow/p01-s01.test.mjs",
       "state": "waiting",
       "seconds": 65.7
@@ -1700,6 +1745,11 @@
       "seconds": 28.2
     },
     {
+      "path": "tests/skill-review/p08-s07.test.mjs",
+      "state": "waiting",
+      "seconds": 8
+    },
+    {
       "path": "tests/skill-review/p08-s08.test.mjs",
       "state": "waiting",
       "seconds": 10.3
@@ -1763,6 +1813,11 @@
       "path": "tests/skill-review/p10-s02.test.mjs",
       "state": "waiting",
       "seconds": 17.9
+    },
+    {
+      "path": "tests/skill-review/p10-s03.test.mjs",
+      "state": "waiting",
+      "seconds": 5.8
     },
     {
       "path": "tests/skill-review/p10-s04.test.mjs",
@@ -2013,6 +2068,11 @@
       "path": "tests/skill-review/p13-s06.test.mjs",
       "state": "waiting",
       "seconds": 71.4
+    },
+    {
+      "path": "tests/skill-review/p13-s07.test.mjs",
+      "state": "waiting",
+      "seconds": 4.7
     },
     {
       "path": "tests/skill-review/p14-s02.test.mjs",

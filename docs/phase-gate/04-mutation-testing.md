@@ -43,7 +43,7 @@ flowchart TD
 | `mutation.workflow.json` (**Mutation Config**) | Project Repo root, committed | Written at setup, read at Plan and Gate time | Names the add-on and its arguments: `{"addon": "<name>", "args": [...]}`, or `{"addon": "none"}`. An older `waiverCap` value is still read and has no effect |
 | `.workflow/mutation-waivers.json` (**Waiver File**) | Project Repo, committed | Read at Gate time, written by `mutation-round.mjs` | Holds the confirmed equivalent mutants that later Gate runs filter out. The guard hook denies agent edits |
 | [mutation-check.mjs](../../core/skills/work-planner/scripts/mutation-check.mjs) | Workflow Core | **Plan time** (`/work-planner` step 2a) | Reads the Mutation Config, resolves the add-on, and compares its stack with the `Stack:` line in `AGENTS.md` |
-| [mutation-run.mjs](../../core/skills/pull-work/scripts/mutation-run.mjs) | Workflow Core | **Mutation step**, started by `mutation-round.mjs` | Runs the add-on's gate script with `--since` and validates its result |
+| [mutation-run.mjs](../../core/skills/pull-work/scripts/mutation-run.mjs) | Workflow Core | **Mutation step**, called by `mutation-round.mjs` in the same process | Runs the add-on's gate script with `--since` and validates its result |
 | Add-on `scripts/mutation-gate.mjs` | [stryker-dotnet](../../language-addons/csharp/stryker-dotnet/scripts/mutation-gate.mjs), [stryker-node-esm](../../language-addons/node-esm/stryker-node-esm/scripts/mutation-gate.mjs), [stryker-javascript](../../language-addons/node-javascript/stryker-javascript/scripts/mutation-gate.mjs), [stryker-typescript](../../language-addons/node-typescript/stryker-typescript/scripts/mutation-gate.mjs) | Called by `mutation-run.mjs` | Scopes the changed files, runs the tool against **unit tests only**, checks the run is complete, and prints one JSON line |
 | Add-on `SKILL.md` | [stryker-dotnet](../../language-addons/csharp/stryker-dotnet/SKILL.md), [stryker-node-esm](../../language-addons/node-esm/stryker-node-esm/SKILL.md), [stryker-javascript](../../language-addons/node-javascript/stryker-javascript/SKILL.md), [stryker-typescript](../../language-addons/node-typescript/stryker-typescript/SKILL.md) | One-time setup and repair | Declares `- **Mutation stack:**`, installs the tool, writes the tool config and Mutation Config, and explains failure signals |
 | `Gate: mutation:` & Card `Files:` | [phase-NN.md](../../core/skills/work-planner/references/PHASE-FORMAT.md) | Written at Plan time, read at Dispatch & Gate | `Gate: mutation:` holds `<add-on> (<stack>)`, `none`, or `skipped - <cause>`. When it names an add-on, `build` Cards that touch mutated production code also list matching unit-test files in `Files:` |
@@ -75,7 +75,7 @@ Once every Slice in the Phase is `completed` and [Review](./05-review.md) is cle
 node .github/skills/pull-work/scripts/mutation-round.mjs open <slug> <PNN>
 ```
 
-It starts `mutation-run.mjs`, which runs the resolved add-on as `node <add-on folder>/scripts/mutation-gate.mjs <args...> --since <ref>`. On a Working Branch, `<ref>` is the merge base with `main`.
+It calls `mutation-run.mjs` in the same process, which runs the resolved add-on as `node <add-on folder>/scripts/mutation-gate.mjs <args...> --since <ref>`. On a Working Branch, `<ref>` is the merge base with `main`.
 
 ### Exit codes of `mutation-gate.mjs`
 

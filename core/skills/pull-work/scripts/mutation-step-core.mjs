@@ -8,7 +8,8 @@
 // repository ending in `/`; isChanged(path); isRepository(path); snapshot() -> a tree; changedSince(tree);
 // diff(since, paths) -> { text } or { failed }.
 // Git, writing: unstage(path); resetPath(path), to HEAD in the index and the working tree; restorePath(tree, path),
-// in the working tree alone.
+// in the working tree alone. Optional: resetPaths(paths) and restorePaths(tree, paths) do the same for many paths at
+// once and return those that they did not restore, which then go to resetPath or restorePath one by one.
 // Record and programs: readRecord(slug, phase); writeRecord(slug, phase, record); readFacts(slug, phase, name);
 // promoteFacts(slug, phase, name); runGate(slug, phase, { name, since }) -> { status, stdout, stderr, facts };
 // runCommand(command) -> its exit status; lateCommits(slug, phase, from); lintStop(slug) -> lines or null;
@@ -109,11 +110,13 @@ function revertRounds(ctx, { keepPlans = false } = {}) {
     if (plans.includes(path)) return !keepPlans;
     return (mine.length > 0 && path === WAIVER_FILE) || matchesFiles(port, path, entries, ignoreCase);
   };
+  const others = [];
   for (const path of port.changedPaths().filter(own)) {
     // Unstaged only: a worktree restore or removal would delete the repository.
     if (touchesNested(path, nested, ignoreCase)) port.unstage(path);
-    else port.resetPath(path);
+    else others.push(path);
   }
+  for (const path of port.resetPaths?.(others) ?? others) port.resetPath(path);
 }
 
 // True on an unusable lint setup: no fix Card can follow, so the rounds are reverted and the stop lines printed.
@@ -550,9 +553,8 @@ function setRowCompleted(port, planFile, id) {
 function restoreTo(port, base, paths) {
   const nested = nestedRepos(port);
   const ignoreCase = port.ignoresCase();
-  for (const path of paths) {
-    if (!touchesNested(path, nested, ignoreCase)) port.restorePath(base, path);
-  }
+  const others = paths.filter((path) => !touchesNested(path, nested, ignoreCase));
+  for (const path of port.restorePaths?.(base, others) ?? others) port.restorePath(base, path);
 }
 
 // The Waiver drafts sub-bullets for the accepted claims: one per distinct key, over every rerun survivor with it.

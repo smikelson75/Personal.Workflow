@@ -20,8 +20,8 @@ import {
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { readWaivers, sourceLines, writeWaivers } from './mutation-contract.mjs';
+import { mutationRun } from './mutation-run.mjs';
 import { mutationStep } from './mutation-step-core.mjs';
 import { readRecord, recordFolder, writeRecord } from './phase-record.mjs';
 import { oldLint } from './old-lint.mjs';
@@ -32,7 +32,6 @@ import { startedLine } from './gate-suites.mjs';
 import { splitPaths } from './lint-core.mjs';
 
 const PLANS = '.workflow/plans';
-const HERE = dirname(fileURLToPath(import.meta.url));
 
 function git(args, options = {}) {
   return spawnSync('git', args, { cwd: process.cwd(), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...options });
@@ -123,14 +122,13 @@ function gateRun(slug, phase, name, since) {
   mkdirSync(dirname(facts), { recursive: true });
   rmSync(facts, { force: true });
   const from = since === undefined ? [] : ['--since', since];
-  const args = [join(HERE, 'mutation-run.mjs'), slug, phase, ...from, '--facts', facts];
-  const res = spawnSync(process.execPath, args, { encoding: 'utf8' });
-  return {
-    status: res.status,
-    stdout: res.stdout ?? '',
-    stderr: res.stderr ?? '',
-    facts: readFacts(slug, phase, name),
-  };
+  let output;
+  try {
+    output = mutationRun([slug, phase, ...from, '--facts', facts]);
+  } catch (err) {
+    output = { status: 1, stdout: '', stderr: `${err.stack ?? err.message}\n` };
+  }
+  return { ...output, facts: readFacts(slug, phase, name) };
 }
 
 function isDir(path) {
@@ -170,6 +168,67 @@ function restorePath(tree, path) {
   if (inTree(tree, path)) git(['restore', `--source=${tree}`, '--worktree', '--', `:(literal)${path}`]);
   else removeFile(path);
 }
+
+const literal = (path) => `:(literal)${path}`;
+
+// The paths of `group` that the tree holds, as a Set, or null when the lookup failed.
+function heldBy(tree, group) {
+  const input = group.map((path) => `${tree}:${path}\n`).join('');
+  const res = git(['cat-file', '--batch-check'], { input });
+  if (res.status !== 0) return null;
+  const lines = res.stdout.split('\n');
+  return new Set(group.filter((path, i) => /^[0-9a-f]+ (?:blob|tree|commit|tag) \d+$/.test(lines[i])));
+}
+
+// The first half of a group: the lookup, then `drop`, when given, and the removal of the paths that the tree does not
+// hold, with one Git start for each. Returns { inside: the paths left to restore, left: the paths it gave up on }.
+function removeGroup({ tree, drop }, group) {
+  const failed = { inside: [], left: group };
+  const held = heldBy(tree, group);
+  if (held === null) return failed;
+  const outside = group.filter((path) => !held.has(path));
+  if (outside.length > 0 && drop !== undefined && git([...drop, ...outside.map(literal)]).status !== 0) return failed;
+  outside.forEach(removeFile);
+  return { inside: group.filter((path) => held.has(path)), left: [] };
+}
+
+// The second half: one `restore` for the paths that the tree holds. Returns the paths that it did not restore.
+function restoreGroup({ restore }, inside) {
+  if (inside.length === 0) return [];
+  return git([...restore, ...inside.map(literal)]).status === 0 ? [] : inside;
+}
+
+// Restores all paths, in groups that fit a command line. All groups remove before the first one restores: on a file
+// system that ignores case, a later removal can delete a restored file, and a rename's names can be in two groups.
+// A name with CR or LF cannot be a lookup line.
+function restoreGroups(how, paths) {
+  const broken = paths.filter((path) => /[\r\n]/.test(path));
+  const names = new Map(paths.filter((path) => !broken.includes(path)).map((path) => [literal(path), path]));
+  if (names.size === 0) return broken;
+  const commands = [how.restore, how.drop ?? []].map((args) => ['git', ...args]);
+  const longest = commands.reduce((a, b) => (a.join(' ').length >= b.join(' ').length ? a : b));
+  const groups = splitPaths(longest, [...names.keys()]);
+  const removed = groups.map((specs) =>
+    removeGroup(
+      how,
+      specs.map((spec) => names.get(spec)),
+    ),
+  );
+  return [...broken, ...removed.flatMap(({ inside, left }) => [...left, ...restoreGroup(how, inside)])];
+}
+
+const resetPaths = (paths) =>
+  restoreGroups(
+    {
+      tree: 'HEAD',
+      restore: ['restore', '--source=HEAD', '--staged', '--worktree', '--'],
+      drop: ['rm', '-q', '-f', '--cached', '--ignore-unmatch', '--'],
+    },
+    paths,
+  );
+
+const restorePaths = (tree, paths) =>
+  restoreGroups({ tree, restore: ['restore', `--source=${tree}`, '--worktree', '--'] }, paths);
 
 // Runs one command in a shell; its output goes to stderr.
 function runCommand(command) {
@@ -215,6 +274,8 @@ const port = {
   unstage: (path) => git(['reset', '-q', 'HEAD', '--', `:(literal)${path}`]),
   resetPath,
   restorePath,
+  resetPaths,
+  restorePaths,
   readRecord,
   writeRecord,
   readFacts,

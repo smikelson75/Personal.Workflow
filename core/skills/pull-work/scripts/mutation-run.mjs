@@ -3,9 +3,11 @@
 //   (from S08, exit 2 also means survivors, with stdout).
 // Usage: node mutation-run.mjs <slug> <PNN> [--since <ref>] [--facts <path>]   (run from the repository root)
 //   --since names the commit the gate script diffs from; --facts writes the whole gate result to a file.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+// Imported, it does nothing until mutationRun is called.
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { readConfig, readWaivers, resolveAddon, sourceLines } from './mutation-contract.mjs';
 import { gateStep } from './mutation-result-core.mjs';
 
@@ -162,13 +164,32 @@ function runGate(slug, config, cont, { since, facts }) {
   return step.lines;
 }
 
-try {
-  const lines = run(process.argv.slice(2));
-  process.stdout.write(`${lines.join('\n')}\n`);
-  process.exitCode = 0;
-} catch (err) {
-  if (!(err instanceof Stop)) throw err;
-  const out = err.stream === 'stderr' ? process.stderr : process.stdout;
-  out.write(`${err.lines.join('\n')}\n`);
-  process.exitCode = err.code;
+// One run of the command line `args` from the current directory: { status, stdout, stderr } for a normal end and for
+// every Stop. Throws every other error.
+export function mutationRun(args) {
+  try {
+    return { status: 0, stdout: `${run(args).join('\n')}\n`, stderr: '' };
+  } catch (err) {
+    if (!(err instanceof Stop)) throw err;
+    const output = { status: err.code, stdout: '', stderr: '' };
+    output[err.stream] = `${err.lines.join('\n')}\n`;
+    return output;
+  }
+}
+
+// True when this file is the script that Node was started with, also through a linked folder.
+function isMainScript() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isMainScript()) {
+  const { status, stdout, stderr } = mutationRun(process.argv.slice(2));
+  process.stdout.write(stdout);
+  process.stderr.write(stderr);
+  process.exitCode = status;
 }

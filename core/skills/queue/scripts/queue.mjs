@@ -3,6 +3,7 @@
 // For 1, 2, and 3 every line goes to stderr and stdout stays empty.
 // Usage: node queue.mjs status|preview|apply   (preview and apply read a JSON array of changes from stdin; run from the repository root)
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -75,6 +76,25 @@ const readAt = (rev, path) => {
   return res.status === 0 ? res.stdout : null;
 };
 
+// The texts of the files `names` of a folder at `rev`, by file name; one batch reads them when it can.
+function textsOf(rev, dir, names) {
+  const specOf = (name) => `${rev}:${dir}/${name}`;
+  // A batch takes one spec per line.
+  const batched = names.filter((name) => !/[\r\n]/.test(name));
+  let texts;
+  try {
+    texts = readObjects(batched.map(specOf));
+  } catch {
+    texts = new Map();
+  }
+  const files = {};
+  for (const name of names) {
+    const text = texts.has(specOf(name)) ? texts.get(specOf(name)) : readAt(rev, `${dir}/${name}`);
+    if (text !== null) files[name] = text;
+  }
+  return files;
+}
+
 // The commits of a range that touch the paths that the history replay reads, oldest first.
 const logOf = (range) =>
   parseLog(
@@ -111,20 +131,21 @@ const repo = {
   },
   readAt,
   listAt(rev, dir, pattern) {
-    const files = {};
     const res = gitRun(['ls-tree', '-z', rev, `${dir}/`]);
-    if (res.status !== 0) return files;
-    for (const entry of res.stdout.split('\0')) {
-      const name = /^\d+ blob \w+\t(.*)$/s.exec(entry)?.[1]?.slice(dir.length + 1);
-      const text = name !== undefined && pattern.test(name) ? readAt(rev, `${dir}/${name}`) : null;
-      if (text !== null) files[name] = text;
-    }
-    return files;
+    if (res.status !== 0) return {};
+    const names = res.stdout
+      .split('\0')
+      .map((entry) => /^\d+ blob \w+\t(.*)$/s.exec(entry)?.[1]?.slice(dir.length + 1))
+      .filter((name) => name !== undefined && pattern.test(name));
+    return textsOf(rev, dir, names);
   },
-  filesAt(rev) {
+  // `onListed` gets every path that Git listed, also one whose text the answer drops or shifts.
+  filesAt(rev, onListed) {
     const res = gitRun(['ls-tree', '-r', '-z', '--name-only', rev, '--', '.workflow']);
     if (res.status !== 0) throw new Error(`git ls-tree failed: ${firstLine(res.stderr)}`);
-    const paths = res.stdout.split('\0').filter((path) => path !== '' && isRelevant(path));
+    const listed = res.stdout.split('\0');
+    onListed?.(listed);
+    const paths = listed.filter((path) => path !== '' && isRelevant(path));
     const blobs = readObjects(paths.map((path) => `${rev}:${path}`));
     return Object.fromEntries(
       paths
@@ -164,9 +185,57 @@ const repo = {
   commitsSinceMain: (rev) => logOf(`refs/heads/main..${rev}`),
 };
 
+// The files of one folder among the `{ path: text }` of a commit, by file name.
+function folderOf(files, dir, pattern) {
+  return Object.fromEntries(
+    Object.entries(files)
+      .filter(([path]) => path.startsWith(`${dir}/`))
+      .map(([path, text]) => [path.slice(dir.length + 1), text])
+      .filter(([name]) => !name.includes('/') && pattern.test(name)),
+  );
+}
+
+// `repo` for one run: it keeps the first answer of head(), of each filesAt, and of each listAt. `knownHead` is the
+// answer of head() of an earlier run object.
+function runRepo(knownHead) {
+  let head = knownHead;
+  const commits = new Map();
+  const lists = new Map();
+  // A batch takes one spec per line, so the answer of a filesAt that listed a path with CR or LF is not used here.
+  const damaged = new Set();
+  const noteListed = (rev, paths) => {
+    if (paths.some((path) => /[\r\n]/.test(path))) damaged.add(rev);
+  };
+  const kept = (map, key, answer) => {
+    if (!map.has(key)) map.set(key, answer());
+    return map.get(key);
+  };
+  // The Sessions of a branch are already read when all of its files are.
+  const sessionsOf = (rev, pattern) => {
+    const ref = `refs/heads/${rev}`;
+    const files = commits.get(ref);
+    if (files === undefined || damaged.has(ref)) return null;
+    return folderOf(files, SESSIONS, pattern);
+  };
+  return {
+    ...repo,
+    head: () => (head ??= repo.head()),
+    filesAt: (rev) => kept(commits, rev, () => repo.filesAt(rev, (paths) => noteListed(rev, paths))),
+    listAt: (rev, dir, pattern) =>
+      kept(
+        lists,
+        JSON.stringify([rev, dir, String(pattern)]),
+        () => (dir === SESSIONS ? sessionsOf(rev, pattern) : null) ?? repo.listAt(rev, dir, pattern),
+      ),
+  };
+}
+
 // The first failing check of the repository, or null.
 function precheck() {
   if (!existsSync('.workflow')) return result(3, ['queue: no-workflow-folder: run /brain-storm to start.']);
+  // One start passes a good repository; the checks below only choose the message. `rev-parse --verify` would accept a
+  // main that names a missing commit.
+  if (gitRun(['show-ref', '--verify', '--quiet', 'refs/heads/main']).status === 0) return null;
   if (gitRun(['rev-parse', '--is-inside-work-tree']).status !== 0) return result(3, ['queue: not-a-git-repository']);
   const main = gitRun(['show-ref', '--verify', '--quiet', 'refs/heads/main']);
   if (main.status === 1) return result(3, ["queue: missing-main: /queue requires a local 'main' branch."]);
@@ -179,17 +248,25 @@ const malformed = (detail) =>
 
 // The Relief facts that status() computes, for another script: see reliefResult in queue-live-core.mjs.
 export function reliefFacts() {
-  return precheck() ?? reliefResult(repo);
+  return precheck() ?? reliefResult(runRepo());
 }
 
-function status({ queueText } = {}) {
-  return precheck() ?? statusResult(repo, { queueText });
+function status() {
+  return precheck() ?? statusResult(runRepo(), {});
 }
 
 const crlfToLf = (text) => text.replace(/\r\n/g, '\n');
 
 // The object id of the first line of `git ls-files -s` or `git ls-tree` output, or null when empty.
 const objectId = (text) => /^\d+ (?:blob )?([0-9a-f]+)/.exec(text)?.[1] ?? null;
+
+// True when the Feature Queue in the working tree has the SHA-1 blob id `id`, read without a Git start. An id of
+// another hash is never matched.
+function hasBlobId(id) {
+  if (!/^[0-9a-f]{40}$/.test(id ?? '') || !existsSync(QUEUE_FILE)) return false;
+  const bytes = readFileSync(QUEUE_FILE);
+  return createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex') === id;
+}
 
 // The stop for a Feature Queue that differs from HEAD in the index or the working tree, or null.
 function uncommittedStop(current) {
@@ -200,7 +277,7 @@ function uncommittedStop(current) {
   }
   const headId = objectId(committed.stdout);
   let dirty = objectId(indexed.stdout) !== headId;
-  if (!dirty) {
+  if (!dirty && !hasBlobId(headId)) {
     const headText = headId === null ? null : gitRun(['cat-file', 'blob', `HEAD:${QUEUE_FILE}`]);
     if (headText !== null && headText.status !== 0)
       return result(1, [`queue: git-failed: ${headText.stderr.split(/\r?\n/)[0]}`]);
@@ -213,28 +290,30 @@ function uncommittedStop(current) {
 }
 
 // Runs the checks that preview and apply share: { code, lines } on a refusal, else { ok: true, newText, current, empty }.
-function checkChanges() {
+function checkChanges(run) {
   const failed = precheck();
   if (failed) return failed;
   const current = readIfExists(QUEUE_FILE);
-  const stopped = branchStop(repo, current) ?? uncommittedStop(current);
+  const stopped = branchStop(run, current) ?? uncommittedStop(current);
   if (stopped) return stopped;
-  return checkedChanges(repo, current, () => readFileSync(0, 'utf8'));
+  return checkedChanges(run, current, () => readFileSync(0, 'utf8'));
 }
 
 function preview() {
-  const checked = checkChanges();
+  const run = runRepo();
+  const checked = checkChanges(run);
   if (!checked.ok) return checked;
-  const shown = status({ queueText: checked.newText });
+  const shown = statusResult(run, { queueText: checked.newText });
   return shown.code === 0 ? result(0, ['Preview: nothing is written.', ...shown.lines]) : shown;
 }
 
 function apply() {
-  const checked = checkChanges();
+  const run = runRepo();
+  const checked = checkChanges(run);
   if (!checked.ok) return checked;
   const { newText, current } = checked;
   const unchanged = current === null ? checked.empty : newText === current.replace(/\r\n/g, '\n');
-  if (unchanged) return status();
+  if (unchanged) return statusResult(run, {});
   const reparsed = parseQueue(newText);
   if (!reparsed.ok) return malformed(reparsed.detail);
   const indexPath = gitRun(['rev-parse', '--git-path', 'index']);
@@ -255,13 +334,11 @@ function apply() {
     ]);
   }
   const sha = gitRun(['rev-parse', '--short', 'HEAD']);
-  const branch = gitRun(['symbolic-ref', '-q', '--short', 'HEAD']);
-  if (sha.status !== 0 || branch.status !== 0)
-    return result(1, [`queue: git-failed: ${(sha.status !== 0 ? sha : branch).stderr.split(/\r?\n/)[0]}`]);
-  const shown = status();
-  return shown.code === 0
-    ? result(0, [`Committed ${sha.stdout.trim()} on ${branch.stdout.trim()}.`, ...shown.lines])
-    : shown;
+  if (sha.status !== 0) return result(1, [`queue: git-failed: ${sha.stderr.split(/\r?\n/)[0]}`]);
+  // The commit moved the branches, so only the branch name still holds.
+  const head = run.head();
+  const shown = statusResult(runRepo(head), {});
+  return shown.code === 0 ? result(0, [`Committed ${sha.stdout.trim()} on ${head.branch}.`, ...shown.lines]) : shown;
 }
 
 function runCli(argv) {
