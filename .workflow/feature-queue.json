@@ -32,5 +32,11 @@
       "focus": "Multi-stream parallel feature delivery, serialized landing queue, and Track A v2 hands-off Phase Review (incubate .workflow/incubations/parallel-feature-delivery.md first)"
     }
   ],
-  "relief": null
+  "relief": {
+    "name": "cut-suite-and-git-spawn-overhead-r2pwh",
+    "product": "workflow-core",
+    "route": "change",
+    "focus": "Cut test-suite and Git-CLI spawn overhead without touching locked tests or hurting non-Node stacks: (1) template-cache tempRepo/commit in core/tools/workflow-core/support/harness.mjs and baseline repos in core/tools/workflow-core/support/gate-repo.mjs; (2) deduplicate/batch redundant git and nested-node spawns in phase-record.mjs, queue.mjs, and mutation-round.mjs/mutation-run.mjs while preserving all CLI output and CRLF contracts; (3) set --test-concurrency=26 on Personal.Workflow's own Phase Gate suite line only, not inside gate-suites.mjs",
+    "phases": 1
+  }
 }
