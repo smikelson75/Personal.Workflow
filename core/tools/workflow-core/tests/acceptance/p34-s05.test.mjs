@@ -103,39 +103,6 @@ function nest(fx, path, committed = true) {
   git(join(fx.dir, path), 'commit', '-q', '-m', 'work');
 }
 
-test('[R127-20] a file created during a fix-round rerun survives the stop, and every round change is reverted', () => {
-  withRound((fx) => {
-    fx.gate(2, survivors);
-    assert.equal(fx.round('open').status, 3);
-    fx.write(SUITE, `${SUITE_TEXT}test('more', () => {});\n`);
-    fx.gate(0, { ...survivors, survivors: [], counts: { killed: 2, survived: 0 } }, true);
-    assert.equal(fx.round('check').status, 4);
-    const res = fx.round('verdict');
-    assert.equal(res.status, 1, res.stderr);
-    assert.deepEqual(res.lines.slice(-3), [
-      `${CHANGED} notes.md`,
-      'If another session made these changes, commit or move them, then rerun /pull-work calc.',
-      'Continue: run /fake-mut in a fresh Conversation.',
-    ]);
-    for (const path of [SUITE, PLAN, PHASE]) assert.equal(fx.text(path), fx.head(path), path);
-    assert.equal(fx.text('notes.md'), 'mine\n');
-    assert.equal(git(fx.dir, 'status', '--porcelain'), '?? notes.md\n');
-  });
-});
-
-test('[R127-21] a stop on the first gate run leaves files that were already there', () => {
-  withRound((fx) => {
-    fx.write('notes.md', 'mine\n');
-    nest(fx, '.worktrees/fix');
-    fx.gate(1, { ...survivors, survivors: [], cause: 'tool is missing' });
-    const res = fx.round('open');
-    assert.equal(res.status, 1, res.stderr);
-    assert.ok(res.lines.every((line) => !line.startsWith(CHANGED)), res.lines.join('\n'));
-    assert.equal(fx.text('notes.md'), 'mine\n');
-    assert.equal(fx.text('.worktrees/fix/a.txt'), 'work\n');
-  });
-});
-
 test('[R128-21] a failed rerun reverts the unit suites and keeps paths that appeared while the reviewer worked', () => {
   withRound((fx) => {
     fx.gate(2, survivors);
@@ -179,39 +146,6 @@ test('[R127-22] pull-work leaves the named paths in place at Gate step 1, at fix
   assert.ok(marked(text.find((line) => line.startsWith('1. mutation'))), 'Gate step 1');
   assert.ok(marked(text.slice(rounds).find((line) => line.startsWith('- Exit 1: '))), 'fix-round Exit 1');
   assert.ok(marked(text.find((line) => line.startsWith('Clean handoff: '))), 'Clean handoff');
-});
-
-test('[R127-23] a Waiver File made during the first gate run survives the stop when no fix round exists', () => {
-  withRound((fx) => {
-    const waivers = '.workflow/mutation-waivers.json';
-    const log = 'reports/mutation.log';
-    const payload = { files: [], unitSuites: [], counts: { killed: 0, survived: 0 }, survivors: [], cause: null, log };
-    fx.write(
-      '.github/skills/fake-mut/scripts/mutation-gate.mjs',
-      [
-        "import { mkdirSync, writeFileSync } from 'node:fs';",
-        "mkdirSync('reports', { recursive: true });",
-        `writeFileSync('${log}', 'run\\n');`,
-        `writeFileSync('${waivers}', '{"waivers": []}\\n');`,
-        `console.log(JSON.stringify(${JSON.stringify(payload)}));`,
-        '',
-      ].join('\n'),
-    );
-    git(fx.dir, 'commit', '-q', '-a', '-m', 'gate script');
-    assert.equal(git(fx.dir, 'status', '--porcelain'), '');
-    const res = fx.round('open');
-    assert.equal(res.status, 1, res.stderr);
-    assert.deepEqual(res.lines, [
-      'Mutation stopped: gate script broke the Mutation Contract - run changed the working tree',
-      `Log: ${log}`,
-      `${CHANGED} ${waivers}`,
-      'If another session made these changes, commit or move them, then rerun /pull-work calc.',
-      'Continue: run /fake-mut in a fresh Conversation.',
-    ]);
-    assert.equal(git(fx.dir, 'status', '--porcelain'), `?? ${waivers}\n`);
-    assert.equal(fx.text(waivers), '{"waivers": []}\n');
-    for (const path of [PLAN, PHASE]) assert.equal(fx.text(path), fx.head(path), path);
-  });
 });
 
 test('[R127-24] a breach on the rerun reverts a bracketed Files path and keeps the edit in a file that the path matches as a glob', () => {

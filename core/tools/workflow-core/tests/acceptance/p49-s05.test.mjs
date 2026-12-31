@@ -13,8 +13,6 @@ const PHASE = '.workflow/plans/calc/phase-04.md';
 const SOURCE = 'src/total.mjs';
 const UNIT = 'tests/unit/total.test.mjs';
 const UNIT_SUITE = 'node --test "tests/unit/*.test.mjs"';
-const OVER_SUBJECT = 'Commit: docs(calc): record P04 mutation round';
-
 // 45 lines, one export each; `changed` lines differ from the text on main.
 function sourceText(prefix, changed = []) {
   const lines = [];
@@ -205,73 +203,6 @@ function openRound(fx) {
   return res;
 }
 
-// Two targets on changed lines and one survivor on an unchanged line, 40 kills, and no `killedLines`.
-const twoTargets = () => ({ status: 2, result: gateResult({ survivors: [survivor(11), survivor(12), survivor(40)] }) });
-
-// What a round that is over leaves behind, for the fixture of `twoTargets`.
-function assertRoundOver(fx, res, reason) {
-  assert.equal(res.status, 0, `${res.stdout}${res.stderr}`);
-  assert.equal(res.lines[0], `Mutation round over: ${reason}`);
-  assert.equal(res.lines.at(-1), OVER_SUBJECT);
-  assert.deepEqual(mutationLines(res.lines), [
-    'Mutation: fake-mut - 1 files, 40 killed, 2 unproven survivors, score at most 95.2% on changed lines',
-  ]);
-  assert.ok(res.lines.includes('Mutation fix round: closed 0 of 2 survivors, 0 equivalents'), res.stdout);
-  assert.equal(fx.git('status', '--porcelain', '--', SOURCE, 'tests/unit'), '');
-  assert.match(fx.read(PLAN), /^\|\s*S03\s*\|.*\|\s*completed\s*\|\s*$/m);
-  assert.match(fx.read(PLAN), /^- Next: gate P04\r?$/m);
-  assert.equal(cardLines(fx.read(PHASE), 'S04'), null);
-}
-
-test('[R205-01] open targets only the survivor on a changed line', () => {
-  const fx = fixture({ status: 2, result: gateResult({ survivors: [survivor(12), survivor(40)] }) });
-  try {
-    openRound(fx);
-    assert.equal(fx.gateRuns(), 1);
-    assert.deepEqual(targetIds(cardLines(fx.read(PHASE), 'S03')), [survivor(12).id]);
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R205-02] survivors on unchanged lines only open no round and score 100.0%', () => {
-  const fx = fixture({ status: 2, result: gateResult({ survivors: [survivor(3), survivor(40)] }) });
-  try {
-    const planBefore = fx.read(PLAN);
-    const phaseBefore = fx.read(PHASE);
-
-    const res = fx.run('open', 'calc', 'P04');
-
-    assert.equal(res.status, 0, `${res.stdout}${res.stderr}`);
-    assert.deepEqual(mutationLines(res.lines), [
-      'Mutation: fake-mut - 1 files, 40 killed, 0 unproven survivors, score 100.0% on changed lines',
-    ]);
-    assert.equal(fx.read(PLAN), planBefore);
-    assert.equal(fx.read(PHASE), phaseBefore);
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R127-33] open on a clean gate result prints exactly the Mutation and log lines', () => {
-  const files = [SOURCE, 'src/sum.mjs', 'src/avg.mjs'];
-  const sources = Object.fromEntries(
-    files.map((path) => [path, [sourceText('v'), sourceText('v', [10, 11, 12, 13, 14])]]),
-  );
-  const fx = fixture({ sources, result: gateResult({ files, killed: 41, timeout: 1 }) });
-  try {
-    const res = fx.run('open', 'calc', 'P04');
-
-    assert.equal(res.status, 0, `${res.stdout}${res.stderr}`);
-    assert.deepEqual(res.lines, [
-      'Mutation: fake-mut - 3 files, 41 killed, 0 unproven survivors, score 100.0% on changed lines',
-      `Mutation log: ${fx.log}`,
-    ]);
-  } finally {
-    fx.cleanup();
-  }
-});
-
 test('[R205-03] deleted lines, no files, and a mutation none header each print their own line', () => {
   const full = sourceText('v');
   const shortened = full
@@ -304,77 +235,6 @@ test('[R205-03] deleted lines, no files, and a mutation none header each print t
     } finally {
       fx.cleanup();
     }
-  }
-});
-
-test('[R128-28] check after a unit-suite-only edit asks for Review and runs no gate script', () => {
-  const fx = fixture(twoTargets());
-  try {
-    openRound(fx);
-    fx.append(UNIT, "\ntest('total of none', () => {});\n");
-
-    const res = fx.run('check', 'calc', 'P04');
-
-    assert.equal(res.status, 4, `${res.stdout}${res.stderr}`);
-    assert.ok(res.lines.includes('Review: S03'), res.stdout);
-    assert.equal(fx.gateRuns(), 1);
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R128-29] check after a production edit reverts the round and ends the step', () => {
-  const fx = fixture(twoTargets());
-  try {
-    openRound(fx);
-    fx.append(UNIT, "\ntest('total of none', () => {});\n");
-    fx.append(SOURCE, 'export const extra = 1;\n');
-
-    const res = fx.run('check', 'calc', 'P04');
-
-    assertRoundOver(fx, res, `changed ${SOURCE} outside unitSuites`);
-    assert.equal(fx.gateRuns(), 1);
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R128-30] fail ends the step, and a second open repeats the line without a gate run', () => {
-  const fx = fixture(twoTargets());
-  try {
-    openRound(fx);
-    fx.append(UNIT, "\ntest('total of none', () => {});\n");
-
-    const failed = fx.run('fail', 'calc', 'P04', '--reason', 'no verdict');
-    assertRoundOver(fx, failed, 'no verdict');
-    assert.equal(fx.gateRuns(), 1);
-
-    const again = fx.run('open', 'calc', 'P04');
-
-    assert.equal(again.status, 0, `${again.stdout}${again.stderr}`);
-    assert.deepEqual(mutationLines(again.lines), mutationLines(failed.lines));
-    assert.equal(fx.gateRuns(), 1);
-    assert.equal(cardLines(fx.read(PHASE), 'S04'), null);
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R129-17] check with no test change and no claim ends the round without Review', () => {
-  const fx = fixture(twoTargets());
-  try {
-    openRound(fx);
-
-    const res = fx.run('check', 'calc', 'P04');
-
-    assertRoundOver(fx, res, 'no test change and no claim');
-    assert.deepEqual(
-      res.lines.filter((line) => line.startsWith('Review:')),
-      [],
-    );
-    assert.equal(fx.gateRuns(), 1);
-  } finally {
-    fx.cleanup();
   }
 });
 

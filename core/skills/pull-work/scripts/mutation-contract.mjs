@@ -1,10 +1,9 @@
 // Shared Mutation Config contract: reads and validates mutation.workflow.json.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { waiverFileBreach, waiverFileText } from './mutation-result-core.mjs';
+import { WAIVER_FILE, parseWaivers, waiverFileText } from './mutation-result-core.mjs';
 
 export const CONFIG_FILE = 'mutation.workflow.json';
-export const WAIVER_FILE = '.workflow/mutation-waivers.json';
 
 const ADDON_NAME = /^[a-z0-9][a-z0-9-]*$/;
 const KNOWN_KEYS = ['addon', 'args', 'waiverCap'];
@@ -65,15 +64,15 @@ export function readStack(root) {
 // Returns { waivers } ([] when there is no Waiver File) or { breach: <detail> }.
 export function readWaivers(root) {
   const path = join(root, WAIVER_FILE);
-  if (!existsSync(path)) return { waivers: [] };
-  let data;
+  if (!existsSync(path)) return parseWaivers(null);
+  let text;
   try {
-    data = JSON.parse(readFileSync(path, 'utf8'));
+    text = readFileSync(path, 'utf8');
   } catch {
-    return { breach: 'not one JSON object' };
+    // An unreadable Waiver File holds no JSON object.
+    text = '';
   }
-  const breach = waiverFileBreach(data);
-  return breach === null ? { waivers: data.waivers } : { breach };
+  return parseWaivers(text);
 }
 
 export function writeWaivers(root, waivers) {

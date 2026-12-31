@@ -409,17 +409,6 @@
     },
     {
       "file": "core/skills/pull-work/scripts/mutation-result-core.mjs",
-      "mutator": "ArithmeticOperator",
-      "source": "    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;",
-      "diff": "j - 1",
-      "occurrences": [
-        1
-      ],
-      "reason": "`j - 1 < length` always holds, and the adjacency check stops the loop.",
-      "approvedBy": "developer"
-    },
-    {
-      "file": "core/skills/pull-work/scripts/mutation-result-core.mjs",
       "mutator": "ArrayDeclaration",
       "source": "    const union = new Set([...(byKey.get(key)?.occurrences ?? []), ...waiver.occurrences]);",
       "diff": "[\"Stryker was here\"]",
@@ -431,14 +420,14 @@
     },
     {
       "file": "core/skills/pull-work/scripts/mutation-result-core.mjs",
-      "mutator": "ConditionalExpression",
-      "source": "    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;",
-      "diff": "true",
+      "mutator": "BlockStatement",
+      "source": "  } catch {",
+      "diff": "{}",
       "occurrences": [
         1
       ],
-      "reason": "the mutated part is the bounds check; the adjacency check alone stops the loop.",
-      "approvedBy": "developer"
+      "reason": "data stays undefined and waiverFileBreach returns the same `not one JSON object` breach.",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/pull-work/scripts/mutation-result-core.mjs",
@@ -449,17 +438,6 @@
         1
       ],
       "reason": "a line past the end gives an `undefined` source, which `waiverBreach` rejects, so the result is still null.",
-      "approvedBy": "developer"
-    },
-    {
-      "file": "core/skills/pull-work/scripts/mutation-result-core.mjs",
-      "mutator": "EqualityOperator",
-      "source": "    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;",
-      "diff": "j + 1 <= sorted.length",
-      "occurrences": [
-        1
-      ],
-      "reason": "at the last index, `undefined === sorted[j] + 1` is false.",
       "approvedBy": "developer"
     },
     {
@@ -538,6 +516,171 @@
       ],
       "reason": "for an integer line (the contract's type), the comparison with `'S'` and `'t'` is false.",
       "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-step-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  const headIds = new Set(head === null ? [] : roundIds(head, phase));",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "the extra set entry only removes an id equal to \"Stryker was here\", and roundIds returns only S<digits>.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-step-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "        while (j < end && /^\\s+- /.test(this.lines[j])) {",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "this is `j < end` -> true; the line at end is a `## ` heading or undefined, and /^\\s+- / rejects both.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-step-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    phase !== undefined &&",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "an undefined, null or missing phase becomes text that /^P\\d+$/ rejects, so both give the usage error.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-step-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    return [...ticks(f.line), ...f.subs.map((s) => ticks(s)[0]).filter((t) => t !== undefined)];",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "the extra undefined entries are only held in a set of ids, and every id looked up there is a string.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-step-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    while (last > start && this.lines[last].trim() === '') last -= 1;",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "`last > start` -> true stops at the Card's non-blank heading anyway.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-step-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "        while (j < end && /^\\s+- /.test(this.lines[j])) {",
+      "diff": "j <= end",
+      "occurrences": [
+        1
+      ],
+      "reason": "the one extra test is on the line at end, which /^\\s+- / rejects.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-step-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "    while (last > start && this.lines[last].trim() === '') last -= 1;",
+      "diff": "last >= start",
+      "occurrences": [
+        1
+      ],
+      "reason": "`>=` differs only at last = start, where the heading is not blank and the loop stops either way.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-step-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  for (let i = heading + 1; i < lines.length; i += 1) {",
+      "diff": "i <= lines.length",
+      "occurrences": [
+        1
+      ],
+      "reason": "the extra index reads undefined, which matches neither /^## / nor /^\\|/.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-step-core.mjs",
+      "mutator": "MethodExpression",
+      "source": "    return [...ticks(f.line), ...f.subs.map((s) => ticks(s)[0]).filter((t) => t !== undefined)];",
+      "diff": "f.subs.map(s => ticks(s)[0])",
+      "occurrences": [
+        1
+      ],
+      "reason": "the extra undefined entries are only held in a set of ids, and undefined never equals a claim id string.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-step-core.mjs",
+      "mutator": "MethodExpression",
+      "source": "  return codeSpans(suite)[0]?.trim() ?? null;",
+      "diff": "codeSpans(suite)[0]",
+      "occurrences": [
+        1
+      ],
+      "reason": "`?? null` still applies, and firstTick is only compared with null.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-step-core.mjs",
+      "mutator": "Regex",
+      "source": "  const cause = stopped[0]?.replace(/^Mutation stopped: /, '') ?? 'no result';",
+      "diff": "/Mutation stopped: /",
+      "occurrences": [
+        1
+      ],
+      "reason": "stoppedLines keeps only lines that start with `Mutation stopped: `, so the first match is at position 0.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-step-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  if (paths.length === 0) return '';",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the text reaches only changedLinesOf, which finds no `+++` header in it and returns an empty map.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-targets-core.mjs",
+      "mutator": "ArithmeticOperator",
+      "source": "    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;",
+      "diff": "j - 1",
+      "occurrences": [
+        1
+      ],
+      "reason": "`j - 1 < length` holds for every index reached, and the adjacency test stops the loop at the end.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-targets-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "this is the bounds test -> true; the adjacency test alone is false past the last element.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/mutation-targets-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;",
+      "diff": "j + 1 <= sorted.length",
+      "occurrences": [
+        1
+      ],
+      "reason": "sorted[length] is undefined, which never equals sorted[j] + 1.",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/pull-work/scripts/old-lint-core.mjs",

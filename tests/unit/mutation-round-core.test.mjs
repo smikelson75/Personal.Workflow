@@ -1,13 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BREACH_PREFIX,
   MALFORMED_PREFIX,
-  QUEUE_FILE,
   endedRecord,
   isBreach,
   isQueueFile,
-  mutationLine,
   skippedLine,
   stoppedLines,
   summaryLines,
@@ -20,6 +17,10 @@ import {
   underOracle,
   withoutSuite,
 } from '../../core/skills/pull-work/scripts/mutation-round-core.mjs';
+
+const BREACH_PREFIX = 'Mutation stopped: gate script broke the Mutation Contract - ';
+const QUEUE_FILE = '.workflow/feature-queue.json';
+const mutationLine = (mutation) => summaryLines(mutation)[0];
 
 test('a malformed Waiver File line is a breach, only at the start of a line', () => {
   assert.equal(MALFORMED_PREFIX, 'Mutation stopped: Waiver File is malformed - ');
@@ -62,7 +63,6 @@ test('an ordinary cause, or no lines, is not a breach', () => {
 });
 
 test('isQueueFile matches the Feature Queue path exactly', () => {
-  assert.equal(QUEUE_FILE, '.workflow/feature-queue.json');
   assert.equal(isQueueFile(QUEUE_FILE, false), true);
   assert.equal(isQueueFile(QUEUE_FILE, true), true);
   assert.equal(isQueueFile('.workflow/feature-queue.jsonl', true), false);
@@ -102,14 +102,16 @@ test('mutationLine has one form for no files, no score, and a score', () => {
 });
 
 test('summaryLines of a step with no round has no round line', () => {
-  assert.deepEqual(summaryLines(step), [mutationLine(step)]);
+  assert.deepEqual(summaryLines(step), [
+    'Mutation: fake - 2 files, 7 killed, 2 unproven survivors, score at most 77.8% on changed lines',
+  ]);
 });
 
 test('summaryLines keeps the order of log, waivers, round, and equivalents', () => {
   const mutation = { ...step, targets: 3, closed: 1 };
   const equivalents = [{ id: 'c', reason: 'same value' }];
   assert.deepEqual(summaryLines(mutation, { log: 'l.log', waivers: 'Mutation waivers: x', equivalents }), [
-    mutationLine(mutation),
+    'Mutation: fake - 2 files, 7 killed, 2 unproven survivors, score at most 77.8% on changed lines',
     'Mutation log: l.log',
     'Mutation waivers: x',
     'Mutation fix round: closed 1 of 3 survivors, 1 equivalents',

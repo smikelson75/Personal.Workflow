@@ -53,16 +53,6 @@ const gateFailure = (cause) => ({
   },
 });
 
-const waiverFor = (line, reason) => ({
-  file: 'src/total.mjs',
-  mutator: 'Cond',
-  source: sourceLine(line),
-  diff: 'true',
-  occurrences: [1],
-  reason,
-  approvedBy: 'mutation-reviewer',
-});
-
 const testCase = (title, body = 'assert.equal(1, 1)') => `test('${title}', () => ${body});\n`;
 
 // The unit suite's text: each load of it appends `suite` to the event log, so a `Done when` run can be seen.
@@ -249,48 +239,6 @@ function assertRoundCard(fx) {
   assert.equal(fx.read(PHASE_FILE).match(/^## S\d+ - Kill P04 mutation survivors/gm).length, 1);
 }
 
-test('[R128-31] new tests that kill all 12 targets get one rerun, a completed Card, and the test commit', () => {
-  const fx = setup();
-  try {
-    toReview(fx, survivorsUpTo(12), { suite: killingSuite(fx) });
-    fx.setGate(gateResult([], 53));
-
-    const res = verdict(fx);
-
-    assert.equal(res.status, 0, res.output);
-    assert.equal(fx.gateRuns().length, 1, res.output);
-    assertRoundCard(fx);
-    assert.ok(res.lines.includes('Mutation fix round: closed 12 of 12 survivors, 0 equivalents'), res.output);
-    assert.equal(res.lines.at(-1), COMMIT_TESTS, res.output);
-    assert.equal(fx.read(SUITE_FILE), killingSuite(fx));
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R128-32] 48 targets with 13 left and 3 of them confirmed close 38 and add no second Card', () => {
-  const fx = setup();
-  try {
-    const targets = survivorsUpTo(48);
-    const claims = targets.slice(0, 3).map((s, i) => [s.id, `no input differs ${i + 1}`]);
-    toReview(fx, targets, { suite: killingSuite(fx), claims });
-    fx.setGate(gateResult(targets.slice(0, 13), 76));
-
-    const res = verdict(fx, ...confirmedArgs(claims));
-
-    assert.equal(res.status, 0, res.output);
-    assert.equal(fx.gateRuns().length, 1, res.output);
-    assert.ok(res.lines.includes('Mutation fix round: closed 38 of 48 survivors, 3 equivalents'), res.output);
-    const summary = res.lines.find((line) => line.startsWith('Mutation: '));
-    assert.match(summary ?? '', /^Mutation: fake-mut - 1 files, \d+ killed, 10 unproven survivors, score /);
-    assertRoundCard(fx);
-    assert.doesNotMatch(fx.read(PHASE_FILE), /^## S04 /m);
-    assert.match(fx.read(PLAN_FILE), /^- Next: gate P04\r?$/m);
-  } finally {
-    fx.cleanup();
-  }
-});
-
 test('[R158-08] 25 confirmed equivalents are all saved as reviewer Waivers with no question at waiverCap 3', () => {
   const fx = setup({ config: '{"addon": "fake-mut", "waiverCap": 3}\n' });
   try {
@@ -315,67 +263,6 @@ test('[R158-08] 25 confirmed equivalents are all saved as reviewer Waivers with 
       [],
       res.output,
     );
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R155-05] a rerun that exits 1 reverts the round tests, keeps 2 Waivers, and counts the first run', () => {
-  const fx = setup();
-  try {
-    const targets = survivorsUpTo(12);
-    const claims = targets.slice(0, 2).map((s, i) => [s.id, `no input differs ${i + 1}`]);
-    toReview(fx, targets, { suite: killingSuite(fx), claims });
-    fx.setGate(gateFailure('4 mutants errored at runtime'));
-
-    const res = verdict(fx, ...confirmedArgs(claims));
-
-    assert.equal(res.status, 0, res.output);
-    assert.equal(fx.gateRuns().length, 1, res.output);
-    assert.equal(fx.read(SUITE_FILE), fx.headSuite);
-    assert.equal(fx.git('status', '--porcelain', '--untracked-files=all', '--', 'tests/unit'), '');
-    assert.deepEqual(
-      fx
-        .waivers()
-        .map((w) => w.source)
-        .sort(),
-      [sourceLine(1), sourceLine(2)],
-    );
-    assert.equal(
-      res.lines[0],
-      "Mutation rerun failed: 4 mutants errored at runtime - the round's tests were reverted",
-      res.output,
-    );
-    const summary = res.lines.find((line) => line.startsWith('Mutation: '));
-    assert.match(summary ?? '', /^Mutation: fake-mut - 1 files, 41 killed, 10 unproven survivors, score /);
-    assert.equal(res.lines.at(-1), COMMIT_RECORD, res.output);
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R155-06] a rerun survivor with no diff stops, reverts the whole round, and leaves the Waiver File', () => {
-  const fx = setup({ waivers: [waiverFor(60, 'kept from before')] });
-  try {
-    const targets = survivorsUpTo(2);
-    const claims = [[targets[0].id, 'no input differs']];
-    toReview(fx, targets, { suite: killingSuite(fx), claims });
-    const broken = surv(2);
-    delete broken.diff;
-    fx.setGate(gateResult([broken]));
-
-    const res = verdict(fx, ...confirmedArgs(claims));
-
-    assert.equal(res.status, 1, res.output);
-    assert.ok(
-      res.lines.includes(
-        `Mutation stopped: gate script broke the Mutation Contract - survivor ${broken.id} has no diff`,
-      ),
-      res.output,
-    );
-    assert.equal(fx.read(SUITE_FILE), fx.headSuite);
-    assert.equal(fx.read(WAIVER_FILE), fx.waiverText);
-    assert.equal(fx.status(), '');
   } finally {
     fx.cleanup();
   }
@@ -431,51 +318,6 @@ test('[R128-33] a failing Done when after a take-back reverts every test change 
     assert.equal(fx.read(SUITE_FILE), fx.headSuite);
     assert.ok(res.lines.includes('Mutation fix round: closed 0 of 12 survivors, 0 equivalents'), res.output);
     assert.equal(res.lines.at(-1), COMMIT_RECORD, res.output);
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R128-34] a round with no test change and 1 confirmed claim runs no gate and saves the Waiver', () => {
-  const fx = setup();
-  try {
-    const targets = survivorsUpTo(2);
-    const claims = [[targets[0].id, 'no input differs']];
-    toReview(fx, targets, { claims });
-
-    const res = verdict(fx, ...confirmedArgs(claims));
-
-    assert.equal(res.status, 0, res.output);
-    assert.deepEqual(fx.events(), [], res.output);
-    assert.deepEqual(fx.waivers(), [waiverFor(1, 'no input differs')]);
-    assert.equal(res.lines.at(-1), COMMIT_RECORD, res.output);
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R129-15] a rejected claim exits 5, saves no Waiver, and prints its Settle line before the Commit line', () => {
-  const fx = setup();
-  try {
-    const targets = survivorsUpTo(2);
-    const rejected = targets[0].id;
-    toReview(fx, targets, { suite: killingSuite(fx), claims: [[rejected, 'no input differs']] });
-    fx.setGate(gateResult([targets[0]], 42));
-
-    const res = verdict(fx, '--rejected', `${rejected}=len = -1 | throws | returns 0`);
-
-    assert.equal(res.status, 5, res.output);
-    const saved = fx.has(WAIVER_FILE) ? fx.waivers() : [];
-    assert.deepEqual(
-      saved.filter((w) => w.source === sourceLine(1)),
-      [],
-    );
-    assert.equal(
-      res.lines.at(-2),
-      `Settle: ${rejected} - input: len = -1 - code: throws; mutant: returns 0`,
-      res.output,
-    );
-    assert.equal(res.lines.at(-1), COMMIT_TESTS, res.output);
   } finally {
     fx.cleanup();
   }
@@ -592,36 +434,6 @@ test('[R128-38] a verdict stopped by a failed diff leaves the round, and the sam
     assert.ok(res.lines.includes('Mutation fix round: closed 2 of 2 survivors, 1 equivalents'), res.output);
     assert.equal(res.lines.at(-1), COMMIT_TESTS, res.output);
     assertRoundCard(fx);
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R128-39] after a failed diff, the same verdict with a rejected claim exits 5 with its Settle line', () => {
-  const fx = setup();
-  try {
-    const targets = survivorsUpTo(2);
-    const rejected = targets[0].id;
-    toReview(fx, targets, { suite: killingSuite(fx), claims: [[rejected, 'no input differs']] });
-    const args = ['--rejected', `${rejected}=total([]) | returns 0 | returns 1`];
-    fx.setGate(withOutsidePath(gateResult([targets[0]], 42)));
-
-    const stopped = verdict(fx, ...args);
-
-    assert.equal(stopped.status, 2, stopped.output);
-    assert.match(stopped.output, /^git diff failed: /m);
-
-    fx.setGate(gateResult([targets[0]], 42));
-    const res = verdict(fx, ...args);
-
-    assert.equal(res.status, 5, res.output);
-    assert.ok(res.lines.includes('Mutation fix round: closed 1 of 2 survivors, 0 equivalents'), res.output);
-    assert.equal(
-      res.lines.at(-2),
-      `Settle: ${rejected} - input: total([]) - code: returns 0; mutant: returns 1`,
-      res.output,
-    );
-    assert.equal(res.lines.at(-1), COMMIT_TESTS, res.output);
   } finally {
     fx.cleanup();
   }

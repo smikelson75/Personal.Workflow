@@ -169,9 +169,6 @@ function setupFixture({ files = {}, waivers } = {}) {
     gateRuns() {
       return existsSync(runLog) ? readFileSync(runLog, 'utf8').split('\n').filter((l) => l !== '').length : 0;
     },
-    clearRuns() {
-      rmSync(runLog, { force: true });
-    },
     waiverBytes() {
       return readFileSync(join(repo.dir, WAIVER_FILE), 'utf8');
     },
@@ -209,8 +206,6 @@ function result(survivors, killed = 0, files = null) {
 const runDemo = (fx) => runScript(fx.repo.dir, RUN, ['demo', 'P01'], fx.env);
 const openDemo = (fx) => runScript(fx.repo.dir, ROUND, ['open', 'demo', 'P01'], fx.env);
 
-const VALID = () => waiver('src/a.mjs', 'Regex', '  return n > 0 ? n + 1 : 0;', 'x');
-
 test('[R157-01] a Waiver File with descending occurrences stops the Gate before the gate script runs', () => {
   const waivers = [
     waiver('src/a.mjs', 'Cond', '  return n > 0 ? n + 1 : 0;', 'true'),
@@ -226,53 +221,6 @@ test('[R157-01] a Waiver File with descending occurrences stops the Gate before 
     assert.equal(fx.gateRuns(), 0, 'gate script must not run');
     assert.equal(fx.waiverBytes(), before);
     assert.equal(fx.porcelain(), '');
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R157-02] every malformed Waiver File stops the Gate with a two-line stop and no gate script run', () => {
-  const fx = setupFixture({ waivers: [VALID()] });
-  const W = (extra) => ({ ...VALID(), ...extra });
-  const without = (key) => {
-    const w = VALID();
-    delete w[key];
-    return w;
-  };
-  const cases = [
-    ['not JSON', 'this is not json\n'],
-    ['array', '[]\n'],
-    ['extra top-level key', JSON.stringify({ waivers: [VALID()], note: 'x' })],
-    ['no waivers', '{}\n'],
-    ['extra Waiver key', JSON.stringify({ waivers: [W({ id: 1 })] })],
-    ['no reason', JSON.stringify({ waivers: [without('reason')] })],
-    ['file with backslash', JSON.stringify({ waivers: [W({ file: 'src\\a.mjs' })] })],
-    ['file with leading slash', JSON.stringify({ waivers: [W({ file: '/src/a.mjs' })] })],
-    ['file with drive', JSON.stringify({ waivers: [W({ file: 'C:/a.mjs' })] })],
-    ['file with dot segment', JSON.stringify({ waivers: [W({ file: './src/a.mjs' })] })],
-    ['file with dotdot segment', JSON.stringify({ waivers: [W({ file: 'src/../a.mjs' })] })],
-    ['empty diff', JSON.stringify({ waivers: [W({ diff: '' })] })],
-    ['source with line feed', JSON.stringify({ waivers: [W({ source: 'a\nb' })] })],
-    ['reason with line feed', JSON.stringify({ waivers: [W({ reason: 'a\nb' })] })],
-    ['occurrences empty', JSON.stringify({ waivers: [W({ occurrences: [] })] })],
-    ['occurrences zero', JSON.stringify({ waivers: [W({ occurrences: [0] })] })],
-    ['occurrences fraction', JSON.stringify({ waivers: [W({ occurrences: [1.5] })] })],
-    ['occurrences repeated', JSON.stringify({ waivers: [W({ occurrences: [1, 1] })] })],
-    ['approvedBy someone', JSON.stringify({ waivers: [W({ approvedBy: 'someone' })] })],
-    ['duplicate key', JSON.stringify({ waivers: [W({ occurrences: [1] }), W({ occurrences: [2] })] })],
-  ];
-  try {
-    fx.setGate(2, result([surv('src/a.mjs', 2, 'Cond', 'true')]));
-    for (const [name, text] of cases) {
-      fx.repo.write(WAIVER_FILE, text);
-      fx.clearRuns();
-      const res = runDemo(fx);
-      const lines = stdoutLines(res.stdout);
-      assert.equal(res.status, 1, `${name}: ${res.stdout}${res.stderr}`);
-      assert.equal(lines.length, 2, `${name}: ${res.stdout}`);
-      assert.ok(lines[0].startsWith(MALFORMED), `${name}: line 1 was ${lines[0]}`);
-      assert.equal(fx.gateRuns(), 0, `${name}: gate script must not run`);
-    }
   } finally {
     fx.cleanup();
   }
@@ -295,29 +243,6 @@ test('[R157-03] no Waiver File, and an empty one, leave the gate result untouche
   }
 });
 
-test('[R158-01] survivors that all match a Waiver let the Gate pass with counts and no fix Card', () => {
-  const waivers = [
-    waiver('src/paths.mjs', 'Regex', REPL, '/x/g'),
-    waiver('src/paths.mjs', 'Method', UPPER, 'toLowerCase'),
-  ];
-  const fx = setupFixture({ waivers });
-  try {
-    fx.setGate(2, result([surv('src/paths.mjs', 2, 'Regex', '/x/g'), surv('src/paths.mjs', 5, 'Method', 'toLowerCase')], 8));
-    const res = openDemo(fx);
-    assert.equal(res.status, 0, `${res.stdout}${res.stderr}`);
-    assert.deepEqual(stdoutLines(res.stdout), [
-      'Mutation: fake-mut - 1 files, 8 killed, 0 unproven survivors, score 100.0% on changed lines',
-      'Mutation log: reports/m.log',
-      'Mutation waivers: 2 persisted, 2 matched this run, 0 new',
-    ]);
-    const phase = readFileSync(join(fx.repo.dir, PHASE_FILE), 'utf8');
-    assert.ok(!/^## S03 - /m.test(phase), 'no fix Card may exist');
-    assert.equal(fx.porcelain(), '');
-  } finally {
-    fx.cleanup();
-  }
-});
-
 test('[R158-02] a matching survivor leaves the result and shows only as a Waived count', () => {
   const fx = setupFixture({ waivers: [waiver('src/paths.mjs', 'Regex', REPL, '/x/g')] });
   try {
@@ -336,100 +261,5 @@ test('[R158-02] a matching survivor leaves the result and shows only as a Waived
     assert.ok(!res.stdout.includes(waived.id), 'waived id must not print');
   } finally {
     fx.cleanup();
-  }
-});
-
-test('[R159-01] one Waiver covers its listed occurrences and a later copy returns', () => {
-  const lines = ['export function a(s) {', REPL, '}', 'export function b(s) {', REPL, '}', 'export function c(s) {', REPL, '}', ''];
-  const fx = setupFixture({
-    files: { 'src/paths.mjs': lines.join('\n') },
-    waivers: [waiver('src/paths.mjs', 'Regex', REPL, '/x/g', [1, 2])],
-  });
-  try {
-    const third = surv('src/paths.mjs', 8, 'Regex', '/x/g');
-    const payload = result([surv('src/paths.mjs', 2, 'Regex', '/x/g'), surv('src/paths.mjs', 5, 'Regex', '/x/g'), third]);
-    fx.setGate(2, payload);
-    const res = runDemo(fx);
-    assert.equal(res.status, 2, `${res.stdout}${res.stderr}`);
-    const out = stdoutLines(res.stdout);
-    assert.equal(out.length, 2, res.stdout);
-    assert.deepEqual(JSON.parse(out[0].slice('Mutation result: '.length)).survivors, [third]);
-    assert.equal(out[1], 'Waived: 2');
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R159-02] an edited line, another mutator, another diff, or another file is not waived', () => {
-  const base = ['export function a(s) {', REPL, '}', ''].join('\n');
-  const wv = () => [waiver('src/paths.mjs', 'Regex', REPL, '/x/g')];
-  const variants = [
-    ['trailing space', { files: { 'src/paths.mjs': ['export function a(s) {', `${REPL} `, '}', ''].join('\n') } }, surv('src/paths.mjs', 2, 'Regex', '/x/g')],
-    ['other mutator', { files: { 'src/paths.mjs': base } }, surv('src/paths.mjs', 2, 'Other', '/x/g')],
-    ['other diff', { files: { 'src/paths.mjs': base } }, surv('src/paths.mjs', 2, 'Regex', '/y/g')],
-    ['other file', { files: { 'src/paths.mjs': base, 'src/other.mjs': base } }, surv('src/other.mjs', 2, 'Regex', '/x/g')],
-  ];
-  for (const [name, opts, survivor] of variants) {
-    const fx = setupFixture({ ...opts, waivers: wv() });
-    try {
-      fx.setGate(2, result([survivor]));
-      const res = runDemo(fx);
-      assert.equal(res.status, 2, `${name}: ${res.stdout}${res.stderr}`);
-      const out = stdoutLines(res.stdout);
-      assert.equal(out.length, 1, `${name}: ${res.stdout}`);
-      assert.deepEqual(JSON.parse(out[0].slice('Mutation result: '.length)).survivors, [survivor], name);
-      assert.ok(!res.stdout.includes('Waived:'), `${name}: no Waived line expected`);
-    } finally {
-      fx.cleanup();
-    }
-  }
-
-  const edited = ['export function a(s) {', "  return s.replaceAll('\\\\', '/');", '}', 'export function b(s) {', REPL, '}', ''].join('\n');
-  const fx = setupFixture({
-    files: { 'src/paths.mjs': edited },
-    waivers: [waiver('src/paths.mjs', 'Regex', REPL, '/x/g', [1, 2])],
-  });
-  try {
-    const first = surv('src/paths.mjs', 2, 'Regex', '/x/g');
-    const fifth = surv('src/paths.mjs', 5, 'Regex', '/x/g');
-    fx.setGate(2, result([first, fifth]));
-    const res = runDemo(fx);
-    assert.equal(res.status, 2, `${res.stdout}${res.stderr}`);
-    const out = stdoutLines(res.stdout);
-    assert.equal(out.length, 2, res.stdout);
-    assert.deepEqual(JSON.parse(out[0].slice('Mutation result: '.length)).survivors, [first]);
-    assert.equal(out[1], 'Waived: 1');
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[Q-clean-mutation-pass-waivers] a clean first gate run prints at most 3 Mutation lines, ending with the waiver counts', () => {
-  const waivers = [waiver('src/paths.mjs', 'Regex', REPL, '/x/g')];
-  const last = 'Mutation waivers: 1 persisted, 0 matched this run, 0 new';
-
-  const fx = setupFixture({ waivers });
-  try {
-    fx.setGate(0, result([], 10, ['src/paths.mjs']));
-    const res = openDemo(fx);
-    assert.equal(res.status, 0, `${res.stdout}${res.stderr}`);
-    const lines = stdoutLines(res.stdout);
-    assert.deepEqual(lines, [
-      'Mutation: fake-mut - 1 files, 10 killed, 0 unproven survivors, score 100.0% on changed lines',
-      'Mutation log: reports/m.log',
-      last,
-    ]);
-  } finally {
-    fx.cleanup();
-  }
-
-  const fx2 = setupFixture({ waivers });
-  try {
-    fx2.setGate(0, { files: [], unitSuites: [], counts: { killed: 0, survived: 0 }, survivors: [], cause: null });
-    const res = openDemo(fx2);
-    assert.equal(res.status, 0, `${res.stdout}${res.stderr}`);
-    assert.deepEqual(stdoutLines(res.stdout), ['Mutation: fake-mut - nothing to mutate', last]);
-  } finally {
-    fx2.cleanup();
   }
 });

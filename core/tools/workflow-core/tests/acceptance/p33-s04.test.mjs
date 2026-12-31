@@ -22,22 +22,6 @@ const A_LINES = ['export function a(n) {', ...Array.from({ length: 10 }, (_, i) 
 const SRC_A = `${A_LINES.join('\n')}\n`;
 const SRC_B = 'export function b(n) {\n  return n;\n}\n';
 
-// The same text on lines 2, 5, and 8 of src/paths.mjs.
-const COPY = String.raw`  return s.replace(/\\/g, '/');`;
-const SRC_PATHS_3 = [
-  'export function p1(s) {',
-  COPY,
-  '}',
-  'export function p2(s) {',
-  COPY,
-  '}',
-  'export function p3(s) {',
-  COPY,
-  '}',
-  '',
-].join('\n');
-const SRC_PATHS_1 = ['export function p1(s) {', COPY, '}', ''].join('\n');
-
 function cleanEnv(extra = {}) {
   const env = { ...process.env, ...extra };
   if (!('WORKFLOW_HOME' in extra)) {
@@ -58,16 +42,6 @@ function runRound(repoDir, args, extraEnv = {}) {
 function stdoutLines(stdout) {
   const trimmed = stdout.replace(/\r?\n$/, '');
   return trimmed === '' ? [] : trimmed.split(/\r?\n/);
-}
-
-function gitStatusPaths(repoDir) {
-  const res = spawnSync('git', ['status', '--porcelain', '--untracked-files=all'], { cwd: repoDir, encoding: 'utf8' });
-  assert.equal(res.status, 0, `git status failed: ${res.stderr}`);
-  return res.stdout
-    .split(/\r?\n/)
-    .filter(Boolean)
-    .map((line) => line.slice(3))
-    .sort();
 }
 
 function cmp(x, y) {
@@ -195,7 +169,6 @@ function setupFixture({ config = '{"addon": "fake-mut"}\n', waivers = null, file
   return {
     repo,
     env,
-    waiverFileText,
     setGate(status, payload) {
       writeFileSync(responseFile, JSON.stringify({ status, payload }));
     },
@@ -221,10 +194,6 @@ function result(survivors, killed = 0) {
     cause: null,
     log: 'reports/m.log',
   };
-}
-
-function exit1(cause) {
-  return { files: [], unitSuites: [], counts: { killed: 0, survived: 0 }, survivors: [], cause, log: 'reports/m.log' };
 }
 
 function editRound(repo, n) {
@@ -285,129 +254,6 @@ test('[R158-04] verdict writes the 2 confirmed equivalents to a new Waiver File 
   }
 });
 
-test('[R158-06] a failed round leaves the committed Waiver File byte-identical and prints its count', () => {
-  const committed = [waiver('src/b.mjs', 'Cond', '  return n;', 'true', [1], 'kept')];
-  const fx = setupFixture({ waivers: committed });
-  try {
-    const survivors = [2, 3, 4, 5].map(COND);
-    const claims = survivors.map((s, i) => [s.id, `reason ${i + 1}`]);
-    toReview(fx, survivors, survivors, claims);
-
-    const res = runRound(fx.repo.dir, ['fail', 'demo', 'P01', '--reason', 'no verdict'], fx.env);
-    assert.equal(res.status, 0, `${res.stdout}${res.stderr}`);
-    assert.equal(readWaiverText(fx), fx.waiverFileText);
-    assert.deepEqual(stdoutLines(res.stdout), [
-      'Mutation round over: no verdict',
-      'Mutation: fake-mut - 1 files, 0 killed, 4 unproven survivors, score 0.0% on changed lines',
-      'Mutation log: reports/m.log',
-      'Mutation waivers: 1 persisted, 0 matched this run, 0 new',
-      'Mutation fix round: closed 0 of 4 survivors, 0 equivalents',
-      'Commit: docs(demo): record P01 mutation round',
-    ]);
-    assert.deepEqual(gitStatusPaths(fx.repo.dir), [PHASE_FILE, PLAN_FILE]);
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R158-07] a failed rerun keeps the confirmed equivalent; a contract breach writes nothing', () => {
-  const equivalent = COND(2);
-  const other = surv('src/a.mjs:3:1:Arith', 'n - 1');
-  const review = (fx) =>
-    toReview(fx, [equivalent, other], [equivalent, other], [
-      [equivalent.id, 'dead branch'],
-      [other.id, 'maybe'],
-    ]);
-
-  const fx = setupFixture();
-  try {
-    review(fx);
-    fx.setGate(1, exit1('4 mutants errored at runtime'));
-    const res = approve(fx, [[equivalent.id, 'dead branch']]);
-    assert.equal(res.status, 0, `${res.stdout}${res.stderr}`);
-    assert.equal(
-      stdoutLines(res.stdout)[0],
-      "Mutation rerun failed: 4 mutants errored at runtime - the round's tests were reverted",
-    );
-    assert.equal(
-      readWaiverText(fx),
-      waiverText([waiver('src/a.mjs', 'Cond', aLine(2), 'true', [1], 'dead branch')]),
-    );
-    assert.equal(readFileSync(join(fx.repo.dir, 'test/unit/a.test.mjs'), 'utf8'), INITIAL_A);
-    assert.deepEqual(gitStatusPaths(fx.repo.dir), [WAIVER_FILE, PHASE_FILE, PLAN_FILE]);
-  } finally {
-    fx.cleanup();
-  }
-
-  const fx2 = setupFixture();
-  try {
-    review(fx2);
-    fx2.setGate(7, exit1('unused'));
-    const res = approve(fx2, [[equivalent.id, 'dead branch']]);
-    assert.equal(res.status, 1, `${res.stdout}${res.stderr}`);
-    assert.equal(existsSync(join(fx2.repo.dir, WAIVER_FILE)), false);
-  } finally {
-    fx2.cleanup();
-  }
-});
-
-test('[R159-05] a confirmed third copy merges into the Waiver: occurrences union, new reason, counts 1 / 2 / 1', () => {
-  const committed = [waiver('src/paths.mjs', 'Regex', COPY, 'replaceAll', [1, 2], 'old')];
-  const fx = setupFixture({ waivers: committed, files: { 'src/paths.mjs': SRC_PATHS_3 } });
-  try {
-    const all = [2, 5, 8].map((n) => surv(`src/paths.mjs:${n}:1:Regex`, 'replaceAll'));
-    toReview(fx, all, all, [[all[2].id, 'new']]);
-
-    const res = approve(fx, [[all[2].id, 'new']]);
-    assert.equal(res.status, 0, `${res.stdout}${res.stderr}`);
-    assert.equal(
-      readWaiverText(fx),
-      waiverText([waiver('src/paths.mjs', 'Regex', COPY, 'replaceAll', [1, 2, 3], 'new')]),
-    );
-    assert.ok(
-      stdoutLines(res.stdout).includes('Mutation waivers: 1 persisted, 2 matched this run, 1 new'),
-      res.stdout,
-    );
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R159-06] a write prunes Waivers of deleted files, vanished lines, and extra occurrences; a clean first run does not write', () => {
-  const stale = [
-    waiver('src/old.mjs', 'Cond', '  return 1;', 'true', [1], 'gone file'),
-    waiver('src/paths.mjs', 'Regex', '  return gone();', 'x', [1], 'gone line'),
-    waiver('src/paths.mjs', 'Regex', COPY, 'replaceAll', [1, 2], 'two to one'),
-  ];
-  const fx = setupFixture({ waivers: stale, files: { 'src/paths.mjs': SRC_PATHS_1 } });
-  try {
-    const eq = COND(2);
-    toReview(fx, [eq], [eq], [[eq.id, 'dead branch']]);
-    const res = approve(fx, [[eq.id, 'dead branch']]);
-    assert.equal(res.status, 0, `${res.stdout}${res.stderr}`);
-    assert.equal(
-      readWaiverText(fx),
-      waiverText([
-        waiver('src/a.mjs', 'Cond', aLine(2), 'true', [1], 'dead branch'),
-        waiver('src/paths.mjs', 'Regex', COPY, 'replaceAll', [1], 'two to one'),
-      ]),
-    );
-  } finally {
-    fx.cleanup();
-  }
-
-  const fx2 = setupFixture({ waivers: stale, files: { 'src/paths.mjs': SRC_PATHS_1 } });
-  try {
-    fx2.setGate(0, { ...result([], 3), files: ['src/a.mjs'] });
-    const res = runRound(fx2.repo.dir, ['open', 'demo', 'P01'], fx2.env);
-    assert.equal(res.status, 0, `${res.stdout}${res.stderr}`);
-    assert.equal(readWaiverText(fx2), fx2.waiverFileText);
-    assert.deepEqual(gitStatusPaths(fx2.repo.dir), []);
-  } finally {
-    fx2.cleanup();
-  }
-});
-
 test('[R160-04] waiverCap 5 with 6 matched Waivers and 4 new equivalents asks no question and counts 10 / 6 / 4', () => {
   const matched = [2, 3, 4, 5, 6, 7].map((n) => COND(n));
   const added = [8, 9, 10, 11].map((n) => COND(n));
@@ -424,31 +270,6 @@ test('[R160-04] waiverCap 5 with 6 matched Waivers and 4 new equivalents asks no
     assert.equal(out.filter((l) => l.startsWith('Equivalent: ')).length, 4, res.stdout);
     assert.ok(out.includes('Mutation waivers: 10 persisted, 6 matched this run, 4 new'), res.stdout);
     assert.equal(JSON.parse(readWaiverText(fx)).waivers.length, 10);
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[Q-zero-repeated-equivalent-approvals] after 2 equivalents were saved, a later run asks and judges nothing', () => {
-  const fx = setupFixture();
-  try {
-    const survivors = [COND(2), surv('src/a.mjs:3:1:Arith', 'n - 1')];
-    const claims = survivors.map((s, i) => [s.id, `reason ${i + 1}`]);
-    toReview(fx, survivors, survivors, claims);
-
-    const verdictRes = approve(fx, claims);
-    assert.equal(verdictRes.status, 0, `${verdictRes.stdout}${verdictRes.stderr}`);
-    fx.repo.commit('test(demo): kill P01 mutation survivors');
-
-    fx.setGate(2, result(survivors));
-    const again = runRound(fx.repo.dir, ['open', 'demo', 'P01', '--again'], fx.env);
-    assert.equal(again.status, 0, `${again.stdout}${again.stderr}`);
-    const out = stdoutLines(again.stdout);
-    for (const prefix of ['Dispatch:', 'Review:', 'Question:', 'Equivalent:']) {
-      assert.equal(out.filter((l) => l.startsWith(prefix)).length, 0, `${prefix} in:\n${again.stdout}`);
-    }
-    assert.equal(out[out.length - 1], 'Mutation waivers: 2 persisted, 2 matched this run, 0 new');
-    assert.deepEqual(gitStatusPaths(fx.repo.dir), []);
   } finally {
     fx.cleanup();
   }

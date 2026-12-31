@@ -286,6 +286,11 @@
       "seconds": 80
     },
     {
+      "path": "core/tools/workflow-core/tests/acceptance/p25-s02.test.mjs",
+      "state": "waiting",
+      "seconds": 9.3
+    },
+    {
       "path": "core/tools/workflow-core/tests/acceptance/p25-s03.test.mjs",
       "state": "waiting",
       "seconds": 6.2
@@ -473,17 +478,17 @@
     {
       "path": "core/tools/workflow-core/tests/acceptance/p33-s02.test.mjs",
       "state": "waiting",
-      "seconds": 130
+      "seconds": 30.6
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p33-s03.test.mjs",
       "state": "waiting",
-      "seconds": 154.2
+      "seconds": 25.8
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p33-s04.test.mjs",
       "state": "waiting",
-      "seconds": 235.2
+      "seconds": 55.1
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p33-s05.test.mjs",
@@ -513,7 +518,7 @@
     {
       "path": "core/tools/workflow-core/tests/acceptance/p34-s05.test.mjs",
       "state": "waiting",
-      "seconds": 159.2
+      "seconds": 101.9
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p35-s01.test.mjs",
@@ -522,8 +527,9 @@
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p35-s03.test.mjs",
-      "state": "waiting",
-      "seconds": 145.6
+      "state": "stays",
+      "seconds": 145.6,
+      "reason": "every case proves that Git and the file system leave a real nested repository in place when a round is reverted"
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p36-s02.test.mjs",
@@ -962,12 +968,12 @@
     {
       "path": "core/tools/workflow-core/tests/acceptance/p49-s05.test.mjs",
       "state": "waiting",
-      "seconds": 224.1
+      "seconds": 117.7
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p49-s06.test.mjs",
       "state": "waiting",
-      "seconds": 321.7
+      "seconds": 206.6
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p49-s07.test.mjs",
@@ -987,7 +993,7 @@
     {
       "path": "core/tools/workflow-core/tests/acceptance/p49-s10.test.mjs",
       "state": "waiting",
-      "seconds": 195.2
+      "seconds": 38.6
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p49-s11.test.mjs",
@@ -1605,6 +1611,11 @@
       "seconds": 25
     },
     {
+      "path": "tests/skill-review/p09-s05.test.mjs",
+      "state": "waiting",
+      "seconds": 16.4
+    },
+    {
       "path": "tests/skill-review/p09-s06.test.mjs",
       "state": "waiting",
       "seconds": 87.2
@@ -1615,6 +1626,11 @@
       "seconds": 13.6
     },
     {
+      "path": "tests/skill-review/p09-s08.test.mjs",
+      "state": "waiting",
+      "seconds": 16.6
+    },
+    {
       "path": "tests/skill-review/p09-s09.test.mjs",
       "state": "waiting",
       "seconds": 36.1
@@ -1623,6 +1639,16 @@
       "path": "tests/skill-review/p09-s10.test.mjs",
       "state": "waiting",
       "seconds": 27.6
+    },
+    {
+      "path": "tests/skill-review/p09-s13.test.mjs",
+      "state": "waiting",
+      "seconds": 16.2
+    },
+    {
+      "path": "tests/skill-review/p09-s14.test.mjs",
+      "state": "waiting",
+      "seconds": 16.2
     },
     {
       "path": "tests/skill-review/p09-s15.test.mjs",
@@ -1795,6 +1821,11 @@
       "seconds": 75.3
     },
     {
+      "path": "tests/skill-review/p12-s03.test.mjs",
+      "state": "waiting",
+      "seconds": 14.1
+    },
+    {
       "path": "tests/skill-review/p12-s04.test.mjs",
       "state": "waiting",
       "seconds": 114.3
@@ -1878,6 +1909,11 @@
       "path": "tests/skill-review/p13-s06.test.mjs",
       "state": "waiting",
       "seconds": 71.4
+    },
+    {
+      "path": "tests/skill-review/p14-s02.test.mjs",
+      "state": "waiting",
+      "seconds": 25.5
     },
     {
       "path": "tests/skill-review/p14-s03.test.mjs",

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -205,42 +205,6 @@ function assertSummary(res, unproven, score, closed) {
   );
 }
 
-test('[R204-01] settle counts fixed and dropped claims as closed and records the open one as a question', () => {
-  const fx = settleRepo();
-  try {
-    const [fixed, needsTest, dropped, open] = fx.claimed;
-    const res = fx.settle([
-      `${fixed.id}=fixed - fix card built`,
-      `${needsTest.id}=needs-test - the spec requires the result`,
-      `${dropped.id}=dropped - the spec leaves the order unset`,
-      `${open.id}=open - the spec does not say`,
-    ]);
-    assertSummary(res, 8, '86.4', 12);
-    assert.deepEqual(
-      res.lines.filter((l) => l.startsWith('Claim dropped:')),
-      [`Claim dropped: ${dropped.id} - the spec leaves the order unset`],
-    );
-    assert.deepEqual(fx.record().questions, [
-      { id: open.id, path: SOURCE, line: open.line, input: INPUT, code: CODE, mutant: MUTANT },
-    ]);
-    assert.equal(fx.record().state, 'ended');
-    assert.equal(existsSync(join(fx.dir, '.workflow/mutation-waivers.json')), false, 'a Waiver was written');
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R204-06] a dropped claim settles every unproven target that its Waiver key covers', () => {
-  const fx = settleRepo({ shared: true });
-  try {
-    const res = fx.settle([`${fx.claimed[0].id}=dropped - the spec does not care`]);
-    assertSummary(res, 7, '87.9', 13);
-    assert.equal(existsSync(join(fx.dir, '.workflow/mutation-waivers.json')), false, 'a Waiver was written');
-  } finally {
-    fx.cleanup();
-  }
-});
-
 test('[R204-02] settle without a result keeps every claim unproven and ends the settle step', () => {
   const fx = settleRepo();
   try {
@@ -255,23 +219,6 @@ test('[R204-02] settle without a result keeps every claim unproven and ends the 
     assert.equal(after.status, 0, `phase-step after settle: ${after.text}`);
     assert.ok(after.lines.includes('Step: suite'), `phase-step after settle: ${after.text}`);
     assert.equal(after.lines.includes('Step: settle'), false, after.text);
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R204-03] settle rejects an id that is no rejected claim and an unknown word, and changes nothing', () => {
-  const fx = settleRepo();
-  try {
-    const record = fx.recordText();
-    for (const result of [`${fx.all[4].id}=dropped - not claimed`, `${fx.claimed[0].id}=maybe`]) {
-      const res = fx.settle([result]);
-      assert.equal(res.status, 2, `${result}: ${res.text}`);
-      assert.equal(fx.recordText(), record, `record changed by ${result}`);
-    }
-    // The same record takes a valid result, so the two calls above were refused for their value.
-    const valid = fx.settle([`${fx.claimed[0].id}=dropped - the spec does not care`]);
-    assert.equal(valid.status, 0, valid.text);
   } finally {
     fx.cleanup();
   }
@@ -318,118 +265,4 @@ test('[R129-16] mutation-reviewer judges before the rerun and returns only the n
     fileLines(file).filter((l) => l.startsWith('Verdict:') || l.startsWith('Critique:')),
     [],
   );
-});
-
-// Like `settleRepo`, but the `verdict` confirms the first 3 claims and rejects the 4th.
-function confirmedSettleRepo() {
-  const repo = tempRepo();
-  const outside = mkdtempSync(join(tmpdir(), 'wfcore-p49-s10-'));
-  const response = join(outside, 'gate.json');
-  const env = { GATE_RESPONSE_FILE: response };
-  const git = (...args) => {
-    const res = spawnSync('git', args, { cwd: repo.dir, encoding: 'utf8' });
-    assert.equal(res.status, 0, `git ${args.join(' ')}: ${res.stderr}`);
-    return res.stdout.trim();
-  };
-  const cleanup = () => {
-    repo.cleanup();
-    rmSync(outside, { recursive: true, force: true });
-  };
-  const round = (args) => script(repo.dir, 'mutation-round.mjs', args, env);
-
-  try {
-    repo.write('.gitignore', 'reports/\n');
-    repo.write(['AGENTS', 'md'].join('.'), '# calc\n\nStack: fake-stack\n');
-    repo.write('.workflow/language.md', '# Language\n');
-    repo.write('mutation.workflow.json', '{"addon": "fake-mut"}\n');
-    fakeAddon(repo);
-    repo.write(SUITE, SUITE_TEXT);
-    repo.commit('docs: start main');
-    git('switch', '-c', 'workflow/calc-p04');
-
-    const all = Array.from({ length: 20 }, (_, k) => survivor(k, false));
-    const body = all.map((_, k) => sourceLine(k, false));
-    repo.write(SOURCE, ['export function total(a) {', '  let sum = 0;', ...body, '  return sum;', '}', ''].join('\n'));
-    repo.write(PLAN_FILE, planText('gate P04'));
-    repo.write(PHASE_FILE, PHASE_TEXT);
-    repo.commit('docs(calc): start P04');
-    repo.commit('docs(calc): complete P04 review');
-
-    writeFileSync(response, JSON.stringify(gateResult(41, all)));
-    const opened = round(['open', 'calc', 'P04']);
-    assert.equal(opened.status, 3, `open: ${opened.text}`);
-
-    const claimed = all.slice(0, 4);
-    repo.write(SUITE, `${SUITE_TEXT}test('total of none', () => {});\n`);
-    const checked = round(['check', 'calc', 'P04', ...claimed.flatMap((s) => ['--claim', `${s.id}=same result`])]);
-    assert.equal(checked.status, 4, `check: ${checked.text}`);
-
-    writeFileSync(response, JSON.stringify(gateResult(51, all.slice(0, 10))));
-    const confirmed = claimed.slice(0, 3);
-    const open = claimed[3];
-    const judged = round([
-      'verdict',
-      'calc',
-      'P04',
-      ...confirmed.flatMap((s, k) => ['--confirmed', `${s.id}=same total ${k}`]),
-      '--rejected',
-      `${open.id}=${INPUT} | ${CODE} | ${MUTANT}`,
-    ]);
-    assert.equal(judged.status, 5, `verdict: ${judged.text}`);
-    const equivalents = confirmed.map((s, k) => `Equivalent: ${s.id} - same total ${k}`);
-    assert.deepEqual(
-      judged.lines.filter((l) => l.startsWith('Equivalent:')),
-      equivalents,
-      judged.text,
-    );
-    repo.commit('test(calc): kill P04 mutation survivors');
-
-    return {
-      open,
-      equivalents,
-      cleanup,
-      // Runs `settle` and checks that it leaves the working tree clean.
-      settle(results) {
-        const res = round(['settle', 'calc', 'P04', ...results.flatMap((r) => ['--result', r])]);
-        assert.equal(git('status', '--porcelain'), '', `working tree not clean after settle: ${res.text}`);
-        return res;
-      },
-    };
-  } catch (error) {
-    cleanup();
-    throw error;
-  }
-}
-
-// The summary of a `settle` that leaves 7 targets unproven after 3 confirmed equivalents.
-function assertConfirmedSummary(res, equivalents) {
-  assert.equal(res.status, 0, `settle: ${res.text}`);
-  assert.ok(res.lines.includes(mutationLine(7, '87.9')), res.text);
-  assert.ok(res.lines.includes('Mutation fix round: closed 13 of 20 survivors, 3 equivalents'), res.text);
-  assert.deepEqual(
-    res.lines.filter((l) => l.startsWith('Equivalent:')),
-    equivalents,
-    res.text,
-  );
-  assert.ok(res.lines.includes('Mutation waivers: 3 persisted, 0 matched this run, 3 new'), res.text);
-}
-
-test('[R127-34] settle with a result shows the equivalents that the round confirmed', () => {
-  const fx = confirmedSettleRepo();
-  try {
-    const res = fx.settle([`${fx.open.id}=needs-test - the spec requires the result`]);
-    assertConfirmedSummary(res, fx.equivalents);
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R127-35] settle without a result shows the equivalents that the round confirmed', () => {
-  const fx = confirmedSettleRepo();
-  try {
-    const res = fx.settle([]);
-    assertConfirmedSummary(res, fx.equivalents);
-  } finally {
-    fx.cleanup();
-  }
 });

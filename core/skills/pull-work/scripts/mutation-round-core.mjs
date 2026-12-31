@@ -7,13 +7,13 @@ import { scoreText } from './mutation-score-core.mjs';
 const STOPPED_PREFIX = 'Mutation stopped: ';
 
 // The prefix of the line mutation-run.mjs prints when the gate script itself misbehaved.
-export const BREACH_PREFIX = 'Mutation stopped: gate script broke the Mutation Contract - ';
+const BREACH_PREFIX = 'Mutation stopped: gate script broke the Mutation Contract - ';
 
 // The prefix of the line mutation-run.mjs prints when the Waiver File cannot be trusted.
 export const MALFORMED_PREFIX = 'Mutation stopped: Waiver File is malformed - ';
 
 // The Feature Queue, which another session may change and commit while a fix round runs.
-export const QUEUE_FILE = '.workflow/feature-queue.json';
+const QUEUE_FILE = '.workflow/feature-queue.json';
 
 // Whether `path` is the Feature Queue; with `ignoreCase`, a path that differs only in letter case is the same path.
 export function isQueueFile(path, ignoreCase) {
@@ -39,7 +39,7 @@ export function skippedLine(value) {
 }
 
 // The `Mutation:` line of a recorded step that ran the gate script. `files` is the number of mutated files.
-export function mutationLine({ addon, files, killed, score, unproven }) {
+function mutationLine({ addon, files, killed, score, unproven }) {
   if (files === 0) return `Mutation: ${addon} - nothing to mutate`;
   const start = `Mutation: ${addon} - ${files} files`;
   if (score === null) return `${start}, nothing to score on changed lines`;

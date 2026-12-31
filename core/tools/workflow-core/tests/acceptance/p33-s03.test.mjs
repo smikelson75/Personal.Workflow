@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -35,35 +35,6 @@ function runRound(repoDir, args, extraEnv = {}) {
 function stdoutLines(stdout) {
   const trimmed = stdout.replace(/\r?\n$/, '');
   return trimmed === '' ? [] : trimmed.split(/\r?\n/);
-}
-
-function cardSection(phaseText, id) {
-  const lines = phaseText.split(/\r?\n/);
-  const start = lines.findIndex((line) => line.startsWith(`## ${id} - `));
-  assert.notEqual(start, -1, `missing Card section ${id}`);
-  const rest = lines.slice(start + 1);
-  const next = rest.findIndex((line) => /^## /.test(line));
-  return next === -1 ? lines.slice(start) : lines.slice(start, start + 1 + next);
-}
-
-function field(section, name) {
-  const idx = section.findIndex((line) => line.startsWith(`- **${name}:**`));
-  assert.notEqual(idx, -1, `missing field ${name} in:\n${section.join('\n')}`);
-  const subs = [];
-  for (let i = idx + 1; i < section.length && section[i].startsWith('  - '); i += 1) subs.push(section[i]);
-  return { line: section[idx], subs };
-}
-
-function readPhase(repo) {
-  return readFileSync(join(repo.dir, PHASE_FILE), 'utf8');
-}
-
-function readCard(repo, id) {
-  return cardSection(readPhase(repo), id);
-}
-
-function waiver(file, mutator, source, diff, occurrences, reason = 'persisted reason') {
-  return { file, mutator, source, diff, occurrences, reason, approvedBy: 'mutation-reviewer' };
 }
 
 // opts.files: extra files written before the base commit. opts.waivers: array written as a valid Waiver File.
@@ -219,57 +190,6 @@ function check(fx, n, args = []) {
 }
 
 const PATHS6 = `export function norm(s) {\n${REGEX_LINE}\n}\nexport function norm2(s) {\n${REGEX_LINE}\n}\n`;
-const PATHS9 = `${PATHS6}export function norm3(s) {\n${REGEX_LINE}\n}\n`;
-
-test('[R158-03] a Card shows waived survivors only as a count, and shows none without a match', () => {
-  const waivedId = 'src/a.mjs:2:1:Cond';
-  const reason = 'waived-reason-zq81';
-  const fx = setupFixture({
-    waivers: [waiver('src/a.mjs', 'Cond', '  return n > 0 ? n + 1 : 0;', 'n > 0', [1], reason)],
-  });
-  try {
-    openRound1(
-      fx,
-      result([
-        surv(waivedId, 'survived', 'n > 0'),
-        surv('src/b.mjs:2:1:Arith', 'survived', 'n + 1'),
-        surv('src/c.mjs:2:1:Arith', 'survived', 'n + 2'),
-      ]),
-    );
-    const s03 = readCard(fx.repo, 'S03');
-    assert.equal(field(s03, 'Waived').line, '- **Waived:** 1');
-    assert.equal(field(s03, 'Targets').subs.length, 2);
-    const phase = readPhase(fx.repo);
-    assert.equal(phase.includes(waivedId), false, 'waived id leaked into the phase file');
-    assert.equal(phase.includes('src/a.mjs:2'), false, 'waived file:line leaked into the phase file');
-    assert.equal(phase.includes(reason), false, 'waived reason leaked into the phase file');
-  } finally {
-    fx.cleanup();
-  }
-
-  const fx2 = setupFixture({
-    waivers: [waiver('src/a.mjs', 'Cond', '  return n > 0 ? n + 1 : 0;', 'other diff', [1])],
-  });
-  try {
-    openRound1(
-      fx2,
-      result([
-        surv(waivedId, 'survived', 'n > 0'),
-        surv('src/b.mjs:2:1:Arith', 'survived', 'n + 1'),
-        surv('src/c.mjs:2:1:Arith', 'survived', 'n + 2'),
-      ]),
-    );
-    const s03 = readCard(fx2.repo, 'S03');
-    assert.equal(
-      s03.some((line) => line.startsWith('- **Waived:**')),
-      false,
-      `no Waived line expected:\n${s03.join('\n')}`,
-    );
-    assert.equal(field(s03, 'Targets').subs.length, 3);
-  } finally {
-    fx2.cleanup();
-  }
-});
 
 test('[R159-03] one claim covers every survivor with the same Waiver key and the equivalent counts once', () => {
   const fx = setupFixture({ files: { 'src/paths.mjs': PATHS6 } });
@@ -301,100 +221,5 @@ test('[R159-03] one claim covers every survivor with the same Waiver key and the
     );
   } finally {
     fx.cleanup();
-  }
-});
-
-test('[R159-04] a survivor with the same line text but another diff is not covered by the claim', () => {
-  const fx = setupFixture({ files: { 'src/paths.mjs': PATHS9 } });
-  try {
-    const three = [
-      surv('src/paths.mjs:2:1:Regex', 'survived', 'x'),
-      surv('src/paths.mjs:5:1:Regex', 'survived', 'x'),
-      surv('src/paths.mjs:8:1:Regex', 'survived', 'y'),
-    ];
-    openRound1(fx, result(three));
-    const res = check(fx, 1, ['--claim', 'src/paths.mjs:2:1:Regex=same result']);
-    assert.equal(res.status, 4, `check: ${res.stdout}${res.stderr}`);
-
-    const verdictRes = runRound(
-      fx.repo.dir,
-      ['verdict', 'demo', 'P01', '--confirmed', 'src/paths.mjs:2:1:Regex=same result'],
-      fx.env,
-    );
-    assert.equal(verdictRes.status, 0, `verdict: ${verdictRes.stdout}${verdictRes.stderr}`);
-    const lines = stdoutLines(verdictRes.stdout);
-    assert.ok(
-      lines.includes('Mutation fix round: closed 2 of 3 survivors, 1 equivalents'),
-      verdictRes.stdout,
-    );
-    assert.ok(
-      lines.includes('Mutation: fake-mut - 1 files, 0 killed, 1 unproven survivors, score 0.0% on changed lines'),
-      verdictRes.stdout,
-    );
-    const { waivers } = JSON.parse(readFileSync(join(fx.repo.dir, WAIVER_FILE), 'utf8'));
-    assert.deepEqual(
-      waivers.map(({ diff, occurrences }) => ({ diff, occurrences })),
-      [{ diff: 'x', occurrences: [1, 2] }],
-    );
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R157-04] a fix Card that creates the Waiver File fails the round even when unitSuites match it', () => {
-  const fx = setupFixture();
-  try {
-    const payload = result([surv('src/b.mjs:2:1:Arith', 'survived', 'n + 1')], [
-      'test/unit/**/*.test.mjs',
-      '.workflow/*.json',
-    ]);
-    openRound1(fx, payload);
-    fx.repo.write(WAIVER_FILE, '{"waivers": []}\n');
-    const res = check(fx, 1);
-    assert.equal(res.status, 0, `check: ${res.stdout}${res.stderr}`);
-    assert.equal(
-      stdoutLines(res.stdout)[0],
-      'Mutation round over: changed .workflow/mutation-waivers.json outside unitSuites',
-    );
-    const s03 = readCard(fx.repo, 'S03');
-    assert.ok(
-      s03.includes('- **Outcome:** round over - changed .workflow/mutation-waivers.json outside unitSuites'),
-      `S03 Outcome wrong:\n${s03.join('\n')}`,
-    );
-    assert.equal(existsSync(join(fx.repo.dir, WAIVER_FILE)), false, 'the Waiver File must be removed');
-    assert.equal(readFileSync(join(fx.repo.dir, 'test/unit/a.test.mjs'), 'utf8'), INITIAL_A);
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R157-08] a Waiver File found malformed at verdict stops with the repair line and reverts the round', () => {
-  // Without a test edit no rerun happens, so the file is first read when it is written; with one, at the rerun.
-  for (const edit of [false, true]) {
-    const fx = setupFixture({ waivers: [] });
-    try {
-      const id = 'src/b.mjs:2:1:Arith';
-      openRound1(fx, result([surv(id, 'survived', 'n + 1')]));
-      if (edit) editRound(fx.repo, 1);
-      const res = runRound(fx.repo.dir, ['check', 'demo', 'P01', '--claim', `${id}=same result`], fx.env);
-      assert.equal(res.status, 4, `check: ${res.stdout}${res.stderr}`);
-      assert.deepEqual(stdoutLines(res.stdout), ['Review: S03']);
-      fx.repo.write(WAIVER_FILE, '[');
-
-      const verdictRes = runRound(fx.repo.dir, ['verdict', 'demo', 'P01', '--confirmed', `${id}=same result`], fx.env);
-      assert.equal(verdictRes.status, 1, `edit ${edit}: ${verdictRes.stdout}${verdictRes.stderr}`);
-      assert.deepEqual(stdoutLines(verdictRes.stdout).slice(-2), [
-        'Mutation stopped: Waiver File is malformed - not one JSON object',
-        'Continue: repair .workflow/mutation-waivers.json by hand or restore it from git, then rerun /pull-work demo.',
-      ]);
-      const status = spawnSync('git', ['status', '--porcelain', '--untracked-files=all'], {
-        cwd: fx.repo.dir,
-        encoding: 'utf8',
-      });
-      assert.equal(status.status, 0, status.stderr);
-      assert.equal(status.stdout, '', `edit ${edit}`);
-    } finally {
-      fx.cleanup();
-    }
   }
 });

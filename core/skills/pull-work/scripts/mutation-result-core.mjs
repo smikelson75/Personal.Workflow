@@ -1,8 +1,9 @@
-// Pure checks on a parsed Mutation Contract result; reads no argv, env, file, or network.
-import { codeSpan } from './gate-core.mjs';
+// Pure decisions about one gate result and its Waivers; reads no argv, env, file, or network.
+
+export const WAIVER_FILE = '.workflow/mutation-waivers.json';
 
 // Returns the breach detail for survivors with no diff or an empty unitSuites, else null.
-export function resultBreach({ survivors, unitSuites }) {
+function resultBreach({ survivors, unitSuites }) {
   for (const survivor of survivors) {
     if (typeof survivor?.diff !== 'string' || survivor.diff === '') {
       return `survivor ${survivor?.id} has no diff`;
@@ -20,7 +21,7 @@ const isObject = (value) => value !== null && typeof value === 'object' && !Arra
 const isLineList = (value) => Array.isArray(value) && value.every((n) => Number.isInteger(n) && n >= 1);
 
 // Returns the breach detail of a result's optional killedLines, else null; `files` and `counts` must be valid.
-export function killedLinesBreach({ files, counts, killedLines }) {
+function killedLinesBreach({ files, counts, killedLines }) {
   if (killedLines === undefined) return null;
   const valid =
     isObject(killedLines) &&
@@ -53,7 +54,7 @@ function fieldBreach(key, value) {
 }
 
 // Returns the first broken rule of one Waiver, without its `waivers[<i>]` prefix, else null.
-export function waiverBreach(waiver) {
+function waiverBreach(waiver) {
   if (!isObject(waiver)) return ' is not an object';
   const unknown = Object.keys(waiver).find((key) => !WAIVER_KEYS.includes(key));
   if (unknown !== undefined) return ` has unknown key "${unknown}"`;
@@ -71,7 +72,7 @@ export function waiverKey({ file, mutator, source, diff }) {
 }
 
 // Returns the breach detail of a parsed Waiver File, else null.
-export function waiverFileBreach(data) {
+function waiverFileBreach(data) {
   if (!isObject(data)) return 'not one JSON object';
   const unknown = Object.keys(data).find((key) => key !== 'waivers');
   if (unknown !== undefined) return `unknown key "${unknown}"`;
@@ -88,6 +89,19 @@ export function waiverFileBreach(data) {
     seen.set(key, j);
   }
   return null;
+}
+
+// The Waivers of the Waiver File's text, null when there is no file, as { waivers } or { breach: <detail> }.
+export function parseWaivers(text) {
+  if (text === null) return { waivers: [] };
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return { breach: 'not one JSON object' };
+  }
+  const breach = waiverFileBreach(data);
+  return breach === null ? { waivers: data.waivers } : { breach };
 }
 
 // The Waiver that would cover one survivor: its line's text and which copy of that text it is; null when none can.
@@ -149,57 +163,12 @@ export function waiverFileText(waivers) {
   return `${JSON.stringify({ waivers: ordered }, null, 2)}\n`;
 }
 
-// One { id, reason, waiver, survivors } per equivalent. `confirmed` is [id, reason] pairs and `drafts` is
-// { ids, waiver, survivors }, both in Card order; confirmations whose drafts share a key are one equivalent.
-export function groupEquivalents(confirmed, drafts) {
-  const groups = new Map();
-  for (const [id, reason] of confirmed) {
-    const draft = drafts.find((d) => d.ids.includes(id));
-    // A waiver key is a JSON array, so it never collides with an `id:` key.
-    const key = draft === undefined ? `id:${id}` : waiverKey(draft.waiver);
-    const group = groups.get(key);
-    if (group !== undefined) {
-      group.reason = reason;
-      continue;
-    }
-    if (draft === undefined) {
-      groups.set(key, { id, reason, waiver: null, survivors: 1 });
-      continue;
-    }
-    const same = drafts.filter((d) => waiverKey(d.waiver) === key);
-    const occurrences = [...new Set(same.flatMap((d) => d.waiver.occurrences))].sort((a, b) => a - b);
-    const survivors = Math.max(...same.map((d) => d.survivors));
-    groups.set(key, { id, reason, waiver: { ...draft.waiver, occurrences }, survivors });
-  }
-  return [...groups.values()];
-}
-
-// The ids of the targets `{ id, key }` that the last gate run still reports and that no confirmation covers, by id or
-// by Waiver key; a null key is covered by id only.
-export function unprovenTargets(targets, { reported, confirmed, keys }) {
-  return targets
-    .filter(({ id, key }) => reported.has(id) && !confirmed.has(id) && !(key !== null && keys.has(key)))
-    .map(({ id }) => id);
-}
-
-// The rejected claims that wait to be settled: each with the ids of the targets `{ id, key, file, line }` that share
-// its Waiver key, and its own place. A claim about no target is left out.
-export function claimsToSettle(rejected, targets) {
-  return rejected.flatMap(({ id, input, code, mutant }) => {
-    const target = targets.find((t) => t.id === id);
-    if (target === undefined) return [];
-    const same = target.key === null ? [target] : targets.filter((t) => t.key === target.key);
-    const covers = same.map((t) => t.id);
-    return [{ id, covers, path: target.file, line: target.line, input, code, mutant }];
-  });
-}
-
 export function waiversLine(persisted, matched, added) {
   return `Mutation waivers: ${persisted} persisted, ${matched} matched this run, ${added} new`;
 }
 
 // The lines naming paths a gate run changed, in ascending order; [] when there are none.
-export function changedLines(paths, slug) {
+function changedLines(paths, slug) {
   if (paths.length === 0) return [];
   return [
     ...[...paths].sort().map((path) => `Changed during the mutation run: ${path}`),
@@ -207,68 +176,121 @@ export function changedLines(paths, slug) {
   ];
 }
 
-const isNoCoverage = (survivor) => survivor.status === 'no-coverage';
+function malformedStop(detail, slug) {
+  const lines = [
+    `Mutation stopped: Waiver File is malformed - ${detail}`,
+    `Continue: repair ${WAIVER_FILE} by hand or restore it from git, then rerun /pull-work ${slug}.`,
+  ];
+  return { code: 1, lines, facts: null };
+}
 
-// The code of a Targets line: a code span, or a JSON string marked as such when it breaks lines or pads its ends.
-function diffText(diff) {
-  if (/[\n\r\u2028\u2029]/.test(diff) || diff !== diff.trim()) {
-    const json = JSON.stringify(diff)
-      .replace(/\u2028/g, '\\u2028')
-      .replace(/\u2029/g, '\\u2029');
-    return `${codeSpan(json)} (JSON string)`;
+function breachStop(detail, { addon, slug, logExists }, { log, added }) {
+  const lines = [`Mutation stopped: gate script broke the Mutation Contract - ${detail}`];
+  if (typeof log === 'string' && logExists(log)) lines.push(`Log: ${log}`);
+  lines.push(...changedLines(added, slug));
+  lines.push(`Continue: run /${addon} in a fresh Conversation.`);
+  return { code: 1, lines, facts: null };
+}
+
+const isStrings = (v) => Array.isArray(v) && v.every((s) => typeof s === 'string');
+
+// Returns the name of the first invalid result field, or null.
+function badField(result) {
+  if (!isStrings(result.files)) return 'files';
+  if (!isStrings(result.unitSuites)) return 'unitSuites';
+  const c = result.counts;
+  if (c === null || typeof c !== 'object' || Array.isArray(c)) return 'counts';
+  if (!Number.isInteger(c.killed)) return 'counts.killed';
+  if (!Number.isInteger(c.survived)) return 'counts.survived';
+  if (!Array.isArray(result.survivors)) return 'survivors';
+  if (!(result.cause === null || (typeof result.cause === 'string' && result.cause !== ''))) return 'cause';
+  if (!(result.log === undefined || result.log === null || typeof result.log === 'string')) return 'log';
+  return null;
+}
+
+// The one JSON object line of the gate script's stdout as { line, result }, or null.
+function parseOutput(stdout) {
+  const outLines = stdout.split(/\r?\n/).filter((l) => l.trim() !== '');
+  if (outLines.length !== 1) return null;
+  try {
+    const result = JSON.parse(outLines[0]);
+    if (result === null || typeof result !== 'object' || Array.isArray(result)) return null;
+    return { line: outLines[0], result };
+  } catch {
+    return null;
   }
-  return codeSpan(diff);
 }
 
-// One Targets line per target survivor (status other than no-coverage), in the result's order.
-export function targetLines(survivors) {
-  return survivors
-    .filter((survivor) => !isNoCoverage(survivor))
-    .map((s) => `  - ${codeSpan(s.id)} - ${codeSpan(`${s.file}:${s.line}`)} ${s.mutator} -> ${diffText(s.diff)}`);
+// The breach detail of a result with valid fields against the exit code, else null.
+function exitBreach(status, result, logExists) {
+  if (status === 0 && result.survivors.length > 0) return 'exit 0 with survivors';
+  if (status === 2 && result.survivors.length === 0) return 'exit 2 with no survivors';
+  if (status === 1 && result.cause === null) return 'exit 1 with no cause';
+  const detail = resultBreach(result);
+  if (detail !== null) return detail;
+  if (typeof result.log === 'string' && !logExists(result.log)) return `log ${result.log} does not exist`;
+  return null;
 }
 
-// Joins ascending distinct line numbers, merging runs of 2 or more into a-b.
-function lineRanges(lines) {
-  const sorted = [...new Set(lines)].sort((a, b) => a - b);
-  const parts = [];
-  for (let i = 0; i < sorted.length;) {
-    let j = i;
-    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;
-    parts.push(j > i ? `${sorted[i]}-${sorted[j]}` : `${sorted[i]}`);
-    i = j + 1;
+// The exit code and lines of a result that broke no contract rule.
+function gateLines(addon, { status, line, result }, { open, waived }, persisted) {
+  if (status === 1) {
+    const lines = [`Mutation stopped: ${result.cause}`];
+    if (typeof result.log === 'string') lines.push(`Log: ${result.log}`);
+    lines.push(`Continue: run /${addon} in a fresh Conversation.`);
+    return { code: 1, lines };
   }
-  return parts.join(', ');
-}
-
-// One No coverage line per file with no-coverage survivors, files in ascending code-unit order.
-export function noCoverageLines(survivors) {
-  const byFile = new Map();
-  for (const survivor of survivors) {
-    if (!isNoCoverage(survivor)) continue;
-    if (!byFile.has(survivor.file)) byFile.set(survivor.file, []);
-    byFile.get(survivor.file).push(survivor);
+  let matched = 0;
+  if (status === 2) {
+    if (waived.length === 0) return { code: 2, lines: [`Mutation result: ${line}`] };
+    if (open.length > 0) {
+      const rest = JSON.stringify({ ...result, survivors: open });
+      return { code: 2, lines: [`Mutation result: ${rest}`, `Waived: ${waived.length}`] };
+    }
+    matched = waived.length;
   }
-  return [...byFile.keys()].sort().map((file) => {
-    const group = byFile.get(file);
-    const ranges = lineRanges(group.map((s) => s.line));
-    return `  - ${codeSpan(file)} - ${group.length} no-coverage mutants on lines ${ranges}`;
-  });
+
+  const lines = passLines(addon, result);
+  if (persisted > 0) lines.push(waiversLine(persisted, matched, 0));
+  return { code: 0, lines };
 }
 
-// The sum of the counts in No coverage lines, read from the last ` - <n> no-coverage mutants on lines ` of each line.
-export function noCoverageCount(lines) {
-  let sum = 0;
-  for (const line of lines) {
-    const all = [...line.matchAll(/ - (\d+) no-coverage mutants on lines /g)];
-    if (all.length > 0) sum += Number(all[all.length - 1][1]);
-  }
-  return sum;
+function passLines(addon, result) {
+  const files = result.files;
+  if (files.length === 0) return [`Mutation: ${addon} - nothing to mutate`];
+  const c = result.counts ?? {};
+  const [killed, timeout, survived, noCoverage] = [c.killed, c.timeout, c.survived, c.noCoverage].map((n) => n ?? 0);
+  const denom = killed + timeout + survived + noCoverage;
+  const score = denom === 0 ? '100.0' : (((killed + timeout) / denom) * 100).toFixed(1);
+  const lines = [
+    `Mutation: ${addon} - ${files.length} files, ${killed} killed, ${survived} survived, ${noCoverage} no coverage, score ${score}%`,
+  ];
+  if (result.log) lines.push(`Mutation log: ${result.log}`);
+  return lines;
 }
 
-// A survivor list as text: the ids joined with ", ", then each No coverage line without bullet and backticks, joined with "; ".
-export function survivorText(ids, lines, { ticks = false } = {}) {
-  const idPart = ids.map((id) => (ticks ? codeSpan(id) : id)).join(', ');
-  return [idPart, ...lines.map((line) => line.replace(/^\s*- /, '').replace(/`/g, ''))]
-    .filter((part) => part !== '')
-    .join('; ');
+// Decides one gate run as { code, lines, facts }: the exit code and stdout lines, and { status, result, waived } of a
+// result that breaks no contract rule, else null. `waivers` is what parseWaivers returns; runGate() returns
+// { status, stdout, added } and is not called when the Waiver File is malformed.
+export function gateStep({ addon, slug, waivers, linesOf, logExists }, runGate) {
+  if (waivers.breach !== undefined) return malformedStop(waivers.breach, slug);
+  const { status, stdout, added } = runGate();
+
+  let log = null;
+  const breach = (detail) => breachStop(detail, { addon, slug, logExists }, { log, added });
+  if (status !== 0 && status !== 1 && status !== 2) return breach(`exit code ${status}`);
+  const output = parseOutput(stdout);
+  if (output === null) return breach('stdout is not one JSON line');
+  const { line, result } = output;
+  log = result.log;
+  const bad = badField(result);
+  if (bad !== null) return breach(`result field ${bad} is invalid`);
+  const detail = killedLinesBreach(result) ?? exitBreach(status, result, logExists);
+  if (detail !== null) return breach(detail);
+  if (added.length > 0) return breach('run changed the working tree');
+
+  const split = splitWaived(result.survivors, waivers.waivers, linesOf);
+  const waived = split.waived.map((survivor) => survivor.id);
+  const { code, lines } = gateLines(addon, { status, line, result }, split, waivers.waivers.length);
+  return { code, lines, facts: { status, result, waived } };
 }

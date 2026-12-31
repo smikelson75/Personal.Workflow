@@ -1,24 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  changedLines,
-  groupEquivalents,
-  killedLinesBreach,
+  gateStep,
   mergeWaivers,
-  noCoverageCount,
-  noCoverageLines,
-  resultBreach,
+  parseWaivers,
   splitWaived,
-  survivorText,
   survivorWaiver,
-  targetLines,
-  waiverBreach,
-  waiverFileBreach,
+  WAIVER_FILE,
   waiverFileText,
   waiverKey,
   waiversLine,
-  claimsToSettle,
-  unprovenTargets,
 } from '../../core/skills/pull-work/scripts/mutation-result-core.mjs';
 
 const wv = (extra = {}) => ({
@@ -31,6 +22,42 @@ const wv = (extra = {}) => ({
   approvedBy: 'developer',
   ...extra,
 });
+
+// The broken rule of one Waiver without its `waivers[0]` prefix, else null.
+function waiverBreach(waiver) {
+  const { breach } = parseWaivers(JSON.stringify({ waivers: [waiver] }));
+  if (breach === undefined) return null;
+  assert.ok(breach.startsWith('waivers[0]'), breach);
+  return breach.slice('waivers[0]'.length);
+}
+
+const BREACH = 'Mutation stopped: gate script broke the Mutation Contract - ';
+const CONTINUE = 'Continue: run /fake in a fresh Conversation.';
+
+const gateResult = (extra = {}) => ({
+  files: ['src/a.mjs'],
+  unitSuites: ['t.mjs'],
+  counts: { killed: 2, survived: 0 },
+  survivors: [],
+  cause: null,
+  ...extra,
+});
+
+// One gate step whose gate script prints `result`, or the text `stdout`.
+function step({ status = 0, result = gateResult(), stdout, added = [], ...request } = {}) {
+  const run = { status, stdout: stdout ?? `${JSON.stringify(result)}\n`, added };
+  const base = { addon: 'fake', slug: 'calc', waivers: { waivers: [] }, linesOf: () => null, logExists: () => false };
+  return gateStep({ ...base, ...request }, () => run);
+}
+
+// The breach detail of a gate step, or null when the result breaks no contract rule.
+function breachDetail(options) {
+  const { code, lines, facts } = step(options);
+  if (!lines[0].startsWith(BREACH)) return null;
+  assert.equal(code, 1);
+  assert.equal(facts, null);
+  return lines[0].slice(BREACH.length);
+}
 
 test('waiverBreach accepts both approvers, ascending gaps, and a CR in source', () => {
   assert.equal(waiverBreach(wv()), null);
@@ -70,6 +97,11 @@ test('waiverBreach names the first broken rule', () => {
   }
 });
 
+test('parseWaivers gives no Waivers for no file and a breach for a text that is no JSON', () => {
+  assert.deepEqual(parseWaivers(null), { waivers: [] });
+  for (const text of ['', 'x', '{']) assert.deepEqual(parseWaivers(text), { breach: 'not one JSON object' }, text);
+});
+
 test('waiverFileBreach checks the top level, each Waiver, then duplicate keys', () => {
   const cases = [
     [[], 'not one JSON object'],
@@ -82,7 +114,10 @@ test('waiverFileBreach checks the top level, each Waiver, then duplicate keys', 
     [{ waivers: [] }, null],
     [{ waivers: [wv({ file: 'z' }), wv()] }, null],
   ];
-  for (const [data, detail] of cases) assert.equal(waiverFileBreach(data), detail, JSON.stringify(data));
+  for (const [data, detail] of cases) {
+    const parsed = detail === null ? { waivers: data.waivers } : { breach: detail };
+    assert.deepEqual(parseWaivers(JSON.stringify(data)), parsed, JSON.stringify(data));
+  }
 });
 
 test('waiverKey covers file, mutator, source, and diff only', () => {
@@ -131,6 +166,9 @@ test('waiversLine prints the three counts', () => {
 
 const ok = { id: 'a:1:1:X', diff: 'x' };
 
+const resultBreach = ({ survivors, unitSuites }) =>
+  breachDetail({ status: survivors.length > 0 ? 2 : 0, result: gateResult({ survivors, unitSuites }) });
+
 test('a result with diffs and unit suites is not a breach', () => {
   assert.equal(resultBreach({ survivors: [ok], unitSuites: ['t.mjs'] }), null);
 });
@@ -158,202 +196,6 @@ test('a diff of one space is valid', () => {
 test('survivors with an empty unitSuites are a breach after the diff check', () => {
   assert.equal(resultBreach({ survivors: [ok], unitSuites: [] }), 'unitSuites is empty with survivors');
   assert.equal(resultBreach({ survivors: [{ id: 'z' }], unitSuites: [] }), 'survivor z has no diff');
-});
-
-const t = (id, file, line, diff, mutator = 'Cond', status = 'survived') => ({ id, file, line, mutator, status, diff });
-
-test('targetLines fences a plain diff and keeps the result order', () => {
-  assert.deepEqual(targetLines([t('a:1', 'src/a.mjs', 1, 'n >= 0'), t('b:2', 'src/a.mjs', 2, 'true', 'Arith')]), [
-    '  - `a:1` - `src/a.mjs:1` Cond -> `n >= 0`',
-    '  - `b:2` - `src/a.mjs:2` Arith -> `true`',
-  ]);
-});
-
-test('targetLines fences a diff holding backticks with a longer fence', () => {
-  assert.deepEqual(targetLines([t('a:1', 'src/a.mjs', 1, '`x`')]), ['  - `a:1` - `src/a.mjs:1` Cond -> `` `x` ``']);
-});
-
-test('targetLines marks a diff with LF, CR, U+2028, U+2029, or outer spaces as a JSON string', () => {
-  const lines = targetLines([
-    t('lf', 'a.mjs', 1, '{\n}'),
-    t('cr', 'a.mjs', 1, 'a\rb'),
-    t('ls', 'a.mjs', 1, 'a\u2028b'),
-    t('ps', 'a.mjs', 1, 'a\u2029b'),
-    t('sp', 'a.mjs', 1, ' x '),
-  ]);
-  assert.deepEqual(lines, [
-    '  - `lf` - `a.mjs:1` Cond -> `"{\\n}"` (JSON string)',
-    '  - `cr` - `a.mjs:1` Cond -> `"a\\rb"` (JSON string)',
-    '  - `ls` - `a.mjs:1` Cond -> `"a\\u2028b"` (JSON string)',
-    '  - `ps` - `a.mjs:1` Cond -> `"a\\u2029b"` (JSON string)',
-    '  - `sp` - `a.mjs:1` Cond -> `" x "` (JSON string)',
-  ]);
-});
-
-test('targetLines skips no-coverage survivors and returns none for an empty list', () => {
-  assert.deepEqual(targetLines([t('nc', 'a.mjs', 1, 'x', 'Cond', 'no-coverage')]), []);
-  assert.deepEqual(targetLines([]), []);
-});
-
-test('noCoverageLines merges runs of 2 or more and lists single lines apart', () => {
-  const survivors = [41, 10, 12, 31, 11, 40].map((line) =>
-    t(`n${line}`, 'src/report.mjs', line, '0', 'Cond', 'no-coverage'),
-  );
-  assert.deepEqual(noCoverageLines(survivors), [
-    '  - `src/report.mjs` - 6 no-coverage mutants on lines 10-12, 31, 40-41',
-  ]);
-});
-
-test('noCoverageLines counts repeated lines once in the ranges and every survivor in the count', () => {
-  const survivors = [31, 31, 7].map((line, i) => t(`n${i}`, 'a.mjs', line, '0', 'Cond', 'no-coverage'));
-  assert.deepEqual(noCoverageLines(survivors), ['  - `a.mjs` - 3 no-coverage mutants on lines 7, 31']);
-});
-
-test('noCoverageLines merges an adjacent pair at the end and keeps lines two apart separate', () => {
-  const survivors = [3, 5, 8, 9].map((line) => t(`n${line}`, 'a.mjs', line, '0', 'Cond', 'no-coverage'));
-  assert.deepEqual(noCoverageLines(survivors), ['  - `a.mjs` - 4 no-coverage mutants on lines 3, 5, 8-9']);
-});
-
-test('noCoverageLines uses one mutants word for one survivor', () => {
-  assert.deepEqual(noCoverageLines([t('n', 'a.mjs', 5, '0', 'Cond', 'no-coverage')]), [
-    '  - `a.mjs` - 1 no-coverage mutants on lines 5',
-  ]);
-});
-
-test('noCoverageLines orders files by code unit and ignores survived survivors', () => {
-  const survivors = [
-    t('b', 'src/format.mjs', 2, '0', 'Cond', 'no-coverage'),
-    t('c', 'src/report.mjs', 1, '0', 'Cond', 'no-coverage'),
-    t('d', 'src/Zeta.mjs', 1, '0', 'Cond', 'no-coverage'),
-    t('e', 'src/a.mjs', 9, 'x'),
-  ];
-  assert.deepEqual(noCoverageLines(survivors), [
-    '  - `src/Zeta.mjs` - 1 no-coverage mutants on lines 1',
-    '  - `src/format.mjs` - 1 no-coverage mutants on lines 2',
-    '  - `src/report.mjs` - 1 no-coverage mutants on lines 1',
-  ]);
-  assert.deepEqual(noCoverageLines([t('e', 'src/a.mjs', 9, 'x')]), []);
-});
-
-test('noCoverageCount sums the count of each line and reads the last marker of a line', () => {
-  assert.equal(
-    noCoverageCount([
-      '  - `src/a.mjs` - 3 no-coverage mutants on lines 1-3',
-      '  - `x - 9 no-coverage mutants on lines 1.mjs` - 2 no-coverage mutants on lines 4, 9',
-    ]),
-    5,
-  );
-});
-
-test('noCoverageCount is 0 for no lines and ignores lines without the marker', () => {
-  assert.equal(noCoverageCount([]), 0);
-  assert.equal(noCoverageCount(['  - `a.mjs` - many']), 0);
-});
-
-test('survivorText joins ids with a comma and lines without bullets or backticks with a semicolon', () => {
-  const lines = [
-    '  - `src/b.mjs` - 2 no-coverage mutants on lines 4-5',
-    '  - `src/c.mjs` - 1 no-coverage mutants on lines 7',
-  ];
-  assert.equal(
-    survivorText(['a:1', 'b:2'], lines),
-    'a:1, b:2; src/b.mjs - 2 no-coverage mutants on lines 4-5; src/c.mjs - 1 no-coverage mutants on lines 7',
-  );
-  assert.equal(survivorText(['a:1', 'b:2'], [], { ticks: true }), '`a:1`, `b:2`');
-});
-
-test('noCoverageCount reads a multi-digit count and needs the whole marker', () => {
-  assert.equal(noCoverageCount(['  - `a.mjs` - 12 no-coverage mutants on lines 1-12']), 12);
-  assert.equal(
-    noCoverageCount([
-      '  - `a.mjs` - 7 no-coverage mutants on lines 1',
-      '  - `b.mjs` - 105 no-coverage mutants on lines 2',
-    ]),
-    112,
-  );
-  assert.equal(noCoverageCount(['5 no-coverage mutants on lines 1']), 0);
-  assert.equal(noCoverageCount(['  - x - 5 no-coverage mutants on lines']), 0);
-  assert.equal(noCoverageCount(['  - x - a no-coverage mutants on lines 1']), 0);
-  assert.equal(noCoverageCount(['  - x - 5 no-coverage mutants on lines 1 -  no-coverage mutants on lines 2']), 5);
-});
-
-test('survivorText strips only a leading bullet, with any or no indent', () => {
-  assert.equal(
-    survivorText([], ['- a.mjs - 1 no-coverage mutants on lines 2']),
-    'a.mjs - 1 no-coverage mutants on lines 2',
-  );
-  assert.equal(survivorText([], ['      - a.mjs']), 'a.mjs');
-  assert.equal(
-    survivorText([], ['a.mjs - 1 no-coverage mutants on lines 2']),
-    'a.mjs - 1 no-coverage mutants on lines 2',
-  );
-  assert.equal(survivorText([], ['  - a - b - c']), 'a - b - c');
-  assert.equal(survivorText([], ['  -a']), '  -a');
-});
-
-test('survivorText leaves out an empty part and is empty for an empty list', () => {
-  assert.equal(
-    survivorText([], ['  - `a.mjs` - 1 no-coverage mutants on lines 2']),
-    'a.mjs - 1 no-coverage mutants on lines 2',
-  );
-  assert.equal(survivorText(['a:1'], []), 'a:1');
-  assert.equal(survivorText([], []), '');
-});
-
-const draft = (ids, occurrences, survivors, extra = {}) => ({
-  ids,
-  waiver: { file: 'src/a.mjs', mutator: 'Cond', source: 'x = 1;', diff: 'true', occurrences, ...extra },
-  survivors,
-});
-
-test('groupEquivalents makes one equivalent per draft key, with the first id and the last reason', () => {
-  const drafts = [draft(['a', 'b'], [2, 3], 2), draft(['b'], [1, 3], 3)];
-  assert.deepEqual(
-    groupEquivalents(
-      [
-        ['a', 'first'],
-        ['b', 'last'],
-      ],
-      drafts,
-    ),
-    [{ id: 'a', reason: 'last', waiver: { ...drafts[0].waiver, occurrences: [1, 2, 3] }, survivors: 3 }],
-  );
-});
-
-test('groupEquivalents keeps ids of different keys apart, in confirmation order', () => {
-  const drafts = [draft(['a'], [1], 1), draft(['b'], [1], 4, { diff: 'false' })];
-  const groups = groupEquivalents(
-    [
-      ['b', 'rb'],
-      ['a', 'ra'],
-    ],
-    drafts,
-  );
-  assert.deepEqual(
-    groups.map((g) => [g.id, g.reason, g.survivors]),
-    [
-      ['b', 'rb', 4],
-      ['a', 'ra', 1],
-    ],
-  );
-});
-
-test('groupEquivalents counts a confirmed id in no draft once, on its own', () => {
-  assert.deepEqual(
-    groupEquivalents(
-      [
-        ['a', 'r1'],
-        ['c', 'rc'],
-        ['a', 'r2'],
-      ],
-      [],
-    ),
-    [
-      { id: 'a', reason: 'r2', waiver: null, survivors: 1 },
-      { id: 'c', reason: 'rc', waiver: null, survivors: 1 },
-    ],
-  );
-  assert.deepEqual(groupEquivalents([], [draft(['a'], [1], 1)]), []);
 });
 
 const anyLines = () => ['x = 1;', 'x = 1;', 'x = 1;'];
@@ -421,6 +263,11 @@ const permutations = (items) =>
     ? [items]
     : items.flatMap((item, i) => permutations(items.toSpliced(i, 1)).map((rest) => [item, ...rest]));
 
+const changedLines = (added, slug) => {
+  const { lines } = step({ added, slug });
+  return lines[0] === `${BREACH}run changed the working tree` ? lines.slice(1, -1) : [];
+};
+
 test('changedLines is empty for no paths', () => {
   assert.deepEqual(changedLines([], 'calc'), []);
 });
@@ -448,6 +295,9 @@ test('mergeWaivers gives the same sorted result for every input order', () => {
   for (const input of permutations(sorted)) assert.deepEqual(mergeWaivers(input, [], linesOf), sorted);
 });
 
+const killedLinesBreach = ({ files, counts, killedLines }) =>
+  breachDetail({ result: gateResult({ files, counts: { survived: 0, ...counts }, killedLines }) });
+
 const killed = (killedLines, counts = { killed: 2, timeout: 1 }) =>
   killedLinesBreach({ files: ['a', 'b'], counts, killedLines });
 
@@ -464,35 +314,183 @@ test('killedLinesBreach rejects a wrong shape, key, line, or number of entries',
   }
 });
 
-const settleTargets = [
-  { id: 'a', key: 'k1', file: 'f', line: 1 },
-  { id: 'b', key: 'k1', file: 'f', line: 2 },
-  { id: 'c', key: null, file: 'f', line: 3 },
-  { id: 'd', key: null, file: 'f', line: 4 },
-];
-
-test('unprovenTargets drops targets the run no longer reports or a confirmed id or key covers', () => {
-  const reported = new Set(['a', 'b', 'c']);
-  const none = { reported, confirmed: new Set(), keys: new Set() };
-  assert.deepEqual(unprovenTargets(settleTargets, none), ['a', 'b', 'c']);
-  const covered = { reported, confirmed: new Set(['c']), keys: new Set(['k1']) };
-  assert.deepEqual(unprovenTargets(settleTargets, covered), []);
-});
-
-test('claimsToSettle covers every target with the key, only itself without one, and skips a non-target', () => {
-  const claim = (id) => ({ id, input: 'i', code: 'c', mutant: 'm' });
-  assert.deepEqual(claimsToSettle([claim('b'), claim('c'), claim('z')], settleTargets), [
-    { id: 'b', covers: ['a', 'b'], path: 'f', line: 2, input: 'i', code: 'c', mutant: 'm' },
-    { id: 'c', covers: ['c'], path: 'f', line: 3, input: 'i', code: 'c', mutant: 'm' },
-  ]);
-});
-
 test('killedLinesBreach needs every file of killedLines to be a mutated file', () => {
   const result = { files: ['a'], counts: { killed: 2 }, killedLines: { a: [1], b: [2] } };
   assert.equal(killedLinesBreach(result), 'result field killedLines is invalid');
 });
 
-test('a target with no Waiver key is covered by its id only', () => {
-  const sets = { reported: new Set(['a']), confirmed: new Set(), keys: new Set([null]) };
-  assert.deepEqual(unprovenTargets([{ id: 'a', key: null }], sets), ['a']);
+test('a malformed Waiver File stops the step before the gate runs', () => {
+  let runs = 0;
+  const request = { addon: 'fake', slug: 'calc', waivers: parseWaivers('{}'), linesOf: () => null };
+  assert.deepEqual(
+    gateStep({ ...request, logExists: () => true }, () => (runs += 1)),
+    {
+      code: 1,
+      lines: [
+        'Mutation stopped: Waiver File is malformed - waivers is missing',
+        `Continue: repair ${WAIVER_FILE} by hand or restore it from git, then rerun /pull-work calc.`,
+      ],
+      facts: null,
+    },
+  );
+  assert.equal(runs, 0);
+});
+
+test('the gate runs once', () => {
+  let runs = 0;
+  const request = { addon: 'fake', slug: 'calc', waivers: { waivers: [] }, linesOf: () => null };
+  gateStep({ ...request, logExists: () => false }, () => {
+    runs += 1;
+    return { status: 0, stdout: JSON.stringify(gateResult()), added: [] };
+  });
+  assert.equal(runs, 1);
+});
+
+test('an exit code outside 0 to 2 is a breach', () => {
+  for (const status of [3, -1, null]) assert.equal(breachDetail({ status }), `exit code ${status}`);
+});
+
+test('a stdout that is not one JSON object line is a breach', () => {
+  const line = JSON.stringify(gateResult());
+  for (const stdout of ['', 'x', '[]', 'null', '5', `${line}\n${line}`, `note\r\n${line}`]) {
+    assert.equal(breachDetail({ stdout }), 'stdout is not one JSON line', stdout);
+  }
+  assert.equal(breachDetail({ stdout: `\r\n  \n${line}\r\n\n` }), null);
+});
+
+test('each invalid result field is named', () => {
+  const cases = [
+    [{ files: 'a' }, 'files'],
+    [{ files: [1] }, 'files'],
+    [{ unitSuites: null }, 'unitSuites'],
+    [{ unitSuites: ['t', 1] }, 'unitSuites'],
+    [{ counts: null }, 'counts'],
+    [{ counts: [] }, 'counts'],
+    [{ counts: 1 }, 'counts'],
+    [{ counts: { survived: 0 } }, 'counts.killed'],
+    [{ counts: { killed: 1.5, survived: 0 } }, 'counts.killed'],
+    [{ counts: { killed: 1 } }, 'counts.survived'],
+    [{ survivors: {} }, 'survivors'],
+    [{ cause: '' }, 'cause'],
+    [{ cause: 1 }, 'cause'],
+    [{ cause: undefined }, 'cause'],
+    [{ log: 1 }, 'log'],
+  ];
+  for (const [extra, field] of cases) {
+    assert.equal(breachDetail({ result: gateResult(extra) }), `result field ${field} is invalid`, field);
+  }
+  assert.equal(breachDetail({ result: gateResult({ log: null }) }), null);
+});
+
+test('the exit code must agree with the survivors and the cause', () => {
+  const survivors = [ok];
+  assert.equal(breachDetail({ status: 0, result: gateResult({ survivors }) }), 'exit 0 with survivors');
+  assert.equal(breachDetail({ status: 2 }), 'exit 2 with no survivors');
+  assert.equal(breachDetail({ status: 1 }), 'exit 1 with no cause');
+});
+
+test('a log that does not exist is a breach', () => {
+  assert.equal(breachDetail({ result: gateResult({ log: 'm.log' }) }), 'log m.log does not exist');
+});
+
+test('the checks keep their order', () => {
+  const killedLines = { z: [1] };
+  assert.equal(breachDetail({ status: 3, stdout: 'x', added: ['a'] }), 'exit code 3');
+  assert.equal(
+    breachDetail({ result: gateResult({ files: 1, killedLines }), added: ['a'] }),
+    'result field files is invalid',
+  );
+  assert.equal(breachDetail({ status: 2, result: gateResult({ killedLines }) }), 'result field killedLines is invalid');
+  assert.equal(breachDetail({ status: 2, result: gateResult({ log: 'm.log' }) }), 'exit 2 with no survivors');
+  assert.equal(breachDetail({ result: gateResult({ log: 'm.log' }), added: ['a'] }), 'log m.log does not exist');
+});
+
+test('a breach names an existing log, then the changed paths, then the add-on', () => {
+  const result = gateResult({ log: 'm.log' });
+  assert.deepEqual(step({ status: 2, result, added: ['b'], logExists: (path) => path === 'm.log' }).lines, [
+    `${BREACH}exit 2 with no survivors`,
+    'Log: m.log',
+    'Changed during the mutation run: b',
+    'If another session made these changes, commit or move them, then rerun /pull-work calc.',
+    CONTINUE,
+  ]);
+  assert.deepEqual(step({ status: 2, result }).lines, [`${BREACH}exit 2 with no survivors`, CONTINUE]);
+});
+
+test('exit 0 gives the pass lines with the score, the log, and the facts', () => {
+  const counts = { killed: 5, timeout: 1, survived: 1, noCoverage: 2 };
+  const result = gateResult({ counts, log: 'm.log' });
+  assert.deepEqual(step({ result, logExists: () => true }), {
+    code: 0,
+    lines: ['Mutation: fake - 1 files, 5 killed, 1 survived, 2 no coverage, score 66.7%', 'Mutation log: m.log'],
+    facts: { status: 0, result, waived: [] },
+  });
+});
+
+test('a result with nothing counted scores 100.0', () => {
+  assert.deepEqual(step({ result: gateResult({ counts: { killed: 0, survived: 0 } }) }).lines, [
+    'Mutation: fake - 1 files, 0 killed, 0 survived, 0 no coverage, score 100.0%',
+  ]);
+});
+
+test('a result with no files has nothing to mutate, and still counts the Waivers', () => {
+  const result = gateResult({ files: [], counts: { killed: 0, survived: 0 } });
+  assert.deepEqual(step({ result }).lines, ['Mutation: fake - nothing to mutate']);
+  assert.deepEqual(step({ result, waivers: { waivers: [wv()] } }).lines, [
+    'Mutation: fake - nothing to mutate',
+    'Mutation waivers: 1 persisted, 0 matched this run, 0 new',
+  ]);
+});
+
+test('exit 1 gives the cause, the log, and the facts', () => {
+  const result = gateResult({ cause: 'tool failed', log: 'm.log' });
+  assert.deepEqual(step({ status: 1, result, logExists: () => true }), {
+    code: 1,
+    lines: ['Mutation stopped: tool failed', 'Log: m.log', CONTINUE],
+    facts: { status: 1, result, waived: [] },
+  });
+  assert.deepEqual(step({ status: 1, result: gateResult({ cause: 'x' }) }).lines, ['Mutation stopped: x', CONTINUE]);
+});
+
+const survivorStep = (survivors, waivers) => {
+  const result = gateResult({ counts: { killed: 1, survived: survivors.length }, survivors });
+  const stdout = JSON.stringify(result, null, 1).replaceAll('\n', ' ');
+  return { result, stdout, out: step({ status: 2, stdout, waivers: { waivers }, linesOf: () => source }) };
+};
+
+test('exit 2 with no survivor waived prints the gate line as it came', () => {
+  for (const waivers of [[], [wv({ diff: 'other' })]]) {
+    const { result, stdout, out } = survivorStep([survivor(1), survivor(3)], waivers);
+    assert.deepEqual(out, {
+      code: 2,
+      lines: [`Mutation result: ${stdout}`],
+      facts: { status: 2, result, waived: [] },
+    });
+  }
+});
+
+test('exit 2 with some survivors waived prints the open ones and the number waived', () => {
+  const { result, out } = survivorStep([survivor(1), survivor(3)], [wv()]);
+  assert.deepEqual(out, {
+    code: 2,
+    lines: [`Mutation result: ${JSON.stringify({ ...result, survivors: [survivor(3)] })}`, 'Waived: 1'],
+    facts: { status: 2, result, waived: ['s1'] },
+  });
+});
+
+test('exit 2 with all survivors waived passes with code 0 and keeps the status of the gate', () => {
+  const { result, out } = survivorStep([survivor(1), survivor(3)], [wv({ occurrences: [1, 2] })]);
+  assert.deepEqual(out, {
+    code: 0,
+    lines: [
+      'Mutation: fake - 1 files, 1 killed, 2 survived, 0 no coverage, score 33.3%',
+      'Mutation waivers: 1 persisted, 2 matched this run, 0 new',
+    ],
+    facts: { status: 2, result, waived: ['s1', 's3'] },
+  });
+});
+
+test('a log that is no string is named as a breach and never printed as a path', () => {
+  const { lines } = step({ result: gateResult({ log: 5 }), logExists: () => true });
+  assert.deepEqual(lines, [`${BREACH}result field log is invalid`, CONTINUE]);
 });

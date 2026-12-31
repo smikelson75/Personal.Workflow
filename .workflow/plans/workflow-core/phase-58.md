@@ -1,0 +1,536 @@
+# P58 - The 8 slowest `mutation-round.mjs` test files move to locked unit tests
+
+- **Outcome:** the decisions of the mutation step (the gate result, the fix round, the verdict, and the settled claims) can be called without Git and without a gate script, and the 8 `mutation-round.mjs` files of the 40 slowest `workflow-core` acceptance test files prove their logic cases in locked unit suites, with every `Scenario` ID, input value, and expected result kept.
+- **Covers:** R218 (the 8 `mutation-round.mjs` files of the 40), Q-no-lost-ids-in-a-move (these files)
+- **Move limit:** off - R218 moves the 40 slowest test files, and R220's limit does not apply to its Phases
+- **Invariants:**
+  - ES modules (`.mjs`), zero dependencies, Node built-ins only; scripts run from the Project Repo root.
+  - A `-core.mjs` file is pure: no `process` global, environment, file, network, child process, or clock. Its unit suite starts no process and touches no file.
+  - `mutation-round.mjs` and `mutation-run.mjs` print the same stdout and stderr lines, exit with the same code, and leave the same files and Git state as before this Phase, for the same arguments and repository state.
+  - `mutation-run.mjs` imports only `mutation-contract.mjs`, `mutation-result-core.mjs`, `gate-core.mjs`, and Node built-ins, and these three import nothing else of the repository, because the locked `home-repo-workflow` `[R130-11]` fixture copies only these files.
+  - A locked unit suite lies in `core/tools/workflow-core/tests/unit/` and calls only functions that its Card lists under `Public functions`.
+  - A moved case keeps its `Scenario` ID, its input values, and its expected result. Every command, file format, and connection that the 8 files proved keeps at least 1 acceptance case.
+  - No file under `core/` names a mutation or lint tool, or spells the name of the agent-instructions file (locked `[R22-03]`).
+- **Harness:**
+  - run: `node --test --test-reporter=tap`; select `--test-name-pattern="<regex of IDs>"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R218-01]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R218: that a moved case keeps its input values and its expected result is judged by `test-reviewer`, which reads both cases. `card-review.mjs ready` and `oracle-edit.mjs check` check that no ID is lost.
+- **Planning sweeps:**
+  - Locked tests: none
+  - Sibling rules: not applicable - no Card adds or changes a rule about a clean tree or reverting changes
+  - Path case: not applicable - no Card compares paths reported by Git in a new way
+- **Old lint errors:** none
+- **Modules:**
+  - Made private: core/skills/pull-work/scripts/mutation-round-core.mjs: BREACH_PREFIX, QUEUE_FILE, mutationLine - S01; core/skills/pull-work/scripts/mutation-result-core.mjs: waiverBreach, waiverFileBreach, resultBreach, killedLinesBreach, changedLines - S01
+  - Split: core/skills/pull-work/scripts/mutation-result-core.mjs - S01; core/skills/pull-work/scripts/mutation-round.mjs - S02
+  - Wide, not split: none
+- **Card Check:** 3 Cards checked (S03, S04, S05); 3 faults fixed (S03, S05); 0 unresolved
+- **Product Map:** none
+- **Gate:**
+  - suite: `node --test --test-reporter=tap "core/tools/workflow-check/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/unit/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" "tests/integration/*.test.mjs" "tests/cli/*.test.mjs"`
+  - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace workflow-core P58` R157-02 R157-03 R158-01 R159-01 R159-02 Q-clean-mutation-pass-waivers R157-01 R158-02 R158-03 R159-04 R157-04 R157-08 R159-03 R158-06 R158-07 R159-05 R159-06 R160-04 Q-zero-repeated-equivalent-approvals R158-04 R127-20 R127-21 R127-23 R128-21 R128-22 R127-22 R127-24 R127-25 R127-26 R127-27 R127-28 R127-29 R127-30 R127-31 R205-01 R205-02 R127-33 R128-28 R128-29 R128-30 R129-17 R205-03 R126-23 R205-04 R205-05 R205-06 R205-07 R205-08 R128-31 R128-32 R158-08 R155-05 R155-06 R128-34 R129-15 R128-39 R128-33 Q-no-lost-confirmations-49 R128-36 R128-37 R128-38 R204-01 R204-06 R204-03 R127-34 R127-35 R204-02 R204-04 R129-16
+  - lock: `git diff --exit-code <Tests locked> -- core/tools/workflow-core/tests`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - Split core/skills/pull-work/scripts/mutation-result-core.mjs into gate result and round targets
+
+- **Kind:** setup
+- **Goal:** `mutation-result-core.mjs` holds every decision about one gate result and its Waivers, including those of `mutation-run.mjs`; the texts and lists of a fix round's targets and claims stand in `mutation-targets-core.mjs`; and no function of these modules is public only for a test.
+- **Depends on:** none
+- **Tier:** senior - rewrites unit cases to reach the same results through public functions, and S02 to S05 call the functions that this Card creates
+- **Files:** edit `core/skills/pull-work/scripts/mutation-result-core.mjs`; create `core/skills/pull-work/scripts/mutation-targets-core.mjs`; edit `core/skills/pull-work/scripts/mutation-round-core.mjs`; edit `core/skills/pull-work/scripts/mutation-contract.mjs`; edit `core/skills/pull-work/scripts/mutation-run.mjs`; edit `core/skills/pull-work/scripts/mutation-round.mjs`; edit `tests/unit/mutation-result-core.test.mjs`; create `tests/unit/mutation-targets-core.test.mjs`; edit `tests/unit/mutation-round-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/mutation-run.mjs:198 - runGate(), the decisions that move`; `core/skills/pull-work/scripts/mutation-result-core.mjs:224 - targetLines(), the first of the round's texts`; `core/skills/queue/scripts/queue-live-core.mjs:1 - a pure module with its header comment`; `tests/unit/mutation-score-core.test.mjs:1 - a unit suite of a pure module of the mutation step`
+- **Decisions:**
+  - `mutation-targets-core.mjs` gets `groupEquivalents`, `unprovenTargets`, `claimsToSettle`, `targetLines`, and `noCoverageLines` with their private helpers and comments, unchanged. It imports `codeSpan` from `gate-core.mjs` and `waiverKey` from `mutation-result-core.mjs`. Their unit cases move to `mutation-targets-core.test.mjs`, unchanged.
+  - `noCoverageCount` and `survivorText` are removed with their unit cases, because no production file uses them.
+  - `gateStep(request, runGate)` returns `{ code, lines, facts }`. `code` and `lines` are the exit code and the stdout lines that `mutation-run.mjs` gives today for the same run. `waivers` is what `parseWaivers` returns; `linesOf(file)` gives a file's lines or null; `logExists(path)` is a boolean; `runGate()` returns `{ status, stdout, added }`, with `added` the paths that the run changed.
+  - With a `breach` in `waivers`, `gateStep` returns code 1 and the two lines `Mutation stopped: Waiver File is malformed - <breach>` and `Continue: repair .workflow/mutation-waivers.json by hand or restore it from git, then rerun /pull-work <slug>.`, and it never calls `runGate`. Otherwise it calls `runGate` once.
+  - `facts` is `{ status, result, waived }` when the result breaks no contract rule, also with exit code 1, and null otherwise. `result` is the parsed JSON object and `waived` the ids that a Waiver covers. `mutation-run.mjs` writes the facts file as `{ addon, since, status, result, waived }` in this key order, before it prints.
+  - `gateStep` holds, as private functions, `breachStop`, `isStrings`, `badField`, `parseOutput`, `exitBreach`, `gateLines`, and `passLines` of `mutation-run.mjs`. The checks keep their order: exit code, one JSON line, fields, `killedLines`, exit code against survivors, missing `diff` or `unitSuites`, log file, changed working tree. Every output text stays as it is.
+  - `mutation-run.mjs` keeps its arguments, `commitSha`, the mutation line, the Mutation Config stops, the `--since` ref, the add-on lookup, and the gate process with the paths it changed. The add-on lookup still comes before the Waivers.
+  - `parseWaivers(text)` returns `{ waivers: [] }` for null, `{ breach: 'not one JSON object' }` for a text that is no JSON, else what the private `waiverFileBreach` decides. `readWaivers(root)` in `mutation-contract.mjs` reads the file and calls it.
+  - The constant `WAIVER_FILE` moves from `mutation-contract.mjs` to `mutation-result-core.mjs`, and its users import it from there, so that a pure module can use it.
+  - `resultBreach`, `killedLinesBreach`, `waiverBreach`, `waiverFileBreach`, and `changedLines` become private. Their unit cases reach them through `gateStep` or `parseWaivers`, keep their input values, and prove the same detail text.
+  - `BREACH_PREFIX`, `QUEUE_FILE`, and `mutationLine` in `mutation-round-core.mjs` lose the word `export`. Their unit cases reach them through `isBreach`, `isQueueFile`, and `summaryLines`, with the texts written out.
+  - `mutation-round.mjs` changes only its import lines.
+  - The new unit cases cover each contract breach, each exit code, a run with some, all, and no survivors waived, a result with no files, and that `runGate` is not called for a malformed Waiver File.
+- **Public functions:**
+  - core/skills/pull-work/scripts/mutation-result-core.mjs: gateStep({ addon, slug, waivers, linesOf, logExists }, runGate) -> { code, lines, facts } - used by core/skills/pull-work/scripts/mutation-run.mjs
+  - core/skills/pull-work/scripts/mutation-result-core.mjs: parseWaivers(text) -> { waivers } or { breach } - used by core/skills/pull-work/scripts/mutation-contract.mjs
+  - core/skills/pull-work/scripts/mutation-result-core.mjs: WAIVER_FILE -> the path of the Waiver File - used by core/skills/pull-work/scripts/mutation-round.mjs
+  - core/skills/pull-work/scripts/mutation-result-core.mjs: waiverFileText(waivers) -> text - used by core/skills/pull-work/scripts/mutation-contract.mjs
+  - core/skills/pull-work/scripts/mutation-result-core.mjs: waiverKey(waiver) -> text - used by core/skills/pull-work/scripts/mutation-round.mjs
+  - core/skills/pull-work/scripts/mutation-result-core.mjs: survivorWaiver(survivor, lines) -> Waiver or null - used by core/skills/pull-work/scripts/mutation-round.mjs
+  - core/skills/pull-work/scripts/mutation-result-core.mjs: splitWaived(survivors, waivers, linesOf) -> { open, waived } - used by core/skills/pull-work/scripts/mutation-round.mjs
+  - core/skills/pull-work/scripts/mutation-result-core.mjs: mergeWaivers(existing, added, linesOf) -> Waiver[] - used by core/skills/pull-work/scripts/mutation-round.mjs
+  - core/skills/pull-work/scripts/mutation-result-core.mjs: waiversLine(persisted, matched, added) -> line - used by core/skills/pull-work/scripts/mutation-round.mjs
+  - core/skills/pull-work/scripts/mutation-targets-core.mjs: groupEquivalents(confirmed, drafts) -> { id, reason, waiver, survivors }[] - used by core/skills/pull-work/scripts/mutation-round.mjs
+  - core/skills/pull-work/scripts/mutation-targets-core.mjs: unprovenTargets(targets, { reported, confirmed, keys }) -> id[] - used by core/skills/pull-work/scripts/mutation-round.mjs
+  - core/skills/pull-work/scripts/mutation-targets-core.mjs: claimsToSettle(rejected, targets) -> claim[] - used by core/skills/pull-work/scripts/mutation-round.mjs
+  - core/skills/pull-work/scripts/mutation-targets-core.mjs: targetLines(survivors) -> line[] - used by core/skills/pull-work/scripts/mutation-round.mjs
+  - core/skills/pull-work/scripts/mutation-targets-core.mjs: noCoverageLines(survivors) -> line[] - used by core/skills/pull-work/scripts/mutation-round.mjs
+- **Do not:** edit `core/tools/workflow-core/tests/**` or `tests/home-repo-workflow/**`; import `mutation-targets-core.mjs` in `mutation-run.mjs`, `mutation-contract.mjs`, or `mutation-result-core.mjs`; change an output text, an exit code, or the order of the checks; add a dependency
+- **Done when:** `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p09-s06.test.mjs core/tools/workflow-core/tests/acceptance/p09-s07.test.mjs core/tools/workflow-core/tests/acceptance/p09-s08.test.mjs core/tools/workflow-core/tests/acceptance/p10-s06.test.mjs core/tools/workflow-core/tests/acceptance/p12-s05.test.mjs core/tools/workflow-core/tests/acceptance/p30-s09.test.mjs core/tools/workflow-core/tests/acceptance/p32-s02.test.mjs core/tools/workflow-core/tests/acceptance/p32-s03.test.mjs core/tools/workflow-core/tests/acceptance/p33-s01.test.mjs core/tools/workflow-core/tests/acceptance/p33-s02.test.mjs core/tools/workflow-core/tests/acceptance/p33-s03.test.mjs core/tools/workflow-core/tests/acceptance/p33-s04.test.mjs core/tools/workflow-core/tests/acceptance/p34-s04.test.mjs core/tools/workflow-core/tests/acceptance/p49-s04.test.mjs core/tools/workflow-core/tests/acceptance/p49-s06.test.mjs tests/home-repo-workflow/p10-s04.test.mjs tests/home-repo-workflow/p10-s07.test.mjs tests/home-repo-workflow/p12-s01.test.mjs tests/home-repo-workflow/p14-s02.test.mjs` and `node --test --test-reporter=tap tests/unit/mutation-result-core.test.mjs tests/unit/mutation-targets-core.test.mjs tests/unit/mutation-round-core.test.mjs tests/unit/mutation-score-core.test.mjs` exit 0
+- **Stop and report if:** a production file uses a function that this Card removes or makes private; a file outside Files must change; an existing acceptance assertion must change; same failure after 3 attempts
+- **Lint checked:** 9 files
+
+## S02 - Split core/skills/pull-work/scripts/mutation-round.mjs into logic and shell
+
+- **Kind:** setup
+- **Goal:** `mutation-step-core.mjs` holds every decision of `mutation-round.mjs` and reaches the repository only through a `port` object that its caller passes; `mutation-round.mjs` keeps Git, the files, the record, the lint programs, and the child processes, with the same behavior.
+- **Depends on:** S01
+- **Tier:** senior - every move Card of this Phase calls the function that this split creates
+- **Files:** edit `core/skills/pull-work/scripts/mutation-round.mjs`; create `core/skills/pull-work/scripts/mutation-step-core.mjs`; create `tests/unit/mutation-step-core.test.mjs`
+- **Patterns:** `core/skills/queue/scripts/queue-live-core.mjs:1 - a pure module that reads the repository through an object`; `core/skills/queue/scripts/queue.mjs:1 - the shell that builds that object`; `core/skills/pull-work/scripts/mutation-round.mjs:347 - openStep(), the first verb to move`; `tests/unit/queue-live-core.test.mjs:1 - a unit suite that passes a plain object`
+- **Decisions:**
+  - `mutationStep(args, port)` takes the command-line words after the script name and returns the exit code and the whole stdout and stderr text. It holds `USAGE`, `parseArgs`, `VERBS`, `Stop`, `Doc`, the six verbs, and every other function of `mutation-round.mjs` that the `port` list below does not name, as private functions with their comments. It turns a `Stop` into its code and its lines on its stream. Every other error passes through.
+  - `mutation-step-core.mjs` imports only `gate-core.mjs`, `suite-line-core.mjs`, `mutation-round-core.mjs`, `mutation-result-core.mjs`, `mutation-targets-core.mjs`, `mutation-score-core.mjs`, `own-tests-core.mjs`, `old-lint-core.mjs`, and `late-fix-core.mjs`.
+  - `port` has exactly these methods. Files: `read(path)` -> text or null; `write(path, text)`; `exists(path)`; `isDir(path)`, which follows a link; `planFiles()` -> the existing `.workflow/plans/<slug>/plan.md` paths; `sourceLines()` -> a new caching `linesOf(file)`; `waivers()` -> `{ waivers }` or `{ breach }`; `writeWaivers(waivers)`.
+  - Git, reading: `head()` -> the sha of HEAD; `ignoresCase()` -> boolean; `readAtHead(path)` -> text or null; `trackedFiles()` -> paths; `changedPaths()` -> what `changedEntries()` returns, a nested repository ending in `/`; `isChanged(path)` -> whether Git lists this literal path as changed; `isRepository(path)` -> whether the folder holds `.git`; `snapshot()` -> what `roundBase()` returns; `changedSince(tree)` -> the paths that differ between `tree` and a new snapshot; `diff(since, paths)` -> `{ text }` or `{ failed: <cause> }`.
+  - Git, writing: `unstage(path)`; `resetPath(path)`, which restores the path to HEAD in the index and the working tree, or removes a path that HEAD does not hold and that is no real folder; `restorePath(tree, path)`, which does the same in the working tree alone, from `tree`.
+  - Record and programs: `readRecord(slug, phase)`; `writeRecord(slug, phase, record)`; `readFacts(slug, phase, name)` -> facts or null; `promoteFacts(slug, phase, name)`, which renames that file to `facts.json`; `runGate(slug, phase, { name, since })` -> `{ status, stdout, stderr, facts }`; `runCommand(command)` -> its exit status, with its output on stderr; `lateCommits(slug, phase, from)` -> what `lateSince()` returns; `lintStop(slug)` -> the stop lines or null; `formatSuites({ slug, id, files })` -> `{ code, lines }`; `oldLintErrors(paths, slug)` -> `{ entries }`, empty without a Lint Config, or `{ stop: <lines> }`.
+  - The core decides which paths a revert touches. It calls `touchesNested` before each write method, unstages a path that touches a nested repository in `revertRounds`, and leaves such a path alone in `restoreTo`.
+  - The core never calls `port.diff` with an empty path list: such a diff is the empty text. A `failed` diff stops with code 2 and `git diff failed: <cause>` on stderr.
+  - `mutation-round.mjs` keeps no decision: it builds `port`, calls `mutationStep(process.argv.slice(2), port)`, writes both texts, and sets the exit code. It exports nothing. Its Git arguments, the batches of the diff, the temporary index, and `startedLine` stay as they are, and Git and the gate script run no more often than today for the same command.
+  - Move bodies unchanged except for the `port` calls and the collected output. Every output text, Card text, record field, and regular expression stays as it is.
+  - The unit suite passes a plain object as `port` and covers every verb: each usage error, each stop with code 1 and 2, the Card text of `open` with and without no-coverage survivors, old lint fixes, and a created suite, each reason that ends a round, a revert beside a nested repository and with a committed Feature Queue change, a verdict with a rerun that passes, fails, and breaks the contract, a take-back, each `settle` word, and `late` with and without commits.
+- **Public functions:**
+  - core/skills/pull-work/scripts/mutation-step-core.mjs: mutationStep(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/mutation-round.mjs
+- **Do not:** edit `core/tools/workflow-core/tests/**`, `mutation-run.mjs`, or a `-core.mjs` module other than the new one; change an output text, an exit code, or the order of the checks; add a `port` method; add a dependency
+- **Done when:** `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p10-s01.test.mjs core/tools/workflow-core/tests/acceptance/p10-s02.test.mjs core/tools/workflow-core/tests/acceptance/p10-s03.test.mjs core/tools/workflow-core/tests/acceptance/p10-s04.test.mjs core/tools/workflow-core/tests/acceptance/p28-s03.test.mjs core/tools/workflow-core/tests/acceptance/p28-s29.test.mjs core/tools/workflow-core/tests/acceptance/p28-s33.test.mjs core/tools/workflow-core/tests/acceptance/p29-s02.test.mjs core/tools/workflow-core/tests/acceptance/p29-s03.test.mjs core/tools/workflow-core/tests/acceptance/p30-s05.test.mjs core/tools/workflow-core/tests/acceptance/p30-s06.test.mjs core/tools/workflow-core/tests/acceptance/p30-s07.test.mjs core/tools/workflow-core/tests/acceptance/p32-s02.test.mjs core/tools/workflow-core/tests/acceptance/p32-s03.test.mjs core/tools/workflow-core/tests/acceptance/p32-s04.test.mjs core/tools/workflow-core/tests/acceptance/p33-s02.test.mjs core/tools/workflow-core/tests/acceptance/p33-s03.test.mjs core/tools/workflow-core/tests/acceptance/p33-s04.test.mjs core/tools/workflow-core/tests/acceptance/p34-s05.test.mjs core/tools/workflow-core/tests/acceptance/p35-s03.test.mjs core/tools/workflow-core/tests/acceptance/p38-s06.test.mjs core/tools/workflow-core/tests/acceptance/p40-s07.test.mjs core/tools/workflow-core/tests/acceptance/p42-s06.test.mjs core/tools/workflow-core/tests/acceptance/p44-s04.test.mjs core/tools/workflow-core/tests/acceptance/p45-s03.test.mjs core/tools/workflow-core/tests/acceptance/p46-s16.test.mjs core/tools/workflow-core/tests/acceptance/p47-s06.test.mjs core/tools/workflow-core/tests/acceptance/p49-s05.test.mjs core/tools/workflow-core/tests/acceptance/p49-s06.test.mjs core/tools/workflow-core/tests/acceptance/p49-s09.test.mjs core/tools/workflow-core/tests/acceptance/p49-s10.test.mjs core/tools/workflow-core/tests/acceptance/p53-s07.test.mjs core/tools/workflow-core/tests/acceptance/p53-s14.test.mjs` and `node --test --test-reporter=tap tests/unit/mutation-step-core.test.mjs tests/unit/mutation-round-core.test.mjs tests/unit/mutation-result-core.test.mjs tests/unit/mutation-targets-core.test.mjs` exit 0
+- **Stop and report if:** a decision needs a repository fact that no `port` method gives; a file outside Files must change; an existing acceptance assertion must change; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S03 - Move slow Waiver tests of core/skills/pull-work/scripts/mutation-step-core.mjs
+
+- **Kind:** test-fix
+- **Scope:** move
+- **Goal:** the Waiver cases of three slow files that prove only logic run as locked unit cases without Git, and each old file keeps only the cases that prove a command, a file, or a connection.
+- **Depends on:** S01, S02
+- **Tier:** senior - the in-memory repository that S04 and S05 also use is written here
+- **Restores:** R157-02, R157-03, R158-01, R159-01, R159-02, Q-clean-mutation-pass-waivers, R157-01, R158-02, R158-03, R159-04, R157-04, R157-08, R159-03, R158-06, R158-07, R159-05, R159-06, R160-04, Q-zero-repeated-equivalent-approvals, R158-04
+- **Moves:**
+  - core/tools/workflow-core/tests/acceptance/p33-s02.test.mjs -> core/tools/workflow-core/tests/unit/p58-s03.test.mjs: moves R157-02, R158-01, R159-01, R159-02, Q-clean-mutation-pass-waivers; stays R157-01, R157-03, R158-02
+  - core/tools/workflow-core/tests/acceptance/p33-s03.test.mjs -> core/tools/workflow-core/tests/unit/p58-s03.test.mjs: moves R158-03, R159-04, R157-04, R157-08; stays R159-03
+  - core/tools/workflow-core/tests/acceptance/p33-s04.test.mjs -> core/tools/workflow-core/tests/unit/p58-s03.test.mjs: moves R158-06, R158-07, R159-05, R159-06, Q-zero-repeated-equivalent-approvals; stays R158-04, R160-04
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p33-s02.test.mjs`, `core/tools/workflow-core/tests/acceptance/p33-s03.test.mjs`, `core/tools/workflow-core/tests/acceptance/p33-s04.test.mjs`, `core/tools/workflow-core/tests/unit/p58-s03.test.mjs`, `core/tools/workflow-core/tests/support/mutation-memory.mjs`
+- **Files:** none
+- **Patterns:** `core/tools/workflow-core/tests/support/queue-memory.mjs:258 - memoryRepo(), an in-memory repository with builders and a port`; `core/tools/workflow-core/tests/unit/p57-s03.test.mjs:1 - a locked unit suite of moved cases`
+- **Decisions:**
+  - `mutation-memory.mjs` offers `memoryStep()`: files and commits in memory, `write`, `remove`, `commit`, `text`, `atHead`, `changed` (the changed paths), a gate that is set to a status, a result, and the files that its run adds with their texts, the number of its runs, a cause with which the next diff fails, a path that is a nested repository, and a `port` with the methods that Card S02 lists. It starts no process and touches no file.
+  - Its `runGate` gets its stdout and facts from `gateStep` over the set result, as `mutation-run.mjs` does. Its `waivers` calls `parseWaivers`. Its `diff` gives the hunks of `git diff -U0` for a new file and for a file whose lines changed in place.
+  - A run of `mutation-round.mjs` in an old case becomes `mutationStep([...], step.port)`. A run of `mutation-run.mjs` becomes `gateStep`, with a Waiver File text given through `parseWaivers`.
+  - Where the old case reads `git status --porcelain`, the new one compares `changed` with the same paths. Where it counts gate runs, the new one counts the calls of `runGate`.
+  - R160-04 stays, because its input `waiverCap` is read only by `mutation-run.mjs` from the Mutation Config. R157-01 and R158-02 stay as the cases of the two commands that read a Waiver File, and R158-04 as the case of the command that writes a new one.
+  - A moved case keeps its title, its `Scenario` ID, its input values, and its expected lines, exit code, Card text, and Waiver File content.
+- **Public functions:**
+  - core/skills/pull-work/scripts/mutation-step-core.mjs: mutationStep(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/mutation-round.mjs
+  - core/skills/pull-work/scripts/mutation-result-core.mjs: gateStep({ addon, slug, waivers, linesOf, logExists }, runGate) -> { code, lines, facts } - used by core/skills/pull-work/scripts/mutation-run.mjs
+  - core/skills/pull-work/scripts/mutation-result-core.mjs: parseWaivers(text) -> { waivers } or { breach } - used by core/skills/pull-work/scripts/mutation-contract.mjs
+- **Do not:** edit a file outside `Acceptance tests`; change a line of a case that stays; start a process or touch a file in a unit case
+- **Stop and report if:** a moved case needs another function than the listed ones; a moved case fails with its old expected result; same failure after 3 attempts
+- **Repair retry:** core/tools/workflow-core/tests/acceptance/p33-s02.test.mjs:55 line added; core/tools/workflow-core/tests/acceptance/p33-s02.test.mjs:189 line added; core/tools/workflow-core/tests/acceptance/p33-s02.test.mjs:191 line added; core/tools/workflow-core/tests/acceptance/p33-s03.test.mjs:39 line added; core/tools/workflow-core/tests/acceptance/p33-s03.test.mjs:40 line added; core/tools/workflow-core/tests/acceptance/p33-s03.test.mjs:158 line added; core/tools/workflow-core/tests/acceptance/p33-s03.test.mjs:162 line added; core/tools/workflow-core/tests/acceptance/p33-s04.test.mjs:67 line added; core/tools/workflow-core/tests/acceptance/p33-s04.test.mjs:162 line added; core/tools/workflow-core/tests/acceptance/p33-s04.test.mjs:185 line added; core/tools/workflow-core/tests/acceptance/p33-s04.test.mjs:187 line added; core/tools/workflow-core/tests/acceptance/p33-s04.test.mjs:189 line added
+- **Verdict:** approve
+- **Lint checked:** 5 files
+
+## S04 - Move slow round tests of core/skills/pull-work/scripts/mutation-step-core.mjs
+
+- **Kind:** test-fix
+- **Scope:** move
+- **Goal:** the cases of `open`, `check`, and `fail` that prove only logic run as locked unit cases without Git, and the cases that need a real nested repository, a Git setting, or skill text stay.
+- **Depends on:** S01, S02, S03
+- **Tier:** senior - the cases compare a whole working tree before and after a round
+- **Restores:** R127-20, R127-21, R127-23, R128-21, R128-22, R127-22, R127-24, R127-25, R127-26, R127-27, R127-28, R127-29, R127-30, R127-31, R205-01, R205-02, R127-33, R128-28, R128-29, R128-30, R129-17, R205-03, R126-23, R205-04, R205-05, R205-06, R205-07, R205-08
+- **Moves:**
+  - core/tools/workflow-core/tests/acceptance/p34-s05.test.mjs -> core/tools/workflow-core/tests/unit/p58-s04.test.mjs: moves R127-20, R127-21, R127-23; stays R128-21, R128-22, R127-22, R127-24, R127-25, R127-26, R127-27
+  - core/tools/workflow-core/tests/acceptance/p35-s03.test.mjs: stays R127-28, R127-29, R127-30, R127-31 - every case proves that Git and the file system leave a real nested repository in place when a round is reverted
+  - core/tools/workflow-core/tests/acceptance/p49-s05.test.mjs -> core/tools/workflow-core/tests/unit/p58-s04.test.mjs: moves R205-01, R205-02, R127-33, R128-28, R128-29, R128-30, R129-17; stays R205-03, R126-23, R205-04, R205-05, R205-06, R205-07, R205-08
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p34-s05.test.mjs`, `core/tools/workflow-core/tests/acceptance/p35-s03.test.mjs`, `core/tools/workflow-core/tests/acceptance/p49-s05.test.mjs`, `core/tools/workflow-core/tests/unit/p58-s04.test.mjs`
+- **Files:** none
+- **Patterns:** `core/tools/workflow-core/tests/unit/p57-s04.test.mjs:1 - a locked unit suite that uses the in-memory repository of another Card`
+- **Decisions:**
+  - The suite uses `memoryStep()` of `core/tools/workflow-core/tests/support/mutation-memory.mjs` and does not change that file.
+  - R127-20 and R127-23 set the paths that the gate run adds, so that `gateStep` finds the changed working tree. R127-21 keeps the nested repository `.worktrees/fix/` as a changed path that ends in `/`.
+  - R205-03, R205-04 to R205-08, and R126-23 stay, because they prove a header line that `mutation-run.mjs` reads, a Git setting, a file size, or a usage error of the command. R128-21, R128-22, and R127-24 stay, because they prove what real Git does with a nested repository or a bracketed path.
+  - A moved case keeps its title, its `Scenario` ID, its input values, and its expected lines, exit code, Card text, plan row, and file contents.
+- **Public functions:**
+  - core/skills/pull-work/scripts/mutation-step-core.mjs: mutationStep(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/mutation-round.mjs
+- **Do not:** edit a file outside `Acceptance tests`; change a line of a case that stays; start a process or touch a file in a unit case
+- **Stop and report if:** a moved case needs another function than the listed one, or a change of `mutation-memory.mjs`; a moved case fails with its old expected result; same failure after 3 attempts
+- **Verdict:** approve
+- **Lint checked:** 4 files
+
+## S05 - Move slow verdict and settle tests of core/skills/pull-work/scripts/mutation-step-core.mjs
+
+- **Kind:** test-fix
+- **Scope:** move
+- **Goal:** the cases of `verdict` and `settle` that prove only logic run as locked unit cases without Git, and the cases that run a shell command, a second program, or read agent text stay.
+- **Depends on:** S01, S02, S03
+- **Tier:** senior - the cases compare the record, the Waiver File, and the Card over several commands
+- **Restores:** R128-31, R128-32, R158-08, R155-05, R155-06, R128-34, R129-15, R128-39, R128-33, Q-no-lost-confirmations-49, R128-36, R128-37, R128-38, R204-01, R204-06, R204-03, R127-34, R127-35, R204-02, R204-04, R129-16
+- **Moves:**
+  - core/tools/workflow-core/tests/acceptance/p49-s06.test.mjs -> core/tools/workflow-core/tests/unit/p58-s05.test.mjs: moves R128-31, R128-32, R155-05, R155-06, R128-34, R129-15, R128-39; stays R158-08, R128-33, Q-no-lost-confirmations-49, R128-36, R128-37, R128-38
+  - core/tools/workflow-core/tests/acceptance/p49-s10.test.mjs -> core/tools/workflow-core/tests/unit/p58-s05.test.mjs: moves R204-01, R204-06, R204-03, R127-34, R127-35; stays R204-02, R204-04, R129-16
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p49-s06.test.mjs`, `core/tools/workflow-core/tests/acceptance/p49-s10.test.mjs`, `core/tools/workflow-core/tests/unit/p58-s05.test.mjs`
+- **Files:** none
+- **Patterns:** `core/tools/workflow-core/tests/unit/p57-s05.test.mjs:1 - a locked unit suite that uses the in-memory repository of another Card`
+- **Decisions:**
+  - The suite uses `memoryStep()` of `core/tools/workflow-core/tests/support/mutation-memory.mjs` and does not change that file.
+  - Where an old case reads `state.json`, the new one reads the same fields with `port.readRecord`. The failed diff of R128-39 is set on the in-memory repository, with the same stderr line.
+  - R158-08 stays, because its input `waiverCap` is read only by `mutation-run.mjs` from the Mutation Config. Both cases of R128-33, R128-36, and R128-37 stay, because they run the `Done when` through a shell. R128-38 stays, because real Git refuses the path. R204-02 stays, because it proves the connection with `phase-step.mjs`. Q-no-lost-confirmations-49 stays, because a saved Waiver File is read by a later command.
+  - A moved case keeps its title, its `Scenario` ID, its input values, and its expected lines, exit code, Card text, record fields, and Waiver File content.
+- **Public functions:**
+  - core/skills/pull-work/scripts/mutation-step-core.mjs: mutationStep(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/mutation-round.mjs
+- **Do not:** edit a file outside `Acceptance tests`; change a line of a case that stays; start a process or touch a file in a unit case
+- **Stop and report if:** a moved case needs another function than the listed one, or a change of `mutation-memory.mjs`; a moved case fails with its old expected result; same failure after 3 attempts
+- **Verdict:** approve
+- **Lint checked:** 3 files
+
+## S06 - Kill P58 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 1
+- **Round base:** `6b5cc5459a8c98c4280bc657c6f79c9a689f4a10`
+- **Targets:**
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:73:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:73` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:74:Regex` - `core/skills/pull-work/scripts/mutation-step-core.mjs:74` Regex -> `/P\d+$/`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:74:Regex#4` - `core/skills/pull-work/scripts/mutation-step-core.mjs:74` Regex -> `/^P\d+/`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:101:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:101` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:103:ArrayDeclaration#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:103` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:101:EqualityOperator#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:101` EqualityOperator -> `mine.length >= 0`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:102:OptionalChaining` - `core/skills/pull-work/scripts/mutation-step-core.mjs:102` OptionalChaining -> `doc.field(c, 'Files').line`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:103:EqualityOperator#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:103` EqualityOperator -> `mine.length >= 0`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:103:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:103` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:123:CallExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:123` CallExpression -> `;`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:133:CallExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:133` CallExpression -> `;`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:131:ObjectLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:131` ObjectLiteral -> `{}`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:143:CallExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:143` CallExpression -> `;`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:132:ArrowFunction` - `core/skills/pull-work/scripts/mutation-step-core.mjs:132` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:132:MethodExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:132` MethodExpression -> `lines`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:164:Regex` - `core/skills/pull-work/scripts/mutation-step-core.mjs:164` Regex -> `/\|\s*(S\d+)\s*\|.*\|\s*in progress\s*\|\s*$/s`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:164:Regex#11` - `core/skills/pull-work/scripts/mutation-step-core.mjs:164` Regex -> `/^\|\s*(S\d+)\s*\|.*\|\s*in progress\s*\|\s*/s`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:164:Regex#15` - `core/skills/pull-work/scripts/mutation-step-core.mjs:164` Regex -> `/^\|\s*(S\d+)\s\|.*\|\s*in progress\s*\|\s*$/s`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:164:Regex#3` - `core/skills/pull-work/scripts/mutation-step-core.mjs:164` Regex -> `/^\|\s(S\d+)\s*\|.*\|\s*in progress\s*\|\s*$/s`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:164:Regex#13` - `core/skills/pull-work/scripts/mutation-step-core.mjs:164` Regex -> `/^\|\s*(S\d+)\s*\|.*\|\sin progress\s*\|\s*$/s`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:164:Regex#9` - `core/skills/pull-work/scripts/mutation-step-core.mjs:164` Regex -> `/^\|\s*(S\d+)\s*\|.*\|\s*in progress\s*\|\S*$/s`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:164:Regex#12` - `core/skills/pull-work/scripts/mutation-step-core.mjs:164` Regex -> `/^\|\s*(S\d+)\s*\|.*\|\s*in progress\s\|\s*$/s`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:178:ArrayDeclaration` - `core/skills/pull-work/scripts/mutation-step-core.mjs:178` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:179:MethodExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:179` MethodExpression -> `roundIds(text, phase)`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:178:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:178` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:184:MethodExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:184` MethodExpression -> `line.endsWith('- **Gate:**')`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:184:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:184` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:185:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:185` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:185:UnaryOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:185` UnaryOperator -> `+1`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:186:MethodExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:186` MethodExpression -> `lines`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:186:ArithmeticOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:186` ArithmeticOperator -> `gate - 1`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:187:StringLiteral#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:187` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:188:MethodExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:188` MethodExpression -> `match[1]`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:197:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:197` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:198:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:198` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:204:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:204` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:212:ArrowFunction` - `core/skills/pull-work/scripts/mutation-step-core.mjs:212` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:216:MethodExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:216` MethodExpression -> `result.survivors`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:231:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:231` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:241:ArrayDeclaration` - `core/skills/pull-work/scripts/mutation-step-core.mjs:241` ArrayDeclaration -> `[]`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:231:MethodExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:231` MethodExpression -> `equivalents`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:241:LogicalOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:241` LogicalOperator -> `` gateValue(ctx.phaseText, 'mutation')?.replace(/`/g, '') && '' ``
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:243:ConditionalExpression#3` - `core/skills/pull-work/scripts/mutation-step-core.mjs:243` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:242:UnaryOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:242` UnaryOperator -> `+1`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:243:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:243` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:241:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:241` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:241:OptionalChaining` - `core/skills/pull-work/scripts/mutation-step-core.mjs:241` OptionalChaining -> `gateValue(ctx.phaseText, 'mutation').replace`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:241:StringLiteral#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:241` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:243:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:243` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:243:LogicalOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:243` LogicalOperator -> `mutation.targets !== null || last !== undefined`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:243:ConditionalExpression#4` - `core/skills/pull-work/scripts/mutation-step-core.mjs:243` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:243:EqualityOperator#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:243` EqualityOperator -> `last === undefined`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:244:ArrayDeclaration` - `core/skills/pull-work/scripts/mutation-step-core.mjs:244` ArrayDeclaration -> `[]`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:243:EqualityOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:243` EqualityOperator -> `mutation.targets === null`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:233:OptionalChaining` - `core/skills/pull-work/scripts/mutation-step-core.mjs:233` OptionalChaining -> `facts.result`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:234:OptionalChaining` - `core/skills/pull-work/scripts/mutation-step-core.mjs:234` OptionalChaining -> `facts.waived`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:250:EqualityOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:250` EqualityOperator -> `questions.length !== 0`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:250:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:250` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:250:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:250` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:249:ArrayDeclaration` - `core/skills/pull-work/scripts/mutation-step-core.mjs:249` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:269:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:269` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:271:ArrayDeclaration` - `core/skills/pull-work/scripts/mutation-step-core.mjs:271` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:279:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:279` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:310:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:310` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:309:LogicalOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:309` LogicalOperator -> `![0, 2].includes(run.status) && run.facts === null`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:309:ConditionalExpression#3` - `core/skills/pull-work/scripts/mutation-step-core.mjs:309` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:321:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:321` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:335:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:335` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:346:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:346` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:346:ArrowFunction` - `core/skills/pull-work/scripts/mutation-step-core.mjs:346` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:346:MethodExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:346` MethodExpression -> `l.endsWith('- Oracle:')`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:346:Regex` - `core/skills/pull-work/scripts/mutation-step-core.mjs:346` Regex -> `/\r\n/`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:347:StringLiteral#3` - `core/skills/pull-work/scripts/mutation-step-core.mjs:347` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:347:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:347` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:347:MethodExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:347` MethodExpression -> `oracleLine`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:347:MethodExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:347` MethodExpression -> `` oracleLine.slice('- Oracle:'.length).replace(/`/g, '') ``
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:347:StringLiteral#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:347` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:348:ConditionalExpression#4` - `core/skills/pull-work/scripts/mutation-step-core.mjs:348` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:357:ArrayDeclaration` - `core/skills/pull-work/scripts/mutation-step-core.mjs:357` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:350:Regex` - `core/skills/pull-work/scripts/mutation-step-core.mjs:350` Regex -> `/## S(\d+)\b/`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:357:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:357` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:376:Regex#3` - `core/skills/pull-work/scripts/mutation-step-core.mjs:376` Regex -> `/\s+/`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:376:StringLiteral#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:376` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:376:Regex` - `core/skills/pull-work/scripts/mutation-step-core.mjs:376` Regex -> `/\S+$/`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:376:Regex#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:376` Regex -> `/\s$/`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:384:BlockStatement` - `core/skills/pull-work/scripts/mutation-step-core.mjs:384` BlockStatement -> `{}`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:385:MethodExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:385` MethodExpression -> `codeSpans(suite)[0]`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:385:OptionalChaining` - `core/skills/pull-work/scripts/mutation-step-core.mjs:385` OptionalChaining -> `codeSpans(suite)[0].trim`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:388:Regex#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:388` Regex -> `/^cannot quote .+ for both POSIX sh and PowerShell/`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:393:ArrowFunction` - `core/skills/pull-work/scripts/mutation-step-core.mjs:393` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:388:Regex#3` - `core/skills/pull-work/scripts/mutation-step-core.mjs:388` Regex -> `/cannot quote .+ for both POSIX sh and PowerShell$/`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:409:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:409` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:405:ArrayDeclaration` - `core/skills/pull-work/scripts/mutation-step-core.mjs:405` ArrayDeclaration -> `[]`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:409:LogicalOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:409` LogicalOperator -> `error instanceof Error || UNQUOTABLE.test(error.message)`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:405:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:405` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:406:ArrowFunction` - `core/skills/pull-work/scripts/mutation-step-core.mjs:406` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:405:ObjectLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:405` ObjectLiteral -> `{}`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:417:StringLiteral#3` - `core/skills/pull-work/scripts/mutation-step-core.mjs:417` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:415:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:415` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:416:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:416` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:417:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:417` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:417:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:417` StringLiteral -> ``` `` ```
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:418:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:418` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:420:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:420` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:417:StringLiteral#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:417` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:419:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:419` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:421:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:421` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:424:ArrayDeclaration` - `core/skills/pull-work/scripts/mutation-step-core.mjs:424` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:426:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:426` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:427:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:427` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:425:ArrayDeclaration#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:425` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:427:ArrayDeclaration` - `core/skills/pull-work/scripts/mutation-step-core.mjs:427` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:429:StringLiteral#3` - `core/skills/pull-work/scripts/mutation-step-core.mjs:429` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:430:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:430` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:431:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:431` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:432:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:432` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:431:ArithmeticOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:431` ArithmeticOperator -> `` '- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code' + (oldFixes.length === 0 ? '' : '; fix each line under Old lint fixes without changing what an assertion checks') - (create === null ? '' : `; create ${codeSpan(create)} only for a new case; with claims only, create no suite and leave its path out of the Done when`) ``
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:432:StringLiteral#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:432` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:432:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:432` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:432:EqualityOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:432` EqualityOperator -> `oldFixes.length !== 0`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:435:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:435` StringLiteral -> ``` `` ```
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:433:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:433` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:432:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:432` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:434:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:434` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:436:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:436` StringLiteral -> ``` `` ```
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:438:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:438` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:443:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:443` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:437:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:437` StringLiteral -> ``` `` ```
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:446:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:446` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:446:UnaryOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:446` UnaryOperator -> `+1`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:448:EqualityOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:448` EqualityOperator -> `i <= lines.length`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:449:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:449` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:450:Regex` - `core/skills/pull-work/scripts/mutation-step-core.mjs:450` Regex -> `/\|/`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:449:Regex` - `core/skills/pull-work/scripts/mutation-step-core.mjs:449` Regex -> `/## /`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:453:ArithmeticOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:453` ArithmeticOperator -> `last - 1`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:465:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:465` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:466:Regex` - `core/skills/pull-work/scripts/mutation-step-core.mjs:466` Regex -> `/\/$/`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:467:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:467` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:465:BooleanLiteral#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:465` BooleanLiteral -> `port.isDir(entry)`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:465:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:465` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:483:EqualityOperator#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:483` EqualityOperator -> `i >= this.lines.length`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:483:BlockStatement` - `core/skills/pull-work/scripts/mutation-step-core.mjs:483` BlockStatement -> `{}`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:483:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:483` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:483:EqualityOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:483` EqualityOperator -> `i <= this.lines.length`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:484:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:484` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:484:Regex` - `core/skills/pull-work/scripts/mutation-step-core.mjs:484` Regex -> `/## /`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:495:ArithmeticOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:495` ArithmeticOperator -> `start - 1`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:499:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:499` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:499:EqualityOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:499` EqualityOperator -> `j <= end`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:499:Regex` - `core/skills/pull-work/scripts/mutation-step-core.mjs:499` Regex -> `/\s+- /`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:511:ArrayDeclaration` - `core/skills/pull-work/scripts/mutation-step-core.mjs:511` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:512:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:512` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:512:MethodExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:512` MethodExpression -> `f.subs.map(s => ticks(s)[0])`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:523:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:523` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:523:LogicalOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:523` LogicalOperator -> `last > start || this.lines[last].trim() === ''`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:523:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:523` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:523:EqualityOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:523` EqualityOperator -> `last <= start`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:523:EqualityOperator#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:523` EqualityOperator -> `last >= start`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:523:ConditionalExpression#3` - `core/skills/pull-work/scripts/mutation-step-core.mjs:523` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:523:EqualityOperator#3` - `core/skills/pull-work/scripts/mutation-step-core.mjs:523` EqualityOperator -> `this.lines[last].trim() !== ''`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:523:MethodExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:523` MethodExpression -> `this.lines[last]`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:523:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:523` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:524:ArithmeticOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:524` ArithmeticOperator -> `last - 1`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:534:MethodExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:534` MethodExpression -> `[...ctx.mine]`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:544:Regex#7` - `core/skills/pull-work/scripts/mutation-step-core.mjs:544` Regex -> `/\|\sin progress\s*\|\s*$/`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:544:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:544` StringLiteral -> ``` `` ```
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:544:Regex#5` - `core/skills/pull-work/scripts/mutation-step-core.mjs:544` Regex -> `/\|\s*in progress\s*\|\s*/`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:544:Regex#3` - `core/skills/pull-work/scripts/mutation-step-core.mjs:544` Regex -> `/\|\s*in progress\s*\|\S*$/`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:544:Regex#6` - `core/skills/pull-work/scripts/mutation-step-core.mjs:544` Regex -> `/\|\s*in progress\s\|\s*$/`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:560:MethodExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:560` MethodExpression -> `"survivors.map(survivor => ({\n  survivor,\n  waiver: survivorWaiver(survivor, linesOf(survivor.file))\n}))"` (JSON string)
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:562:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:562` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:567:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:567` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:567:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:567` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:567:LogicalOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:567` LogicalOperator -> `claimed === undefined && drafts.has(claimed.key)`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:569:ArithmeticOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:569` ArithmeticOperator -> `a + b`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:569:MethodExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:569` MethodExpression -> `[...new Set(same.map(entry => entry.waiver.occurrences[0]))]`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:571:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:571` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:572:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:572` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:573:MethodExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:573` MethodExpression -> `same`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:574:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:574` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:569:ArrowFunction#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:569` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:574:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:574` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:587:Regex#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:587` Regex -> `/ - (\d) survivors: /g`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:598:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:598` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:597:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:597` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:616:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:616` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:612:MethodExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:612` MethodExpression -> `diff.filter(p => !p.startsWith(own))`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:616:OptionalChaining` - `core/skills/pull-work/scripts/mutation-step-core.mjs:616` OptionalChaining -> `record.mutation.state`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:627:ArrayDeclaration` - `core/skills/pull-work/scripts/mutation-step-core.mjs:627` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:626:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:626` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:645:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:645` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:646:EqualityOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:646` EqualityOperator -> `eq < 0`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:663:OptionalChaining` - `core/skills/pull-work/scripts/mutation-step-core.mjs:663` OptionalChaining -> `openMutation(ctx.record).unproven`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:665:MethodExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:665` MethodExpression -> `facts?.result.survivors ?? []`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:665:OptionalChaining` - `core/skills/pull-work/scripts/mutation-step-core.mjs:665` OptionalChaining -> `facts.result`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:670:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:670` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:676:OptionalChaining` - `core/skills/pull-work/scripts/mutation-step-core.mjs:676` OptionalChaining -> `ctx.doc.field(ctx.id, 'Files').line`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:681:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:681` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:681:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:681` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:697:EqualityOperator#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:697` EqualityOperator -> `accepted.length >= 0`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:697:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:697` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:705:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:705` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:705:LogicalOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:705` LogicalOperator -> `rest.length !== 2 && rest[0] !== '--reason'`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:705:ConditionalExpression#5` - `core/skills/pull-work/scripts/mutation-step-core.mjs:705` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:715:Regex` - `core/skills/pull-work/scripts/mutation-step-core.mjs:715` Regex -> `` /\s+- `([^`]+)`(?: - (.*))?$/s ``
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:715:Regex#6` - `core/skills/pull-work/scripts/mutation-step-core.mjs:715` Regex -> `` /^\s+- `([^`]+)`(?: - (.*))?/s ``
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:714:OptionalChaining` - `core/skills/pull-work/scripts/mutation-step-core.mjs:714` OptionalChaining -> `doc.field(c, 'Confirmed equivalents').subs`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:715:Regex#5` - `core/skills/pull-work/scripts/mutation-step-core.mjs:715` Regex -> `` /^\s+- `([^`]+)`(?: - (.*))$/s ``
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:725:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:725` StringLiteral -> ``` `` ```
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:716:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:716` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:724:BlockStatement` - `core/skills/pull-work/scripts/mutation-step-core.mjs:724` BlockStatement -> `{}`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:725:EqualityOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:725` EqualityOperator -> `e.waiver !== null`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:725:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:725` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:725:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:725` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:750:ArrowFunction#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:750` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:757:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:757` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:757:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:757` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:757:LogicalOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:757` LogicalOperator -> `confirmed.length === 0 && field === null`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:757:ConditionalExpression#4` - `core/skills/pull-work/scripts/mutation-step-core.mjs:757` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:763:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:763` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:769:OptionalChaining` - `core/skills/pull-work/scripts/mutation-step-core.mjs:769` OptionalChaining -> `ctx.doc.field(ctx.id, 'Files').line`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:780:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:780` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:781:MethodExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:781` MethodExpression -> `created`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:782:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:782` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:781:ArrowFunction` - `core/skills/pull-work/scripts/mutation-step-core.mjs:781` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:780:EqualityOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:780` EqualityOperator -> `card.id !== ctx.id`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:782:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:782` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:782:EqualityOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:782` EqualityOperator -> `missing.length !== 0`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:789:ArrowFunction` - `core/skills/pull-work/scripts/mutation-step-core.mjs:789` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:789:MethodExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:789` MethodExpression -> `doneWhenCommands(ctx).some(command => ctx.port.runCommand(command) === 0)`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:789:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:789` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:798:ConditionalExpression#3` - `core/skills/pull-work/scripts/mutation-step-core.mjs:798` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:802:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:802` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:802:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:802` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:831:BooleanLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:831` BooleanLiteral -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:838:OptionalChaining` - `core/skills/pull-work/scripts/mutation-step-core.mjs:838` OptionalChaining -> `first.result`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:843:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:843` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:842:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:842` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:844:OptionalChaining` - `core/skills/pull-work/scripts/mutation-step-core.mjs:844` OptionalChaining -> `survivor.file`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:844:OptionalChaining#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:844` OptionalChaining -> `survivor.line`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:851:OptionalChaining` - `core/skills/pull-work/scripts/mutation-step-core.mjs:851` OptionalChaining -> `last.result`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:852:ArrowFunction` - `core/skills/pull-work/scripts/mutation-step-core.mjs:852` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:856:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:856` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:871:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:871` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:876:OptionalChaining` - `core/skills/pull-work/scripts/mutation-step-core.mjs:876` OptionalChaining -> `open.unproven`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:883:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:883` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:894:ArrayDeclaration` - `core/skills/pull-work/scripts/mutation-step-core.mjs:894` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:894:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:894` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:921:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:921` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:926:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:926` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:939:MethodExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:939` MethodExpression -> `splitWaived(facts.result.survivors, waivers, linesOf).open`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:925:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:925` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:947:ObjectLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:947` ObjectLiteral -> `{}`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:948:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:948` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:949:ConditionalExpression#3` - `core/skills/pull-work/scripts/mutation-step-core.mjs:949` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:949:LogicalOperator` - `core/skills/pull-work/scripts/mutation-step-core.mjs:949` LogicalOperator -> `[0, 2].includes(run.status) || run.facts !== null`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:933:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:933` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:953:ConditionalExpression#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:953` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:958:Regex` - `core/skills/pull-work/scripts/mutation-step-core.mjs:958` Regex -> `/Mutation stopped: /`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:958:OptionalChaining` - `core/skills/pull-work/scripts/mutation-step-core.mjs:958` OptionalChaining -> `stopped[0].replace`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:959:StringLiteral#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:959` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:966:StringLiteral` - `core/skills/pull-work/scripts/mutation-step-core.mjs:966` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:973:Regex` - `core/skills/pull-work/scripts/mutation-step-core.mjs:973` Regex -> `/- Lane:\s*small\b/m`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:973:Regex#3` - `core/skills/pull-work/scripts/mutation-step-core.mjs:973` Regex -> `/^- Lane:\ssmall\b/m`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:973:Regex#2` - `core/skills/pull-work/scripts/mutation-step-core.mjs:973` Regex -> `/^- Lane:\S*small\b/m`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:998:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-step-core.mjs:998` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:100:BlockStatement` - `core/skills/pull-work/scripts/mutation-result-core.mjs:100` BlockStatement -> `{}`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:189:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-result-core.mjs:189` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-targets-core.mjs:76:EqualityOperator` - `core/skills/pull-work/scripts/mutation-targets-core.mjs:76` EqualityOperator -> `j + 1 <= sorted.length`
+  - `core/skills/pull-work/scripts/mutation-targets-core.mjs:76:ConditionalExpression` - `core/skills/pull-work/scripts/mutation-targets-core.mjs:76` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/mutation-targets-core.mjs:76:ArithmeticOperator` - `core/skills/pull-work/scripts/mutation-targets-core.mjs:76` ArithmeticOperator -> `j - 1`
+- **No coverage:**
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs` - 38 no-coverage mutants on lines 102, 132, 224, 241, 244, 250, 259, 335-337, 375, 443, 476, 484, 626, 663, 665, 670, 676, 714, 716, 769, 781, 783-784, 802, 838, 876, 909, 926, 938, 948, 953, 958
+- **Waived:** 9
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:73:ConditionalExpression` - an undefined, null or missing phase becomes text that /^P\d+$/ rejects, so both give the usage error.
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:178:ArrayDeclaration` - the extra set entry only removes an id equal to "Stryker was here", and roundIds returns only S<digits>.
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:204:StringLiteral` - the text reaches only changedLinesOf, which finds no `+++` header in it and returns an empty map.
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:385:MethodExpression` - `?? null` still applies, and firstTick is only compared with null.
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:448:EqualityOperator` - the extra index reads undefined, which matches neither /^## / nor /^\|/.
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:499:ConditionalExpression` - this is `j < end` -> true; the line at end is a `## ` heading or undefined, and /^\s+- / rejects both.
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:499:EqualityOperator` - the one extra test is on the line at end, which /^\s+- / rejects.
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:512:ConditionalExpression#2` - the extra undefined entries are only held in a set of ids, and every id looked up there is a string.
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:512:MethodExpression` - the extra undefined entries are only held in a set of ids, and undefined never equals a claim id string.
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:523:ConditionalExpression` - `last > start` -> true stops at the Card's non-blank heading anyway.
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:523:EqualityOperator#2` - `>=` differs only at last = start, where the heading is not blank and the loop stops either way.
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:958:Regex` - stoppedLines keeps only lines that start with `Mutation stopped: `, so the first match is at position 0.
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:100:BlockStatement` - data stays undefined and waiverFileBreach returns the same `not one JSON object` breach.
+  - `core/skills/pull-work/scripts/mutation-targets-core.mjs:76:EqualityOperator` - sorted[length] is undefined, which never equals sorted[j] + 1.
+  - `core/skills/pull-work/scripts/mutation-targets-core.mjs:76:ConditionalExpression` - this is the bounds test -> true; the adjacency test alone is false past the last element.
+  - `core/skills/pull-work/scripts/mutation-targets-core.mjs:76:ArithmeticOperator` - `j - 1 < length` holds for every index reached, and the adjacency test stops the loop at the end.
+- **Taken back:**
+  - tests/unit/mutation-step-core.test.mjs - the first stray path in path order is named
+- **Claims:**
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:73:ConditionalExpression` - an undefined phase is turned into the text "undefined" by the next test, /^P\d+$/, which rejects it.
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:178:ArrayDeclaration` - the set only removes ids from roundIds, which are all S followed by digits, so the extra string never matches one.
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:204:StringLiteral` - the text goes only to changedLinesOf, which finds no `+++` header in it and returns the same empty map.
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:385:MethodExpression` - firstTick's result is only compared with null, and a trimmed or untrimmed code span is never null.
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:448:EqualityOperator` - the extra index reads undefined, which matches neither /^## / nor /^\|/.
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:499:ConditionalExpression` - at j = end the line is a `## ` heading or undefined, and /^\s+- / rejects both, so the loop stops there anyway.
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:499:EqualityOperator` - `j <= end` only adds the test of the line at end, which /^\s+- / rejects.
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:512:ConditionalExpression#2` - the only extra entries are undefined, and the list is only searched for claim id strings.
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:512:MethodExpression` - without the filter the only extra entries are undefined, and the list is only searched for claim id strings.
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:523:ConditionalExpression` - the walk back stops at the Card's `## ` heading, which is never blank, so the `last > start` guard never decides it.
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:523:EqualityOperator#2` - `>=` differs only at last = start, where the heading is not blank and the loop stops either way.
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:958:Regex` - stoppedLines keeps only lines that start with `Mutation stopped: `, so the first match is at position 0 with or without `^`.
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:100:BlockStatement` - with an empty catch, data stays undefined and waiverFileBreach returns the same `not one JSON object` breach.
+  - `core/skills/pull-work/scripts/mutation-targets-core.mjs:76:EqualityOperator` - at j + 1 = length the element is undefined, which never equals sorted[j] + 1.
+  - `core/skills/pull-work/scripts/mutation-targets-core.mjs:76:ConditionalExpression` - the second condition alone stops the loop at the end of the array.
+  - `core/skills/pull-work/scripts/mutation-targets-core.mjs:76:ArithmeticOperator` - `j - 1 < length` also holds for every index reached, and the second condition stops the loop at the end.
+- **Waiver drafts:**
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:73:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/mutation-step-core.mjs","mutator":"ConditionalExpression","source":"    phase !== undefined &&","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-step-core.mjs:73:ConditionalExpression`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:178:ArrayDeclaration` - `{"file":"core/skills/pull-work/scripts/mutation-step-core.mjs","mutator":"ArrayDeclaration","source":"  const headIds = new Set(head === null ? [] : roundIds(head, phase));","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-step-core.mjs:178:ArrayDeclaration`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:204:StringLiteral` - `{"file":"core/skills/pull-work/scripts/mutation-step-core.mjs","mutator":"StringLiteral","source":"  if (paths.length === 0) return '';","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-step-core.mjs:204:StringLiteral`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:385:MethodExpression` - `{"file":"core/skills/pull-work/scripts/mutation-step-core.mjs","mutator":"MethodExpression","source":"  return codeSpans(suite)[0]?.trim() ?? null;","diff":"codeSpans(suite)[0]","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-step-core.mjs:385:MethodExpression`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:448:EqualityOperator` - `{"file":"core/skills/pull-work/scripts/mutation-step-core.mjs","mutator":"EqualityOperator","source":"  for (let i = heading + 1; i < lines.length; i += 1) {","diff":"i <= lines.length","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-step-core.mjs:448:EqualityOperator`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:499:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/mutation-step-core.mjs","mutator":"ConditionalExpression","source":"        while (j < end && /^\\s+- /.test(this.lines[j])) {","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-step-core.mjs:499:ConditionalExpression`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:499:EqualityOperator` - `{"file":"core/skills/pull-work/scripts/mutation-step-core.mjs","mutator":"EqualityOperator","source":"        while (j < end && /^\\s+- /.test(this.lines[j])) {","diff":"j <= end","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-step-core.mjs:499:EqualityOperator`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:512:ConditionalExpression#2` - `{"file":"core/skills/pull-work/scripts/mutation-step-core.mjs","mutator":"ConditionalExpression","source":"    return [...ticks(f.line), ...f.subs.map((s) => ticks(s)[0]).filter((t) => t !== undefined)];","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-step-core.mjs:512:ConditionalExpression#2`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:512:MethodExpression` - `{"file":"core/skills/pull-work/scripts/mutation-step-core.mjs","mutator":"MethodExpression","source":"    return [...ticks(f.line), ...f.subs.map((s) => ticks(s)[0]).filter((t) => t !== undefined)];","diff":"f.subs.map(s => ticks(s)[0])","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-step-core.mjs:512:MethodExpression`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:523:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/mutation-step-core.mjs","mutator":"ConditionalExpression","source":"    while (last > start && this.lines[last].trim() === '') last -= 1;","diff":"true","occurrences":[1]}` - 2 survivors: `core/skills/pull-work/scripts/mutation-step-core.mjs:523:ConditionalExpression`, `core/skills/pull-work/scripts/mutation-step-core.mjs:523:ConditionalExpression#3`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:523:EqualityOperator#2` - `{"file":"core/skills/pull-work/scripts/mutation-step-core.mjs","mutator":"EqualityOperator","source":"    while (last > start && this.lines[last].trim() === '') last -= 1;","diff":"last >= start","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-step-core.mjs:523:EqualityOperator#2`
+  - `core/skills/pull-work/scripts/mutation-step-core.mjs:958:Regex` - `{"file":"core/skills/pull-work/scripts/mutation-step-core.mjs","mutator":"Regex","source":"  const cause = stopped[0]?.replace(/^Mutation stopped: /, '') ?? 'no result';","diff":"/Mutation stopped: /","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-step-core.mjs:958:Regex`
+  - `core/skills/pull-work/scripts/mutation-result-core.mjs:100:BlockStatement` - `{"file":"core/skills/pull-work/scripts/mutation-result-core.mjs","mutator":"BlockStatement","source":"  } catch {","diff":"{}","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-result-core.mjs:100:BlockStatement`
+  - `core/skills/pull-work/scripts/mutation-targets-core.mjs:76:EqualityOperator` - `{"file":"core/skills/pull-work/scripts/mutation-targets-core.mjs","mutator":"EqualityOperator","source":"    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;","diff":"j + 1 <= sorted.length","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-targets-core.mjs:76:EqualityOperator`
+  - `core/skills/pull-work/scripts/mutation-targets-core.mjs:76:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/mutation-targets-core.mjs","mutator":"ConditionalExpression","source":"    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-targets-core.mjs:76:ConditionalExpression`
+  - `core/skills/pull-work/scripts/mutation-targets-core.mjs:76:ArithmeticOperator` - `{"file":"core/skills/pull-work/scripts/mutation-targets-core.mjs","mutator":"ArithmeticOperator","source":"    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j += 1;","diff":"j - 1","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/mutation-targets-core.mjs:76:ArithmeticOperator`
+- **Files:** edit `tests/unit/mutation-result-core.test.mjs`; edit `tests/unit/mutation-round-core.test.mjs`; edit `tests/unit/mutation-step-core.test.mjs`; edit `tests/unit/mutation-targets-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap core/tools/workflow-core/tests/unit/p58-s03.test.mjs core/tools/workflow-core/tests/unit/p58-s04.test.mjs core/tools/workflow-core/tests/unit/p58-s05.test.mjs tests/unit/mutation-result-core.test.mjs tests/unit/mutation-round-core.test.mjs tests/unit/mutation-step-core.test.mjs tests/unit/mutation-targets-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Lint checked:** 4 files
