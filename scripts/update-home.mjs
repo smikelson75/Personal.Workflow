@@ -1,6 +1,15 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -67,7 +76,11 @@ function readModelEntries(front) {
   const inline = front[start].slice('model:'.length).trim();
   let entries = [];
   if (inline.startsWith('[')) {
-    entries = inline.replace(/^\[|\]\s*$/g, '').split(',').map(unquote).filter(Boolean);
+    entries = inline
+      .replace(/^\[|\]\s*$/g, '')
+      .split(',')
+      .map(unquote)
+      .filter(Boolean);
   } else if (inline !== '') {
     entries = [unquote(inline)];
   } else {
@@ -126,7 +139,9 @@ function renderClaudeForm(text, agent) {
     notices.push(`Agent default: ${agent}: effort ${DEFAULT_EFFORT} (${reason})`);
   }
 
-  const kept = parts.front.filter((line, i) => !(i >= start && i < end && start >= 0) && !/^reasoning-effort:/.test(line));
+  const kept = parts.front.filter(
+    (line, i) => !(i >= start && i < end && start >= 0) && !/^reasoning-effort:/.test(line),
+  );
   kept.push(`model: ${model}`, `effort: ${effort}`);
 
   const body = ['---', ...kept].map((line) => line + parts.eol).join('') + parts.rest;
@@ -154,7 +169,11 @@ function validateAgent(text) {
 
 // Dev-setup files (package manifests, Stryker configs, lint and format settings files) never ship to the Home Repo.
 function isExcludedFile(name) {
-  return SKIPPED_FILES.has(name) || /^stryker\.config\./.test(name) || /^(eslint\.config\.|prettier\.config\.|\.eslintrc|\.prettierrc)/.test(name);
+  return (
+    SKIPPED_FILES.has(name) ||
+    /^stryker\.config\./.test(name) ||
+    /^(eslint\.config\.|prettier\.config\.|\.eslintrc|\.prettierrc)/.test(name)
+  );
 }
 
 function walk(rel) {
@@ -170,6 +189,12 @@ function walk(rel) {
     }
   }
   return found;
+}
+
+// Text order: -1 when a sorts first, 1 when b sorts first, else 0.
+function compareText(a, b) {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
 }
 
 // Install map: source path -> Home Repo path, sorted by Home path.
@@ -194,7 +219,9 @@ function planInstall() {
   mapTree('language-addons', '.workflow-core/language-addons');
   mapTree('home', '');
 
-  return new Map([...plan].map(([homePath, rel]) => [homePath.replace(/^\//, ''), rel]).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  return new Map(
+    [...plan].map(([homePath, rel]) => [homePath.replace(/^\//, ''), rel]).sort(([a], [b]) => compareText(a, b)),
+  );
 }
 
 // Agent name: the source file name without `.agent.md`.
@@ -223,7 +250,9 @@ function fingerprint(plan) {
   const hash = createHash('sha256');
   for (const [homePath, sourcePath] of plan) {
     const content = contentFor(homePath, sourcePath).content.toString('utf8').replace(/\r\n/g, '\n');
-    hash.update(Buffer.concat([Buffer.from(homePath, 'utf8'), Buffer.from([0]), Buffer.from(content, 'utf8'), Buffer.from([0])]));
+    hash.update(
+      Buffer.concat([Buffer.from(homePath, 'utf8'), Buffer.from([0]), Buffer.from(content, 'utf8'), Buffer.from([0])]),
+    );
   }
   return hash.digest('hex').slice(0, 7);
 }
@@ -233,7 +262,10 @@ function fingerprint(plan) {
 function isSafeManifestPath(path) {
   if (typeof path !== 'string' || path === '' || /^[a-zA-Z]:|[\\\0]|^\//.test(path)) return false;
   const parts = path.split('/');
-  return !parts.some((part) => part === '' || part === '.' || part === '..' || /[:. ]$|:/.test(part)) && !/^(\.git|git~\d+)$/i.test(parts[0]);
+  return (
+    !parts.some((part) => part === '' || part === '.' || part === '..' || /[:. ]$|:/.test(part)) &&
+    !/^(\.git|git~\d+)$/i.test(parts[0])
+  );
 }
 
 function readManifest(path) {
@@ -256,7 +288,9 @@ function removeEmptyParents(home, file) {
 }
 
 function manifestPathFor(home) {
-  const gitPath = execFileSync('git', ['-C', home, 'rev-parse', '--git-path', 'personal-workflow'], { encoding: 'utf8' }).trim();
+  const gitPath = execFileSync('git', ['-C', home, 'rev-parse', '--git-path', 'personal-workflow'], {
+    encoding: 'utf8',
+  }).trim();
   return join(resolve(home, gitPath), 'manifest.json');
 }
 
@@ -268,7 +302,9 @@ const EXCLUDE_BLOCK = new RegExp(
 );
 
 function excludePathFor(home) {
-  const gitPath = execFileSync('git', ['-C', home, 'rev-parse', '--git-path', 'info/exclude'], { encoding: 'utf8' }).trim();
+  const gitPath = execFileSync('git', ['-C', home, 'rev-parse', '--git-path', 'info/exclude'], {
+    encoding: 'utf8',
+  }).trim();
   return resolve(home, gitPath);
 }
 
@@ -280,7 +316,10 @@ function writeExcludeBlock(home, homePaths) {
   const existing = existsSync(path) ? readFileSync(path, 'utf8') : '';
   const block = [EXCLUDE_BEGIN, ...homePaths.map((p) => `/${p}`), EXCLUDE_END].join('\n') + '\n';
   if (EXCLUDE_BLOCK.test(existing)) {
-    writeFileSync(path, existing.replace(EXCLUDE_BLOCK, () => block));
+    writeFileSync(
+      path,
+      existing.replace(EXCLUDE_BLOCK, () => block),
+    );
     return;
   }
   const separator = existing === '' || existing.endsWith('\n') ? '' : '\n';
@@ -308,9 +347,24 @@ const REGEX_LITERAL = /\/(?:\\.|\[(?:\\.|[^\]\\\r\n])*\]|[^/\\[\r\n])+\//y;
 const WORD = /[\p{ID_Continue}$#\u200C\u200D]+/uy;
 const PUNCTUATOR = /\.\.\.|\?\.(?!\d)|\+\+|--|[\s\S]/y;
 // After one of these words a `/` starts a regex literal; after any other word it divides.
-const BEFORE_EXPRESSION = new Set(
-  ['await', 'case', 'default', 'delete', 'do', 'else', 'extends', 'in', 'instanceof', 'new', 'of', 'return', 'throw', 'typeof', 'void', 'yield'],
-);
+const BEFORE_EXPRESSION = new Set([
+  'await',
+  'case',
+  'default',
+  'delete',
+  'do',
+  'else',
+  'extends',
+  'in',
+  'instanceof',
+  'new',
+  'of',
+  'return',
+  'throw',
+  'typeof',
+  'void',
+  'yield',
+]);
 const CONTROL_HEADS = new Set(['if', 'while', 'for', 'with']);
 
 const isPunct = (token, text) => token?.type === 'punct' && token.text === text;
@@ -332,6 +386,21 @@ function regexMayFollow(tokens) {
   if (last.type !== 'punct') return false;
   if (last.text === ')') return last.closesHead;
   return !['mark', ']', '++', '--'].includes(last.text);
+}
+
+// Keeps the paren and brace stacks in step with a `(`, `)`, `{` or `}` token. Returns true only for the `}` that
+// closes a `${`.
+function trackBracket(token, { tokens, parens, braces }) {
+  if (token.text === '(') {
+    parens.push(opensControlHead(tokens));
+  } else if (token.text === ')') {
+    token.closesHead = parens.pop() === true;
+  } else if (token.text === '{') {
+    braces.push(false);
+  } else if (token.text === '}') {
+    return braces.pop() === true;
+  }
+  return false;
 }
 
 // Splits JS source into word, punct, str and other tokens. Comments are dropped; regex literals and templates with
@@ -374,13 +443,7 @@ function tokenize(source) {
     } else {
       const [text] = take(PUNCTUATOR);
       const token = { type: 'punct', text };
-      if (text === '(') {
-        parens.push(opensControlHead(tokens));
-      } else if (text === ')') {
-        token.closesHead = parens.pop() === true;
-      } else if (text === '{') {
-        braces.push(false);
-      } else if (text === '}' && braces.pop() === true) {
+      if (trackBracket(token, { tokens, parens, braces })) {
         readTemplate(true);
         continue;
       }
@@ -450,6 +513,39 @@ function isValidSettings(text) {
   return Array.isArray(deny) && deny.length > 0 && deny.every((rule) => typeof rule === 'string');
 }
 
+// The top-level folder Git reports for dir, or null when Git fails.
+function gitTopLevel(dir) {
+  try {
+    return execFileSync('git', ['-C', dir, 'rev-parse', '--show-toplevel'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return null;
+  }
+}
+
+// Source checks in order: agent frontmatter, settings file, third-party imports. Returns the first failure or null.
+function checkSource(plan) {
+  for (const rel of walk('core/agents').sort()) {
+    const name = rel.slice('core/agents/'.length);
+    if (name.includes('/') || !name.endsWith('.agent.md')) continue;
+    if (validateAgent(readFileSync(join(sourceRoot, rel), 'utf8')) !== null) {
+      return { category: 'invalid-agent', detail: rel };
+    }
+  }
+
+  if (!isValidSettings(readFileSync(join(sourceRoot, SETTINGS_SOURCE), 'utf8'))) {
+    return { category: 'invalid-settings', detail: SETTINGS_SOURCE };
+  }
+
+  for (const sourcePath of [...new Set(plan.values())].filter((rel) => rel.endsWith('.mjs')).sort()) {
+    const specifier = findThirdPartyImport(readFileSync(join(sourceRoot, sourcePath), 'utf8'));
+    if (specifier !== null) return { category: 'third-party-import', detail: `${sourcePath}: ${specifier}` };
+  }
+  return null;
+}
+
 // Validation step: returns null when the Home Repo target is safe, else { category, detail }.
 // Runs before any write. Order matters: the first failing check wins.
 function checkHome(arg) {
@@ -459,17 +555,10 @@ function checkHome(arg) {
   if (!existsSync(home) || !statSync(home).isDirectory()) return { category: 'home-not-found', detail: arg };
   const homeReal = realpathSync.native(home);
 
-  if (isSameOrInside(homeReal, realpathSync.native(sourceRoot))) return { category: 'home-is-source', detail: homeReal };
+  if (isSameOrInside(homeReal, realpathSync.native(sourceRoot)))
+    return { category: 'home-is-source', detail: homeReal };
 
-  let top = null;
-  try {
-    top = execFileSync('git', ['-C', homeReal, 'rev-parse', '--show-toplevel'], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-  } catch {
-    top = null;
-  }
+  const top = gitTopLevel(homeReal);
   if (!top || normalizeCase(realpathSync.native(top)) !== normalizeCase(homeReal)) {
     return { category: 'home-not-git', detail: homeReal };
   }
@@ -483,23 +572,9 @@ function checkHome(arg) {
     if (!existsSync(join(sourceRoot, rel))) return { category: 'incomplete-source', detail: rel };
   }
 
-  for (const rel of walk('core/agents').sort()) {
-    const name = rel.slice('core/agents/'.length);
-    if (name.includes('/') || !name.endsWith('.agent.md')) continue;
-    if (validateAgent(readFileSync(join(sourceRoot, rel), 'utf8')) !== null) {
-      return { category: 'invalid-agent', detail: rel };
-    }
-  }
-
-  if (!isValidSettings(readFileSync(join(sourceRoot, SETTINGS_SOURCE), 'utf8'))) {
-    return { category: 'invalid-settings', detail: SETTINGS_SOURCE };
-  }
-
   const plan = planInstall();
-  for (const sourcePath of [...new Set(plan.values())].filter((rel) => rel.endsWith('.mjs')).sort()) {
-    const specifier = findThirdPartyImport(readFileSync(join(sourceRoot, sourcePath), 'utf8'));
-    if (specifier !== null) return { category: 'third-party-import', detail: `${sourcePath}: ${specifier}` };
-  }
+  const sourceFailure = checkSource(plan);
+  if (sourceFailure) return sourceFailure;
 
   const planned = new Set(plan.keys());
   for (const rel of readManifest(manifestPathFor(homeReal))?.files ?? []) planned.add(rel);
@@ -510,6 +585,47 @@ function checkHome(arg) {
   if (tracked.length > 0) return { category: 'tracked-workflow-files', detail: tracked.join(', ') };
 
   return null;
+}
+
+// Writes every planned file. Returns the counts and the notices grouped by agent name.
+function writePlannedFiles({ home, plan, previousFiles, progress }) {
+  let installed = 0;
+  let replaced = 0;
+  const noticesByAgent = new Map();
+  for (const [homePath, sourcePath] of plan) {
+    progress.path = homePath;
+    const target = join(home, homePath);
+    const { content, notices } = contentFor(homePath, sourcePath);
+    if (notices.length > 0) {
+      const name = agentName(sourcePath);
+      noticesByAgent.set(name, [...(noticesByAgent.get(name) ?? []), ...notices]);
+    }
+    if (!previousFiles.has(homePath)) {
+      installed += 1;
+    } else if (!existsSync(target) || !readFileSync(target).equals(content)) {
+      replaced += 1;
+    }
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, content);
+  }
+  return { installed, replaced, noticesByAgent };
+}
+
+// Deletes the previously installed files that the plan no longer holds. Returns the number removed.
+function removeDroppedFiles({ home, plan, previousFiles, progress }) {
+  let removed = 0;
+  for (const homePath of previousFiles) {
+    if (plan.has(homePath)) continue;
+    progress.path = homePath;
+    const target = join(home, homePath);
+    // A folder is left alone: it can hold files just installed, or files the Update Script did not install.
+    if (existsSync(target) && !statSync(target).isDirectory()) {
+      rmSync(target);
+      removeEmptyParents(home, target);
+    }
+    removed += 1;
+  }
+  return removed;
 }
 
 function main() {
@@ -528,59 +644,36 @@ function main() {
 
   const plan = planInstall();
   const version = fingerprint(plan);
-  let installed = 0;
-  let replaced = 0;
-  let removed = 0;
 
   // Mark the install incomplete before the first write. It keeps the previous version
   // and lists every path that may be touched, so a failed run can be rerun cleanly.
-  const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-  const touched = [...new Set([...previousFiles, ...plan.keys()])].sort(compare);
+  const touched = [...new Set([...previousFiles, ...plan.keys()])].sort(compareText);
   mkdirSync(dirname(manifestPath), { recursive: true });
   writeFileSync(
     manifestPath,
     JSON.stringify({ version: previous?.version ?? 'none', status: 'incomplete', files: touched }, null, 2) + '\n',
   );
 
-  let current = null;
-  const noticesByAgent = new Map();
+  const run = { home, plan, previousFiles, progress: { path: null } };
+  let written;
+  let removed;
   try {
-    for (const [homePath, sourcePath] of plan) {
-      current = homePath;
-      const target = join(home, homePath);
-      const { content, notices } = contentFor(homePath, sourcePath);
-      if (notices.length > 0) {
-        const name = agentName(sourcePath);
-        noticesByAgent.set(name, [...(noticesByAgent.get(name) ?? []), ...notices]);
-      }
-      if (!previousFiles.has(homePath)) {
-        installed += 1;
-      } else if (!existsSync(target) || !readFileSync(target).equals(content)) {
-        replaced += 1;
-      }
-      mkdirSync(dirname(target), { recursive: true });
-      writeFileSync(target, content);
-    }
-
-    for (const homePath of previousFiles) {
-      if (plan.has(homePath)) continue;
-      current = homePath;
-      const target = join(home, homePath);
-      if (existsSync(target)) {
-        rmSync(target);
-        removeEmptyParents(home, target);
-      }
-      removed += 1;
-    }
+    // Old names go first. A name that changed only in letter case is the same file on a
+    // file system that ignores letter case, so removing it after the write would delete the new file.
+    removed = removeDroppedFiles(run);
+    written = writePlannedFiles(run);
   } catch {
-    console.log(`update failed: copy-failed: ${current}`);
+    console.log(`update failed: copy-failed: ${run.progress.path}`);
     process.exitCode = 1;
     return;
   }
+  const { installed, replaced, noticesByAgent } = written;
 
   const completed = { version, status: 'complete', files: [...plan.keys()] };
   if (plan.has(SETTINGS_HOME)) {
-    completed.claudeSettings = createHash('sha256').update(contentFor(SETTINGS_HOME, plan.get(SETTINGS_HOME)).content).digest('hex');
+    completed.claudeSettings = createHash('sha256')
+      .update(contentFor(SETTINGS_HOME, plan.get(SETTINGS_HOME)).content)
+      .digest('hex');
   }
   writeFileSync(manifestPath, JSON.stringify(completed, null, 2) + '\n');
   writeExcludeBlock(home, [...plan.keys()]);

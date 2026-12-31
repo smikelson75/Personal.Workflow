@@ -3,7 +3,7 @@
 - Spec: [home-repo-workflow-spec.md](../../specs/home-repo-workflow-spec.md)
 - Lane: standard
 - Next: done
-- Tests locked: `45f6528`
+- Tests locked: `bd5fdee`
 - Oracle: `tests/home-repo-workflow`
 - Phase base: `007c02b`
 - Reconciled: `45f6528`
@@ -11,7 +11,7 @@
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies, ADR 0001); the product is Workflow Core under `core/`, `language-addons/`, `README.md`, and small Node scripts.
 - harness: `node --test --test-reporter=tap "tests/home-repo-workflow/*.test.mjs"` - drives scripts through `core/tools/workflow-core/support/harness.mjs` (`tempRepo().run`) and reads files through its `read`/`lines`; runs
-- suite baseline: 4027 of 4027 pass on the seven-glob Gate suite (P22 Gate, 2026-12-29)
+- suite baseline: 4701 of 4701 pass on the seven-glob Gate suite (P23 Gate, 2026-12-31): 4700 in the full run, and `[R227-01]` in the rerun after the Late Fix
 - mutation: stryker-node-esm (node-esm)
 - `README.md` and `language-addons/README.md` are Tracked Docs of `home-repo-workflow` (refreshed before Branch Landing); no locked test of this plan reads their prose
 - in place: locked-tests guard `.github/hooks/scripts/guard-locked-tests.mjs` finds the repository from the edited file (on-disk spelling) and denies with top-level and `hookSpecificOutput` fields; registered for Copilot CLI (`.github/hooks/locked-tests.json`) and Claude Code (`.claude/settings.json`, command `node .github/hooks/scripts/guard-locked-tests.mjs`, no matcher); `README.md` copy steps install both and note the trusted-folder rule; live-probed in both Harnesses (copy layout); Update Script `scripts/update-home.mjs` (install map, `manifest.json` under `git rev-parse --git-path personal-workflow`, `.git/info/exclude` managed block, no network); Launch Script `home/launch.mjs` + `home/launch.cmd` (session plugin `workflow-stack` with add-on skills and the guard hook, passed via `--add-dir`/`--plugin-dir`); Home layout parity (P04): the Launch Script sets `WORKFLOW_HOME`; seven skills and `planner` carry a `Core paths:` line mapping `.github/...` to the Home install (ADR 0002); all seven agents (`coder`, `planner`, `repo-scout`, `test-author`, `test-reviewer`, `code-review`, and skill-review's `skill-reviewer`) list Copilot and Claude Code tool names and install to `.claude/agents/`; README copy block also fills `.claude\skills` and `.claude\agents` (Claude Code sees only `.claude/`); live-probed in Home layout: Claude Code dispatches `repo-scout` and `code-review` by name
@@ -81,3 +81,4 @@
 | P20 | `/eslint-node-esm` sets up and repairs a Project Repo | completed | R192 | [phase-20](phase-20.md) |
 | P21 | `Personal.Workflow` adopts `eslint-node-esm` | completed | R131 (`Lint Config`, root settings files, import rule) | [phase-21](phase-21.md) |
 | P22 | Locked unit suites count in the stryker-node-esm gate | completed | R131 (unit suite, import rule, left-out suite), R162 (`unitSuites`), R163 (check order), R166 (guardrail content) | [phase-22](phase-22.md) |
+| P23 | The Update Script keeps files whose names change only in letter case | completed | R36 (mirror, names that change only in letter case) | [phase-23](phase-23.md) |

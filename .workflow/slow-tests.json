@@ -311,6 +311,11 @@
       "seconds": 80
     },
     {
+      "path": "core/tools/workflow-core/tests/acceptance/p23-s03.test.mjs",
+      "state": "waiting",
+      "seconds": 5.8
+    },
+    {
       "path": "core/tools/workflow-core/tests/acceptance/p25-s02.test.mjs",
       "state": "waiting",
       "seconds": 9.3
@@ -1698,6 +1703,16 @@
       "path": "tests/home-repo-workflow/p22-s08.test.mjs",
       "state": "waiting",
       "seconds": 27.7
+    },
+    {
+      "path": "tests/home-repo-workflow/p23-s02.test.mjs",
+      "state": "waiting",
+      "seconds": 22.1
+    },
+    {
+      "path": "tests/home-repo-workflow/p23-s04.test.mjs",
+      "state": "waiting",
+      "seconds": 20.6
     },
     {
       "path": "tests/skill-review/p03-s04.test.mjs",
