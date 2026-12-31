@@ -2,7 +2,7 @@
 // Personal.Workflow only when every check passes; otherwise the planned edit is restored. Only the Home Repo's
 // Review Record is written, and only after the commit exists.
 import { spawnSync } from 'node:child_process';
-import { rmSync } from 'node:fs';
+import { lstatSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { commitPaths } from './approve.mjs';
 import { fixFail, fixPreflight } from './fix.mjs';
@@ -43,13 +43,32 @@ function changedPaths(root, env) {
   return paths;
 }
 
-// Puts each path back to HEAD: unstaged, then checked out when HEAD holds it, else deleted.
+// True when something that is not a folder stands at `file`; a folder is never deleted here.
+function isFileAt(file) {
+  try {
+    return !lstatSync(file).isDirectory();
+  } catch (err) {
+    if (err.code === 'ENOENT' || err.code === 'ENOTDIR') return false;
+    throw err;
+  }
+}
+
+// Puts each path back to HEAD. HEAD is read for every path first, then the paths HEAD does not hold are
+// unstaged and deleted when a file stands there, and last the paths HEAD holds are unstaged and checked out.
+// With core.ignorecase true, two paths that differ only in letter case are the same file on disk, so every
+// removal runs before any checkout.
 function restore(root, env, paths) {
+  const held = new Set(paths.filter((path) => git(root, env, ['cat-file', '-e', `HEAD:${path}`]).status === 0));
   for (const path of paths) {
+    if (held.has(path)) continue;
     git(root, env, ['reset', '-q', 'HEAD', '--', `:(literal)${path}`]);
-    const inHead = git(root, env, ['cat-file', '-e', `HEAD:${path}`]).status === 0;
-    if (inHead) git(root, env, ['checkout', 'HEAD', '--', `:(literal)${path}`]);
-    else rmSync(join(root, ...path.split('/')), { force: true });
+    const file = join(root, ...path.split('/'));
+    if (isFileAt(file)) rmSync(file, { force: true });
+  }
+  for (const path of paths) {
+    if (!held.has(path)) continue;
+    git(root, env, ['reset', '-q', 'HEAD', '--', `:(literal)${path}`]);
+    git(root, env, ['checkout', 'HEAD', '--', `:(literal)${path}`]);
   }
 }
 
@@ -62,7 +81,7 @@ function runChecks(root, env) {
   if (spawnSync(process.execPath, [join(root, WORKFLOW_CHECK)], opts).status !== 0) return 'workflow-check failed';
 
   const files = suiteFiles(root);
-  if (files.length &&spawnSync(process.execPath, ['--test', ...files], { ...opts, cwd: root }).status !== 0) {
+  if (files.length && spawnSync(process.execPath, ['--test', ...files], { ...opts, cwd: root }).status !== 0) {
     return 'test suite failed';
   }
   return null;
@@ -86,7 +105,7 @@ function readNow(home) {
 }
 
 // Restores the planned changed paths and returns the failure line for `reason`.
-function refuse(root, env, id, isPlanned, reason) {
+function refuse({ root, env, id, isPlanned }, reason) {
   restore(root, env, changedPaths(root, env).filter(isPlanned));
   return checkFailed(id, reason);
 }
@@ -110,23 +129,24 @@ export function fixCommitCommand(args, env, cwd) {
   const cause = record.causes.find((c) => c.id === id);
 
   const isPlanned = plannedMatcher(root, env, pick.files);
+  const run = { root, env, id, isPlanned };
   const edited = changedPaths(root, env).filter(isPlanned);
   if (edited.length === 0) return checkFailed(id, 'no edit');
 
   const missing = missingTestFolders(root);
-  if (missing.length) return refuse(root, env, id, isPlanned, `missing-test-folder: ${missing.join(', ')}`);
+  if (missing.length) return refuse(run, `missing-test-folder: ${missing.join(', ')}`);
 
   const failed = runChecks(root, env);
-  if (failed) return refuse(root, env, id, isPlanned, failed);
+  if (failed) return refuse(run, failed);
 
   const after = changedPaths(root, env);
   const unplanned = after.filter((p) => !isPlanned(p));
-  if (unplanned.length) return refuse(root, env, id, isPlanned, `unplanned change: ${unplanned.join(', ')}`);
+  if (unplanned.length) return refuse(run, `unplanned change: ${unplanned.join(', ')}`);
 
   // The checks may have changed the Review Record; the named Cause must still be confirmed to commit.
   const beforeCommit = readNow(home);
   if (beforeCommit?.causes?.find((c) => c.id === id)?.state !== 'confirmed') {
-    return refuse(root, env, id, isPlanned, 'record changed');
+    return refuse(run, 'record changed');
   }
 
   // The paths as git spells them, so the commit names the file that changed.
@@ -134,7 +154,7 @@ export function fixCommitCommand(args, env, cwd) {
   if (paths.length === 0) return checkFailed(id, 'no edit');
 
   const committed = commitPaths(root, env, paths, subjectOf(pick, cause));
-  if (committed.problem) return refuse(root, env, id, isPlanned, `commit failed: ${committed.problem}`);
+  if (committed.problem) return refuse(run, `commit failed: ${committed.problem}`);
 
   const sha = committed.sha;
   const at = env.SKILL_REVIEW_NOW || new Date().toISOString();

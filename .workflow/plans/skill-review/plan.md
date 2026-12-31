@@ -2,8 +2,8 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: carry-forward P18
-- Tests locked: `ac4f7df`
+- Next: plan P19
+- Tests locked: `77b9a25`
 - Oracle: `tests/skill-review`
 - Phase base: `9cdeafb`
 - Reconciled: `ca463909166102247f0b80f2e52cf9fbe940e592`
@@ -57,7 +57,7 @@
 - Requirement IDs are unique across the specs. R184 is in `workflow-core-spec.md`; this plan owns its scenarios `R184-07` to `R184-09`, because only this plan may change its locked suites (P17).
 
 ## Carry-forward
-- hold P18 (cross-plan): `workflow-core` has not delivered R213 to R217 and R220 (its P53, P54, and P55), and no `Slow Test List` exists, so R219 allows no move Card. `node .github/skills/work-planner/scripts/slow-tests.mjs list --product skill-review --top 20` fails because the script does not exist. Clears when those three Phases are `completed` on `main` and that command prints entries. The 20 files come from the first commit that holds `.workflow/slow-tests.json`, not from a later fill.
+- hold P19 (cross-plan): `workflow-core` has not delivered R213 to R217 and R220 (its P53, P54, and P55), and no `Slow Test List` exists, so R219 allows no move Card. `node .github/skills/work-planner/scripts/slow-tests.mjs list --product skill-review --top 20` fails because the script does not exist. Clears when those three Phases are `completed` on `main` and that command prints entries. The 20 files come from the first commit that holds `.workflow/slow-tests.json`, not from a later fill.
 - P15 review (not high-confidence, no card): `handoffs.mjs` revision count uses `spawnSync` with the default 1 MB output cap, so a very large `git log` makes `r` fall back to 0; a Handoff written but not yet committed can undercount `r` by one.
 - P13: Developer action, not a card: Q-plain-pick needs one real `/skill-review` run per Harness after P13, checking that every printed pick-list line is in the run's message and no question form comes before the pick.
 - P12: Developer action, not a card: run the known-answer Deep Reviews of S5, S1, and the agent-model-pin `brain-storm` Conversation (R56, R75 examples, Q-recall, Q-false-alarms) before approving `/skill-review setup`, and stop each at its Observation Review. An approved run before setup takes `O13` and `C01`.
@@ -84,4 +84,5 @@
 | P15 | Handoff re-read hint and left-out setting commands | completed | R112, R105 (model and effort commands), R75, R74, R55 | [phase-15](phase-15.md) |
 | P16 | Rules at the version that ran, and /fix-cause on core/ | completed | R144, R181, R182, R63, R67, R68, R69, R70, R72, R73, R75, R83 (amendments), Q-version-found | [phase-16](phase-16.md) |
 | P17 | The locked suites read `core/` | completed | workflow-core R184 (the `skill-review` suites) | [phase-17](phase-17.md) |
-| P18 | The 20 slowest `skill-review` test files move to locked unit tests; planned in as many Phases as the files need | planned | R219, Q-no-lost-ids-in-a-move, Q-slow-files-settled | |
+| P18 | A failed check puts every planned path back | completed | R70 (the edit is restored after a failed check) | [phase-18](phase-18.md) |
+| P19 | The 20 slowest `skill-review` test files move to locked unit tests; planned in as many Phases as the files need | planned | R219, Q-no-lost-ids-in-a-move, Q-slow-files-settled | |
