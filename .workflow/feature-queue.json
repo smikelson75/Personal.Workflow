@@ -10,12 +10,51 @@
       "source": ".workflow/incubations/lean-verification-and-module-cards.md"
     },
     {
+      "name": "workflow-context-simplification-f98d7",
+      "products": [
+        "workflow-check",
+        "home-repo-workflow",
+        "workflow-core"
+      ],
+      "source": ".workflow/incubations/workflow-context-simplification.md"
+    },
+    {
+      "name": "pull-work-defect-reduction-cror7",
+      "products": [
+        "workflow-core"
+      ],
+      "focus": "Wave 1 deterministic defect controls: 4 shared core/ platform helpers (safe-git, paths, text, exec-chunk), scripted locked-test impact sweep before Phase Review, and Late Fix structural circuit-breaker (incubate .workflow/incubations/pull-work-defect-reduction.md first)"
+    },
+    {
       "name": "git-backed-archival-and-retrieval-g1b7h",
       "products": [
         "workflow-core",
         "skill-review"
       ],
-      "focus": "Fast Git-backed archival of completed phase-NN.md and finished Incubations plus shared Git-history retrieval (incubate .workflow/incubations/git-backed-archival-and-retrieval.md first)"
+      "source": ".workflow/incubations/git-backed-archival-and-retrieval.md"
+    },
+    {
+      "name": "workflow-health-checks-1tpvb",
+      "products": [
+        "workflow-core"
+      ],
+      "focus": "On-demand /health structural checks (ESM dead-code reachability, contract/retired drift, context-weight gauges), thin Dispatch/Audit ritual wrappers, and large Bash output filtering (incubate .workflow/incubations/workflow-health-checks.md first)"
+    },
+    {
+      "name": "antigravity-harness-lu9ev",
+      "products": [
+        "home-repo-workflow",
+        "workflow-core",
+        "skill-review"
+      ],
+      "focus": "First-class Antigravity CLI (agy) Harness support across Update Script, Launch Script, guard-locked-tests, agents/skills, and Skill Review logs (incubate .workflow/incubations/antigravity-harness.md first)"
+    },
+    {
+      "name": "cross-model-review-and-decisions-6d1at",
+      "products": [
+        "workflow-core"
+      ],
+      "focus": "Wave 2 cross-model judgment levers with confirm-or-drop check after Slot 5: Phase Lead 3-way materiality gate and tier-aware Decisions density (incubate .workflow/incubations/cross-model-review-and-decisions.md first)"
     },
     {
       "name": "multi-spec-alignment-and-slicing-twv19",
