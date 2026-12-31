@@ -1,7 +1,7 @@
 # Behavior Spec - Workflow Core
 
 ## Sources
-- Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`), `context-2026-12-06-0922.md` (R17 amend, R126-R129; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-07-2004.md` (R23 amend, R133-R137; builds on `context-2026-12-06-0922.md`), `context-2026-12-08-1611.md` (R100 amend, R138-R143; builds on `context-2026-12-07-2004.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`), `context-2026-12-11-0735.md` (R99, R122, R137 amend; R145-R149; builds on `context-2026-12-08-1611.md`, `context-2026-12-07-2004.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-12-2048.md` (R126-R129 amend; `workflow-core` R150-R161, R164; builds on `context-2026-12-11-0735.md`, `context-2026-12-06-0922.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-13-0125.md` (R157 restated; builds on `context-2026-12-12-2048.md`, `context-2026-11-29-0926.md`), `context-2026-12-13-2115.md` (`workflow-core` R168; builds on `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`), `context-2026-12-16-2045.md` (R147, R150 restated; R169-R173; builds on `context-2026-12-13-2115.md`, `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`, `context-2026-12-11-0735.md`), `context-2026-12-16-2126.md` (R174-R178; builds on `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`), `context-2026-12-17-1810.md` (R145, R147, R174-R176, R178 restated; R177 retired; builds on `context-2026-12-16-2126.md`, `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`), `context-2026-12-19-2005.md` (R183, R184; builds on `context-2026-12-17-1810.md`, `context-2026-12-13-2115.md`, `context-2026-12-08-1611.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`, `context-2026-11-25-1955.md`), `context-2026-12-19-2243.md` (R185-R191; builds on `context-2026-12-19-2005.md`), `context-2026-12-22-1957.md` (`workflow-core` R193-R200; builds on `context-2026-12-19-2243.md`, `context-2026-12-19-2005.md`), `context-2026-12-26-2225.md` (R122, R127-R129, R137, R146, R155, R158, R170 restated; R160 retired; R201-R207; builds on `context-2026-12-22-1957.md`, `context-2026-12-16-2045.md`, `context-2026-12-12-2048.md`, `context-2026-12-11-0735.md`, `context-2026-12-06-0922.md`), `context-2026-12-27-1256.md` (R193, R195 restated; R208-R211; builds on `context-2026-12-26-2225.md`, `context-2026-12-22-1957.md`), `context-2026-12-28-2140.md` (R145, R147, R149, R204 restated; `workflow-core` R212-R218, R220; builds on `context-2026-12-27-1256.md`, `context-2026-12-22-1957.md`, `context-2026-12-19-2005.md`)
+- Sessions: `context-2026-11-21-1442.md` (builds on `context-2026-11-20-1124.md`), `context-2026-11-29-1756.md` (R92-R101; builds on `context-2026-11-21-1442.md`), `context-2026-12-02-2019.md` (R15 amend, R115-R122; builds on `context-2026-11-29-1756.md`), `context-2026-12-06-0922.md` (R17 amend, R126-R129; builds on `context-2026-11-26-1201.md`, `context-2026-12-02-2019.md`), `context-2026-12-07-2004.md` (R23 amend, R133-R137; builds on `context-2026-12-06-0922.md`), `context-2026-12-08-1611.md` (R100 amend, R138-R143; builds on `context-2026-12-07-2004.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`), `context-2026-12-11-0735.md` (R99, R122, R137 amend; R145-R149; builds on `context-2026-12-08-1611.md`, `context-2026-12-07-2004.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-12-2048.md` (R126-R129 amend; `workflow-core` R150-R161, R164; builds on `context-2026-12-11-0735.md`, `context-2026-12-06-0922.md`, `context-2026-12-02-2019.md`, `context-2026-11-29-1756.md`), `context-2026-12-13-0125.md` (R157 restated; builds on `context-2026-12-12-2048.md`, `context-2026-11-29-0926.md`), `context-2026-12-13-2115.md` (`workflow-core` R168; builds on `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`), `context-2026-12-16-2045.md` (R147, R150 restated; R169-R173; builds on `context-2026-12-13-2115.md`, `context-2026-12-13-0125.md`, `context-2026-12-12-2048.md`, `context-2026-12-11-0735.md`), `context-2026-12-16-2126.md` (R174-R178; builds on `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`), `context-2026-12-17-1810.md` (R145, R147, R174-R176, R178 restated; R177 retired; builds on `context-2026-12-16-2126.md`, `context-2026-12-16-2045.md`, `context-2026-12-11-0735.md`), `context-2026-12-19-2005.md` (R183, R184; builds on `context-2026-12-17-1810.md`, `context-2026-12-13-2115.md`, `context-2026-12-08-1611.md`, `context-2026-12-06-0922.md`, `context-2026-12-01-0907.md`, `context-2026-11-25-1955.md`), `context-2026-12-19-2243.md` (R185-R191; builds on `context-2026-12-19-2005.md`), `context-2026-12-22-1957.md` (`workflow-core` R193-R200; builds on `context-2026-12-19-2243.md`, `context-2026-12-19-2005.md`), `context-2026-12-26-2225.md` (R122, R127-R129, R137, R146, R155, R158, R170 restated; R160 retired; R201-R207; builds on `context-2026-12-22-1957.md`, `context-2026-12-16-2045.md`, `context-2026-12-12-2048.md`, `context-2026-12-11-0735.md`, `context-2026-12-06-0922.md`), `context-2026-12-27-1256.md` (R193, R195 restated; R208-R211; builds on `context-2026-12-26-2225.md`, `context-2026-12-22-1957.md`), `context-2026-12-28-2140.md` (R145, R147, R149, R204 restated; `workflow-core` R212-R218, R220; builds on `context-2026-12-27-1256.md`, `context-2026-12-22-1957.md`, `context-2026-12-19-2005.md`), `context-2026-12-30-2151.md` (R225-R227; builds on `context-2026-12-30-1255.md`)
 - Language: `.workflow/language.md`
 - Companion specs: [workflow-check-spec.md](workflow-check-spec.md) holds R2, R11, and R18 from the same Session; [home-repo-workflow-spec.md](home-repo-workflow-spec.md) holds the Update Script, agent pins, the `Stack:` statement (R38), and the mutation `Language Add-ons` that implement the `Mutation Contract` (R45, R130-R132), the `core/` source folder with its Workflow source definition (R179), and the lint add-on that implements the lint script (R131, R132, R192); [workflow-core-spec.md](workflow-core-spec.md) holds Glossary input contracts.
 
@@ -2565,6 +2565,94 @@
   - Given P06 edits 2 modules that each have `waiting` tests, when it is planned, then there is still only 1 such Card.
   - Given a `Relief` `Phase` edits `src/total.mjs`, when `/work-planner calc` plans it, then no such Card is added (failure guard).
 
+### R225 - Test helpers copy a template instead of building each repository
+- Data:
+  - **Shared test helpers**: `core/tools/workflow-core/support/harness.mjs` and `core/tools/workflow-core/support/gate-repo.mjs`.
+  - **Git start**: one `git` process that the measured Node process starts itself. A process that Git starts on its own does not count.
+  - **Template**: a repository that one test process builds once, outside the Project Repo, and then copies.
+  - **Temporary repository**: what `tempRepo()` returns. It is on branch `main`, has no commit and an empty working tree, and its own Git config holds `core.autocrlf` `false`, `user.name` `t`, and `user.email` `t@t`.
+  - **Default gate repository**: what `gateRepo()` returns when none of `products`, `suite`, `known`, and `trace` is passed. An option with the value `undefined` counts as not passed. It has the commit `docs: start main` on `main` and the commit `docs(calc): start P04` on `workflow/calc-p04`, which is checked out, and `git status --porcelain` is empty.
+- Rules:
+  - The first `tempRepo()` call of a test process builds the template, and the first default `gateRepo()` call builds its own. Importing a helper builds nothing. Every later such call in that process makes 0 Git starts.
+  - A `gateRepo()` call that passes one of the 4 options starts from a copy of the temporary repository and makes its own commits, because the options change committed content.
+  - **Copies are independent**: a file, commit, branch, or config change in one copy, or its `cleanup()`, changes neither the template nor another copy. `cleanup()` removes the copy and never the template.
+  - **Run log**: each `gateRepo()` result has its own run log outside its repository. `ran()` returns only the test files that ran in that repository, also for the test files that came with the template.
+  - **Template lifetime**: the templates are removed when the test process exits, also after a failed test, an uncaught error, or `process.exit()`. A process that is killed can leave one behind; no other process ever reads it.
+  - `commit(message)` makes exactly 2 Git starts (`git add`, `git commit`) and returns the full commit ID that `git rev-parse HEAD` gives. Author and committer stay `t <t@t>`, also when a test changed the user in the repository's config.
+    - The ID is read in this order: a detached `HEAD` file holds it; else the file of the branch that `HEAD` names; else that branch's line in `packed-refs`.
+    - **Fallback**: when `.git` is not a folder, or none of these gives a full commit ID, `commit()` asks `git rev-parse HEAD`. This is the only case with a third Git start.
+  - `results()` makes 0 Git starts when `.git` is a folder. When `.git` is a file, as in a linked worktree, it asks `git rev-parse --git-path`. The returned path is the same in both ways.
+  - The names, arguments, return values, and error texts of both helpers stay as they are. No existing file in an `Oracle` changes, and every existing suite of every `Product` passes.
+- Failure:
+  - Git fails while a template is built -> the call throws the same `git <args> failed: <stderr>` error as before. The unfinished template is never copied; the next call builds a new one.
+  - `git add` or `git commit` fails in `commit()` -> it throws the same error as before and returns no ID.
+- Examples:
+  - Given a test process that called `tempRepo()` once, when it calls `tempRepo()` again, then the second call makes 0 Git starts, and the new repository is on `main` with no commit.
+  - Given two default gate repositories A and B in one process, when `gate-suites.mjs run calc P04` runs only in A, then `A.ran()` holds `tests/calc/sum.test.mjs` and `B.ran()` is empty.
+  - Given the same A and B, when A commits a change to `.workflow/plans/calc/plan.md` and calls `cleanup()`, then B still has its 2 commits and a clean tree, and a third `gateRepo()` equals the first as it was when it was made (failure guard).
+  - Given a temporary repository after `git pack-refs --all`, when `commit('feat: x')` returns, then its value equals `git rev-parse HEAD`.
+  - Given a temporary repository with a detached `HEAD`, when `commit('feat: x')` returns, then its value equals `git rev-parse HEAD`, and the call made 2 Git starts.
+  - Given a repository with a pre-commit hook that exits 1, when `commit('feat: x')` runs, then it throws an error that starts with `git -c user.name=t -c user.email=t@t commit` and HEAD is unchanged (failure).
+  - Given a test file with a failing test that called `tempRepo()`, when its process has exited, then the template's folder no longer exists (failure).
+
+### R226 - The Git-heavy scripts do the same work with fewer processes
+- Data:
+  - The scripts: `phase-record.mjs`, `mutation-round.mjs`, and `mutation-run.mjs` under `.github/skills/pull-work/scripts/`, and `queue.mjs` under `.github/skills/queue/scripts/`.
+  - Git start: as in R225. **Node start**: the same for a `node` process.
+- Rules:
+  - **Same behavior**: for the same repository state and input, stdout, stderr, exit code, written files, index, refs, and commits are the same as before this requirement, in every stack, both layouts, and both `Harness`es. Only the number of Git and Node starts goes down.
+  - **`phase-record.mjs`**: in one process, the results folder is asked from Git at most once for each working directory, slug, and `Phase`. An answer is never used for another working directory, slug, or `Phase`, and a failed answer is not kept.
+  - **`queue.mjs`**:
+    - The check that the folder is a Git repository with a local `main` makes 1 Git start when it passes. It runs once per `status`, `preview`, or `apply`.
+    - `preview` and `apply` ask Git once for the checked-out branch. After `apply` commits, everything that the new commit can change is read again.
+    - The matching files of one folder at one commit are read with at most 2 Git starts, however many files there are: one to list and one to read.
+    - The check for uncommitted changes makes 2 Git starts when the working file's bytes are the same as the committed file. It starts a third one to read the committed text only when they differ, and then compares both with CRLF read as LF. It never uses `git status` or `git diff`.
+  - **`mutation-round.mjs`**:
+    - It runs the work of `mutation-run.mjs` in its own process. The add-on's gate script is then its only Node start for a gate run, and still runs as a process of its own (R126).
+    - Restoring several paths to `HEAD` makes at most 3 Git starts for each group of paths that fits one command line: one to look the paths up, one to restore, and one to unstage. Restoring to the Card's `Round base` makes at most 2.
+  - **`mutation-run.mjs`** stays a command with the same usage. It acts as a command whenever Node starts it as the main script, whatever path names it: relative, absolute, or through a symbolic link or Windows junction. When another script imports it, it prints nothing, starts no process, and sets no exit code.
+  - **Fallbacks**: a shorter way that cannot give the answer is followed by the old calls, never by a new message or a guess. The limits above do not apply to a run that needs one. The cases are:
+
+    | Shorter way | Falls back when | Then |
+    |---|---|---|
+    | one call for repository and `main` | it does not succeed | the two old checks decide between `not-a-git-repository`, `missing-main`, and `git-failed` |
+    | one read of a folder's files | a file name holds a line feed, or the read fails | those files are read one by one; a file that cannot be read is left out, as before |
+    | comparing by blob ID | the ID differs, or the repository does not use SHA-1 | the committed text is read and compared with CRLF read as LF |
+    | restoring paths together | Git refuses the group | each path of the group is restored by itself, so one bad path never keeps another from being restored |
+- Failure:
+  - an unexpected error inside the in-process mutation run -> handled as the failed child process was: exit status 1, empty stdout, and the error's message on stderr. `mutation-round.mjs` still prints its own stop and ends its step in the same way. Only stack-trace lines and Node's version line can differ.
+  - a mutation run that stops (exit 1 or 2) -> its lines and exit code reach the step once, and never go directly to the output or exit code of `mutation-round.mjs`.
+- Examples:
+  - Given a clean `main` with a valid `Feature Queue`, when `queue.mjs apply` adds a `Feature`, then its output has the same lines as before, the repository-and-`main` check made 1 Git start, and `git symbolic-ref` was started once.
+  - Given `workflow/calc-p02` open with 12 Sessions and `main` checked out, when `queue.mjs status` runs, then no `git show` is started for a Session file, and the output is unchanged.
+  - Given a committed `Feature Queue` with LF line ends and the same text with CRLF in the working tree, when `queue.mjs preview` runs, then it does not stop with `queue-uncommitted`.
+  - Given a committed `Feature Queue` and one changed letter in the working tree, when `queue.mjs apply` runs, then it exits 3 with `queue: queue-uncommitted: commit or restore .workflow/feature-queue.json first.` and nothing changes (failure).
+  - Given a repository with a `.workflow/` folder and only the branch `trunk`, when `queue.mjs status` runs, then it exits 3 with `queue: missing-main: /queue requires a local 'main' branch.` (failure).
+  - Given an enabled mutation line, when `mutation-round.mjs open calc P04` runs, then the parent process of the add-on's gate script is the `mutation-round.mjs` process.
+  - Given a fix round that changed 5 suites that `HEAD` holds and added 2 new ones, when the round is reverted, then the 5 equal `HEAD`, the 2 are gone, and at most 3 Git starts looked up, restored, or unstaged these 7 paths.
+  - Given the same revert with one path that Git refuses, when it runs, then the other 6 paths are still restored or removed (failure).
+  - Given `.github/skills/pull-work` is a Windows junction or a symbolic link and the gate script exits `1`, when `node .github/skills/pull-work/scripts/mutation-run.mjs calc P04` runs, then it prints `Mutation stopped: <cause>` and exits 1. An empty output with exit 0 violates R226 (failure).
+  - Given only `mutation-run.mjs`, `mutation-contract.mjs`, `mutation-result-core.mjs`, and `gate-core.mjs` in one folder, when `mutation-run.mjs` runs there, then it works as before.
+
+### R227 - This repository's full suite runs 26 test files at a time
+- Data:
+  - **Gate wall time**: the sum of the total times that the commands of one full suite run report (`# duration_ms` in Node's TAP output), in minutes with one decimal. The mutation step and the runs of a failing test by itself are not in it.
+  - **Record**: one line in the phase file of the `Phase` that delivers this requirement: `Gate wall time: before <m>, <m>, <m> min (<PNN>, <PNN>, <PNN>); after <m> min`.
+- Rules:
+  - The `Gate` `suite` line of that `Phase`, and of every phase file written later for any `Product` of `Personal.Workflow`, has the option `--test-concurrency=26` before its first test path. The line stays splittable (R170), so each command of a split run has the option too.
+  - The option stands only in this repository's `Gate` `suite` lines. No `Done when`, mutation setting, skill, agent, or script gets it, so other repositories are not affected. `gate-suites.mjs` is byte-identical before and after the `Phase`, and still runs sibling suites one after the other.
+  - **Before**: the last 3 full suite runs on this machine that ended before the `Phase`'s own, oldest first, each with its `Phase`. They are read from the kept results; no extra full suite run is made to measure them.
+  - **After**: the `Phase`'s own full suite run whose results stand at completion (R170). It has all of R225, R226, and R227 in it.
+  - The line is in the `Phase`'s completion commit, and the Brief shows it.
+  - The times have no pass mark. A slower run never fails or holds the `Phase`.
+- Failure:
+  - fewer than 3 earlier results, or results with no time -> the values that exist are recorded, or `before not measured - <cause>`. For the own run it is `after not measured - <cause>`. The `Phase` continues.
+  - a test that fails only because more files run at the same time -> it is a failing test like any other (R201, R202).
+- Examples:
+  - Given kept results of P58, P59, and P60 that add up to 21.5, 21.9, and 25.7 minutes, when P61 completes with a run of 14.2 minutes, then its completion commit holds `Gate wall time: before 21.5, 21.9, 25.7 min (P58, P59, P60); after 14.2 min`.
+  - Given the own run takes 26.3 minutes, when P61 completes, then the line holds `after 26.3 min`, and P61 is `completed` (failure guard).
+  - Given a clone with no kept results, when the `Phase` completes, then the line starts with `Gate wall time: before not measured - ` and the `Phase` is `completed` (failure).
+
 ## Quality Thresholds
 - Clean handoff -> given a clean tree at its start, `git status --porcelain` is empty when brain-storm, behavior-spec, the `planner` agent, `/work-planner`, `/pull-work`, or `/retire-product` stops, except while `/work-planner`'s Phase Review Checkpoint waits with acceptance tests awaiting approval, or a `Card Check` that failed twice leaves such tests from an earlier run in place (R174), or while `/work-planner`, `/pull-work`, or `/retire-product` stops on an unresolved `main` merge conflict (R134), and except for paths that the mutation step leaves in place because its fix round did not change them (R126, R127). A nested Git repository left in place after a Card stop (R99) is also excepted.
 - Checkpoint cost -> a Checkpoint where the Developer names no items (or chooses `approve` / `hold` at `Branch Landing`) costs exactly 1 Developer question.
@@ -2621,6 +2709,9 @@
 - No lost IDs in a move -> comparing the last commit before a move Card with the commit that completes it, 0 `Scenario` IDs and 0 expected results are lost or changed (R218, R220).
 - Shorter full suite (observational, not a `Gate`) -> after R218 and `skill-review` R219, the full suite takes a little more than 12 minutes on the machine that took 21.0 minutes for P21. This is an estimate with no pass mark.
 - Better than P20 and P21 (observational, not a `Gate`) -> a later normal `Phase` is compared with P20 (4 `Review` rounds, 6 Cards that grew to 23, 2 returns to `/work-planner`) and P21 (21.1 minutes of full suite) by `Gate` time, `Review` rounds, and interruptions, with no pass mark.
+- No repeated setup in tests -> in one test process, every `tempRepo()` call after the first and every default `gateRepo()` call after the first makes 0 Git starts; `commit()` makes 2 and `results()` 0 in a normal repository (R225).
+- Zero locked edits -> 0 files that an `Oracle` held before the `Phase` of R225-R227 are changed by it; new test files are allowed (R225-R227).
+- Shorter `Gate` (observational, not a `Gate`) -> the expected drop in Gate wall time is about 2.8 to 3.7 minutes from R225, 1.5 to 3.0 from R226, and 1.0 to 2.0 from R227, with no pass mark.
 
 ## External Constraints
 - Session and Glossary formats - owner: brain-storm.
@@ -2694,6 +2785,11 @@
 - `Workflow Core` stays stack-neutral: a file type that R214's program cannot read never stops a run - `context-2026-12-28-2140.md`.
 - Out of scope: the other 284 slow test files that the Session counted, which are a later `Feature`, and every item that the incubation `lean-verification-and-module-cards.md` lists as Rejected / Deferred - `context-2026-12-28-2140.md`.
 - Accepted risk: no `Review Lens` reads the fix of a defect that the mutation step found - `context-2026-12-28-2140.md` (R204).
+- R225-R227 are one `Phase` (the `Relief` `cut-suite-and-git-spawn-overhead-r2pwh`) with one requirement per Card - `context-2026-12-30-2151.md`.
+- How the work is made shorter is settled and not reopened: a template copied per test process, the named calls merged or batched, `mutation-run.mjs` run in-process, and 26 test files at a time - `context-2026-12-30-2151.md`.
+- The existing files under `core/tools/workflow-core/tests/`, `tests/skill-review/`, and `tests/home-repo-workflow/` stay unchanged in that `Phase`; the shared test helpers lie outside every `Oracle` and stay in `suite.workflow.json` (R206) - `context-2026-12-30-2151.md`.
+- `mutation-run.mjs`, `mutation-contract.mjs`, `mutation-result-core.mjs`, and `gate-core.mjs` are copied without any other file by the test `[R130-11]`, so none of them imports a file outside these four, apart from Node built-ins - `context-2026-12-30-2151.md`.
+- Out of scope for that `Phase`: running sibling suites at the same time, every `SKILL.md` and agent, and `public-functions.mjs` - `context-2026-12-30-2151.md`.
 
 ## Product Interfaces
 - `/brain-storm <idea>`, `/behavior-spec [<slug>]`, `/work-planner [<slug>] [bug: <description>]`, and `/pull-work [<slug>]` (a `bug:` argument is redirected, R93): the commands the Developer runs; behavior as specified above.
@@ -2713,6 +2809,8 @@
 - `product-map.mjs owner <path>...` under `.github/skills/work-planner/scripts/`: the output and exit codes in R212.
 - `Slow Test List` (`.workflow/slow-tests.json`): the committed file format in R217.
 - `slow-tests.mjs list` under `.github/skills/work-planner/scripts/`: the options, output, and exit codes in R217.
+- `mutation-round.mjs` and `mutation-run.mjs` under `.github/skills/pull-work/scripts/`: the commands of the mutation step, with the usage, output, and exit codes in R126-R129, R203-R205, and R226.
+- Shared test helpers (`tempRepo()` in `core/tools/workflow-core/support/harness.mjs` and `gateRepo()` in `core/tools/workflow-core/support/gate-repo.mjs`): the functions that the suites of `workflow-core`, `home-repo-workflow`, and `skill-review` import, as specified in R225.
 
 ## Left To Planning
 - How skills refer to the user-interaction rules file.
@@ -2800,6 +2898,10 @@
 - The path of the new unit suite that a mutation fix Card may create, within R128's rule.
 - The exact `phase-lead` output line for a follow-up and for a changed call (R145, R147).
 - The `Kind` of a Card that moves tests, how the old and new cases are compared, and how the 40 files are grouped into Cards and `Phase`s (R218, R220).
+- How the committed test files of a copied gate repository find their own run log, and how a template folder is copied and named (R225).
+- How the restore of several paths is gathered, given that the locked in-memory repository of the mutation tests offers only `resetPath` and `restorePath` for one path (R226).
+- How `mutation-run.mjs` finds out that it is the main script, within R226's rule for links and junctions.
+- How `/pull-work` learns to write the Gate wall time without a change to its `SKILL.md`, and where in the phase file the line stands (R227).
 
 ## Assumptions
 - R145: a copy in a file with several owners is fixed when the active `Product` is one of them - the active `Product` runs that file, so leaving the copy would leave its own defect.
@@ -2830,6 +2932,22 @@
 - R217: only acceptance test files inside an `Oracle` are listed - the P21 results hold 2 slow files outside every `Oracle`, and the session did not count them.
 - R218: the set of 40 is fixed by the first committed list - a new slow file would otherwise move the target.
 - R220: a `Relief` `Phase` and the `small` lane get no move Card - both exist to stay small.
+- R226: `mutation-run.mjs` works as a command through a link or junction - it does so today, and the usual comparison of the script path with the module path is false through a Windows junction (probed on Node 25.9), which would end a mutation step with exit 0 and no output.
+- R226: a refused group is restored path by path - `git restore` restores nothing when one of its paths is unknown (probed on Git 2.56), while today each path stands alone.
+- R226: a file name with a line feed is read by itself, and a repository without SHA-1 IDs compares texts - the batch read takes one name per line, and the Session's blob-ID shortcut needs a known hash.
+- R226: `preview` and `status` follow the same once-per-run rule as `apply` - the Session names only `apply`, and the repeated check is the same one.
+- R226: a commit hook that switches the branch while `apply` runs is not covered by "same behavior" - the Session settles that `apply` reuses the branch it verified.
+- R226: stack-trace lines of an unexpected error can differ - they name the process that failed, and no caller reads them.
+- R226: nothing more than the import rule is asked of `mutation-run.mjs` - the Session names no repeated call in it.
+- R225: the "default user" is `t <t@t>`, written in the repository's config - `commit()` uses these values today, and it keeps passing them so that a test's own user config changes no result.
+- R225: templates are built at the first call and not at import - many test files import the helpers only to read files.
+- R225: a `gateRepo()` call with any option makes its own commits - the Session caches only the default repository.
+- R225: `git rev-parse HEAD` is the last fallback of `commit()` - the Session names only `packed-refs`, and a wrong or empty ID would hide in a test.
+- R227: Gate wall time counts only the full suite - the option does not reach the mutation step, whose time depends on the changed code.
+- R227: 3 earlier runs instead of 1 - the kept results of P58, P59, and P60 give 21.5, 21.9, and 25.7 minutes, and in P60 the `home-repo-workflow` part alone took 12.7 minutes against 3.8 before, so one run can mislead.
+- R227: the record is one line in the phase file and the Brief - the phase file is the committed record of a `Phase`, and it needs no new file.
+- R227: later phase files of every `Product` here keep the option - they all run the same full suite, and without it the gain would end with this `Phase`.
+- R225, R226: the shared test helpers and the two mutation scripts are listed as `Product Interfaces` - they are live entry points that three `Product`s' suites already import or run.
 - R211: only the four named commands at a command start are denied; a command hidden in quotes, such as `bash -c "sleep 60"`, and other ways to wait or copy, such as `setTimeout` in `node -e` or a Git worktree, pass the hook - the forms match all 42 engineer calls in this repository's Claude Code Conversation Logs that used one of the four, a wrong denial would cost more than a missed one, and R209's written rule covers the rest.
 - R211: every call with a denied command is denied, also a one-second `sleep` - the session names no lower limit, and short waits in a loop were part of the P49 cost.
 - R211: a name with a prefix, such as `plugin:senior-engineer`, is another agent - both `Harness`es sent the plain name in the probe.
