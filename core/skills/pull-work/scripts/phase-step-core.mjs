@@ -1,26 +1,6 @@
 // Pure choice of the next end-of-Phase step. Reads no argv, env, file, or network.
 import { matchesEntry } from './lint-core.mjs';
 
-const ROW = /^\|\s*(S\d+)\s*\|.*\|\s*([^|]*?)\s*\|\s*$/;
-
-// Map of Card ID to status from the `## <PNN> slices` table of a plan text; empty without the table.
-export function sliceRows(planText, phase) {
-  const rows = new Map();
-  let inTable = false;
-  for (const line of planText.split(/\r?\n/)) {
-    if (line.startsWith('## ')) inTable = line.trim() === `## ${phase} slices`;
-    const row = inTable ? ROW.exec(line) : null;
-    if (row !== null) rows.set(row[1], row[2]);
-  }
-  return rows;
-}
-
-// The IDs of the completed Cards. A completed Phase has no slice table, so each of its Cards is completed.
-export function completedIds({ rows, phaseCompleted, cards }) {
-  if (rows.size === 0) return phaseCompleted ? cards.map((card) => card.id) : [];
-  return [...rows].filter(([, status]) => status === 'completed').map(([id]) => id);
-}
-
 // `late`, `claim`, `round`, `mutation`, `ignored`, or `added`; the first that matches wins.
 function kindOf(card, phase) {
   if (card.round !== null) return 'late';

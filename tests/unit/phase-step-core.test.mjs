@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { completedIds, nextStep, sliceRows } from '../../core/skills/pull-work/scripts/phase-step-core.mjs';
+import { nextStep } from '../../core/skills/pull-work/scripts/phase-step-core.mjs';
 
 const card = (id, extra = {}) => ({
   id,
@@ -32,16 +32,6 @@ const facts = ({ done = {}, ...extra } = {}) => {
     ...extra,
   };
 };
-
-test('sliceRows reads only the table of the Phase, and completedIds covers a completed Phase without one', () => {
-  const plan = ['## P03 slices', '| S09 | x | completed |', '## P04 slices', '| S01 | a | b | in progress |'].join(
-    '\n',
-  );
-  assert.deepEqual([...sliceRows(plan, 'P04')], [['S01', 'in progress']]);
-  const cards = [card('S01')];
-  assert.deepEqual(completedIds({ rows: new Map(), phaseCompleted: true, cards }), ['S01']);
-  assert.deepEqual(completedIds({ rows: new Map(), phaseCompleted: false, cards }), []);
-});
 
 test('an unfinished mutation Card comes before any other unfinished Card', () => {
   const cards = [card('S01'), card('S02', { title: 'Kill P04 mutation survivors, round 1' })];
@@ -131,24 +121,6 @@ test('a Late Fix since the full run asks for the late mutation run, then the rer
   assert.equal(late({ measured: 'm2', rerun: 'r2' }), 'trace');
   assert.equal(late({ measured: 'm2', rerun: 'r2' }, { openBreak: true }), 'late-fix');
   assert.equal(late(null, { cards: [card('S14', { round: 1, files: ['tests/calc/a.test.mjs'] })] }), 'rerun');
-});
-
-test('a slice row is a whole table line, with or without padding', () => {
-  const rows = (line) => [...sliceRows(`## P04 slices \n${line}`, 'P04')];
-  for (const line of ['|S01|x|ready|', '|  S01  |  x  |  ready  |', '| S01 | x | ready | ']) {
-    assert.deepEqual(rows(line), [['S01', 'ready']], line);
-  }
-  assert.deepEqual(rows('note | S01 | x | ready |'), []);
-  assert.deepEqual(rows('| S01 | x | ready | trailing'), []);
-  assert.deepEqual([...sliceRows('| S01 | x | ready |', 'P04')], []);
-});
-
-test('completedIds takes the completed rows of a slice table', () => {
-  const rows = new Map([
-    ['S01', 'completed'],
-    ['S02', 'ready'],
-  ]);
-  assert.deepEqual(completedIds({ rows, phaseCompleted: false, cards: [card('S01'), card('S02')] }), ['S01']);
 });
 
 test('a completed or unlisted mutation Card is no open round, and one open row keeps the Cards step', () => {

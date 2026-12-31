@@ -2,7 +2,7 @@
 // standing suite results cover. Both are driven as child processes in a temporary repository.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { gateRepo, id, SCRIPT, SUITE } from '../../support/gate-repo.mjs';
@@ -143,24 +143,6 @@ function withRepo(options, body) {
   }
 }
 
-test('[R170-56] a branch with no review commit starts at Review, whatever Next and an old record say', () => {
-  withRepo({}, (repo) => {
-    assertStep(repo, 'Step: review', 'Next: review P04, no record');
-
-    repo.write(PLAN, calcPlan({ next: 'gate P04' }));
-    repo.commit('docs(calc): gate P04');
-    const head = repo.git('rev-parse', 'HEAD');
-    const base = repo.git('merge-base', 'main', 'HEAD');
-    writeState(repo, {
-      version: 1,
-      full: { head, base, passed: true },
-      last: { mode: 'full', head, whole: false },
-      siblings: null,
-    });
-    assertStep(repo, 'Step: review', 'Next: gate P04, version 1 record with a full pass');
-  });
-});
-
 test('[R170-57] after Review the steps are mutation, suite, trace, and late-fix for an open break', () => {
   withRepo({}, (repo) => {
     review(repo);
@@ -176,103 +158,6 @@ test('[R170-57] after Review the steps are mutation, suite, trace, and late-fix 
     mutationEnded(repo);
     fullRun(repo, 1);
     assertStep(repo, 'Step: late-fix', 'open break and no Late Fix Card');
-  });
-});
-
-test('[R170-64] an unfinished mutation Card names its round, also when the record is gone', () => {
-  withRepo({}, (repo) => {
-    review(repo);
-    const card = {
-      id: 'S10',
-      title: 'Kill P04 mutation survivors, round 1',
-      kind: 'test-fix',
-      files: 'edit `tests/unit/total.test.mjs`',
-      status: 'in progress',
-    };
-    const cards = [BUILD_CARD, card];
-    repo.write(PHASE, phaseFile({ cards }));
-    repo.write(PLAN, calcPlan({ cards }));
-    assertStep(repo, 'Step: mutation round S10');
-  });
-});
-
-test('[R170-65] a run with a failure that no test names is an open break for the next step and for landing', () => {
-  withRepo({}, (repo) => {
-    review(repo);
-    mutationEnded(repo);
-    fullRun(repo);
-    assertStep(repo, 'Step: trace', 'the same run before it is unnamed');
-    const record = JSON.parse(readFileSync(join(repo.results(), 'state.json'), 'utf8'));
-    assert.deepEqual(record.suite.breaks, []);
-    writeState(repo, { ...record, suite: { ...record.suite, unnamed: true } });
-    assertStep(repo, 'Step: late-fix', 'no break entry and unnamed true');
-    completePhase(repo);
-    assertLanding(repo, ['Re-verify: calc P04'], 'no break entry and unnamed true');
-  });
-});
-
-test('[R170-58] a small-lane Phase goes from Review to the suite and then to completion', () => {
-  withRepo({ lane: 'small' }, (repo) => {
-    review(repo, { lane: 'small' });
-    assertStep(repo, 'Step: suite', 'review commit exists');
-    fullRun(repo);
-    assertStep(repo, 'Step: complete', 'standing results and no break');
-  });
-});
-
-test('[R170-59] a Card added after Review brings a re-review, and a new mutation round only when it changed code', () => {
-  const added = (kind, files) => ({ id: 'S09', title: 'rounding', kind, files });
-  const addCard = (repo, card) => {
-    const cards = [BUILD_CARD, card];
-    repo.write(PHASE, phaseFile({ cards }));
-    repo.write(PLAN, calcPlan({ next: 'review P04', cards }));
-    if (card.kind === 'build') repo.write('src/total.mjs', 'export const total = (rows) => Math.round(rows.length);\n');
-    repo.commit('feat(calc): add rounding');
-  };
-  withRepo({}, (repo) => {
-    const card = added('build', 'edit `src/total.mjs`');
-    const reviewed = review(repo);
-    mutationEnded(repo);
-    addCard(repo, card);
-    assertStep(repo, `Step: review refix ${reviewed}`);
-    review(repo, { cards: [BUILD_CARD, card] });
-    assertStep(repo, 'Step: mutation --again', 'build Card that changed code, after the second review commit');
-  });
-  withRepo({}, (repo) => {
-    const card = added('verify', 'none');
-    const reviewed = review(repo);
-    mutationEnded(repo);
-    addCard(repo, card);
-    assertStep(repo, `Step: review refix ${reviewed}`);
-    review(repo, { cards: [BUILD_CARD, card] });
-    assertStep(repo, 'Step: suite', 'verify Card with Files: none, after the second review commit');
-  });
-});
-
-test('[R170-60] with the record gone, a mutation commit after Review shows that the step ended', () => {
-  withRepo({}, (repo) => {
-    review(repo);
-    const card = {
-      id: 'S03',
-      title: 'Kill P04 mutation survivors, round 1',
-      kind: 'test-fix',
-      files: 'edit `tests/unit/total.test.mjs`',
-    };
-    const cards = [BUILD_CARD, card];
-    repo.write(PHASE, phaseFile({ cards }));
-    repo.write(PLAN, calcPlan({ cards }));
-    repo.tests('tests/unit/total.test.mjs', [{ title: 'total of none' }, { title: 'total of one' }]);
-    repo.commit('test(calc): kill P04 mutation survivors');
-    assertStep(repo, 'Step: suite');
-
-    const added = { id: 'S09', title: 'rounding', kind: 'build', files: 'edit `src/total.mjs`' };
-    const withAdded = [...cards, added];
-    repo.write(PHASE, phaseFile({ cards: withAdded }));
-    repo.write(PLAN, calcPlan({ next: 'review P04', cards: withAdded }));
-    repo.write('src/total.mjs', 'export const total = (rows) => Math.round(rows.length);\n');
-    repo.commit('feat(calc): add rounding');
-    review(repo, { cards: withAdded });
-    assertStep(repo, 'Step: mutation --again', 'code Card completed after the mutation commit');
   });
 });
 
@@ -329,52 +214,6 @@ test('[R140-11] a docs commit of only matched Tracked Docs keeps the results, an
       assertStep(repo, stepLine, message);
       completePhase(repo);
       assertLanding(repo, [landing], message);
-    });
-  }
-});
-
-test('[R135-26] a later full pass of another Product covers a Phase only when it ran every file of its line', () => {
-  const every = 'node --test "tests/ledger/*.test.mjs" "tests/calc/*.test.mjs" "tests/unit/*.test.mjs"';
-  const oneLeftOut = 'node --test "tests/ledger/*.test.mjs" "tests/unit/*.test.mjs"';
-  const unsplittable = `cd . && ${every}`;
-  const markedLine = { suite: unsplittable, marker: 'cd step before the runner step' };
-  const split = { suite: every };
-  const cases = [
-    { name: 'P02 selects every file of the P04 line', calc: {}, ledger: split, expected: 'Re-verify: none' },
-    { name: 'P02 leaves a file out', calc: {}, ledger: { suite: oneLeftOut }, expected: 'Re-verify: calc P04' },
-    { name: 'P04 marked, P02 has another text', calc: markedLine, ledger: split, expected: 'Re-verify: calc P04' },
-    { name: 'P04 marked, P02 has the same text', calc: markedLine, ledger: markedLine, expected: 'Re-verify: none' },
-  ];
-  for (const { name, calc, ledger, expected } of cases) {
-    withRepo(calc, (repo) => {
-      review(repo);
-      mutationEnded(repo);
-      fullRun(repo);
-      completePhase(repo);
-      repo.write(
-        '.workflow/plans/ledger/plan.md',
-        [
-          '# ledger plan',
-          '',
-          '- Lane: standard',
-          '- Next: done',
-          '- Tests locked: `1234567`',
-          '- Oracle: `tests/ledger`',
-          '',
-          '## Phases',
-          '',
-          '| # | Phase | Status | Covers | Detail |',
-          '|---|-------|--------|--------|--------|',
-          '| P01 | work | completed | R2 | |',
-          '| P02 | more | completed | R2 | [phase-02](phase-02.md) |',
-          '',
-        ].join('\n'),
-      );
-      repo.write('.workflow/plans/ledger/phase-02.md', phaseFile({ slug: 'ledger', phase: 'P02', ...ledger }));
-      repo.write('src/ledger.mjs', 'export const entries = [];\n');
-      repo.commit('feat(ledger): add entries');
-      fullRun(repo, 0, 'ledger', 'P02');
-      assertLanding(repo, [expected], name);
     });
   }
 });

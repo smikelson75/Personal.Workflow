@@ -17,7 +17,7 @@ import { foldPath } from '../../pull-work/scripts/gate-core.mjs';
 import { fromRoot, ignoresCase } from '../../pull-work/scripts/lint-paths.mjs';
 import { isTestFile, oracleEntries } from '../../pull-work/scripts/own-tests-core.mjs';
 import { readRecord, recordFolder } from '../../pull-work/scripts/phase-record.mjs';
-import { phaseRows } from '../../pull-work/scripts/land.mjs';
+import { phaseRows } from '../../pull-work/scripts/plan-rows-core.mjs';
 import { completedMoves, fillList, topTimes } from './slow-fill-core.mjs';
 import {
   countsLine,

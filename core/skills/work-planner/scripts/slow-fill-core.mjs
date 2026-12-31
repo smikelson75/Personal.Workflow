@@ -5,7 +5,7 @@ import { foldPath } from '../../pull-work/scripts/gate-core.mjs';
 import { phaseCards } from '../../pull-work/scripts/late-fix-core.mjs';
 import { cardSection } from '../../pull-work/scripts/lint-exception-core.mjs';
 import { readMoves } from '../../pull-work/scripts/moved-cases-core.mjs';
-import { completedIds, sliceRows } from '../../pull-work/scripts/phase-step-core.mjs';
+import { completedIds, sliceRows } from '../../pull-work/scripts/plan-rows-core.mjs';
 import { isAcceptanceFile, setStates } from './slow-tests-core.mjs';
 
 const SLOW_MS = 3000;

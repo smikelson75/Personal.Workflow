@@ -22,12 +22,10 @@ const GUARD_TITLE = `[${id('R1', '04')}] guard`;
 const GUARD_BREAK = `Break: ${GUARD} - ${GUARD_TITLE}`;
 const TOTAL_TITLE = 'total adds';
 const KNOWN_TITLE = 'total rounds';
-const UNNAMED_BREAK = 'Break: the full suite failed and named no failing test';
 const FIX_SUBJECT = 'fix(calc): guard empty total';
 const SHARED = 'tests/support/harness.mjs';
 const SURVIVOR_CHANGED = 'src/total.mjs:2:9:Arith';
 const SURVIVOR_UNCHANGED = 'src/total.mjs:4:9:Arith';
-const CAUSE = 'timeouts 3 of 20 attempted mutants (15.0%) exceed the 10% limit';
 
 const source = ({ guard = false, broken = false } = {}) =>
   [
@@ -347,32 +345,6 @@ test('[Q-bounded-late-fixes] late-fix open counts 3 rounds and stalls after the 
   });
 });
 
-test('[R201-09] late-fix open starts a round for a run that named no failing test', () => {
-  withRepo({ unnamed: true }, (fx) => {
-    const res = openRound(fx);
-    assert.equal(res.status, 0, res.stdout + res.stderr);
-    assert.deepEqual(res.lines, [
-      'Late Fix round: 1 of 3',
-      `Pre-fix: ${fx.gate.git('rev-parse', 'HEAD')}`,
-      UNNAMED_BREAK,
-    ]);
-  });
-});
-
-test('[R201-10] a failing Known failures test of a later owner never becomes a break in rerun', () => {
-  withRepo({ known: true }, (fx) => {
-    fx.lateFix();
-    const res = fx.gate.run('rerun', 'calc', 'P04');
-    assert.equal(res.status, 0, res.stdout + res.stderr);
-    assert.deepEqual(
-      res.lines.filter((line) => line.startsWith('Break:')),
-      [],
-    );
-    assert.deepEqual(fx.ran().files, [GUARD, TOTAL]);
-    assert.deepEqual(fx.record().suite.breaks, []);
-  });
-});
-
 test('[R201-02] a stop Card or a merge of main restarts the Late Fix round count', () => {
   withRepo({}, (fx) => {
     rounds(fx, 3);
@@ -442,29 +414,6 @@ test('[R206-01] a changed shared file, matched without case, starts one full sui
   });
 });
 
-test('[R206-02] an invalid list runs the full suite, and a missing list is named once', () => {
-  withRepo({ list: '{"shared": ["tests/**"]}\n' }, (fx) => {
-    fx.lateFix();
-    const res = fx.gate.run('rerun', 'calc', 'P04');
-    assert.equal(res.status, 0, res.stdout + res.stderr);
-    assert.equal(
-      res.lines[0],
-      'Shared files: suite.workflow.json is not valid - tests/** is a glob; full suite runs again',
-    );
-    assert.deepEqual(fx.ran().files, ALL_FILES);
-  });
-  withRepo({ list: null }, (fx) => {
-    fx.lateFix();
-    const first = fx.gate.run('rerun', 'calc', 'P04');
-    assert.equal(first.status, 0, first.stdout + first.stderr);
-    assert.equal(first.lines[0], 'Shared files: no list at suite.workflow.json');
-    assert.deepEqual(fx.ran().files, [GUARD, TOTAL]);
-    const second = fx.gate.run('rerun', 'calc', 'P04');
-    assert.equal(second.status, 0, second.stdout + second.stderr);
-    assert.ok(!second.stdout.includes('Shared files:'), second.stdout);
-  });
-});
-
 test('[R206-03] suite.workflow.json of this repository lists the 11 shared files', () => {
   const check = 'core/tools/workflow-check/tests/support';
   const expected = [
@@ -516,27 +465,6 @@ test('[R203-01] late measures from before the Late Fix, records its survivor, an
     const again = late(fx);
     assert.equal(again.status, 0, again.stdout + again.stderr);
     assert.equal(fx.gateRuns().length, 1);
-  });
-});
-
-test('[R203-02] a failed Late Fix mutation run does not stop, and a contract breach does', () => {
-  withRepo({ mutation: true }, (fx) => {
-    fx.lateFix();
-    fx.gateAnswers(1, { counts: { killed: 17, timeout: 3, survived: 0, noCoverage: 0 }, cause: CAUSE });
-    const res = late(fx);
-    assert.equal(res.status, 0, res.stdout + res.stderr);
-    assert.ok(res.lines.includes(`Mutation of Late Fix S14 failed: ${CAUSE}`), res.stdout);
-  });
-  withRepo({ mutation: true }, (fx) => {
-    fx.lateFix();
-    fx.gateAnswers(3, {});
-    const res = late(fx);
-    assert.equal(res.status, 1, res.stdout + res.stderr);
-    assert.ok(
-      res.lines.includes('Mutation stopped: gate script broke the Mutation Contract - exit code 3'),
-      res.stdout,
-    );
-    assert.ok(res.lines.includes('Continue: run /fake-mut in a fresh Conversation.'), res.stdout);
   });
 });
 

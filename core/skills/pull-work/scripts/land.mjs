@@ -7,6 +7,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BranchStop, changedPaths, checkHead, folderLines, git, syncMain } from './branch.mjs';
+import { phaseRows } from './plan-rows-core.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const USAGE = 'usage: node land.mjs <status|sync <slug>|land <slug> [--subject <text>]>';
@@ -18,7 +19,7 @@ const nonEmpty = (text) => text.split(/\r?\n/).filter((line) => line !== '');
 const completedText = (p) => (p.completed.length > 0 ? p.completed.join(', ') : 'none');
 
 // A stop with exit 4: nothing to land.
-export class NothingToLand extends Error {
+class NothingToLand extends Error {
   constructor(line) {
     super(line);
     this.lines = [line];
@@ -39,23 +40,6 @@ export function modifiedProducts() {
     else if (spec) slugs.add(spec[1]);
   }
   return [...slugs].sort();
-}
-
-// Map of Phase ID -> status from the `## Phases` table of a plan text.
-export function phaseRows(text) {
-  const rows = new Map();
-  let inPhases = false;
-  for (const line of text.split(/\r?\n/)) {
-    if (/^## /.test(line)) inPhases = /^## Phases\b/.test(line);
-    else if (inPhases && line.startsWith('|')) {
-      const cells = line
-        .split('|')
-        .slice(1, -1)
-        .map((cell) => cell.trim());
-      if (cells.length >= 3 && /^P\d+$/.test(cells[0])) rows.set(cells[0], cells[2]);
-    }
-  }
-  return rows;
 }
 
 function reconcileUnchanged(slug) {
@@ -90,7 +74,7 @@ const range = (completed) =>
   completed.length === 1 ? completed[0] : `${completed[0]}-${completed[completed.length - 1]}`;
 
 // The squash commit subject for the landed Products.
-export function landSubject(products, branch) {
+function landSubject(products, branch) {
   const done = products.filter((product) => product.completed.length > 0).sort((a, b) => a.slug.localeCompare(b.slug));
   let subject = `feat: land ${branch}`;
   if (done.length === 1) subject = `feat(${done[0].slug}): land ${range(done[0].completed)}`;
@@ -110,7 +94,7 @@ function aheadCount() {
 }
 
 // Branch, commits ahead of main, Product states, readiness, and the held Products.
-export function landingState() {
+function landingState() {
   const branch = checkHead('pull-work', null);
   if (branch === 'main') throw new NothingToLand('Nothing to land: HEAD is on main.');
   const ahead = aheadCount();

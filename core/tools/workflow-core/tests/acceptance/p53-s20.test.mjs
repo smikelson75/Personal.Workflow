@@ -11,7 +11,6 @@ import { repoRoot } from '../../support/harness.mjs';
 const TRACE = `\`node ${SCRIPT} trace calc P04\` ${id('R3', '01')} ${id('R3', '02')}`;
 const NODE_LINE = 'node --test "tests/calc/unit/*.test.mjs" "tests/unit/*.test.mjs"';
 const OTHER_LINE = 'node tools/run.mjs tests/calc/unit "tests/unit/*.test.mjs"';
-const FOLDER_ABOVE_LINE = 'node tools/run.mjs tests';
 const LOCKED_UNIT = 'tests/calc/unit/p04-s02.test.mjs';
 const OUTSIDE = 'tests/unit/total.test.mjs';
 const PHASE = '.workflow/plans/calc/phase-04.md';
@@ -47,16 +46,7 @@ const NO_GLOB = [
   '',
 ].join('\n');
 
-// The text of a test file made of the given lines.
-const testFile = (...lines) => ["import { test } from 'node:test';", ...lines, ''].join('\n');
-
 // Outside files whose one title is, or is not, spelled out in their text.
-const templateTitle = (gate) =>
-  gate.write(OUTSIDE, testFile(`test(\`${tag('02')} an empty list totals \${0}\`, () => {});`));
-const concatenatedTitle = (gate) =>
-  gate.write(OUTSIDE, testFile(`test('${tag('02')} an empty list totals ' + 0, () => {});`));
-const loopedTitle = (gate) =>
-  gate.write(OUTSIDE, testFile('for (const value of [1, 2]) {', `  test('${EMPTY_LIST}', () => {});`, '}'));
 const literalTitle = (gate) => gate.tests(OUTSIDE, [{ title: EMPTY_LIST }]);
 
 // Starts gate-suites.mjs behind the preload, with the environment that `gate.run` gives it.
@@ -131,62 +121,6 @@ const observeAll = (variants) =>
 const skipped = { title: EMPTY_LIST, skip: true };
 
 // The full run counts the two locked cases, the parser case, and each case of the outside file.
-test('[R213-16] a longer outside title or a comment does not stop a passing locked case from covering its ID', () => {
-  const locked = { title: TOTALS };
-  const seen = observeAll({
-    'longer outside title': {
-      suite: NODE_LINE,
-      locked,
-      outside: (gate) => gate.tests(OUTSIDE, [{ title: `${TOTALS} of an empty list` }]),
-    },
-    'outside comment': {
-      suite: NODE_LINE,
-      locked,
-      outside: (gate) => gate.write(OUTSIDE, testFile(`// ${TOTALS}`, "test('total rounds a row', () => {});")),
-    },
-  });
-
-  assert.deepEqual(seen, { 'longer outside title': covered(4), 'outside comment': covered(4) });
-});
-
-test('[R213-17] an outside title built at run time does not stand for a skipped locked case on a Node line', () => {
-  const seen = observeAll({
-    template: { suite: NODE_LINE, locked: skipped, outside: templateTitle },
-    concatenation: { suite: NODE_LINE, locked: skipped, outside: concatenatedTitle },
-    loop: { suite: NODE_LINE, locked: skipped, outside: loopedTitle },
-    'template behind a first step': { suite: `node -v && ${NODE_LINE}`, locked: skipped, outside: templateTitle },
-  });
-
-  assert.deepEqual(seen, {
-    template: uncovered(4),
-    concatenation: uncovered(4),
-    loop: uncovered(5),
-    'template behind a first step': uncovered(4),
-  });
-});
-
-test('[R213-18] on a marked Node line an outside case does not stand for a skipped locked case', () => {
-  const seen = observe({ suite: NODE_LINE, locked: skipped, outside: literalTitle, marked: true });
-
-  assert.deepEqual(seen, uncovered(4));
-});
-
-test('[R213-19] an outside case does not stand for a skipped locked case with another runner', () => {
-  const seen = observeAll({
-    template: { suite: OTHER_LINE, locked: skipped, outside: templateTitle },
-    loop: { suite: OTHER_LINE, locked: skipped, outside: loopedTitle },
-    'deferral marker': { suite: OTHER_LINE, locked: skipped, outside: literalTitle, marked: true },
-    'folder above the Oracle': { suite: FOLDER_ABOVE_LINE, locked: skipped, outside: literalTitle },
-  });
-
-  assert.deepEqual(seen, {
-    template: uncovered(4),
-    loop: uncovered(5),
-    'deferral marker': uncovered(4),
-    'folder above the Oracle': uncovered(4),
-  });
-});
-
 test('[R213-20] with another runner a longer outside title does not stop a passing locked case', () => {
   const seen = observe({
     suite: OTHER_LINE,

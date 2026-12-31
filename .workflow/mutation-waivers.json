@@ -155,6 +155,50 @@
       "approvedBy": "mutation-reviewer"
     },
     {
+      "file": "core/skills/pull-work/scripts/landing-command-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "const indexIn = (chain, sha) => (typeof sha === 'string' ? chain.indexOf(sha) : -1);",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "the chain holds only strings, so `indexOf` of a value that is not a string is already -1.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/landing-command-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  const phaseText = port.read(phaseFile) ?? '';",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the fallback text has no mutation line and no Card heading, so it reads the same as `''`.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/landing-command-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  const planText = port.read(`.workflow/plans/${slug}/plan.md`) ?? '';",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the fallback text has no `- Lane:` line, so the lane is null as for `''`.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/late-command-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "    /^P\\d{2,}$/.test(phase ?? '') &&",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the replacement text does not match `^P\\d{2,}$`, so a missing phase gives the usage error either way.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
       "file": "core/skills/pull-work/scripts/late-fix-core.mjs",
       "mutator": "ArrayDeclaration",
       "source": "      (commit.trailers ?? []).includes(`${card.phase} ${card.id}`) ||",
@@ -804,6 +848,50 @@
       "approvedBy": "developer"
     },
     {
+      "file": "core/skills/pull-work/scripts/phase-step-command-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "    const before = completedIds(phaseState(port.atRev(sha, planFile) ?? '', port.atRev(sha, phaseFile) ?? '', phase));",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the fallback phase text has no Card heading, so there are no Cards, as for `''`.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/phase-step-command-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "    lane: /^- Lane:\\s*(\\S+)/m.exec(planText)?.[1] ?? 'standard',",
+      "diff": "\"\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the lane is only compared with `'small'`, and both `''` and `'standard'` differ from it.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/phase-step-command-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  if (!/^[a-z0-9][a-z0-9-]*$/.test(slug ?? '') || !/^P\\d{2,}$/.test(phase ?? '') || rest.length > 0) {",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the replacement text fails the pattern just as `''` does, so the result is the same usage error.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/phase-step-command-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  port.planSlugs().flatMap((slug) => oracleEntries(port.read(`${PLANS}/${slug}/plan.md`) ?? ''));",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the fallback text has no `- Oracle:` line, so there are no entries, as for `''`.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
       "file": "core/skills/pull-work/scripts/phase-step-core.mjs",
       "mutator": "ConditionalExpression",
       "source": "  if (fixes.length === 0) return null;",
@@ -922,6 +1010,50 @@
         1
       ],
       "reason": "on a trimmed item element [0] is the prefix before the first whitespace under both \\s and \\s+",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/suite-command-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    if (!texts.has(file)) texts.set(file, plainText(port.read(file) ?? ''));",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "the condition only caches; reading a file again during one `locate` call returns the same text.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/suite-command-core.mjs",
+      "mutator": "MethodExpression",
+      "source": "  const siblingEntries = port",
+      "diff": "port.planSlugs()",
+      "occurrences": [
+        1
+      ],
+      "reason": "adding the active Plan's own entries to the sibling list adds only files that `!active.has(file)` removes again.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/suite-command-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  const common = /^[a-z0-9][a-z0-9-]*$/.test(slug ?? '') && /^P\\d{2,}$/.test(phase ?? '') && rest.length === 0;",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the replacement text fails the slug or phase pattern just as `''` does, so the result is the same usage error.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/suite-command-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  const onMain = phaseRows(port.atRev('main', `${PLANS}/${slug}/plan.md`) ?? '');",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the fallback text has no `## Phases` heading, so `phaseRows` returns the same empty map as for `''`.",
       "approvedBy": "mutation-reviewer"
     },
     {

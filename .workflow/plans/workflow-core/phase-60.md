@@ -1,0 +1,508 @@
+# P60 - The 6 slowest test files of the end of a `Phase` move to locked unit tests
+
+- **Outcome:** the decisions of the full suite run, `Traceability`, the next end-of-`Phase` step, the `Late Fix` rounds, and the final-check lines can be called without Git and without a test process, and the 6 end-of-`Phase` files of the 40 slowest `workflow-core` acceptance test files prove their logic cases in locked unit suites, with every `Scenario` ID, input value, and expected result kept.
+- **Covers:** R218 (the 6 end-of-`Phase` files of the 40), Q-no-lost-ids-in-a-move (these files)
+- **Move limit:** off - R218 moves the 40 slowest test files, and R220's limit does not apply to its Phases
+- **Invariants:**
+  - ES modules (`.mjs`), zero dependencies, Node built-ins only; scripts run from the Project Repo root.
+  - A `-core.mjs` file is pure: no `process` global, environment, file, network, child process, or clock, and no import of a file that has one. Its unit suite starts no process and touches no file.
+  - `gate-suites.mjs`, `phase-step.mjs`, `late-fix.mjs`, and `landing-checks.mjs` print the same stdout and stderr lines, exit with the same code, and leave the same files and Git state as before this Phase, for the same arguments and repository state.
+  - A locked unit suite lies in `core/tools/workflow-core/tests/unit/` and calls only functions that its Card lists under `Public functions`.
+  - A moved case keeps its `Scenario` ID, its input values, and its expected result. Every command, file format, and connection that the 6 files proved keeps at least 1 acceptance case.
+  - No file under `core/` names a mutation or lint tool, or spells the name of the agent-instructions file (locked `[R22-03]`).
+- **Harness:**
+  - run: `node --test --test-reporter=tap`; select `--test-name-pattern="<regex of IDs>"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R218-01]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R218: that a moved case keeps its input values and its expected result is judged by `test-reviewer`, which reads both cases. `card-review.mjs ready` and `oracle-edit.mjs check` check that no ID is lost.
+- **Planning sweeps:**
+  - Locked tests: none
+  - Sibling rules: not applicable - no Card adds or changes a rule about a clean tree or reverting changes
+  - Path case: not applicable - no Card compares paths reported by Git in a new way
+- **Old lint errors:** none
+- **Modules:**
+  - Made private: core/skills/pull-work/scripts/land.mjs: NothingToLand, landSubject, landingState - S01
+  - Split: core/skills/pull-work/scripts/phase-step-core.mjs - S01; core/skills/pull-work/scripts/land.mjs - S01; core/skills/pull-work/scripts/gate-suites.mjs - S02; core/skills/pull-work/scripts/phase-step.mjs - S03; core/skills/pull-work/scripts/late-fix.mjs - S03; core/skills/pull-work/scripts/landing-checks.mjs - S03
+  - Wide, not split: none
+- **Card Check:** 4 Cards checked (S04, S05, S06, S07); 0 faults fixed (none); 0 unresolved
+- **Product Map:** add workflow-core core/skills/pull-work/scripts/landing-command-core.mjs; add workflow-core core/skills/pull-work/scripts/late-command-core.mjs; add workflow-core core/skills/pull-work/scripts/phase-step-command-core.mjs; add workflow-core core/skills/pull-work/scripts/plan-rows-core.mjs; add workflow-core core/skills/pull-work/scripts/suite-command-core.mjs; add workflow-core tests/unit/landing-command-core.test.mjs; add workflow-core tests/unit/late-command-core.test.mjs; add workflow-core tests/unit/phase-step-command-core.test.mjs; add workflow-core tests/unit/plan-rows-core.test.mjs; add workflow-core tests/unit/suite-command-core.test.mjs
+- **Gate:**
+  - suite: `node --test --test-reporter=tap "core/tools/workflow-check/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/unit/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" "tests/integration/*.test.mjs" "tests/cli/*.test.mjs"`
+  - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace workflow-core P60` R171-02 R171-03 R171-04 R171-05 R171-06 R171-07 R171-08 Q-one-suite-run-per-gate-pass R213-16 R213-17 R213-18 R213-19 R213-20 R213-21 Q-one-full-suite-run-per-phase R202-01 R202-02 R202-03 R202-04 R202-05 R202-06 R202-07 R202-08 R201-01 R151-09 R171-14 R170-56 R170-57 R170-58 R170-59 R170-60 R170-61 R170-62 R170-64 R170-65 R140-11 R140-12 R135-26 Q-bounded-late-fixes R201-02 R201-03 R201-04 R201-05 R201-09 R201-10 R206-01 R206-02 R206-03 R203-01 R203-02 R203-03 R203-04 R207-01 R207-02 R207-03 R207-04 R207-05 R207-06 R207-07 R207-09 R207-10 R207-11 R207-12 Q-mutation-score-target
+  - lock: `git diff --exit-code <Tests locked> -- core/tools/workflow-core/tests`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - Split core/skills/pull-work/scripts/phase-step-core.mjs into plan tables and next step
+
+- **Kind:** setup
+- **Goal:** `plan-rows-core.mjs` is the one pure reader of the `## Phases` table and of the slice table of a plan, so that a pure module can use it without the Git functions of `land.mjs`.
+- **Depends on:** none
+- **Tier:** senior - S02 and S03 import the module that this Card creates
+- **Files:** create `core/skills/pull-work/scripts/plan-rows-core.mjs`; edit `core/skills/pull-work/scripts/phase-step-core.mjs`; edit `core/skills/pull-work/scripts/land.mjs`; edit `core/skills/pull-work/scripts/gate-suites.mjs`; edit `core/skills/pull-work/scripts/late-fix.mjs`; edit `core/skills/pull-work/scripts/phase-step.mjs`; edit `core/skills/work-planner/scripts/slow-fill-core.mjs`; edit `core/skills/work-planner/scripts/slow-tests.mjs`; create `tests/unit/plan-rows-core.test.mjs`; edit `tests/unit/phase-step-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/land.mjs:45 - phaseRows(), which moves`; `core/skills/pull-work/scripts/phase-step-core.mjs:7 - sliceRows(), which moves`; `core/skills/pull-work/scripts/phase-step-core.mjs:19 - completedIds(), which moves`; `core/skills/pull-work/scripts/phase-record-core.mjs:1 - a small pure module with its header comment`; `tests/unit/phase-step-core.test.mjs:36 - the first of the three cases of sliceRows and completedIds, which move`
+- **Decisions:**
+  - `plan-rows-core.mjs` gets `phaseRows`, `sliceRows` with its constant `ROW`, and `completedIds`, with their comments and bodies unchanged. It imports nothing.
+  - `land.mjs` imports `phaseRows` from `./plan-rows-core.mjs` for `productState` and does not export it. `NothingToLand`, `landSubject`, and `landingState` in `land.mjs` lose the word `export`, because no other file uses them. `phase-step-core.mjs` keeps `nextStep` and its private functions and does not export the two moved functions.
+  - Each of the other edited scripts changes only its import lines: `gate-suites.mjs`, `late-fix.mjs`, `phase-step.mjs`, and `slow-tests.mjs` import `phaseRows` from `plan-rows-core.mjs`, and `late-fix.mjs`, `phase-step.mjs`, and `slow-fill-core.mjs` import `sliceRows` and `completedIds` from it. No file exports a moved function a second time.
+  - The three unit cases that call `sliceRows` or `completedIds` move to `plan-rows-core.test.mjs`, unchanged: `sliceRows reads only the table of the Phase, and completedIds covers a completed Phase without one`, `a slice row is a whole table line, with or without padding`, and `completedIds takes the completed rows of a slice table`. `phase-step-core.test.mjs` then imports only `nextStep`. New unit cases there cover `phaseRows`: rows outside `## Phases`, a heading such as `## Phases of work`, a row with fewer than 3 cells, a first cell that is no Phase ID, and CRLF line ends.
+- **Public functions:**
+  - core/skills/pull-work/scripts/plan-rows-core.mjs: phaseRows(text) -> Map of Phase ID to status - used by core/skills/pull-work/scripts/land.mjs
+  - core/skills/pull-work/scripts/plan-rows-core.mjs: sliceRows(planText, phase) -> Map of Card ID to status - used by core/skills/pull-work/scripts/phase-step.mjs
+  - core/skills/pull-work/scripts/plan-rows-core.mjs: completedIds({ rows, phaseCompleted, cards }) -> Card IDs - used by core/skills/pull-work/scripts/phase-step.mjs
+- **Do not:** edit `core/tools/workflow-core/tests/**`; change the body of a moved function; edit `plan-check.mjs` or `queue-core.mjs`, whose own `phaseRows` differ; add a dependency
+- **Done when:** `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p12-s01.test.mjs core/tools/workflow-core/tests/acceptance/p12-s03.test.mjs core/tools/workflow-core/tests/acceptance/p12-s04.test.mjs core/tools/workflow-core/tests/acceptance/p27-s01.test.mjs core/tools/workflow-core/tests/acceptance/p27-s02.test.mjs core/tools/workflow-core/tests/acceptance/p27-s06.test.mjs core/tools/workflow-core/tests/acceptance/p30-s13.test.mjs core/tools/workflow-core/tests/acceptance/p31-s02.test.mjs core/tools/workflow-core/tests/acceptance/p31-s03.test.mjs core/tools/workflow-core/tests/acceptance/p37-s04.test.mjs core/tools/workflow-core/tests/acceptance/p48-s02.test.mjs core/tools/workflow-core/tests/acceptance/p48-s04.test.mjs core/tools/workflow-core/tests/acceptance/p49-s07.test.mjs core/tools/workflow-core/tests/acceptance/p49-s08.test.mjs core/tools/workflow-core/tests/acceptance/p49-s09.test.mjs core/tools/workflow-core/tests/acceptance/p49-s10.test.mjs core/tools/workflow-core/tests/acceptance/p49-s11.test.mjs core/tools/workflow-core/tests/acceptance/p49-s12.test.mjs core/tools/workflow-core/tests/acceptance/p49-s13.test.mjs core/tools/workflow-core/tests/acceptance/p50-s03.test.mjs core/tools/workflow-core/tests/acceptance/p51-s05.test.mjs core/tools/workflow-core/tests/acceptance/p52-s06.test.mjs core/tools/workflow-core/tests/acceptance/p52-s07.test.mjs core/tools/workflow-core/tests/acceptance/p55-s01.test.mjs core/tools/workflow-core/tests/acceptance/p55-s02.test.mjs core/tools/workflow-core/tests/acceptance/p55-s03.test.mjs core/tools/workflow-core/tests/acceptance/p55-s04.test.mjs core/tools/workflow-core/tests/acceptance/p55-s08.test.mjs core/tools/workflow-core/tests/acceptance/p56-s03.test.mjs core/tools/workflow-core/tests/acceptance/p56-s05.test.mjs core/tools/workflow-core/tests/acceptance/p59-s01.test.mjs core/tools/workflow-core/tests/acceptance/p59-s02.test.mjs` and `node --test --test-reporter=tap core/tools/workflow-core/tests/unit/p55-s02.test.mjs core/tools/workflow-core/tests/unit/p59-s01.test.mjs tests/cli/landing-audit-cli.test.mjs tests/unit/phase-step-core.test.mjs tests/unit/plan-rows-core.test.mjs tests/unit/slow-fill-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; an existing acceptance assertion must change; same failure after 3 attempts
+- **Lint checked:** 10 files
+
+## S02 - Split core/skills/pull-work/scripts/gate-suites.mjs into logic and shell
+
+- **Kind:** setup
+- **Goal:** `suite-command-core.mjs` holds every decision of the four commands of `gate-suites.mjs` and reaches the repository only through a `port` object that its caller passes; `gate-suites.mjs` keeps Git, the files, the record, and the child processes, with the same behavior.
+- **Depends on:** S01
+- **Tier:** senior - S04, S05, and S06 call the function that this split creates
+- **Files:** edit `core/skills/pull-work/scripts/gate-suites.mjs`; create `core/skills/pull-work/scripts/suite-command-core.mjs`; create `tests/unit/suite-command-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/mutation-step-core.mjs:989 - mutationStep(), a command as a pure function over a port`; `core/skills/pull-work/scripts/mutation-round.mjs:1 - the shell that builds that port`; `core/skills/pull-work/scripts/gate-suites.mjs:312 - runSuites(), the first command to move`; `tests/unit/mutation-step-core.test.mjs:1 - a unit suite that passes a plain object as port`
+- **Decisions:**
+  - `suiteCommand(args, port)` takes the command-line words after the script name and returns the exit code and the whole stdout and stderr text. It holds `USAGE`, `Stop`, the four commands, and every function of `gate-suites.mjs` that the `port` list below does not name, as private functions with their comments. It turns the errors that `unreadableLine` names into exit code 3, as today. Every other error passes through.
+  - `suite-command-core.mjs` imports only `gate-core.mjs`, `gate-suites-core.mjs`, `suite-line-core.mjs`, `own-tests-core.mjs`, `late-fix-core.mjs`, `phase-record-core.mjs`, `fix-commits-core.mjs`, and `plan-rows-core.mjs`.
+  - `port` has exactly these members. Files: `read(path)` -> text or null; `exists(path)`; `isDir(path)`; `planSlugs()`; `phaseFiles(slug)` -> the names in the plan folder; `filesUnder(entries)` -> what `filesOf()` returns; `expand`, a function from a glob to its sorted files, or undefined on a Node release without `fs.globSync`; `repositoryFiles()`; `insideRepository(location)`.
+  - Results: `openResults(slug, phase)` -> `{ gitPath, head }` with the folder created, or null when Git gives none; `resultsAt(slug, phase)` -> the same without creating it; `clearResults(slug, phase)`; `tapNames(slug, phase)`; `readResult(slug, phase, name)` -> text or null; `start(slug, phase, { command, name, append })` -> `{ status }`, or `{ failed }` with the text that `start()` gives its `Stop` today.
+  - Git and record: `head` is part of the results. `atRev(rev, path)` -> text or null; `ignoresCase()`; `fixLog()` -> `{ commits }` or `{ failed }`; `lateSince(slug, phase, since)`; `standing(slug, phase)` -> what `standingFor()` returns; `recordedPhases()`; `modifiedProducts()` -> `{ slugs }` or `{ failed }`; `mainMerges()` -> shas, oldest first, or null; `isAncestor(sha, head)`; `readRecord(slug, phase)`; `writeRecord(slug, phase, record)`.
+  - Platform: `cmd`, the boolean `startsInCmd`; `reporter`, the text `REPORTER`.
+  - `passFiles(names, textOf)` holds the body of `fullRunFiles`: it leaves out the `alone-<n>.tap` and `rerun-<n>.tap` names and returns `{ name, text, pass }` per name. `gate-suites.mjs` still exports `fullRunFiles(folder)`, `insideRepository`, and `startedLine`, because `slow-tests.mjs`, `mutation-round.mjs`, and `retire-land.mjs` use them, and `fullRunFiles` calls `passFiles`.
+  - The order of the effects stays: every part is planned before a test starts, the record's suite is set to null before the first start, the record is written after the last run by itself, and `trace` creates no folder, starts no test, and writes nothing.
+  - Each test start, Git call, and file search runs no more often than today for the same command. The values that `once()` holds back stay held back.
+  - `gate-suites.mjs` keeps no decision: it builds `port`, calls `suiteCommand(process.argv.slice(2), port)` behind its direct-run guard, writes both texts, and sets the exit code. The reads of `locate`, `foreignCheck`, and `titleCheck` go through `port.read`.
+  - Move bodies unchanged except for the `port` calls and the collected output. Every output text, record field, and regular expression stays as it is.
+  - The unit suite passes a plain object as `port` and covers every command: each usage error, each stop, a run with no break, a named break, an unnamed failure, a test that passes by itself, a missing select form, an unusable runner, a rerun with an unchanged, changed, missing, and invalid shared list, a trace with stale, cut off, and missing results, a trace by title and by file, and `landing` with a covered, an uncovered, and an unreadable line.
+- **Public functions:**
+  - core/skills/pull-work/scripts/suite-command-core.mjs: suiteCommand(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/gate-suites.mjs
+  - core/skills/pull-work/scripts/suite-command-core.mjs: passFiles(names, textOf) -> [{ name, text, pass }] - used by core/skills/pull-work/scripts/gate-suites.mjs
+- **Do not:** edit `core/tools/workflow-core/tests/**` or a `-core.mjs` module other than the new one; change an output text, an exit code, or the order of the checks; add a `port` member; add a dependency
+- **Done when:** `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p02-s02.test.mjs core/tools/workflow-core/tests/acceptance/p17-s03.test.mjs core/tools/workflow-core/tests/acceptance/p17-s04.test.mjs core/tools/workflow-core/tests/acceptance/p20-s05.test.mjs core/tools/workflow-core/tests/acceptance/p20-s12.test.mjs core/tools/workflow-core/tests/acceptance/p20-s14.test.mjs core/tools/workflow-core/tests/acceptance/p28-s04.test.mjs core/tools/workflow-core/tests/acceptance/p30-s13.test.mjs core/tools/workflow-core/tests/acceptance/p31-s08.test.mjs core/tools/workflow-core/tests/acceptance/p37-s02.test.mjs core/tools/workflow-core/tests/acceptance/p37-s03.test.mjs core/tools/workflow-core/tests/acceptance/p37-s04.test.mjs core/tools/workflow-core/tests/acceptance/p37-s05.test.mjs core/tools/workflow-core/tests/acceptance/p37-s06.test.mjs core/tools/workflow-core/tests/acceptance/p37-s07.test.mjs core/tools/workflow-core/tests/acceptance/p37-s13.test.mjs core/tools/workflow-core/tests/acceptance/p37-s15.test.mjs core/tools/workflow-core/tests/acceptance/p37-s16.test.mjs core/tools/workflow-core/tests/acceptance/p38-s03.test.mjs core/tools/workflow-core/tests/acceptance/p38-s04.test.mjs core/tools/workflow-core/tests/acceptance/p38-s11.test.mjs core/tools/workflow-core/tests/acceptance/p38-s16.test.mjs core/tools/workflow-core/tests/acceptance/p40-s03.test.mjs core/tools/workflow-core/tests/acceptance/p44-s02.test.mjs core/tools/workflow-core/tests/acceptance/p44-s03.test.mjs core/tools/workflow-core/tests/acceptance/p44-s09.test.mjs core/tools/workflow-core/tests/acceptance/p44-s10.test.mjs core/tools/workflow-core/tests/acceptance/p46-s03.test.mjs core/tools/workflow-core/tests/acceptance/p49-s06.test.mjs core/tools/workflow-core/tests/acceptance/p49-s07.test.mjs core/tools/workflow-core/tests/acceptance/p49-s08.test.mjs core/tools/workflow-core/tests/acceptance/p49-s09.test.mjs core/tools/workflow-core/tests/acceptance/p49-s12.test.mjs core/tools/workflow-core/tests/acceptance/p52-s06.test.mjs core/tools/workflow-core/tests/acceptance/p53-s06.test.mjs core/tools/workflow-core/tests/acceptance/p53-s10.test.mjs core/tools/workflow-core/tests/acceptance/p53-s12.test.mjs core/tools/workflow-core/tests/acceptance/p53-s16.test.mjs core/tools/workflow-core/tests/acceptance/p53-s20.test.mjs core/tools/workflow-core/tests/acceptance/p53-s22.test.mjs core/tools/workflow-core/tests/acceptance/p53-s24.test.mjs core/tools/workflow-core/tests/acceptance/p53-s26.test.mjs core/tools/workflow-core/tests/acceptance/p55-s01.test.mjs core/tools/workflow-core/tests/acceptance/p55-s02.test.mjs core/tools/workflow-core/tests/acceptance/p55-s03.test.mjs core/tools/workflow-core/tests/acceptance/p55-s04.test.mjs core/tools/workflow-core/tests/acceptance/p55-s08.test.mjs core/tools/workflow-core/tests/acceptance/p56-s03.test.mjs core/tools/workflow-core/tests/acceptance/p56-s05.test.mjs core/tools/workflow-core/tests/acceptance/p59-s01.test.mjs core/tools/workflow-core/tests/acceptance/p59-s02.test.mjs` and `node --test --test-reporter=tap tests/unit/gate-suites-core.test.mjs tests/unit/suite-command-core.test.mjs` exit 0
+- **Stop and report if:** a decision needs a repository fact that no `port` member gives; a file outside Files must change; an existing acceptance assertion must change; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S03 - Split core/skills/pull-work/scripts/phase-step.mjs, late-fix.mjs, and landing-checks.mjs into logic and shell
+
+- **Kind:** setup
+- **Goal:** three pure modules hold every decision of the next-step, `Late Fix` round, and final-check commands and reach the repository only through a `port` object that the caller passes; the three scripts keep Git, the files, and the record, with the same behavior.
+- **Depends on:** S01
+- **Tier:** senior - S05, S06, and S07 call the functions that this split creates
+- **Files:** edit `core/skills/pull-work/scripts/phase-step.mjs`; edit `core/skills/pull-work/scripts/late-fix.mjs`; edit `core/skills/pull-work/scripts/landing-checks.mjs`; create `core/skills/pull-work/scripts/phase-step-command-core.mjs`; create `core/skills/pull-work/scripts/late-command-core.mjs`; create `core/skills/pull-work/scripts/landing-command-core.mjs`; create `tests/unit/phase-step-command-core.test.mjs`; create `tests/unit/late-command-core.test.mjs`; create `tests/unit/landing-command-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/mutation-step-core.mjs:989 - mutationStep(), a command as a pure function over a port`; `core/skills/pull-work/scripts/phase-step.mjs:71 - stepOf(), which moves`; `core/skills/pull-work/scripts/late-fix.mjs:92 - lateSince(), whose decisions move`; `core/skills/pull-work/scripts/landing-checks.mjs:39 - recordOf(), which moves`; `tests/unit/mutation-step-core.test.mjs:1 - a unit suite that passes a plain object as port`
+- **Decisions:**
+  - Each command function takes the command-line words after the script name and returns the exit code and the whole stdout and stderr text. It holds the usage text, the argument check, the stops, and every decision of its script. In `phaseStepCommand` and `lateCommand` an error that is no stop of that script passes through.
+  - `phaseStepCommand` gets a `port` with exactly `read(path)` -> text or null; `planSlugs()`; `commits()` -> `{ sha, subject }` of `main..HEAD` in the order of `git log --topo-order`, or null; `atRev(rev, path)` -> text or null; `ignoresCase()`; `readRecord(slug, phase)`; `standing(slug, phase)` -> what `standingFor()` returns. It holds `required`, `phaseState`, `stepCommits`, `allOracles`, and `stepOf`.
+  - `lateCommand` gets a `port` with exactly `read(path)`; `readRecord(slug, phase)`; `mergedPhase(slug, phase)` -> the phase file at the newest merge of `main`, or ''; `head()` -> the sha of HEAD or null. It holds `MAX_ROUNDS`, `LateStop`, and `open`.
+  - `lateChanges({ slug, phase, commits, before, now })` holds the decisions of `lateSince`: `commits` are those that `commitsAfter()` returns, and `before` and `now` are `{ planText, phaseText }` at the start commit and in the working tree, with '' for a missing text. It holds `completedFixes`. `late-fix.mjs` still exports `lateSince(slug, phase, since)`, which returns null when Git cannot list the commits.
+  - `landingCommand` gets a `port` with exactly `products()` -> `{ slug, completed }` of each modified `Product`; `chain()` -> the first-parent commits of HEAD, newest first; `read(path)`; `readRecord(slug, phase)`. It holds `recordOf`, `indexIn`, and `landingLines`. Any error while it collects or formats the lines, from a `port` method, a record, or `finalLines`, gives the one line `Final checks: not available - <message>` with exit code 0, as the `catch` around `landingLines()` does today. It calls `chain()` only when a `Product` has a completed Phase.
+  - `phase-step-command-core.mjs` imports only `late-fix-core.mjs`, `own-tests-core.mjs`, `phase-record-core.mjs`, `phase-step-core.mjs`, and `plan-rows-core.mjs`; `late-command-core.mjs` only `gate-suites-core.mjs`, `late-fix-core.mjs`, and `plan-rows-core.mjs`; `landing-command-core.mjs` only `landing-checks-core.mjs` and `late-fix-core.mjs`.
+  - The three scripts keep no decision: each builds its `port`, calls its function with `process.argv.slice(2)`, writes both texts, and sets the exit code. `late-fix.mjs` and `landing-checks.mjs` keep their direct-run guard. Git runs no more often than today for the same command.
+  - Move bodies unchanged except for the `port` calls and the collected output. Every output text and regular expression stays as it is.
+  - Each unit suite passes a plain object as `port` and covers each usage error, each stop, each exit code, and each line that its command prints: for the next step every branch that depends on a commit subject, an earlier plan text, or the lane; for the `Late Fix` rounds `--finding`, the Stall, and a missing HEAD; for `lateChanges` a Card completed before and after the start commit; for the final checks a branch with no completed Phase, two `Product`s, a `port` method that throws, and a record whose content makes `finalLines` throw.
+- **Public functions:**
+  - core/skills/pull-work/scripts/phase-step-command-core.mjs: phaseStepCommand(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/phase-step.mjs
+  - core/skills/pull-work/scripts/late-command-core.mjs: lateCommand(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/late-fix.mjs
+  - core/skills/pull-work/scripts/late-command-core.mjs: lateChanges({ slug, phase, commits, before, now }) -> { commits, completed } - used by core/skills/pull-work/scripts/late-fix.mjs
+  - core/skills/pull-work/scripts/landing-command-core.mjs: landingCommand(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/landing-checks.mjs
+- **Do not:** edit `core/tools/workflow-core/tests/**`, `phase-record.mjs`, `gate-suites.mjs`, or a `-core.mjs` module other than the three new ones; change an output text, an exit code, or the order of the checks; add a `port` member; add a dependency
+- **Done when:** `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p49-s08.test.mjs core/tools/workflow-core/tests/acceptance/p49-s09.test.mjs core/tools/workflow-core/tests/acceptance/p49-s10.test.mjs core/tools/workflow-core/tests/acceptance/p49-s11.test.mjs core/tools/workflow-core/tests/acceptance/p49-s12.test.mjs core/tools/workflow-core/tests/acceptance/p52-s06.test.mjs` and `node --test --test-reporter=tap tests/unit/landing-checks-core.test.mjs tests/unit/landing-command-core.test.mjs tests/unit/late-command-core.test.mjs tests/unit/late-fix-core.test.mjs tests/unit/phase-step-command-core.test.mjs tests/unit/phase-step-core.test.mjs` exit 0
+- **Stop and report if:** a decision needs a repository fact that no `port` member gives; a file outside Files must change; an existing acceptance assertion must change; same failure after 3 attempts
+- **Lint checked:** 9 files
+
+## S04 - Move slow trace tests of core/skills/pull-work/scripts/suite-command-core.mjs
+
+- **Kind:** test-fix
+- **Scope:** move
+- **Goal:** the `Traceability` cases of two slow files that prove only which result covers an ID run as locked unit cases without Git and without a test process, and each old file keeps only the cases that prove a command, a file, or a connection.
+- **Depends on:** S01, S02, S03
+- **Tier:** senior - the in-memory repository that S05 and S06 also use is written here
+- **Restores:** R171-02, R171-03, R171-04, R171-05, R171-06, R171-07, R171-08, Q-one-suite-run-per-gate-pass, R213-16, R213-17, R213-18, R213-19, R213-20, R213-21
+- **Moves:**
+  - core/tools/workflow-core/tests/acceptance/p37-s04.test.mjs -> core/tools/workflow-core/tests/unit/p60-s04.test.mjs: moves R171-03, R171-04, R171-05, R171-08; stays R171-02, R171-06, R171-07, Q-one-suite-run-per-gate-pass
+  - core/tools/workflow-core/tests/acceptance/p53-s20.test.mjs -> core/tools/workflow-core/tests/unit/p60-s04.test.mjs: moves R213-16, R213-17, R213-18, R213-19; stays R213-20, R213-21
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p37-s04.test.mjs`, `core/tools/workflow-core/tests/acceptance/p53-s20.test.mjs`, `core/tools/workflow-core/tests/unit/p60-s04.test.mjs`, `core/tools/workflow-core/tests/support/suite-memory.mjs`
+- **Files:** none
+- **Patterns:** `core/tools/workflow-core/tests/support/mutation-memory.mjs:62 - memoryStep(), an in-memory repository with builders and a port`; `core/tools/workflow-core/support/gate-repo.mjs:50 - gateRepo(), the repository that it stands for`; `core/skills/pull-work/scripts/gate-reporter.mjs:1 - the lines that a Node runner step adds to each result`; `core/tools/workflow-core/tests/unit/p58-s03.test.mjs:1 - a locked unit suite of moved cases`
+- **Decisions:**
+  - `suite-memory.mjs` offers `memorySuites()`: files and commits in memory, `write`, `remove`, `commit`, `mergeMain`, `text`, `tests(path, cases)` with the cases as `{ title, fail, skip, failsOnce, nested }`, `ran()` with the test files started since the last call, `writeRecordText` and `readRecord`, and one `port` that has every member that the header comments of `suite-command-core.mjs`, `phase-step-command-core.mjs`, and `late-command-core.mjs` list. It starts no process and touches no file.
+  - Its `start` reads the test files and the name patterns from the given command, takes each file's cases from `tests`, and adds the TAP that the real run gives: for a Node runner step the lines of `gate-reporter.mjs` with `location:` and `started:`, and for another runner the plain TAP of Node, without a `started:` line. A runner can be set to leave out each `location:` line, or to fail and name no test.
+  - Its `standing` and `lateSince` call `standing` and `lateChanges` over the commits in memory. Its `readRecord` calls `parseRecord` over the saved text.
+  - A run of `gate-suites.mjs` in an old case becomes `suiteCommand([...], port)`. The locked unit suite and the outside files of `p53-s20.test.mjs` keep their paths and their texts, because the trace searches the texts for titles.
+  - R171-02 and Q-one-suite-run-per-gate-pass stay as the cases of the two commands that start and read a real run. R171-06 stays, because it damages the saved files, and R171-07, because Git names the later commit. R213-20 stays as the connection with the TAP of another runner, and R213-21, because it takes `fs.globSync` away from the process.
+  - A moved case keeps its title, its `Scenario` ID, its input values, and its expected lines, exit codes, and started files.
+- **Public functions:**
+  - core/skills/pull-work/scripts/suite-command-core.mjs: suiteCommand(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/gate-suites.mjs
+  - core/skills/pull-work/scripts/late-command-core.mjs: lateChanges({ slug, phase, commits, before, now }) -> { commits, completed } - used by core/skills/pull-work/scripts/late-fix.mjs
+  - core/skills/pull-work/scripts/late-fix-core.mjs: standing(commits, { cards, shared, docs, ignoreCase }) -> { sha, reason } or null - used by core/skills/pull-work/scripts/phase-record.mjs
+  - core/skills/pull-work/scripts/late-fix-core.mjs: lateFixCards(phaseText) -> Cards - used by core/skills/pull-work/scripts/phase-record.mjs
+  - core/skills/pull-work/scripts/phase-record-core.mjs: parseRecord(text) -> record - used by core/skills/pull-work/scripts/phase-record.mjs
+- **Do not:** edit a file outside `Acceptance tests`; change a line of a case that stays; start a process or touch a file in a unit case
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R171-02|R171-03|R171-04|R171-05|R171-06|R171-07|R171-08|Q-one-suite-run-per-gate-pass|R213-16|R213-17|R213-18|R213-19|R213-20|R213-21)\]" core/tools/workflow-core/tests/acceptance/p37-s04.test.mjs core/tools/workflow-core/tests/acceptance/p53-s20.test.mjs core/tools/workflow-core/tests/unit/p60-s04.test.mjs`
+- **Stop and report if:** a moved case needs another function than the listed ones; a moved case fails with its old expected result; same failure after 3 attempts
+- **Repair retry:** core/tools/workflow-core/tests/acceptance/p37-s04.test.mjs:14 line added; core/tools/workflow-core/tests/acceptance/p37-s04.test.mjs:15 line added; core/tools/workflow-core/tests/acceptance/p37-s04.test.mjs:16 line added; core/tools/workflow-core/tests/acceptance/p37-s04.test.mjs:17 line added; core/tools/workflow-core/tests/acceptance/p53-s20.test.mjs:48 line added; core/tools/workflow-core/tests/acceptance/p53-s20.test.mjs:71 line added; core/tools/workflow-core/tests/acceptance/p53-s20.test.mjs:72 line added; core/tools/workflow-core/tests/acceptance/p53-s20.test.mjs:73 line added
+- **Verdict:** approve
+- **Lint checked:** 4 files
+
+## S05 - Move slow full-run tests of core/skills/pull-work/scripts/suite-command-core.mjs
+
+- **Kind:** test-fix
+- **Scope:** move
+- **Goal:** the cases of a full suite run that prove only which failing test is a break run as locked unit cases without a test process, and the cases that need real processes, Git, or file names stay.
+- **Depends on:** S01, S02, S03, S04
+- **Tier:** senior - the cases compare which files a run starts again by themselves
+- **Restores:** Q-one-full-suite-run-per-phase, R202-01, R202-02, R202-03, R202-04, R202-05, R202-06, R202-07, R202-08, R201-01, R151-09, R171-14
+- **Moves:**
+  - core/tools/workflow-core/tests/acceptance/p49-s07.test.mjs -> core/tools/workflow-core/tests/unit/p60-s05.test.mjs: moves R202-02, R202-04, R202-05, R202-06, R201-01; stays Q-one-full-suite-run-per-phase, R202-01, R202-03, R202-07, R202-08, R151-09, R171-14
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p49-s07.test.mjs`, `core/tools/workflow-core/tests/unit/p60-s05.test.mjs`
+- **Files:** none
+- **Patterns:** `core/tools/workflow-core/tests/unit/p58-s04.test.mjs:1 - a locked unit suite that uses the in-memory repository of another Card`
+- **Decisions:**
+  - The suite uses `memorySuites()` of `core/tools/workflow-core/tests/support/suite-memory.mjs` and does not change that file.
+  - Where an old case reads the event log of its test files, the new one reads `ran()` and the names of the cases that each start ran.
+  - Q-one-full-suite-run-per-phase stays as the case of the command. R202-01 and R202-03 stay, because they prove what real processes do at the same time and one after the other. R202-07 stays, because Git and the file system give the non-ASCII name, and it also keeps the search on a marked line as a connection. R202-08 stays, because it proves the size of a real Git listing. R151-09 stays, because Git gives the commits in its order. R171-14 stays, because it reads the record file of an older version.
+  - A moved case keeps its title, its `Scenario` ID, its input values, and its expected lines, exit code, and started files.
+- **Public functions:**
+  - core/skills/pull-work/scripts/suite-command-core.mjs: suiteCommand(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/gate-suites.mjs
+- **Do not:** edit a file outside `Acceptance tests`; change a line of a case that stays; start a process or touch a file in a unit case
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(Q-one-full-suite-run-per-phase|R202-01|R202-02|R202-03|R202-04|R202-05|R202-06|R202-07|R202-08|R201-01|R151-09|R171-14)\]" core/tools/workflow-core/tests/acceptance/p49-s07.test.mjs core/tools/workflow-core/tests/unit/p60-s05.test.mjs`
+- **Stop and report if:** a moved case needs another function than the listed one, or a change of `suite-memory.mjs`; a moved case fails with its old expected result; same failure after 3 attempts
+- **Verdict:** approve
+- **Lint checked:** 2 files
+
+## S06 - Move slow next-step and Late Fix tests of core/skills/pull-work/scripts/phase-step-command-core.mjs
+
+- **Kind:** test-fix
+- **Scope:** move
+- **Goal:** the cases of the next end-of-`Phase` step, of `Branch Landing` coverage, and of the `Late Fix` rounds that prove only logic run as locked unit cases without Git, and the cases that prove a connection between two commands or a Git setting stay.
+- **Depends on:** S01, S02, S03, S04
+- **Tier:** senior - the cases compare the record, the commits, and the next step over several commands
+- **Restores:** R170-56, R170-57, R170-58, R170-59, R170-60, R170-61, R170-62, R170-64, R170-65, R140-11, R140-12, R135-26, Q-bounded-late-fixes, R201-02, R201-03, R201-04, R201-05, R201-09, R201-10, R206-01, R206-02, R206-03, R203-01, R203-02, R203-03, R203-04
+- **Moves:**
+  - core/tools/workflow-core/tests/acceptance/p49-s08.test.mjs -> core/tools/workflow-core/tests/unit/p60-s06.test.mjs: moves R170-56, R170-58, R170-59, R170-60, R170-64, R170-65, R135-26; stays R170-57, R170-61, R170-62, R140-11, R140-12
+  - core/tools/workflow-core/tests/acceptance/p49-s09.test.mjs -> core/tools/workflow-core/tests/unit/p60-s06.test.mjs: moves R201-09, R201-10, R206-02, R203-02; stays Q-bounded-late-fixes, R201-02, R201-03, R201-04, R201-05, R206-01, R206-03, R203-01, R203-03, R203-04
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p49-s08.test.mjs`, `core/tools/workflow-core/tests/acceptance/p49-s09.test.mjs`, `core/tools/workflow-core/tests/unit/p60-s06.test.mjs`
+- **Files:** none
+- **Patterns:** `core/tools/workflow-core/tests/unit/p58-s05.test.mjs:1 - a locked unit suite that uses the in-memory repository of another Card`
+- **Decisions:**
+  - The suite uses `memorySuites()` of `core/tools/workflow-core/tests/support/suite-memory.mjs` and does not change that file. R203-02 uses `memoryStep()` of `core/tools/workflow-core/tests/support/mutation-memory.mjs`, also unchanged, and passes `mutationStep` a copy of its `port` whose `lateCommits` returns the `Late Fix` commit.
+  - A run of `phase-step.mjs` in an old case becomes `phaseStepCommand`, one of `late-fix.mjs` becomes `lateCommand`, one of `gate-suites.mjs` becomes `suiteCommand`, and one of `mutation-round.mjs` becomes `mutationStep`.
+  - R170-57 stays as the connection of the full run, the record, and the next step. R170-61, R170-62, R140-11, and R140-12 stay, because Git gives the merge, the commit, or the document name that cancels results. Q-bounded-late-fixes stays as the case of the command `late-fix.mjs`, and R201-02, because Git names the merge of `main`. R201-03, R201-04, and R201-05 stay as the connections between the rerun, the late mutation run, and the next step. R206-01 stays as the case of the file `suite.workflow.json` under a Git setting, and R206-03, because it reads that file of this repository. R203-01, R203-03, and R203-04 stay, because they prove what a real Git diff gives.
+  - A moved case keeps its title, its `Scenario` ID, its input values, and its expected lines, exit codes, record fields, and started files.
+- **Public functions:**
+  - core/skills/pull-work/scripts/phase-step-command-core.mjs: phaseStepCommand(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/phase-step.mjs
+  - core/skills/pull-work/scripts/late-command-core.mjs: lateCommand(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/late-fix.mjs
+  - core/skills/pull-work/scripts/suite-command-core.mjs: suiteCommand(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/gate-suites.mjs
+  - core/skills/pull-work/scripts/mutation-step-core.mjs: mutationStep(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/mutation-round.mjs
+- **Do not:** edit a file outside `Acceptance tests`; change a line of a case that stays; start a process or touch a file in a unit case
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R170-56|R170-57|R170-58|R170-59|R170-60|R170-61|R170-62|R170-64|R170-65|R140-11|R140-12|R135-26|Q-bounded-late-fixes|R201-02|R201-03|R201-04|R201-05|R201-09|R201-10|R206-01|R206-02|R206-03|R203-01|R203-02|R203-03|R203-04)\]" core/tools/workflow-core/tests/acceptance/p49-s08.test.mjs core/tools/workflow-core/tests/acceptance/p49-s09.test.mjs core/tools/workflow-core/tests/unit/p60-s06.test.mjs`
+- **Stop and report if:** a moved case needs another function than the listed ones, or a change of a `support/` file; a moved case fails with its old expected result; same failure after 3 attempts
+- **Verdict:** approve
+- **Lint checked:** 3 files
+
+## S07 - Move slow final-check tests of core/skills/pull-work/scripts/landing-command-core.mjs
+
+- **Kind:** test-fix
+- **Scope:** move
+- **Goal:** the cases that prove only the text of the final-check lines run as locked unit cases without Git, and the cases that prove the command and the order of the commits stay.
+- **Depends on:** S01, S03
+- **Tier:** junior - every input is a plan text, a phase text, and a record, and the function gives the lines
+- **Restores:** R207-01, R207-02, R207-03, R207-04, R207-05, R207-06, R207-07, R207-09, R207-10, R207-11, R207-12, Q-mutation-score-target
+- **Moves:**
+  - core/tools/workflow-core/tests/acceptance/p49-s11.test.mjs -> core/tools/workflow-core/tests/unit/p60-s07.test.mjs: moves Q-mutation-score-target, R207-01, R207-02, R207-03, R207-04, R207-06, R207-09, R207-10, R207-11, R207-12; stays R207-05, R207-07
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p49-s11.test.mjs`, `core/tools/workflow-core/tests/unit/p60-s07.test.mjs`
+- **Files:** none
+- **Patterns:** `core/tools/workflow-core/tests/unit/p58-s03.test.mjs:1 - a locked unit suite of moved cases`
+- **Decisions:**
+  - The suite holds its own small `port`: a map of texts, a list of commits for `chain()`, the `Product`s with their completed Phases, and a map of record texts that `readRecord` gives to `parseRecord`.
+  - A run of `landing-checks.mjs` in an old case becomes `landingCommand([], port)`, and its exit status becomes `code`. The plan and phase texts keep the lines of `planText` and `phaseText` of the old file.
+  - R207-07 stays as the case of the command, which reads a saved record and writes nothing. R207-05 stays, because Git gives the first-parent order of two `Product`s on one branch.
+  - A moved case keeps its title, its `Scenario` ID, its input values, and its expected lines and exit code.
+- **Public functions:**
+  - core/skills/pull-work/scripts/landing-command-core.mjs: landingCommand(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/landing-checks.mjs
+  - core/skills/pull-work/scripts/phase-record-core.mjs: parseRecord(text) -> record - used by core/skills/pull-work/scripts/phase-record.mjs
+- **Do not:** edit a file outside `Acceptance tests`; change a line of a case that stays; start a process or touch a file in a unit case
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R207-01|R207-02|R207-03|R207-04|R207-05|R207-06|R207-07|R207-09|R207-10|R207-11|R207-12|Q-mutation-score-target)\]" core/tools/workflow-core/tests/acceptance/p49-s11.test.mjs core/tools/workflow-core/tests/unit/p60-s07.test.mjs`
+- **Stop and report if:** a moved case needs another function than the listed ones; a moved case fails with its old expected result; same failure after 3 attempts
+- **Verdict:** approve
+- **Lint checked:** 2 files
+
+## S08 - Kill P60 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 1
+- **Round base:** `97ddf94170093ca14970d01abf7d18ff16ba26ab`
+- **Targets:**
+  - `core/skills/pull-work/scripts/late-command-core.mjs:27:ConditionalExpression#2` - `core/skills/pull-work/scripts/late-command-core.mjs:27` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/late-command-core.mjs:73:Regex#5` - `core/skills/pull-work/scripts/late-command-core.mjs:73` Regex -> `/^[a-z0-9][a-z0-9-]*/`
+  - `core/skills/pull-work/scripts/late-command-core.mjs:74:StringLiteral` - `core/skills/pull-work/scripts/late-command-core.mjs:74` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/late-command-core.mjs:74:Regex#4` - `core/skills/pull-work/scripts/late-command-core.mjs:74` Regex -> `/^P\d{2,}/`
+  - `core/skills/pull-work/scripts/late-command-core.mjs:74:Regex` - `core/skills/pull-work/scripts/late-command-core.mjs:74` Regex -> `/P\d{2,}$/`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:50:Regex#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:50` Regex -> `` /(?<![^\n]) - run:[^\n]*\bselect(?: with)? `([^`\n]+)`/ ``
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:50:Regex#8` - `core/skills/pull-work/scripts/suite-command-core.mjs:50` Regex -> `` /(?<=[^\n]) {2}- run:[^\n]*\bselect(?: with)? `([^`\n]+)`/ ``
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:50:Regex` - `core/skills/pull-work/scripts/suite-command-core.mjs:50` Regex -> `` /(?<![\n]) {2}- run:[^\n]*\bselect(?: with)? `([^`\n]+)`/ ``
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:50:Regex#7` - `core/skills/pull-work/scripts/suite-command-core.mjs:50` Regex -> `` /(?<![^\n]) {2}- run:[^\n]\bselect(?: with)? `([^`\n]+)`/ ``
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:50:Regex#3` - `core/skills/pull-work/scripts/suite-command-core.mjs:50` Regex -> `` /(?<![^\n]) {2}- run:[\n]*\bselect(?: with)? `([^`\n]+)`/ ``
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:50:Regex#4` - `core/skills/pull-work/scripts/suite-command-core.mjs:50` Regex -> `` /(?<![^\n]) {2}- run:[^\n]*\bselect(?: with) `([^`\n]+)`/ ``
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:50:Regex#6` - `core/skills/pull-work/scripts/suite-command-core.mjs:50` Regex -> `` /(?<![^\n]) {2}- run:[^\n]*\bselect(?: with)? `([`\n]+)`/ ``
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:50:Regex#5` - `core/skills/pull-work/scripts/suite-command-core.mjs:50` Regex -> `` /(?<![^\n]) {2}- run:[^\n]*\bselect(?: with)? `([^`\n])`/ ``
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:51:Regex#3` - `core/skills/pull-work/scripts/suite-command-core.mjs:51` Regex -> `/\.(?:test|spec)\.[^/]+/`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:52:Regex` - `core/skills/pull-work/scripts/suite-command-core.mjs:52` Regex -> `/\.(?:md|markdown)/i`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:53:Regex#4` - `core/skills/pull-work/scripts/suite-command-core.mjs:53` Regex -> `/^(alone|rerun)-(\d+)\.tap/`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:53:Regex` - `core/skills/pull-work/scripts/suite-command-core.mjs:53` Regex -> `/(alone|rerun)-(\d+)\.tap$/`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:53:Regex#3` - `core/skills/pull-work/scripts/suite-command-core.mjs:53` Regex -> `/^(alone|rerun)-(\d)\.tap$/`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:59:BooleanLiteral` - `core/skills/pull-work/scripts/suite-command-core.mjs:59` BooleanLiteral -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:73:MethodExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:73` MethodExpression -> `port.planSlugs()`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:75:ConditionalExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:75` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:82:ConditionalExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:82` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:79:ArrayDeclaration#3` - `core/skills/pull-work/scripts/suite-command-core.mjs:79` ArrayDeclaration -> `[]`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:79:Regex` - `core/skills/pull-work/scripts/suite-command-core.mjs:79` Regex -> `/[^*?[{]/`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:83:ArrowFunction` - `core/skills/pull-work/scripts/suite-command-core.mjs:83` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:91:ConditionalExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:91` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:111:ConditionalExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:111` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:120:ArrowFunction` - `core/skills/pull-work/scripts/suite-command-core.mjs:120` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:128:ConditionalExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:128` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:138:ConditionalExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:138` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:138:ConditionalExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:138` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:138:EqualityOperator#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:138` EqualityOperator -> `runs.length >= 0`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:138:EqualityOperator` - `core/skills/pull-work/scripts/suite-command-core.mjs:138` EqualityOperator -> `runs.length <= 0`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:140:MethodExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:140` MethodExpression -> `all`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:143:ConditionalExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:143` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:143:MethodExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:143` MethodExpression -> `readTap(text).results.every(result => result.failed)`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:170:ArrowFunction` - `core/skills/pull-work/scripts/suite-command-core.mjs:170` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:170:MethodExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:170` MethodExpression -> `found`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:179:StringLiteral#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:179` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:179:StringLiteral` - `core/skills/pull-work/scripts/suite-command-core.mjs:179` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:171:ConditionalExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:171` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:186:ConditionalExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:186` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:176:MethodExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:176` MethodExpression -> `port.repositoryFiles()`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:190:StringLiteral` - `core/skills/pull-work/scripts/suite-command-core.mjs:190` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:190:ConditionalExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:190` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:195:ConditionalExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:195` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:194:LogicalOperator` - `core/skills/pull-work/scripts/suite-command-core.mjs:194` LogicalOperator -> `port.insideRepository(test.started) && port.insideRepository(test.location)`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:196:ConditionalExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:196` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:206:ConditionalExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:206` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:204:StringLiteral` - `core/skills/pull-work/scripts/suite-command-core.mjs:204` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:215:EqualityOperator` - `core/skills/pull-work/scripts/suite-command-core.mjs:215` EqualityOperator -> `runner.before !== ''`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:215:ConditionalExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:215` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:215:StringLiteral` - `core/skills/pull-work/scripts/suite-command-core.mjs:215` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:215:ConditionalExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:215` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:216:ConditionalExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:216` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:216:BooleanLiteral` - `core/skills/pull-work/scripts/suite-command-core.mjs:216` BooleanLiteral -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:217:ConditionalExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:217` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:217:ConditionalExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:217` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:217:EqualityOperator` - `core/skills/pull-work/scripts/suite-command-core.mjs:217` EqualityOperator -> `select !== null`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:248:ObjectLiteral` - `core/skills/pull-work/scripts/suite-command-core.mjs:248` ObjectLiteral -> `{}`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:238:LogicalOperator` - `core/skills/pull-work/scripts/suite-command-core.mjs:238` LogicalOperator -> `record.suite?.head && null`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:272:Regex` - `core/skills/pull-work/scripts/suite-command-core.mjs:272` Regex -> `/^phase-\D+\.md$/`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:272:Regex#4` - `core/skills/pull-work/scripts/suite-command-core.mjs:272` Regex -> `/phase-\d+\.md$/`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:272:Regex#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:272` Regex -> `/^phase-\d+\.md/`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:270:MethodExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:270` MethodExpression -> `port.phaseFiles(slug)`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:272:Regex#3` - `core/skills/pull-work/scripts/suite-command-core.mjs:272` Regex -> `/^phase-\d\.md$/`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:272:ArrowFunction` - `core/skills/pull-work/scripts/suite-command-core.mjs:272` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:269:ArrowFunction` - `core/skills/pull-work/scripts/suite-command-core.mjs:269` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:273:ArrowFunction` - `core/skills/pull-work/scripts/suite-command-core.mjs:273` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:273:StringLiteral` - `core/skills/pull-work/scripts/suite-command-core.mjs:273` StringLiteral -> ``` `` ```
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:273:LogicalOperator` - `core/skills/pull-work/scripts/suite-command-core.mjs:273` LogicalOperator -> `` port.read(`${PLANS}/${slug}/${name}`) && '' ``
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:283:MethodExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:283` MethodExpression -> `cards`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:287:MethodExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:287` MethodExpression -> `line.paths.map(path => path.replace(/^\.\//, ''))`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:288:Regex` - `core/skills/pull-work/scripts/suite-command-core.mjs:288` Regex -> `/\.\//`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:288:StringLiteral` - `core/skills/pull-work/scripts/suite-command-core.mjs:288` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:290:ConditionalExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:290` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:300:ConditionalExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:300` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:311:MethodExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:311` MethodExpression -> `commits`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:311:ConditionalExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:311` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:326:ConditionalExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:326` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:335:ConditionalExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:335` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:332:MethodExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:332` MethodExpression -> `port.tapNames(slug, phase).map(name => LATER_FILE.exec(name))`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:335:OptionalChaining` - `core/skills/pull-work/scripts/suite-command-core.mjs:335` OptionalChaining -> `match[1]`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:339:ArithmeticOperator` - `core/skills/pull-work/scripts/suite-command-core.mjs:339` ArithmeticOperator -> `last - index`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:356:ObjectLiteral` - `core/skills/pull-work/scripts/suite-command-core.mjs:356` ObjectLiteral -> `{}`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:379:ConditionalExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:379` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:380:ConditionalExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:380` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:380:LogicalOperator` - `core/skills/pull-work/scripts/suite-command-core.mjs:380` LogicalOperator -> `scope.missing || !noList`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:391:MethodExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:391` MethodExpression -> `port.planSlugs()`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:393:ConditionalExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:393` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:395:MethodExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:395` MethodExpression -> `[...port.filesUnder(siblingEntries)]`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:396:StringLiteral#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:396` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:396:StringLiteral#3` - `core/skills/pull-work/scripts/suite-command-core.mjs:396` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:398:StringLiteral` - `core/skills/pull-work/scripts/suite-command-core.mjs:398` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:398:StringLiteral#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:398` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:414:ConditionalExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:414` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:414:MethodExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:414` MethodExpression -> `[...files].map(file => port.insideRepository(file))`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:422:ConditionalExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:422` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:422:ConditionalExpression#3` - `core/skills/pull-work/scripts/suite-command-core.mjs:422` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:422:ArrowFunction` - `core/skills/pull-work/scripts/suite-command-core.mjs:422` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:422:BooleanLiteral` - `core/skills/pull-work/scripts/suite-command-core.mjs:422` BooleanLiteral -> `isTestFile(file)`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:422:ConditionalExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:422` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:422:BooleanLiteral#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:422` BooleanLiteral -> `file.startsWith('.workflow/')`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:422:LogicalOperator` - `core/skills/pull-work/scripts/suite-command-core.mjs:422` LogicalOperator -> `!isTestFile(file) || !file.startsWith('.workflow/')`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:422:LogicalOperator#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:422` LogicalOperator -> `!isTestFile(file) && !file.startsWith('.workflow/') || !MARKDOWN_FILE.test(file)`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:422:BooleanLiteral#3` - `core/skills/pull-work/scripts/suite-command-core.mjs:422` BooleanLiteral -> `MARKDOWN_FILE.test(file)`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:422:MethodExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:422` MethodExpression -> `file.endsWith('.workflow/')`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:422:StringLiteral` - `core/skills/pull-work/scripts/suite-command-core.mjs:422` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:425:ArrowFunction` - `core/skills/pull-work/scripts/suite-command-core.mjs:425` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:439:ObjectLiteral` - `core/skills/pull-work/scripts/suite-command-core.mjs:439` ObjectLiteral -> `{}`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:430:ConditionalExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:430` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:435:ConditionalExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:435` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:437:ArrowFunction` - `core/skills/pull-work/scripts/suite-command-core.mjs:437` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:440:ConditionalExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:440` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:443:ConditionalExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:443` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:441:ConditionalExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:441` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:441:EqualityOperator` - `core/skills/pull-work/scripts/suite-command-core.mjs:441` EqualityOperator -> `result.later !== true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:443:ConditionalExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:443` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:441:BooleanLiteral` - `core/skills/pull-work/scripts/suite-command-core.mjs:441` BooleanLiteral -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:441:ConditionalExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:441` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:443:LogicalOperator` - `core/skills/pull-work/scripts/suite-command-core.mjs:443` LogicalOperator -> `byTitle && result.later`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:455:LogicalOperator` - `core/skills/pull-work/scripts/suite-command-core.mjs:455` LogicalOperator -> `port.readResult(slug, phase, name) && ''`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:453:ArrowFunction` - `core/skills/pull-work/scripts/suite-command-core.mjs:453` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:452:ArrowFunction` - `core/skills/pull-work/scripts/suite-command-core.mjs:452` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:450:MethodExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:450` MethodExpression -> `port.tapNames(slug, phase).map(name => LATER_FILE.exec(name)).filter(match => match?.[1] === kind)`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:453:ConditionalExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:453` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:454:ArrowFunction` - `core/skills/pull-work/scripts/suite-command-core.mjs:454` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:469:LogicalOperator#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:469` LogicalOperator -> `/^own-\d+\.tap$/.test(name) && pass !== null || !pass.skip`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:469:ConditionalExpression#3` - `core/skills/pull-work/scripts/suite-command-core.mjs:469` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:469:ConditionalExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:469` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:469:Regex#3` - `core/skills/pull-work/scripts/suite-command-core.mjs:469` Regex -> `/^own-\d\.tap$/`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:469:Regex#4` - `core/skills/pull-work/scripts/suite-command-core.mjs:469` Regex -> `/own-\d+\.tap$/`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:469:Regex#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:469` Regex -> `/^own-\d+\.tap/`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:469:LogicalOperator` - `core/skills/pull-work/scripts/suite-command-core.mjs:469` LogicalOperator -> `/^own-\d+\.tap$/.test(name) || pass !== null`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:469:ConditionalExpression#4` - `core/skills/pull-work/scripts/suite-command-core.mjs:469` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:493:MethodExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:493` MethodExpression -> `"entries.map(({\n  pass\n}) => pass)"` (JSON string)
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:494:StringLiteral` - `core/skills/pull-work/scripts/suite-command-core.mjs:494` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:495:ArrowFunction` - `core/skills/pull-work/scripts/suite-command-core.mjs:495` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:496:StringLiteral` - `core/skills/pull-work/scripts/suite-command-core.mjs:496` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:500:ConditionalExpression#3` - `core/skills/pull-work/scripts/suite-command-core.mjs:500` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:500:EqualityOperator#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:500` EqualityOperator -> `own?.unlocated !== true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:500:ConditionalExpression#4` - `core/skills/pull-work/scripts/suite-command-core.mjs:500` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:500:OptionalChaining` - `core/skills/pull-work/scripts/suite-command-core.mjs:500` OptionalChaining -> `own.unlocated`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:500:BooleanLiteral` - `core/skills/pull-work/scripts/suite-command-core.mjs:500` BooleanLiteral -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:501:ConditionalExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:501` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:501:ConditionalExpression#3` - `core/skills/pull-work/scripts/suite-command-core.mjs:501` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:501:LogicalOperator` - `core/skills/pull-work/scripts/suite-command-core.mjs:501` LogicalOperator -> `!byTitle || own?.outside === true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:501:OptionalChaining` - `core/skills/pull-work/scripts/suite-command-core.mjs:501` OptionalChaining -> `own.outside`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:520:MethodExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:520` MethodExpression -> `error.message.endsWith('cannot quote ')`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:538:ConditionalExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:538` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:546:ConditionalExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:546` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:547:StringLiteral` - `core/skills/pull-work/scripts/suite-command-core.mjs:547` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:547:StringLiteral#3` - `core/skills/pull-work/scripts/suite-command-core.mjs:547` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:548:MethodExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:548` MethodExpression -> `[...phaseRows(text)]`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:547:StringLiteral#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:547` StringLiteral -> ``` `` ```
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:548:ConditionalExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:548` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:552:BlockStatement` - `core/skills/pull-work/scripts/suite-command-core.mjs:552` BlockStatement -> `{}`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:548:StringLiteral` - `core/skills/pull-work/scripts/suite-command-core.mjs:548` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:554:LogicalOperator` - `core/skills/pull-work/scripts/suite-command-core.mjs:554` LogicalOperator -> `suite?.ended === true || !openBreak(suite)`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:554:ConditionalExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:554` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:554:ConditionalExpression#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:554` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:554:EqualityOperator` - `core/skills/pull-work/scripts/suite-command-core.mjs:554` EqualityOperator -> `suite?.ended !== true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:554:ConditionalExpression#3` - `core/skills/pull-work/scripts/suite-command-core.mjs:554` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:554:OptionalChaining` - `core/skills/pull-work/scripts/suite-command-core.mjs:554` OptionalChaining -> `suite.ended`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:554:BooleanLiteral#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:554` BooleanLiteral -> `openBreak(suite)`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:554:BooleanLiteral` - `core/skills/pull-work/scripts/suite-command-core.mjs:554` BooleanLiteral -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:561:Regex` - `core/skills/pull-work/scripts/suite-command-core.mjs:561` Regex -> `/\r\n/`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:565:ConditionalExpression` - `core/skills/pull-work/scripts/suite-command-core.mjs:565` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:576:ArrowFunction` - `core/skills/pull-work/scripts/suite-command-core.mjs:576` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:584:Regex#5` - `core/skills/pull-work/scripts/suite-command-core.mjs:584` Regex -> `/^[a-z0-9][a-z0-9-]*/`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:584:StringLiteral#2` - `core/skills/pull-work/scripts/suite-command-core.mjs:584` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:584:StringLiteral` - `core/skills/pull-work/scripts/suite-command-core.mjs:584` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:584:Regex#9` - `core/skills/pull-work/scripts/suite-command-core.mjs:584` Regex -> `/^P\d{2,}/`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:584:Regex#6` - `core/skills/pull-work/scripts/suite-command-core.mjs:584` Regex -> `/P\d{2,}$/`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:587:ConditionalExpression#4` - `core/skills/pull-work/scripts/suite-command-core.mjs:587` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/landing-command-core.mjs:11:UnaryOperator` - `core/skills/pull-work/scripts/landing-command-core.mjs:11` UnaryOperator -> `+1`
+  - `core/skills/pull-work/scripts/landing-command-core.mjs:11:ConditionalExpression#2` - `core/skills/pull-work/scripts/landing-command-core.mjs:11` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/landing-command-core.mjs:17:StringLiteral#2` - `core/skills/pull-work/scripts/landing-command-core.mjs:17` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/landing-command-core.mjs:18:StringLiteral` - `core/skills/pull-work/scripts/landing-command-core.mjs:18` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/landing-command-core.mjs:19:Regex` - `core/skills/pull-work/scripts/landing-command-core.mjs:19` Regex -> `/- Lane:[ \t]*(\S+)/m`
+  - `core/skills/pull-work/scripts/landing-command-core.mjs:19:Regex#2` - `core/skills/pull-work/scripts/landing-command-core.mjs:19` Regex -> `/^- Lane:[ \t](\S+)/m`
+  - `core/skills/pull-work/scripts/landing-command-core.mjs:20:Regex` - `core/skills/pull-work/scripts/landing-command-core.mjs:20` Regex -> `/[ \t]+- mutation:[ \t]*(.*?)[ \t]*$/m`
+  - `core/skills/pull-work/scripts/landing-command-core.mjs:20:StringLiteral` - `core/skills/pull-work/scripts/landing-command-core.mjs:20` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/landing-command-core.mjs:20:Regex#2` - `core/skills/pull-work/scripts/landing-command-core.mjs:20` Regex -> `/^[ \t]+- mutation:[ \t](.*?)[ \t]*$/m`
+  - `core/skills/pull-work/scripts/landing-command-core.mjs:20:Regex#7` - `core/skills/pull-work/scripts/landing-command-core.mjs:20` Regex -> `/^[ \t]+- mutation:[^ \t]*(.*?)[ \t]*$/m`
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:27:ConditionalExpression` - `core/skills/pull-work/scripts/phase-step-command-core.mjs:27` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:27:StringLiteral` - `core/skills/pull-work/scripts/phase-step-command-core.mjs:27` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:51:StringLiteral#2` - `core/skills/pull-work/scripts/phase-step-command-core.mjs:51` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:60:StringLiteral` - `core/skills/pull-work/scripts/phase-step-command-core.mjs:60` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:60:StringLiteral#2` - `core/skills/pull-work/scripts/phase-step-command-core.mjs:60` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:69:Regex#3` - `core/skills/pull-work/scripts/phase-step-command-core.mjs:69` Regex -> `/^- Lane:\s(\S+)/m`
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:69:StringLiteral` - `core/skills/pull-work/scripts/phase-step-command-core.mjs:69` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:69:Regex` - `core/skills/pull-work/scripts/phase-step-command-core.mjs:69` Regex -> `/- Lane:\s*(\S+)/m`
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:73:ConditionalExpression#2` - `core/skills/pull-work/scripts/phase-step-command-core.mjs:73` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:84:Regex#5` - `core/skills/pull-work/scripts/phase-step-command-core.mjs:84` Regex -> `/^[a-z0-9][a-z0-9-]*/`
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:84:StringLiteral` - `core/skills/pull-work/scripts/phase-step-command-core.mjs:84` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:84:StringLiteral#2` - `core/skills/pull-work/scripts/phase-step-command-core.mjs:84` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:84:Regex#6` - `core/skills/pull-work/scripts/phase-step-command-core.mjs:84` Regex -> `/P\d{2,}$/`
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:84:Regex#9` - `core/skills/pull-work/scripts/phase-step-command-core.mjs:84` Regex -> `/^P\d{2,}/`
+  - `core/skills/pull-work/scripts/plan-rows-core.mjs:8:Regex` - `core/skills/pull-work/scripts/plan-rows-core.mjs:8` Regex -> `/## /`
+  - `core/skills/pull-work/scripts/plan-rows-core.mjs:8:Regex#2` - `core/skills/pull-work/scripts/plan-rows-core.mjs:8` Regex -> `/## Phases\b/`
+  - `core/skills/pull-work/scripts/plan-rows-core.mjs:9:StringLiteral` - `core/skills/pull-work/scripts/plan-rows-core.mjs:9` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/plan-rows-core.mjs:9:MethodExpression` - `core/skills/pull-work/scripts/plan-rows-core.mjs:9` MethodExpression -> `line.endsWith('|')`
+  - `core/skills/pull-work/scripts/plan-rows-core.mjs:14:Regex` - `core/skills/pull-work/scripts/plan-rows-core.mjs:14` Regex -> `/P\d+$/`
+  - `core/skills/pull-work/scripts/plan-rows-core.mjs:14:Regex#4` - `core/skills/pull-work/scripts/plan-rows-core.mjs:14` Regex -> `/^P\d+/`
+- **No coverage:**
+  - `core/skills/pull-work/scripts/late-command-core.mjs` - 1 no-coverage mutants on lines 73
+  - `core/skills/pull-work/scripts/suite-command-core.mjs` - 33 no-coverage mutants on lines 56, 79, 91, 111, 128, 139, 186, 190, 196, 206, 228, 273, 277, 285, 342, 396, 419, 437, 454-455, 482, 526-527, 565
+- **Waived:** 7
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `core/skills/pull-work/scripts/late-command-core.mjs:74:StringLiteral` - the replacement text does not match `^P\d{2,}$`, so a missing phase gives the usage error either way.
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:186:ConditionalExpression#2` - the condition only caches; reading a file again during one `locate` call returns the same text.
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:391:MethodExpression` - adding the active Plan's own entries to the sibling list adds only files that `!active.has(file)` removes again.
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:547:StringLiteral#3` - the fallback text has no `## Phases` heading, so `phaseRows` returns the same empty map as for `''`.
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:584:StringLiteral` - the replacement text fails the slug or phase pattern just as `''` does, so the result is the same usage error.
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:584:StringLiteral#2` - the replacement text fails the slug or phase pattern just as `''` does, so the result is the same usage error.
+  - `core/skills/pull-work/scripts/landing-command-core.mjs:11:ConditionalExpression#2` - the chain holds only strings, so `indexOf` of a value that is not a string is already -1.
+  - `core/skills/pull-work/scripts/landing-command-core.mjs:17:StringLiteral#2` - the fallback text has no `- Lane:` line, so the lane is null as for `''`.
+  - `core/skills/pull-work/scripts/landing-command-core.mjs:18:StringLiteral` - the fallback text has no mutation line and no Card heading, so it reads the same as `''`.
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:51:StringLiteral#2` - the fallback text has no `- Oracle:` line, so there are no entries, as for `''`.
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:60:StringLiteral` - the fallback plan text has no Phase table or slice table, so it reads the same as `''`.
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:60:StringLiteral#2` - the fallback phase text has no Card heading, so there are no Cards, as for `''`.
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:69:StringLiteral` - the lane is only compared with `'small'`, and both `''` and `'standard'` differ from it.
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:84:StringLiteral` - the replacement text fails the pattern just as `''` does, so the result is the same usage error.
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:84:StringLiteral#2` - the replacement text fails the pattern just as `''` does, so the result is the same usage error.
+- **Taken back:**
+  - tests/unit/suite-command-core.test.mjs - a rerun whose phase file goes away after the plan runs the open breaks
+- **Claims:**
+  - `core/skills/pull-work/scripts/late-command-core.mjs:74:StringLiteral` - the replacement text does not match `^P\d{2,}$`, so a missing phase gives the usage error either way.
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:186:ConditionalExpression#2` - the condition only caches; reading a file again during one `locate` call returns the same text.
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:391:MethodExpression` - adding the active Plan's own entries to the sibling list adds only files that `!active.has(file)` removes again.
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:393:ConditionalExpression#2` - keeping the active slug adds only files that `!active.has(file)` removes again.
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:547:StringLiteral#3` - the fallback text has no `## Phases` heading, so `phaseRows` returns the same empty map as for `''`.
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:584:StringLiteral` - the replacement text fails the slug or phase pattern just as `''` does, so the result is the same usage error.
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:584:StringLiteral#2` - the replacement text fails the slug or phase pattern just as `''` does, so the result is the same usage error.
+  - `core/skills/pull-work/scripts/landing-command-core.mjs:11:ConditionalExpression#2` - the chain holds only strings, so `indexOf` of a value that is not a string is already -1.
+  - `core/skills/pull-work/scripts/landing-command-core.mjs:17:StringLiteral#2` - the fallback text has no `- Lane:` line, so the lane is null as for `''`.
+  - `core/skills/pull-work/scripts/landing-command-core.mjs:18:StringLiteral` - the fallback text has no mutation line and no Card heading, so it reads the same as `''`.
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:51:StringLiteral#2` - the fallback text has no `- Oracle:` line, so there are no entries, as for `''`.
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:60:StringLiteral` - the fallback plan text has no Phase table or slice table, so it reads the same as `''`.
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:60:StringLiteral#2` - the fallback phase text has no Card heading, so there are no Cards, as for `''`.
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:69:StringLiteral` - the lane is only compared with `'small'`, and both `''` and `'standard'` differ from it.
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:84:StringLiteral` - the replacement text fails the pattern just as `''` does, so the result is the same usage error.
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:84:StringLiteral#2` - the replacement text fails the pattern just as `''` does, so the result is the same usage error.
+- **Waiver drafts:**
+  - `core/skills/pull-work/scripts/late-command-core.mjs:74:StringLiteral` - `{"file":"core/skills/pull-work/scripts/late-command-core.mjs","mutator":"StringLiteral","source":"    /^P\\d{2,}$/.test(phase ?? '') &&","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/late-command-core.mjs:74:StringLiteral`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:186:ConditionalExpression#2` - `{"file":"core/skills/pull-work/scripts/suite-command-core.mjs","mutator":"ConditionalExpression","source":"    if (!texts.has(file)) texts.set(file, plainText(port.read(file) ?? ''));","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/suite-command-core.mjs:186:ConditionalExpression#2`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:391:MethodExpression` - `{"file":"core/skills/pull-work/scripts/suite-command-core.mjs","mutator":"MethodExpression","source":"  const siblingEntries = port","diff":"port.planSlugs()","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/suite-command-core.mjs:391:MethodExpression`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:393:ConditionalExpression#2` - `{"file":"core/skills/pull-work/scripts/suite-command-core.mjs","mutator":"ConditionalExpression","source":"    .filter((other) => other !== slug)","diff":"true","occurrences":[1,2]}` - 2 survivors: `core/skills/pull-work/scripts/suite-command-core.mjs:75:ConditionalExpression#2`, `core/skills/pull-work/scripts/suite-command-core.mjs:393:ConditionalExpression#2`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:547:StringLiteral#3` - `` {"file":"core/skills/pull-work/scripts/suite-command-core.mjs","mutator":"StringLiteral","source":"  const onMain = phaseRows(port.atRev('main', `${PLANS}/${slug}/plan.md`) ?? '');","diff":"\"Stryker was here!\"","occurrences":[1]} `` - 1 survivors: `core/skills/pull-work/scripts/suite-command-core.mjs:547:StringLiteral#3`
+  - `core/skills/pull-work/scripts/suite-command-core.mjs:584:StringLiteral` - `{"file":"core/skills/pull-work/scripts/suite-command-core.mjs","mutator":"StringLiteral","source":"  const common = /^[a-z0-9][a-z0-9-]*$/.test(slug ?? '') && /^P\\d{2,}$/.test(phase ?? '') && rest.length === 0;","diff":"\"Stryker was here!\"","occurrences":[1]}` - 2 survivors: `core/skills/pull-work/scripts/suite-command-core.mjs:584:StringLiteral#2`, `core/skills/pull-work/scripts/suite-command-core.mjs:584:StringLiteral`
+  - `core/skills/pull-work/scripts/landing-command-core.mjs:11:ConditionalExpression#2` - `{"file":"core/skills/pull-work/scripts/landing-command-core.mjs","mutator":"ConditionalExpression","source":"const indexIn = (chain, sha) => (typeof sha === 'string' ? chain.indexOf(sha) : -1);","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/landing-command-core.mjs:11:ConditionalExpression#2`
+  - `core/skills/pull-work/scripts/landing-command-core.mjs:17:StringLiteral#2` - `` {"file":"core/skills/pull-work/scripts/landing-command-core.mjs","mutator":"StringLiteral","source":"  const planText = port.read(`.workflow/plans/${slug}/plan.md`) ?? '';","diff":"\"Stryker was here!\"","occurrences":[1]} `` - 1 survivors: `core/skills/pull-work/scripts/landing-command-core.mjs:17:StringLiteral#2`
+  - `core/skills/pull-work/scripts/landing-command-core.mjs:18:StringLiteral` - `{"file":"core/skills/pull-work/scripts/landing-command-core.mjs","mutator":"StringLiteral","source":"  const phaseText = port.read(phaseFile) ?? '';","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/landing-command-core.mjs:18:StringLiteral`
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:51:StringLiteral#2` - `` {"file":"core/skills/pull-work/scripts/phase-step-command-core.mjs","mutator":"StringLiteral","source":"  port.planSlugs().flatMap((slug) => oracleEntries(port.read(`${PLANS}/${slug}/plan.md`) ?? ''));","diff":"\"Stryker was here!\"","occurrences":[1]} `` - 1 survivors: `core/skills/pull-work/scripts/phase-step-command-core.mjs:51:StringLiteral#2`
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:60:StringLiteral` - `{"file":"core/skills/pull-work/scripts/phase-step-command-core.mjs","mutator":"StringLiteral","source":"    const before = completedIds(phaseState(port.atRev(sha, planFile) ?? '', port.atRev(sha, phaseFile) ?? '', phase));","diff":"\"Stryker was here!\"","occurrences":[1]}` - 2 survivors: `core/skills/pull-work/scripts/phase-step-command-core.mjs:60:StringLiteral`, `core/skills/pull-work/scripts/phase-step-command-core.mjs:60:StringLiteral#2`
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:69:StringLiteral` - `{"file":"core/skills/pull-work/scripts/phase-step-command-core.mjs","mutator":"StringLiteral","source":"    lane: /^- Lane:\\s*(\\S+)/m.exec(planText)?.[1] ?? 'standard',","diff":"\"\"","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/phase-step-command-core.mjs:69:StringLiteral`
+  - `core/skills/pull-work/scripts/phase-step-command-core.mjs:84:StringLiteral` - `{"file":"core/skills/pull-work/scripts/phase-step-command-core.mjs","mutator":"StringLiteral","source":"  if (!/^[a-z0-9][a-z0-9-]*$/.test(slug ?? '') || !/^P\\d{2,}$/.test(phase ?? '') || rest.length > 0) {","diff":"\"Stryker was here!\"","occurrences":[1]}` - 2 survivors: `core/skills/pull-work/scripts/phase-step-command-core.mjs:84:StringLiteral`, `core/skills/pull-work/scripts/phase-step-command-core.mjs:84:StringLiteral#2`
+- **Files:** edit `tests/unit/landing-command-core.test.mjs`; edit `tests/unit/late-command-core.test.mjs`; edit `tests/unit/phase-step-command-core.test.mjs`; edit `tests/unit/phase-step-core.test.mjs`; edit `tests/unit/plan-rows-core.test.mjs`; edit `tests/unit/slow-fill-core.test.mjs`; edit `tests/unit/suite-command-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap core/tools/workflow-core/tests/unit/p55-s02.test.mjs core/tools/workflow-core/tests/unit/p59-s01.test.mjs core/tools/workflow-core/tests/unit/p60-s04.test.mjs core/tools/workflow-core/tests/unit/p60-s05.test.mjs core/tools/workflow-core/tests/unit/p60-s07.test.mjs tests/unit/landing-command-core.test.mjs tests/unit/late-command-core.test.mjs tests/unit/phase-step-command-core.test.mjs tests/unit/phase-step-core.test.mjs tests/unit/plan-rows-core.test.mjs tests/unit/slow-fill-core.test.mjs tests/unit/suite-command-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Lint checked:** 7 files
