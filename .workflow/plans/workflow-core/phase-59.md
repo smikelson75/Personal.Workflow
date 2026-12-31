@@ -1,0 +1,170 @@
+# P59 - A case that the Developer approved to stay no longer sets its file back to `waiting`
+
+- **Outcome:** after a full suite run, a test file whose remaining cases were all approved to stay by its move Card is `moved` in the `Slow Test List`, however slow these cases are, and a file that an earlier run set to `waiting` only because of them becomes `moved` again without a Card or a question.
+- **Covers:** R217 (approved to stay, fill, set back to `moved`)
+- **Invariants:**
+  - ES modules (`.mjs`), zero dependencies, Node built-ins only; scripts run from the Project Repo root.
+  - A `-core.mjs` file is pure: no argv, environment, file, network, process, stdout, stderr, exit status, or clock. Its unit suite starts no process and touches no file.
+  - A locked unit suite lies in `core/tools/workflow-core/tests/unit/` and calls only functions that its Card lists under `Public functions`.
+  - The `Moves` field of the `completed` move Card is the only record of the cases that stay. The `Slow Test List` gets no new key.
+  - Two paths that differ only in letter case are the same path when Git's `core.ignorecase` is `true`.
+  - `list`, `commit`, `moved`, and `stays` of `slow-tests.mjs` behave as before, byte for byte.
+  - No `SKILL.md`, no file under `core/skills/*/references/`, and no `core/agents/*.agent.md` holds the text `slow-tests.json`.
+  - No file under `core/` names a mutation or lint tool, or spells the name of the agent-instructions file (locked `[R22-03]`).
+- **Harness:**
+  - run: `node --test --test-reporter=tap`; select `--test-name-pattern="<regex of IDs>"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R217-28]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R217: that `/work-planner` plans no Card for a `waiting` file whose every case is approved to stay is session behavior. S02 checks the skill's markers.
+- **Planning sweeps:**
+  - Locked tests: none
+  - Sibling rules: not applicable - no Card adds or changes a rule about a clean tree or reverting changes
+  - Path case: S01
+- **Old lint errors:** none
+- **Modules:**
+  - Made private: none
+  - Split: none
+  - Wide, not split: none
+- **Card Check:** 3 Cards checked (S01, S02, S03); 4 faults fixed (S02); 0 unresolved
+- **Product Map:** none
+- **Gate:**
+  - suite: `node --test --test-reporter=tap "core/tools/workflow-check/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/unit/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" "tests/integration/*.test.mjs" "tests/cli/*.test.mjs"`
+  - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace workflow-core P59` R217-28 R217-29 R217-30 R217-31 R217-32 R217-33 R217-34 R217-35 R217-36 R217-37
+  - lock: `git diff --exit-code <Tests locked> -- core/tools/workflow-core/tests`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - `slow-tests.mjs fill` reads the cases that a move Card approved to stay
+
+- **Kind:** build
+- **Goal:** `slow-tests.mjs fill` keeps a `moved` file `moved` when all its slow cases are approved to stay, and sets a `waiting` file back to `moved` when every case of it in the run is approved to stay.
+- **Depends on:** none
+- **Tier:** junior - one pure function is added and one is changed, and the Decisions pin each rule
+- **Scenarios:**
+  - Base: `P04` of `calc` holds the move Card S03 with the `Moves` line `tests/calc/p01-s01.test.mjs -> tests/calc/unit/p04-s03.test.mjs: moves R7-01, R7-02; stays R7-04, R7-05`, and the slice table of `plan.md` shows S03 as `completed`.
+  - R217-28 (acceptance): Given the base, a `waiting` entry of `p01-s01.test.mjs` with 39.9, and a saved full run in which `R7-04` takes 3.4 seconds and `R7-05` takes 0.2 seconds, when `slow-tests.mjs fill calc P04` runs, then stdout is `Slow tests: 0 added, 0 waiting`, it exits 0, and the entry is `moved` with `seconds` 39.9 and `to` with only `tests/calc/unit/p04-s03.test.mjs`; when it runs again, then stdout is empty and the list is byte-identical.
+  - R217-29 (acceptance): Given a `moved` entry of the file, the same run, and the move Card in `phase-03.md` of the `completed` `P03`, which has no slice table, when `fill calc P04` runs, then stdout is empty and the list is byte-identical; given the base with S03 `in progress` instead of `completed`, then stdout is `Slow tests: 1 added, 1 waiting` and the entry is `waiting` with 3.6 (failure).
+  - R217-30 (unit): Given a `moved` entry and a move with `stays` `R7-04`, when `fillList` gets `R7-04` with 3400 ms, then the entries are equal and `added` is 0; when `R7-09` with 3400 ms is in the run too, then the entry is `waiting` with 6.8 and `added` is 1; when the other slow case has a title without an ID, then the entry is also `waiting` (failure).
+  - R217-31 (unit): Given a `waiting` entry with 39.9 and a move with `stays` `R7-04` and `R7-05`, when the run holds only these two, both under 3 seconds or both over, then the entry is `moved` with 39.9 and the `to` of the move; when the run also holds `R7-09` with 200 ms, or holds no case of the file, then the entry is unchanged (failure).
+  - R217-32 (unit): Given two moves of one file, when `fillList` runs, then only the last one counts: a case that only the first one lists under `stays` is not approved, and `to` is that of the last one.
+  - R217-33 (unit): Given `moves` that name only another file, or an empty `moves`, when the run holds the slow case `R7-04`, then a `moved` entry becomes `waiting` and a `waiting` entry is unchanged (failure).
+  - R217-34 (unit): Given a move of `Tests/Calc/p01-s01.test.mjs` and a `waiting` entry of `tests/calc/p01-s01.test.mjs`, when `ignoreCase` is true, then the entry becomes `moved` and keeps its own spelling; when it is false, then it is unchanged.
+  - R217-35 (unit): Given `P10` with a slice table in which S09 and S10 are `completed` and S11 is `in progress`, and the `completed` `P09` without a table, each Card with one `Moves` line, when `completedMoves` gets `P10` before `P09`, then it returns the moves of `P09`, then of S09, then of S10, and none of S11; given a phase that is not `completed` and has no table, then it returns none of its moves; given a Card with one unusable `Moves` line and one usable one, then it returns the usable one.
+  - R217-36 (unit): Given a `waiting` entry and a move whose `to` is outside every `unit/` folder of an `Oracle`, when every case is under `stays`, then the entry is unchanged (failure).
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p59-s01.test.mjs`, `core/tools/workflow-core/tests/unit/p59-s01.test.mjs`
+- **Files:** edit `core/skills/work-planner/scripts/slow-fill-core.mjs`; edit `core/skills/work-planner/scripts/slow-tests.mjs`; edit `tests/unit/slow-fill-core.test.mjs`
+- **Patterns:** `core/skills/work-planner/scripts/slow-fill-core.mjs:49 - fillList(), the function to change`; `core/skills/work-planner/scripts/slow-tests-core.mjs:134 - setStates(), which makes the change to moved`; `core/skills/work-planner/scripts/slow-tests.mjs:50 - readOracles(), how every plan.md is read`; `core/skills/pull-work/scripts/phase-step.mjs:38 - phaseState(), how slice rows, phase completion, and Cards are read together`
+- **Decisions:**
+  - `completedMoves(phases)` is a new pure function of `slow-fill-core.mjs`. Each phase is `{ id, planText, phaseCompleted, text }`: `id` such as `P04`, the text of its `plan.md`, whether its row in `## Phases` is `completed`, and the text of its phase file. The completed Card IDs are `completedIds({ rows: sliceRows(planText, id), phaseCompleted, cards: phaseCards(text) })`. It returns `readMoves(cardSection(text, <Card ID>)).moves` of these Cards in one flat array, sorted by the number of the phase and then by the number of the Card, both compared as numbers. The lines under `kept` and `bad` give nothing.
+  - These functions are imported unchanged: `completedIds` and `sliceRows` of `phase-step-core.mjs`, `phaseCards` of `late-fix-core.mjs`, `cardSection` of `lint-exception-core.mjs`, `readMoves` of `moved-cases-core.mjs`, all in `core/skills/pull-work/scripts/`.
+  - `fillList(entries, { cases, exists, oracles, ignoreCase, moves = [] })` keeps its result `{ entries, added, lost }`. The move of a file is the last item of `moves` whose `path` equals the path of the file after `foldPath` with `ignoreCase`.
+  - The ID of a case is the text in the brackets that start its title, by `/^\[(R\d+-\d+|Q-[a-z0-9-]+)\]/`. A case is approved to stay when its file has a move and the `stays` of that move holds the ID. A case without an ID is not approved. An ID that stands under both `ids` and `stays` is approved.
+  - A result whose title is the path of its file stands for no case, as today (`standsForFile`), in both new rules.
+  - Fill step: a slow file with a `moved` entry gets the `waiting` entry of today only when at least one of its cases of 3000 ms or more is not approved to stay. Its `seconds` is the time of the whole file in that run. A slow file without an entry and a `waiting` or `stays` entry are handled as today.
+  - Set-back step, after the fill step, for each entry that is then `waiting`: when the file has a move, the run holds at least 1 case of the file, and every case of the file in the run is approved to stay, call `setStates(entries, [{ path, state: 'moved', to }], { oracles, ignoreCase })` with the `path` of the entry and the `to` of the move. When it returns `fault`, the entry stays `waiting` and nothing is printed.
+  - `added` counts only the entries that the fill step made `waiting`, as today. An entry that the set-back step changes adds nothing to it.
+  - `slow-tests.mjs` builds the phases only in `fill`: for each folder of `.workflow/plans` with a `plan.md`, every file in it that matches `/^phase-(\d{2,})\.md$/` gives one phase with `id` `P<digits>` and `phaseCompleted` from `phaseRows(planText).get(id) === 'completed'` (`phaseRows` of `core/skills/pull-work/scripts/land.mjs`). It passes `completedMoves(<phases>)` as `moves`. A file that cannot be read gives no phase and stops nothing.
+  - The printed lines keep their form. A run that only sets files back prints `Slow tests: 0 added, <w> waiting`. The comment at the top of `slow-tests.mjs` says that `fill` also sets a file back to `moved`.
+  - `tests/unit/slow-fill-core.test.mjs` gets cases for what the locked cases leave open: a file with no entry whose slow cases are all approved ends as `moved` with the time of this run, and a whole-file result beside approved cases changes nothing.
+- **Public functions:**
+  - core/skills/work-planner/scripts/slow-fill-core.mjs: topTimes(text) -> (number | null)[] - used by core/skills/work-planner/scripts/slow-tests.mjs
+  - core/skills/work-planner/scripts/slow-fill-core.mjs: fillList(entries, { cases, exists, oracles, ignoreCase, moves }) -> { entries, added, lost } - used by core/skills/work-planner/scripts/slow-tests.mjs
+  - core/skills/work-planner/scripts/slow-fill-core.mjs: completedMoves(phases) -> { path, to, ids, stays }[] - used by core/skills/work-planner/scripts/slow-tests.mjs
+- **Do not:** edit `core/tools/workflow-core/tests/**`; change `slow-tests-core.mjs`, `moved-cases-core.mjs`, or another file of `core/skills/pull-work/scripts/`; add a key to the `Slow Test List`; add an option or a verb; edit `.workflow/slow-tests.json`; edit a `SKILL.md`
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R217-28|R217-29|R217-30|R217-31|R217-32|R217-33|R217-34|R217-35|R217-36)\]" core/tools/workflow-core/tests/acceptance/p59-s01.test.mjs core/tools/workflow-core/tests/unit/p59-s01.test.mjs` and `node --test --test-reporter=tap tests/unit/slow-fill-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S02 - The planner leaves out a file whose cases are all approved to stay
+
+- **Kind:** build
+- **Goal:** `/work-planner` plans no Card for a `waiting` file whose every case is approved to stay, and the Gate docs describe when a file goes back to `waiting` and to `moved`.
+- **Depends on:** none
+- **Tier:** junior - three lines of a skill and one paragraph in a doc, all pinned
+- **Scenarios:**
+  - R217-37 (acceptance): Given work-planner's `SKILL.md`, when it is read, then `## Slow Tests` holds exactly one line that starts with `- Approved to stay:`, and that line names `waiting`, `completed`, `Moves`, `stays`, `no ID`, `slow-tests.mjs fill`, and `moved`; and the lines `- Ask:` and `- Card:` each name `- Approved to stay:`.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p59-s02.test.mjs`
+- **Files:** edit `core/skills/work-planner/SKILL.md`; edit `docs/phase-gate/01-full-suite.md`
+- **Patterns:** `core/skills/work-planner/SKILL.md:236 - the - Never: line of ## Slow Tests, one labeled rule per line`; `docs/phase-gate/01-full-suite.md:46 - Slow test files are recorded.`
+- **Decisions:**
+  - The new line stands directly after the line `- Never:` of `## Slow Tests` and reads: ``- Approved to stay: the last `completed` Card with a `->` line for a file approved the cases that it lists under `stays`; a case with no ID, or with an ID that is not listed there, is not approved. A `waiting` file whose every case is approved gets no line in `Moves` and starts no move Card, because the next `slow-tests.mjs fill` sets it to `moved`.``
+  - In the line `- Ask:`, `With at least 1 line, add one move Card.` becomes ``With at least 1 line whose file is not left out by `- Approved to stay:`, add one move Card.``
+  - In the line `- Card:`, ``A file none of whose cases can move gets a `stays <IDs> - <reason>` line.`` becomes ``A file none of whose cases can move gets a `stays <IDs> - <reason>` line, unless `- Approved to stay:` leaves it out.``
+  - The rest of `## Slow Tests` keeps its text.
+  - In `docs/phase-gate/01-full-suite.md`, the paragraph `Slow test files are recorded.` gets two sentences at its end: a `moved` file goes back to `waiting` only when a slow case of it is not one that its last `completed` move Card lists as staying; a `waiting` file with at least 1 case in the run, and with every one of its cases in the run on that list, becomes `moved` in the same step, without a Card or a question. The table row of `slow-tests.mjs` says that `fill` also does this.
+- **Public functions:** none
+- **Do not:** edit `core/tools/workflow-core/tests/**`; name the list file in a `SKILL.md`; edit `core/skills/pull-work/SKILL.md`, a file under `references/`, or a script
+- **Done when:** `node --test --test-reporter=tap --test-name-pattern="\[(R217-37)\]" core/tools/workflow-core/tests/acceptance/p59-s02.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+
+## S03 - Move slow tests of slow-fill-core
+
+- **Kind:** test-fix
+- **Scope:** move
+- **Goal:** the six slow test files that run `slow-tests.mjs` are recorded as `stays`, because each of their cases proves a command, a file, or a connection.
+- **Depends on:** S01
+- **Tier:** senior - decides about locked tests
+- **Moves:**
+  - core/tools/workflow-core/tests/acceptance/p55-s01.test.mjs: stays R217-01, R217-02, R217-03, R217-04, R217-05 - every case proves the arguments, output, and exit code of the `list` command
+  - core/tools/workflow-core/tests/acceptance/p55-s02.test.mjs: stays R217-10, R217-11, R217-12, R217-13, R217-14, R217-17, Q-records-cost-no-context - every case proves the `fill` or `commit` command on a real repository, or the text of a skill
+  - core/tools/workflow-core/tests/acceptance/p55-s03.test.mjs: stays R141-46, R141-47, R142-31, R142-34 - every case proves what a retirement command prints or commits in a real repository
+  - core/tools/workflow-core/tests/acceptance/p55-s04.test.mjs: stays R142-35, R142-36, R142-37 - every case proves which files a retirement command commits in a real repository
+  - core/tools/workflow-core/tests/acceptance/p55-s08.test.mjs: stays R217-21 - the case proves that `list --for` follows the `core.ignorecase` setting of a real repository
+  - core/tools/workflow-core/tests/acceptance/p56-s03.test.mjs: stays R217-23, R217-24, R217-25, R217-26 - every case proves the output, exit code, and written list of the `moved` and `stays` commands
+- **Restores:** none
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p55-s01.test.mjs`, `core/tools/workflow-core/tests/acceptance/p55-s02.test.mjs`, `core/tools/workflow-core/tests/acceptance/p55-s03.test.mjs`, `core/tools/workflow-core/tests/acceptance/p55-s04.test.mjs`, `core/tools/workflow-core/tests/acceptance/p55-s08.test.mjs`, `core/tools/workflow-core/tests/acceptance/p56-s03.test.mjs`
+- **Files:** none
+- **Public functions:** none
+- **Decisions:**
+  - No case moves, no unit suite is written, and no test file changes.
+  - The logic behind these commands already has locked unit cases: `R217-06` to `R217-09`, `R217-15`, `R217-16`, `R217-18` to `R217-20`, `R217-22`, and `R217-27`.
+- **Do not:** edit a test file
+- **Done when:** `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p55-s01.test.mjs core/tools/workflow-core/tests/acceptance/p55-s02.test.mjs core/tools/workflow-core/tests/acceptance/p55-s03.test.mjs core/tools/workflow-core/tests/acceptance/p55-s04.test.mjs core/tools/workflow-core/tests/acceptance/p55-s08.test.mjs core/tools/workflow-core/tests/acceptance/p56-s03.test.mjs` exits 0
+- **Stop and report if:** a case turns out to prove only the result of a public function
+
+## S04 - Kill P59 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 1
+- **Round base:** `e53cd3ec62143b0cee4b37d991bdb78894cd53f6`
+- **Targets:**
+  - `core/skills/work-planner/scripts/slow-fill-core.mjs:14:Regex` - `core/skills/work-planner/scripts/slow-fill-core.mjs:14` Regex -> `/\[(R\d+-\d+|Q-[a-z0-9-]+)\]/`
+  - `core/skills/work-planner/scripts/slow-fill-core.mjs:14:Regex#7` - `core/skills/work-planner/scripts/slow-fill-core.mjs:14` Regex -> `/^\[(R\d-\d+|Q-[a-z0-9-]+)\]/`
+  - `core/skills/work-planner/scripts/slow-fill-core.mjs:14:Regex#4` - `core/skills/work-planner/scripts/slow-fill-core.mjs:14` Regex -> `/^\[(R\d+-\d+|Q-[^a-z0-9-]+)\]/`
+  - `core/skills/work-planner/scripts/slow-fill-core.mjs:14:Regex#5` - `core/skills/work-planner/scripts/slow-fill-core.mjs:14` Regex -> `/^\[(R\d+-\d+|Q-[a-z0-9-])\]/`
+  - `core/skills/work-planner/scripts/slow-fill-core.mjs:35:ConditionalExpression` - `core/skills/work-planner/scripts/slow-fill-core.mjs:35` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/slow-fill-core.mjs:46:ConditionalExpression` - `core/skills/work-planner/scripts/slow-fill-core.mjs:46` ConditionalExpression -> `false`
+  - `core/skills/work-planner/scripts/slow-fill-core.mjs:80:StringLiteral` - `core/skills/work-planner/scripts/slow-fill-core.mjs:80` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/work-planner/scripts/slow-fill-core.mjs:80:Regex` - `core/skills/work-planner/scripts/slow-fill-core.mjs:80` Regex -> `/\d/g`
+  - `core/skills/work-planner/scripts/slow-fill-core.mjs:82:ConditionalExpression` - `core/skills/work-planner/scripts/slow-fill-core.mjs:82` ConditionalExpression -> `false`
+  - `core/skills/work-planner/scripts/slow-fill-core.mjs:109:MethodExpression` - `core/skills/work-planner/scripts/slow-fill-core.mjs:109` MethodExpression -> `result`
+  - `core/skills/work-planner/scripts/slow-fill-core.mjs:109:ConditionalExpression#2` - `core/skills/work-planner/scripts/slow-fill-core.mjs:109` ConditionalExpression -> `true`
+  - `core/skills/work-planner/scripts/slow-fill-core.mjs:112:ConditionalExpression` - `core/skills/work-planner/scripts/slow-fill-core.mjs:112` ConditionalExpression -> `false`
+- **No coverage:**
+  - `core/skills/work-planner/scripts/slow-fill-core.mjs` - 1 no-coverage mutants on lines 82
+- **Waived:** 1
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `core/skills/work-planner/scripts/slow-fill-core.mjs:46:ConditionalExpression` - with no ID, `stays.includes(undefined)` over the string IDs from `readMoves` is false and `?? false` covers a missing move; the extra `moveOf` call cannot throw for a string or null file.
+  - `core/skills/work-planner/scripts/slow-fill-core.mjs:109:MethodExpression` - folded paths in `result` are unique, so for a `moved` or `stays` entry `setStates` finds that same entry and either returns a fault or skips an equal `to`, leaving the contents unchanged.
+  - `core/skills/work-planner/scripts/slow-fill-core.mjs:109:ConditionalExpression#2` - a filter that keeps every entry visits the same entries as the mutant above, and no `waiting`, `moved`, or `stays` entry gives a different result.
+- **Claims:**
+  - `core/skills/work-planner/scripts/slow-fill-core.mjs:46:ConditionalExpression` - with `id` undefined, `stays.includes(undefined)` is false and `?? false` covers a missing move, so the result is false either way (`readMoves` always gives `stays` as an array of ID strings).
+  - `core/skills/work-planner/scripts/slow-fill-core.mjs:109:MethodExpression` - `setStates` never changes a non-waiting entry (it returns a fault, or skips when the value is already equal), so dropping the filter leaves the entries the same.
+  - `core/skills/work-planner/scripts/slow-fill-core.mjs:109:ConditionalExpression#2` - same reason: a filter that keeps every entry only adds `setStates` calls that change nothing.
+- **Waiver drafts:**
+  - `core/skills/work-planner/scripts/slow-fill-core.mjs:46:ConditionalExpression` - `{"file":"core/skills/work-planner/scripts/slow-fill-core.mjs","mutator":"ConditionalExpression","source":"  if (id === undefined) return false;","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/work-planner/scripts/slow-fill-core.mjs:46:ConditionalExpression`
+  - `core/skills/work-planner/scripts/slow-fill-core.mjs:109:MethodExpression` - `{"file":"core/skills/work-planner/scripts/slow-fill-core.mjs","mutator":"MethodExpression","source":"  for (const entry of result.filter((item) => item.state === 'waiting')) {","diff":"result","occurrences":[1]}` - 1 survivors: `core/skills/work-planner/scripts/slow-fill-core.mjs:109:MethodExpression`
+  - `core/skills/work-planner/scripts/slow-fill-core.mjs:109:ConditionalExpression#2` - `{"file":"core/skills/work-planner/scripts/slow-fill-core.mjs","mutator":"ConditionalExpression","source":"  for (const entry of result.filter((item) => item.state === 'waiting')) {","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/work-planner/scripts/slow-fill-core.mjs:109:ConditionalExpression#2`
+- **Files:** edit `tests/unit/slow-fill-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap core/tools/workflow-core/tests/unit/p55-s02.test.mjs core/tools/workflow-core/tests/unit/p59-s01.test.mjs tests/unit/slow-fill-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Lint checked:** 1 files

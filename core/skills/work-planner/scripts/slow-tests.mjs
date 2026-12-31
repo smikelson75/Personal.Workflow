@@ -1,6 +1,7 @@
 // Reads and checks the Slow Test List, .workflow/slow-tests.json, and prints its counts or the entries that the
 // options select (R217). `fill` adds the slow test files of a Phase's saved full suite run to the list, and `commit`
-// commits the list alone. `moved` and `stays` set the state of the files that the `Moves` of a move Card name. Run it
+// commits the list alone. `fill` also sets a file back to `moved` when every case of it that the run holds is approved
+// to stay by a completed move Card. `moved` and `stays` set the state of the files that the `Moves` of a move Card name. Run it
 // at the repository root.
 // Exit 0: done. Exit 2: usage or an unknown Plan on stderr, or a list that is not valid. Exit 3: `list`, `moved`, or
 // `stays` has no list, or `fill`, `commit`, `moved`, or `stays` stopped.
@@ -16,7 +17,8 @@ import { foldPath } from '../../pull-work/scripts/gate-core.mjs';
 import { fromRoot, ignoresCase } from '../../pull-work/scripts/lint-paths.mjs';
 import { isTestFile, oracleEntries } from '../../pull-work/scripts/own-tests-core.mjs';
 import { readRecord, recordFolder } from '../../pull-work/scripts/phase-record.mjs';
-import { fillList, topTimes } from './slow-fill-core.mjs';
+import { phaseRows } from '../../pull-work/scripts/land.mjs';
+import { completedMoves, fillList, topTimes } from './slow-fill-core.mjs';
 import {
   countsLine,
   entryLine,
@@ -55,6 +57,27 @@ function readOracles() {
       slug: entry.name,
       paths: oracleEntries(readFileSync(`${PLANS}/${entry.name}/plan.md`, 'utf8')),
     }));
+}
+
+// The phases of every Plan: `{ id, planText, phaseCompleted, text }` for each phase file. A file that cannot be read
+// gives no phase.
+function readPhases() {
+  if (!existsSync(PLANS)) return [];
+  return readdirSync(PLANS, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(`${PLANS}/${entry.name}/plan.md`))
+    .flatMap((entry) => {
+      const folder = `${PLANS}/${entry.name}`;
+      const planText = textOf(`${folder}/plan.md`);
+      if (planText === null) return [];
+      const names = readdirSync(folder);
+      return names.flatMap((name) => {
+        const match = /^phase-(\d{2,})\.md$/.exec(name);
+        const text = match === null ? null : textOf(`${folder}/${name}`);
+        if (text === null) return [];
+        const id = `P${match[1]}`;
+        return [{ id, planText, phaseCompleted: phaseRows(planText).get(id) === 'completed', text }];
+      });
+    });
 }
 
 // The list and what it is checked against: `entries` when it is valid, `detail` when it is not, `missing` without a
@@ -152,9 +175,9 @@ const stopped = (reason) => {
 };
 
 // Writes the list when the run changes its entries, and prints what it did.
-function update(read, cases) {
+function update(read, cases, moves) {
   const before = read.entries ?? [];
-  const { entries, added, lost } = fillList(before, { ...read, cases, exists: existsSync });
+  const { entries, added, lost } = fillList(before, { ...read, cases, exists: existsSync, moves });
   const text = formatList(entries);
   if (text !== formatList(before)) {
     mkdirSync(dirname(LIST_PATH), { recursive: true });
@@ -186,7 +209,7 @@ function fill(slug, phase) {
     console.log('Slow tests: not measured - the results hold no times');
     return 0;
   }
-  update(read, cases);
+  update(read, cases, completedMoves(readPhases()));
   return 0;
 }
 

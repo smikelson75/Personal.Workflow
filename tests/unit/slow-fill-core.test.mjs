@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fillList, topTimes } from '../../core/skills/work-planner/scripts/slow-fill-core.mjs';
+import { completedMoves, fillList, topTimes } from '../../core/skills/work-planner/scripts/slow-fill-core.mjs';
 
 const ORACLES = [{ slug: 'shop', paths: ['tests/shop'] }];
 const FILE = 'tests/shop/cart.test.mjs';
@@ -57,4 +57,65 @@ test('lost holds each slow case with no file, from 3000 ms on', () => {
   ];
   assert.deepEqual(fill([], cases).lost, ['at the limit']);
   assert.deepEqual(fill([], cases, { ignoreCase: true }).lost, ['at the limit']);
+});
+
+const UNIT = 'tests/shop/unit/cart.test.mjs';
+
+test('a file with no entry whose slow cases are all approved to stay ends as moved with the time of this run', () => {
+  const moves = [{ path: FILE, to: [UNIT], ids: ['R7-01'], stays: ['R7-04'] }];
+  const result = fill([], [{ title: '[R7-04] adds', ms: 3400, file: FILE }], { moves });
+  assert.deepEqual(result.entries, [{ path: FILE, state: 'moved', seconds: 3.4, to: [UNIT] }]);
+  assert.equal(result.added, 1);
+});
+
+test('a whole-file result beside approved cases changes no moved entry', () => {
+  const moved = { path: FILE, state: 'moved', seconds: 8, to: [UNIT] };
+  const moves = [{ path: FILE, to: [UNIT], ids: ['R7-01'], stays: ['R7-04'] }];
+  const cases = [
+    { title: '[R7-04] adds', ms: 3400, file: FILE },
+    { title: FILE, ms: 9000, file: FILE },
+  ];
+  const result = fill([moved], cases, { moves });
+  assert.deepEqual(result.entries, [moved]);
+  assert.equal(result.added, 0);
+});
+
+const MOVES = [{ path: FILE, to: [UNIT], ids: ['R7-01'], stays: ['R17-04', 'Q-slow-run'] }];
+const WAITING = { path: FILE, state: 'waiting', seconds: 8 };
+
+test('a case is approved by a whole bracketed ID of either form that opens its title', () => {
+  const stateOf = (title) => fill([WAITING], [{ title, ms: 3400, file: FILE }], { moves: MOVES }).entries[0].state;
+  assert.equal(stateOf('[R17-04] adds'), 'moved');
+  assert.equal(stateOf('[Q-slow-run] adds'), 'moved');
+  assert.equal(stateOf('adds [R17-04]'), 'waiting');
+});
+
+test('cases with no file or of another file do not count for the cases of a waiting entry', () => {
+  const cases = [
+    { title: '[R17-04] adds', ms: 3400, file: FILE },
+    { title: 'lost', ms: 10, file: null },
+    { title: 'other', ms: 10, file: 'tests/shop/other.test.mjs' },
+  ];
+  assert.equal(fill([WAITING], cases, { moves: MOVES, ignoreCase: true }).entries[0].state, 'moved');
+});
+
+test('a waiting entry stays waiting with an unapproved case, with no case, or with no move', () => {
+  const unapproved = [{ title: '[R7-09] adds', ms: 10, file: FILE }];
+  assert.deepEqual(fill([WAITING], unapproved, { moves: MOVES }).entries, [WAITING]);
+  assert.deepEqual(fill([WAITING], [], { moves: MOVES }).entries, [WAITING]);
+  assert.deepEqual(fill([WAITING], []).entries, [WAITING]);
+});
+
+test('completedMoves orders by Phase number and skips a completed Card with no section', () => {
+  const phase = (id, card, path, more = []) => ({
+    id,
+    planText: [`## ${id} slices`, ...[card, ...more].map((name) => `| ${name} | Move | completed |`)].join('\n'),
+    phaseCompleted: false,
+    text: `# ${id} - Moves\n\n## ${card} - Move\n\n- **Moves:**\n  - ${path} -> ${UNIT}: moves R7-01; stays none\n`,
+  });
+  const got = completedMoves([phase('P10', 'S01', 'b.test.mjs'), phase('P09', 'S02', 'a.test.mjs', ['S03'])]);
+  assert.deepEqual(
+    got.map(({ path }) => path),
+    ['a.test.mjs', 'b.test.mjs'],
+  );
 });

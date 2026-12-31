@@ -86,6 +86,11 @@
       "seconds": 10.4
     },
     {
+      "path": "core/tools/workflow-core/tests/acceptance/p09-s04.test.mjs",
+      "state": "waiting",
+      "seconds": 4.4
+    },
+    {
       "path": "core/tools/workflow-core/tests/acceptance/p09-s06.test.mjs",
       "state": "waiting",
       "seconds": 23.7
@@ -279,6 +284,11 @@
       "path": "core/tools/workflow-core/tests/acceptance/p21-s01.test.mjs",
       "state": "waiting",
       "seconds": 107.9
+    },
+    {
+      "path": "core/tools/workflow-core/tests/acceptance/p22-s02.test.mjs",
+      "state": "waiting",
+      "seconds": 5.7
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p23-s02.test.mjs",
@@ -1147,28 +1157,33 @@
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p55-s01.test.mjs",
-      "state": "waiting",
-      "seconds": 19.5
+      "state": "stays",
+      "seconds": 19.5,
+      "reason": "every case proves the arguments, output, and exit code of the `list` command"
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p55-s02.test.mjs",
-      "state": "waiting",
-      "seconds": 57.1
+      "state": "stays",
+      "seconds": 57.1,
+      "reason": "every case proves the `fill` or `commit` command on a real repository, or the text of a skill"
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p55-s03.test.mjs",
-      "state": "waiting",
-      "seconds": 61.4
+      "state": "stays",
+      "seconds": 61.4,
+      "reason": "every case proves what a retirement command prints or commits in a real repository"
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p55-s04.test.mjs",
-      "state": "waiting",
-      "seconds": 43.5
+      "state": "stays",
+      "seconds": 43.5,
+      "reason": "every case proves which files a retirement command commits in a real repository"
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p55-s08.test.mjs",
-      "state": "waiting",
-      "seconds": 12
+      "state": "stays",
+      "seconds": 12,
+      "reason": "the case proves that `list --for` follows the `core.ignorecase` setting of a real repository"
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p56-s01.test.mjs",
@@ -1182,13 +1197,19 @@
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p56-s03.test.mjs",
-      "state": "waiting",
-      "seconds": 25.9
+      "state": "stays",
+      "seconds": 25.9,
+      "reason": "every case proves the output, exit code, and written list of the `moved` and `stays` commands"
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p56-s04.test.mjs",
       "state": "waiting",
       "seconds": 31.5
+    },
+    {
+      "path": "core/tools/workflow-core/tests/acceptance/p59-s01.test.mjs",
+      "state": "waiting",
+      "seconds": 27
     },
     {
       "path": "tests/home-repo-workflow/p01-s01.test.mjs",
@@ -1654,6 +1675,11 @@
       "path": "tests/skill-review/p09-s15.test.mjs",
       "state": "waiting",
       "seconds": 8.8
+    },
+    {
+      "path": "tests/skill-review/p09-s16.test.mjs",
+      "state": "waiting",
+      "seconds": 8.9
     },
     {
       "path": "tests/skill-review/p10-s02.test.mjs",

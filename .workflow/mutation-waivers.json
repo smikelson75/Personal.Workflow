@@ -2302,6 +2302,39 @@
     },
     {
       "file": "core/skills/work-planner/scripts/slow-fill-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  for (const entry of result.filter((item) => item.state === 'waiting')) {",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "a filter that keeps every entry visits the same entries as the mutant above, and no `waiting`, `moved`, or `stays` entry gives a different result.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/work-planner/scripts/slow-fill-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (id === undefined) return false;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "with no ID, `stays.includes(undefined)` over the string IDs from `readMoves` is false and `?? false` covers a missing move; the extra `moveOf` call cannot throw for a string or null file.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/work-planner/scripts/slow-fill-core.mjs",
+      "mutator": "MethodExpression",
+      "source": "  for (const entry of result.filter((item) => item.state === 'waiting')) {",
+      "diff": "result",
+      "occurrences": [
+        1
+      ],
+      "reason": "folded paths in `result` are unique, so for a `moved` or `stays` entry `setStates` finds that same entry and either returns a fault or skips an equal `to`, leaving the contents unchanged.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/work-planner/scripts/slow-fill-core.mjs",
       "mutator": "StringLiteral",
       "source": "    const found = lines[at + 1] === '  ---' ? DURATION.exec(lines[at + 2] ?? '') : null;",
       "diff": "\"Stryker was here!\"",
