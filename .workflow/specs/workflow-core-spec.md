@@ -2505,25 +2505,32 @@
     - `to`: only with `moved`, a non-empty array of the locked unit suites that hold the moved cases
   - A **file's time**: the sum of the times of its top-level test cases in one full suite run.
   - **Slow**: at least one top-level case of the file took 3.0 seconds or more in that run. Locked unit suites and test files outside every `Oracle` are never listed.
+  - **Approved to stay**: a case whose `Scenario` ID stands under the IDs that stay of its file in the last `completed` Card that moved cases of that file (R218). The Developer approved this list at `Phase Review`. A case with no ID, or with an ID that the Card does not list there, is not approved to stay.
   - `slow-tests.mjs list [--product <slug>] [--for <path>]... [--state <state>] [--top <n>]` prints one line per matching entry, slowest first and then by path: `<path> - <state> - <seconds>s`, followed by ` - <reason>` for `stays`. `--for` selects the entries whose test file names that source file. Without an option it prints only `Slow tests: <w> waiting, <m> moved, <s> stays`.
 - Rules:
-  - **Fill**: after every full suite run that ended, in both lanes, the program reads the run's times. A slow file with no entry gets one as `waiting`. A `moved` file that is slow again becomes `waiting`. No other entry changes: a `waiting` file keeps its `seconds` and its state in a faster run, and a `stays` file stays.
+  - **Fill**: after every full suite run that ended, in both lanes, the program reads the run's times. A slow file with no entry gets one as `waiting`. A `moved` file becomes `waiting` only when at least one of its slow cases is not approved to stay. No other entry changes, except by **Set back to `moved`**: a `waiting` file keeps its `seconds` and its state in a faster run, and a `stays` file stays.
+  - **Set back to `moved`**: in the same step, a `waiting` file becomes `moved` when a `completed` Card moved cases of it (the last one, when there are several), the run holds at least 1 case of the file, and every case of the file in the run, slow or not, is approved to stay. `to` names the locked unit suites that this Card lists for the file, and `seconds` stays as it is. This needs no Card and no question. It also covers every file that an earlier run set to `waiting` only because of cases that are approved to stay.
+  - No Card is planned to move cases of a `waiting` file whose every case is approved to stay (R218, R220). The next fill sets it to `moved`.
   - A `waiting` or `stays` entry whose file no longer exists is removed. A `moved` entry is kept.
   - The first fill creates the file when at least one test file is slow.
   - The changed list is committed with the `Phase`'s completion commit, or, after a run that no completion commit follows, alone as `docs(<slug>): update slow test list`. It changes only `.workflow/`, so the suite results stand (R170). The Brief then prints `Slow tests: <a> added, <w> waiting`. A run that changes nothing prints no line.
   - A slow case whose file the program cannot tell is never guessed: the Brief prints `Slow test without a file: <title>`.
-  - **States change** only through the program: to `moved` when the Card that moves the file's cases is `completed`, and to `stays` when the Developer approves the reason at `Phase Review`.
+  - **States change** only through the program: to `moved` when the Card that moves the file's cases is `completed` or by **Set back to `moved`**, and to `stays` when the Developer approves the reason at `Phase Review`.
   - A file is `moved` when each of its cases that proves only logic is in a locked unit suite. The file is then gone or holds only cases for commands, files, and connections. A file `stays` when none of its cases can move.
   - `/retire-product` rewrites the path of a moved suite and removes the entries of dropped ones. The Keep row is `.workflow/slow-tests.json: <n> entries`.
   - **No agent opens the list**: skills and agents name the program with an option that limits what it prints.
 - Failure:
   - no list -> `slow-tests.mjs list` prints `No Slow Test List` and exits `3`; `/work-planner` plans no Card from it (R220).
   - a run that reports no times -> no entry changes, and the Brief prints `Slow tests: not measured - <cause>`.
+  - no readable `completed` Card that moved cases of the file -> none of its cases is approved to stay: a `moved` file with a slow case becomes `waiting`, and a `waiting` file stays `waiting`.
   - a list that breaks the Data rules -> the program prints `Slow Test List not valid - <detail>`, exits `2`, and changes nothing. The `Phase` continues, and `/work-planner` plans no Card from the list until it is repaired.
 - Examples:
   - Given no list and a full suite in which `tests/calc/p01-s01.test.mjs` has cases of 3.0 and 1.5 seconds and `tests/calc/p01-s02.test.mjs` has 9 cases of 2.9 seconds, when `/pull-work calc` completes P04, then the list holds only `p01-s01.test.mjs` as `waiting` with `4.5`, and it is in the completion commit.
   - Given that entry and a later run in which the file's longest case takes 2.8 seconds, when P05 completes, then the list is byte-identical.
-  - Given a `moved` file whose remaining case takes 3.4 seconds, when P05 completes, then its entry is `waiting` again.
+  - Given a `moved` file whose move Card lists `R7-04` as staying, and a run in which `R7-04` takes 3.4 seconds, when P05 completes, then its entry is unchanged and still `moved`.
+  - Given the same file with a later case `R7-09` that the Card does not list, and a run in which `R7-09` takes 3.4 seconds, when P05 completes, then its entry is `waiting` with the file's time of that run.
+  - Given a `waiting` entry with `39.9` for a file whose `completed` move Card moved 5 cases to `tests/calc/unit/p04-s03.test.mjs` and lists `R7-04` and `R7-05` as staying, and the file holds only these two, when P05 completes, then its entry is `moved` with `39.9` and `to` holds only that suite, whether the two cases are slow or not.
+  - Given the same `waiting` entry, but the file also holds `R7-09`, which takes 0.2 seconds and is not listed, when P05 completes, then its entry stays `waiting` (failure).
   - Given 40 entries, when `slow-tests.mjs list --product calc --state waiting --top 3` runs, then it prints exactly 3 lines, the slowest first.
   - Given a runner whose results hold no times, when P04 completes, then the Brief prints `Slow tests: not measured - ...`, and P04 is `completed` (failure).
 
@@ -2784,6 +2791,7 @@
 - The wording around the `- **Test scope:**` marker and of R210's marker, within their rules.
 - The commands that write the `Product Map` and the `Slow Test List`, and how the program drafts a first map (R212, R217).
 - How the slow-test program finds the file of a passing case, since TAP results name a file only for failing ones, and how `--for` finds the test files that name a source file (R217).
+- How the slow-test program finds the last `completed` Card that moved cases of a file, and matches a case of the run to its `Scenario` ID (R217).
 - How a Card shows the kind of each `Scenario` and tells acceptance files from locked unit suites, as long as the locked-tests guard and `done-when.mjs` cover both (R213).
 - How a locked unit case loads a module that does not exist yet, and whether a module Card still lists an unlocked unit suite (R213).
 - The name and location of the program of R214, and how it reads dynamic imports.
@@ -2816,6 +2824,9 @@
 - R217: slow means one case of 3.0 seconds or more - this limit gives exactly the session's counts on the P21 results: 196, 83, and 65 files. `workflow-check` has 1 more, so the first list holds 345 and not 344.
 - R217, R218: files are ordered by the sum of their case times - on the P21 results the top 40 and top 20 by this order hold about half of each `Product`'s test time, which fits the session's estimate of a little more than 12 minutes. The order by longest case gives about 13.
 - R217: an entry keeps its `seconds` and its state in later runs - times change with the load of the machine, and a new diff in every `Phase` would change no decision.
+- R217: the approved move Card is the only record of the cases that stay, and the list gets no new field - the Card already names them for each file, and a second record could differ from it. When `/retire-product` drops that Card with its `Plan`, a slow case of a kept file sets the file to `waiting` once more.
+- R217: a file goes back to `moved` only when all its cases are approved to stay, not only the slow ones - a case near 3.0 seconds would otherwise switch the state from run to run.
+- R217: files that were set to `waiting` wrongly recover in the next fill, not by a hand edit or a Card - the committed Cards already hold the approval, so asking again would change no decision.
 - R217: only acceptance test files inside an `Oracle` are listed - the P21 results hold 2 slow files outside every `Oracle`, and the session did not count them.
 - R218: the set of 40 is fixed by the first committed list - a new slow file would otherwise move the target.
 - R220: a `Relief` `Phase` and the `small` lane get no move Card - both exist to stay small.
