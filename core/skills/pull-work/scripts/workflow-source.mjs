@@ -16,9 +16,3 @@ const isFile = (path) => {
 export function isWorkflowSource() {
   return isFile(CORE_MARKER) && isFile(ADDON_MARKER);
 }
-
-// In a Workflow source, core/ is installed as .github/ at runtime; otherwise the path is unchanged.
-export function asRuntimePath(path, workflowSource) {
-  if (workflowSource && path.startsWith('core/')) return `.github/${path.slice('core/'.length)}`;
-  return path;
-}

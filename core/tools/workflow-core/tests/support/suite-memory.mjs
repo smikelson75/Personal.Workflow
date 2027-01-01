@@ -2,12 +2,13 @@
 // commits in memory, test files whose cases are data, and one `port` with every member that suite-command-core.mjs,
 // phase-step-command-core.mjs, and late-command-core.mjs take. It starts no process and touches no file.
 // It stands for `gateRepo()` of `support/gate-repo.mjs` and starts with the same files and branches.
-// Limits: nothing is staged or ignored. A runner runs only the files written with `tests()`. A started command is
-// `node --test`, `node -v`, `cd`, or `node <script>` of a file of the repository, which runs the test files of its
-// paths as the plain TAP of Node. Paths in results use `/`. `ignoresCase()` is false until `ignoreCase(true)`, on every
-// system. `standing` takes only the full sha of a record, and `atRev` gives the text of a file with its last line end.
-// A negated class in a glob can match `/`. A `Late-Fix:` line is a trailer only in a last paragraph whose every line is
-// `<key>:`, and the subject needs an empty line after it.
+// Limits: nothing is staged or ignored. A runner runs only the files written with `tests()`. A started command is `node
+// --test`, `node -v`, `cd`, or `node <script>` of a file of the repository. `node --test` runs each `.mjs` file that a
+// path names or a glob matches, and without a path the files that Node finds by itself; `node <script>` runs each
+// `.mjs` file that a path, folder, or glob gives, as the plain TAP of Node. Paths in results use `/`. `ignoresCase()`
+// is false until `ignoreCase(true)`, on every system. `standing` takes only the full sha of a record, and `atRev` gives
+// the text of a file with its last line end. A negated class in a glob can match `/`. A `Late-Fix:` line is a trailer
+// only in a last paragraph whose every line is `<key>:`, and the subject needs an empty line after it.
 import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
 import { inspect } from 'node:util';
@@ -28,7 +29,9 @@ const SHARED_FILE = 'suite.workflow.json';
 const PLANS = '.workflow/plans';
 const TAG_START = '<!-- tracked-doc:';
 const TAG_RE = /^<!-- tracked-doc: ([a-z0-9]+(?:-[a-z0-9]+)*(?:, [a-z0-9]+(?:-[a-z0-9]+)*)*) -->$/;
-const TEST_FILE = /\.test\.mjs$/;
+const MODULE_FILE = /\.mjs$/;
+// The files that `node --test` finds without a path.
+const FOUND_BY_NODE = /(?:[.-]test|(?:^|\/)test\/.*)\.mjs$/;
 const GLOB = /[*?[{]/;
 
 function byUnit(a, b) {
@@ -329,11 +332,21 @@ export function memorySuites({ products = { ledger: 'tests/ledger' }, suite = SU
     return [{ title: file, location: `${ROOT}/${file}:1:1`, status: 'ok', empty: true }];
   }
 
-  // Runs the test files that the paths of `words` select; returns `{ status, text }`.
-  function runTests(words, paths, { name, gate, location, unnamed }) {
+  // The files that the paths of `node --test` give: each named file and each match of a glob, or what Node finds.
+  function nodeFiles(paths) {
+    if (paths.length === 0) {
+      return [...testCases.keys()].filter((file) => FOUND_BY_NODE.test(file) && !/(?:^|\/)node_modules\//.test(file));
+    }
+    return paths.map(bare).flatMap((path) => (GLOB.test(path) ? expand(path) : [path]));
+  }
+
+  // Runs the `.mjs` files with cases among `selected`, with the options of `words`; returns `{ status, text }`.
+  function runTests(words, selected, { name, gate, location, unnamed }) {
     const patterns = (option) => optionValues(words, option).map((value) => new RegExp(value));
     const options = { names: patterns('--test-name-pattern'), skips: patterns('--test-skip-pattern'), name };
-    const files = [...filesUnder(paths)].filter((file) => TEST_FILE.test(file) && testCases.has(file)).sort(byUnit);
+    const files = [...new Set(selected.map(bare))]
+      .filter((file) => MODULE_FILE.test(file) && testCases.has(file))
+      .sort(byUnit);
     const found = files.flatMap((file) => runFile(file, options));
     const failed = unnamed || found.some((result) => result.status === 'not ok');
     return { status: failed ? 1 : 0, text: tapText(found, { gate, location }) };
@@ -347,10 +360,10 @@ export function memorySuites({ products = { ledger: 'tests/ledger' }, suite = SU
     const paths = (from) => from.filter((word) => !word.startsWith('-'));
     if (program === 'node' && args.includes('--test')) {
       const gate = optionValues(args, '--test-reporter').includes(REPORTER);
-      return runTests(args, paths(args), { name, gate, location: true, unnamed: false });
+      return runTests(args, nodeFiles(paths(args)), { name, gate, location: true, unnamed: false });
     }
     if (program === 'node' && work.has(args[0])) {
-      return runTests(args, paths(args.slice(1)), { name, gate: false, ...runnerSettings });
+      return runTests(args, [...filesUnder(paths(args.slice(1)))], { name, gate: false, ...runnerSettings });
     }
     throw new Error(`the memory repository runs no command: ${words.join(' ')}`);
   }

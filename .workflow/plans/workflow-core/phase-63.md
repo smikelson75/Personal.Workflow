@@ -1,0 +1,1132 @@
+# P63 - The last 6 of the 40 slowest test files move to locked unit tests
+
+- **Outcome:** the decisions of Branch Landing, of the retirement plan and its landing, and of the `Oracle` edit check can be called without Git, and each of the last 6 of the 40 slowest `workflow-core` acceptance test files has its logic cases in a locked unit suite or an approved reason to stay, with every `Scenario` ID, input value, and expected result kept.
+- **Covers:** R218, R198 (the `Audit-Review` trailer of a real commit), Q-no-lost-ids-in-a-move, Q-shorter-full-suite-observational-not-a-gate, Q-better-than-p20-and-p21-observational-not-a-gate
+- **Move limit:** off - R218 moves the 40 slowest test files, and R220's limit does not apply to its Phases
+- **Invariants:**
+  - ES modules (`.mjs`), zero dependencies, Node built-ins only; scripts run from the Project Repo root.
+  - A `-core.mjs` file is pure: no `process` global, environment, file, network, child process, or clock, and no import of a file that has one. Its unit suite starts no process and touches no file.
+  - `land.mjs`, `retire-land.mjs`, `blast-radius.mjs`, `retire-apply.mjs`, and `oracle-edit.mjs` print the same stdout and stderr lines, exit with the same code, and leave the same files and Git state as before this Phase, for the same arguments and repository state.
+  - A locked unit suite lies in `core/tools/workflow-core/tests/unit/` and calls only functions that its Card lists under `Public functions`.
+  - A moved case keeps its `Scenario` ID, its input values, and its expected result. Every command, file format, and connection that the 6 files proved keeps at least 1 acceptance case.
+  - No file under `core/` names a mutation or lint tool, or spells the name of the agent-instructions file (locked `[R22-03]`).
+- **Harness:**
+  - run: `node --test --test-reporter=tap`; select `--test-name-pattern="<regex of IDs>"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R218-01]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R218: that a moved case keeps its input values and its expected result is judged by `test-reviewer`, which reads both cases. `card-review.mjs ready` and `oracle-edit.mjs check` check that no ID is lost.
+  - Q-shorter-full-suite-observational-not-a-gate: read from the time of the full suite run, with no pass mark.
+  - Q-better-than-p20-and-p21-observational-not-a-gate: read from the Conversations of a later normal `Phase`, with no pass mark.
+- **Planning sweeps:**
+  - Locked tests: none
+  - Sibling rules: not applicable - no Card adds or changes a rule about a clean tree or reverting changes
+  - Path case: not applicable - no Card compares paths reported by Git in a new way
+- **Old lint errors:** none
+- **Modules:**
+  - Made private: core/skills/pull-work/scripts/branch.mjs: cutBranch, headBranch - S01; core/skills/pull-work/scripts/doc-refresh.mjs: refreshSubject, listDocs, commitRefresh - S01; core/skills/pull-work/scripts/tracked-docs.mjs: tagLines, checkRepo, tagDoc - S01; core/skills/retire-product/scripts/retire-land.mjs: parseArgs - S03
+  - Split: core/skills/pull-work/scripts/branch.mjs - S01; core/skills/pull-work/scripts/tracked-docs.mjs - S01; core/skills/pull-work/scripts/doc-refresh.mjs - S01; core/skills/pull-work/scripts/workflow-source.mjs - S01; core/skills/pull-work/scripts/land.mjs - S02; core/skills/retire-product/scripts/retire-land.mjs - S03; core/skills/retire-product/scripts/blast-radius.mjs - S04; core/skills/pull-work/scripts/oracle-edit.mjs - S05
+  - Wide, not split: none
+- **Card Check:** 6 Cards checked (S06, S07, S08, S09, S10, S11); 1 faults fixed (S09); 0 unresolved
+- **Product Map:** add workflow-core core/skills/pull-work/scripts/branch-core.mjs; add workflow-core core/skills/pull-work/scripts/land-command-core.mjs; add workflow-core core/skills/pull-work/scripts/land-squash-core.mjs; add workflow-core core/skills/pull-work/scripts/landing-port.mjs; add workflow-core core/skills/pull-work/scripts/oracle-edit-command-core.mjs; add workflow-core core/skills/pull-work/scripts/tracked-docs-core.mjs; add workflow-core core/skills/pull-work/scripts/workflow-source-core.mjs; add workflow-core core/skills/retire-product/scripts/blast-radius-plan-core.mjs; add workflow-core core/skills/retire-product/scripts/blast-radius-port.mjs; add workflow-core core/skills/retire-product/scripts/retire-land-command-core.mjs; add workflow-core tests/unit/blast-radius-plan-core.test.mjs; add workflow-core tests/unit/branch-core.test.mjs; add workflow-core tests/unit/land-command-core.test.mjs; add workflow-core tests/unit/land-squash-core.test.mjs; add workflow-core tests/unit/oracle-edit-command-core.test.mjs; add workflow-core tests/unit/retire-land-command-core.test.mjs; add workflow-core tests/unit/tracked-docs-core.test.mjs; add workflow-core tests/unit/workflow-source-core.test.mjs
+- **Gate:**
+  - suite: `node --test --test-reporter=tap --test-concurrency=26 "core/tools/workflow-check/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/unit/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/unit/*.test.mjs" "tests/integration/*.test.mjs" "tests/cli/*.test.mjs"`
+  - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace workflow-core P63` R198-13 R135-07 R135-08 R135-09 R135-10 R135-06 R136-04 Q-zero-manual-branch-or-ref-cleanup R143-04 R143-05 R143-06 R143-02 R143-03 R143-07 R143-08 R141-02 R141-03 R141-04 R143-01 R141-01 R141-05 R141-06 R141-07 Q-read-only-blast-radius R142-03 R142-04 R142-05 R142-06 R142-07 R142-08 Q-clean-handoff-retire R196-13 R147-108 R147-109 R147-110 Q-bounded-repair-retry R147-107 R147-111 R213-24 R213-26 R213-25 R213-27 R202-10 R201-12 R147-119 R147-120 R147-121 R147-122
+  - lock: `git diff --exit-code <Tests locked> -- core/tools/workflow-core/tests`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - Split branch.mjs, tracked-docs.mjs, doc-refresh.mjs, and workflow-source.mjs into text rules and shell
+
+- **Kind:** setup
+- **Goal:** the stop class, the folder lines, the Tracked Doc tag and line, and the runtime path rule stand in pure modules, with the same behavior.
+- **Depends on:** none
+- **Tier:** senior - S02, S03, and S04 import the modules that this Card creates
+- **Files:** create `core/skills/pull-work/scripts/branch-core.mjs`; create `core/skills/pull-work/scripts/tracked-docs-core.mjs`; create `core/skills/pull-work/scripts/workflow-source-core.mjs`; edit `core/skills/pull-work/scripts/branch.mjs`; edit `core/skills/pull-work/scripts/tracked-docs.mjs`; edit `core/skills/pull-work/scripts/doc-refresh.mjs`; edit `core/skills/pull-work/scripts/workflow-source.mjs`; edit `core/skills/pull-work/scripts/land.mjs`; edit `core/skills/retire-product/scripts/retire-land.mjs`; edit `core/skills/retire-product/scripts/retire-apply.mjs`; edit `core/skills/retire-product/scripts/blast-radius.mjs`; create `tests/unit/branch-core.test.mjs`; create `tests/unit/tracked-docs-core.test.mjs`; create `tests/unit/workflow-source-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/plan-rows-core.mjs:1 - a small pure module with its header comment`; `core/skills/pull-work/scripts/branch.mjs:7 - BranchStop, which moves`; `core/skills/pull-work/scripts/branch.mjs:38 - folderLines(), which moves`; `core/skills/pull-work/scripts/doc-refresh.mjs:19 - formatTrackedDocsLine(), which moves`; `tests/unit/plan-rows-core.test.mjs:1 - its unit suite`
+- **Decisions:**
+  - `branch-core.mjs` holds `BranchStop` and `folderLines`; it imports only `node:path`.
+  - `tracked-docs-core.mjs` holds `TAG_RE` of `tracked-docs.mjs` and `formatTrackedDocsLine` of `doc-refresh.mjs`.
+  - `workflow-source-core.mjs` holds `asRuntimePath` of `workflow-source.mjs`, which keeps `isWorkflowSource`.
+  - Every body moves unchanged. `branch.mjs` exports `BranchStop` and `folderLines` again with `export { BranchStop, folderLines } from './branch-core.mjs'`, because `route.mjs` imports them there and is not edited. No other moved name is exported a second time: each other file in `Files` that uses a moved name imports it from its new module.
+  - These functions have no user outside their file and become private: `cutBranch` and `headBranch` of `branch.mjs`; `refreshSubject`, `listDocs`, and `commitRefresh` of `doc-refresh.mjs`; `tagLines`, `checkRepo`, and `tagDoc` of `tracked-docs.mjs`. Every other edited line is an import line.
+  - The unit suites cover: `BranchStop` with its `lines`, `code` 3, and message; `folderLines` with a root file, two files of one folder in sorted order, and two folders in sorted order; `TAG_RE` with one slug, two slugs, a missing space, and text after the tag; `formatTrackedDocsLine` with no match, no slug, only refreshed, only unchanged, and both; `asRuntimePath` with a `core/` path and another path, in a Workflow source and outside one.
+- **Public functions:**
+  - core/skills/pull-work/scripts/branch-core.mjs: BranchStop(lines) -> an Error with `lines` and `code` 3 - used by core/skills/pull-work/scripts/land.mjs
+  - core/skills/pull-work/scripts/branch-core.mjs: folderLines(paths) -> lines - used by core/skills/pull-work/scripts/land.mjs
+  - core/skills/pull-work/scripts/tracked-docs-core.mjs: TAG_RE -> the pattern of a tag line - used by core/skills/pull-work/scripts/tracked-docs.mjs
+  - core/skills/pull-work/scripts/tracked-docs-core.mjs: formatTrackedDocsLine(slugs, matched, refreshed) -> line - used by core/skills/pull-work/scripts/doc-refresh.mjs
+  - core/skills/pull-work/scripts/workflow-source-core.mjs: asRuntimePath(path, workflowSource) -> path - used by core/skills/pull-work/scripts/tracked-docs.mjs
+- **Do not:** edit `core/tools/workflow-core/tests/**` or `core/skills/pull-work/scripts/route.mjs`; change a text, an exit code, or the order of a list; add a dependency
+- **Done when:** `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p11-s02.test.mjs core/tools/workflow-core/tests/acceptance/p11-s03.test.mjs core/tools/workflow-core/tests/acceptance/p11-s04.test.mjs core/tools/workflow-core/tests/acceptance/p11-s05.test.mjs core/tools/workflow-core/tests/acceptance/p11-s06.test.mjs core/tools/workflow-core/tests/acceptance/p11-s07.test.mjs core/tools/workflow-core/tests/acceptance/p12-s01.test.mjs core/tools/workflow-core/tests/acceptance/p13-s02.test.mjs core/tools/workflow-core/tests/acceptance/p13-s03.test.mjs core/tools/workflow-core/tests/acceptance/p13-s04.test.mjs core/tools/workflow-core/tests/acceptance/p15-s01.test.mjs core/tools/workflow-core/tests/acceptance/p15-s02.test.mjs core/tools/workflow-core/tests/acceptance/p16-s02.test.mjs core/tools/workflow-core/tests/acceptance/p17-s04.test.mjs core/tools/workflow-core/tests/acceptance/p30-s11.test.mjs core/tools/workflow-core/tests/acceptance/p40-s04.test.mjs` and `node --test --test-reporter=tap tests/unit/branch-core.test.mjs tests/unit/tracked-docs-core.test.mjs tests/unit/workflow-source-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; an existing acceptance assertion must change; same failure after 3 attempts
+- **Lint checked:** 14 files
+
+## S02 - Split core/skills/pull-work/scripts/land.mjs into logic and shell
+
+- **Kind:** setup
+- **Goal:** `land-command-core.mjs` holds every decision of the three verbs of `land.mjs`, and `land-squash-core.mjs` the squash commit with the plan ref sync; both reach the repository only through a `port` object that `landing-port.mjs` builds, with the same behavior.
+- **Depends on:** S01
+- **Tier:** senior - S03 and S07 use the `port` and the functions that this split creates
+- **Files:** create `core/skills/pull-work/scripts/land-command-core.mjs`; create `core/skills/pull-work/scripts/land-squash-core.mjs`; create `core/skills/pull-work/scripts/landing-port.mjs`; edit `core/skills/pull-work/scripts/land.mjs`; create `tests/unit/land-command-core.test.mjs`; create `tests/unit/land-squash-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/phase-step-command-core.mjs:82 - a command as a pure function over a port`; `core/skills/pull-work/scripts/lint-port.mjs:106 - a shared port builder`; `core/skills/pull-work/scripts/land.mjs:257 - landLines(), which moves`; `tests/unit/phase-step-command-core.test.mjs:1 - a unit suite that passes a plain object as port`
+- **Decisions:**
+  - `landCommand(args, port)` takes the command-line words after the script name and returns the exit code and the whole stdout and stderr text. It holds the usage text, the argument check, `NothingToLand`, `landSubject`, `landingState`, `statusLines`, `syncLines`, and the checks of `landLines`. It turns a `BranchStop` or `NothingToLand` into its lines and code; every other error passes through, and the shell prints its message on stderr and exits 1.
+  - `squashLanding({ branch, subject, slugs }, port)` holds the part of `landLines` from `pre` on: the squash commit, the stop with code 5, the branch deletion, `syncedPlan`, the ref sync commit, and the stop with code 6. `slugs` are the Products whose Plans get the new refs.
+  - `landingPort(command)` returns exactly: `head(slug)` (`checkHead`), `branchName()` -> name or null, `ahead()`, `changed()`, `mainMoved()`, `syncMain(slug, branch)` -> sha or null, `branchPaths()` -> the paths of `main...HEAD`, `read(path)` -> text or null, `write(path, text)`, `textAt(ref, path)` -> text or null, `reconciled(slug)`, `isAncestor(sha, of)`, `shaOf(ref)`, `shortOf(ref)`, `squash(branch, subject)` and `commitPlans(paths, message)` -> `{ status, stdout, stderr }`, `undoSquash(branch)`, `deleteBranch(branch)`, `pathsBetween(from, to)`.
+  - `squash` switches to main, merges with `--squash`, and commits. `undoSquash` resets main, removes `SQUASH_MSG`, and switches back. `commitPlans` unstages the paths when the commit is rejected.
+  - `land.mjs` still exports `modifiedProducts()`, `productState(slug)`, and `landingReady()` with the same results; each one passes the real `port` to a function of the core.
+  - Git and `reconcile-check.mjs` start no more often than today for the same command. Move bodies unchanged except for the `port` calls and the collected output.
+  - The unit suites pass a plain object as `port` and cover: each usage error; each `Nothing to land` line; `status` ready, held, with no Product, and with a spec only; each subject form and the one over 100 characters; `sync` dirty, not moved, and merged; `land` dirty, moved, and held; both hook stops; a `Reconciled` line that changes and one that stays; a dropped and a kept `Phase base` line; a Plan with CRLF line ends.
+- **Public functions:**
+  - core/skills/pull-work/scripts/land-command-core.mjs: landCommand(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/land.mjs
+  - core/skills/pull-work/scripts/land-command-core.mjs: changedProducts(port) -> slugs - used by core/skills/pull-work/scripts/land.mjs
+  - core/skills/pull-work/scripts/land-command-core.mjs: productFacts(slug, port) -> { slug, hasPlan, next, green, completed } - used by core/skills/pull-work/scripts/land.mjs
+  - core/skills/pull-work/scripts/land-command-core.mjs: isLandingReady(port) -> boolean - used by core/skills/pull-work/scripts/land.mjs
+  - core/skills/pull-work/scripts/land-squash-core.mjs: squashLanding({ branch, subject, slugs }, port) -> { code, lines } - used by core/skills/pull-work/scripts/land-command-core.mjs
+  - core/skills/pull-work/scripts/landing-port.mjs: landingPort(command) -> port - used by core/skills/pull-work/scripts/land.mjs
+- **Do not:** edit `core/tools/workflow-core/tests/**` or a script that imports `land.mjs`; change an output text, an exit code, or the order of the checks; add a `port` member; add a dependency
+- **Done when:** `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p11-s04.test.mjs core/tools/workflow-core/tests/acceptance/p12-s01.test.mjs core/tools/workflow-core/tests/acceptance/p12-s02.test.mjs core/tools/workflow-core/tests/acceptance/p12-s03.test.mjs core/tools/workflow-core/tests/acceptance/p12-s04.test.mjs core/tools/workflow-core/tests/acceptance/p12-s06.test.mjs core/tools/workflow-core/tests/acceptance/p12-s07.test.mjs core/tools/workflow-core/tests/acceptance/p15-s01.test.mjs core/tools/workflow-core/tests/acceptance/p15-s02.test.mjs core/tools/workflow-core/tests/acceptance/p27-s01.test.mjs core/tools/workflow-core/tests/acceptance/p30-s13.test.mjs core/tools/workflow-core/tests/acceptance/p48-s02.test.mjs core/tools/workflow-core/tests/acceptance/p49-s11.test.mjs core/tools/workflow-core/tests/acceptance/p49-s12.test.mjs` and `node --test --test-reporter=tap tests/unit/land-command-core.test.mjs tests/unit/land-squash-core.test.mjs tests/unit/landing-command-core.test.mjs tests/unit/plan-rows-core.test.mjs` exit 0
+- **Stop and report if:** a decision needs a repository fact that no `port` member gives; a file outside Files must change; an existing acceptance assertion must change; same failure after 3 attempts
+- **Lint checked:** 6 files
+
+## S03 - Split core/skills/retire-product/scripts/retire-land.mjs into logic and shell
+
+- **Kind:** setup
+- **Goal:** `retire-land-command-core.mjs` holds every decision of `verify` and `land` and reaches the repository only through a `port` object; `retire-land.mjs` keeps Git, the files, and the child processes, with the same behavior.
+- **Depends on:** S01, S02
+- **Tier:** senior - S08 calls the function that this split creates
+- **Files:** create `core/skills/retire-product/scripts/retire-land-command-core.mjs`; edit `core/skills/retire-product/scripts/retire-land.mjs`; create `tests/unit/retire-land-command-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/landing-command-core.mjs:1 - a command core with its port in the header comment`; `core/skills/retire-product/scripts/retire-land.mjs:373 - verifyLines(), which moves`; `tests/unit/landing-command-core.test.mjs:1 - a unit suite that passes a plain object as port`
+- **Decisions:**
+  - `retireLand(args, port)` takes the command-line words after the script name and returns the exit code and the whole stdout and stderr text. It holds the usage text, the argument parsing, `ensureBranchReady`, `harnessCommand`, `parseTapFailures`, the choice of a Plan's tests, `targetProblems`, `siblingFailures`, `countDisposition`, `untestedAfterFoldAt`, `verifyLines`, `defaultSubject`, and `mainMovedResult`. A usage error and a `BranchStop` become their text and code; every other error passes through.
+  - `land` ends with `squashLanding({ branch, subject, slugs: targets }, port)` of `land-squash-core.mjs`. The copies of `syncedPlan`, `syncPlans`, `rejectedCommit`, and `commitRefSync` in `retire-land.mjs` are removed.
+  - The `port` is `landingPort('retire-product')` plus exactly: `workflowCheck()` -> `{ ok, output }`; `planSlugs()` -> the folders with a `plan.md`; `testFilesAt(path)` -> the test files of one Oracle path, as today; `runHarness(command)` -> one `{ status, stdout }`; `runTests(files)` -> one `{ status, stdout }` per start; `repoPath(location)` -> the path from the root with `/`; `switchTo(branch)`; `tagged(slugs)` -> paths; `subjects()` -> the subjects of `main..HEAD`, oldest first; `mergeBase()`; `addedPaths(base)`.
+  - The core has its own constant `SLUG_RE` with the pattern of `placement.mjs`, as `blast-radius-core.mjs` does, and `parseArgs` is private in it. It imports only `branch-core.mjs`, `tracked-docs-core.mjs`, `land-squash-core.mjs`, and `fold-rules.mjs`.
+  - A start that cannot run throws from its `port` member. The branch is checked out again after the runs at main, also when one throws.
+  - Git, `workflow-check`, and the suites start no more often than today for the same command. Move bodies unchanged except for the `port` calls and the collected output.
+  - The unit suite passes a plain object as `port` and covers: each usage error, both `--subject` forms, a wrong branch, a dirty tree, no commit ahead, each of the three `Landing stopped` results of `verify`, a harness line with and without backticks, an Oracle path with a slash at its end, a failure with and without a location, a nested failure, a start that fails and names no test, two such starts, a hold and a new failure of one sibling, the counts, an untested requirement, a moved main with and without `--resynced`, and the default subject with and without a commit subject.
+- **Public functions:**
+  - core/skills/retire-product/scripts/retire-land-command-core.mjs: retireLand(args, port) -> { code, stdout, stderr } - used by core/skills/retire-product/scripts/retire-land.mjs
+- **Do not:** edit `core/tools/workflow-core/tests/**`, `landing-port.mjs`, `land-squash-core.mjs`, `blast-radius-core.mjs`, or `fold-rules.mjs`; change an output text, an exit code, or the order of the checks; add a `port` member; add a dependency
+- **Done when:** `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p17-s03.test.mjs core/tools/workflow-core/tests/acceptance/p17-s04.test.mjs core/tools/workflow-core/tests/acceptance/p20-s05.test.mjs core/tools/workflow-core/tests/acceptance/p20-s12.test.mjs core/tools/workflow-core/tests/acceptance/p20-s14.test.mjs core/tools/workflow-core/tests/acceptance/p30-s13.test.mjs core/tools/workflow-core/tests/acceptance/p31-s08.test.mjs core/tools/workflow-core/tests/acceptance/p53-s12.test.mjs core/tools/workflow-core/tests/acceptance/p53-s16.test.mjs` and `node --test --test-reporter=tap tests/unit/retire-land-command-core.test.mjs tests/unit/blast-radius.test.mjs tests/unit/fold-rules.test.mjs tests/unit/land-squash-core.test.mjs` exit 0
+- **Stop and report if:** a decision needs a repository fact that no `port` member gives; a file outside Files must change; an existing acceptance assertion must change; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S04 - Split core/skills/retire-product/scripts/blast-radius.mjs into logic and shell
+
+- **Kind:** setup
+- **Goal:** `blast-radius-plan-core.mjs` holds every decision of the retirement plan and its stops and reaches the repository only through a `port` object; `blast-radius.mjs` and `retire-apply.mjs` pass it the real one, with the same behavior.
+- **Depends on:** S01, S03
+- **Tier:** senior - S09 calls the function that this split creates
+- **Files:** create `core/skills/retire-product/scripts/blast-radius-plan-core.mjs`; create `core/skills/retire-product/scripts/blast-radius-port.mjs`; edit `core/skills/retire-product/scripts/blast-radius.mjs`; edit `core/skills/retire-product/scripts/retire-apply.mjs`; create `tests/unit/blast-radius-plan-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/phase-step-command-core.mjs:82 - a command as a pure function over a port`; `core/skills/pull-work/scripts/lint-port.mjs:106 - a shared port builder`; `core/skills/retire-product/scripts/blast-radius.mjs:489 - buildPlan(), which moves`; `tests/unit/blast-radius.test.mjs:1 - the unit suite of the older pure module`
+- **Decisions:**
+  - `planRetirement(args, port)` takes the command-line words after the script name and returns the exit code and the whole stdout and stderr text: the plan or its JSON, the refusals before it with code 3, a usage error, and a `BranchStop`. Every other error passes through, and the shell prints its message on stderr and exits 1.
+  - `checkPreconditions`, `buildPlan`, and `applyOverrides` keep their results and take the `port` as their last parameter. `currentBranch` with its code names, `planState`, and every other function of `blast-radius.mjs` that the `port` list below does not name move with them.
+  - `retirementPort()` returns exactly: `head(slug)` (`checkHead`), `changed()`, `specSlugs()`, `planSlugs()` -> the folders of `.workflow/plans`, `read(path)` -> text or null, `reconciled(slug)`, `trackedFiles()`, `branches(slug)` (`candidates`), `grep(needles)` -> `{ path, line, text }` rows, `tagged(slugs)` -> what `findTagged` returns, `productMap()` and `slowTests()` -> what `readMap` and `readSlowTests` return, `workflowSource()`, `ignoresCase()`.
+  - The core imports only `blast-radius-core.mjs`, `fold-rules.mjs`, `suite-paths.mjs`, `retire-map-core.mjs`, and `retire-slow-core.mjs` beside it, `node:path`, and `branch-core.mjs`, `gate-core.mjs`, `own-tests-core.mjs`, `tracked-docs-core.mjs`, and `workflow-source-core.mjs` of `core/skills/pull-work/scripts/`.
+  - `blast-radius.mjs` exports nothing. `retire-apply.mjs` changes only its import lines and the calls of the three functions, and takes `namesProduct`, `oracleRefPattern`, and `UsageError` from `blast-radius-core.mjs`.
+  - Git and `reconcile-check.mjs` start no more often than today for the same command. Move bodies unchanged except for the `port` calls and the collected output.
+  - The unit suite passes a plain object as `port` and covers: each stop with its code name, an active and an unreconciled target, a requirement that moves, one of human prose, and a tie between two targets, a shared Oracle, a target with and without an `acceptance` folder, a unit suite's place, a kept doc with a new and with a removed tag, each kind of unfinished work, `sweep` and `report` rows and the left-out paths, a map and a list that are not valid, each override with a usage error, a refused file move, `--approve`, and `--json`.
+- **Public functions:**
+  - core/skills/retire-product/scripts/blast-radius-plan-core.mjs: planRetirement(args, port) -> { code, stdout, stderr } - used by core/skills/retire-product/scripts/blast-radius.mjs
+  - core/skills/retire-product/scripts/blast-radius-plan-core.mjs: checkPreconditions({ slug, targets }, port) -> { branch, existing } - used by core/skills/retire-product/scripts/retire-apply.mjs
+  - core/skills/retire-product/scripts/blast-radius-plan-core.mjs: buildPlan({ slug, targets }, port) -> plan - used by core/skills/retire-product/scripts/retire-apply.mjs
+  - core/skills/retire-product/scripts/blast-radius-plan-core.mjs: applyOverrides(plan, overrides, port) -> plan - used by core/skills/retire-product/scripts/retire-apply.mjs
+  - core/skills/retire-product/scripts/blast-radius-port.mjs: retirementPort() -> port - used by core/skills/retire-product/scripts/blast-radius.mjs
+- **Do not:** edit `core/tools/workflow-core/tests/**` or a `-core.mjs` module other than the new one; change an output text, an exit code, or the order of the checks; add a `port` member; add a dependency
+- **Done when:** `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p16-s01.test.mjs core/tools/workflow-core/tests/acceptance/p16-s02.test.mjs core/tools/workflow-core/tests/acceptance/p17-s02.test.mjs core/tools/workflow-core/tests/acceptance/p17-s04.test.mjs core/tools/workflow-core/tests/acceptance/p19-s01.test.mjs core/tools/workflow-core/tests/acceptance/p19-s05.test.mjs core/tools/workflow-core/tests/acceptance/p19-s07.test.mjs core/tools/workflow-core/tests/acceptance/p19-s08.test.mjs core/tools/workflow-core/tests/acceptance/p20-s01.test.mjs core/tools/workflow-core/tests/acceptance/p20-s02.test.mjs core/tools/workflow-core/tests/acceptance/p20-s03.test.mjs core/tools/workflow-core/tests/acceptance/p20-s04.test.mjs core/tools/workflow-core/tests/acceptance/p20-s05.test.mjs core/tools/workflow-core/tests/acceptance/p20-s11.test.mjs core/tools/workflow-core/tests/acceptance/p20-s12.test.mjs core/tools/workflow-core/tests/acceptance/p20-s14.test.mjs core/tools/workflow-core/tests/acceptance/p21-s01.test.mjs core/tools/workflow-core/tests/acceptance/p31-s07.test.mjs core/tools/workflow-core/tests/acceptance/p31-s08.test.mjs core/tools/workflow-core/tests/acceptance/p31-s13.test.mjs core/tools/workflow-core/tests/acceptance/p31-s19.test.mjs core/tools/workflow-core/tests/acceptance/p40-s05.test.mjs core/tools/workflow-core/tests/acceptance/p51-s04.test.mjs core/tools/workflow-core/tests/acceptance/p51-s06.test.mjs core/tools/workflow-core/tests/acceptance/p55-s03.test.mjs core/tools/workflow-core/tests/acceptance/p55-s04.test.mjs` and `node --test --test-reporter=tap tests/unit/blast-radius-plan-core.test.mjs tests/unit/blast-radius.test.mjs tests/unit/fold-rules.test.mjs tests/unit/retire-map-core.test.mjs tests/unit/retire-slow-core.test.mjs tests/unit/suite-paths.test.mjs` exit 0
+- **Stop and report if:** a decision needs a repository fact that no `port` member gives; a file outside Files must change; an existing acceptance assertion must change; same failure after 3 attempts
+- **Lint checked:** 5 files
+
+## S05 - Split core/skills/pull-work/scripts/oracle-edit.mjs into logic and shell
+
+- **Kind:** setup
+- **Goal:** `oracle-edit-command-core.mjs` holds every decision of `check` and `retry` and reaches the repository only through a `port` object; `oracle-edit.mjs` keeps Git and the files, with the same behavior.
+- **Depends on:** none
+- **Tier:** senior - S10 calls the function that this split creates
+- **Files:** create `core/skills/pull-work/scripts/oracle-edit-command-core.mjs`; edit `core/skills/pull-work/scripts/oracle-edit.mjs`; create `tests/unit/oracle-edit-command-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/phase-step-command-core.mjs:82 - a command as a pure function over a port beside an older pure module`; `core/skills/pull-work/scripts/oracle-edit.mjs:148 - judge(), which moves`; `tests/unit/phase-step-command-core.test.mjs:1 - a unit suite that passes a plain object as port`
+- **Decisions:**
+  - `oracleEdit(args, port)` takes the command-line words after the script name and returns the exit code and the whole stdout and stderr text. It holds the usage text, the argument check, `EditStop`, and every function of `oracle-edit.mjs` that the `port` list below does not name. Every error but an `EditStop` passes through, and the shell prints its message on stderr and exits 1.
+  - `port` has exactly these members: `read(path)` -> text or null; `phaseFiles(slug)` -> the file names of the Plan folder; `untracked(paths)`; `changedNames(base, paths)`; `diff(base, paths)` -> the `-U0` text with today's options; `namesAt(base, paths, ignoreCase)` -> what `pathsAtRef` returns; `textAt(base, path)` -> text or null when the commit does not hold the file; `files()` -> the tracked and untracked paths; `ignoresCase()`.
+  - The core imports only `gate-core.mjs` and `oracle-edit-core.mjs`. With no path, `diff` is not called.
+  - Git runs no more often than today for the same command. Move bodies unchanged except for the `port` calls and the collected output.
+  - The unit suite passes a plain object as `port` and covers: each usage error of both verbs, each `Oracle edit stopped` line, a missing assert line for each scope, the `small` lane, a pass and a miss of each scope, a new file with and without a final newline, a Card path in another letter case, a move Card with a missing side, `retry` with `keep`, `restore`, and both `none` results, and a removed assertion outside the Card's paths.
+- **Public functions:**
+  - core/skills/pull-work/scripts/oracle-edit-command-core.mjs: oracleEdit(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/oracle-edit.mjs
+- **Do not:** edit `core/tools/workflow-core/tests/**`, `tests/cli/**`, or a `-core.mjs` module other than the new one; change an output text, an exit code, or the order of the checks; add a `port` member; add a dependency
+- **Done when:** `node --test --test-reporter=tap core/tools/workflow-core/tests/acceptance/p26-s01.test.mjs core/tools/workflow-core/tests/acceptance/p26-s03.test.mjs core/tools/workflow-core/tests/acceptance/p26-s04.test.mjs core/tools/workflow-core/tests/acceptance/p31-s02.test.mjs core/tools/workflow-core/tests/acceptance/p31-s03.test.mjs core/tools/workflow-core/tests/acceptance/p31-s06.test.mjs core/tools/workflow-core/tests/acceptance/p34-s02.test.mjs core/tools/workflow-core/tests/acceptance/p36-s05.test.mjs core/tools/workflow-core/tests/acceptance/p47-s08.test.mjs core/tools/workflow-core/tests/acceptance/p52-s02.test.mjs core/tools/workflow-core/tests/acceptance/p52-s03.test.mjs core/tools/workflow-core/tests/acceptance/p52-s04.test.mjs core/tools/workflow-core/tests/acceptance/p53-s09.test.mjs core/tools/workflow-core/tests/acceptance/p56-s01.test.mjs core/tools/workflow-core/tests/acceptance/p56-s02.test.mjs tests/cli/oracle-edit-cli.test.mjs` and `node --test --test-reporter=tap tests/unit/oracle-edit-command-core.test.mjs tests/unit/oracle-edit.test.mjs` exit 0
+- **Stop and report if:** a decision needs a repository fact that no `port` member gives; a file outside Files must change; an existing acceptance assertion must change; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S06 - A real commit with an Audit-Review trailer
+
+- **Kind:** verify
+- **Goal:** one acceptance case proves that `review-exceptions.mjs sweep` reads the `Audit-Review` trailer, the subject, and the Card of a real commit.
+- **Depends on:** none
+- **Tier:** junior - the code exists, and the case follows an existing one
+- **Scenarios:**
+  - R198-13 (acceptance): Given a `calc` branch whose `src/api.mjs` holds an unplanned `Lint Exception` at line 30, and a later commit `docs(calc): block S07` with the trailer `Audit-Review: P04` that writes Card S07 with a `Diagnosis` naming `src/api.mjs:30`, when `review-exceptions.mjs sweep calc P04` runs, then it exits 0 and prints only the `Lint Exception` line of `src/api.mjs:30`; and given the same commit with a `Diagnosis` that names no line, then it exits 0 and prints nothing.
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p63-s06.test.mjs`
+- **Files:** none
+- **Patterns:** `core/tools/workflow-core/tests/acceptance/p48-s03.test.mjs:1 - the repository, the lint script, and the sweep call`; `core/tools/workflow-core/tests/unit/p62-s08.test.mjs:225 - the block commit and its Diagnosis`
+- **Decisions:**
+  - The trailer has the exact form of `TRAILER` in `core/tools/workflow-core/tests/unit/p62-s08.test.mjs`.
+  - The second half of the case is what fails when the trailer is not read: without a judged commit the line would print.
+- **Public functions:** none
+- **Do not:** edit `core/tools/workflow-core/tests/acceptance/p48-s03.test.mjs` or a file under `core/skills/`; add a dependency
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 --test-name-pattern="\[(R198-13)\]" core/tools/workflow-core/tests/acceptance/p63-s06.test.mjs` exits 0
+- **Stop and report if:** the case fails on the current code
+
+## S07 - Move slow landing tests of core/skills/pull-work/scripts/land-command-core.mjs
+
+- **Kind:** test-fix
+- **Scope:** move
+- **Goal:** the cases that prove only the landing subject, the printed lines, and the synced plan text run as locked unit cases without Git, and the cases that prove the real landing stay.
+- **Depends on:** S01, S02
+- **Tier:** senior - the in-memory repository that S08 also uses is written here
+- **Restores:** R135-07, R135-08, R135-09, R135-10, R135-06, R136-04, Q-zero-manual-branch-or-ref-cleanup
+- **Moves:**
+  - core/tools/workflow-core/tests/acceptance/p12-s03.test.mjs -> core/tools/workflow-core/tests/unit/p63-s07.test.mjs: moves R135-07, R135-08, R135-09, R135-10; stays R135-06, R136-04, Q-zero-manual-branch-or-ref-cleanup
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p12-s03.test.mjs`, `core/tools/workflow-core/tests/unit/p63-s07.test.mjs`, `core/tools/workflow-core/tests/support/landing-memory.mjs`
+- **Files:** none
+- **Patterns:** `core/tools/workflow-core/tests/support/queue-memory.mjs:258 - memoryRepo(), whose commits, branches, and squash it uses`; `core/tools/workflow-core/tests/unit/p60-s07.test.mjs:1 - a locked unit suite over a command core`
+- **Decisions:**
+  - `landing-memory.mjs` offers `memoryLanding()`: the builders of `memoryRepo()` of `queue-memory.mjs`, which stays unchanged, plus one `port` with every member that S02 lists for `landingPort`. It starts no process and touches no file.
+  - `reconciled(slug)` compares the spec at the commit of the `Reconciled` line with the spec at HEAD, as `reconcile-check.mjs` does.
+  - A run of `land.mjs` in an old case becomes `landCommand(['land', 'calc'], port)`, and its exit status becomes `code`.
+  - R135-06 stays as the case of the command, its commits, and its output. R136-04 stays as the connection with `reconcile-check.mjs`, and Q-zero-manual-branch-or-ref-cleanup, because it reads the worktrees, branches, and status of Git.
+  - A moved case keeps its title, its `Scenario` ID, its input values, and its expected lines, exit codes, and texts.
+- **Public functions:**
+  - core/skills/pull-work/scripts/land-command-core.mjs: landCommand(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/land.mjs
+- **Do not:** edit a file outside `Acceptance tests`; change a line of a case that stays; start a process or touch a file in a unit case
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 --test-name-pattern="\[(R135-07|R135-08|R135-09|R135-10|R135-06|R136-04|Q-zero-manual-branch-or-ref-cleanup)\]" core/tools/workflow-core/tests/acceptance/p12-s03.test.mjs core/tools/workflow-core/tests/unit/p63-s07.test.mjs` exits 0
+- **Stop and report if:** a moved case needs another function than the listed ones; a moved case fails with its old expected result; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S08 - Move slow retirement landing tests of core/skills/retire-product/scripts/retire-land-command-core.mjs
+
+- **Kind:** test-fix
+- **Scope:** move
+- **Goal:** the cases that prove only which suite results stop `verify` or count as holds run as locked unit cases without Git and without a suite run, and the cases that prove a real run, merge, or landing stay.
+- **Depends on:** S01, S02, S03, S07
+- **Tier:** senior - the cases compare suite results at HEAD and at main
+- **Restores:** R143-04, R143-05, R143-06, R143-02, R143-03, R143-07, R143-08
+- **Moves:**
+  - core/tools/workflow-core/tests/acceptance/p17-s03.test.mjs -> core/tools/workflow-core/tests/unit/p63-s08.test.mjs: moves R143-04, R143-05, R143-06; stays R143-02, R143-03, R143-07, R143-08
+- **Repair retry:** core/tools/workflow-core/tests/acceptance/p17-s03.test.mjs:114 line added
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p17-s03.test.mjs`, `core/tools/workflow-core/tests/unit/p63-s08.test.mjs`
+- **Files:** none
+- **Patterns:** `core/tools/workflow-core/tests/unit/p60-s06.test.mjs:1 - a locked unit suite that uses the in-memory repository of another Card`
+- **Decisions:**
+  - The suite uses `memoryLanding()` of `core/tools/workflow-core/tests/support/landing-memory.mjs` and does not change that file. It adds the `port` members that S03 lists.
+  - `runTests(files)` gives the TAP text that Node prints for the passing and failing test files of the old cases, read from the files of the checked-out branch, with the `location` of each failing test. `workflowCheck` returns `{ ok: true, output: [] }`.
+  - A run of `retire-land.mjs` in an old case becomes `retireLand(['verify', ...], port)`, and its exit status becomes `code`.
+  - R143-02 stays as the case of `verify` with real suites, R143-03 as the connection with `workflow-check`, R143-07, because Git makes the merge and the conflict, and R143-08 as the case of `land`.
+  - A moved case keeps its title, its `Scenario` ID, its input values, and its expected lines, exit codes, and texts.
+- **Public functions:**
+  - core/skills/retire-product/scripts/retire-land-command-core.mjs: retireLand(args, port) -> { code, stdout, stderr } - used by core/skills/retire-product/scripts/retire-land.mjs
+- **Do not:** edit a file outside `Acceptance tests`; change a line of a case that stays; start a process or touch a file in a unit case
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 --test-name-pattern="\[(R143-04|R143-05|R143-06|R143-02|R143-03|R143-07|R143-08)\]" core/tools/workflow-core/tests/acceptance/p17-s03.test.mjs core/tools/workflow-core/tests/unit/p63-s08.test.mjs` exits 0
+- **Stop and report if:** a moved case needs another function than the listed ones, or a change of a `support/` file; a moved case fails with its old expected result; same failure after 3 attempts
+- **Lint checked:** 2 files
+
+## S09 - Move slow retirement plan tests of core/skills/retire-product/scripts/blast-radius-plan-core.mjs
+
+- **Kind:** test-fix
+- **Scope:** move
+- **Goal:** the cases that prove only how the plan sorts requirements, suites, and docs, or stops for a target, run as locked unit cases without Git, and the cases that prove the command, a Git state, or an applied retirement stay.
+- **Depends on:** S01, S03, S04
+- **Tier:** senior - the cases need tracked files, tags, and text search in memory
+- **Restores:** R141-02, R141-03, R141-04, R143-01, R141-01, R141-05, R141-06, R141-07, Q-read-only-blast-radius, R142-03, R142-04, R142-05, R142-06, R142-07, R142-08, Q-clean-handoff-retire
+- **Moves:**
+  - core/tools/workflow-core/tests/acceptance/p16-s01.test.mjs -> core/tools/workflow-core/tests/unit/p63-s09.test.mjs: moves R141-02, R141-04, R143-01; stays R141-01, R141-03, R141-05, R141-06, R141-07, Q-read-only-blast-radius
+  - core/tools/workflow-core/tests/acceptance/p17-s02.test.mjs: stays R142-03, R142-04, R142-05, R142-06, R142-07, R142-08, Q-clean-handoff-retire - every case proves the files, the branch, and the commit that `retire-apply.mjs` leaves in a real repository, or its connection with a Git hook, the guard hook, or `reconcile-check.mjs`
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p16-s01.test.mjs`, `core/tools/workflow-core/tests/acceptance/p17-s02.test.mjs`, `core/tools/workflow-core/tests/unit/p63-s09.test.mjs`
+- **Files:** none
+- **Patterns:** `core/tools/workflow-core/tests/unit/p60-s07.test.mjs:1 - a locked unit suite with its own small port`
+- **Decisions:**
+  - The suite holds its own small `port` over a map of texts. `grep` returns each line that holds a needle, by path and line number. `tagged` reads the `tracked-doc` tag of each Markdown file. `productMap` and `slowTests` answer `{ missing: true }`, `branches` answers no name, `reconciled` answers true, and `workflowSource` and `ignoresCase` answer false.
+  - A run of `blast-radius.mjs` in an old case becomes `planRetirement([...], port)`, and its exit status becomes `code`.
+  - R141-01 stays as the case of the printed plan, R141-03 as the connection with the branches of Git, R141-05 as the case of the arguments and exit codes, R141-06, because Git makes each state, R141-07 as the connection with `reconcile-check.mjs`, and Q-read-only-blast-radius, because it compares the Git state before and after.
+  - A moved case keeps its title, its `Scenario` ID, its input values, and its expected lines, exit codes, and texts.
+- **Public functions:**
+  - core/skills/retire-product/scripts/blast-radius-plan-core.mjs: planRetirement(args, port) -> { code, stdout, stderr } - used by core/skills/retire-product/scripts/blast-radius.mjs
+- **Do not:** edit a file outside `Acceptance tests`; change a line of a case that stays; start a process or touch a file in a unit case
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 --test-name-pattern="\[(R141-02|R141-03|R141-04|R143-01|R141-01|R141-05|R141-06|R141-07|Q-read-only-blast-radius|R142-03|R142-04|R142-05|R142-06|R142-07|R142-08|Q-clean-handoff-retire)\]" core/tools/workflow-core/tests/acceptance/p16-s01.test.mjs core/tools/workflow-core/tests/acceptance/p17-s02.test.mjs core/tools/workflow-core/tests/unit/p63-s09.test.mjs` exits 0
+- **Stop and report if:** a moved case needs another function than the listed ones; a moved case fails with its old expected result; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S10 - Move slow retry tests of core/skills/pull-work/scripts/oracle-edit-command-core.mjs
+
+- **Kind:** test-fix
+- **Scope:** move
+- **Goal:** the cases that prove only whether a missed draft is kept, restored, or gets no retry run as locked unit cases without Git, and the cases of the command and its arguments stay.
+- **Depends on:** S05
+- **Tier:** senior - the cases need the `-U0` diff text of small edits in memory
+- **Restores:** R196-13, R147-108, R147-109, R147-110, Q-bounded-repair-retry, R147-107, R147-111
+- **Moves:**
+  - core/tools/workflow-core/tests/acceptance/p52-s03.test.mjs -> core/tools/workflow-core/tests/unit/p63-s10.test.mjs: moves R196-13, R147-108, R147-109, R147-110, Q-bounded-repair-retry; stays R147-107, R147-111
+- **Repair retry:** lint: core/tools/workflow-core/tests/acceptance/p52-s03.test.mjs:2 no-unused-vars - 'rmSync' is defined but never used.
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p52-s03.test.mjs`, `core/tools/workflow-core/tests/unit/p63-s10.test.mjs`
+- **Files:** none
+- **Patterns:** `core/tools/workflow-core/tests/unit/p62-s08.test.mjs:1 - a locked unit suite whose small port gives a -U0 diff text`
+- **Decisions:**
+  - The suite holds its own small `port`: the texts at the lock and in the working tree. `diff` gives one `-U0` hunk between the common first and last lines of both texts, with Git's file headers, and a deleted file as one hunk with `+++ /dev/null`. The `port` has no member that writes, so no case can change a file.
+  - A run of `oracle-edit.mjs` in an old case becomes `oracleEdit(['retry', 'calc', id, ...], port)`, and its exit status becomes `code`.
+  - R147-107 stays as the case of `retry` on a real draft and real diff, and R147-111 as the case of the arguments, the usage text, and the exit codes.
+  - A moved case keeps its title, its `Scenario` ID, its input values, and its expected lines, exit codes, and texts.
+- **Public functions:**
+  - core/skills/pull-work/scripts/oracle-edit-command-core.mjs: oracleEdit(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/oracle-edit.mjs
+- **Do not:** edit a file outside `Acceptance tests`; change a line of a case that stays; start a process or touch a file in a unit case
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 --test-name-pattern="\[(R196-13|R147-108|R147-109|R147-110|Q-bounded-repair-retry|R147-107|R147-111)\]" core/tools/workflow-core/tests/acceptance/p52-s03.test.mjs core/tools/workflow-core/tests/unit/p63-s10.test.mjs` exits 0
+- **Stop and report if:** a moved case needs another function than the listed ones; a moved case fails with its old expected result; same failure after 3 attempts
+- **Lint checked:** 2 files
+
+## S11 - Move slow coverage tests of core/skills/pull-work/scripts/suite-command-core.mjs
+
+- **Kind:** test-fix
+- **Scope:** move
+- **Goal:** the cases that prove only that a passing outside file does not cover a skipped locked case run as locked unit cases without a test run, and the cases that need what Node reports for a helper stay.
+- **Depends on:** none
+- **Tier:** senior - the in-memory runner learns two more ways to select files
+- **Restores:** R213-24, R213-26, R213-25, R213-27, R202-10, R201-12
+- **Moves:**
+  - core/tools/workflow-core/tests/acceptance/p53-s24.test.mjs -> core/tools/workflow-core/tests/unit/p63-s11.test.mjs: moves R213-24, R213-26; stays R213-25, R213-27, R202-10, R201-12
+- **Verdict:** approve
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p53-s24.test.mjs`, `core/tools/workflow-core/tests/unit/p63-s11.test.mjs`, `core/tools/workflow-core/tests/support/suite-memory.mjs`
+- **Files:** none
+- **Patterns:** `core/tools/workflow-core/tests/unit/p60-s04.test.mjs:1 - a locked unit suite that uses memorySuites()`; `core/tools/workflow-core/tests/support/suite-memory.mjs:130 - memorySuites(), whose runners select the files`
+- **Decisions:**
+  - `suite-memory.mjs` changes only in how a runner selects files with cases: `node --test` runs each `.mjs` file that a path names or a glob matches, and without a path the files that Node finds by itself (`*.test.mjs`, `*-test.mjs`, and every `.mjs` file below a folder `test`); `node <script>` runs each `.mjs` file that a path, folder, or glob gives. The unit suites `p60-s04`, `p60-s05`, and `p60-s06` pass unchanged.
+  - A run of `gate-suites.mjs` in an old case becomes `suiteCommand([...], port)`, and its exit status becomes `code`.
+  - R213-25, R213-27, R202-10, and R201-12 stay, because the file that Node reports for a case of a helper is the fact they prove.
+  - A moved case keeps its title, its `Scenario` ID, its input values, and its expected lines, exit codes, and texts.
+- **Public functions:**
+  - core/skills/pull-work/scripts/suite-command-core.mjs: suiteCommand(args, port) -> { code, stdout, stderr } - used by core/skills/pull-work/scripts/gate-suites.mjs
+- **Do not:** edit a file outside `Acceptance tests`; change a line of a case that stays; start a process or touch a file in a unit case
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 --test-name-pattern="\[(R213-24|R213-26|R213-25|R213-27|R202-10|R201-12)\]" core/tools/workflow-core/tests/acceptance/p53-s24.test.mjs core/tools/workflow-core/tests/unit/p63-s11.test.mjs` exits 0
+- **Stop and report if:** a moved case needs another function than the listed ones; a moved case fails with its old expected result; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S12 - Regression cases for S13
+
+- **Kind:** test-fix
+- **Scope:** regression
+- **Depends on:** none
+- **Adds:** R147-119, R147-120, R147-121, R147-122
+- **Restores:** R147-119, R147-120, R147-121, R147-122
+- **Acceptance tests:** `core/tools/workflow-core/tests/acceptance/p63-unreadable-files.test.mjs`
+- **Goal:** `oracle-edit.mjs` ends with the error of the system when a listed file cannot be found, as before this Phase. The finding: `oracleEdit` uses the null of `port.read(path)` as text, so a listed file that cannot be found ends with `Cannot read properties of null (reading 'split')` instead of the `ENOENT` line with the path. The file is new. Each case below is one new test with the ID in its title, and every run asserts exit code 1, an empty stdout, and a stderr that holds `ENOENT` and the name of the file and does not hold `Cannot read properties`. Failing inputs:
+  - R147-119: `oracle-edit.mjs check calc S01` while `.workflow/plans/calc/phase-04.md`, the newest phase file, is a link to a missing target.
+  - R147-120: `oracle-edit.mjs retry calc S01` with the same phase file.
+  - R147-121: `oracle-edit.mjs check calc S01` with an untracked file under a path in `Acceptance tests` that is gone when the script reads it after Git listed it, once per `Scope` (`fixture`, `regression`, `call`, `move`).
+  - R147-122: `oracle-edit.mjs retry calc S01` with the same file and the same 4 `Scope` values.
+- **Patterns:** `core/tools/workflow-core/tests/acceptance/p52-s03.test.mjs:1 - a suite that runs oracle-edit.mjs on the Product calc`; `core/tools/workflow-core/tests/acceptance/p62-unreadable-files.test.mjs:1 - a suite for the same defect class`
+- **Decisions:**
+  - The link is `symlinkSync(<missing absolute path>, <file>, 'junction')`, which needs no privilege on Windows.
+  - For R147-121 and R147-122 a preload given to Node with `-r` (a `.cjs` file) wraps `execFileSync` of `node:child_process`, and deletes the file after the `ls-files --others` call without `--cached` whose output the script then reads. The case must fail for the null read, so the file is listed by Git and gone at the read.
+- **Public functions:** none
+- **Verdict:** approve
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 --test-name-pattern="\[(R147-119|R147-120|R147-121|R147-122)\]" core/tools/workflow-core/tests/acceptance/p63-unreadable-files.test.mjs` exits 0
+- **Stop and report if:** a file outside `Acceptance tests` must change; a case passes on the current code; same failure after 3 attempts
+- **Lint checked:** 1 files
+
+## S13 - Review round 1 fix: null of port.read used as text
+
+- **Kind:** fix
+- **Goal:** `oracle-edit.mjs` ends with the original read error on stderr, exit code 1, and an empty stdout when a listed file cannot be found, as before this Phase; reaches: Card Kinds: every Kind for the phase file, because it is read before the Kind is checked, and `test-fix` with `Scope` `fixture`, `regression`, `call`, or `move` for an untracked file; lanes: `standard` and `small`; run modes: `check` and `retry`; edge-case inputs: the phase file is a dangling link, an untracked dangling symlink under a Card path, and an untracked file deleted between the listing and the read
+- **Depends on:** S12
+- **Tier:** junior - both reads are named, and the shape of the fix is given
+- **Restores:** review - `oracleEdit` uses the null of `port.read(path)` as text, so a listed file that cannot be found ends with `Cannot read properties of null (reading 'split')` instead of the `ENOENT` line with the path; reaches: Card Kinds: every Kind for the phase file, and `test-fix` with `Scope` `fixture`, `regression`, `call`, or `move` for an untracked file; lanes: `standard` and `small`; run modes: `check` and `retry`; edge-case inputs: the phase file is a dangling link, an untracked dangling symlink under a Card path, and an untracked file deleted between the listing and the read
+- **Pre-fix:** 4fa2501514b75d402b5767f048e3c39eae55ce1b
+- **Files:** edit `core/skills/pull-work/scripts/oracle-edit-command-core.mjs`; edit `core/skills/pull-work/scripts/oracle-edit.mjs`; edit `tests/unit/oracle-edit-command-core.test.mjs`
+- **Patterns:** `core/skills/pull-work/scripts/lint-port.mjs:109 - read(path, { required }), which lets the error of a required read through`; `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:27 - the read of an untracked file`; `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:86 - the read of the phase file`; `core/skills/pull-work/scripts/oracle-edit.mjs:76 - the read member of the port`
+- **Decisions:**
+  - The core passes an optional second argument at the 2 required reads, lines 27 and 86: `port.read(path, { required: true })`. The `read` member of `oracle-edit.mjs` then reads without `existsSync`, so the error of `readFileSync` passes through. Without the argument it returns null for a missing file, as today.
+  - `readPlan`, `bothTexts`, and `moveTexts` stay as they are, because they need the null.
+  - The `port` gets no new member, and `oracleEdit(args, port)` keeps its shape. The `read` entry in the header comment of the core names the option.
+  - The error leaves `oracleEdit` uncaught. There is no new message, no new exit code, and no error text in the core.
+  - The unit suite gets cases with a `port` whose `read` throws under `required`, once for the phase file and once for an untracked file, for `check` and `retry`; the same error passes through.
+- **Public functions:** none
+- **Do not:** edit `core/tools/workflow-core/tests/**`; import a file, process, or Git module in a `-core.mjs` file; change an output line or an exit code of another case; add a dependency
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 --test-name-pattern="\[(R147-119|R147-120|R147-121|R147-122)\]" core/tools/workflow-core/tests/acceptance/p63-unreadable-files.test.mjs` and `node --test --test-reporter=tap --test-concurrency=26 tests/unit/oracle-edit-command-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 3 files
+- **Old lint errors left:** 0
+
+## S14 - Review round 1 fix: required unit case missing
+
+- **Kind:** fix
+- **Goal:** the unit suite proves that an override which keeps a single support file is a usage error; reaches: Card Kinds: not applicable; lanes: both; run modes: the plan with `--override "<support file> -> keep"`; edge-case inputs: the override names one support file, not a folder
+- **Depends on:** none
+- **Tier:** junior - one unit case on code that is already correct
+- **Restores:** review - the unit suite has no case for a `keep` override on a single support file, although the `Decisions` of S04 require each override with a usage error; reaches: Card Kinds: not applicable; lanes: both; run modes: the plan with `--override "<support file> -> keep"`; edge-case inputs: the override names one support file, not a folder
+- **Pre-fix:** 4fa2501514b75d402b5767f048e3c39eae55ce1b
+- **Files:** edit `tests/unit/blast-radius-plan-core.test.mjs`
+- **Patterns:** `tests/unit/blast-radius-plan-core.test.mjs:95 - the usage-error cases of the command line`; `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:542 - applySupportOverride(), whose usage error for a kept support file has no case`
+- **Decisions:**
+  - The new case gives `--override "<support file> -> keep"` for one support file and expects code 2, an empty stdout, and the `USAGE` text on stderr.
+  - Its fixture adds a support file to the old `Oracle`, because `suiteFiles` has none. The case fails when the `throw new UsageError()` for a kept support file is replaced by `return`.
+  - No production file changes, because the code is already correct.
+- **Public functions:** none
+- **Do not:** edit `core/tools/workflow-core/tests/**` or a file under `core/skills/`; change an existing case; add a dependency
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 tests/unit/blast-radius-plan-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; the new case fails on the current code; same failure after 3 attempts
+- **Lint checked:** 1 files
+- **Old lint errors left:** 0
+
+## S15 - Kill P63 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 1
+- **Round base:** `034b8f2a6265aae87683f14f667783d6e935e273`
+- **Targets:**
+  - `core/skills/pull-work/scripts/land-command-core.mjs:8:Regex` - `core/skills/pull-work/scripts/land-command-core.mjs:8` Regex -> `/(done|plan P\d+|carry-forward)$/`
+  - `core/skills/pull-work/scripts/land-command-core.mjs:8:Regex#3` - `core/skills/pull-work/scripts/land-command-core.mjs:8` Regex -> `/^(done|plan P\d+|carry-forward)/`
+  - `core/skills/pull-work/scripts/land-command-core.mjs:8:Regex#4` - `core/skills/pull-work/scripts/land-command-core.mjs:8` Regex -> `/^(done|plan P\d|carry-forward)$/`
+  - `core/skills/pull-work/scripts/land-command-core.mjs:12:ConditionalExpression#2` - `core/skills/pull-work/scripts/land-command-core.mjs:12` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/land-command-core.mjs:8:Regex#2` - `core/skills/pull-work/scripts/land-command-core.mjs:8` Regex -> `/^(done|plan P\D+|carry-forward)$/`
+  - `core/skills/pull-work/scripts/land-command-core.mjs:12:StringLiteral` - `core/skills/pull-work/scripts/land-command-core.mjs:12` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/land-command-core.mjs:12:EqualityOperator#2` - `core/skills/pull-work/scripts/land-command-core.mjs:12` EqualityOperator -> `p.completed.length >= 0`
+  - `core/skills/pull-work/scripts/land-command-core.mjs:27:Regex` - `core/skills/pull-work/scripts/land-command-core.mjs:27` Regex -> `/\.workflow\/plans\/([^/]+)\//`
+  - `core/skills/pull-work/scripts/land-command-core.mjs:28:Regex` - `core/skills/pull-work/scripts/land-command-core.mjs:28` Regex -> `/\.workflow\/specs\/(.+)-spec\.md$/`
+  - `core/skills/pull-work/scripts/land-command-core.mjs:28:Regex#3` - `core/skills/pull-work/scripts/land-command-core.mjs:28` Regex -> `/^\.workflow\/specs\/(.+)-spec\.md/`
+  - `core/skills/pull-work/scripts/land-command-core.mjs:43:Regex#2` - `core/skills/pull-work/scripts/land-command-core.mjs:43` Regex -> `/- Next:/`
+  - `core/skills/pull-work/scripts/land-command-core.mjs:44:Regex` - `core/skills/pull-work/scripts/land-command-core.mjs:44` Regex -> `/- Next:/`
+  - `core/skills/pull-work/scripts/land-command-core.mjs:46:MethodExpression` - `core/skills/pull-work/scripts/land-command-core.mjs:46` MethodExpression -> `[...rows.values()].every(status => status === 'in progress' || status === 'gating')`
+  - `core/skills/pull-work/scripts/land-command-core.mjs:50:ConditionalExpression` - `core/skills/pull-work/scripts/land-command-core.mjs:50` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/land-command-core.mjs:53:ConditionalExpression#5` - `core/skills/pull-work/scripts/land-command-core.mjs:53` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/land-command-core.mjs:64:MethodExpression#2` - `core/skills/pull-work/scripts/land-command-core.mjs:64` MethodExpression -> `products.filter(product => product.completed.length > 0)`
+  - `core/skills/pull-work/scripts/land-command-core.mjs:64:ArrowFunction#2` - `core/skills/pull-work/scripts/land-command-core.mjs:64` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/land-command-core.mjs:67:EqualityOperator#2` - `core/skills/pull-work/scripts/land-command-core.mjs:67` EqualityOperator -> `done.length >= 1`
+  - `core/skills/pull-work/scripts/land-command-core.mjs:68:EqualityOperator#2` - `core/skills/pull-work/scripts/land-command-core.mjs:68` EqualityOperator -> `subject.length >= 100`
+  - `core/skills/pull-work/scripts/land-command-core.mjs:93:MethodExpression` - `core/skills/pull-work/scripts/land-command-core.mjs:93` MethodExpression -> `products.some(product => product.green)`
+  - `core/skills/pull-work/scripts/land-command-core.mjs:165:StringLiteral` - `core/skills/pull-work/scripts/land-command-core.mjs:165` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/land-command-core.mjs:165:Regex#5` - `core/skills/pull-work/scripts/land-command-core.mjs:165` Regex -> `/^[a-z0-9][a-z0-9-]*/`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:30:StringLiteral` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:30` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:42:LogicalOperator#2` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:42` LogicalOperator -> `port.read(path) && ''`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:50:ArrowFunction#2` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:50` ArrowFunction -> `() => undefined`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:50:LogicalOperator` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:50` LogicalOperator -> `listed.find(name => fold(name) === fold(path)) && path`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:42:LogicalOperator` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:42` LogicalOperator -> `port.textAt(base, path) && ''`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:50:ConditionalExpression` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:50` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:54:ConditionalExpression` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:54` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:63:ConditionalExpression#2` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:63` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:81:MethodExpression#2` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:81` MethodExpression -> `port.phaseFiles(slug).filter(n => /^phase-\d+\.md$/.test(n))`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:83:Regex#4` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:83` Regex -> `/phase-\d+\.md$/`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:83:Regex#2` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:83` Regex -> `/^phase-\d+\.md/`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:93:StringLiteral` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:93` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:93:Regex` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:93` Regex -> `/- Oracle: ([^\n]*)/m`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:95:Regex` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:95` Regex -> `/- Lane: (\S+)/m`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:96:Regex` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:96` Regex -> `` /- Tests locked: `([0-9a-f]{7,40})`/m ``
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:96:OptionalChaining` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:96` OptionalChaining -> `` /^- Tests locked: `([0-9a-f]{7,40})`/m.exec(plan)[1] ``
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:95:OptionalChaining` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:95` OptionalChaining -> `/^- Lane: (\S+)/m.exec(plan)[1]`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:97:ConditionalExpression#4` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:97` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:98:Regex` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:98` Regex -> `/(?<![\n])## S\d+ /`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:98:Regex#2` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:98` Regex -> `/(?<![^\n])## S\D+ /`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:98:Regex#4` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:98` Regex -> `/(?<=[^\n])## S\d+ /`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:99:Regex` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:99` Regex -> `` / {2}- assert: `([^\n]+)`[ \t]*\r?(?=\n|(?![\s\S]))/m ``
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:98:Regex#3` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:98` Regex -> `/(?<![^\n])## S\d /`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:99:Regex#12` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:99` Regex -> `` /^ {2}- assert: `([^\n]+)`[^ \t]*\r?(?=\n|(?![\s\S]))/m ``
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:99:Regex#10` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:99` Regex -> `` /^ {2}- assert: `([^\n]+)`[ \t]*\r?(?=\n|(?=[\s\S]))/m ``
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:99:Regex#8` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:99` Regex -> `` /^ {2}- assert: `([^\n]+)`[ \t]*\r?(?=\n|(?![\s\s]))/m ``
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:99:Regex#9` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:99` Regex -> `` /^ {2}- assert: `([^\n]+)`[ \t]*\r?(?=\n|(?![^\s\S]))/m ``
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:99:Regex#7` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:99` Regex -> `` /^ {2}- assert: `([^\n]+)`[ \t]*\r?(?=\n|(?![\S\S]))/m ``
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:102:ConditionalExpression` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:102` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:129:MethodExpression` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:129` MethodExpression -> `changed`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:129:LogicalOperator` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:129` LogicalOperator -> `!newFiles.includes(path) || !ofCard.includes(path)`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:129:ConditionalExpression#2` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:129` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:148:StringLiteral` - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:148` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:39:EqualityOperator` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:39` EqualityOperator -> `a <= b`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:40:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:40` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:40:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:40` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:40:EqualityOperator#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:40` EqualityOperator -> `a >= b`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:40:EqualityOperator` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:40` EqualityOperator -> `a <= b`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:52:MethodExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:52` MethodExpression -> `outgoingOracles.filter(Boolean).every(op => oracleRefPattern(op).test(line))`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:52:MethodExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:52` MethodExpression -> `outgoingOracles`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:60:BooleanLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:60` BooleanLiteral -> `plan.outgoingOracles.some(op => normalizeOraclePath(op) === folder)`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:60:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:60` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:60:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:60` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:60:MethodExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:60` MethodExpression -> `plan.outgoingOracles.every(op => normalizeOraclePath(op) === folder)`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:60:ArrowFunction` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:60` ArrowFunction -> `() => undefined`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:58:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:58` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:58:EqualityOperator#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:58` EqualityOperator -> `exact.length >= 0`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:65:ArrayDeclaration` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:65` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:67:BooleanLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:67` BooleanLiteral -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:68:ArrayDeclaration` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:68` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:70:Regex` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:70` Regex -> `/## Phases\s*$/`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:70:Regex#4` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:70` Regex -> `/^## Phases\s*/`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:70:Regex#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:70` Regex -> `/^## Phases\S*$/`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:74:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:74` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:75:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:75` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:74:Regex` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:74` Regex -> `/## /`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:76:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:76` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:76:StringLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:76` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:76:MethodExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:76` MethodExpression -> `line.trim().endsWith('|')`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:76:MethodExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:76` MethodExpression -> `line`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:79:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:79` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:83:LogicalOperator` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:83` LogicalOperator -> `!id && id === '#'`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:83:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:83` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:83:LogicalOperator#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:83` LogicalOperator -> `(!id || id === '#') && /^-+$/.test(id)`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:83:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:83` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:83:ConditionalExpression#4` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:83` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:83:StringLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:83` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:83:Regex#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:83` Regex -> `/^-$/`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:83:Regex#3` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:83` Regex -> `/^-+/`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:83:Regex` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:83` Regex -> `/-+$/`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:90:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:90` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:92:MethodExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:92` MethodExpression -> `line.replace(/^- /, '')`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:91:Regex#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:91` Regex -> `/- Next:/`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:92:Regex` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:92` Regex -> `/- /`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:96:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:96` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:101:Regex` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:101` Regex -> `/## Carry-forward\s*$/`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:98:BooleanLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:98` BooleanLiteral -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:101:Regex#4` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:101` Regex -> `/^## Carry-forward\s*/`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:105:Regex` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:105` Regex -> `/## /`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:105:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:105` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:101:Regex#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:101` Regex -> `/^## Carry-forward\S*$/`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:106:Regex` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:106` Regex -> `/- /`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:116:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:116` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:132:StringLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:132` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:152:Regex` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:152` Regex -> `/(?:in progress|gating)$/i`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:152:Regex#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:152` Regex -> `/^(?:in progress|gating)/i`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:188:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:188` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:188:StringLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:188` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:MethodExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189` MethodExpression -> `token.endsWith('.github/skills/')`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:LogicalOperator` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189` LogicalOperator -> `token.startsWith('.github/skills/') && token.startsWith('.workflow/')`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:BooleanLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189` BooleanLiteral -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:MethodExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189` MethodExpression -> `token.endsWith('.workflow/')`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:190:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:190` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:190:StringLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:190` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:193:BlockStatement` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:193` BlockStatement -> `{}`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:194:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:194` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:194:LogicalOperator#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:194` LogicalOperator -> `(token.startsWith('.github/') || token.startsWith('.workflow/')) && token.startsWith('language-addons/')`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:194:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:194` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:194:LogicalOperator` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:194` LogicalOperator -> `token.startsWith('.github/') && token.startsWith('.workflow/')`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:194:MethodExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:194` MethodExpression -> `token.endsWith('.github/')`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:194:MethodExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:194` MethodExpression -> `token.endsWith('.workflow/')`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:194:MethodExpression#3` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:194` MethodExpression -> `token.endsWith('language-addons/')`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:195:BooleanLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:195` BooleanLiteral -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:194:BlockStatement` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:194` BlockStatement -> `{}`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:197:BooleanLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:197` BooleanLiteral -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:197:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:197` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:197:Regex` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:197` Regex -> `/\.(?:mjs|js|ts|json|ps1|sh)/i`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:198:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:198` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:198:Regex` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:198` Regex -> `/\/[a-z][a-z0-9-]*$/i`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:198:Regex#5` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:198` Regex -> `/^\/[a-z][a-z0-9-]*/i`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:198:Regex#3` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:198` Regex -> `/^\/[a-z][^a-z0-9-]*$/i`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:198:Regex#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:198` Regex -> `/^\/[^a-z][a-z0-9-]*$/i`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:198:Regex#4` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:198` Regex -> `/^\/[a-z][a-z0-9-]$/i`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:203:StringLiteral#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:203` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:206:StringLiteral#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:206` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:212:MethodExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:212` MethodExpression -> `runtimeTokens.every(isHumanFacingProse)`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:213:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:213` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:213:Regex` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:213` Regex -> `/(?:\s)\/[a-z][a-z0-9-]*/i`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:213:LogicalOperator` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:213` LogicalOperator -> `runtimeTokens.some(isMachineOrCommand) && /(?:^|\s)\/[a-z][a-z0-9-]*/i.test(req.body)`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:213:MethodExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:213` MethodExpression -> `runtimeTokens.every(isMachineOrCommand)`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:213:Regex#3` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:213` Regex -> `/(?:^|\s)\/[^a-z][a-z0-9-]*/i`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:213:Regex#5` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:213` Regex -> `/(?:^|\s)\/[a-z][a-z0-9-]/i`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:213:Regex#4` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:213` Regex -> `/(?:^|\s)\/[a-z][^a-z0-9-]*/i`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:241:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:241` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:244:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:244` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:241:Regex` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:241` Regex -> `/- Oracle:/`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:261:StringLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:261` StringLiteral -> ``` `` ```
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:261:LogicalOperator` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:261` LogicalOperator -> `` targetOracles[0] && `tests/${target}` ``
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:254:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:254` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:270:MethodExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:270` MethodExpression -> `` oracles.every(op => target.startsWith(foldPath(`${op}/unit/`, ignoreCase))) ``
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:277:ConditionalExpression#4` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:277` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:277:LogicalOperator#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:277` LogicalOperator -> `suite.kind === 'suite' && isTestFile(suite.path)`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:277:StringLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:277` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:277:EqualityOperator` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:277` EqualityOperator -> `suite.kind !== 'suite'`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:277:ConditionalExpression#3` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:277` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:284:ArrayDeclaration` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:284` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:285:MethodExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:285` MethodExpression -> `[...allOracles.entries()].filter(([p]) => p !== slug)`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:289:ArrayDeclaration` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:289` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:285:ArrowFunction#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:285` ArrowFunction -> `() => undefined`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:293:MethodExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:293` MethodExpression -> `paths.every(op => coversPath(op, path))`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:302:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:302` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:303:CallExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:303` CallExpression -> `;`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:311:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:311` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:323:StringLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:323` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:343:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:343` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:341:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:341` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:354:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:354` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:356:LogicalOperator` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:356` LogicalOperator -> `nextLine || nextLine !== 'Next: done'`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:356:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:356` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:356:StringLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:356` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:360:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:360` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:356:ConditionalExpression#3` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:356` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:360:Regex#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:360` Regex -> `/^(?:in progress|gating)/i`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:360:Regex` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:360` Regex -> `/(?:in progress|gating)$/i`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:365:EqualityOperator#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:365` EqualityOperator -> `carryCount >= 0`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:365:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:365` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:366:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:366` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:370:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:370` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:371:StringLiteral#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:371` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:370:EqualityOperator#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:370` EqualityOperator -> `branches.length >= 0`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:382:MethodExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:382` MethodExpression -> `row.text`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:382:LogicalOperator` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:382` LogicalOperator -> `keepDocPaths.has(row.path) || TAG_RE.test(row.text.trim())`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:401:MethodExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:401` MethodExpression -> `` [...new Set([slug, `${slug}-spec.md`, `.workflow/plans/${slug}`, ...outgoingOracles])] ``
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:401:StringLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:401` StringLiteral -> ``` `` ```
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:401:StringLiteral#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:401` StringLiteral -> ``` `` ```
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:404:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:404` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:409:ArrowFunction` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:409` ArrowFunction -> `() => undefined`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:412:MethodExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:412` MethodExpression -> `[...allOracles.entries()]`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:412:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:412` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:417:MethodExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:417` MethodExpression -> `filePath.endsWith('.workflow/incubations/')`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:418:MethodExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:418` MethodExpression -> `filePath.endsWith('docs/research/')`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:419:MethodExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:419` MethodExpression -> `otherOraclePaths.every(op => coversPath(op, filePath))`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:421:MethodExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:421` MethodExpression -> `[...set]`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:421:ArrowFunction#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:421` ArrowFunction -> `() => undefined`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:426:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:426` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:426:EqualityOperator#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:426` EqualityOperator -> `sweep.size >= 0`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:427:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:427` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:427:EqualityOperator#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:427` EqualityOperator -> `report.size >= 0`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:437:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:437` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:448:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:448` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:462:ArrayDeclaration#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:462` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:494:LogicalOperator` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:494` LogicalOperator -> `` allOracles.get(t)?.[0] && `tests/${t}` ``
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:494:StringLiteral#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:494` StringLiteral -> ``` `` ```
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:506:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:506` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:513:Regex#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:513` Regex -> `/\.[cm]?js/`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:513:Regex#3` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:513` Regex -> `/\.[cm]js$/`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:513:Regex` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:513` Regex -> `/\.[^cm]?js$/`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:513:ObjectLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:513` ObjectLiteral -> `{}`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:513:ArrowFunction` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:513` ArrowFunction -> `() => undefined`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:516:ArrowFunction` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:516` ArrowFunction -> `() => undefined`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:516:ArrayDeclaration` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:516` ArrayDeclaration -> `[]`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:516:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:516` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:516:StringLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:516` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:535:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:535` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:538:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:538` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:543:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:543` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:538:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:538` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:538:EqualityOperator` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:538` EqualityOperator -> `ov.action !== 'move'`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:545:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:545` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:538:StringLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:538` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:559:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:559` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:560:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:560` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:565:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:565` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:565:LogicalOperator#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:565` LogicalOperator -> `ov.item === MAP_PATH && ov.item === LIST_PATH`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:565:ConditionalExpression#3` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:565` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:565:ConditionalExpression#5` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:565` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:566:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:566` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:566:EqualityOperator` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:566` EqualityOperator -> `d.path !== ov.item`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:566:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:566` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:566:ArrowFunction` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:566` ArrowFunction -> `() => undefined`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:567:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:567` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:570:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:570` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:570:LogicalOperator` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:570` LogicalOperator -> `matched.length > 1 && matched[0].path !== ov.item`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:570:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:570` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:570:ConditionalExpression#4` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:570` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:582:Regex#4` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:582` Regex -> `/^R\d+/`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:582:Regex` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:582` Regex -> `/R\d+$/`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:594:ConditionalExpression#3` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:594` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:594:LogicalOperator` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:594` LogicalOperator -> `ov.action === 'move' || !/^R\d+$/.test(ov.item)`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:594:Regex` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:594` Regex -> `/R\d+$/`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:594:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:594` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:594:Regex#3` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:594` Regex -> `/^R\d$/`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:594:Regex#4` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:594` Regex -> `/^R\d+/`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:595:BlockStatement` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:595` BlockStatement -> `{}`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:594:Regex#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:594` Regex -> `/^R\D+$/`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:595:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:595` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:599:ArrayDeclaration` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:599` ArrayDeclaration -> `[]`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:600:MethodExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:600` MethodExpression -> `suitesForItem(plan, ov.item)`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:600:LogicalOperator` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:600` LogicalOperator -> `s.action === 'move' || s.target === ov.target`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:600:ConditionalExpression#3` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:600` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:600:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:600` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:600:ConditionalExpression#4` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:600` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:601:MethodExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:601` MethodExpression -> `f.endsWith('via ')`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:601:MethodExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:601` MethodExpression -> `entries.flatMap(e => e.findings ?? [])`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:603:StringLiteral#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:603` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:614:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:614` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:614:MethodExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:614` MethodExpression -> `plan.suites`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:616:ArrowFunction` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:616` ArrowFunction -> `() => undefined`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:615:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:615` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:617:MethodExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:617` MethodExpression -> `under.some(s => s.action === 'drop')`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:616:MethodExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:616` MethodExpression -> `plan.lockedOracles.every(l => coversPath(oraclePath, l.path))`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:613:ArrayDeclaration` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:613` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:613:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:613` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:617:ArrowFunction` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:617` ArrowFunction -> `() => undefined`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:617:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:617` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:617:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:617` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:618:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:618` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:618:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:618` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:618:LogicalOperator` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:618` LogicalOperator -> `allDropped || !hasLockedChild`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:617:StringLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:617` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:617:EqualityOperator` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:617` EqualityOperator -> `s.action !== 'drop'`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:618:BooleanLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:618` BooleanLiteral -> `hasLockedChild`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:624:EqualityOperator` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:624` EqualityOperator -> `plan.targets.length <= 0`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:624:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:624` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:624:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:624` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:624:BlockStatement` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:624` BlockStatement -> `{}`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:624:EqualityOperator#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:624` EqualityOperator -> `plan.targets.length >= 0`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:625:ArrayDeclaration` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:625` ArrayDeclaration -> `[]`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:625:MethodExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:625` MethodExpression -> `plan.suites`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:625:ArrowFunction` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:625` ArrowFunction -> `() => undefined`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:625:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:625` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:625:EqualityOperator` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:625` EqualityOperator -> `s.action !== 'drop'`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:625:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:625` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:625:ArrowFunction#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:625` ArrowFunction -> `() => undefined`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:625:StringLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:625` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:627:ArrowFunction` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:627` ArrowFunction -> `() => undefined`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:635:StringLiteral#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:635` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:642:StringLiteral#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:642` StringLiteral -> ``` `` ```
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:641:BlockStatement` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:641` BlockStatement -> `{}`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:642:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:642` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:642:StringLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:642` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:646:StringLiteral#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:646` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:646:StringLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:646` StringLiteral -> ``` `` ```
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:646:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:646` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:646:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:646` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:646:StringLiteral#3` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:646` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:646:EqualityOperator#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:646` EqualityOperator -> `s.findings.length >= 0`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:646:EqualityOperator` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:646` EqualityOperator -> `s.findings.length <= 0`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:654:StringLiteral#3` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:654` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:664:ArrayDeclaration` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:664` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:665:BlockStatement` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:665` BlockStatement -> `{}`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:666:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:666` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:666:StringLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:666` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:666:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:666` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:666:EqualityOperator` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:666` EqualityOperator -> `r.action !== 'keep'`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:668:BlockStatement` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:668` BlockStatement -> `{}`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:669:EqualityOperator` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:669` EqualityOperator -> `s.action !== 'keep'`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:669:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:669` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:669:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:669` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:669:StringLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:669` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:672:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:672` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:673:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:673` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:681:StringLiteral#3` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:681` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:684:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:684` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:681:EqualityOperator` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:681` EqualityOperator -> `plan.planFileCount !== 1`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:681:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:681` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:681:ConditionalExpression` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:681` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:691:StringLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:691` StringLiteral -> ``` `` ```
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:690:BlockStatement` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:690` BlockStatement -> `{}`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:691:StringLiteral#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:691` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:695:StringLiteral#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:695` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:696:StringLiteral#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:696` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:699:StringLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:699` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:697:StringLiteral#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:697` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:698:StringLiteral#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:698` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:699:StringLiteral#3` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:699` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:699:ArrowFunction` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:699` ArrowFunction -> `() => undefined`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:700:StringLiteral#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:700` StringLiteral -> ``` `` ```
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:700:StringLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:700` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:700:ArrowFunction` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:700` ArrowFunction -> `() => undefined`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:701:StringLiteral` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:701` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:700:StringLiteral#3` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:700` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:714:ConditionalExpression#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:714` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:714:EqualityOperator#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:714` EqualityOperator -> `lines.length >= 0`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:714:StringLiteral#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:714` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:716:StringLiteral#2` - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:716` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:13:Regex#7` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:13` Regex -> `/^[a-z0-9]+(?:-[a-z0-9]+)*/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:13:Regex#5` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:13` Regex -> `/^[a-z0-9]+(?:-[a-z0-9])*$/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:13:Regex#4` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:13` Regex -> `/^[a-z0-9]+(?:-[^a-z0-9]+)*$/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:39:ConditionalExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:39` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:40:ConditionalExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:40` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:42:MethodExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:42` MethodExpression -> `arg.endsWith('-')`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:42:ConditionalExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:42` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:51:ConditionalExpression#4` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:51` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:54:StringLiteral` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:54` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:57:MethodExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:57` MethodExpression -> `parts.every(p => !SLUG_RE.test(p))`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:62:CallExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:62` CallExpression -> `;`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:62:ConditionalExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:62` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:62:LogicalOperator` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:62` LogicalOperator -> `!Array.isArray(argv) && argv.length < 2`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:62:ConditionalExpression#3` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:62` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:68:ConditionalExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:68` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:82:StringLiteral` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:82` StringLiteral -> ``` `` ```
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:84:StringLiteral` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:84` StringLiteral -> ``` `` ```
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:98:MethodExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:98` MethodExpression -> `[...new Set(oraclePaths.flatMap(raw => port.testFilesAt(raw.replace(/\/+$/, ''))))]`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:98:Regex` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:98` Regex -> `/\/$/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:102:ConditionalExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:102` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:103:MethodExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:103` MethodExpression -> `rawLoc`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:105:Regex` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:105` Regex -> `/['"]|['"]$/g`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:105:Regex#2` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:105` Regex -> `/^['"]|['"]/g`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:106:StringLiteral` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:106` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:107:Regex#5` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:107` Regex -> `/:\d:\d+$/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:107:Regex#4` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:107` Regex -> `/:\d+:\d+/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:107:Regex#3` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:107` Regex -> `/:\d+:\d$/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:107:Regex#8` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:107` Regex -> `/:\d+/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:107:StringLiteral#2` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:107` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:107:Regex#6` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:107` Regex -> `/:\D+$/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:107:Regex#7` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:107` Regex -> `/:\d$/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:113:Regex` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:113` Regex -> `/\s*location:\s*(.+?)\s*$/s`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:113:Regex#4` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:113` Regex -> `/^\s*location:\s(.+?)\s*$/s`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:113:Regex#3` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:113` Regex -> `/^\s*location:\S*(.+?)\s*$/s`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:115:Regex#9` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:115` Regex -> `/^\s*failureType:\s*['"]?([^'"]+)['"]?\s*/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:115:Regex` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:115` Regex -> `/\s*failureType:\s*['"]?([^'"]+)['"]?\s*$/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:115:Regex#4` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:115` Regex -> `/^\s*failureType:\s*['"]([^'"]+)['"]?\s*$/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:115:Regex#13` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:115` Regex -> `/^\s*failureType:\s['"]?([^'"]+)['"]?\s*$/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:115:Regex#10` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:115` Regex -> `/^\s*failureType:\s*['"]?([^'"]+)['"]\s*$/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:115:Regex#7` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:115` Regex -> `/^\s*failureType:\s*['"]?([^'"]+)['"]?\S*$/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:122:BooleanLiteral` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:122` BooleanLiteral -> `true`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:131:BooleanLiteral` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:131` BooleanLiteral -> `true`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:135:Regex` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:135` Regex -> `/\s*not ok \d+ - (.+?)\s*$/s`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:135:Regex#4` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:135` Regex -> `/^\s*not ok \d - (.+?)\s*$/s`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:137:CallExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:137` CallExpression -> `;`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:139:ConditionalExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:139` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:141:ConditionalExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:141` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:139:BlockStatement` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:139` BlockStatement -> `{}`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:141:BooleanLiteral` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:141` BooleanLiteral -> `inYaml`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:142:Regex` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:142` Regex -> `/\s*---\s*$/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:142:Regex#5` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:142` Regex -> `/^\s*---\s*/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:143:ConditionalExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:143` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:143:Regex` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:143` Regex -> `/\s*\.\.\.\s*$/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:142:Regex#3` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:142` Regex -> `/^\s*---\S*$/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:143:Regex#5` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:143` Regex -> `/^\s*\.\.\.\s*/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:143:Regex#6` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:143` Regex -> `/^\s\.\.\.\s*$/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:143:Regex#3` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:143` Regex -> `/^\s*\.\.\.\S*$/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:143:Regex#2` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:143` Regex -> `/^\S*\.\.\.\s*$/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:143:Regex#4` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:143` Regex -> `/^\s*\.\.\.\s$/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:155:Regex` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:155` Regex -> `` /- harness:\s*`([^`]+)`/ ``
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:149:CallExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:149` CallExpression -> `;`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:143:BlockStatement` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:143` BlockStatement -> `{}`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:155:Regex#5` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:155` Regex -> `` /^- harness:\s`([^`]+)`/ ``
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:144:CallExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:144` CallExpression -> `;`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:159:Regex#3` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:159` Regex -> `/^- harness:\s/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:159:Regex#2` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:159` Regex -> `/^- harness:\S*/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:158:MethodExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:158` MethodExpression -> `line.replace(/^- harness:\s*/, '').replace(/\s+-\s+.*$/, '')`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:159:Regex` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:159` Regex -> `/- harness:\s*/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:160:Regex#6` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:160` Regex -> `/\s-\s+.*$/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:160:Regex#4` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:160` Regex -> `/\s+-\s+.*/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:160:Regex#5` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:160` Regex -> `/\s+-\s.*$/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:168:Regex` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:168` Regex -> `/- harness:/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:174:ArrayDeclaration` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:174` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:173:Regex` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:173` Regex -> `/- Oracle:/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:175:ConditionalExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:175` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:187:BooleanLiteral` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:187` BooleanLiteral -> `true`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:187:BooleanLiteral#2` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:187` BooleanLiteral -> `false`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:190:StringLiteral` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:190` StringLiteral -> ``` `` ```
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ConditionalExpression#2` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ArrowFunction` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194` ArrowFunction -> `() => undefined`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:MethodExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194` MethodExpression -> `runs.some(res => res.status === 0)`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ConditionalExpression#4` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:BooleanLiteral` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194` BooleanLiteral -> `false`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:LogicalOperator` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194` LogicalOperator -> `runs.every(res => res.status === 0) || failures.length === 0`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ConditionalExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ConditionalExpression#3` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ConditionalExpression#5` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:EqualityOperator` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194` EqualityOperator -> `res.status !== 0`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:198:ArrayDeclaration` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:198` ArrayDeclaration -> `[]`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:199:MethodExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:199` MethodExpression -> `port.planSlugs()`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:EqualityOperator#2` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194` EqualityOperator -> `failures.length !== 0`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:199:MethodExpression#2` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:199` MethodExpression -> `port.planSlugs().filter(name => !excluded.has(name))`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:207:ObjectLiteral` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:207` ObjectLiteral -> `{}`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:208:Regex` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:208` Regex -> `/### (R\d+)\b/gm`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:208:Regex#3` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:208` Regex -> `/^### (R\d)\b/gm`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:209:ConditionalExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:209` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:210:MethodExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:210` MethodExpression -> `` targets.map(t => `.workflow/specs/${t}-spec.md`).map(p => port.read(p)) ``
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:214:StringLiteral` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:214` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:213:ConditionalExpression#2` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:213` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:226:ArrayDeclaration` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:226` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:226:ConditionalExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:226` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:230:StringLiteral#2` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:230` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:231:StringLiteral` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:231` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:231:Regex` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:231` Regex -> `/\r\n/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:231:Regex#2` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:231` Regex -> `/- Oracle:/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:234:MethodExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:234` MethodExpression -> `` oracles.every(o => p === o || p.startsWith(`${o}/`)) ``
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:232:Regex` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:232` Regex -> `/\/$/`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:234:ConditionalExpression#3` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:234` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:233:MethodExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:233` MethodExpression -> `added`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:234:ConditionalExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:234` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:234:EqualityOperator` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:234` EqualityOperator -> `p !== o`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:234:StringLiteral` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:234` StringLiteral -> ``` `` ```
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:237:StringLiteral` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:237` StringLiteral -> ``` `` ```
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:247:ConditionalExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:247` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:268:MethodExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:268` MethodExpression -> `"listSiblingProducts(slug, targets, port).map(sib => ({\n  sib,\n  failures: runProductSuite(sib, port).failures\n}))"` (JSON string)
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:270:ConditionalExpression#2` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:270` ConditionalExpression -> `true`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:270:EqualityOperator#2` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:270` EqualityOperator -> `failures.length >= 0`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:288:ConditionalExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:288` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:319:ArrayDeclaration` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:319` ArrayDeclaration -> `[]`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:322:MethodExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:322` MethodExpression -> `matchedDocs`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:322:ArrowFunction` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:322` ArrowFunction -> `() => undefined`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:329:StringLiteral` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:329` StringLiteral -> ``` `` ```
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:331:StringLiteral#2` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:331` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:330:StringLiteral` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:330` StringLiteral -> ``` `` ```
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:331:ConditionalExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:331` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:331:StringLiteral#4` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:331` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:333:StringLiteral#3` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:333` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:335:StringLiteral#2` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:335` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:334:StringLiteral` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:334` StringLiteral -> ``` `` ```
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:335:ConditionalExpression` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:335` ConditionalExpression -> `false`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:335:StringLiteral#3` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:335` StringLiteral -> `""`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:336:StringLiteral` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:336` StringLiteral -> ``` `` ```
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:337:StringLiteral` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:337` StringLiteral -> ``` `` ```
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:354:StringLiteral` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:354` StringLiteral -> ``` `` ```
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:362:StringLiteral` - `core/skills/retire-product/scripts/retire-land-command-core.mjs:362` StringLiteral -> ``` `` ```
+  - `core/skills/pull-work/scripts/branch-core.mjs:18:ConditionalExpression` - `core/skills/pull-work/scripts/branch-core.mjs:18` ConditionalExpression -> `false`
+  - `core/skills/pull-work/scripts/branch-core.mjs:18:StringLiteral` - `core/skills/pull-work/scripts/branch-core.mjs:18` StringLiteral -> `""`
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:5:MethodExpression` - `core/skills/pull-work/scripts/land-squash-core.mjs:5` MethodExpression -> `text.split(/\r?\n/)`
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:5:ConditionalExpression#2` - `core/skills/pull-work/scripts/land-squash-core.mjs:5` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:5:StringLiteral` - `core/skills/pull-work/scripts/land-squash-core.mjs:5` StringLiteral -> `"Stryker was here!"`
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:16:Regex` - `core/skills/pull-work/scripts/land-squash-core.mjs:16` Regex -> `` /(- Tests locked: `)([0-9a-f]{7,40})(`.*)$/s ``
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:16:Regex#4` - `core/skills/pull-work/scripts/land-squash-core.mjs:16` Regex -> `` /^(- Tests locked: `)([0-9a-f]{7,40})(`.*)/s ``
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:18:Regex#4` - `core/skills/pull-work/scripts/land-squash-core.mjs:18` Regex -> `` /^(- Reconciled: `)([0-9a-f]{7,40})(`.*)/s ``
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:18:Regex` - `core/skills/pull-work/scripts/land-squash-core.mjs:18` Regex -> `` /(- Reconciled: `)([0-9a-f]{7,40})(`.*)$/s ``
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:20:Regex` - `core/skills/pull-work/scripts/land-squash-core.mjs:20` Regex -> `` /- Phase base: `([0-9a-f]{7,40})`/ ``
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:27:EqualityOperator#2` - `core/skills/pull-work/scripts/land-squash-core.mjs:27` EqualityOperator -> `i >= 0`
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:27:Regex#2` - `core/skills/pull-work/scripts/land-squash-core.mjs:27` Regex -> `/^\r?\n/`
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:27:ConditionalExpression` - `core/skills/pull-work/scripts/land-squash-core.mjs:27` ConditionalExpression -> `true`
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:27:Regex` - `core/skills/pull-work/scripts/land-squash-core.mjs:27` Regex -> `/\r?\n$/`
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:27:Regex#3` - `core/skills/pull-work/scripts/land-squash-core.mjs:27` Regex -> `/^\r\n$/`
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:27:ArithmeticOperator` - `core/skills/pull-work/scripts/land-squash-core.mjs:27` ArithmeticOperator -> `i + 1`
+  - `core/skills/pull-work/scripts/tracked-docs-core.mjs:3:Regex` - `core/skills/pull-work/scripts/tracked-docs-core.mjs:3` Regex -> `/<!-- tracked-doc: ([a-z0-9]+(?:-[a-z0-9]+)*(?:, [a-z0-9]+(?:-[a-z0-9]+)*)*) -->$/`
+  - `core/skills/pull-work/scripts/tracked-docs-core.mjs:3:Regex#4` - `core/skills/pull-work/scripts/tracked-docs-core.mjs:3` Regex -> `/^<!-- tracked-doc: ([a-z0-9]+(?:-[^a-z0-9]+)*(?:, [a-z0-9]+(?:-[a-z0-9]+)*)*) -->$/`
+  - `core/skills/pull-work/scripts/tracked-docs-core.mjs:3:Regex#5` - `core/skills/pull-work/scripts/tracked-docs-core.mjs:3` Regex -> `/^<!-- tracked-doc: ([a-z0-9]+(?:-[a-z0-9])*(?:, [a-z0-9]+(?:-[a-z0-9]+)*)*) -->$/`
+  - `core/skills/pull-work/scripts/tracked-docs-core.mjs:3:Regex#11` - `core/skills/pull-work/scripts/tracked-docs-core.mjs:3` Regex -> `/^<!-- tracked-doc: ([a-z0-9]+(?:-[a-z0-9]+)*(?:, [a-z0-9]+(?:-[a-z0-9]+))*) -->$/`
+- **No coverage:**
+  - `core/skills/pull-work/scripts/land-command-core.mjs` - 1 no-coverage mutants on lines 12
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs` - 2 no-coverage mutants on lines 42
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs` - 84 no-coverage mutants on lines 60-61, 117, 190, 198, 278, 311-314, 322, 366, 404, 421, 438-440, 449-454, 457, 502, 513, 548-549, 553, 565, 567, 601, 615, 619, 658-660, 666, 669, 672-673, 699
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs` - 5 no-coverage mutants on lines 180, 209, 235, 288-289
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:39:EqualityOperator` - byText sorts only unique Map keys, so `<` and `<=` never differ.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:40:ConditionalExpression` - returning 0 instead of 1 sorted identically on random unique-key arrays up to 3000 long; V8 tests only for a result below 0.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:40:ConditionalExpression#2` - differs only for equal keys, which Map keys cannot be.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:40:EqualityOperator#2` - `>=` differs only for equal keys.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:40:EqualityOperator` - returns 0 for a > b, which the sort treats the same as 1.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:52:MethodExpression` - oraclePathsOf pushes only non-empty paths.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:65:ArrayDeclaration` - the string row has no status, so neither caller matches it.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:68:ArrayDeclaration` - the string row has no status, so neither caller matches it.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:90:ConditionalExpression` - both callers reach readNextLine only with a non-empty Plan text.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:92:Regex` - the found line starts with `- `, so the first match is at position 0.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:96:ConditionalExpression` - the only caller passes a non-empty Plan text.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:ConditionalExpression` - every excluded token is also a machine token, so the drop decision is unchanged.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:MethodExpression` - only machine tokens are affected, and hasMachine blocks the prose drop.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:LogicalOperator` - only machine tokens are affected.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:BooleanLiteral` - only machine tokens are affected.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:MethodExpression#2` - only machine tokens are affected.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:203:StringLiteral#2` - the replacement text has no requirement heading.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:206:StringLiteral#2` - the replacement text has no code span.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:213:Regex#4` - with no end anchor, both starred classes accept the same strings under test().
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:289:ArrayDeclaration` - the string has no kind, so finalizePlan filters it out, and its undefined path matches no leftover row.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:323:StringLiteral` - finalizePlan overwrites the initial action before any read.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:354:ConditionalExpression#2` - all three readers return nothing for a null or empty text.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:401:MethodExpression` - no needle can be empty.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:404:ConditionalExpression` - needles always holds at least the slug forms.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:600:ConditionalExpression#3` - ov.target is a string and only Move entries carry a string target.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:613:ConditionalExpression` - a wholly locked Oracle gets no suite, so the next empty check returns [].
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:627:ArrowFunction` - lockedPaths is read only by that early return.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:42:MethodExpression` - an argument that starts or ends with `-` still fails the slug, `into` or target check with the same usage error.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:42:ConditionalExpression` - an argument that starts with `-` fails the later checks with the same usage error.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:51:ConditionalExpression#4` - a bare `into` gives one empty target, which fails SLUG_RE.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:102:ConditionalExpression` - rawLoc comes from a `(.+?)` capture.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:159:Regex` - the line starts with `- harness:`.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:160:Regex#6` - the mutant leaves only extra whitespace before the note, which trim() removes.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:187:BooleanLiteral` - all callers read only failures.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:187:BooleanLiteral#2` - all callers read only failures.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ConditionalExpression#2` - ran and ok are never read.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ArrowFunction` - only ok changes, with no side effect.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:MethodExpression` - only ok changes.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ConditionalExpression#4` - only ok changes.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:BooleanLiteral` - ran is never read.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:LogicalOperator` - only ok changes.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ConditionalExpression` - only ok changes.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ConditionalExpression#3` - only ok changes.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ConditionalExpression#5` - only ok changes.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:EqualityOperator` - only ok changes.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:EqualityOperator#2` - only ok changes.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:209:ConditionalExpression` - with no IDs the loop runs zero times and returns the same zeros.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:210:MethodExpression` - a null joins as an empty line, which changes no word-boundary match.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:213:ConditionalExpression#2` - keeping nulls changes no match, as for line 210.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:230:StringLiteral#2` - the replacement text has no `- Oracle:` line.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:231:StringLiteral` - the replacement text has no code span.
+  - `core/skills/pull-work/scripts/land-command-core.mjs:44:Regex` - the found line starts with `- Next:`.
+  - `core/skills/pull-work/scripts/land-command-core.mjs:67:EqualityOperator#2` - length 1 is taken by the branch before.
+  - `core/skills/pull-work/scripts/land-command-core.mjs:165:StringLiteral` - the replacement fails the slug pattern like an empty string.
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:93:StringLiteral` - the replacement has no code span, so the Oracle list stays empty.
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:102:ConditionalExpression` - an undefined source occurs only for regression, where `/(?:)/` and null give the same removals and assertRe is not otherwise read.
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:148:StringLiteral` - the replacement does not match CARD_ID.
+  - `core/skills/pull-work/scripts/branch-core.mjs:18:ConditionalExpression` - for `.` the other arm also gives `./`.
+  - `core/skills/pull-work/scripts/branch-core.mjs:18:StringLiteral` - dirname never returns an empty string, and `.` still yields `./`.
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:5:MethodExpression` - outputLines filters blank lines again.
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:5:ConditionalExpression#2` - outputLines filters blank lines again.
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:16:Regex#4` - with the s flag the greedy `.*` already reaches the end.
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:18:Regex#4` - with the s flag the greedy `.*` already reaches the end.
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:27:EqualityOperator#2` - at index 0, parts[-1] is undefined, not null.
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:27:Regex#2` - the part after a deleted line is exactly one separator from the split.
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:27:Regex` - the part after a deleted line is exactly one separator from the split.
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:27:ConditionalExpression` - the `i > 0` operand made true has no effect because parts[-1] is not null.
+- **Taken back:**
+  - tests/unit/blast-radius-plan-core.test.mjs - leftover lines are sorted, and report folders and files of another Oracle are only reported
+  - tests/unit/blast-radius-plan-core.test.mjs - a locked file is listed once, under the first other Product by slug
+  - tests/unit/blast-radius-plan-core.test.mjs - keep on a support file that already has a row for two targets leaves both rows
+  - tests/unit/retire-land-command-core.test.mjs - the Oracle test files run in path order, without the slashes at the end of an Oracle
+  - tests/unit/retire-land-command-core.test.mjs - siblings run in name order, without the outgoing Product and the targets
+  - tests/unit/land-command-core.test.mjs - the subject lists the Products by name and keeps up to 100 characters
+- **Claims:**
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:39:EqualityOperator` - the sorted keys are unique Map keys, so `a` never equals `b`.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:40:ConditionalExpression` - returns 0 instead of 1; V8's sort only tests whether the result is below 0.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:40:ConditionalExpression#2` - differs only for equal keys, which cannot occur.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:40:EqualityOperator#2` - differs only for equal keys, which cannot occur.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:40:EqualityOperator` - returns 0 for `a > b`, which the sort treats like 1.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:52:MethodExpression` - `oraclePathsOf` never yields an empty Oracle path, so `filter(Boolean)` removes nothing.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:65:ArrayDeclaration` - the placeholder row has no `status`, so no caller matches it.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:68:ArrayDeclaration` - the placeholder row has no `status`, so no caller matches it.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:90:ConditionalExpression` - both callers call `readNextLine` only with a non-empty Plan text.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:92:Regex` - the line already starts with `- `, so the first match is at position 0.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:96:ConditionalExpression` - the only caller passes a non-empty Plan text.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:ConditionalExpression` - tokens under `.github/skills/` or `.workflow/` are always machine tokens, so `hasMachine` is true and the prose flag has no effect.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:MethodExpression` - same reason: only tokens that are machine tokens anyway are affected.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:LogicalOperator` - same reason.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:BooleanLiteral` - same reason.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:MethodExpression#2` - same reason.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:203:StringLiteral#2` - the replacement text has no `### R<n>` heading, so it parses to no requirement.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:206:StringLiteral#2` - the replacement text has no backticks, so it yields no token.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:213:Regex#4` - without an end anchor, both patterns match exactly when `/` and a letter follow the start or whitespace.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:289:ArrayDeclaration` - the placeholder string has no `kind`, so `finalizePlan` filters it out.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:323:StringLiteral` - `finalizePlan` or an override always replaces this initial action.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:354:ConditionalExpression#2` - for a null or empty text all three readers return nothing.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:401:MethodExpression` - no needle can be empty, so `filter(Boolean)` removes nothing.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:404:ConditionalExpression` - `needles` is never empty.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:600:ConditionalExpression#3` - only Move entries carry a target string, so `s.target === ov.target` already implies a Move entry.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:613:ConditionalExpression` - a wholly locked Oracle has no suites, so the function returns [] two lines later.
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:627:ArrowFunction` - same reason: an empty lock set changes nothing for a wholly locked Oracle.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:42:MethodExpression` - an argument that starts or ends with `-` is an invalid slug or target, so the same usage error follows.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:42:ConditionalExpression` - an argument that starts with `-` fails the slug, `into` or target check with the same usage error.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:51:ConditionalExpression#4` - a bare `into` gives one empty target, which fails `SLUG_RE` with the same error.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:102:ConditionalExpression` - `rawLoc` comes from a `(.+?)` capture and is never empty.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:159:Regex` - the line already starts with `- harness:`, so the first match is at position 0.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:160:Regex#6` - the only extra text left is trailing whitespace before the note, which `trim()` removes.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:160:Regex#4` - weaker claim: it differs only when a lone CR or U+2028 sits inside the line after ` - `, which is not a normal Plan line, and there the original returns the wrong command, so a test would pin a defect.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:187:BooleanLiteral` - no caller reads `ran`.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:187:BooleanLiteral#2` - no caller reads `ok`.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ConditionalExpression#2` - no caller reads `ran` or `ok`; only `failures` is used.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ArrowFunction` - `ok` is never read.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:MethodExpression` - `ok` is never read.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ConditionalExpression#4` - `ok` is never read.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:BooleanLiteral` - `ran` is never read.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:LogicalOperator` - `ok` is never read.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ConditionalExpression` - `ok` is never read.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ConditionalExpression#3` - `ok` is never read.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ConditionalExpression#5` - `ok` is never read.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:EqualityOperator` - `ok` is never read.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:EqualityOperator#2` - `ok` is never read.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:209:ConditionalExpression` - with no requirement IDs the loop runs zero times and returns the same zeros.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:210:MethodExpression` - `join` turns null into an empty string, so filtering nulls changes no match.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:213:ConditionalExpression#2` - same reason as 210.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:230:StringLiteral#2` - the replacement text has no `- Oracle:` line.
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:231:StringLiteral` - the replacement text has no backticks.
+  - `core/skills/pull-work/scripts/land-command-core.mjs:44:Regex` - the line already starts with `- Next:`.
+  - `core/skills/pull-work/scripts/land-command-core.mjs:67:EqualityOperator#2` - length 1 is handled by the branch before, so `>= 1` and `> 1` agree.
+  - `core/skills/pull-work/scripts/land-command-core.mjs:165:StringLiteral` - the replacement starts with an uppercase letter and fails the slug pattern like an empty string.
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:93:StringLiteral` - the replacement text has no code span, so the Oracle list is still empty.
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:102:ConditionalExpression` - `new RegExp(undefined)` matches every line, which is what a null pattern means on the regression path; other scopes never get here without a pattern.
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:148:StringLiteral` - the replacement does not match `CARD_ID`, like an empty string.
+  - `core/skills/pull-work/scripts/branch-core.mjs:18:ConditionalExpression` - for `.` the other arm gives `./` too.
+  - `core/skills/pull-work/scripts/branch-core.mjs:18:StringLiteral` - this changes the compared `.`; `dirname` never returns an empty string, and `./` still results from the other arm.
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:5:MethodExpression` - `outputLines` filters blank lines again.
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:5:ConditionalExpression#2` - same reason.
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:16:Regex#4` - with the `s` flag a greedy `.*` already reaches the end, so `$` adds nothing.
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:18:Regex#4` - same reason.
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:27:EqualityOperator#2` - at index 0, `parts[-1]` is undefined and not null.
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:27:Regex#2` - the part after a deleted line is always exactly a separator.
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:27:Regex` - same reason.
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:27:ConditionalExpression` - I read this as `i > 0` becoming true, which has no effect (see 27:EqualityOperator#2); any other operand made true would change the output and fail the tests.
+- **Waiver drafts:**
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:39:EqualityOperator` - `{"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"EqualityOperator","source":"  if (a < b) return -1;","diff":"a <= b","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:39:EqualityOperator`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:40:ConditionalExpression` - `{"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"ConditionalExpression","source":"  if (a > b) return 1;","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:40:ConditionalExpression`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:40:ConditionalExpression#2` - `{"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"ConditionalExpression","source":"  if (a > b) return 1;","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:40:ConditionalExpression#2`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:40:EqualityOperator#2` - `{"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"EqualityOperator","source":"  if (a > b) return 1;","diff":"a >= b","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:40:EqualityOperator#2`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:40:EqualityOperator` - `{"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"EqualityOperator","source":"  if (a > b) return 1;","diff":"a <= b","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:40:EqualityOperator`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:52:MethodExpression` - `{"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"MethodExpression","source":"  return outgoingOracles.filter(Boolean).some((op) => oracleRefPattern(op).test(line));","diff":"outgoingOracles","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:52:MethodExpression`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:65:ArrayDeclaration` - `{"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"ArrayDeclaration","source":"  if (!planText) return [];","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:65:ArrayDeclaration`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:68:ArrayDeclaration` - `{"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"ArrayDeclaration","source":"  const rows = [];","diff":"[\"Stryker was here\"]","occurrences":[1,3]}` - 2 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:68:ArrayDeclaration`, `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:664:ArrayDeclaration`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:90:ConditionalExpression` - `{"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"ConditionalExpression","source":"  if (!planText) return null;","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:90:ConditionalExpression`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:92:Regex` - `{"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"Regex","source":"  return line ? line.replace(/^- /, '').trim() : null;","diff":"/- /","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:92:Regex`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:96:ConditionalExpression` - `{"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"ConditionalExpression","source":"  if (!planText) return 0;","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:96:ConditionalExpression`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:ConditionalExpression` - `{"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"ConditionalExpression","source":"  if (token.startsWith('.github/skills/') || token.startsWith('.workflow/')) return false;","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:ConditionalExpression`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:MethodExpression` - `{"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"MethodExpression","source":"  if (token.startsWith('.github/skills/') || token.startsWith('.workflow/')) return false;","diff":"token.endsWith('.github/skills/')","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:MethodExpression`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:LogicalOperator` - `{"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"LogicalOperator","source":"  if (token.startsWith('.github/skills/') || token.startsWith('.workflow/')) return false;","diff":"token.startsWith('.github/skills/') && token.startsWith('.workflow/')","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:LogicalOperator`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:BooleanLiteral` - `{"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"BooleanLiteral","source":"  if (token.startsWith('.github/skills/') || token.startsWith('.workflow/')) return false;","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:BooleanLiteral`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:MethodExpression#2` - `{"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"MethodExpression","source":"  if (token.startsWith('.github/skills/') || token.startsWith('.workflow/')) return false;","diff":"token.endsWith('.workflow/')","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:189:MethodExpression#2`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:203:StringLiteral#2` - `` {"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"StringLiteral","source":"  const outgoingText = port.read(`.workflow/specs/${slug}-spec.md`) ?? '';","diff":"\"Stryker was here!\"","occurrences":[1]} `` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:203:StringLiteral#2`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:206:StringLiteral#2` - `` {"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"StringLiteral","source":"    targets.map((t) => [t, new Set(backticked(port.read(`.workflow/specs/${t}-spec.md`) ?? ''))]),","diff":"\"Stryker was here!\"","occurrences":[1]} `` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:206:StringLiteral#2`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:213:Regex#4` - `{"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"Regex","source":"    const hasMachine = runtimeTokens.some(isMachineOrCommand) || /(?:^|\\s)\\/[a-z][a-z0-9-]*/i.test(req.body);","diff":"/(?:^|\\s)\\/[a-z][^a-z0-9-]*/i","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:213:Regex#4`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:289:ArrayDeclaration` - `{"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"ArrayDeclaration","source":"  const suites = [];","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:289:ArrayDeclaration`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:323:StringLiteral` - `{"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"StringLiteral","source":"        action: 'drop',","diff":"\"\"","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:323:StringLiteral`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:354:ConditionalExpression#2` - `{"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"ConditionalExpression","source":"  if (planText) {","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:354:ConditionalExpression#2`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:401:MethodExpression` - `` {"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"MethodExpression","source":"  const needles = [...new Set([slug, `${slug}-spec.md`, `.workflow/plans/${slug}`, ...outgoingOracles])].filter(","diff":"[...new Set([slug, `${slug}-spec.md`, `.workflow/plans/${slug}`, ...outgoingOracles])]","occurrences":[1]} `` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:401:MethodExpression`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:404:ConditionalExpression` - `{"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"ConditionalExpression","source":"  if (needles.length === 0) return [];","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:404:ConditionalExpression`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:600:ConditionalExpression#3` - `{"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"ConditionalExpression","source":"    const entries = suitesForItem(plan, ov.item).filter((s) => s.action === 'move' && s.target === ov.target);","diff":"true","occurrences":[1]}` - 3 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:600:ConditionalExpression#3`, `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:600:ConditionalExpression`, `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:600:ConditionalExpression#4`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:613:ConditionalExpression` - `{"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"ConditionalExpression","source":"  if (lockedPaths.has(oraclePath)) return [];","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:613:ConditionalExpression`
+  - `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:627:ArrowFunction` - `{"file":"core/skills/retire-product/scripts/blast-radius-plan-core.mjs","mutator":"ArrowFunction","source":"  const lockedPaths = new Set(plan.lockedOracles.map((l) => l.path));","diff":"() => undefined","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/blast-radius-plan-core.mjs:627:ArrowFunction`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:42:MethodExpression` - `{"file":"core/skills/retire-product/scripts/retire-land-command-core.mjs","mutator":"MethodExpression","source":"    else if (arg.startsWith('-')) throw new UsageError();","diff":"arg.endsWith('-')","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/retire-land-command-core.mjs:42:MethodExpression`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:42:ConditionalExpression` - `{"file":"core/skills/retire-product/scripts/retire-land-command-core.mjs","mutator":"ConditionalExpression","source":"    else if (arg.startsWith('-')) throw new UsageError();","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/retire-land-command-core.mjs:42:ConditionalExpression`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:51:ConditionalExpression#4` - `{"file":"core/skills/retire-product/scripts/retire-land-command-core.mjs","mutator":"ConditionalExpression","source":"  if (words[0] !== 'into' || words.length === 1) throw new UsageError();","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/retire-land-command-core.mjs:51:ConditionalExpression#4`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:102:ConditionalExpression` - `{"file":"core/skills/retire-product/scripts/retire-land-command-core.mjs","mutator":"ConditionalExpression","source":"  if (!rawLoc) return null;","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/retire-land-command-core.mjs:102:ConditionalExpression`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:159:Regex` - `{"file":"core/skills/retire-product/scripts/retire-land-command-core.mjs","mutator":"Regex","source":"        .replace(/^- harness:\\s*/, '')","diff":"/- harness:\\s*/","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/retire-land-command-core.mjs:159:Regex`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:160:Regex#6` - `{"file":"core/skills/retire-product/scripts/retire-land-command-core.mjs","mutator":"Regex","source":"        .replace(/\\s+-\\s+.*$/, '')","diff":"/\\s-\\s+.*$/","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/retire-land-command-core.mjs:160:Regex#6`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:160:Regex#4` - `{"file":"core/skills/retire-product/scripts/retire-land-command-core.mjs","mutator":"Regex","source":"        .replace(/\\s+-\\s+.*$/, '')","diff":"/\\s+-\\s+.*/","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/retire-land-command-core.mjs:160:Regex#4`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:187:BooleanLiteral` - `{"file":"core/skills/retire-product/scripts/retire-land-command-core.mjs","mutator":"BooleanLiteral","source":"  if (runs === null) return { ran: false, ok: true, failures: [] };","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/retire-land-command-core.mjs:187:BooleanLiteral`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:187:BooleanLiteral#2` - `{"file":"core/skills/retire-product/scripts/retire-land-command-core.mjs","mutator":"BooleanLiteral","source":"  if (runs === null) return { ran: false, ok: true, failures: [] };","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/retire-land-command-core.mjs:187:BooleanLiteral#2`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ConditionalExpression#2` - `{"file":"core/skills/retire-product/scripts/retire-land-command-core.mjs","mutator":"ConditionalExpression","source":"  return { ran: true, ok: runs.every((res) => res.status === 0) && failures.length === 0, failures };","diff":"true","occurrences":[1]}` - 3 survivors: `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ConditionalExpression#2`, `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ConditionalExpression#4`, `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ConditionalExpression#5`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ArrowFunction` - `{"file":"core/skills/retire-product/scripts/retire-land-command-core.mjs","mutator":"ArrowFunction","source":"  return { ran: true, ok: runs.every((res) => res.status === 0) && failures.length === 0, failures };","diff":"() => undefined","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ArrowFunction`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:MethodExpression` - `{"file":"core/skills/retire-product/scripts/retire-land-command-core.mjs","mutator":"MethodExpression","source":"  return { ran: true, ok: runs.every((res) => res.status === 0) && failures.length === 0, failures };","diff":"runs.some(res => res.status === 0)","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:MethodExpression`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:BooleanLiteral` - `{"file":"core/skills/retire-product/scripts/retire-land-command-core.mjs","mutator":"BooleanLiteral","source":"  return { ran: true, ok: runs.every((res) => res.status === 0) && failures.length === 0, failures };","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:BooleanLiteral`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:LogicalOperator` - `{"file":"core/skills/retire-product/scripts/retire-land-command-core.mjs","mutator":"LogicalOperator","source":"  return { ran: true, ok: runs.every((res) => res.status === 0) && failures.length === 0, failures };","diff":"runs.every(res => res.status === 0) || failures.length === 0","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:LogicalOperator`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ConditionalExpression` - `{"file":"core/skills/retire-product/scripts/retire-land-command-core.mjs","mutator":"ConditionalExpression","source":"  return { ran: true, ok: runs.every((res) => res.status === 0) && failures.length === 0, failures };","diff":"false","occurrences":[1]}` - 2 survivors: `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ConditionalExpression`, `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:ConditionalExpression#3`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:EqualityOperator` - `{"file":"core/skills/retire-product/scripts/retire-land-command-core.mjs","mutator":"EqualityOperator","source":"  return { ran: true, ok: runs.every((res) => res.status === 0) && failures.length === 0, failures };","diff":"res.status !== 0","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:EqualityOperator`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:EqualityOperator#2` - `{"file":"core/skills/retire-product/scripts/retire-land-command-core.mjs","mutator":"EqualityOperator","source":"  return { ran: true, ok: runs.every((res) => res.status === 0) && failures.length === 0, failures };","diff":"failures.length !== 0","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/retire-land-command-core.mjs:194:EqualityOperator#2`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:209:ConditionalExpression` - `{"file":"core/skills/retire-product/scripts/retire-land-command-core.mjs","mutator":"ConditionalExpression","source":"  if (reqIds.length === 0) return { move: 0, keep: 0, drop: 0 };","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/retire-land-command-core.mjs:209:ConditionalExpression`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:210:MethodExpression` - `` {"file":"core/skills/retire-product/scripts/retire-land-command-core.mjs","mutator":"MethodExpression","source":"  const targetTexts = targets","diff":"targets.map(t => `.workflow/specs/${t}-spec.md`).map(p => port.read(p))","occurrences":[1]} `` - 1 survivors: `core/skills/retire-product/scripts/retire-land-command-core.mjs:210:MethodExpression`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:213:ConditionalExpression#2` - `{"file":"core/skills/retire-product/scripts/retire-land-command-core.mjs","mutator":"ConditionalExpression","source":"    .filter((text) => text !== null)","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/retire-land-command-core.mjs:213:ConditionalExpression#2`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:230:StringLiteral#2` - `{"file":"core/skills/retire-product/scripts/retire-land-command-core.mjs","mutator":"StringLiteral","source":"    const planText = port.textAt('HEAD', planPathOf(t)) ?? '';","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/retire-land-command-core.mjs:230:StringLiteral#2`
+  - `core/skills/retire-product/scripts/retire-land-command-core.mjs:231:StringLiteral` - `{"file":"core/skills/retire-product/scripts/retire-land-command-core.mjs","mutator":"StringLiteral","source":"    const oracleLine = planText.split(/\\r?\\n/).find((l) => /^- Oracle:/.test(l)) ?? '';","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `core/skills/retire-product/scripts/retire-land-command-core.mjs:231:StringLiteral`
+  - `core/skills/pull-work/scripts/land-command-core.mjs:44:Regex` - `{"file":"core/skills/pull-work/scripts/land-command-core.mjs","mutator":"Regex","source":"  const next = nextLine === undefined ? null : nextLine.replace(/^- Next:/, '').trim();","diff":"/- Next:/","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/land-command-core.mjs:44:Regex`
+  - `core/skills/pull-work/scripts/land-command-core.mjs:67:EqualityOperator#2` - `` {"file":"core/skills/pull-work/scripts/land-command-core.mjs","mutator":"EqualityOperator","source":"  else if (done.length > 1) subject = `feat: land ${done.map((p) => `${p.slug} ${range(p.completed)}`).join(', ')}`;","diff":"done.length >= 1","occurrences":[1]} `` - 1 survivors: `core/skills/pull-work/scripts/land-command-core.mjs:67:EqualityOperator#2`
+  - `core/skills/pull-work/scripts/land-command-core.mjs:165:StringLiteral` - `{"file":"core/skills/pull-work/scripts/land-command-core.mjs","mutator":"StringLiteral","source":"  const slugOk = /^[a-z0-9][a-z0-9-]*$/.test(slug ?? '');","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/land-command-core.mjs:165:StringLiteral`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:93:StringLiteral` - `{"file":"core/skills/pull-work/scripts/oracle-edit-command-core.mjs","mutator":"StringLiteral","source":"  const oracle = backticked(/^- Oracle: ([^\\n]*)/m.exec(plan)?.[1] ?? '');","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:93:StringLiteral`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:102:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/oracle-edit-command-core.mjs","mutator":"ConditionalExpression","source":"  const assertRe = assertSource === undefined ? null : new RegExp(assertSource);","diff":"false","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:102:ConditionalExpression`
+  - `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:148:StringLiteral` - `{"file":"core/skills/pull-work/scripts/oracle-edit-command-core.mjs","mutator":"StringLiteral","source":"  if (!CARD_ID.test(id ?? '')) return null;","diff":"\"Stryker was here!\"","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/oracle-edit-command-core.mjs:148:StringLiteral`
+  - `core/skills/pull-work/scripts/branch-core.mjs:18:ConditionalExpression` - `` {"file":"core/skills/pull-work/scripts/branch-core.mjs","mutator":"ConditionalExpression","source":"    const folder = dir === '.' ? './' : `${dir}/`;","diff":"false","occurrences":[1]} `` - 1 survivors: `core/skills/pull-work/scripts/branch-core.mjs:18:ConditionalExpression`
+  - `core/skills/pull-work/scripts/branch-core.mjs:18:StringLiteral` - `` {"file":"core/skills/pull-work/scripts/branch-core.mjs","mutator":"StringLiteral","source":"    const folder = dir === '.' ? './' : `${dir}/`;","diff":"\"\"","occurrences":[1]} `` - 1 survivors: `core/skills/pull-work/scripts/branch-core.mjs:18:StringLiteral`
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:5:MethodExpression` - `{"file":"core/skills/pull-work/scripts/land-squash-core.mjs","mutator":"MethodExpression","source":"const nonEmpty = (text) => text.split(/\\r?\\n/).filter((line) => line !== '');","diff":"text.split(/\\r?\\n/)","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/land-squash-core.mjs:5:MethodExpression`
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:5:ConditionalExpression#2` - `{"file":"core/skills/pull-work/scripts/land-squash-core.mjs","mutator":"ConditionalExpression","source":"const nonEmpty = (text) => text.split(/\\r?\\n/).filter((line) => line !== '');","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/land-squash-core.mjs:5:ConditionalExpression#2`
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:16:Regex#4` - `` {"file":"core/skills/pull-work/scripts/land-squash-core.mjs","mutator":"Regex","source":"      let m = /^(- Tests locked: `)([0-9a-f]{7,40})(`.*)$/s.exec(part);","diff":"/^(- Tests locked: `)([0-9a-f]{7,40})(`.*)/s","occurrences":[1]} `` - 1 survivors: `core/skills/pull-work/scripts/land-squash-core.mjs:16:Regex#4`
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:18:Regex#4` - `` {"file":"core/skills/pull-work/scripts/land-squash-core.mjs","mutator":"Regex","source":"      m = /^(- Reconciled: `)([0-9a-f]{7,40})(`.*)$/s.exec(part);","diff":"/^(- Reconciled: `)([0-9a-f]{7,40})(`.*)/s","occurrences":[1]} `` - 1 survivors: `core/skills/pull-work/scripts/land-squash-core.mjs:18:Regex#4`
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:27:EqualityOperator#2` - `{"file":"core/skills/pull-work/scripts/land-squash-core.mjs","mutator":"EqualityOperator","source":"      if (i > 0 && parts[i - 1] === null && /^\\r?\\n$/.test(part)) return acc;","diff":"i >= 0","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/land-squash-core.mjs:27:EqualityOperator#2`
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:27:Regex#2` - `{"file":"core/skills/pull-work/scripts/land-squash-core.mjs","mutator":"Regex","source":"      if (i > 0 && parts[i - 1] === null && /^\\r?\\n$/.test(part)) return acc;","diff":"/^\\r?\\n/","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/land-squash-core.mjs:27:Regex#2`
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:27:Regex` - `{"file":"core/skills/pull-work/scripts/land-squash-core.mjs","mutator":"Regex","source":"      if (i > 0 && parts[i - 1] === null && /^\\r?\\n$/.test(part)) return acc;","diff":"/\\r?\\n$/","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/land-squash-core.mjs:27:Regex`
+  - `core/skills/pull-work/scripts/land-squash-core.mjs:27:ConditionalExpression` - `{"file":"core/skills/pull-work/scripts/land-squash-core.mjs","mutator":"ConditionalExpression","source":"      if (i > 0 && parts[i - 1] === null && /^\\r?\\n$/.test(part)) return acc;","diff":"true","occurrences":[1]}` - 1 survivors: `core/skills/pull-work/scripts/land-squash-core.mjs:27:ConditionalExpression`
+- **Files:** edit `tests/unit/blast-radius-plan-core.test.mjs`; edit `tests/unit/branch-core.test.mjs`; edit `tests/unit/land-command-core.test.mjs`; edit `tests/unit/land-squash-core.test.mjs`; edit `tests/unit/oracle-edit-command-core.test.mjs`; edit `tests/unit/retire-land-command-core.test.mjs`; edit `tests/unit/tracked-docs-core.test.mjs`; edit `tests/unit/workflow-source-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `core/tools/workflow-core/tests`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 core/tools/workflow-core/tests/unit/p63-s07.test.mjs core/tools/workflow-core/tests/unit/p63-s08.test.mjs core/tools/workflow-core/tests/unit/p63-s09.test.mjs core/tools/workflow-core/tests/unit/p63-s10.test.mjs tests/unit/blast-radius-plan-core.test.mjs tests/unit/branch-core.test.mjs tests/unit/land-command-core.test.mjs tests/unit/land-squash-core.test.mjs tests/unit/oracle-edit-command-core.test.mjs tests/unit/retire-land-command-core.test.mjs tests/unit/tracked-docs-core.test.mjs tests/unit/workflow-source-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Lint checked:** 8 files
+
+## S16 - Late Fix round 1: a unit suite spells the name of a shell script
+
+- **Kind:** fix
+- **Late Fix:** round 1
+- **Goal:** no unit suite names one of the 3 shell scripts that `Q-spawn-free-mutated-suites` lists, and `tests/unit/oracle-edit-command-core.test.mjs` still compares the whole usage text.
+- **Depends on:** none
+- **Tier:** junior - one constant of one unit suite
+- **Restores:** Q-spawn-free-mutated-suites in `core/tools/workflow-core/tests/acceptance/p31-s05.test.mjs`
+- **Pre-fix:** eaf2c36c01fc69555d9194eb50b500eb62360389
+- **Files:** edit `tests/unit/oracle-edit-command-core.test.mjs`
+- **Patterns:** `tests/unit/oracle-edit-command-core.test.mjs:13 - USAGE, which spells the name of the script with its extension`; `core/tools/workflow-core/tests/acceptance/p31-s05.test.mjs:155 - the locked case, which reads the source text of every unit suite`
+- **Decisions:**
+  - The suite starts no process, so only the spelled name breaks the locked case. The name of the script stands in a constant without the extension, and the 2 lines of `USAGE` put the extension behind it with a template, so the source text holds no `<script>.mjs`.
+  - `USAGE` keeps its value, character for character, and the case that compares it stays as strict as it is.
+- **Public functions:** none
+- **Do not:** edit `core/tools/workflow-core/tests/**` or a file under `core/skills/`; change what a case expects; add a dependency
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 --test-name-pattern="\[(Q-spawn-free-mutated-suites)\]" core/tools/workflow-core/tests/acceptance/p31-s05.test.mjs` and `node --test --test-reporter=tap --test-concurrency=26 tests/unit/oracle-edit-command-core.test.mjs` exit 0
+- **Stop and report if:** a file outside Files must change; a locked test looks wrong; same failure after 3 attempts
+- **Lint checked:** 1 files
+- **Old lint errors left:** 0

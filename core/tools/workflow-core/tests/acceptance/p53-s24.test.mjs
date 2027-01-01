@@ -9,12 +9,10 @@ const TRACE = `\`node ${SCRIPT} trace calc P04\` ${id('R3', '01')} ${id('R3', '0
 const CALC_UNIT = '"tests/calc/unit/*.test.mjs"';
 const UNIT = '"tests/unit/*.test.mjs"';
 const NODE_LINE = `node --test ${CALC_UNIT} ${UNIT}`;
-const PERMISSIONS = '--permission --allow-fs-read=* --allow-fs-write=* --allow-child-process';
 const BREAK_LINE = 'node --test "tests/calc/*.test.mjs" "tests/unit/*.test.mjs"';
 const LOCKED_UNIT = 'tests/calc/unit/p04-s02.test.mjs';
 const LOCKED_HELPED = 'tests/calc/h.test.mjs';
 const OUTSIDE = 'tests/unit/total.test.mjs';
-const OUTSIDE_MODULE = 'tests/unit/totals.mjs';
 const HELPER = 'tests/support/cases.mjs';
 const PHASE = '.workflow/plans/calc/phase-04.md';
 const PLAN = '.workflow/plans/calc/plan.md';
@@ -115,31 +113,7 @@ const observeAll = (variants) =>
 // Every name of `variants` with the same expected result.
 const each = (variants, expected) => Object.fromEntries(Object.keys(variants).map((name) => [name, expected]));
 
-// Outside files whose case of ID 02 passes.
-const literalModule = (gate) => gate.tests(OUTSIDE_MODULE, [{ title: TOTALS }]);
-const builtModule = (gate) => gate.write(OUTSIDE_MODULE, testFile("test('[R3-' + '02] totals', () => {});"));
-
 // The full run counts the two locked cases, the parser case, and the case of the outside file.
-test('[R213-24] on a Node line a passing case of an outside .mjs file does not cover a skipped locked case', () => {
-  const globLine = `node --test ${CALC_UNIT} "tests/unit/*.mjs"`;
-  const namedLine = `node --test ${CALC_UNIT} ${OUTSIDE_MODULE} ${UNIT}`;
-  const variants = {
-    'named by its path': { suite: namedLine, files: literalModule },
-    'matched by a glob': { suite: globLine, files: literalModule },
-    'behind a first step': { suite: `node -v && ${globLine}`, files: literalModule },
-    'deferral marker': { suite: globLine, files: literalModule, marked: true },
-    'ID built at run time': { suite: globLine, files: builtModule },
-    'ID built at run time, marked': { suite: globLine, files: builtModule, marked: true },
-    'line without paths': {
-      suite: 'node --test',
-      files: (gate) => gate.tests('tests/unit/totals-test.mjs', [{ title: TOTALS }]),
-    },
-  };
-  const seen = observeAll(variants);
-
-  assert.deepEqual(seen, each(variants, uncovered(4)));
-});
-
 test('[R213-25] an outside test file that registers the case through a helper does not cover a skipped locked case', () => {
   const seen = observe({
     suite: NODE_LINE,
@@ -147,22 +121,6 @@ test('[R213-25] an outside test file that registers the case through a helper do
   });
 
   assert.deepEqual(seen, uncovered(4));
-});
-
-test('[R213-26] a passing case of an outside .mjs file does not cover a skipped locked case with another runner', () => {
-  const namedLine = `node tools/run.mjs tests/calc/unit ${OUTSIDE_MODULE} ${UNIT}`;
-  const globLine = 'node tools/run.mjs tests/calc/unit "tests/unit/*.mjs"';
-  const permissionLine = `node ${PERMISSIONS} --test ${CALC_UNIT} ${OUTSIDE_MODULE} ${UNIT}`;
-  const variants = {
-    'named by its path': { suite: namedLine, files: literalModule },
-    'matched by a glob': { suite: globLine, files: literalModule },
-    'deferral marker': { suite: globLine, files: literalModule, marked: true },
-    'folder above the Oracle': { suite: 'node tools/run.mjs tests', files: literalModule },
-    'Node line with permissions': { suite: permissionLine, files: literalModule },
-  };
-  const seen = observeAll(variants);
-
-  assert.deepEqual(seen, each(variants, uncovered(4)));
 });
 
 // The outside test file only names the ID 02 title in a comment.

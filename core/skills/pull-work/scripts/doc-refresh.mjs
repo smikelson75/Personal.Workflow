@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { changedPaths, git } from './branch.mjs';
 import { modifiedProducts } from './land.mjs';
+import { formatTrackedDocsLine } from './tracked-docs-core.mjs';
 import { findTagged } from './tracked-docs.mjs';
 
 const USAGE = 'usage: node doc-refresh.mjs <list [<slug>...]|commit [<slug>...] [--subject <text>]>';
@@ -12,23 +13,11 @@ const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
 
 const nonEmpty = (text) => text.split(/\r?\n/).filter((line) => line !== '');
 
-export function refreshSubject(slugs = modifiedProducts()) {
+function refreshSubject(slugs = modifiedProducts()) {
   return slugs.length === 1 ? `docs(${slugs[0]}): refresh tracked docs` : 'docs: refresh tracked docs';
 }
 
-export function formatTrackedDocsLine(slugs, matched, refreshed) {
-  if (matched.length === 0) {
-    return `Tracked Docs: none tagged for ${slugs.length > 0 ? slugs.join(', ') : 'none'}`;
-  }
-  const refreshedSet = new Set(refreshed);
-  const unchanged = matched.filter((path) => !refreshedSet.has(path));
-  const parts = [];
-  if (refreshed.length > 0) parts.push(`refreshed ${refreshed.join(', ')}`);
-  if (unchanged.length > 0) parts.push(`unchanged ${unchanged.join(', ')}`);
-  return `Tracked Docs: ${parts.join('; ')}`;
-}
-
-export function listDocs(slugs = modifiedProducts()) {
+function listDocs(slugs = modifiedProducts()) {
   const paths = findTagged(slugs).map((entry) => entry.path);
   return {
     code: 0,
@@ -36,7 +25,7 @@ export function listDocs(slugs = modifiedProducts()) {
   };
 }
 
-export function commitRefresh(slugs = modifiedProducts(), subjectOverride = null) {
+function commitRefresh(slugs = modifiedProducts(), subjectOverride = null) {
   const matched = findTagged(slugs).map((entry) => entry.path);
   const changed = changedPaths();
   if (changed.length === 0) {
@@ -55,9 +44,7 @@ export function commitRefresh(slugs = modifiedProducts(), subjectOverride = null
     if (reset.status !== 0) {
       throw new Error(`git reset failed: ${(reset.stderr || reset.stdout).trim()}`);
     }
-    const hookOutput = [...nonEmpty(commit.stdout), ...nonEmpty(commit.stderr)].filter(
-      (line) => line.trim() !== '',
-    );
+    const hookOutput = [...nonEmpty(commit.stdout), ...nonEmpty(commit.stderr)].filter((line) => line.trim() !== '');
     return {
       code: 5,
       lines: ['Refresh commit hook rejected (hook-rejected):', ...hookOutput],
@@ -112,8 +99,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   } else {
     try {
       const slugs = parsed.slugs.length > 0 ? parsed.slugs : undefined;
-      const out =
-        parsed.verb === 'list' ? listDocs(slugs) : commitRefresh(slugs, parsed.subject);
+      const out = parsed.verb === 'list' ? listDocs(slugs) : commitRefresh(slugs, parsed.subject);
       process.stdout.write(`${out.lines.join('\n')}\n`);
       process.exitCode = out.code;
     } catch (err) {

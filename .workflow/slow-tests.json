@@ -182,8 +182,11 @@
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p12-s03.test.mjs",
-      "state": "waiting",
-      "seconds": 151.7
+      "state": "moved",
+      "seconds": 151.7,
+      "to": [
+        "core/tools/workflow-core/tests/unit/p63-s07.test.mjs"
+      ]
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p12-s04.test.mjs",
@@ -217,8 +220,11 @@
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p16-s01.test.mjs",
-      "state": "waiting",
-      "seconds": 126.1
+      "state": "moved",
+      "seconds": 126.1,
+      "to": [
+        "core/tools/workflow-core/tests/unit/p63-s09.test.mjs"
+      ]
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p17-s01.test.mjs",
@@ -227,13 +233,17 @@
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p17-s02.test.mjs",
-      "state": "waiting",
-      "seconds": 146.4
+      "state": "stays",
+      "seconds": 146.4,
+      "reason": "every case proves the files, the branch, and the commit that `retire-apply.mjs` leaves in a real repository, or its connection with a Git hook, the guard hook, or `reconcile-check.mjs`"
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p17-s03.test.mjs",
-      "state": "waiting",
-      "seconds": 191.8
+      "state": "moved",
+      "seconds": 191.8,
+      "to": [
+        "core/tools/workflow-core/tests/unit/p63-s08.test.mjs"
+      ]
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p19-s01.test.mjs",
@@ -1177,8 +1187,11 @@
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p52-s03.test.mjs",
-      "state": "waiting",
-      "seconds": 171.8
+      "state": "moved",
+      "seconds": 171.8,
+      "to": [
+        "core/tools/workflow-core/tests/unit/p63-s10.test.mjs"
+      ]
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p52-s06.test.mjs",
@@ -1260,8 +1273,11 @@
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p53-s24.test.mjs",
-      "state": "waiting",
-      "seconds": 128.6
+      "state": "moved",
+      "seconds": 128.6,
+      "to": [
+        "core/tools/workflow-core/tests/unit/p63-s11.test.mjs"
+      ]
     },
     {
       "path": "core/tools/workflow-core/tests/acceptance/p53-s26.test.mjs",
@@ -1368,6 +1384,16 @@
       "path": "core/tools/workflow-core/tests/acceptance/p62-unreadable-files.test.mjs",
       "state": "waiting",
       "seconds": 23.5
+    },
+    {
+      "path": "core/tools/workflow-core/tests/acceptance/p63-s06.test.mjs",
+      "state": "waiting",
+      "seconds": 23.7
+    },
+    {
+      "path": "core/tools/workflow-core/tests/acceptance/p63-unreadable-files.test.mjs",
+      "state": "waiting",
+      "seconds": 39.4
     },
     {
       "path": "tests/home-repo-workflow/p01-s01.test.mjs",

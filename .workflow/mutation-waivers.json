@@ -1,6 +1,28 @@
 {
   "waivers": [
     {
+      "file": "core/skills/pull-work/scripts/branch-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    const folder = dir === '.' ? './' : `${dir}/`;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "for `.` the other arm also gives `./`.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/branch-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "    const folder = dir === '.' ? './' : `${dir}/`;",
+      "diff": "\"\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "dirname never returns an empty string, and `.` still yields `./`.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
       "file": "core/skills/pull-work/scripts/gate-core.mjs",
       "mutator": "EqualityOperator",
       "source": "    if (index >= testAt) return NODE_VALUE_OPTIONS.includes(text);",
@@ -142,6 +164,127 @@
       ],
       "reason": "the outcome is only compared with `failed`, `passed` and `silent`.",
       "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/land-command-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  else if (done.length > 1) subject = `feat: land ${done.map((p) => `${p.slug} ${range(p.completed)}`).join(', ')}`;",
+      "diff": "done.length >= 1",
+      "occurrences": [
+        1
+      ],
+      "reason": "length 1 is taken by the branch before.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/land-command-core.mjs",
+      "mutator": "Regex",
+      "source": "  const next = nextLine === undefined ? null : nextLine.replace(/^- Next:/, '').trim();",
+      "diff": "/- Next:/",
+      "occurrences": [
+        1
+      ],
+      "reason": "the found line starts with `- Next:`.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/land-command-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  const slugOk = /^[a-z0-9][a-z0-9-]*$/.test(slug ?? '');",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the replacement fails the slug pattern like an empty string.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/land-squash-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "      if (i > 0 && parts[i - 1] === null && /^\\r?\\n$/.test(part)) return acc;",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "the `i > 0` operand made true has no effect because parts[-1] is not null.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/land-squash-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "const nonEmpty = (text) => text.split(/\\r?\\n/).filter((line) => line !== '');",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "outputLines filters blank lines again.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/land-squash-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "      if (i > 0 && parts[i - 1] === null && /^\\r?\\n$/.test(part)) return acc;",
+      "diff": "i >= 0",
+      "occurrences": [
+        1
+      ],
+      "reason": "at index 0, parts[-1] is undefined, not null.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/land-squash-core.mjs",
+      "mutator": "MethodExpression",
+      "source": "const nonEmpty = (text) => text.split(/\\r?\\n/).filter((line) => line !== '');",
+      "diff": "text.split(/\\r?\\n/)",
+      "occurrences": [
+        1
+      ],
+      "reason": "outputLines filters blank lines again.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/land-squash-core.mjs",
+      "mutator": "Regex",
+      "source": "      if (i > 0 && parts[i - 1] === null && /^\\r?\\n$/.test(part)) return acc;",
+      "diff": "/\\r?\\n$/",
+      "occurrences": [
+        1
+      ],
+      "reason": "the part after a deleted line is exactly one separator from the split.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/land-squash-core.mjs",
+      "mutator": "Regex",
+      "source": "      if (i > 0 && parts[i - 1] === null && /^\\r?\\n$/.test(part)) return acc;",
+      "diff": "/^\\r?\\n/",
+      "occurrences": [
+        1
+      ],
+      "reason": "the part after a deleted line is exactly one separator from the split.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/land-squash-core.mjs",
+      "mutator": "Regex",
+      "source": "      let m = /^(- Tests locked: `)([0-9a-f]{7,40})(`.*)$/s.exec(part);",
+      "diff": "/^(- Tests locked: `)([0-9a-f]{7,40})(`.*)/s",
+      "occurrences": [
+        1
+      ],
+      "reason": "with the s flag the greedy `.*` already reaches the end.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/land-squash-core.mjs",
+      "mutator": "Regex",
+      "source": "      m = /^(- Reconciled: `)([0-9a-f]{7,40})(`.*)$/s.exec(part);",
+      "diff": "/^(- Reconciled: `)([0-9a-f]{7,40})(`.*)/s",
+      "occurrences": [
+        1
+      ],
+      "reason": "with the s flag the greedy `.*` already reaches the end.",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/pull-work/scripts/landing-checks-core.mjs",
@@ -801,6 +944,39 @@
         1
       ],
       "reason": "with the s flag and lazy (.+?), any match starting later implies a match at position 0; all 2,396,745 strings up to length 7 gave identical captures",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/oracle-edit-command-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  const assertRe = assertSource === undefined ? null : new RegExp(assertSource);",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "an undefined source occurs only for regression, where `/(?:)/` and null give the same removals and assertRe is not otherwise read.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/oracle-edit-command-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  const oracle = backticked(/^- Oracle: ([^\\n]*)/m.exec(plan)?.[1] ?? '');",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the replacement has no code span, so the Oracle list stays empty.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/pull-work/scripts/oracle-edit-command-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  if (!CARD_ID.test(id ?? '')) return null;",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the replacement does not match CARD_ID.",
       "approvedBy": "mutation-reviewer"
     },
     {
@@ -2301,6 +2477,304 @@
       "approvedBy": "mutation-reviewer"
     },
     {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  const rows = [];",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1,
+        3
+      ],
+      "reason": "the string row has no status, so neither caller matches it.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  const suites = [];",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "the string has no kind, so finalizePlan filters it out, and its undefined path matches no leftover row.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  if (!planText) return [];",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "the string row has no status, so neither caller matches it.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "ArrowFunction",
+      "source": "  const lockedPaths = new Set(plan.lockedOracles.map((l) => l.path));",
+      "diff": "() => undefined",
+      "occurrences": [
+        1
+      ],
+      "reason": "lockedPaths is read only by that early return.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "BooleanLiteral",
+      "source": "  if (token.startsWith('.github/skills/') || token.startsWith('.workflow/')) return false;",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "only machine tokens are affected.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    const entries = suitesForItem(plan, ov.item).filter((s) => s.action === 'move' && s.target === ov.target);",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "ov.target is a string and only Move entries carry a string target.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (!planText) return 0;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "the only caller passes a non-empty Plan text.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (!planText) return null;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "both callers reach readNextLine only with a non-empty Plan text.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (a > b) return 1;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "returning 0 instead of 1 sorted identically on random unique-key arrays up to 3000 long; V8 tests only for a result below 0.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (a > b) return 1;",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "differs only for equal keys, which Map keys cannot be.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (lockedPaths.has(oraclePath)) return [];",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "a wholly locked Oracle gets no suite, so the next empty check returns [].",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (needles.length === 0) return [];",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "needles always holds at least the slug forms.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (planText) {",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "all three readers return nothing for a null or empty text.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (token.startsWith('.github/skills/') || token.startsWith('.workflow/')) return false;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "every excluded token is also a machine token, so the drop decision is unchanged.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  if (a < b) return -1;",
+      "diff": "a <= b",
+      "occurrences": [
+        1
+      ],
+      "reason": "byText sorts only unique Map keys, so `<` and `<=` never differ.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  if (a > b) return 1;",
+      "diff": "a <= b",
+      "occurrences": [
+        1
+      ],
+      "reason": "returns 0 for a > b, which the sort treats the same as 1.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  if (a > b) return 1;",
+      "diff": "a >= b",
+      "occurrences": [
+        1
+      ],
+      "reason": "`>=` differs only for equal keys.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "LogicalOperator",
+      "source": "  if (token.startsWith('.github/skills/') || token.startsWith('.workflow/')) return false;",
+      "diff": "token.startsWith('.github/skills/') && token.startsWith('.workflow/')",
+      "occurrences": [
+        1
+      ],
+      "reason": "only machine tokens are affected.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "MethodExpression",
+      "source": "  const needles = [...new Set([slug, `${slug}-spec.md`, `.workflow/plans/${slug}`, ...outgoingOracles])].filter(",
+      "diff": "[...new Set([slug, `${slug}-spec.md`, `.workflow/plans/${slug}`, ...outgoingOracles])]",
+      "occurrences": [
+        1
+      ],
+      "reason": "no needle can be empty.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "MethodExpression",
+      "source": "  if (token.startsWith('.github/skills/') || token.startsWith('.workflow/')) return false;",
+      "diff": "token.endsWith('.github/skills/')",
+      "occurrences": [
+        1
+      ],
+      "reason": "only machine tokens are affected, and hasMachine blocks the prose drop.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "MethodExpression",
+      "source": "  if (token.startsWith('.github/skills/') || token.startsWith('.workflow/')) return false;",
+      "diff": "token.endsWith('.workflow/')",
+      "occurrences": [
+        1
+      ],
+      "reason": "only machine tokens are affected.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "MethodExpression",
+      "source": "  return outgoingOracles.filter(Boolean).some((op) => oracleRefPattern(op).test(line));",
+      "diff": "outgoingOracles",
+      "occurrences": [
+        1
+      ],
+      "reason": "oraclePathsOf pushes only non-empty paths.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "Regex",
+      "source": "    const hasMachine = runtimeTokens.some(isMachineOrCommand) || /(?:^|\\s)\\/[a-z][a-z0-9-]*/i.test(req.body);",
+      "diff": "/(?:^|\\s)\\/[a-z][^a-z0-9-]*/i",
+      "occurrences": [
+        1
+      ],
+      "reason": "with no end anchor, both starred classes accept the same strings under test().",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "Regex",
+      "source": "  return line ? line.replace(/^- /, '').trim() : null;",
+      "diff": "/- /",
+      "occurrences": [
+        1
+      ],
+      "reason": "the found line starts with `- `, so the first match is at position 0.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "        action: 'drop',",
+      "diff": "\"\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "finalizePlan overwrites the initial action before any read.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "    targets.map((t) => [t, new Set(backticked(port.read(`.workflow/specs/${t}-spec.md`) ?? ''))]),",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the replacement text has no code span.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/blast-radius-plan-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  const outgoingText = port.read(`.workflow/specs/${slug}-spec.md`) ?? '';",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the replacement text has no requirement heading.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
       "file": "core/skills/retire-product/scripts/fold-rules.mjs",
       "mutator": "ArithmeticOperator",
       "source": "    (a, b) => a.lines[0] - b.lines[0] || RULE_ORDER.indexOf(a.rule) - RULE_ORDER.indexOf(b.rule),",
@@ -2409,6 +2883,237 @@
       ],
       "reason": "the replacement text contains no R heading, so headingIds returns the same empty set as for the empty string.",
       "approvedBy": "developer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/retire-land-command-core.mjs",
+      "mutator": "ArrowFunction",
+      "source": "  return { ran: true, ok: runs.every((res) => res.status === 0) && failures.length === 0, failures };",
+      "diff": "() => undefined",
+      "occurrences": [
+        1
+      ],
+      "reason": "only ok changes, with no side effect.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/retire-land-command-core.mjs",
+      "mutator": "BooleanLiteral",
+      "source": "  if (runs === null) return { ran: false, ok: true, failures: [] };",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "all callers read only failures.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/retire-land-command-core.mjs",
+      "mutator": "BooleanLiteral",
+      "source": "  if (runs === null) return { ran: false, ok: true, failures: [] };",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "all callers read only failures.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/retire-land-command-core.mjs",
+      "mutator": "BooleanLiteral",
+      "source": "  return { ran: true, ok: runs.every((res) => res.status === 0) && failures.length === 0, failures };",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "ran is never read.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/retire-land-command-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    .filter((text) => text !== null)",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "keeping nulls changes no match, as for line 210.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/retire-land-command-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "    else if (arg.startsWith('-')) throw new UsageError();",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "an argument that starts with `-` fails the later checks with the same usage error.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/retire-land-command-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (!rawLoc) return null;",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "rawLoc comes from a `(.+?)` capture.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/retire-land-command-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (reqIds.length === 0) return { move: 0, keep: 0, drop: 0 };",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "with no IDs the loop runs zero times and returns the same zeros.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/retire-land-command-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  if (words[0] !== 'into' || words.length === 1) throw new UsageError();",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "a bare `into` gives one empty target, which fails SLUG_RE.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/retire-land-command-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  return { ran: true, ok: runs.every((res) => res.status === 0) && failures.length === 0, failures };",
+      "diff": "false",
+      "occurrences": [
+        1
+      ],
+      "reason": "only ok changes.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/retire-land-command-core.mjs",
+      "mutator": "ConditionalExpression",
+      "source": "  return { ran: true, ok: runs.every((res) => res.status === 0) && failures.length === 0, failures };",
+      "diff": "true",
+      "occurrences": [
+        1
+      ],
+      "reason": "only ok changes.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/retire-land-command-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  return { ran: true, ok: runs.every((res) => res.status === 0) && failures.length === 0, failures };",
+      "diff": "failures.length !== 0",
+      "occurrences": [
+        1
+      ],
+      "reason": "only ok changes.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/retire-land-command-core.mjs",
+      "mutator": "EqualityOperator",
+      "source": "  return { ran: true, ok: runs.every((res) => res.status === 0) && failures.length === 0, failures };",
+      "diff": "res.status !== 0",
+      "occurrences": [
+        1
+      ],
+      "reason": "only ok changes.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/retire-land-command-core.mjs",
+      "mutator": "LogicalOperator",
+      "source": "  return { ran: true, ok: runs.every((res) => res.status === 0) && failures.length === 0, failures };",
+      "diff": "runs.every(res => res.status === 0) || failures.length === 0",
+      "occurrences": [
+        1
+      ],
+      "reason": "only ok changes.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/retire-land-command-core.mjs",
+      "mutator": "MethodExpression",
+      "source": "    else if (arg.startsWith('-')) throw new UsageError();",
+      "diff": "arg.endsWith('-')",
+      "occurrences": [
+        1
+      ],
+      "reason": "an argument that starts or ends with `-` still fails the slug, `into` or target check with the same usage error.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/retire-land-command-core.mjs",
+      "mutator": "MethodExpression",
+      "source": "  const targetTexts = targets",
+      "diff": "targets.map(t => `.workflow/specs/${t}-spec.md`).map(p => port.read(p))",
+      "occurrences": [
+        1
+      ],
+      "reason": "a null joins as an empty line, which changes no word-boundary match.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/retire-land-command-core.mjs",
+      "mutator": "MethodExpression",
+      "source": "  return { ran: true, ok: runs.every((res) => res.status === 0) && failures.length === 0, failures };",
+      "diff": "runs.some(res => res.status === 0)",
+      "occurrences": [
+        1
+      ],
+      "reason": "only ok changes.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/retire-land-command-core.mjs",
+      "mutator": "Regex",
+      "source": "        .replace(/\\s+-\\s+.*$/, '')",
+      "diff": "/\\s-\\s+.*$/",
+      "occurrences": [
+        1
+      ],
+      "reason": "the mutant leaves only extra whitespace before the note, which trim() removes.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/retire-land-command-core.mjs",
+      "mutator": "Regex",
+      "source": "        .replace(/^- harness:\\s*/, '')",
+      "diff": "/- harness:\\s*/",
+      "occurrences": [
+        1
+      ],
+      "reason": "the line starts with `- harness:`.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/retire-land-command-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "    const oracleLine = planText.split(/\\r?\\n/).find((l) => /^- Oracle:/.test(l)) ?? '';",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the replacement text has no code span.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/skills/retire-product/scripts/retire-land-command-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "    const planText = port.textAt('HEAD', planPathOf(t)) ?? '';",
+      "diff": "\"Stryker was here!\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "the replacement text has no `- Oracle:` line.",
+      "approvedBy": "mutation-reviewer"
     },
     {
       "file": "core/skills/work-planner/scripts/card-review-command-core.mjs",

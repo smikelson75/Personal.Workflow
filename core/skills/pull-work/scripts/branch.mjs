@@ -1,16 +1,10 @@
 // Branch library for route.mjs: reads git state and stops on a bad branch state. Never writes.
 import { spawnSync } from 'node:child_process';
-import { posix, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BranchStop, folderLines } from './branch-core.mjs';
 
-// A stop: lines for stdout; the exit code is 3.
-export class BranchStop extends Error {
-  constructor(lines) {
-    super(lines.join('\n'));
-    this.lines = lines;
-    this.code = 3;
-  }
-}
+export { BranchStop, folderLines } from './branch-core.mjs';
 
 export function git(args) {
   const res = spawnSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
@@ -32,17 +26,6 @@ export function changedPaths() {
     if (/[RC]/.test(field.slice(0, 2))) i++;
   }
   return paths;
-}
-
-// The `- <folder>: <files>` lines for the paths, grouped by folder.
-export function folderLines(paths) {
-  const folders = new Map();
-  for (const path of paths) {
-    const dir = posix.dirname(path);
-    const folder = dir === '.' ? './' : `${dir}/`;
-    folders.set(folder, [...(folders.get(folder) ?? []), posix.basename(path)]);
-  }
-  return [...folders.keys()].sort().map((folder) => `- ${folder}: ${folders.get(folder).sort().join(', ')}`);
 }
 
 // The workflow/ branches that may hold the slug's Phase work (all of them for a null slug).
@@ -111,7 +94,7 @@ export function syncMain(command, slug, branch) {
 }
 
 // Puts HEAD on the Phase's Working Branch, creating it off clean main when none matches; returns its name.
-export function cutBranch(slug, phase) {
+function cutBranch(slug, phase) {
   const branch = checkHead('work-planner', slug);
   if (branch !== 'main') return branch;
   const resumed = resumeFromMain('work-planner', slug);
@@ -131,7 +114,7 @@ export function cutBranch(slug, phase) {
 }
 
 // The checked-out branch name; a BranchStop for a detached HEAD. Checks nothing else and never writes.
-export function headBranch(command) {
+function headBranch(command) {
   const head = git(['symbolic-ref', '-q', '--short', 'HEAD']);
   if (head.status !== 0) {
     throw new BranchStop([`Detached HEAD stops /${command}: switch to main or a Working Branch and rerun.`]);

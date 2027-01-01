@@ -4,9 +4,9 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { codeSpans } from './gate-core.mjs';
-import { asRuntimePath, isWorkflowSource } from './workflow-source.mjs';
-
-export const TAG_RE = /^<!-- tracked-doc: ([a-z0-9]+(?:-[a-z0-9]+)*(?:, [a-z0-9]+(?:-[a-z0-9]+)*)*) -->$/;
+import { TAG_RE } from './tracked-docs-core.mjs';
+import { asRuntimePath } from './workflow-source-core.mjs';
+import { isWorkflowSource } from './workflow-source.mjs';
 
 const USAGE = 'usage: node tracked-docs.mjs <find <slug>...|check|tag <path> <slug>>';
 
@@ -24,7 +24,7 @@ function byText(a, b) {
 const specExists = (slug) => existsSync(`.workflow/specs/${slug}-spec.md`);
 
 // Every line starting a tag, across tracked Markdown files.
-export function tagLines() {
+function tagLines() {
   const res = git(['grep', '-n', '-z', '-I', '-e', '^<!-- tracked-doc:', '--', '*.md']);
   if (res.status === 1) return [];
   if (res.status !== 0) throw new Error(`git grep failed: ${res.stderr.trim()}`);
@@ -114,7 +114,7 @@ function planFolderFindings(base, workflowSource) {
   return findings;
 }
 
-export function checkRepo() {
+function checkRepo() {
   const workflowSource = isWorkflowSource();
   const findings = [...byPath(tagLines())].flatMap(([path, lines]) => tagFindings(path, lines));
   if (existsSync('.workflow/plans')) {
@@ -127,7 +127,7 @@ export function checkRepo() {
 
 class TagError extends Error {}
 
-export function tagDoc(path, slug) {
+function tagDoc(path, slug) {
   const tracked = git(['ls-files', '--', path]);
   if (tracked.status !== 0 || tracked.stdout.trim() === '' || !path.endsWith('.md')) {
     throw new TagError(`not a tracked Markdown file: ${path}`);

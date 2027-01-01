@@ -4,17 +4,13 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SLUG_RE } from '../../behavior-spec/scripts/placement.mjs';
-import { BranchStop, changedPaths, checkHead, folderLines, git } from '../../pull-work/scripts/branch.mjs';
+import { BranchStop, folderLines } from '../../pull-work/scripts/branch-core.mjs';
+import { changedPaths, checkHead, git } from '../../pull-work/scripts/branch.mjs';
 import { foldPath } from '../../pull-work/scripts/gate-core.mjs';
-import { TAG_RE } from '../../pull-work/scripts/tracked-docs.mjs';
-import {
-  applyOverrides,
-  buildPlan,
-  checkPreconditions,
-  namesProduct,
-  oracleRefPattern,
-  UsageError,
-} from './blast-radius.mjs';
+import { TAG_RE } from '../../pull-work/scripts/tracked-docs-core.mjs';
+import { namesProduct, oracleRefPattern, UsageError } from './blast-radius-core.mjs';
+import { applyOverrides, buildPlan, checkPreconditions } from './blast-radius-plan-core.mjs';
+import { retirementPort } from './blast-radius-port.mjs';
 import { readMap } from '../../work-planner/scripts/product-map.mjs';
 import { formatMap } from '../../work-planner/scripts/product-map-core.mjs';
 import { readSlowTests } from '../../work-planner/scripts/slow-tests.mjs';
@@ -648,7 +644,7 @@ function commitRetirement(targets, commitSubject) {
 }
 
 function applyRetirement({ slug, targets = [], overrides = [], subject = null }) {
-  const { branch } = checkPreconditions({ slug, targets });
+  const { branch } = checkPreconditions({ slug, targets }, retirementPort());
   if (branch !== 'main') {
     throw new BranchStop([`not-on-main: On branch '${branch}'; apply requires 'main'.`]);
   }
@@ -658,7 +654,7 @@ function applyRetirement({ slug, targets = [], overrides = [], subject = null })
     throw new BranchStop([`branch-exists: Branch '${retireBranch}' already exists. Run resume ${slug} instead.`]);
   }
 
-  const plan = applyOverrides(buildPlan({ slug, targets }), overrides);
+  const plan = applyOverrides(buildPlan({ slug, targets }, retirementPort()), overrides, retirementPort());
   const refusal = approvalRefusal(plan);
   if (refusal) throw new BranchStop([refusal]);
   const commitSubject =

@@ -248,31 +248,6 @@ test('[R141-01] fold plan sorts Move/Keep/Drop and classifies sweep vs report le
   }
 });
 
-test('[R141-02] retire plan with 0 targets drops all R#s, removes empty tag, and keeps shared Oracle locked', () => {
-  const repo = setupRetireRepo();
-  try {
-    const res = repo.run(BLAST_RADIUS, ['plan', 'calc']);
-    assert.equal(res.status, 0, `expected exit 0, stdout: ${res.stdout}\nstderr: ${res.stderr}`);
-    const out = res.stdout;
-
-    assert.ok(out.includes('Retire calc (no resting target)'), out);
-    assert.ok(out.includes('Working Branch: workflow/retire-calc'), out);
-    assert.match(out, /Move:\r?\n- none/);
-    assert.ok(out.includes('- docs/walkthrough.md: tag calc, workflow-core -> workflow-core'), out);
-    assert.ok(out.includes('- docs/only-calc.md: tag removed'), out);
-    assert.ok(out.includes('- tests/shared/a.test.mjs: locked by workflow-core'), out);
-    assert.ok(out.includes('- .workflow/specs/calc-spec.md'), out);
-    assert.match(out, /- \.workflow\/plans\/calc\/ \(1 files?\)/);
-    assert.ok(out.includes('- R1 - Calc CLI'), out);
-    assert.ok(out.includes('- tests/calc'), out);
-
-    const dropSection = out.slice(out.indexOf('Drop:'), out.indexOf('Unfinished work:'));
-    assert.ok(!dropSection.includes('tests/shared/a.test.mjs'), 'shared Oracle path must not be in Drop');
-  } finally {
-    repo.cleanup();
-  }
-});
-
 test('[R141-03] Unfinished work lists Next, active Phases, Carry-forward holds, and unlanded branches', () => {
   const repo = setupRetireRepo();
   try {
@@ -308,48 +283,6 @@ test('[R141-03] Unfinished work lists Next, active Phases, Carry-forward holds, 
     assert.ok(unfinished.includes('P05'), unfinished);
     assert.ok(unfinished.includes('2'), unfinished);
     assert.ok(unfinished.includes('workflow/calc-p05'), unfinished);
-  } finally {
-    repo.cleanup();
-  }
-});
-
-test('[R141-04] --override updates Move/Drop rows and rejects invalid overrides with exit 2', () => {
-  const repo = setupFoldRepo();
-  try {
-    repo.write('tests/ga/s01.test.mjs', "test('[R50-01] a', () => {});\n");
-    repo.commit('test: s01 holds an other-prod scenario');
-    const res = repo.run(BLAST_RADIUS, [
-      'plan',
-      'glossary-alignment',
-      'into',
-      'workflow-core,',
-      'other-prod',
-      '--override',
-      'R32 -> drop',
-      '--override',
-      'tests/ga/s01.test.mjs -> move other-prod',
-    ]);
-    assert.equal(res.status, 0, `expected exit 0, stdout: ${res.stdout}\nstderr: ${res.stderr}`);
-    const out = res.stdout;
-    const moveSection = out.slice(out.indexOf('Move:'), out.indexOf('Keep:'));
-    const dropSection = out.slice(out.indexOf('Drop:'), out.indexOf('Unfinished work:'));
-    assert.ok(!moveSection.includes('R32 -'), 'R32 should be moved out of Move');
-    assert.ok(dropSection.includes('- R32 - Skill files use canonical terms'), 'R32 should be in Drop');
-    assert.ok(moveSection.includes('- tests/ga/s01.test.mjs -> other-prod '), moveSection);
-
-    const badSyntax = repo.run(BLAST_RADIUS, ['plan', 'glossary-alignment', '--override', 'bad']);
-    assert.equal(badSyntax.status, 2);
-    assert.ok(badSyntax.stderr.length > 0);
-
-    const badTarget = repo.run(BLAST_RADIUS, [
-      'plan',
-      'glossary-alignment',
-      'into',
-      'workflow-core',
-      '--override',
-      'R32 -> move nonexistent',
-    ]);
-    assert.equal(badTarget.status, 2);
   } finally {
     repo.cleanup();
   }
@@ -449,64 +382,6 @@ test('[R141-07] stops as target-unreconciled when a target spec changed since Re
     assert.ok(res.stdout.includes('target-unreconciled'), res.stdout);
     assert.ok(res.stdout.includes('/work-planner workflow-core'), res.stdout);
     assert.ok(!res.stdout.includes('Retire calc'), 'must not print plan on target-unreconciled');
-  } finally {
-    repo.cleanup();
-  }
-});
-
-test('[R143-01] stops as target-mid-phase when a target has an in progress or gating Phase, while allowing active outgoing', () => {
-  const repo = setupRetireRepo();
-  try {
-    const sha = git(repo, 'rev-parse', 'HEAD');
-    repo.write(
-      '.workflow/plans/workflow-core/plan.md',
-      [
-        '# workflow-core plan',
-        '',
-        '- Spec: [workflow-core-spec.md](../../specs/workflow-core-spec.md)',
-        '- Next: P13 S01',
-        '- Oracle: `tests/shared`',
-        `- Reconciled: \`${sha}\``,
-        '',
-        '## Phases',
-        '| # | Phase | Status | Covers | Detail |',
-        '|---|-------|--------|--------|--------|',
-        '| P13 | Tracked Docs | in progress | R139 | |',
-        '',
-      ].join('\n'),
-    );
-    repo.commit('chore: mark target in progress');
-
-    const res = repo.run(BLAST_RADIUS, ['plan', 'calc', 'into', 'workflow-core']);
-    assert.equal(res.status, 3);
-    assert.ok(res.stdout.includes('target-mid-phase'), res.stdout);
-    assert.ok(res.stdout.includes('workflow-core'), res.stdout);
-    assert.ok(res.stdout.includes('P13'), res.stdout);
-    assert.ok(res.stdout.includes('P13 S01'), res.stdout);
-    assert.ok(!res.stdout.includes('Retire calc'), 'must not print plan on target-mid-phase');
-
-    // Outgoing product mid-phase is allowed when retiring with 0 targets.
-    repo.write(
-      '.workflow/plans/calc/plan.md',
-      [
-        '# calc plan',
-        '',
-        '- Spec: [calc-spec.md](../../specs/calc-spec.md)',
-        '- Next: P02 S01',
-        '- Oracle: `tests/calc`',
-        `- Reconciled: \`${sha}\``,
-        '',
-        '## Phases',
-        '| # | Phase | Status | Covers | Detail |',
-        '|---|-------|--------|--------|--------|',
-        '| P02 | Active | gating | R1 | |',
-        '',
-      ].join('\n'),
-    );
-    repo.commit('chore: mark outgoing gating');
-
-    const okRes = repo.run(BLAST_RADIUS, ['plan', 'calc']);
-    assert.equal(okRes.status, 0, `expected exit 0 for active outgoing, stdout: ${okRes.stdout}`);
   } finally {
     repo.cleanup();
   }
