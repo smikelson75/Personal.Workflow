@@ -2110,13 +2110,17 @@
     },
     {
       "path": "tests/skill-review/p12-s07.test.mjs",
-      "state": "waiting",
-      "seconds": 107.8
+      "state": "stays",
+      "seconds": 107.8,
+      "reason": "connection between the command, the Update Script, and two Git repositories"
     },
     {
       "path": "tests/skill-review/p12-s08.test.mjs",
-      "state": "waiting",
-      "seconds": 182.3
+      "state": "moved",
+      "seconds": 182.3,
+      "to": [
+        "tests/skill-review/unit/p20-s03.test.mjs"
+      ]
     },
     {
       "path": "tests/skill-review/p12-s09.test.mjs",
@@ -2258,8 +2262,11 @@
     },
     {
       "path": "tests/skill-review/p16-s04.test.mjs",
-      "state": "waiting",
-      "seconds": 80.6
+      "state": "moved",
+      "seconds": 80.6,
+      "to": [
+        "tests/skill-review/unit/p20-s04.test.mjs"
+      ]
     },
     {
       "path": "tests/skill-review/p16-s05.test.mjs",
@@ -2281,8 +2288,11 @@
     },
     {
       "path": "tests/skill-review/p16-s08.test.mjs",
-      "state": "waiting",
-      "seconds": 80.4
+      "state": "moved",
+      "seconds": 80.4,
+      "to": [
+        "tests/skill-review/unit/p20-s03.test.mjs"
+      ]
     },
     {
       "path": "tests/skill-review/p17-s02.test.mjs",

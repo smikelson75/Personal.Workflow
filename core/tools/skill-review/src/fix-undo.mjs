@@ -4,7 +4,7 @@
 import { spawnSync } from 'node:child_process';
 import { fixFail, fixPreflight } from './fix.mjs';
 import { installAndCommit } from './fix-finish.mjs';
-import { compareIds } from './ids.mjs';
+import { undoneCause, undoSubject, undoTarget } from './fix-undo-core.mjs';
 import { writeRecord } from './home.mjs';
 import { revertMoved } from './revert-moved.mjs';
 import { maskLines } from './secrets.mjs';
@@ -23,27 +23,6 @@ const firstLine = (res) =>
   res.error?.message ??
   'git failed';
 
-// The latest change commit of a Cause: its changeCommit, else its fixes[] newest first, skipping reverted commits.
-function latestChangeCommit(cause) {
-  const reverted = new Set(cause.reverted ?? []);
-  const candidates = [cause.changeCommit, ...[...(cause.fixes ?? [])].reverse().map((f) => f.commit)];
-  return candidates.find((sha) => sha && !reverted.has(sha)) ?? null;
-}
-
-// The IDs of the other Causes, in any state, that hold `sha` as a change commit, a fix, or an applied entry.
-function holdersOf(record, id, sha) {
-  return (record.causes ?? [])
-    .filter(
-      (c) =>
-        c.id !== id &&
-        (c.changeCommit === sha ||
-          (c.fixes ?? []).some((f) => f.commit === sha) ||
-          (c.applied ?? []).some((a) => a.commit === sha)),
-    )
-    .map((c) => c.id)
-    .sort(compareIds);
-}
-
 // The check lines of an undo: the Part and Step, the commit, and the Cause.
 function checkLines(root, env, cause, sha) {
   const subject = git(root, env, ['log', '--no-show-signature', '-1', '--format=%s', sha]).stdout.trim();
@@ -52,20 +31,6 @@ function checkLines(root, env, cause, sha) {
     `Commit to revert: ${sha} ${subject}`,
     `Cause: ${cause.id}, ${cause.impact}: ${cause.description}`,
   ]);
-}
-
-// The shared checks of both commands after the preflight: the Cause is known, it has a commit to revert, and
-// no other Cause holds that commit. Returns {cause, sha} or {failure}.
-function undoTarget(record, id) {
-  const cause = (record.causes ?? []).find((c) => c.id === id);
-  if (!cause) return { failure: fixFail('unknown-cause', id) };
-
-  const sha = latestChangeCommit(cause);
-  if (!sha) return { failure: fixFail('not-applied', id) };
-
-  const holders = holdersOf(record, id, sha);
-  if (holders.length) return { failure: fixFail('shared-commit', `${sha} is shared with ${holders.join(', ')}`) };
-  return { cause, sha };
 }
 
 export function fixUndoCheckCommand(args, env, cwd) {
@@ -77,7 +42,7 @@ export function fixUndoCheckCommand(args, env, cwd) {
   const { root, record } = pre;
 
   const target = undoTarget(record, id);
-  if (target.failure) return target.failure;
+  if (target.problem) return fixFail(target.problem.category, target.problem.detail);
   return { lines: checkLines(root, env, target.cause, target.sha), code: 0 };
 }
 
@@ -90,7 +55,7 @@ export function fixUndoCommand(args, env, cwd) {
   const { home, root, record } = pre;
 
   const target = undoTarget(record, id);
-  if (target.failure) return target.failure;
+  if (target.problem) return fixFail(target.problem.category, target.problem.detail);
   const { cause, sha } = target;
 
   const tree = git(root, env, ['ls-tree', '-r', '--name-only', sha]).stdout.split(/\r?\n/);
@@ -112,23 +77,14 @@ export function fixUndoCommand(args, env, cwd) {
     if (moved.conflicts.length) return fixFail('revert-conflict', moved.conflicts.join(', '));
   }
 
-  const part = cause.part.replaceAll(' ', '-');
-  const committed = git(root, env, ['commit', '-m', `revert(${part}): undo ${id}`, '-m', `Refs: ${sha}`]);
+  const committed = git(root, env, ['commit', '-m', undoSubject(cause), '-m', `Refs: ${sha}`]);
   if (committed.status !== 0) {
     git(root, env, ['reset', '-q', '--hard', 'HEAD']);
     return fixFail('commit-failed', firstLine(committed));
   }
 
   const live = record.causes.find((c) => c.id === id);
-  Object.assign(live, {
-    state: 'confirmed',
-    changeCommit: null,
-    trackerCommitAt: null,
-    confidence: null,
-    dismissed: null,
-    chances: [],
-    reverted: [...(live.reverted ?? []), sha],
-  });
+  Object.assign(live, undoneCause(live, sha));
   record.source = root;
   writeRecord(home, record);
 

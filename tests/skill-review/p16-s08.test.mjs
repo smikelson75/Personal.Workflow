@@ -317,16 +317,6 @@ test('[R72-23] a fix from before the move is taken out at its path under core/ a
   assertMainline(f, expected);
 });
 
-test('[R72-24] a change commit that added a file stops as revert-conflict at the path under core/', (t) => {
-  const f = makeFixture(t);
-  f.write('.github/skills/pull-work/references/WAIT.md', 'Wait for the reply.\n');
-  const sha = f.commit('fix(pull-work): add the wait note (C07)');
-  f.move();
-  f.seed([cause('C07', changed(sha))]);
-
-  assertRefused(f, ['fix-undo', 'C07'], 'fix-cause failed: revert-conflict: core/skills/pull-work/references/WAIT.md');
-});
-
 test('[R72-25] a change commit that deleted or renamed a file stops as revert-conflict and names the files', (t) => {
   assertDeleteAndRename(deleteAndRename(t, {}));
 });
@@ -369,18 +359,6 @@ test('[R72-28] with merge.renames, diff.renames off and merge.directoryRenames o
   const g = deleteAndRename(t, HOSTILE);
   assert.equal(git(g.repo, 'config', 'merge.renames'), 'false');
   assertDeleteAndRename(g);
-});
-
-test('[R72-29] a later commit that deleted the file stops as revert-conflict', (t) => {
-  const f = makeFixture(t);
-  f.edit(PRE_PULL, 40, 'Line 040 of pull-work, fixed.');
-  const sha = f.commit('fix(pull-work): name the Card (C03)');
-  f.move();
-  git(f.repo, 'rm', '-q', CORE_PULL);
-  f.commit('chore(pull-work): delete the skill');
-  f.seed([cause('C03', changed(sha))]);
-
-  assertRefused(f, ['fix-undo', 'C03'], `fix-cause failed: revert-conflict: ${CORE_PULL}`);
 });
 
 test('[R72-30] a change commit that edited a Workflow Core file and a Language Add-on file is undone in one commit', (t) => {

@@ -3468,6 +3468,83 @@
       "approvedBy": "mutation-reviewer"
     },
     {
+      "file": "core/tools/skill-review/src/fix-undo-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "          (c.applied ?? []).some((a) => a.commit === sha)),",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "same as line 19, for `applied`.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/tools/skill-review/src/fix-undo-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "          (c.fixes ?? []).some((f) => f.commit === sha) ||",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "`sha` is truthy here, and the added string's `.commit` is undefined, so `some` stays false.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/tools/skill-review/src/fix-undo-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  const candidates = [cause.changeCommit, ...[...(cause.fixes ?? [])].reverse().map((f) => f.commit)];",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "the added string has `commit === undefined`, and `find` skips it through `sha &&`.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/tools/skill-review/src/fix-undo-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  const cause = (record.causes ?? []).find((c) => c.id === id);",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "only a record without `causes` plus `id === undefined` separates them (`unknown-cause` against `not-applied`). Both commands, the only callers, return `usage` for a missing ID before the call.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/tools/skill-review/src/fix-undo-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  const reverted = new Set(cause.reverted ?? []);",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "only a non-hash `changeCommit` or fix `commit` of exactly \"Stryker was here\", on a Cause with no `reverted`, separates them. The writers store hashes (setup-record keeps at most 7 characters), and the spec defines no behavior for such a value.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/tools/skill-review/src/skill-version-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  const infos = inspectCommits([install.source], places) ?? [];",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "the added string has no `skillOid`, so `firstVersion` skips it and returns null, as for `[]`.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/tools/skill-review/src/skill-version-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  for (const inst of record?.installs ?? []) {",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "the added string's `.at` is `String.prototype.at`, `Date.parse` of it is NaN (checked in Node), and the element is skipped.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
       "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-check-core.mjs",
       "mutator": "ConditionalExpression",
       "source": "    if (character.length === length && isUtf8(character)) {",

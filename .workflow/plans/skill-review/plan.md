@@ -2,8 +2,8 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: plan P20
-- Tests locked: `5dada87`
+- Next: plan P21
+- Tests locked: `18da02b`
 - Oracle: `tests/skill-review`
 - Phase base: `9cdeafb`
 - Reconciled: `ca463909166102247f0b80f2e52cf9fbe940e592`
@@ -11,7 +11,7 @@
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies in shipped code, ADR 0001); node v25.9.0; root `package.json` holds only the mutation tool.
 - harness: `node --test --test-reporter=tap "tests/skill-review/*.test.mjs"` - drives the CLI `core/tools/skill-review/bin/skill-review.mjs` as a child process against temp Home Repos, Project Repos, and fixture Conversation Logs; `core/tools/workflow-core/support/harness.mjs` (`tempRepo`, `read`, `lines`, `files`) is the only shared test helper; runs
-- suite baseline: green, 5227 of 5227 (2026-12-31)
+- suite baseline: green, 5262 of 5262 (2026-12-31)
 - mutation: stryker-node-esm (node-esm)
 - in place: what is left of the P01-P06 design: CLI `record-install`; reusable modules `logs.mjs` (Conversation discovery by working folder), `uses.mjs` (skill-use spans), `records.mjs` (`classify`), `signals.mjs`, `handoffs.mjs`, `installs.mjs`; `core/skills/skill-review/SKILL.md`; `pull-work` suggestion line (R66, unchanged)
 - in place from P07: CLI `pool [<skill>]` and `pick <skill> <answer>`; `review-record.mjs` (`readReviewRecord`, `format: 2`, in-memory `format: 1` upgrade); `pool.mjs` (`knownSkills`, `buildPools`, 15-minute running rule, `deep` exclusion, notices); `entries.mjs` (start, active minutes, tokens, opening request, Triage signals, `after:` Causes); `secrets.mjs` (`maskSecrets`: PEM, labelled values, prefixed keys); the pool file `{skill, entries, pool}`; `.gitignore` ignores `.claude/worktrees/`
@@ -86,6 +86,6 @@
 | P17 | The locked suites read `core/` | completed | workflow-core R184 (the `skill-review` suites) | [phase-17](phase-17.md) |
 | P18 | A failed check puts every planned path back | completed | R70 (the edit is restored after a failed check) | [phase-18](phase-18.md) |
 | P19 | The 6 slowest test files of the `/fix-cause` pick path move to locked unit tests | completed | R219 (p12-s02, p12-s04, p12-s05, p12-s06, p12-s15, p16-s07), Q-no-lost-ids-in-a-move | [phase-19](phase-19.md) |
-| P20 | The 4 files of `/fix-cause` finish and undo and of the version that ran move | planned | R219 (p12-s07, p12-s08, p16-s04, p16-s08), Q-no-lost-ids-in-a-move | |
+| P20 | The 4 files of `/fix-cause` finish and undo and of the version that ran move | completed | R219 (p12-s07, p12-s08, p16-s04, p16-s08), Q-no-lost-ids-in-a-move | [phase-20](phase-20.md) |
 | P21 | The 5 files of setup and targeted search move | planned | R219 (p11-s03, p11-s05, p11-s07, p11-s08, p12-s13), Q-no-lost-ids-in-a-move | |
 | P22 | The last 5 files, of the Observation Review and the approved run, move | planned | R219 (p09-s06, p10-s11, p10-s15, p14-s03, p14-s04), Q-no-lost-ids-in-a-move, Q-slow-files-settled | |

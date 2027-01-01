@@ -376,66 +376,6 @@ test('[R72-08] fix-undo reverts one fixed Cause, installs once, and commits the 
   assertHomeCommit(f, homeCount, 'C03');
 });
 
-test('[R72-09] fix-undo reverts a commit that only fixes[] holds after an unchanged result', (t) => {
-  const f = makeFixture(t);
-  const older = f.change('fix(pull-work): shorten the brief (C03)', [[PULL_WORK, 'Write the brief.', 'Write a short brief.']]);
-  const afterOlder = f.read(PULL_WORK);
-  const newer = fixC03(f);
-  f.seed([
-    cause('C03', {
-      state: 'confirmed',
-      fixes: [settled(older, 'unchanged'), settled(newer, 'unchanged')],
-      applied: [
-        { commit: older, at: FIXED_AT },
-        { commit: newer, at: FIXED_AT },
-      ],
-    }),
-  ]);
-  const fixesBefore = f.cause('C03').fixes;
-
-  assertCheck(f, 'C03', { sha: newer, subject: 'fix(pull-work): name the Card (C03)' });
-  const repoCount = commitCount(f.repo);
-  const homeCount = commitCount(f.home);
-  const res = f.run('fix-undo', 'C03');
-
-  assert.equal(res.code, 0, `${res.stdout}${res.stderr}`);
-  assertRevertCommit(f, repoCount, { id: 'C03', sha: newer });
-  assert.equal(f.read(PULL_WORK), afterOlder);
-  assert.equal(f.runs().length, 1);
-  assertUndone(f.record(), 'C03', newer);
-  assert.deepEqual(f.cause('C03').fixes, fixesBefore);
-  assertHomeCommit(f, homeCount, 'C03');
-});
-
-test('[R72-10] fix-undo reverts the commit of an improved Cause and confirms it', (t) => {
-  const f = makeFixture(t);
-  const original = f.read(PULL_WORK);
-  const sha = f.change('fix(code-review): name the Card (C03)', [[PULL_WORK, 'Dispatch the Card.', 'Dispatch the named Card.']]);
-  const chance = (n) => ({ conversation: `Claude Code:clean-${n}`, answer: 'no', at: FIXED_AT });
-  f.seed([
-    cause('C03', {
-      ...changed(sha),
-      part: 'code review',
-      state: 'improved',
-      chances: [chance(1), chance(2)],
-      fixes: [settled(sha, 'improved')],
-    }),
-  ]);
-  const fixesBefore = f.cause('C03').fixes;
-  const repoCount = commitCount(f.repo);
-  const homeCount = commitCount(f.home);
-
-  const res = f.run('fix-undo', 'C03');
-
-  assert.equal(res.code, 0, `${res.stdout}${res.stderr}`);
-  assertRevertCommit(f, repoCount, { id: 'C03', part: 'code-review', sha });
-  assert.equal(f.read(PULL_WORK), original);
-  assert.equal(f.runs().length, 1);
-  assertUndone(f.record(), 'C03', sha);
-  assert.deepEqual(f.cause('C03').fixes, fixesBefore);
-  assertHomeCommit(f, homeCount, 'C03');
-});
-
 test('[R72-11] an unknown Cause ID fails with unknown-cause and changes nothing', (t) => {
   const f = makeFixture(t);
   const sha = fixC03(f);
@@ -549,25 +489,6 @@ test('[R72-18] fix-undo on a shared commit reverts nothing, runs no script, and 
   assert.deepEqual(f.runs(), []);
 });
 
-test('[R72-19] a commit held only in fixes[] of a dismissed Cause is shared', (t) => {
-  const f = makeFixture(t);
-  const sha = fixC03(f);
-  f.seed([
-    cause('C03', changed(sha)),
-    cause('C05', {
-      step: 'Report',
-      state: 'dismissed',
-      dismissed: { reason: 'model habit', name: 'one model' },
-      fixes: [settled(sha, 'unchanged')],
-    }),
-  ]);
-
-  for (const command of ['fix-undo-check', 'fix-undo']) {
-    assertRefused(f, [command, 'C03'], `fix-cause failed: shared-commit: ${sha} is shared with C05`);
-  }
-  assert.deepEqual(f.runs(), []);
-});
-
 test('[R72-20] a shared commit with a later commit on the same lines fails with shared-commit', (t) => {
   const f = makeFixture(t);
   const sha = fixC03(f);
@@ -578,37 +499,6 @@ test('[R72-20] a shared commit with a later commit on the same lines fails with 
     assertRefused(f, [command, 'C03'], `fix-cause failed: shared-commit: ${sha} is shared with C05`);
   }
   assert.deepEqual(f.runs(), []);
-});
-
-test('[R72-21] fix-undo reverts the latest own commit when an earlier one is shared', (t) => {
-  const f = makeFixture(t);
-  const shared = f.change('fix(pull-work): shorten the brief', [[PULL_WORK, 'Write the brief.', 'Write a short brief.']]);
-  const afterShared = f.read(PULL_WORK);
-  const own = fixC03(f);
-  f.seed([
-    cause('C03', {
-      ...changed(own),
-      fixes: [settled(shared, 'unchanged')],
-      applied: [
-        { commit: shared, at: FIXED_AT },
-        { commit: own, at: FIXED_AT },
-      ],
-    }),
-    cause('C05', { step: 'Brief', fixes: [settled(shared, 'unchanged')] }),
-  ]);
-  const c05Before = f.cause('C05');
-  const repoCount = commitCount(f.repo);
-  const homeCount = commitCount(f.home);
-
-  const res = f.run('fix-undo', 'C03');
-
-  assert.equal(res.code, 0, `${res.stdout}${res.stderr}`);
-  assertRevertCommit(f, repoCount, { id: 'C03', sha: own });
-  assert.equal(f.read(PULL_WORK), afterShared);
-  assert.equal(f.runs().length, 1);
-  assertUndone(f.record(), 'C03', own);
-  assert.deepEqual(f.cause('C05'), c05Before);
-  assertHomeCommit(f, homeCount, 'C03');
 });
 
 test('[R72-22] a Git hook that rejects the revert commit fails with commit-failed and both repos are unchanged', (t) => {

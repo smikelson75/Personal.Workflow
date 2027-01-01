@@ -1,0 +1,210 @@
+# P20 - The 4 test files of `/fix-cause` finish and undo and of the version that ran move to locked unit tests
+
+- **Outcome:** the rules that choose the commit of an undo, that name the files an undo cannot change, and that find the version a Conversation ran with can be called without Git and without a file, and each of the 4 test files of P20 among the 20 files of R219 has its logic cases in a locked unit suite or an approved reason to stay, with every `Scenario` ID, input value, and expected result kept.
+- **Covers:** R219 (the 4 files p12-s07, p12-s08, p16-s04, p16-s08), Q-no-lost-ids-in-a-move (these files)
+- **Move limit:** off - R219 moves the 20 slowest test files, and R220's limit does not apply to its Phases
+- **Invariants:**
+  - ES modules (`.mjs`), zero dependencies, Node built-ins only.
+  - A `-core.mjs` file is pure: no `process` global, environment, file, network, child process, or clock, and no import of a file that has one. Its unit suite starts no process and touches no file.
+  - `fix-undo-check`, `fix-undo`, and `review-input` print the same lines, exit with the same code, and leave the same files and Git state as before this Phase, for the same arguments and repository state.
+  - A locked unit suite lies in `tests/skill-review/unit/` and calls only functions that its Card lists under `Public functions`.
+  - A moved case keeps its `Scenario` ID, its input values, and its expected result. Every command, failure category, and file layout that the 4 files proved keeps at least 1 acceptance case.
+  - No module of another `Product` is edited.
+- **Harness:**
+  - run: `node --test --test-reporter=tap`; select `--test-name-pattern="<regex of IDs>"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R72-09]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R219: that a moved case keeps its input values and its expected result is judged by `test-reviewer`, which reads both cases. `card-review.mjs ready` and `oracle-edit.mjs check` check that no ID is lost.
+- **Planning sweeps:**
+  - Locked tests: none
+  - Sibling rules: not applicable - no Card adds or changes a rule about a clean tree or reverting changes
+  - Path case: S01
+- **Old lint errors:** none
+- **Modules:**
+  - Made private: none
+  - Split: core/tools/skill-review/src/fix-undo.mjs - S01; core/tools/skill-review/src/revert-moved.mjs - S01; core/tools/skill-review/src/skill-version.mjs - S02
+  - Wide, not split: none
+- **Card Check:** 2 Cards checked (S03, S04); 0 faults fixed (none); 0 unresolved
+- **Product Map:** add skill-review tests/unit/fix-undo-core.test.mjs; add skill-review tests/unit/skill-version-core.test.mjs
+- **Gate:**
+  - suite: `node --test --test-reporter=tap --test-concurrency=26 "core/tools/workflow-check/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/unit/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/skill-review/unit/*.test.mjs" "tests/unit/*.test.mjs" "tests/integration/*.test.mjs" "tests/cli/*.test.mjs"`
+  - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace skill-review P20` R72-09 R72-10 R72-19 R72-21 R72-24 R72-29 R72-07 R72-08 R72-11 R72-12 R72-13 R72-14 R72-15 R72-17 R72-18 R72-20 R72-22 R73-05 R72-23 R72-25 R72-26 R72-27 R72-28 R72-30 R72-31 R72-32 R71-04 R70-14 R71-05 R71-06 R71-07 R73-04 R71-09 R181-02 R181-04 R181-05 R181-07 R181-08 R181-14 R181-01 R181-03 R181-06 R181-09 R181-10 R181-11 R181-12 R181-13 Q-version-found
+  - lock: `git diff --exit-code <Tests locked> -- tests/skill-review`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - Split core/tools/skill-review/src/fix-undo.mjs into undo rules and Git shell
+
+- **Kind:** setup
+- **Goal:** `fix-undo-core.mjs` holds the rules that choose the commit of an undo, set the undone `Cause`, and name the files that an undo of a commit from before the move cannot change, and `fix-undo.mjs` and `revert-moved.mjs` keep the work with Git and files, with the same behavior.
+- **Depends on:** none
+- **Tier:** senior - S03 uses the functions that this split creates
+- **Files:** create `core/tools/skill-review/src/fix-undo-core.mjs`; edit `core/tools/skill-review/src/fix-undo.mjs`; edit `core/tools/skill-review/src/revert-moved.mjs`; create `tests/unit/fix-undo-core.test.mjs`
+- **Patterns:** `core/tools/skill-review/src/fix-undo.mjs:59 - undoTarget(), which moves with latestChangeCommit() and holdersOf()`; `core/tools/skill-review/src/fix-undo.mjs:123 - the Object.assign() that sets the undone Cause`; `core/tools/skill-review/src/revert-moved.mjs:32 - revertMoved(), whose path decisions move`; `core/tools/skill-review/src/fix-list-core.mjs:1 - a small pure module of this tool with its header comment`; `tests/unit/fix-list-core.test.mjs:1 - its unit suite`
+- **Decisions:**
+  - `undoTarget(record, id)` moves with its checks in the same order, together with `latestChangeCommit` and `holdersOf`, which stay private in the new module. A failure is `{ problem: { category, detail } }` in place of `{ failure }`, with the categories `unknown-cause`, `not-applied`, and `shared-commit` and the same details. Both commands in `fix-undo.mjs` turn a `problem` into `fixFail(problem.category, problem.detail)`.
+  - `undoSubject(cause)` returns `revert(<part>): undo <ID>`, with each space of `part` replaced by `-`. The `Refs:` line stays in `fix-undo.mjs`.
+  - `undoneCause(cause, sha)` returns a new object: a copy of `cause` with `state` `confirmed`, `changeCommit`, `trackerCommitAt`, `confidence`, and `dismissed` null, `chances` an empty list, and `sha` added at the end of `reverted`. It does not change `cause`. `fix-undo.mjs` assigns the result to the live `Cause` with `Object.assign`, so the order of the keys in the Review Record file stays the same.
+  - `movedPaths(files, headNames, ignoreCase)` takes the changed files of the commit (`{ status, path, oldBlob, newBlob }`), the file names at `HEAD`, and whether Git ignores letter case. It returns `{ merges, conflicts }`: `merges` holds `{ file, headPath }` for each file with status `M` whose present path is at `HEAD`, and `conflicts` holds the path at `HEAD`, else the present path, of every other file, both in the order of `files`. The present path of a `.github/` path is the same path under `core/`. With `ignoreCase` true, two paths that differ only in letter case are the same path, and the first name in `headNames` wins. `presentPath` and the letter-case comparison move with it and stay private.
+  - `revert-moved.mjs` runs `git merge-file` only for `merges`, adds its conflicts to `conflicts`, and keeps the sorted list without duplicates, the thrown errors, and the rule that nothing is written when one file conflicts.
+  - `fix-undo-core.mjs` imports only `ids.mjs`. `fix-undo.mjs` drops its import of `ids.mjs`. `checkLines`, `git`, `firstLine`, and `masked` stay in `fix-undo.mjs`.
+  - The unit suite covers: each `problem`; a `changeCommit` in `reverted` with an older commit in `fixes`; the newest of two `fixes`; a holder by `changeCommit`, by `fixes`, and by `applied`; holders in number order with `C100` after `C99`; a record without `causes`; a `part` with two spaces; `reverted` absent and present; an unchanged input object; and for `movedPaths` each status, a path outside `.github/`, a path missing at `HEAD`, and letter case with `ignoreCase` true and false.
+- **Public functions:**
+  - core/tools/skill-review/src/fix-undo-core.mjs: undoTarget(record, id) -> { cause, sha } or { problem } - used by core/tools/skill-review/src/fix-undo.mjs
+  - core/tools/skill-review/src/fix-undo-core.mjs: undoSubject(cause) -> text - used by core/tools/skill-review/src/fix-undo.mjs
+  - core/tools/skill-review/src/fix-undo-core.mjs: undoneCause(cause, sha) -> Cause - used by core/tools/skill-review/src/fix-undo.mjs
+  - core/tools/skill-review/src/fix-undo-core.mjs: movedPaths(files, headNames, ignoreCase) -> { merges, conflicts } - used by core/tools/skill-review/src/revert-moved.mjs
+- **Do not:** edit `tests/skill-review/**`; change a printed line, an exit code, a commit message, or the order of the checks; change a Git command or its options; add a dependency
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 tests/skill-review/p12-s08.test.mjs tests/skill-review/p12-s10.test.mjs tests/skill-review/p16-s07.test.mjs tests/skill-review/p16-s08.test.mjs` and `node --test --test-reporter=tap --test-concurrency=26 tests/unit/fix-undo-core.test.mjs`
+- **Stop and report if:** a file outside Files must change; an existing acceptance assertion must change; same failure after 3 attempts
+- **Lint checked:** 4 files
+
+## S02 - Split core/tools/skill-review/src/skill-version.mjs into version rules and Git shell
+
+- **Kind:** setup
+- **Goal:** `skill-version-core.mjs` holds the rules that choose the commit and the place of a skill's text and its question rules, and `skill-version.mjs` only finds the folders and reads Git, with the same behavior.
+- **Depends on:** none
+- **Tier:** senior - S04 uses the function that this split creates
+- **Files:** create `core/tools/skill-review/src/skill-version-core.mjs`; edit `core/tools/skill-review/src/skill-version.mjs`; create `tests/unit/skill-version-core.test.mjs`
+- **Old lint fixes:**
+  - core/tools/skill-review/src/skill-version.mjs:77 sonarjs/no-nested-conditional - Extract this nested ternary operation into an independent statement.
+  - core/tools/skill-review/src/skill-version.mjs:85 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 20 to the 15 allowed.
+- **Patterns:** `core/tools/skill-review/src/skill-version.mjs:20 - installAt(), which moves`; `core/tools/skill-review/src/skill-version.mjs:57 - inspectCommits(), whose names and place rule move`; `core/tools/skill-review/src/skill-version.mjs:85 - skillAtVersion(), whose decisions move`; `core/tools/skill-review/src/version-match-core.mjs:1 - the pure module whose sameSkillText() and newestFirst() the new module uses`; `tests/unit/version-match-core.test.mjs:1 - a unit suite of a pure module`
+- **Decisions:**
+  - `findSkillVersion({ record, start, logged, skill, addon, repo })` holds the decisions of `skillAtVersion` after the skill folder is found, in the same order, and returns `{ version, from, skillText, uiText }` or null. `addon` is the repository path of a Language Add-on skill's `SKILL.md`, or null.
+  - `repo` is an object of three functions that the caller gives: `objects(names)` returns, for a list of `<commit>:<path>` names, a list in the same order with `{ oid, type }` for each name that is a blob or a tree and null for every other name, or null when Git fails; `text(oid)` returns the text of a blob, or null; `commits()` returns the commits of `main` as `{ sha, timeMs }` in the order of `git log`, or null when Git fails.
+  - `installAt`, the `COMMIT` pattern, the list of names per commit, and the place rule move to the new module and stay private. An install whose `source` does not match `COMMIT` is never passed to `repo`. `objects` is called at most once for the install and at most once for all commits of `main` together. `commits()` is called only when step 1 gives no version and the log holds a skill text.
+  - `skill-version.mjs` still exports `sourceRoot` and `skillAtVersion`, with the same parameters and results. It keeps `git`, `skillLocation`, the 64 MiB buffer, the three Git commands `cat-file --batch-check`, `cat-file blob`, and `log refs/heads/main`, and the memory of blobs already read.
+  - `skill-version-core.mjs` imports only `version-match-core.mjs`. `version-match-core.mjs` and `review-input.mjs` do not change.
+  - The functions of the new module are cut until the lint rules pass.
+  - The unit suite uses an in-memory `repo` and covers: the newest install at or before `start`; an install later than `start`; an install with a bad date, with a `source` that is no text, and with a `source` like `--all`; a `start` that is no date; a record without `installs`; an install whose text differs from the logged text; no logged text with and without an install; both places in one commit; the add-on path before and after the move; question rules missing at their place; `objects` and `commits` that return null; a blob whose `text` is null; and the version as 7 characters.
+- **Public functions:**
+  - core/tools/skill-review/src/skill-version-core.mjs: findSkillVersion({ record, start, logged, skill, addon, repo }) -> { version, from, skillText, uiText } or null - used by core/tools/skill-review/src/skill-version.mjs
+- **Do not:** edit `tests/skill-review/**`; change a printed line, an exit code, or a file of the reviewer's input; change `version-match-core.mjs` or `review-input.mjs`; add a dependency
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 tests/skill-review/p08-s01.test.mjs tests/skill-review/p08-s02.test.mjs tests/skill-review/p08-s03.test.mjs tests/skill-review/p09-s03.test.mjs tests/skill-review/p13-s03.test.mjs tests/skill-review/p14-s07.test.mjs tests/skill-review/p16-s04.test.mjs tests/skill-review/p16-s05.test.mjs tests/skill-review/p16-s06.test.mjs` and `node --test --test-reporter=tap --test-concurrency=26 tests/unit/skill-version-core.test.mjs tests/unit/version-match-core.test.mjs`
+- **Stop and report if:** a file outside Files must change; an existing acceptance assertion must change; same failure after 3 attempts
+- **Lint checked:** 3 files
+
+## S03 - Move slow tests of core/tools/skill-review/src/fix-undo-core.mjs
+
+- **Kind:** test-fix
+- **Scope:** move
+- **Goal:** the undo cases that prove only which commit an undo takes, how the `Cause` is set back, or which path conflicts run as locked unit cases without Git, and the cases that prove the commands, the failure lines, and the two Git repositories stay.
+- **Depends on:** S01
+- **Tier:** senior - the cases come from two files, and the Git part of each moved case must stay proved by a named case
+- **Restores:** R72-09, R72-10, R72-19, R72-21, R72-24, R72-29, R72-07, R72-08, R72-11, R72-12, R72-13, R72-14, R72-15, R72-17, R72-18, R72-20, R72-22, R73-05, R72-23, R72-25, R72-26, R72-27, R72-28, R72-30, R72-31, R72-32, R71-04, R70-14, R71-05, R71-06, R71-07, R73-04, R71-09
+- **Moves:**
+  - tests/skill-review/p12-s08.test.mjs -> tests/skill-review/unit/p20-s03.test.mjs: moves R72-09, R72-10, R72-19, R72-21; stays R72-07, R72-08, R72-11, R72-12, R72-13, R72-14, R72-15, R72-17, R72-18, R72-20, R72-22, R73-05
+  - tests/skill-review/p16-s08.test.mjs -> tests/skill-review/unit/p20-s03.test.mjs: moves R72-24, R72-29; stays R72-23, R72-25, R72-26, R72-27, R72-28, R72-30, R72-31, R72-32
+  - tests/skill-review/p12-s07.test.mjs: stays R71-04, R70-14, R71-05, R71-06, R71-07, R73-04, R71-09 - connection between the command, the Update Script, and two Git repositories
+- **Acceptance tests:** `tests/skill-review/p12-s08.test.mjs`, `tests/skill-review/p16-s08.test.mjs`, `tests/skill-review/unit/p20-s03.test.mjs`
+- **Files:** none
+- **Patterns:** `tests/skill-review/unit/p19-s04.test.mjs:1 - a locked unit suite of moved cases with its header comment and its import that survives a missing module`; `tests/skill-review/p12-s08.test.mjs:379 - the case of R72-09, which moves`; `tests/skill-review/p16-s08.test.mjs:320 - the case of R72-24, which moves`
+- **Decisions:**
+  - The suite copies the builders `cause`, `changed`, and `settled` of `p12-s08.test.mjs` with the same values. The commits of a moved case are fixed texts of 7 hexadecimal characters, because the old ones come from a temporary repository.
+  - R72-09, R72-10, and R72-21 assert the commit that `undoTarget` returns, the subject that `undoSubject` returns, and each field that `assertUndone` of the old file checks on the result of `undoneCause`, with `fixes` unchanged in R72-09 and R72-10 and `C05` unchanged in R72-21.
+  - R72-19 asserts the category `shared-commit` and the detail `<commit> is shared with C05`. R72-17 and R72-18 keep proving the printed line for each command.
+  - R72-24 calls `movedPaths` with one file of status `A` and asserts the conflict `core/skills/pull-work/references/WAIT.md` and no merge. R72-29 calls it with one file of status `M` and `HEAD` names without `core/skills/pull-work/SKILL.md`, and asserts the conflict `core/skills/pull-work/SKILL.md` and no merge.
+  - R72-08 keeps proving the revert commit, its `Refs:` line, the restored file, the one run of the Update Script, and the Home Repo commit. R72-26 keeps proving the `revert-conflict` line, exit code 1, and the unchanged repositories.
+  - R72-20 stays, because it needs a real conflict behind the shared commit. R72-25, R72-28, and R72-31 stay, because they prove how Git reports renames and letter case.
+  - The removal takes the moved cases and each top-level declaration that only they used, and no line inside a declaration that stays.
+- **Public functions:**
+  - core/tools/skill-review/src/fix-undo-core.mjs: undoTarget(record, id) -> { cause, sha } or { problem } - used by core/tools/skill-review/src/fix-undo.mjs
+  - core/tools/skill-review/src/fix-undo-core.mjs: undoSubject(cause) -> text - used by core/tools/skill-review/src/fix-undo.mjs
+  - core/tools/skill-review/src/fix-undo-core.mjs: undoneCause(cause, sha) -> Cause - used by core/tools/skill-review/src/fix-undo.mjs
+  - core/tools/skill-review/src/fix-undo-core.mjs: movedPaths(files, headNames, ignoreCase) -> { merges, conflicts } - used by core/tools/skill-review/src/revert-moved.mjs
+- **Do not:** edit a file outside `Acceptance tests`; change a line of a case that stays; start a process or touch a file in a unit case
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 --test-name-pattern="\[(R72-09|R72-10|R72-19|R72-21|R72-24|R72-29|R72-07|R72-08|R72-11|R72-12|R72-13|R72-14|R72-15|R72-17|R72-18|R72-20|R72-22|R73-05|R72-23|R72-25|R72-26|R72-27|R72-28|R72-30|R72-31|R72-32|R71-04|R70-14|R71-05|R71-06|R71-07|R73-04|R71-09)\]" tests/skill-review/p12-s08.test.mjs tests/skill-review/p16-s08.test.mjs tests/skill-review/unit/p20-s03.test.mjs`
+- **Stop and report if:** a moved case needs another function than the listed ones; a moved case fails with its old expected result; same failure after 3 attempts
+- **Verdict:** approve
+- **Lint checked:** 3 files
+
+## S04 - Move slow tests of core/tools/skill-review/src/skill-version-core.mjs
+
+- **Kind:** test-fix
+- **Scope:** move
+- **Goal:** the cases that prove only which commit and which place the rules are read from run as locked unit cases without Git, and the cases that prove the reviewer's input files, real Git history, and both Harness logs stay.
+- **Depends on:** S02
+- **Tier:** junior - every moved case calls one function with an in-memory repository
+- **Restores:** R181-02, R181-04, R181-05, R181-07, R181-08, R181-14, R181-01, R181-03, R181-06, R181-09, R181-10, R181-11, R181-12, R181-13, Q-version-found
+- **Moves:**
+  - tests/skill-review/p16-s04.test.mjs -> tests/skill-review/unit/p20-s04.test.mjs: moves R181-02, R181-04, R181-05, R181-07, R181-08, R181-14; stays R181-01, R181-03, R181-06, R181-09, R181-10, R181-11, R181-12, R181-13, Q-version-found
+- **Acceptance tests:** `tests/skill-review/p16-s04.test.mjs`, `tests/skill-review/unit/p20-s04.test.mjs`
+- **Files:** none
+- **Patterns:** `tests/skill-review/unit/p19-s04.test.mjs:1 - a locked unit suite of moved cases with its header comment and its import that survives a missing module`; `tests/skill-review/p16-s04.test.mjs:198 - the case of R181-02, which moves`
+- **Decisions:**
+  - The suite builds an in-memory `repo` from the same `commits` lists as the old cases, with the same labels, file texts, and `minutes`. Each commit holds all files of the commits before it, as in Git, and a file with the value null is removed. `objects` returns type `tree` for `<commit>:core/skills` when the commit holds a file under that folder.
+  - A moved case asserts `version`, `from`, `skillText`, and `uiText` where its old case asserts the printed version, `versionFrom`, `skill.md`, and `user-interaction.md`, and null where the old case asserts `skill version: unknown`.
+  - The `logged` text of R181-08 is the whole text with the base-directory line and the `ARGUMENTS:` line, as its old case writes it to the log, and `at` is 1 minute after the start in every case, as in the old logs.
+  - R181-01 stays as the case of `versionFrom: install`, R181-03 as the case of `versionFrom: skill-text`, R181-06 and R181-11 as the cases of an unknown version and its files, and R181-13 as the case of missing question rules. R181-09 and R181-12 stay, because they need a commit that real Git does not hold on `main`. R181-10 stays, because the skill is found in real folders. Q-version-found stays as the case of both Harness logs.
+  - `makeFixture` of the old file stays unchanged, line for line, also where only moved cases used a parameter.
+- **Public functions:**
+  - core/tools/skill-review/src/skill-version-core.mjs: findSkillVersion({ record, start, logged, skill, addon, repo }) -> { version, from, skillText, uiText } or null - used by core/tools/skill-review/src/skill-version.mjs
+- **Do not:** edit a file outside `Acceptance tests`; change a line of a case that stays; start a process or touch a file in a unit case
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 --test-name-pattern="\[(R181-02|R181-04|R181-05|R181-07|R181-08|R181-14|R181-01|R181-03|R181-06|R181-09|R181-10|R181-11|R181-12|R181-13|Q-version-found)\]" tests/skill-review/p16-s04.test.mjs tests/skill-review/unit/p20-s04.test.mjs`
+- **Stop and report if:** a moved case needs another function than the listed ones; a moved case fails with its old expected result; same failure after 3 attempts
+- **Verdict:** approve
+- **Lint checked:** 2 files
+
+## S05 - Kill P20 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 1
+- **Round base:** `5d512629b996c0e576f9834f20a33814ea722d7f`
+- **Targets:**
+  - `core/tools/skill-review/src/fix-undo-core.mjs:8:ArrayDeclaration#3` - `core/tools/skill-review/src/fix-undo-core.mjs:8` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/tools/skill-review/src/fix-undo-core.mjs:7:ArrayDeclaration` - `core/tools/skill-review/src/fix-undo-core.mjs:7` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/tools/skill-review/src/fix-undo-core.mjs:19:ArrayDeclaration` - `core/tools/skill-review/src/fix-undo-core.mjs:19` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/tools/skill-review/src/fix-undo-core.mjs:20:ConditionalExpression#2` - `core/tools/skill-review/src/fix-undo-core.mjs:20` ConditionalExpression -> `true`
+  - `core/tools/skill-review/src/fix-undo-core.mjs:20:ArrayDeclaration` - `core/tools/skill-review/src/fix-undo-core.mjs:20` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/tools/skill-review/src/fix-undo-core.mjs:19:MethodExpression` - `core/tools/skill-review/src/fix-undo-core.mjs:19` MethodExpression -> `(c.fixes ?? []).every(f => f.commit === sha)`
+  - `core/tools/skill-review/src/fix-undo-core.mjs:29:ArrayDeclaration` - `core/tools/skill-review/src/fix-undo-core.mjs:29` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/tools/skill-review/src/fix-undo-core.mjs:66:MethodExpression` - `core/tools/skill-review/src/fix-undo-core.mjs:66` MethodExpression -> `p.toUpperCase()`
+  - `core/tools/skill-review/src/skill-version-core.mjs:3:Regex#3` - `core/tools/skill-review/src/skill-version-core.mjs:3` Regex -> `/^[0-9a-f]{7,40}/`
+  - `core/tools/skill-review/src/skill-version-core.mjs:11:ArrayDeclaration` - `core/tools/skill-review/src/skill-version-core.mjs:11` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/tools/skill-review/src/skill-version-core.mjs:3:Regex` - `core/tools/skill-review/src/skill-version-core.mjs:3` Regex -> `/[0-9a-f]{7,40}$/`
+  - `core/tools/skill-review/src/skill-version-core.mjs:12:OptionalChaining` - `core/tools/skill-review/src/skill-version-core.mjs:12` OptionalChaining -> `inst.at`
+  - `core/tools/skill-review/src/skill-version-core.mjs:14:EqualityOperator#2` - `core/tools/skill-review/src/skill-version-core.mjs:14` EqualityOperator -> `ms >= bestMs`
+  - `core/tools/skill-review/src/skill-version-core.mjs:31:ConditionalExpression#2` - `core/tools/skill-review/src/skill-version-core.mjs:31` ConditionalExpression -> `true`
+  - `core/tools/skill-review/src/skill-version-core.mjs:76:ArrayDeclaration#2` - `core/tools/skill-review/src/skill-version-core.mjs:76` ArrayDeclaration -> `["Stryker was here"]`
+- **No coverage:**
+  - `core/tools/skill-review/src/fix-undo-core.mjs` - 1 no-coverage mutants on lines 14
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `core/tools/skill-review/src/fix-undo-core.mjs:8:ArrayDeclaration#3` - the added string has `commit === undefined`, and `find` skips it through `sha &&`.
+  - `core/tools/skill-review/src/fix-undo-core.mjs:7:ArrayDeclaration` - only a non-hash `changeCommit` or fix `commit` of exactly "Stryker was here", on a Cause with no `reverted`, separates them. The writers store hashes (setup-record keeps at most 7 characters), and the spec defines no behavior for such a value.
+  - `core/tools/skill-review/src/fix-undo-core.mjs:19:ArrayDeclaration` - `sha` is truthy here, and the added string's `.commit` is undefined, so `some` stays false.
+  - `core/tools/skill-review/src/fix-undo-core.mjs:20:ArrayDeclaration` - same as line 19, for `applied`.
+  - `core/tools/skill-review/src/fix-undo-core.mjs:29:ArrayDeclaration` - only a record without `causes` plus `id === undefined` separates them (`unknown-cause` against `not-applied`). Both commands, the only callers, return `usage` for a missing ID before the call.
+  - `core/tools/skill-review/src/skill-version-core.mjs:11:ArrayDeclaration` - the added string's `.at` is `String.prototype.at`, `Date.parse` of it is NaN (checked in Node), and the element is skipped.
+  - `core/tools/skill-review/src/skill-version-core.mjs:76:ArrayDeclaration#2` - the added string has no `skillOid`, so `firstVersion` skips it and returns null, as for `[]`.
+- **Taken back:**
+  - tests/unit/skill-version-core.test.mjs - of two installs with the same time, the first listed one stays
+- **Claims:**
+  - `core/tools/skill-review/src/fix-undo-core.mjs:8:ArrayDeclaration#3` - the added text element has no `commit`, so it becomes an `undefined` candidate, which `find` skips.
+  - `core/tools/skill-review/src/fix-undo-core.mjs:7:ArrayDeclaration` - it differs only if a `changeCommit` or fix `commit` is the text "Stryker was here", and these fields hold commit hashes.
+  - `core/tools/skill-review/src/fix-undo-core.mjs:19:ArrayDeclaration` - the added text element has no `commit`, so it never equals `sha`, which is a non-empty value at this point.
+  - `core/tools/skill-review/src/fix-undo-core.mjs:20:ArrayDeclaration` - the added text element has no `commit`, so it never equals `sha`, which is a non-empty value at this point.
+  - `core/tools/skill-review/src/fix-undo-core.mjs:29:ArrayDeclaration` - the added text element has no `id`, and both commands return `usage` before the call when the ID is missing, so it never matches.
+  - `core/tools/skill-review/src/skill-version-core.mjs:11:ArrayDeclaration` - for the added text element, `at` is the built-in `String.prototype.at`, which `Date.parse` reads as NaN, so the element is skipped.
+  - `core/tools/skill-review/src/skill-version-core.mjs:76:ArrayDeclaration#2` - the added text element has no `skillOid`, so `firstVersion` skips it and returns null, as for an empty list.
+- **Waiver drafts:**
+  - `core/tools/skill-review/src/fix-undo-core.mjs:8:ArrayDeclaration#3` - `{"file":"core/tools/skill-review/src/fix-undo-core.mjs","mutator":"ArrayDeclaration","source":"  const candidates = [cause.changeCommit, ...[...(cause.fixes ?? [])].reverse().map((f) => f.commit)];","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/tools/skill-review/src/fix-undo-core.mjs:8:ArrayDeclaration#3`
+  - `core/tools/skill-review/src/fix-undo-core.mjs:7:ArrayDeclaration` - `{"file":"core/tools/skill-review/src/fix-undo-core.mjs","mutator":"ArrayDeclaration","source":"  const reverted = new Set(cause.reverted ?? []);","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/tools/skill-review/src/fix-undo-core.mjs:7:ArrayDeclaration`
+  - `core/tools/skill-review/src/fix-undo-core.mjs:19:ArrayDeclaration` - `{"file":"core/tools/skill-review/src/fix-undo-core.mjs","mutator":"ArrayDeclaration","source":"          (c.fixes ?? []).some((f) => f.commit === sha) ||","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/tools/skill-review/src/fix-undo-core.mjs:19:ArrayDeclaration`
+  - `core/tools/skill-review/src/fix-undo-core.mjs:20:ArrayDeclaration` - `{"file":"core/tools/skill-review/src/fix-undo-core.mjs","mutator":"ArrayDeclaration","source":"          (c.applied ?? []).some((a) => a.commit === sha)),","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/tools/skill-review/src/fix-undo-core.mjs:20:ArrayDeclaration`
+  - `core/tools/skill-review/src/fix-undo-core.mjs:29:ArrayDeclaration` - `{"file":"core/tools/skill-review/src/fix-undo-core.mjs","mutator":"ArrayDeclaration","source":"  const cause = (record.causes ?? []).find((c) => c.id === id);","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/tools/skill-review/src/fix-undo-core.mjs:29:ArrayDeclaration`
+  - `core/tools/skill-review/src/skill-version-core.mjs:11:ArrayDeclaration` - `{"file":"core/tools/skill-review/src/skill-version-core.mjs","mutator":"ArrayDeclaration","source":"  for (const inst of record?.installs ?? []) {","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/tools/skill-review/src/skill-version-core.mjs:11:ArrayDeclaration`
+  - `core/tools/skill-review/src/skill-version-core.mjs:76:ArrayDeclaration#2` - `{"file":"core/tools/skill-review/src/skill-version-core.mjs","mutator":"ArrayDeclaration","source":"  const infos = inspectCommits([install.source], places) ?? [];","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/tools/skill-review/src/skill-version-core.mjs:76:ArrayDeclaration#2`
+- **Files:** edit `tests/unit/fix-undo-core.test.mjs`; edit `tests/unit/skill-version-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `tests/skill-review`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 tests/skill-review/unit/p20-s03.test.mjs tests/skill-review/unit/p20-s04.test.mjs tests/unit/fix-undo-core.test.mjs tests/unit/skill-version-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Lint checked:** 2 files

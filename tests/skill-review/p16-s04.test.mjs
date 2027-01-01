@@ -195,26 +195,6 @@ test('[R181-01] an install from before the move gives both files of .github/ at 
   }
 });
 
-test('[R181-02] an install from after the move gives both files of core/ at that commit', () => {
-  const fx = makeFixture({
-    commits: [
-      { label: 'A', files: { [GH()]: 'text of A', '.github/user-interaction.md': 'rules of A' } },
-      { label: 'B', files: { [GH()]: null, '.github/user-interaction.md': null, [CORE()]: 'text of B', 'core/user-interaction.md': 'rules of B' } },
-    ],
-    installs: (s) => [install(s.B, -60)],
-    convs: [COPILOT('02', 'text of B')],
-  });
-  try {
-    const res = fx.run();
-    expectVersion(fx, res, fx.shas.B);
-    assert.equal(fx.file('skill.md').trim(), 'text of B');
-    assert.equal(fx.file('user-interaction.md').trim(), 'rules of B');
-    assert.equal(fx.meta().versionFrom, 'install');
-  } finally {
-    fx.cleanup();
-  }
-});
-
 test('[R181-03] with no install records, the logged text names the commit and its question rules', () => {
   const fx = makeFixture({
     commits: [
@@ -238,51 +218,6 @@ test('[R181-03] with no install records, the logged text names the commit and it
   }
 });
 
-test('[R181-04] a logged text that equals B and not the install commit A makes B the version', () => {
-  const fx = makeFixture({
-    commits: [
-      { label: 'A', files: { [GH()]: 'text of A', '.github/user-interaction.md': 'rules of A' } },
-      { label: 'B', files: { [GH()]: 'text of B', '.github/user-interaction.md': 'rules of B' } },
-    ],
-    installs: (s) => [install(s.A, -60)],
-    convs: [COPILOT('04', 'text of B')],
-  });
-  try {
-    const res = fx.run();
-    expectVersion(fx, res, fx.shas.B);
-    assert.equal(fx.file('skill.md').trim(), 'text of B');
-    assert.equal(fx.file('user-interaction.md').trim(), 'rules of B');
-    assert.equal(fx.meta().versionFrom, 'skill-text');
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R181-05] a version that holds both places reads both files from core/', () => {
-  const fx = makeFixture({
-    commits: [
-      {
-        label: 'D',
-        files: {
-          [GH()]: 'github text',
-          [CORE()]: 'core text',
-          '.github/user-interaction.md': 'github rules',
-          'core/user-interaction.md': 'core rules',
-        },
-      },
-    ],
-    convs: [COPILOT('05', 'core text')],
-  });
-  try {
-    const res = fx.run();
-    expectVersion(fx, res, fx.shas.D);
-    assert.equal(fx.file('skill.md').trim(), 'core text');
-    assert.equal(fx.file('user-interaction.md').trim(), 'core rules');
-  } finally {
-    fx.cleanup();
-  }
-});
-
 test('[R181-06] an install commit without the skill and a logged text that equals no commit gives unknown and exits 0', () => {
   const fx = makeFixture({
     commits: [
@@ -300,61 +235,6 @@ test('[R181-06] an install commit without the skill and a logged text that equal
     const m = fx.meta();
     assert.equal(m.questionRules, 'installed');
     assert.equal(m.skillText, 'log');
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R181-07] three commits with the same skill text: the newest one made before the logged text is the version', () => {
-  const fx = makeFixture({
-    commits: [
-      { label: 'F1', minutes: -3000, files: { [GH()]: 'same text', '.github/user-interaction.md': 'rules of F1' } },
-      { label: 'F2', minutes: -2000, files: { '.github/user-interaction.md': 'rules of F2' } },
-      { label: 'F3', minutes: 600, files: { '.github/user-interaction.md': 'rules of F3' } },
-    ],
-    convs: [COPILOT('07', 'same text')],
-  });
-  try {
-    const res = fx.run();
-    expectVersion(fx, res, fx.shas.F2);
-    assert.equal(fx.file('user-interaction.md').trim(), 'rules of F2');
-    assert.equal(fx.meta().versionFrom, 'skill-text');
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R181-08] a Claude Code log with the base-directory line and ARGUMENTS matches a commit with frontmatter and CRLF', () => {
-  const body = 'calc body line one\ncalc body line two';
-  const fx = makeFixture({
-    skill: 'calc',
-    commits: [
-      { label: 'G0', files: { [GH('calc')]: '---\r\nname: calc\r\ndescription: old\r\n---\r\n\r\nolder calc body\r\n', '.github/user-interaction.md': 'rules of G0' } },
-      {
-        label: 'G1',
-        files: {
-          [GH('calc')]: `---\r\nname: calc\r\ndescription: add things\r\n---\r\n\r\n${body.replace(/\n/g, '\r\n')}\r\n`,
-          '.github/user-interaction.md': 'rules of G1',
-        },
-      },
-    ],
-    convs: [
-      {
-        id: 'c1a2b3c4-0000-4000-8000-000000000008',
-        harness: 'claude',
-        kind: 'slash',
-        skill: 'calc',
-        text: body,
-        raw: `Base directory for this skill: /somewhere/calc\n\n${body}\n\nARGUMENTS: calc add tax`,
-      },
-    ],
-  });
-  try {
-    const res = fx.run();
-    expectVersion(fx, res, fx.shas.G1);
-    assert.equal(fx.file('user-interaction.md').trim(), 'rules of G1');
-    assert.ok(fx.file('skill.md').replace(/\r\n/g, '\n').includes('calc body line two'));
-    assert.equal(fx.meta().versionFrom, 'skill-text');
   } finally {
     fx.cleanup();
   }
@@ -471,23 +351,6 @@ test('[R181-13] a version with no user-interaction.md at its place gives an empt
     const m = fx.meta();
     assert.equal(m.questionRules, 'none');
     assert.equal(m.skillText, 'version');
-  } finally {
-    fx.cleanup();
-  }
-});
-
-test('[R181-14] a logged text that is a commit text with one more paragraph gives unknown', () => {
-  const fx = makeFixture({
-    commits: [
-      { label: 'M1', files: { [GH()]: 'text of M1', '.github/user-interaction.md': 'rules of M1' } },
-    ],
-    convs: [COPILOT('15', 'text of M1\n\nAn extra paragraph the commit does not hold.')],
-  });
-  try {
-    const res = fx.run();
-    expectUnknown(fx, res);
-    assert.ok(fx.file('skill.md').includes('An extra paragraph the commit does not hold.'));
-    assert.equal(fx.file('user-interaction.md'), INSTALLED_UI);
   } finally {
     fx.cleanup();
   }

@@ -59,6 +59,8 @@
       "core/tools/skill-review/",
       "tests/unit/fix-list-core.test.mjs",
       "tests/unit/fix-plan-core.test.mjs",
+      "tests/unit/fix-undo-core.test.mjs",
+      "tests/unit/skill-version-core.test.mjs",
       "tests/unit/version-match-core.test.mjs"
     ],
     "workflow-check": [
