@@ -1,0 +1,210 @@
+# P19 - The 6 slowest test files of the `/fix-cause` pick path move to locked unit tests
+
+- **Outcome:** the rules that order the offered `Cause`s and that check and print a fix plan can be called without Git and without a file, and each of the 6 test files of the `/fix-cause` pick path among the 20 files of R219 has its logic cases in a locked unit suite or an approved reason to stay, with every `Scenario` ID, input value, and expected result kept.
+- **Covers:** R219 (the 6 pick-path files: p12-s02, p12-s04, p12-s05, p12-s06, p12-s15, p16-s07), Q-no-lost-ids-in-a-move (these files)
+- **Move limit:** off - R219 moves the 20 slowest test files, and R220's limit does not apply to its Phases
+- **Invariants:**
+  - ES modules (`.mjs`), zero dependencies, Node built-ins only.
+  - A `-core.mjs` file is pure: no `process` global, environment, file, network, child process, or clock, and no import of a file that has one. Its unit suite starts no process and touches no file.
+  - `fix-list`, `fix-plan`, and `fix-commit` print the same lines, exit with the same code, and leave the same files and Git state as before this Phase, for the same arguments and repository state.
+  - A locked unit suite lies in `tests/skill-review/unit/` and calls only functions that its Card lists under `Public functions`.
+  - A moved case keeps its `Scenario` ID, its input values, and its expected result. Every command, failure category, and file layout that the 6 files proved, and each output that must not hold a secret (R64), keeps at least 1 acceptance case.
+  - No module of another `Product` is edited.
+- **Harness:**
+  - run: `node --test --test-reporter=tap`; select `--test-name-pattern="<regex of IDs>"`; exclude with `--test-skip-pattern="<regex>"`
+  - tag: test title starts with `[R69-03]`
+  - count: the `# pass N` line of the tap output
+  - assert: `^\s*assert|\btest\(`
+- **Not expressible:**
+  - R219: that a moved case keeps its input values and its expected result is judged by `test-reviewer`, which reads both cases. `card-review.mjs ready` and `oracle-edit.mjs check` check that no ID is lost.
+- **Planning sweeps:**
+  - Locked tests: none
+  - Sibling rules: not applicable - no Card adds or changes a rule about a clean tree or reverting changes
+  - Path case: not applicable - no Card compares paths reported by Git in a new way
+- **Old lint errors:** none
+- **Modules:**
+  - Made private: none
+  - Split: core/tools/skill-review/src/fix.mjs - S01; core/tools/skill-review/src/fix-plan.mjs - S02
+  - Wide, not split: none
+- **Card Check:** 2 Cards checked (S03, S04); 1 faults fixed (S04); 0 unresolved
+- **Product Map:** add skill-review tests/unit/fix-list-core.test.mjs; add skill-review tests/unit/fix-plan-core.test.mjs
+- **Gate:**
+  - suite: `node --test --test-reporter=tap --test-concurrency=26 "core/tools/workflow-check/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/acceptance/*.test.mjs" "core/tools/workflow-core/tests/unit/*.test.mjs" "tests/home-repo-workflow/*.test.mjs" "tests/skill-review/*.test.mjs" "tests/skill-review/unit/*.test.mjs" "tests/unit/*.test.mjs" "tests/integration/*.test.mjs" "tests/cli/*.test.mjs"`
+  - traceability: `node .github/skills/pull-work/scripts/gate-suites.mjs trace skill-review P19` R68-09 R68-11 R68-12 R68-17 R68-18 R68-08 R68-10 R68-13 R68-14 R67-17 R73-02 R64-42 R69-03 R69-04 R69-05 R69-07 R69-11 R69-12 Q-ste-10 R69-02 R69-06 R69-08 Q-ste-09 R64-43 R68-15 R69-15 R69-16 R70-17 R70-21 R182-02 R182-03 R182-01 R182-04 R182-05 R182-06 R182-07 R182-08 R182-09 R182-10 R182-11 R182-12 R68-20 R73-07 R68-07 R70-06 R70-07 R70-08 R70-09 R70-10 R70-11 R70-12 R70-13 R70-16 R69-09 R61-12 R73-03
+  - lock: `git diff --exit-code <Tests locked> -- tests/skill-review`
+  - mutation: stryker-node-esm (node-esm)
+
+## S01 - Split core/tools/skill-review/src/fix.mjs into offer rules and shared command checks
+
+- **Kind:** setup
+- **Goal:** `fix-list-core.mjs` holds the rules that choose, order, and print the offered `Cause`s, and `fix.mjs` keeps the checks that read Git, the folders, and the Review Record, with the same behavior.
+- **Depends on:** none
+- **Tier:** senior - S02 and both move Cards use the module that this Card creates
+- **Files:** create `core/tools/skill-review/src/fix-list-core.mjs`; edit `core/tools/skill-review/src/fix.mjs`; edit `core/tools/skill-review/src/fix-plan.mjs`; create `tests/unit/fix-list-core.test.mjs`
+- **Old lint fixes:**
+  - core/tools/skill-review/src/fix-plan.mjs:69 sonarjs/cognitive-complexity - Refactor this function to reduce its Cognitive Complexity from 21 to the 15 allowed.
+- **Patterns:** `core/tools/skill-review/src/fix.mjs:77 - offeredCauses(), which moves`; `core/tools/skill-review/src/fix.mjs:98 - fixListCommand(), whose lines move`; `core/tools/skill-review/src/version-match-core.mjs:1 - a small pure module of this tool with its header comment`; `tests/unit/version-match-core.test.mjs:1 - its unit suite`
+- **Decisions:**
+  - `offeredCauses(record)` moves with its body unchanged, together with `IMPACTS`, `rankOf`, and `newestChange`, which stay private in the new module.
+  - `fixListLines(record)` returns the two lines of each offered `Cause` in order, as `fixListCommand` builds them today, or `['fix-cause: nothing to fix']` when nothing is offered. It does not mask.
+  - `fixListCommand` in `fix.mjs` runs `fixPreflight` as today and returns `{ lines: masked(fixListLines(record)), code: 0 }`.
+  - `fix-list-core.mjs` imports only `ids.mjs`. `fix.mjs` still exports `fixFail`, `fixPreflight`, and `fixListCommand`, and does not export `offeredCauses` any more. It drops its import of `ids.mjs`.
+  - In `fix-plan.mjs`, `offeredCauses` comes from `fix-list-core.mjs`, and `checkPicks` is cut into private functions in the same file until the lint rule passes. Every check, its order, its `where`, and its text stay the same. Nothing else changes in that file.
+  - The unit suite covers: each `Impact` order, an unknown `Impact` last, more `Observation`s first, the oldest ID first with `C100` after `C99`, each state and outcome that is not offered, a record without `causes` or `observations`, the newest `Observation` with a `change`, and `none recorded`.
+- **Public functions:**
+  - core/tools/skill-review/src/fix-list-core.mjs: offeredCauses(record) -> Causes - used by core/tools/skill-review/src/fix-plan.mjs
+  - core/tools/skill-review/src/fix-list-core.mjs: fixListLines(record) -> lines - used by core/tools/skill-review/src/fix.mjs
+- **Do not:** edit `tests/skill-review/**`; change a printed line, an exit code, or the order of the checks; add a dependency
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 tests/skill-review/p12-s04.test.mjs tests/skill-review/p12-s05.test.mjs tests/skill-review/p12-s06.test.mjs tests/skill-review/p12-s07.test.mjs tests/skill-review/p12-s08.test.mjs tests/skill-review/p12-s10.test.mjs tests/skill-review/p12-s11.test.mjs tests/skill-review/p12-s14.test.mjs tests/skill-review/p12-s15.test.mjs tests/skill-review/p12-s16.test.mjs tests/skill-review/p12-s17.test.mjs tests/skill-review/p12-s18.test.mjs tests/skill-review/p13-s06.test.mjs tests/skill-review/p16-s07.test.mjs tests/skill-review/p16-s08.test.mjs tests/skill-review/p18-s02.test.mjs` and `node --test --test-reporter=tap --test-concurrency=26 tests/unit/fix-list-core.test.mjs`
+- **Stop and report if:** a file outside Files must change; an existing acceptance assertion must change; same failure after 3 attempts
+- **Lint checked:** 4 files
+
+## S02 - Split core/tools/skill-review/src/fix-plan.mjs into plan rules and file shell
+
+- **Kind:** setup
+- **Goal:** `fix-plan-core.mjs` holds every rule that checks a fix plan and builds its Checkpoint lines, and `fix-plan.mjs` only reads the plan file and masks the output, with the same behavior.
+- **Depends on:** S01
+- **Tier:** senior - `fix-commit` and a move Card use the functions that this split creates
+- **Files:** create `core/tools/skill-review/src/fix-plan-core.mjs`; edit `core/tools/skill-review/src/fix-plan.mjs`; edit `core/tools/skill-review/src/fix-commit.mjs`; create `tests/unit/fix-plan-core.test.mjs`
+- **Patterns:** `core/tools/skill-review/src/fix-plan.mjs:62 - checkPicks(), which moves`; `core/tools/skill-review/src/fix-plan.mjs:179 - blockOf(), which moves`; `core/tools/skill-review/src/fix-plan.mjs:236 - fixPlanCommand(), whose decisions move`; `core/tools/skill-review/src/version-match-core.mjs:1 - a small pure module of this tool with its header comment`; `tests/unit/version-match-core.test.mjs:1 - its unit suite`
+- **Decisions:**
+  - All constants and functions of `fix-plan.mjs` move with their bodies unchanged, except `masked`, `invalid`, `readFixPlan`, and `fixPlanCommand`. Only `checkPlan`, `planReport`, and `subjectOf` are exported.
+  - `checkPlan(text, record, only)` holds the decisions of `readFixPlan`: `text` is the text of the plan file, or null when it cannot be read. Null and text that is no JSON give `{ problem: 'plan: not a readable JSON file' }`. Otherwise it returns `{ picks }`, or `{ problem }` with the message of the first failure.
+  - `planReport(text, record)` returns the unmasked result of `fix-plan` as `{ lines, code }`: for a problem, the one line `fix-cause: plan-invalid: <problem>` and code 1; else the blocks in the order the `Cause`s are offered, one empty line between two blocks, and code 0; with STE failures, also an empty line, the lines of `steNotice`, and one detail line per failure, and code 1.
+  - `fix-plan.mjs` exports `readFixPlan(file, record, only)`, which reads the file and returns `checkPlan`'s result, and `fixPlanCommand`. `fixPlanCommand` runs `fixPreflight` first, then returns the line `fix-cause: plan-invalid: plan: no plan file given` with code 1 when no file is given, else the result of `planReport` with `masked` lines.
+  - `fix-plan-core.mjs` imports only `fix-list-core.mjs` and `ste.mjs`. `fix-commit.mjs` changes only its import lines, so that `subjectOf` comes from `fix-plan-core.mjs`.
+  - The unit suite covers each `problem` text of `checkPlan`, `only` with a broken entry of another `Cause`, the 100-character header limit, the track record with no fix, with a fix outside `applied`, and at 20 and 21 points, the Correlation line with and without an asking skill, the block order, and each STE limit at and over its value.
+- **Public functions:**
+  - core/tools/skill-review/src/fix-list-core.mjs: offeredCauses(record) -> Causes - used by core/tools/skill-review/src/fix-plan-core.mjs
+  - core/tools/skill-review/src/fix-plan-core.mjs: checkPlan(text, record, only) -> { picks } or { problem } - used by core/tools/skill-review/src/fix-plan.mjs
+  - core/tools/skill-review/src/fix-plan-core.mjs: planReport(text, record) -> { lines, code } - used by core/tools/skill-review/src/fix-plan.mjs
+  - core/tools/skill-review/src/fix-plan-core.mjs: subjectOf(pick, cause) -> text - used by core/tools/skill-review/src/fix-commit.mjs
+- **Do not:** edit `tests/skill-review/**`; change a printed line, an exit code, or the order of the checks; change `ste.mjs` or `secrets.mjs`; add a dependency
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 tests/skill-review/p12-s05.test.mjs tests/skill-review/p12-s06.test.mjs tests/skill-review/p12-s10.test.mjs tests/skill-review/p12-s11.test.mjs tests/skill-review/p12-s14.test.mjs tests/skill-review/p12-s15.test.mjs tests/skill-review/p12-s16.test.mjs tests/skill-review/p12-s17.test.mjs tests/skill-review/p12-s18.test.mjs tests/skill-review/p16-s07.test.mjs tests/skill-review/p18-s02.test.mjs` and `node --test --test-reporter=tap --test-concurrency=26 tests/unit/fix-plan-core.test.mjs tests/unit/fix-list-core.test.mjs`
+- **Stop and report if:** a file outside Files must change; an existing acceptance assertion must change; same failure after 3 attempts
+- **Lint checked:** 4 files
+
+## S03 - Move slow tests of core/tools/skill-review/src/fix-list-core.mjs
+
+- **Kind:** test-fix
+- **Scope:** move
+- **Goal:** the `fix-list` cases that prove only which `Cause`s are offered, in which order, and with which change sentence run as locked unit cases without Git, and the cases that prove the command, its failures, and its masking stay.
+- **Depends on:** S01, S02
+- **Tier:** junior - every input is a Review Record object, and one function gives the lines
+- **Restores:** R68-09, R68-11, R68-12, R68-17, R68-18, R68-08, R68-10, R68-13, R68-14, R67-17, R73-02, R64-42
+- **Moves:**
+  - tests/skill-review/p12-s04.test.mjs -> tests/skill-review/unit/p19-s03.test.mjs: moves R68-09, R68-11, R68-12, R68-17, R68-18; stays R68-08, R68-10, R68-13, R68-14, R67-17, R73-02, R64-42
+- **Verdict:** approve
+- **Acceptance tests:** `tests/skill-review/p12-s04.test.mjs`, `tests/skill-review/unit/p19-s03.test.mjs`
+- **Files:** none
+- **Patterns:** `core/tools/workflow-core/tests/unit/p62-s09.test.mjs:1 - a locked unit suite of moved cases with its header comment and its import that survives a missing module`; `tests/skill-review/p12-s04.test.mjs:209 - the case of R68-09, which moves`
+- **Decisions:**
+  - The suite copies the record builders `observation`, `cause`, and `record` of the old file with the same values. A run of `fix-list` in an old case becomes `fixListLines(record(...))`, and the expected lines stay the same.
+  - The exit code 0 and the unchanged repositories of a moved case stay proved by R68-08 and R68-10.
+  - R68-08 stays as the case of the two printed lines of a `Cause`, R68-10 as the case of `nothing to fix`, R68-13, R68-14, R67-17, and R73-02 as the cases of the failure categories, and R64-42 as the masking case of this output.
+- **Public functions:**
+  - core/tools/skill-review/src/fix-list-core.mjs: fixListLines(record) -> lines - used by core/tools/skill-review/src/fix.mjs
+- **Do not:** edit a file outside `Acceptance tests`; change a line of a case that stays; start a process or touch a file in a unit case
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 --test-name-pattern="\[(R68-09|R68-11|R68-12|R68-17|R68-18|R68-08|R68-10|R68-13|R68-14|R67-17|R73-02|R64-42)\]" tests/skill-review/p12-s04.test.mjs tests/skill-review/unit/p19-s03.test.mjs`
+- **Stop and report if:** a moved case needs another function than the listed ones; a moved case fails with its old expected result; same failure after 3 attempts
+- **Lint checked:** 2 files
+
+## S04 - Move slow tests of core/tools/skill-review/src/fix-plan-core.mjs
+
+- **Kind:** test-fix
+- **Scope:** move
+- **Goal:** the `fix-plan` cases that prove only the verdict on a plan, the track record, or the path of a Part line run as locked unit cases without Git, and the cases that prove the commands, their output layout, real commits, and real folders stay.
+- **Depends on:** S01, S02
+- **Tier:** senior - the cases come from three files with different Review Records
+- **Restores:** R69-03, R69-04, R69-05, R69-07, R69-11, R69-12, Q-ste-10, R69-02, R69-06, R69-08, Q-ste-09, R64-43, R68-15, R69-15, R69-16, R70-17, R70-21, R182-02, R182-03, R182-01, R182-04, R182-05, R182-06, R182-07, R182-08, R182-09, R182-10, R182-11, R182-12, R68-20, R73-07
+- **Moves:**
+  - tests/skill-review/p12-s05.test.mjs -> tests/skill-review/unit/p19-s04.test.mjs: moves R69-03, R69-04, R69-05, R69-07, R69-11, R69-12, Q-ste-10; stays R69-02, R69-06, R69-08, Q-ste-09, R64-43, R68-15
+  - tests/skill-review/p12-s15.test.mjs -> tests/skill-review/unit/p19-s04.test.mjs: moves R69-15, R69-16; stays R70-17, R70-21
+  - tests/skill-review/p16-s07.test.mjs -> tests/skill-review/unit/p19-s04.test.mjs: moves R182-02, R182-03; stays R182-01, R182-04, R182-05, R182-06, R182-07, R182-08, R182-09, R182-10, R182-11, R182-12, R68-20, R73-07
+  - tests/skill-review/p12-s02.test.mjs: stays R68-07 - each case proves the failure line and the exit code of a retired command, and that neither repository changes
+  - tests/skill-review/p12-s06.test.mjs: stays R70-06, R70-07, R70-08, R70-09, R70-10, R70-11, R70-12, R70-13, R70-16, R69-09, R61-12, R73-03 - connection between the command, its child processes, and two Git repositories
+- **Verdict:** approve
+- **Acceptance tests:** `tests/skill-review/p12-s05.test.mjs`, `tests/skill-review/p12-s15.test.mjs`, `tests/skill-review/p16-s07.test.mjs`, `tests/skill-review/unit/p19-s04.test.mjs`
+- **Files:** none
+- **Patterns:** `core/tools/workflow-core/tests/unit/p62-s09.test.mjs:1 - a locked unit suite of moved cases with its header comment and its import that survives a missing module`; `tests/skill-review/p12-s05.test.mjs:313 - the case of R69-03, which moves`
+- **Decisions:**
+  - The suite copies the record and pick builders of each old file with the same values, under names that tell the three files apart. A run of `fix-plan` on `picks` in an old case becomes `planReport(JSON.stringify({ picks }), record)`; its exit status becomes `code`.
+  - A moved case asserts what its old case asserts, with the same strictness: code 1 and exactly one line of the form `fix-cause: plan-invalid: <where>: <problem>` where the old case matches that form, and the exact line `fix-cause: plan-invalid: picks.1.files.1: ...` and no `Part:` line in R182-03. A valid control plan still asserts code 0.
+  - In R69-11 the absolute path is the fixed text `C:/work/Personal.Workflow/` followed by the path of the `pull-work` skill file, because the old one is a random temporary folder.
+  - The unchanged repositories of a moved case stay proved by R69-02. R69-16 and R182-03 keep their subtests.
+  - R69-02 stays as the case of the whole block layout, R69-06 as the case of the printed Correlation line, R69-08 as the case of the `plan-invalid` line and its exit code, Q-ste-09 as the case of the STE notice and its exit code, R64-43 as the masking case of this output, and R68-15 as the case of `dirty-tree`.
+  - R70-17 and R70-21 stay, because they need a repository with `core.ignorecase`. The other cases of `tests/skill-review/p16-s07.test.mjs` stay, because they need real folders, child processes, or a commit; R182-12 connects `fix-plan` with `fix-commit`.
+  - The removal takes the moved cases and each top-level declaration that only they used, and no line inside a declaration that stays. In all three old files the helper `fixture` stays unchanged, line for line. So `tests/skill-review/p12-s15.test.mjs` keeps the method `plan` with its assert line, and `state` and `snapshot`, which `plan` uses, also though no case that stays calls `plan`. Its top-level helpers `assertPrinted` and `assertPlanInvalid` go.
+- **Public functions:**
+  - core/tools/skill-review/src/fix-plan-core.mjs: planReport(text, record) -> { lines, code } - used by core/tools/skill-review/src/fix-plan.mjs
+- **Do not:** edit a file outside `Acceptance tests`; change a line of a case that stays; remove or change a line inside `fixture` of an old file; start a process or touch a file in a unit case
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 --test-name-pattern="\[(R69-03|R69-04|R69-05|R69-07|R69-11|R69-12|Q-ste-10|R69-02|R69-06|R69-08|Q-ste-09|R64-43|R68-15|R69-15|R69-16|R70-17|R70-21|R182-02|R182-03|R182-01|R182-04|R182-05|R182-06|R182-07|R182-08|R182-09|R182-10|R182-11|R182-12|R68-20|R73-07)\]" tests/skill-review/p12-s05.test.mjs tests/skill-review/p12-s15.test.mjs tests/skill-review/p16-s07.test.mjs tests/skill-review/unit/p19-s04.test.mjs`
+- **Stop and report if:** a moved case needs another function than the listed ones; a moved case fails with its old expected result; same failure after 3 attempts
+- **Lint checked:** 4 files
+
+## S05 - Kill P19 mutation survivors, round 1
+
+- **Kind:** fix
+- **Goal:** Each target survivor is killed by a unit-suite assertion or claimed equivalent with a one-line reason, and each critique line is resolved. A unit-suite assertion covers each line range under No coverage.
+- **Depends on:** none
+- **Tier:** senior - mutation fix round
+- **Review:** none
+- **Restores:** mutation - round 1 of 1
+- **Round base:** `0102520a75a54d03d4a14e8b6a0574213591d8a7`
+- **Targets:**
+  - `core/tools/skill-review/src/fix-list-core.mjs:14:ArrayDeclaration` - `core/tools/skill-review/src/fix-list-core.mjs:14` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/tools/skill-review/src/fix-list-core.mjs:19:ArrayDeclaration#2` - `core/tools/skill-review/src/fix-list-core.mjs:19` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/tools/skill-review/src/fix-list-core.mjs:27:ArrayDeclaration` - `core/tools/skill-review/src/fix-list-core.mjs:27` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/tools/skill-review/src/fix-list-core.mjs:26:ArrayDeclaration` - `core/tools/skill-review/src/fix-list-core.mjs:26` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/tools/skill-review/src/fix-list-core.mjs:19:LogicalOperator` - `core/tools/skill-review/src/fix-list-core.mjs:19` LogicalOperator -> `b.observations && []`
+  - `core/tools/skill-review/src/fix-plan-core.mjs:33:Regex` - `core/tools/skill-review/src/fix-plan-core.mjs:33` Regex -> `/[A-Za-z]:/`
+  - `core/tools/skill-review/src/fix-plan-core.mjs:34:ConditionalExpression#3` - `core/tools/skill-review/src/fix-plan-core.mjs:34` ConditionalExpression -> `false`
+  - `core/tools/skill-review/src/fix-plan-core.mjs:34:StringLiteral#2` - `core/tools/skill-review/src/fix-plan-core.mjs:34` StringLiteral -> `"Stryker was here!"`
+  - `core/tools/skill-review/src/fix-plan-core.mjs:78:EqualityOperator` - `core/tools/skill-review/src/fix-plan-core.mjs:78` EqualityOperator -> `pick.confidence <= 0`
+  - `core/tools/skill-review/src/fix-plan-core.mjs:78:EqualityOperator#4` - `core/tools/skill-review/src/fix-plan-core.mjs:78` EqualityOperator -> `pick.confidence >= 100`
+  - `core/tools/skill-review/src/fix-plan-core.mjs:155:ConditionalExpression#2` - `core/tools/skill-review/src/fix-plan-core.mjs:155` ConditionalExpression -> `true`
+  - `core/tools/skill-review/src/fix-plan-core.mjs:162:ArrayDeclaration` - `core/tools/skill-review/src/fix-plan-core.mjs:162` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/tools/skill-review/src/fix-plan-core.mjs:165:ArrayDeclaration` - `core/tools/skill-review/src/fix-plan-core.mjs:165` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/tools/skill-review/src/fix-plan-core.mjs:164:ArrayDeclaration` - `core/tools/skill-review/src/fix-plan-core.mjs:164` ArrayDeclaration -> `["Stryker was here"]`
+  - `core/tools/skill-review/src/fix-plan-core.mjs:177:ConditionalExpression#2` - `core/tools/skill-review/src/fix-plan-core.mjs:177` ConditionalExpression -> `true`
+  - `core/tools/skill-review/src/fix-plan-core.mjs:179:ConditionalExpression` - `core/tools/skill-review/src/fix-plan-core.mjs:179` ConditionalExpression -> `true`
+  - `core/tools/skill-review/src/fix-plan-core.mjs:202:StringLiteral#2` - `core/tools/skill-review/src/fix-plan-core.mjs:202` StringLiteral -> `""`
+  - `core/tools/skill-review/src/fix-plan-core.mjs:214:Regex` - `core/tools/skill-review/src/fix-plan-core.mjs:214` Regex -> `/\.$/`
+  - `core/tools/skill-review/src/fix-plan-core.mjs:214:MethodExpression` - `core/tools/skill-review/src/fix-plan-core.mjs:214` MethodExpression -> `pick.other`
+  - `core/tools/skill-review/src/fix-plan-core.mjs:214:Regex#2` - `core/tools/skill-review/src/fix-plan-core.mjs:214` Regex -> `/\.+/`
+  - `core/tools/skill-review/src/fix-plan-core.mjs:221:StringLiteral` - `core/tools/skill-review/src/fix-plan-core.mjs:221` StringLiteral -> `""`
+  - `core/tools/skill-review/src/fix-plan-core.mjs:235:ArrayDeclaration` - `core/tools/skill-review/src/fix-plan-core.mjs:235` ArrayDeclaration -> `["Stryker was here"]`
+- **No coverage:**
+  - `core/tools/skill-review/src/fix-list-core.mjs` - 1 no-coverage mutants on lines 19
+  - `core/tools/skill-review/src/fix-plan-core.mjs` - 6 no-coverage mutants on lines 163, 188, 190, 196, 204, 234
+- **Critique:** none
+- **Confirmed equivalents:**
+  - `core/tools/skill-review/src/fix-list-core.mjs:14:ArrayDeclaration` - the fallback applies only without `causes`, and the added string has no `state`, so the filter drops it and the result stays empty.
+  - `core/tools/skill-review/src/fix-list-core.mjs:27:ArrayDeclaration` - the added string has no `change`, so the filter drops it even if `own` matches its undefined `id`.
+  - `core/tools/skill-review/src/fix-plan-core.mjs:162:ArrayDeclaration` - both tallies and the near filter need `result` or a numeric `confidence`, and the added string has neither, so the counts and output are the same.
+  - `core/tools/skill-review/src/fix-plan-core.mjs:165:ArrayDeclaration` - the added string may enter `counted` when an applied entry has no `commit`, but no tally counts it.
+  - `core/tools/skill-review/src/fix-plan-core.mjs:221:StringLiteral` - `detailOf` and `steNotice` only test `kind === 'words'`, so `""` takes the same branch as `'sentences'`, and `kind` is never printed.
+  - `core/tools/skill-review/src/fix-plan-core.mjs:235:ArrayDeclaration` - the added string yields the text `t` with limit `r`, which is one sentence of one word, and `1 > 'r'` is false, so no failure is added.
+- **Taken back:**
+  - tests/unit/fix-plan-core.test.mjs - the Part line separates the files
+- **Claims:**
+  - `core/tools/skill-review/src/fix-list-core.mjs:14:ArrayDeclaration` - the added string has no `state`, so the confirmed filter always drops it.
+  - `core/tools/skill-review/src/fix-list-core.mjs:27:ArrayDeclaration` - the added string has no `change`, so the Observation filter always drops it.
+  - `core/tools/skill-review/src/fix-plan-core.mjs:162:ArrayDeclaration` - the added string has no `result` or numeric `confidence`, so neither tally counts it.
+  - `core/tools/skill-review/src/fix-plan-core.mjs:165:ArrayDeclaration` - the added string can be pushed to `counted`, but it has no `result` or numeric `confidence`, so neither tally counts it.
+  - `core/tools/skill-review/src/fix-plan-core.mjs:221:StringLiteral` - `kind` is only compared with 'words' (in `detailOf` and `steNotice`), so `""` behaves the same as 'sentences', and `kind` is never output.
+  - `core/tools/skill-review/src/fix-plan-core.mjs:235:ArrayDeclaration` - the added string destructures to one-character name, text and limit; one sentence of one word never exceeds either STE check, so no failure is added.
+- **Waiver drafts:**
+  - `core/tools/skill-review/src/fix-list-core.mjs:14:ArrayDeclaration` - `{"file":"core/tools/skill-review/src/fix-list-core.mjs","mutator":"ArrayDeclaration","source":"  return (record.causes ?? [])","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/tools/skill-review/src/fix-list-core.mjs:14:ArrayDeclaration`
+  - `core/tools/skill-review/src/fix-list-core.mjs:27:ArrayDeclaration` - `{"file":"core/tools/skill-review/src/fix-list-core.mjs","mutator":"ArrayDeclaration","source":"  const newest = (record.observations ?? [])","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/tools/skill-review/src/fix-list-core.mjs:27:ArrayDeclaration`
+  - `core/tools/skill-review/src/fix-plan-core.mjs:162:ArrayDeclaration` - `{"file":"core/tools/skill-review/src/fix-plan-core.mjs","mutator":"ArrayDeclaration","source":"  const counted = [];","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/tools/skill-review/src/fix-plan-core.mjs:162:ArrayDeclaration`
+  - `core/tools/skill-review/src/fix-plan-core.mjs:165:ArrayDeclaration` - `{"file":"core/tools/skill-review/src/fix-plan-core.mjs","mutator":"ArrayDeclaration","source":"    for (const fix of c.fixes ?? []) {","diff":"[\"Stryker was here\"]","occurrences":[1]}` - 1 survivors: `core/tools/skill-review/src/fix-plan-core.mjs:165:ArrayDeclaration`
+  - `core/tools/skill-review/src/fix-plan-core.mjs:221:StringLiteral` - `{"file":"core/tools/skill-review/src/fix-plan-core.mjs","mutator":"StringLiteral","source":"  if (list.length > SENTENCES) out.push({ where, kind: 'sentences', count: list.length, limit: SENTENCES, text });","diff":"\"\"","occurrences":[1]}` - 1 survivors: `core/tools/skill-review/src/fix-plan-core.mjs:221:StringLiteral`
+  - `core/tools/skill-review/src/fix-plan-core.mjs:235:ArrayDeclaration` - `` {"file":"core/tools/skill-review/src/fix-plan-core.mjs","mutator":"ArrayDeclaration","source":"    ...(pick.confidence === undefined ? [] : [[`${where}.other`, otherSentence(pick), WORDS]]),","diff":"[\"Stryker was here\"]","occurrences":[1]} `` - 1 survivors: `core/tools/skill-review/src/fix-plan-core.mjs:235:ArrayDeclaration`
+- **Files:** edit `tests/unit/fix-list-core.test.mjs`; edit `tests/unit/fix-plan-core.test.mjs`
+- **Patterns:** none
+- **Decisions:** add or change assertions only in paths matching Files; assert behavior the spec requires, never incidental formatting, ordering, or timing; to claim a target equivalent instead of killing it, end the report with one line per claim: Equivalent: <id> - <reason>; in a Targets line the code after -> replaces the original code
+- **Do not:** edit production code, `tests/skill-review`, a tool config, or `mutation.workflow.json`; run the mutation gate or any mutation tool; /pull-work reruns it; commit
+- **Done when:** `node --test --test-reporter=tap --test-concurrency=26 tests/skill-review/unit/p19-s03.test.mjs tests/skill-review/unit/p19-s04.test.mjs tests/unit/fix-list-core.test.mjs tests/unit/fix-plan-core.test.mjs` exits 0
+- **Stop and report if:** a file outside Files must change; same failure after 3 attempts
+- **Lint checked:** 2 files

@@ -1826,6 +1826,11 @@
       "seconds": 28.2
     },
     {
+      "path": "tests/skill-review/p08-s05.test.mjs",
+      "state": "waiting",
+      "seconds": 8.8
+    },
+    {
       "path": "tests/skill-review/p08-s07.test.mjs",
       "state": "waiting",
       "seconds": 8
@@ -2072,8 +2077,9 @@
     },
     {
       "path": "tests/skill-review/p12-s02.test.mjs",
-      "state": "waiting",
-      "seconds": 75.3
+      "state": "stays",
+      "seconds": 75.3,
+      "reason": "each case proves the failure line and the exit code of a retired command, and that neither repository changes"
     },
     {
       "path": "tests/skill-review/p12-s03.test.mjs",
@@ -2082,18 +2088,25 @@
     },
     {
       "path": "tests/skill-review/p12-s04.test.mjs",
-      "state": "waiting",
-      "seconds": 114.3
+      "state": "moved",
+      "seconds": 114.3,
+      "to": [
+        "tests/skill-review/unit/p19-s03.test.mjs"
+      ]
     },
     {
       "path": "tests/skill-review/p12-s05.test.mjs",
-      "state": "waiting",
-      "seconds": 163.6
+      "state": "moved",
+      "seconds": 163.6,
+      "to": [
+        "tests/skill-review/unit/p19-s04.test.mjs"
+      ]
     },
     {
       "path": "tests/skill-review/p12-s06.test.mjs",
-      "state": "waiting",
-      "seconds": 158.7
+      "state": "stays",
+      "seconds": 158.7,
+      "reason": "connection between the command, its child processes, and two Git repositories"
     },
     {
       "path": "tests/skill-review/p12-s07.test.mjs",
@@ -2122,8 +2135,11 @@
     },
     {
       "path": "tests/skill-review/p12-s15.test.mjs",
-      "state": "waiting",
-      "seconds": 145.4
+      "state": "moved",
+      "seconds": 145.4,
+      "to": [
+        "tests/skill-review/unit/p19-s04.test.mjs"
+      ]
     },
     {
       "path": "tests/skill-review/p12-s16.test.mjs",
@@ -2257,8 +2273,11 @@
     },
     {
       "path": "tests/skill-review/p16-s07.test.mjs",
-      "state": "waiting",
-      "seconds": 86.8
+      "state": "moved",
+      "seconds": 86.8,
+      "to": [
+        "tests/skill-review/unit/p19-s04.test.mjs"
+      ]
     },
     {
       "path": "tests/skill-review/p16-s08.test.mjs",

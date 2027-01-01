@@ -3402,6 +3402,72 @@
       "approvedBy": "mutation-reviewer"
     },
     {
+      "file": "core/tools/skill-review/src/fix-list-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  const newest = (record.observations ?? [])",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "the added string has no `change`, so the filter drops it even if `own` matches its undefined `id`.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/tools/skill-review/src/fix-list-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  return (record.causes ?? [])",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "the fallback applies only without `causes`, and the added string has no `state`, so the filter drops it and the result stays empty.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/tools/skill-review/src/fix-plan-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "    ...(pick.confidence === undefined ? [] : [[`${where}.other`, otherSentence(pick), WORDS]]),",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "the added string yields the text `t` with limit `r`, which is one sentence of one word, and `1 > 'r'` is false, so no failure is added.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/tools/skill-review/src/fix-plan-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "    for (const fix of c.fixes ?? []) {",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "the added string may enter `counted` when an applied entry has no `commit`, but no tally counts it.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/tools/skill-review/src/fix-plan-core.mjs",
+      "mutator": "ArrayDeclaration",
+      "source": "  const counted = [];",
+      "diff": "[\"Stryker was here\"]",
+      "occurrences": [
+        1
+      ],
+      "reason": "both tallies and the near filter need `result` or a numeric `confidence`, and the added string has neither, so the counts and output are the same.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
+      "file": "core/tools/skill-review/src/fix-plan-core.mjs",
+      "mutator": "StringLiteral",
+      "source": "  if (list.length > SENTENCES) out.push({ where, kind: 'sentences', count: list.length, limit: SENTENCES, text });",
+      "diff": "\"\"",
+      "occurrences": [
+        1
+      ],
+      "reason": "`detailOf` and `steNotice` only test `kind === 'words'`, so `\"\"` takes the same branch as `'sentences'`, and `kind` is never printed.",
+      "approvedBy": "mutation-reviewer"
+    },
+    {
       "file": "language-addons/node-esm/eslint-node-esm/scripts/lint-check-core.mjs",
       "mutator": "ConditionalExpression",
       "source": "    if (character.length === length && isUtf8(character)) {",

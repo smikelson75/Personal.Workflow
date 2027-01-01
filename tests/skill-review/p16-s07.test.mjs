@@ -343,8 +343,6 @@ const beforeRun = (f, ...files) => ({
   originals: Object.fromEntries(files.map((file) => [file, f.bytes(file)])),
 });
 
-const PLAN_INVALID_TAIL = 'must not be under .github/, .claude/, or .codex/; Workflow Core source is in core/';
-
 test('[R182-01] fix-commit commits only the edited file under core/ and marks C02 changed', (t) => {
   const f = fixture(t);
   const base = f.head();
@@ -364,41 +362,6 @@ test('[R182-01] fix-commit commits only the edited file under core/ and marks C0
   assert.equal(causeOf(f.record(), 'C02').state, 'changed');
   assert.equal(causeOf(f.record(), 'C02').changeCommit, sha);
   assert.equal(f.homeHead(), homeBase, 'no new commit in the Home Repo');
-});
-
-test('[R182-02] fix-plan prints the Part line with the source path under core/', (t) => {
-  const f = fixture(t);
-  const planFile = f.writePlan([pick('C02', [PULL_WORK])]);
-  const before = f.state();
-
-  const res = f.run('fix-plan', planFile);
-
-  assert.equal(res.code, 0, `${res.stdout}${res.stderr}`);
-  assert.deepEqual(res.lines.filter((l) => l.startsWith('Part:')), [`Part: ${PULL_WORK} - Step "Branch Landing"`]);
-  assert.deepEqual(f.state(), before);
-});
-
-test('[R182-03] fix-plan refuses a pick under .github/, .claude/, .codex/, or .GitHub/', async (t) => {
-  const paths = [
-    '.github/skills/pull-work/SKILL.md',
-    '.claude/settings.json',
-    '.codex/hooks.json',
-    '.GitHub/skills/pull-work/SKILL.md',
-  ];
-  for (const path of paths) {
-    await t.test(`pick of ${path}`, (s) => {
-      const f = fixture(s);
-      const planFile = f.writePlan([pick('C02', [path])]);
-      const before = f.state();
-
-      const res = f.run('fix-plan', planFile);
-
-      assert.deepEqual(res.lines, [`fix-cause: plan-invalid: picks.1.files.1: ${PLAN_INVALID_TAIL}`], res.stderr);
-      assert.ok(!res.lines.some((l) => l.startsWith('Part:')), 'no Part line');
-      assert.equal(res.code, 1);
-      assert.deepEqual(f.state(), before);
-    });
-  }
 });
 
 test('[R182-04] a failing suite in core/tools/workflow-core/tests/ refuses the pick and restores the edit', (t) => {

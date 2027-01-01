@@ -206,35 +206,6 @@ test('[R68-08] fix-list prints confirmed Causes highest Impact first and leaves 
   assert.ok(!res.lines.some((l) => l.includes('C07')), res.stdout);
 });
 
-test('[R68-09] fix-list orders equal Impact by most Observations, then oldest ID', (t) => {
-  const ids = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => `O${String(from + i).padStart(2, '0')}`);
-  const observationsFor = (causeId, list) =>
-    list.map((id) => observation(id, [causeId], 'High', { change: `Check the step for ${causeId}.` }));
-  const box = withRecord(
-    t,
-    [
-      // A confirmed High Cause with 1 Observation: the state an undone setup fix leaves (R72).
-      cause('C03', 'confirmed', 'High', ids(1, 1), { step: 'Pick the Card', reverted: ['5bba79e'] }),
-      cause('C06', 'confirmed', 'High', ids(2, 4), { step: 'Report the result' }),
-      cause('C04', 'confirmed', 'High', ids(5, 7), { step: 'Run the Gate' }),
-    ],
-    [...observationsFor('C03', ids(1, 1)), ...observationsFor('C06', ids(2, 4)), ...observationsFor('C04', ids(5, 7))],
-  );
-
-  assertFixList(
-    box,
-    [
-      'C04 High pull-work Run the Gate - 3 Observations',
-      'Change to consider: Check the step for C04.',
-      'C06 High pull-work Report the result - 3 Observations',
-      'Change to consider: Check the step for C06.',
-      'C03 High pull-work Pick the Card - 1 Observations',
-      'Change to consider: Check the step for C03.',
-    ],
-    0,
-  );
-});
-
 test('[R68-10] fix-list with nothing to offer says nothing to fix and writes nothing', (t) => {
   const settled = (result) => ({ commit: '1a2b3c4', confidence: 70, result, settledAt: '2026-11-29T09:00:00.000Z' });
   const box = withRecord(
@@ -269,81 +240,6 @@ test('[R68-10] fix-list with nothing to offer says nothing to fix and writes not
   );
 
   assertFixList(box, ['fix-cause: nothing to fix'], 0);
-});
-
-test('[R68-11] fix-list lists a confirmed question gap Cause', (t) => {
-  const area = '5: inputs';
-  const miss = (id, artifact, change) => ({
-    ...observation(id, ['C01'], 'High', { change, skill: 'incubate' }),
-    kind: null,
-    missLabel: 'requirements miss',
-    side: null,
-    handoff: { writingSkill: 'brain-storm', artifact },
-    askingSkill: 'brain-storm',
-    area: [area],
-  });
-  const box = withRecord(
-    t,
-    [
-      cause('C01', 'confirmed', 'High', ['O01', 'O02'], {
-        part: 'brain-storm',
-        step: `question gap ${area}`,
-        description: `Requirements misses in ${area} go with a question gap in brain-storm. This is a correlation.`,
-        gapArea: area,
-      }),
-    ],
-    [
-      miss('O01', '.workflow/sessions/context-one.md', 'Ask which file holds the input.'),
-      miss('O02', '.workflow/sessions/context-two.md', 'Ask where each input comes from.'),
-    ],
-  );
-
-  assertFixList(
-    box,
-    ['C01 High brain-storm question gap 5: inputs - 2 Observations', 'Change to consider: Ask where each input comes from.'],
-    0,
-  );
-});
-
-test('[R68-12] fix-list shows the change of the newest Observation of the Cause', (t) => {
-  const box = withRecord(
-    t,
-    [
-      cause('C01', 'confirmed', 'Medium', ['O01', 'O03']),
-      cause('C02', 'watching', 'Medium', ['O04']),
-    ],
-    [
-      observation('O01', ['C01'], 'Medium', { change: 'Ask first.' }),
-      observation('O03', ['C01'], 'Medium', { change: 'Check the file.' }),
-      // Newer than O03, but it belongs to another Cause.
-      observation('O04', ['C02'], 'Medium', { change: 'Read the log.' }),
-    ],
-  );
-
-  assertFixList(
-    box,
-    ['C01 Medium pull-work Verify the Card - 2 Observations', 'Change to consider: Check the file.'],
-    0,
-  );
-});
-
-test('[R68-17] fix-list skips a newer Observation with no change for the newest one that has one', (t) => {
-  const box = withRecord(
-    t,
-    [cause('C05', 'confirmed', 'High', ['O14', 'O21'])],
-    [
-      observation('O14', ['C05'], 'High', { change: 'Ask first.' }),
-      observation('O21', ['C05'], 'High'),
-    ],
-  );
-
-  assertFixList(box, ['C05 High pull-work Verify the Card - 2 Observations', 'Change to consider: Ask first.'], 0);
-});
-
-test('[R68-18] fix-list says none recorded when no Observation of the Cause has a change', (t) => {
-  const box = withRecord(t, [cause('C06', 'confirmed', 'Critical', ['O01'])], [observation('O01', ['C06'], 'Critical')]);
-
-  assertFixList(box, ['C06 Critical pull-work Verify the Card - 1 Observations', 'Change to consider: none recorded'], 0);
 });
 
 test('[R68-13] fix-list stops on a dirty tree and names the path', (t) => {

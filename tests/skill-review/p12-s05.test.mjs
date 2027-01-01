@@ -256,8 +256,6 @@ function assertLine(res, line) {
   assert.ok(res.lines.includes(line), `missing line: ${line}\n${res.text}`);
 }
 
-const trackLines = (res) => res.lines.filter((l) => l.startsWith('Track record:'));
-
 function assertPlanInvalid(res, what) {
   assert.equal(res.status, 1, `${what}: exit code: ${res.text}`);
   assert.equal(res.lines.length, 1, `${what}: expected one line: ${res.text}`);
@@ -310,56 +308,6 @@ test('[R69-02] fix-plan prints each pick as a block of R69 lines and changes nei
   ]);
 });
 
-test('[R69-03] the track record counts earlier fixes overall and within 20 points of the offered score', (t) => {
-  const record = recordOf([
-    fixed('C01', ['O01', 'O02'], { commit: '1111111', confidence: 70, result: 'improved' }),
-    fixed('C02', ['O03', 'O04'], { commit: '2222222', confidence: 30, result: 'improved' }),
-    cause('C03', ['O05', 'O06']),
-    fixed('C06', ['O07', 'O08'], { commit: '6666666', confidence: 90, result: 'unchanged' }),
-  ]);
-  const f = fixture(t, record);
-
-  const res = f.plan([pick('C03', { confidence: 60 })]);
-
-  assertPrinted(res);
-  assert.deepEqual(trackLines(res), [
-    'Track record: 2 improved, 1 unchanged; within 20 points of 60%: 1 improved, 0 unchanged',
-  ]);
-});
-
-test('[R69-04] a settled change that no /fix-cause applied gives no track record', (t) => {
-  const record = recordOf([
-    fixed('C01', ['O01', 'O02'], { commit: '5bba79e', confidence: null, result: 'improved', applied: false }),
-    cause('C03', ['O03', 'O04']),
-  ]);
-  const f = fixture(t, record);
-
-  const res = f.plan([pick('C03')]);
-
-  assertPrinted(res);
-  assert.deepEqual(trackLines(res), ['Track record: none yet']);
-});
-
-test('[R69-05] a fix offered at 60 is within 20 points of 80 and not of 81 (boundary)', (t) => {
-  const record = recordOf([
-    fixed('C01', ['O01', 'O02'], { commit: '1111111', confidence: 60, result: 'improved' }),
-    cause('C03', ['O03', 'O04']),
-  ]);
-  const f = fixture(t, record);
-
-  const at80 = f.plan([pick('C03', { confidence: 80 })]);
-  assertPrinted(at80);
-  assert.deepEqual(trackLines(at80), [
-    'Track record: 1 improved, 0 unchanged; within 20 points of 80%: 1 improved, 0 unchanged',
-  ]);
-
-  const at81 = f.plan([pick('C03', { confidence: 81 })]);
-  assertPrinted(at81);
-  assert.deepEqual(trackLines(at81), [
-    'Track record: 1 improved, 0 unchanged; within 20 points of 81%: 0 improved, 0 unchanged',
-  ]);
-});
-
 test('[R69-06] a question gap pick states a Correlation line in place of Confidence', (t) => {
   const description = 'Requirements misses in 5: inputs go with a question gap in brain-storm. This is a correlation.';
   const miss = {
@@ -407,20 +355,6 @@ test('[R69-06] a question gap pick states a Correlation line in place of Confide
   ]);
 });
 
-test('[R69-07] a fraction confidence, a missing other, or a watching Cause makes the plan invalid (failure)', (t) => {
-  const record = recordOf([cause('C03', ['O01', 'O02']), cause('C07', ['O03'], { state: 'watching' })]);
-  const f = fixture(t, record);
-  assertPrinted(f.plan([pick('C03')]));
-
-  assertPlanInvalid(f.plan([pick('C03', { confidence: 70.5 })]), 'confidence 70.5');
-
-  const noOther = pick('C03');
-  delete noOther.other;
-  assertPlanInvalid(f.plan([noOther]), 'missing other');
-
-  assertPlanInvalid(f.plan([pick('C07')]), 'watching Cause');
-});
-
 test('[R69-08] type wip or a 101-character header makes the plan invalid (failure)', (t) => {
   const f = fixture(t, oneConfirmed());
   // The header is `fix(pull-work): <subject> (C03)`.
@@ -430,36 +364,6 @@ test('[R69-08] type wip or a 101-character header makes the plan invalid (failur
 
   assertPlanInvalid(f.plan([pick('C03', { type: 'wip' })]), 'type wip');
   assertPlanInvalid(f.plan([pick('C03', { subject: subjectFor(101) })]), 'header of 101 characters');
-});
-
-test('[R69-11] empty files or a path that leaves the repo-relative form makes the plan invalid (failure)', (t) => {
-  const f = fixture(t, oneConfirmed());
-  assertPrinted(f.plan([pick('C03')]));
-
-  assertPlanInvalid(f.plan([pick('C03', { files: [] })]), 'empty files');
-
-  // Each bad path follows a good one, so every entry of `files` counts.
-  const bad = {
-    'parent path': '../outside.txt',
-    'absolute path in the repo': join(f.pw, PULL_WORK).replaceAll('\\', '/'),
-    'rooted path': '/outside.txt',
-    'path with backslashes': PULL_WORK.replaceAll('/', '\\'),
-  };
-  for (const [what, path] of Object.entries(bad)) {
-    assertPlanInvalid(f.plan([pick('C03', { files: [PULL_WORK, path] })]), what);
-  }
-});
-
-test('[R69-12] a repeated Cause or a bad confidence, canGoWrong, Impact, or subject makes the plan invalid (failure)', (t) => {
-  const f = fixture(t, oneConfirmed());
-  assertPrinted(f.plan([pick('C03')]));
-
-  assertPlanInvalid(f.plan([pick('C03'), pick('C03')]), 'Cause listed twice');
-  assertPlanInvalid(f.plan([pick('C03', { confidence: 101 })]), 'confidence 101');
-  assertPlanInvalid(f.plan([pick('C03', { canGoWrong: [] })]), 'empty canGoWrong');
-  assertPlanInvalid(f.plan([pick('C03', { canGoWrong: [wrong({ impact: 'Severe' })] })]), 'Impact Severe');
-  assertPlanInvalid(f.plan([pick('C03', { subject: 'Read the gate exit code' })]), 'subject starts uppercase');
-  assertPlanInvalid(f.plan([pick('C03', { subject: 'read the gate exit code.' })]), 'subject ends in a period');
 });
 
 test('[Q-ste-09] a 26-word change prints in full, then fails the STE check (failure)', (t) => {
@@ -478,22 +382,6 @@ test('[Q-ste-09] a 26-word change prints in full, then fails the STE check (fail
     'notice: ste-check-failed: 1 sentences',
     '- picks.1.change: 26 words, limit 25',
   ]);
-});
-
-test('[Q-ste-10] a canGoWrong outcome of 21 words fails the STE check with limit 20 (failure)', (t) => {
-  const f = fixture(t, oneConfirmed());
-  const atLimit = f.plan([pick('C03', { canGoWrong: [wrong({ outcome: sentenceOf(20) })] })]);
-  assertPrinted(atLimit);
-  assert.deepEqual(atLimit.filled, blockOf('C03', { outcome: sentenceOf(20) }));
-
-  const outcome = sentenceOf(21);
-  assert.equal(outcome.split(' ').length, 21);
-  const res = f.plan([pick('C03', { canGoWrong: [wrong({ outcome })] })]);
-
-  assert.equal(res.status, 1, `exit code: ${res.text}`);
-  const block = blockOf('C03', { outcome });
-  assert.deepEqual(res.filled.slice(0, -1), [...block, 'notice: ste-check-failed: 1 sentences']);
-  assert.match(res.filled.at(-1), /^- picks\.1\.\S+: 21 words, limit 20$/, res.text);
 });
 
 test('[R64-43] a secret in a change shows as [secret removed]', (t) => {

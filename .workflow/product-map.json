@@ -57,6 +57,8 @@
       "core/skills/pull-work/SKILL.md",
       "core/skills/skill-review/",
       "core/tools/skill-review/",
+      "tests/unit/fix-list-core.test.mjs",
+      "tests/unit/fix-plan-core.test.mjs",
       "tests/unit/version-match-core.test.mjs"
     ],
     "workflow-check": [

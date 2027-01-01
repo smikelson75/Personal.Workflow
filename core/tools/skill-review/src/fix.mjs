@@ -2,14 +2,12 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { fixListLines } from './fix-list-core.mjs';
 import { homeFor } from './home.mjs';
-import { compareIds } from './ids.mjs';
 import { gitToplevel } from './pool.mjs';
 import { readReviewRecord } from './review-record.mjs';
 import { maskLines } from './secrets.mjs';
 import { missingTestFolders } from './suites.mjs';
-
-const IMPACTS = ['Critical', 'High', 'Medium', 'Low'];
 
 const masked = (lines) => maskLines(lines.join('\n')).text.split('\n');
 
@@ -67,41 +65,9 @@ export function fixPreflight(env, cwd, { checkDirty = true, checkTestFolders = f
   return { home, root, record };
 }
 
-const rankOf = (impact) => {
-  const rank = IMPACTS.indexOf(impact);
-  return rank === -1 ? IMPACTS.length : rank;
-};
-
-// The confirmed `part change` Causes, question gaps included, in the order they are offered: highest Impact,
-// then most Observations, then oldest ID.
-export function offeredCauses(record) {
-  return (record.causes ?? [])
-    .filter((c) => c.state === 'confirmed' && c.outcome === 'part change')
-    .sort(
-      (a, b) =>
-        rankOf(a.impact) - rankOf(b.impact) ||
-        (b.observations ?? []).length - (a.observations ?? []).length ||
-        compareIds(a.id, b.id),
-    );
-}
-
-// The `change` sentence of the newest of the Cause's Observations that has one.
-function newestChange(record, cause) {
-  const own = new Set(cause.observations ?? []);
-  const newest = (record.observations ?? [])
-    .filter((o) => own.has(o.id) && o.change)
-    .sort((a, b) => compareIds(b.id, a.id))[0];
-  return newest?.change ?? 'none recorded';
-}
-
 // `fix-list`: two lines for each offered Cause, or that there is nothing to fix.
 export function fixListCommand(args, env, cwd) {
   const { record, failure } = fixPreflight(env, cwd, { checkTestFolders: true });
   if (failure) return failure;
-
-  const lines = offeredCauses(record).flatMap((c) => [
-    `${c.id} ${c.impact} ${c.part} ${c.step} - ${(c.observations ?? []).length} Observations`,
-    `Change to consider: ${newestChange(record, c)}`,
-  ]);
-  return { lines: lines.length ? masked(lines) : ['fix-cause: nothing to fix'], code: 0 };
+  return { lines: masked(fixListLines(record)), code: 0 };
 }

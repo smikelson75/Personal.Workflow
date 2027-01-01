@@ -236,57 +236,6 @@ function fixture(t) {
   };
 }
 
-function assertPrinted(res, what) {
-  assert.equal(res.status, 0, `${what}: fix-plan failed: ${res.text}`);
-}
-
-function assertPlanInvalid(res, what) {
-  assert.equal(res.status, 1, `${what}: exit code: ${res.text}`);
-  assert.equal(res.lines.length, 1, `${what}: expected one line: ${res.text}`);
-  assert.match(res.lines[0], /^fix-cause: plan-invalid: \S.*: \S.*$/, `${what}: ${res.text}`);
-}
-
-test('[R69-15] a files path with a . segment makes the plan invalid (failure)', (t) => {
-  const f = fixture(t);
-  // The same files without the `.` segment are valid, as is a folder name that starts with a dot.
-  assertPrinted(f.plan([pick({ files: [SKILL, 'a.txt'] })]), 'a.txt');
-  assertPrinted(f.plan([pick({ files: [SKILL, 'src/a.txt'] })]), 'src/a.txt');
-
-  // Each bad path follows a good one, so every entry of `files` counts.
-  for (const path of ['./a.txt', 'src/./a.txt']) {
-    assertPlanInvalid(f.plan([pick({ files: [SKILL, path] })]), path);
-  }
-});
-
-test('[R69-16] a line break in a plan text field makes the plan invalid (failure)', async (t) => {
-  // Each field as [valid text, the pick that holds a given text there]. A broken canGoWrong item follows a good
-  // one, so every item counts.
-  const fields = {
-    subject: ['ask before rewriting a note', (subject) => pick({ subject })],
-    change: ['Tell the agent to ask first.', (change) => pick({ change })],
-    other: ['a model habit', (other) => pick({ other })],
-    behavior: ['The agent asks too often.', (behavior) => pick({ canGoWrong: [wrong(), wrong({ behavior })] })],
-    outcome: ['The Developer answers more questions.', (outcome) => pick({ canGoWrong: [wrong(), wrong({ outcome })] })],
-    canGoRight: ['The note keeps its text.', (canGoRight) => pick({ canGoRight })],
-  };
-  const breaks = {
-    'a line feed inside': (text) => text.replace(' ', '\n'),
-    'a carriage return inside': (text) => text.replace(' ', '\r'),
-    'a line feed at the end': (text) => `${text}\n`,
-  };
-
-  for (const [field, [text, pickWith]] of Object.entries(fields)) {
-    await t.test(`line break in ${field}`, (s) => {
-      const f = fixture(s);
-      assertPrinted(f.plan([pickWith(text)]), `${field} without a line break`);
-
-      for (const [what, broken] of Object.entries(breaks)) {
-        assertPlanInvalid(f.plan([pickWith(broken(text))]), `${field} with ${what}`);
-      }
-    });
-  }
-});
-
 test('[R70-17] with core.ignorecase true, a planned path in another letter case is restored after a failing suite', (t) => {
   const f = fixture(t);
   f.git(['config', 'core.ignorecase', 'true']);

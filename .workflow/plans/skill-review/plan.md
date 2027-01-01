@@ -2,8 +2,8 @@
 
 - Spec: [skill-review-spec.md](../../specs/skill-review-spec.md)
 - Lane: standard
-- Next: plan P19
-- Tests locked: `4612b35`
+- Next: plan P20
+- Tests locked: `416fbbd`
 - Oracle: `tests/skill-review`
 - Phase base: `9cdeafb`
 - Reconciled: `ca463909166102247f0b80f2e52cf9fbe940e592`
@@ -11,7 +11,7 @@
 ## Current state
 - stack: Node ES modules (`.mjs`, built-in `node:test`, zero dependencies in shipped code, ADR 0001); node v25.9.0; root `package.json` holds only the mutation tool.
 - harness: `node --test --test-reporter=tap "tests/skill-review/*.test.mjs"` - drives the CLI `core/tools/skill-review/bin/skill-review.mjs` as a child process against temp Home Repos, Project Repos, and fixture Conversation Logs; `core/tools/workflow-core/support/harness.mjs` (`tempRepo`, `read`, `lines`, `files`) is the only shared test helper; runs
-- suite baseline: green, 2756 of 2756 (2026-12-20)
+- suite baseline: green, 5227 of 5227 (2026-12-31)
 - mutation: stryker-node-esm (node-esm)
 - in place: what is left of the P01-P06 design: CLI `record-install`; reusable modules `logs.mjs` (Conversation discovery by working folder), `uses.mjs` (skill-use spans), `records.mjs` (`classify`), `signals.mjs`, `handoffs.mjs`, `installs.mjs`; `core/skills/skill-review/SKILL.md`; `pull-work` suggestion line (R66, unchanged)
 - in place from P07: CLI `pool [<skill>]` and `pick <skill> <answer>`; `review-record.mjs` (`readReviewRecord`, `format: 2`, in-memory `format: 1` upgrade); `pool.mjs` (`knownSkills`, `buildPools`, 15-minute running rule, `deep` exclusion, notices); `entries.mjs` (start, active minutes, tokens, opening request, Triage signals, `after:` Causes); `secrets.mjs` (`maskSecrets`: PEM, labelled values, prefixed keys); the pool file `{skill, entries, pool}`; `.gitignore` ignores `.claude/worktrees/`
@@ -26,7 +26,7 @@
 - in place from P15: `records.mjs` `leftOutCommands` (a Claude Code `/model`, `/effort`, or `/fast` command and its `<local-command-stdout>` or `<local-command-stderr>` output); `transcript.mjs` gives those records no line, and a Pool entry's opening request skips them; `handoffs.mjs` counts a Handoff's reads per context of one use (a completed compaction restarts the count) and its revision commits after the write; `review-input` writes `handoff-rereads.md` with one `Handoff re-read:` line per Handoff read 3 or more times in one context; agent `skill-reviewer` reads it as a hint; `approve` writes no `artifact-reread` flag
 - in place from P16: `skill-version.mjs` `skillAtVersion` finds the version by install record, then by the logged skill text against `main` (`version-match-core.mjs`, pure), and reads it from `core/` or `.github/` by the commit's own layout; `review-input.mjs` `loggedSkill`; `meta.json` `versionFrom`, `questionRules`, and `skillText`, which `lock` turns into `## Not checked` lines; `handoffsReadBy` entries carry `writtenBy`; `suites.mjs` (`missingTestFolders`, `suiteFiles`) and failure `missing-test-folder`; `/fix-cause` takes Workflow Core source only from `core/`; `revert-moved.mjs` undoes a commit from before the move; the three docs are `Tracked Doc`s
 - Harness limits: Claude Code Conversation Logs hold no resume record, so `resumed` shows for Copilot CLI only (`session.resume`); Claude Code subagents live in `<log folder>/<Conversation ID>/subagents/agent-*.jsonl`; Claude Code replies repeat per content block and count once per `message.id`.
-- gap to spec: R219, Q-no-lost-ids-in-a-move, Q-slow-files-settled
+- gap to spec: R219 partial, Q-slow-files-settled
 - Log shapes (P14): Copilot CLI `abort` `data.reason`; `human_response.recorded` `data.response.content` (object or string), `data.response.action` (`decline`, `cancel`) on a declined form, `data.toolCallId` matching the `ask_user` call whose `tool.execution_complete` repeats the answer; `session.compaction_complete` `data.summaryContent`; `session.mode_changed` `data.previousMode` and `data.newMode`. Claude Code `AskUserQuestion` answers are a `user` record with top-level `toolUseResult.questions[]` (`question`, `header`), `answers`, and `annotations`; interrupt text sits in string content, text items, or `tool_result` content. No local Claude Code log holds a compaction; P14 follows the spec (`system` subtype `compact_boundary`, then a `user` record with `isCompactSummary: true`).
 
 ## Decisions pinned by the plan
@@ -54,10 +54,10 @@
 - Order with the move: the source is in `core/` since home-repo-workflow P17. P17 of this plan switches the locked suites to it for workflow-core R184. home-repo-workflow P18 deletes the old copies under `.github/` and waits for this Phase.
 - Fixtures that build history from before the move (`p16-s04`, `p16-s06`, `p16-s07`, `p16-s08`) hold `.github/` paths on purpose. P17 does not rewrite them; only the CLI path and the script paths of the real repository change in those suites.
 - A version is found by install record, then by the logged skill text against `main` (P16 S04); `version-match-core.mjs` is the one pure, unit-tested file of it. An undo of a commit from before the move merges each file with `git merge-file` and never runs `git revert`, so no Git setting changes its result (P16 S08).
+- The 20 files of R219 are fixed by the first committed `Slow Test List`, commit `08f8c79`, and are grouped by module area into P19 to P22. A moved suite is `tests/skill-review/unit/<phase>-<card>.test.mjs`, and a pure module is `core/tools/skill-review/src/<name>-core.mjs` with its unlocked suite in `tests/unit/`.
 - Requirement IDs are unique across the specs. R184 is in `workflow-core-spec.md`; this plan owns its scenarios `R184-07` to `R184-09`, because only this plan may change its locked suites (P17).
 
 ## Carry-forward
-- hold P19 (cross-plan): `workflow-core` has not delivered R213 to R217 and R220 (its P53, P54, and P55), and no `Slow Test List` exists, so R219 allows no move Card. `node .github/skills/work-planner/scripts/slow-tests.mjs list --product skill-review --top 20` fails because the script does not exist. Clears when those three Phases are `completed` on `main` and that command prints entries. The 20 files come from the first commit that holds `.workflow/slow-tests.json`, not from a later fill.
 - P15 review (not high-confidence, no card): `handoffs.mjs` revision count uses `spawnSync` with the default 1 MB output cap, so a very large `git log` makes `r` fall back to 0; a Handoff written but not yet committed can undercount `r` by one.
 - P13: Developer action, not a card: Q-plain-pick needs one real `/skill-review` run per Harness after P13, checking that every printed pick-list line is in the run's message and no question form comes before the pick.
 - P12: Developer action, not a card: run the known-answer Deep Reviews of S5, S1, and the agent-model-pin `brain-storm` Conversation (R56, R75 examples, Q-recall, Q-false-alarms) before approving `/skill-review setup`, and stop each at its Observation Review. An approved run before setup takes `O13` and `C01`.
@@ -85,4 +85,7 @@
 | P16 | Rules at the version that ran, and /fix-cause on core/ | completed | R144, R181, R182, R63, R67, R68, R69, R70, R72, R73, R75, R83 (amendments), Q-version-found | [phase-16](phase-16.md) |
 | P17 | The locked suites read `core/` | completed | workflow-core R184 (the `skill-review` suites) | [phase-17](phase-17.md) |
 | P18 | A failed check puts every planned path back | completed | R70 (the edit is restored after a failed check) | [phase-18](phase-18.md) |
-| P19 | The 20 slowest `skill-review` test files move to locked unit tests; planned in as many Phases as the files need | planned | R219, Q-no-lost-ids-in-a-move, Q-slow-files-settled | |
+| P19 | The 6 slowest test files of the `/fix-cause` pick path move to locked unit tests | completed | R219 (p12-s02, p12-s04, p12-s05, p12-s06, p12-s15, p16-s07), Q-no-lost-ids-in-a-move | [phase-19](phase-19.md) |
+| P20 | The 4 files of `/fix-cause` finish and undo and of the version that ran move | planned | R219 (p12-s07, p12-s08, p16-s04, p16-s08), Q-no-lost-ids-in-a-move | |
+| P21 | The 5 files of setup and targeted search move | planned | R219 (p11-s03, p11-s05, p11-s07, p11-s08, p12-s13), Q-no-lost-ids-in-a-move | |
+| P22 | The last 5 files, of the Observation Review and the approved run, move | planned | R219 (p09-s06, p10-s11, p10-s15, p14-s03, p14-s04), Q-no-lost-ids-in-a-move, Q-slow-files-settled | |
